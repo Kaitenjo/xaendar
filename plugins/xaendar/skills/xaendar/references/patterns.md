@@ -194,6 +194,13 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Elements of other libraries that need object properties: create them in `afterRender` (`new VanillaGauge()`, so the import is kept and the element defined), append them to an element of the template, and set the properties in an effect.
 - Do not change bound attributes imperatively (`classList.add` on a bound `class` is lost at the next update): change the state instead.
 
+## Optional slots
+
+- To show something else when the parent passes nothing, write it inside the `<slot>` as its fallback: no query.
+- When something outside the slot depends on it (a bar with border and padding around the slot, an `aria-describedby`, a class of the host, logic of the class), list the content going to it with `@Query.contentAll('[slot="footer"]')` and wrap the bar and its slot in `@if (footer().length)`. It works with the slot inside the `@if`, since the query watches the children of the host (`MutationObserver`), not the assignment.
+- Never follow the content with `slotchange` listeners recomputing it: the event fires per slot and per change, nested slots included (thousands of times in a large table). A content query batches every change of the children of the host.
+- A content query sees elements only: a default slot filled with text alone looks empty; use a named slot, the fallback, or `:has-slotted` in CSS where supported.
+
 ## Components created in code
 
 Notifications, dialogs and panels whose number or place is known only at runtime: `this.createComponent` (see api.md).
