@@ -3,6 +3,7 @@
 @import { lang as currentLang } from '../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ContentInspectorComponent } from '../../../examples/components/content-queries/content-inspector/content-inspector.xd.component.ts'
+@import { OptionalFooterComponent } from '../../../examples/components/content-queries/optional-footer/optional-footer.xd.component.ts'
 @import { TabsComponent } from '../../../examples/components/content-queries/tabs/tabs.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
@@ -48,6 +49,18 @@
   </li>
 </ul>
 
+<h2>
+  { t(translations(), 'pages.components.contentQueries.emptySlot.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p1") />
+<p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p2") />
+<docs-example name="components/content-queries/optional-footer"
+  heading="{translations().pages.components.contentQueries.emptySlot.example1}">
+  <ex-optional-footer />
+</docs-example>
+<p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p3") />
+<p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p4") />
+
 <section class="edge-cases">
   <h2>
     { t(translations(), 'pages.components.contentQueries.edgeCases.title') }
@@ -59,6 +72,8 @@
       heading="{translations().pages.components.contentQueries.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout3.body")
       heading="{translations().pages.components.contentQueries.edgeCases.callout3.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout4.body")
+      heading="{translations().pages.components.contentQueries.edgeCases.callout4.heading}" />
   </docs-callout>
 </section>
 

@@ -343,6 +343,14 @@
           "li3": "D has a <code>slot</code> attribute that no slot of the inspector matches: it is not rendered, yet it is content all the same, and the queries find it; <code>[slot=\"aside\"]</code> finds only B;",
           "li4": "E is the fallback of a slot: it belongs to the inspector, and no content query finds it."
         },
+        "emptySlot": {
+          "title": "An empty slot",
+          "p1": "To show something else when the parent passes nothing to a slot, no query is needed: write it inside the <code>&lt;slot&gt;</code>, as its fallback, and the browser shows it while nothing is assigned to the slot. See <a href=\"#/en/components/content-projection\">Content projection</a>.",
+          "p2": "A content query is needed when something outside the slot depends on it, which a fallback cannot change: a bar with its border and its padding around the slot, which would stay there empty, an <code>aria-describedby</code> pointing to a description that may be missing, a class of the host given with <code>@HostAttribute('class.with-footer')</code>, or the logic of the class. <code>@Query.contentAll('[slot=\"footer\"]')</code> lists the elements going to the slot, and <code>@if (footer().length)</code> renders the bar, with the slot inside it, only when there is one.",
+          "example1": "A footer bar rendered only with a footer",
+          "p3": "The slot is inside the <code>@if</code>: while the footer is missing it does not exist, so nothing could be assigned to it and the browser would never tell it anything. The query does not depend on it: it looks at the children of the host, rendered or not, and finds the footer as soon as the parent adds it.",
+          "p4": "That is also why Xaendar does not follow the content with <code>slotchange</code>. The event is fired by each slot, for every change of what is assigned to it, through the nested slots too: a table of 1000 rows of 8 cells, each with its slot, fires it thousands of times while it renders, and every event would compute the query again. The <code>MutationObserver</code> of a content query collects all the changes of the children of the host and computes it once."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -356,6 +364,10 @@
           "callout3": {
             "heading": "Forwarded content is not seen",
             "body": "When a component forwards its own content to a child through a <code>&lt;slot&gt;</code>, the content query of the child finds the <code>&lt;slot&gt;</code> element, not what it carries, as with content projected again by <code>&lt;ng-content&gt;</code> in Angular. To know what the template of a component renders, use a <a href=\"#/en/components/queries\">view query</a>."
+          },
+          "callout4": {
+            "heading": "Text is not an element",
+            "body": "A content query finds elements: a default slot filled only with text, <code>&lt;x-card&gt;Hello&lt;/x-card&gt;</code>, looks empty to it. Give that content a named slot, or rely on the fallback of the slot. For the styles alone, the CSS pseudo-class <code>:has-slotted</code> tells whether a slot shows anything, text included, where the browser supports it."
           }
         },
         "summary": {

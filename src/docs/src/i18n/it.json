@@ -343,6 +343,14 @@
           "li3": "D ha un attributo <code>slot</code> a cui non corrisponde nessuno slot dell’inspector: non viene renderizzato, ma è contenuto lo stesso, e le query lo trovano; <code>[slot=\"aside\"]</code> trova solo B;",
           "li4": "E è il fallback di uno slot: appartiene all’inspector, e nessuna query sul contenuto lo trova."
         },
+        "emptySlot": {
+          "title": "Uno slot vuoto",
+          "p1": "Per mostrare altro quando il padre non passa nulla a uno slot non serve una query: scrivilo dentro lo <code>&lt;slot&gt;</code>, come suo contenuto di riserva, e il browser lo mostra finché nulla è assegnato allo slot. Vedi <a href=\"#/it/components/content-projection\">Proiezione di contenuto con gli slot</a>.",
+          "p2": "Una content query serve quando dallo slot dipende qualcosa che sta fuori, che il contenuto di riserva non può cambiare: una barra con bordo e padding intorno allo slot, che resterebbe lì vuota, un <code>aria-describedby</code> che punta a una descrizione che può mancare, una classe dell’host data con <code>@HostAttribute('class.with-footer')</code>, o la logica della classe. <code>@Query.contentAll('[slot=\"footer\"]')</code> elenca gli elementi diretti allo slot, e <code>@if (footer().length)</code> renderizza la barra, con lo slot dentro, solo quando ce n’è uno.",
+          "example1": "Una barra del footer renderizzata solo con un footer",
+          "p3": "Lo slot è dentro l’<code>@if</code>: finché il footer manca non esiste, quindi nulla gli potrebbe essere assegnato e il browser non gli segnalerebbe mai niente. La query non dipende da lui: guarda i figli dell’host, renderizzati o no, e trova il footer appena il padre lo aggiunge.",
+          "p4": "È anche il motivo per cui Xaendar non segue il contenuto con <code>slotchange</code>. L’evento parte da ogni slot, per ogni cambio di ciò che gli è assegnato, anche attraverso gli slot annidati: una tabella di 1000 righe da 8 celle, ognuna con il suo slot, lo genera migliaia di volte mentre si renderizza, e ogni evento ricalcolerebbe la query. Il <code>MutationObserver</code> di una content query raccoglie tutti i cambi dei figli dell’host e la calcola una volta sola."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -356,6 +364,10 @@
           "callout3": {
             "heading": "Il contenuto inoltrato non si vede",
             "body": "Quando un componente inoltra il proprio contenuto a un figlio tramite uno <code>&lt;slot&gt;</code>, la query sul contenuto del figlio trova l’elemento <code>&lt;slot&gt;</code>, non ciò che trasporta, come per il contenuto proiettato di nuovo da <code>&lt;ng-content&gt;</code> in Angular. Per sapere cosa renderizza il template di un componente, usa una <a href=\"#/it/components/queries\">query sulla vista</a>."
+          },
+          "callout4": {
+            "heading": "Il testo non è un elemento",
+            "body": "Una content query trova elementi: uno slot di default riempito solo di testo, <code>&lt;x-card&gt;Ciao&lt;/x-card&gt;</code>, le sembra vuoto. Dai a quel contenuto uno slot con nome, o affidati al contenuto di riserva dello slot. Per i soli stili, la pseudo-classe CSS <code>:has-slotted</code> dice se uno slot mostra qualcosa, testo compreso, dove il browser la supporta."
           }
         },
         "summary": {
@@ -4032,7 +4044,7 @@
           "th1": "Cosa",
           "th2": "Da fuori di un template Xaendar",
           "td1": "<strong>Contenuto</strong>",
-          "td2": "I figli del tag vengono proiettati nei suoi elementi <code>&lt;slot&gt;</code>, come per qualsiasi elemento. Vedi <a href=\"#/it/components/content-projection\">Proiezione del contenuto</a>.",
+          "td2": "I figli del tag vengono proiettati nei suoi elementi <code>&lt;slot&gt;</code>, come per qualsiasi elemento. Vedi <a href=\"#/it/components/content-projection\">Proiezione di contenuto con gli slot</a>.",
           "td3": "<strong>Output</strong> (<code>@Event</code>)",
           "td4": "<code>element.addEventListener(nome, …)</code>. Il nome è quello dell’accessor, letterale, e il valore passato a <code>dispatch</code> è il <code>detail</code> dell’evento.",
           "td5": "<strong>Input</strong> (<code>@Property</code>)",
