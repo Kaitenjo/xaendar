@@ -59,6 +59,21 @@ describe('getTemplateDefinition', () => {
     expect(textsOf(getTemplateDefinition(analysis, at('Media')))).toEqual([['src/directives.ts', 'Media']]);
   });
 
+  it('leads the name of a scope before a tag to the variable its module exports it with', async () => {
+    project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child } });\n');
+    project.write('src/reexported.ts', 'export { legacy as old } from \'./scopes\';\n');
+    const source = '@import { legacy } from \'./scopes\';\n<legacy:old-child></old-child>';
+    const scoped = (await project.analyze(source)).analysis!;
+    const read = (definitions: TemplateDefinition[]) => definitions.map(({ fileName, span }) => readFileSync(fileName, 'utf-8').slice(span.start, span.end) || fileName.replace(`${project.root}/`, ''));
+
+    expect(read(getTemplateDefinition(scoped, source.indexOf('legacy:') + 2))).toEqual(['legacy']);
+    expect(read(getTemplateDefinition(scoped, source.indexOf('old-child>') + 2))).toEqual(['Child']);
+    const aliased = (await project.analyze('@import { old } from \'./reexported\';\n<legacy:old-child></old-child>')).analysis!;
+    expect(read(getTemplateDefinition(aliased, 41))).toEqual(['src/reexported.ts']);
+    const missing = (await project.analyze('<legacy:old-child></old-child>')).analysis;
+    expect(missing === undefined || getTemplateDefinition(missing, 2).length === 0).toBe(true);
+  }, TIMEOUT);
+
   it('leads the path of an @import to the imported file', () => {
     expect(getTemplateDefinition(analysis, at('./directives'))).toEqual([{ fileName: project.path('src/directives.ts'), span: { start: 0, end: 0 }, origin: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }) }]);
     const [{ origin }] = getTemplateDefinition(analysis, at('./directives'));

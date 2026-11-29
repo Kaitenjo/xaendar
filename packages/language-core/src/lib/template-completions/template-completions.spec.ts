@@ -441,6 +441,18 @@ describe('getTemplateSelectorCompletions', () => {
   const completionsOf = async (template: string, header = imports) => (await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}${template}`, header.length + template.length))
     ?.map(({ name, kind, sortText, replacementSpan }) => `${name}:${kind}:${sortText}@${replacementSpan!.start - header.length}-${replacementSpan!.end - header.length}`);
 
+  it('proposes the components and the directives of an imported scope by their qualified selector, with their class', async () => {
+    project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nimport { Tooltip } from \'./directives\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child }, directives: { tip: Tooltip } });\nexport const plain = 1;\n');
+    const header = '@import { legacy, plain } from \'./scopes\';\n@import { Missing } from \'./missing\';\n';
+
+    expect(await completionsOf('<leg', header)).toEqual(expect.arrayContaining(['legacy:old-child:component:0@1-4']));
+    expect(await completionsOf('<p @@legacy:', header)).toEqual(expect.arrayContaining(['legacy:tip:directive:0@5-12']));
+    const completions = await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}<`, header.length + 1);
+    expect(completions!.find(({ name }) => name === 'legacy:old-child')!.detail).toBe('Child - scope legacy');
+    const bindings = (await getTemplateSourceBindingCompletions(project.path('src/app.html'), `${header}<legacy:old-child `, header.length + 18))?.map(({ name }) => name);
+    expect(bindings).toContain('label');
+  }, TIMEOUT);
+
   it('proposes the imported components after the < of a tag, while the template doesn\'t compile', async () => {
     expect(await completionsOf('<')).toEqual(['my-child:component:0@1-1']);
     expect(await completionsOf('<p>x</p>\n<my-')).toEqual(['my-child:component:0@10-13']);

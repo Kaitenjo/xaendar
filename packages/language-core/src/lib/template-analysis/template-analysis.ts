@@ -115,8 +115,9 @@ async function analyze(templatePath: string, source: string, components: Readonl
 
 /**
  * Resolves the components and directives imported by the current source of a template, read from its `@import`
- * statements, so that it works while the rest of the template cannot be parsed (e.g. while the user is typing).
- * The symbols that cannot be resolved, and the namespace imports, are ignored.
+ * statements, so that it works while the rest of the template cannot be parsed (e.g. while the user is typing), and the
+ * ones of the scopes it imports, by their qualified selector (`legacy:acme-button`). The symbols that cannot be
+ * resolved, and the namespace imports, are ignored.
  *
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
@@ -136,12 +137,35 @@ export async function resolveTemplateImports(templatePath: string, source: strin
       try {
         metadatas.push(await cache.getOrInsert(imported === 'default' ? local : imported, [templateDir, path]));
       } catch {
-        // A symbol that cannot be resolved has nothing to propose
+        // Not a component nor a directive: a scope proposes its own, by their qualified selector
+        await pushScopeMetadatas(metadatas, cache, imported, local, templateDir, path);
       }
     }
   }
 
   return metadatas;
+}
+
+/**
+ * Adds the components and the directives of a scope a template imports, by their qualified selector
+ * (`legacy:acme-button`, see `resolveScopeMetadatas`), when the symbol is a scope.
+ *
+ * @param metadatas - The metadata the template imports, which receive them.
+ * @param cache - The metadata cache of the project.
+ * @param imported - The name the module exports the symbol with.
+ * @param local - The name the template imports it with.
+ * @param templateDir - The directory of the template.
+ * @param path - The path of the module, as written in the `@import` statement.
+ */
+async function pushScopeMetadatas(metadatas: ComponentOrDirectiveMetadata[], cache: TemplateMetadataCache, imported: string, local: string, templateDir: string, path: string): Promise<void> {
+  try {
+    const symbol = await cache.getImport(imported, local, templateDir, path);
+    if (symbol.type === 'symbol' && symbol.scope) {
+      metadatas.push(...await resolveScopeMetadatas(local, symbol.scope, cache));
+    }
+  } catch {
+    // A symbol that cannot be resolved has nothing to propose
+  }
 }
 
 /**

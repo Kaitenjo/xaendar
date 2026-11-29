@@ -1,6 +1,6 @@
-import { type ComponentOrDirectiveMetadata, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, resolveShimPosition, type Span, type SymbolImport, walkTemplate } from '@xaendar/compiler';
 import { dirname } from 'node:path';
-import type { CompilerOptions } from 'typescript';
+import { type CompilerOptions, isIdentifier, isVariableStatement } from 'typescript';
 import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
@@ -11,6 +11,7 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
 /**
  * Finds the definitions of the symbol at an offset of a template:
  * - the name of a symbol imported by `@import`, the tag name of a component, the selector of a directive: the class;
+ * - the name of a scope before a tag (`legacy` of `<legacy:acme-button>`): the variable its module exports it with;
  * - the path of an `@import`: the imported file;
  * - an attribute or an event bound to a component or directive: its `@Property` or `@Event` accessor, inherited ones included;
  * - an identifier of an expression or the handler of an event: what TypeScript finds in the shim, the variables
@@ -43,7 +44,7 @@ export function findDefinitionTarget(analysis: TemplateAnalysis, offset: number)
  * @param analysis - The analysis of the template.
  * @returns The parts, with their definitions.
  */
-function collectTargets({ ast, metadatas, imports, templatePath, languageService }: TemplateAnalysis): DefinitionTarget[] {
+function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService }: TemplateAnalysis): DefinitionTarget[] {
   const targets = new Array<DefinitionTarget>();
   for (let i = 0; i < imports.length; i++) {
     const { specifier, metadata } = imports[i];
@@ -54,6 +55,11 @@ function collectTargets({ ast, metadatas, imports, templatePath, languageService
   walkTemplate(ast, metadatas, {
     importNode: node => addTarget(targets, node.pathSpan, getModuleDefinition(dirname(templatePath), node.path, languageService.getProgram()!.getCompilerOptions())),
     element: (node, component) => {
+      // The name of the scope before the tag leads to the scope its module exports
+      if (node.scopeSpan) {
+        addTarget(targets, node.scopeSpan, getScopeDefinition(symbols.find(({ scope }) => scope?.name === node.scope), languageService));
+      }
+
       addTarget(targets, node.nameSpan, component && getClassDefinition(component));
       addTarget(targets, node.closeNameSpan, component && getClassDefinition(component));
     },
@@ -81,6 +87,35 @@ function getClassDefinition(metadata: ComponentOrDirectiveMetadata): TemplateDef
   const { klass } = metadata.typescriptNodes;
   const sourceFile = klass.getSourceFile();
   return { fileName: sourceFile.fileName, span: { start: klass.name.getStart(sourceFile), end: klass.name.getEnd() } };
+}
+
+/**
+ * Returns where a scope a template imports is declared: the name of the variable its module exports it with.
+ *
+ * @param symbol - The import of the scope, `undefined` when the template imports no scope with the name.
+ * @param languageService - The language service of the project, whose program holds the module.
+ * @returns The span of the name in its module, the start of the module when the name is not found there, `undefined`
+ *   without import.
+ */
+function getScopeDefinition(symbol: SymbolImport | undefined, languageService: TemplateAnalysis['languageService']): TemplateDefinition | undefined {
+  if (!symbol) {
+    return undefined;
+  }
+
+  const { modulePath, imported } = symbol;
+  const sourceFile = languageService.getProgram()!.getSourceFile(modulePath);
+  const statements = sourceFile?.statements;
+  if (statements) {
+    for (let i = 0; i < statements.length; i++) {
+      const statement = statements[i];
+      const declaration = isVariableStatement(statement) ? statement.declarationList.declarations.find(({ name }) => isIdentifier(name) && name.text === imported) : undefined;
+      if (declaration) {
+        return { fileName: modulePath, span: { start: declaration.name.getStart(sourceFile), end: declaration.name.getEnd() } };
+      }
+    }
+  }
+
+  return { fileName: modulePath, span: { start: 0, end: 0 } };
 }
 
 /**

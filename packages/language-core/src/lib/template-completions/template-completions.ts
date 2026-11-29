@@ -409,7 +409,8 @@ export async function getTemplateSourceBindingCompletions(templatePath: string, 
 /**
  * Proposes the selectors of the components and directives where one is being written: the components after the `<` of
  * an opening tag, a customized built-in element as the tag it extends with its `is` (`button is="copy-button"`), the
- * directives after the `@@` or the `*` of a binding. The ones imported by the template come first,
+ * directives after the `@@` or the `*` of a binding, the ones of the scopes the template imports by their qualified
+ * selector (`legacy:acme-button`). The ones imported by the template come first,
  * read from the `@import` statements of the current source, so that they are proposed while the template doesn't
  * compile; then the ones of the project it doesn't import yet, which add their `@import` to the template when chosen.
  *
@@ -430,10 +431,12 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
   const importedSelectors = new Set<string>();
   const completions = new Array<TemplateCompletion>();
   for (let i = 0; i < imported.length; i++) {
-    const { type, selector } = imported[i];
+    const { type, selector, scope, className } = imported[i];
     if (type === kind) {
       importedSelectors.add(selector);
-      completions.push({ name: toSelectorCompletion(imported[i]), kind, sortText: '0', replacementSpan: span });
+      const name = toSelectorCompletion(imported[i]);
+      // The ones of a scope tell the class they are, as another version may hold the same name globally
+      completions.push(scope ? { name, kind, detail: `${className} - scope ${scope.name}`, sortText: '0', replacementSpan: span } : { name, kind, sortText: '0', replacementSpan: span });
     }
   }
 
