@@ -20888,6 +20888,12 @@ function toModelChangeEvent(name) {
   return `${name}${MODEL_CHANGE_SUFFIX}`;
 }
 
+// ../packages/internals/src/utils/scope/scope.util.ts
+var SCOPE_NAME_RE = /^[A-Za-z][\w-]*$/;
+function describeInvalidScopeName(name) {
+  return SCOPE_NAME_RE.test(name) ? void 0 : `Scope name "${name}" is invalid: it starts with a letter and holds only letters, digits, '-' and '_', the templates writing it before the tag or the selector (<${name}:acme-button>)`;
+}
+
 // ../packages/internals/src/costants/not-alllowed-tags.constants.ts
 var NOT_ALLOWED_TAGS = [
   "annotation-xml",
@@ -21382,8 +21388,12 @@ var CompilerContext = class {
 var import_typescript6 = require("typescript");
 
 // ../packages/compiler/src/utils/element-selector/element-selector.utils.ts
-function getElementSelector({ tagName, is }) {
-  return is ?? tagName;
+function getElementSelector({ tagName, is, scope }) {
+  return scope === void 0 ? is ?? tagName : `${scope}:${tagName}`;
+}
+function splitScopedSelector(selector) {
+  const colon = selector.indexOf(":");
+  return colon === -1 ? [void 0, selector] : [selector.slice(0, colon), selector.slice(colon + 1)];
 }
 
 // ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
@@ -25902,9 +25912,15 @@ function parseTemplateDeclaration(cursor, token) {
 // ../packages/compiler/src/parser/states/parse-element/parse-element.state.ts
 function parseElement(cursor, parseNode, token) {
   cursor.advance();
-  const tagName = token.parts[0];
-  const nameSpan = cursor.findSpan(tagName, token.span.start);
+  const written = token.parts[0];
+  const writtenSpan = cursor.findSpan(written, token.span.start);
+  const [scope, tagName] = splitScopedSelector(written);
+  const nameSpan = scope === void 0 ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
+  const scopeSpan = scope === void 0 ? void 0 : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  if (scope !== void 0) {
+    assertScopedTag(scope, tagName, scopeSpan, nameSpan);
+  }
   const attributes = new Array();
   const classBindings = new Array();
   const styleBindings = new Array();
@@ -25997,6 +26013,10 @@ function parseElement(cursor, parseNode, token) {
       node.is = is.value;
       node.isSpan = is.span;
     }
+    if (scope !== void 0) {
+      node.scope = scope;
+      node.scopeSpan = scopeSpan;
+    }
     if (ref) {
       assertNameableElement(node, ref);
       node.ref = ref;
@@ -26020,14 +26040,16 @@ function parseElement(cursor, parseNode, token) {
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
   }
   const { children } = node;
-  while (!isTagClose(cursor, tagName)) {
+  while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
       children.push(child);
     }
   }
   cursor.advance();
-  node.closeNameSpan = cursor.findSpan(tagName, cursor.getCurrentToken().value.span.start);
+  const closing = cursor.getCurrentToken().value;
+  const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
+  node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
   setTemplateContent(node);
   return node;
 }
@@ -26145,14 +26167,23 @@ function assertNameableElement(element, ref) {
     throw new Error(`<${tagName}> cannot declare #${ref.name}: its structural directives may not render it. Declare the ref on an element inside it, whose content is a scope of its own`, { cause: ref.span });
   }
 }
-function isTagClose(cursor, tagName) {
+function assertScopedTag(scope, tagName, scopeSpan, nameSpan) {
+  const invalid = describeInvalidScopeName(scope);
+  if (invalid) {
+    throw new Error(invalid, { cause: scopeSpan });
+  }
+  if (!isValidCustomElementName(tagName, false)) {
+    throw new Error(`<${scope}:${tagName}> names a scope, which holds only components: ${tagName} is not a custom element name`, { cause: nameSpan });
+  }
+}
+function isTagClose(cursor, tagName, written) {
   const nextToken = cursor.peek();
   switch (nextToken.type) {
     case 42 /* EOF */:
       throw new Error(`Expected closing tag ${tagName} while file is over`);
     case 4 /* TAG_CLOSE_NAME */:
       const tokenTagName = nextToken.parts[0];
-      if (tokenTagName === tagName) {
+      if (tokenTagName === tagName || tokenTagName === written) {
         return true;
       } else {
         throw `Expected closing tag ${tagName}, found ${tokenTagName}`;
@@ -27274,9 +27305,9 @@ function resolveLocal(sourceFile, localName, finder, context, visitedExports) {
       return { sourceFile, declaration };
     }
     if ((0, import_typescript15.isImportDeclaration)(statement)) {
-      const importedName = getImportedName(statement, localName);
-      if (importedName) {
-        return resolveImported(sourceFile, statement.moduleSpecifier, importedName, finder, context, visitedExports);
+      const importedName2 = getImportedName(statement, localName);
+      if (importedName2) {
+        return resolveImported(sourceFile, statement.moduleSpecifier, importedName2, finder, context, visitedExports);
       }
     }
   }
@@ -29334,7 +29365,7 @@ function getNativeEventType({ eventMap, foreign }, name) {
   return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? "any" : "Event"})`;
 }
 function isCustomElementTag(tagName) {
-  return /^[a-z][a-z0-9._\-]*-[a-z0-9._\-]*$/.test(tagName);
+  return /^(?:[A-Za-z][\w-]*:)?[a-z][a-z0-9._\-]*-[a-z0-9._\-]*$/.test(tagName);
 }
 function instantiate(base, names) {
   return names.length ? `${base}<${names.join(", ")}>` : base;
@@ -30256,6 +30287,22 @@ function parseTemplate(input) {
 }
 async function typeCheckTemplateTolerant(input, nodes, metadatas, shadowingMembers = [], customElements = [], symbols = [], reactiveMembers = [], ssr, strictEvents = true, rejectUnsafeBindings = true) {
   return await new TypeChecker(input, nodes).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
+}
+async function resolveScopeMetadatas(local, scope, cache) {
+  const { name, elements, directives } = scope;
+  const entries = elements.concat(directives);
+  const resolved = await Promise.all(entries.map(({ imported, local: local2, baseDir, path }) => cache.getImport(imported, local2, baseDir, path)));
+  const copies = new Array(entries.length);
+  for (let i2 = 0; i2 < entries.length; i2++) {
+    const { key, local: className } = entries[i2];
+    const metadata = resolved[i2];
+    const kind = i2 < elements.length ? "component" : "directive";
+    if (metadata.type !== kind) {
+      throw new Error(`${kind === "component" ? "Element" : "Directive"} "${key}" of the scope "${name}" is ${className}, which is not a ${kind}`);
+    }
+    copies[i2] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key } };
+  }
+  return copies;
 }
 
 // ../packages/compiler/src/lexer/utils/binding-context/binding-context.utils.ts
@@ -31808,8 +31855,8 @@ function collectSignalImportBindings(sourceFile) {
       namespaces.add(namedBindings.name.text);
     } else {
       for (let i2 = 0; i2 < namedBindings.elements.length; i2++) {
-        const { name, propertyName } = namedBindings.elements[i2];
-        if (SIGNAL_EXPORTS.has((propertyName ?? name).text)) {
+        const { name, propertyName: propertyName2 } = namedBindings.elements[i2];
+        if (SIGNAL_EXPORTS.has((propertyName2 ?? name).text)) {
           named.add(name.text);
         }
       }
@@ -31900,6 +31947,83 @@ function isReactiveExport(modulePath, exportName, compilerOptions = DEFAULT_COMP
 // ../packages/compiler/src/utils/component-logic/component-logic.utils.ts
 var ASSIGNMENTS = { first: import_typescript21.SyntaxKind.FirstAssignment, last: import_typescript21.SyntaxKind.LastAssignment };
 
+// ../packages/compiler/src/utils/scope-export/scope-export.utils.ts
+var import_typescript22 = require("typescript");
+var SCOPE_VARIABLE_FINDER = {
+  local: (statement, localName) => findVariable2(statement, localName),
+  exported: (statement, exportedName) => (0, import_typescript22.isVariableStatement)(statement) && statement.modifiers?.some((modifier) => modifier.kind === import_typescript22.SyntaxKind.ExportKeyword) ? findVariable2(statement, exportedName) : void 0
+};
+function readScopeExport(modulePath, exportName, compilerOptions = DEFAULT_COMPILER_OPTIONS) {
+  const variable = resolveModuleExport(modulePath, exportName, SCOPE_VARIABLE_FINDER, { compilerOptions, dependencies: /* @__PURE__ */ new Set(), visitedClasses: /* @__PURE__ */ new Set() });
+  const initializer = variable?.declaration.initializer;
+  if (!initializer || !(0, import_typescript22.isCallExpression)(initializer) || !(0, import_typescript22.isIdentifier)(initializer.expression) || getCoreImport(initializer.expression, variable.sourceFile) !== "createScope") {
+    return void 0;
+  }
+  const { sourceFile } = variable;
+  const [nameArgument, options] = initializer.arguments;
+  if (!nameArgument || !(0, import_typescript22.isStringLiteralLike)(nameArgument)) {
+    throw new Error(`The scope ${exportName} of ${modulePath} must be named by a string, createScope('legacy', { \u2026 }): the templates write the name before the tags`);
+  }
+  const name = nameArgument.text;
+  if (options && !(0, import_typescript22.isObjectLiteralExpression)(options)) {
+    throw new Error(`The scope "${name}" of ${modulePath} must declare its elements and its directives in an object literal, createScope('${name}', { elements: { \u2026 }, directives: { \u2026 } }): the compiler reads them without running the code`);
+  }
+  return {
+    name,
+    elements: readEntries(options, "elements", name, sourceFile),
+    directives: readEntries(options, "directives", name, sourceFile)
+  };
+}
+function readEntries(options, member, name, sourceFile) {
+  const entries = new Array();
+  const property = options?.properties.find((option) => option.name !== void 0 && propertyName(option.name) === member);
+  if (!property) {
+    return entries;
+  }
+  const initializer = (0, import_typescript22.isPropertyAssignment)(property) ? property.initializer : void 0;
+  if (!initializer || !(0, import_typescript22.isObjectLiteralExpression)(initializer)) {
+    throw new Error(`The ${member} of the scope "${name}" of ${sourceFile.fileName} must be an object literal: the compiler reads them without running the code`);
+  }
+  for (let i2 = 0; i2 < initializer.properties.length; i2++) {
+    const entry = initializer.properties[i2];
+    const key = (0, import_typescript22.isPropertyAssignment)(entry) || (0, import_typescript22.isShorthandPropertyAssignment)(entry) ? propertyName(entry.name) : void 0;
+    const value = (0, import_typescript22.isPropertyAssignment)(entry) ? entry.initializer : (0, import_typescript22.isShorthandPropertyAssignment)(entry) ? entry.name : void 0;
+    if (key === void 0 || !value || !(0, import_typescript22.isIdentifier)(value)) {
+      throw new Error(`The ${member} of the scope "${name}" of ${sourceFile.fileName} must be written as 'name': Class, the class imported or declared by the module: the compiler reads them without running the code`);
+    }
+    entries.push(toEntry(key, value.text, sourceFile));
+  }
+  return entries;
+}
+function toEntry(key, local, sourceFile) {
+  const { fileName } = sourceFile;
+  const baseDir = fileName.slice(0, Math.max(fileName.lastIndexOf("/"), fileName.lastIndexOf("\\")));
+  for (let i2 = 0; i2 < sourceFile.statements.length; i2++) {
+    const statement = sourceFile.statements[i2];
+    if ((0, import_typescript22.isImportDeclaration)(statement) && (0, import_typescript22.isStringLiteral)(statement.moduleSpecifier)) {
+      const imported = importedName(statement.importClause, local);
+      if (imported) {
+        return { key, imported, local, path: statement.moduleSpecifier.text, baseDir };
+      }
+    }
+  }
+  return { key, imported: local, local, path: fileName, baseDir };
+}
+function importedName(importClause, local) {
+  if (importClause?.name?.text === local) {
+    return "default";
+  }
+  const bindings = importClause?.namedBindings;
+  const element = bindings && (0, import_typescript22.isNamedImports)(bindings) ? bindings.elements.find(({ name }) => name.text === local) : void 0;
+  return element && (element.propertyName ?? element.name).text;
+}
+function propertyName(name) {
+  return (0, import_typescript22.isIdentifier)(name) || (0, import_typescript22.isStringLiteralLike)(name) ? name.text : void 0;
+}
+function findVariable2(statement, name) {
+  return (0, import_typescript22.isVariableStatement)(statement) ? statement.declarationList.declarations.find((declaration) => (0, import_typescript22.isIdentifier)(declaration.name) && declaration.name.text === name) : void 0;
+}
+
 // ../packages/compiler/src/utils/template-parts/template-parts.utils.ts
 var NOT_A_NAME = /[\s:]/;
 function collectTemplateParts(ast) {
@@ -31985,25 +32109,25 @@ function readName2(text, start, end) {
 // ../packages/language-core/src/lib/component-definition/component-definition.ts
 var import_node_fs3 = require("fs");
 var import_node_path3 = require("path");
-var import_typescript23 = require("typescript");
+var import_typescript24 = require("typescript");
 
 // ../packages/language-core/src/lib/utils/component-options/component-options.utils.ts
-var import_typescript22 = require("typescript");
+var import_typescript23 = require("typescript");
 function findStringOptions(decorator, names) {
   const options = new Array();
-  const { properties: properties2 } = decorator.expression.arguments.find(import_typescript22.isObjectLiteralExpression) ?? {};
+  const { properties: properties2 } = decorator.expression.arguments.find(import_typescript23.isObjectLiteralExpression) ?? {};
   for (let i2 = 0; properties2 && i2 < properties2.length; i2++) {
     const property = properties2[i2];
-    if (!(0, import_typescript22.isPropertyAssignment)(property) || !(0, import_typescript22.isIdentifier)(property.name) || !names.includes(property.name.text)) {
+    if (!(0, import_typescript23.isPropertyAssignment)(property) || !(0, import_typescript23.isIdentifier)(property.name) || !names.includes(property.name.text)) {
       continue;
     }
     const { initializer } = property;
-    if ((0, import_typescript22.isStringLiteral)(initializer)) {
+    if ((0, import_typescript23.isStringLiteral)(initializer)) {
       options.push({ name: property.name.text, literal: initializer });
-    } else if ((0, import_typescript22.isArrayLiteralExpression)(initializer)) {
+    } else if ((0, import_typescript23.isArrayLiteralExpression)(initializer)) {
       for (let j = 0; j < initializer.elements.length; j++) {
         const element = initializer.elements[j];
-        if ((0, import_typescript22.isStringLiteral)(element)) {
+        if ((0, import_typescript23.isStringLiteral)(element)) {
           options.push({ name: property.name.text, literal: element });
         }
       }
@@ -32106,7 +32230,7 @@ async function getComponentDefinition(fileName, text, offset) {
 }
 async function extractComponents(fileName, text) {
   try {
-    const metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript23.createSourceFile)(fileName, text, import_typescript23.ScriptTarget.Latest, true));
+    const metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript24.createSourceFile)(fileName, text, import_typescript24.ScriptTarget.Latest, true));
     if (metadatas?.size) {
       return Array.from(metadatas.values());
     }
@@ -32121,15 +32245,15 @@ function resolveUrls(fileName, urls) {
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
 var import_node_fs7 = require("fs");
 var import_node_path9 = require("path");
-var import_typescript31 = require("typescript");
+var import_typescript32 = require("typescript");
 
 // ../packages/language-core/src/lib/template-analysis/template-analysis.ts
 var import_node_path8 = require("path");
-var import_typescript30 = require("typescript");
+var import_typescript31 = require("typescript");
 
 // ../packages/language-core/src/lib/language-service/language-service.ts
 var import_node_fs4 = require("fs");
-var import_typescript24 = require("typescript");
+var import_typescript25 = require("typescript");
 var documentOverlays = /* @__PURE__ */ new Map();
 var projectLanguageServices = /* @__PURE__ */ new Map();
 var ProjectLanguageService = class {
@@ -32204,7 +32328,7 @@ var ProjectLanguageService = class {
     }
     this._compilerOptions = compilerOptions;
     this._projectFileNames = fileNames;
-    this._languageService ??= (0, import_typescript24.createLanguageService)(this._createHost(), (0, import_typescript24.createDocumentRegistry)());
+    this._languageService ??= (0, import_typescript25.createLanguageService)(this._createHost(), (0, import_typescript25.createDocumentRegistry)());
     return this._languageService;
   }
   /**
@@ -32318,17 +32442,17 @@ var ProjectLanguageService = class {
       },
       getScriptSnapshot: (fileName) => {
         const text = this._readFile(fileName);
-        return text === void 0 ? void 0 : import_typescript24.ScriptSnapshot.fromString(text);
+        return text === void 0 ? void 0 : import_typescript25.ScriptSnapshot.fromString(text);
       },
       getCurrentDirectory: () => process.cwd(),
       getCompilationSettings: () => this._compilerOptions ?? {},
-      getDefaultLibFileName: (options) => (0, import_typescript24.getDefaultLibFilePath)(options),
+      getDefaultLibFileName: (options) => (0, import_typescript25.getDefaultLibFilePath)(options),
       fileExists: (fileName) => this._virtualFiles.has(fileName) || documentOverlays.has(normalizeFileName2(fileName)) || this._realFileExists(fileName),
       readFile: (fileName) => this._readFile(fileName),
-      readDirectory: import_typescript24.sys.readDirectory,
+      readDirectory: import_typescript25.sys.readDirectory,
       directoryExists: (directoryName) => this._directoryExists(directoryName),
-      getDirectories: import_typescript24.sys.getDirectories,
-      realpath: import_typescript24.sys.realpath
+      getDirectories: import_typescript25.sys.getDirectories,
+      realpath: import_typescript25.sys.realpath
     };
     if (this._cachesRealFiles) {
       host.resolveModuleNameLiterals = (moduleLiterals, containingFile, redirectedReference, options, containingSourceFile) => this._resolveModuleNameLiterals(host, moduleLiterals, containingFile, redirectedReference, options, containingSourceFile);
@@ -32348,8 +32472,8 @@ var ProjectLanguageService = class {
    * @returns The resolution of each module, in the order of the specifiers.
    */
   _resolveModuleNameLiterals(host, moduleLiterals, containingFile, redirectedReference, options, containingSourceFile) {
-    const cache = this._moduleResolutionCache ??= (0, import_typescript24.createModuleResolutionCache)(process.cwd(), (fileName) => fileName, options);
-    return moduleLiterals.map((literal) => (0, import_typescript24.resolveModuleName)(literal.text, containingFile, options, host, cache, redirectedReference, (0, import_typescript24.getModeForUsageLocation)(containingSourceFile, literal, options)));
+    const cache = this._moduleResolutionCache ??= (0, import_typescript25.createModuleResolutionCache)(process.cwd(), (fileName) => fileName, options);
+    return moduleLiterals.map((literal) => (0, import_typescript25.resolveModuleName)(literal.text, containingFile, options, host, cache, redirectedReference, (0, import_typescript25.getModeForUsageLocation)(containingSourceFile, literal, options)));
   }
   /**
    * Reads a file: a virtual shim, the unsaved text of an open document, or the file on disk.
@@ -32363,7 +32487,7 @@ var ProjectLanguageService = class {
       return virtual.content;
     }
     const overlay = documentOverlays.get(normalizeFileName2(fileName));
-    return overlay ? overlay.content : this._realFileExists(fileName) ? import_typescript24.sys.readFile(fileName) : void 0;
+    return overlay ? overlay.content : this._realFileExists(fileName) ? import_typescript25.sys.readFile(fileName) : void 0;
   }
   /**
    * Tells whether a real file exists on disk, as read once while the real files are cached (see {@link cacheRealFiles}).
@@ -32372,7 +32496,7 @@ var ProjectLanguageService = class {
    * @returns `true` if the file exists.
    */
   _realFileExists(fileName) {
-    return this._cachesRealFiles ? readOnce(this._realFileExistence, fileName, import_typescript24.sys.fileExists) : import_typescript24.sys.fileExists(fileName);
+    return this._cachesRealFiles ? readOnce(this._realFileExistence, fileName, import_typescript25.sys.fileExists) : import_typescript25.sys.fileExists(fileName);
   }
   /**
    * Tells whether a directory exists on disk, as read once while the real files are cached (see {@link cacheRealFiles}).
@@ -32381,7 +32505,7 @@ var ProjectLanguageService = class {
    * @returns `true` if the directory exists.
    */
   _directoryExists(directoryName) {
-    return this._cachesRealFiles ? readOnce(this._directoryExistence, directoryName, import_typescript24.sys.directoryExists) : import_typescript24.sys.directoryExists(directoryName);
+    return this._cachesRealFiles ? readOnce(this._directoryExistence, directoryName, import_typescript25.sys.directoryExists) : import_typescript25.sys.directoryExists(directoryName);
   }
   /**
    * Synthetic version string for a real file, based on its mtime, so the
@@ -32428,7 +32552,7 @@ function removeDocumentOverlay(fileName) {
   documentOverlays.delete(normalizeFileName2(fileName));
 }
 function readDocument(fileName) {
-  return documentOverlays.get(normalizeFileName2(fileName))?.content ?? (import_typescript24.sys.fileExists(fileName) ? import_typescript24.sys.readFile(fileName) : void 0);
+  return documentOverlays.get(normalizeFileName2(fileName))?.content ?? (import_typescript25.sys.fileExists(fileName) ? import_typescript25.sys.readFile(fileName) : void 0);
 }
 function upsertVirtualFile(virtualPath, content) {
   defaultProjectLanguageService.upsertVirtualFile(virtualPath, content);
@@ -32453,7 +32577,7 @@ function readOnce(facts, path, read) {
 }
 
 // ../packages/language-core/src/lib/template-metadata-cache/template-metadata-cache.ts
-var import_typescript26 = require("typescript");
+var import_typescript27 = require("typescript");
 
 // ../packages/language-core/src/lib/utils/module-entries/module-entries.utils.ts
 var import_node_fs5 = require("fs");
@@ -32474,14 +32598,14 @@ function listModuleEntries(directory) {
 // ../packages/language-core/src/lib/utils/module-path/module-path.utils.ts
 var import_node_fs6 = require("fs");
 var import_node_path4 = require("path");
-var import_typescript25 = require("typescript");
-var DEFAULT_COMPILER_OPTIONS2 = { module: import_typescript25.ModuleKind.ESNext, moduleResolution: import_typescript25.ModuleResolutionKind.Bundler };
+var import_typescript26 = require("typescript");
+var DEFAULT_COMPILER_OPTIONS2 = { module: import_typescript26.ModuleKind.ESNext, moduleResolution: import_typescript26.ModuleResolutionKind.Bundler };
 function resolveModule(baseDir, modulePath, compilerOptions = DEFAULT_COMPILER_OPTIONS2) {
   if (modulePath.startsWith(".")) {
     const fileName = resolveRelativePath(baseDir, modulePath);
     return fileName ? { fileName, external: false } : void 0;
   }
-  const { resolvedModule } = (0, import_typescript25.resolveModuleName)(modulePath, resolvePosixPath(baseDir, "__template__.ts"), compilerOptions, import_typescript25.sys);
+  const { resolvedModule } = (0, import_typescript26.resolveModuleName)(modulePath, resolvePosixPath(baseDir, "__template__.ts"), compilerOptions, import_typescript26.sys);
   return resolvedModule && { fileName: toPosixPath2(resolvedModule.resolvedFileName), external: !!resolvedModule.isExternalLibraryImport };
 }
 function resolveModulePath2(baseDir, modulePath, compilerOptions) {
@@ -32574,6 +32698,10 @@ var TemplateMetadataCache = class {
     const symbol = { type: "symbol", modulePath: resolved.fileName, reactive: imported === "*" || isReactiveExport(resolved.fileName, imported, this._compilerOptions) };
     if (resolved.external) {
       symbol.importPath = path;
+    }
+    const scope = imported === "*" ? void 0 : readScopeExport(resolved.fileName, imported, this._compilerOptions);
+    if (scope) {
+      symbol.scope = scope;
     }
     return symbol;
   }
@@ -32682,7 +32810,7 @@ var TemplateMetadataCache = class {
     if (cached?.text === text) {
       return cached.metadatas;
     }
-    const sourceFile = (0, import_typescript26.createSourceFile)(fileName, text, import_typescript26.ScriptTarget.Latest, true);
+    const sourceFile = (0, import_typescript27.createSourceFile)(fileName, text, import_typescript27.ScriptTarget.Latest, true);
     const components = await extractComponentsMetadataFromSourceFile(sourceFile, this._compilerOptions);
     const metadatas = new Map(components);
     const directives = await extractDirectivesMetadataFromSourceFile(sourceFile, this._compilerOptions);
@@ -32698,18 +32826,18 @@ var TemplateMetadataCache = class {
 
 // ../packages/language-core/src/lib/utils/compiler-options/compiler-options.utils.ts
 var import_node_path5 = require("path");
-var import_typescript27 = require("typescript");
+var import_typescript28 = require("typescript");
 function loadTsConfig(fromDir) {
-  const configPath = (0, import_typescript27.findConfigFile)(fromDir, import_typescript27.sys.fileExists, "tsconfig.json");
+  const configPath = (0, import_typescript28.findConfigFile)(fromDir, import_typescript28.sys.fileExists, "tsconfig.json");
   if (!configPath) {
     return { options: {}, fileNames: [] };
   }
-  const configFile = (0, import_typescript27.readConfigFile)(configPath, import_typescript27.sys.readFile);
-  const parsed = (0, import_typescript27.parseJsonConfigFileContent)(configFile.config, import_typescript27.sys, (0, import_node_path5.dirname)(configPath));
+  const configFile = (0, import_typescript28.readConfigFile)(configPath, import_typescript28.sys.readFile);
+  const parsed = (0, import_typescript28.parseJsonConfigFileContent)(configFile.config, import_typescript28.sys, (0, import_node_path5.dirname)(configPath));
   return { options: parsed.options, fileNames: parsed.fileNames };
 }
 function findTsConfigPath(fromDir) {
-  return (0, import_typescript27.findConfigFile)(fromDir, import_typescript27.sys.fileExists, "tsconfig.json");
+  return (0, import_typescript28.findConfigFile)(fromDir, import_typescript28.sys.fileExists, "tsconfig.json");
 }
 
 // ../packages/language-core/src/lib/utils/shim/shim.utils.ts
@@ -32740,25 +32868,25 @@ function buildTypecheckShim(componentData, shimPath, body) {
 }
 
 // ../packages/language-core/src/lib/utils/symbol-kind/symbol-kind.utils.ts
-var import_typescript28 = require("typescript");
+var import_typescript29 = require("typescript");
 var KINDS = [
-  [import_typescript28.SymbolFlags.Class, import_typescript28.ScriptElementKind.classElement],
-  [import_typescript28.SymbolFlags.Enum, import_typescript28.ScriptElementKind.enumElement],
-  [import_typescript28.SymbolFlags.Interface, import_typescript28.ScriptElementKind.interfaceElement],
-  [import_typescript28.SymbolFlags.TypeAlias, import_typescript28.ScriptElementKind.typeElement],
-  [import_typescript28.SymbolFlags.Function, import_typescript28.ScriptElementKind.functionElement],
-  [import_typescript28.SymbolFlags.BlockScopedVariable, import_typescript28.ScriptElementKind.constElement],
-  [import_typescript28.SymbolFlags.Variable, import_typescript28.ScriptElementKind.variableElement],
-  [import_typescript28.SymbolFlags.Module, import_typescript28.ScriptElementKind.moduleElement]
+  [import_typescript29.SymbolFlags.Class, import_typescript29.ScriptElementKind.classElement],
+  [import_typescript29.SymbolFlags.Enum, import_typescript29.ScriptElementKind.enumElement],
+  [import_typescript29.SymbolFlags.Interface, import_typescript29.ScriptElementKind.interfaceElement],
+  [import_typescript29.SymbolFlags.TypeAlias, import_typescript29.ScriptElementKind.typeElement],
+  [import_typescript29.SymbolFlags.Function, import_typescript29.ScriptElementKind.functionElement],
+  [import_typescript29.SymbolFlags.BlockScopedVariable, import_typescript29.ScriptElementKind.constElement],
+  [import_typescript29.SymbolFlags.Variable, import_typescript29.ScriptElementKind.variableElement],
+  [import_typescript29.SymbolFlags.Module, import_typescript29.ScriptElementKind.moduleElement]
 ];
 function getSymbolKind(checker, symbol) {
-  const { flags } = symbol.flags & import_typescript28.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-  return KINDS.find(([flag]) => flags & flag)?.[1] ?? import_typescript28.ScriptElementKind.unknown;
+  const { flags } = symbol.flags & import_typescript29.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  return KINDS.find(([flag]) => flags & flag)?.[1] ?? import_typescript29.ScriptElementKind.unknown;
 }
 
 // ../packages/language-core/src/lib/utils/xaendar-config/xaendar-config.utils.ts
 var import_node_path7 = require("path");
-var import_typescript29 = require("typescript");
+var import_typescript30 = require("typescript");
 function readCustomElements(fromDir) {
   const config = readConfig(fromDir);
   const library = config && findLibrary2(config, fromDir);
@@ -32782,9 +32910,9 @@ function readSecurity(fromDir) {
   return config && !findLibrary2(config, fromDir) ? config.config.security : void 0;
 }
 function readConfig(fromDir) {
-  const configPath = (0, import_typescript29.findConfigFile)(fromDir, import_typescript29.sys.fileExists, "xaendar.json");
+  const configPath = (0, import_typescript30.findConfigFile)(fromDir, import_typescript30.sys.fileExists, "xaendar.json");
   if (configPath) {
-    const { config, error } = (0, import_typescript29.readConfigFile)(configPath, import_typescript29.sys.readFile);
+    const { config, error } = (0, import_typescript30.readConfigFile)(configPath, import_typescript30.sys.readFile);
     return error ? void 0 : { config, dir: (0, import_node_path7.dirname)(configPath) };
   }
 }
@@ -32820,8 +32948,8 @@ async function analyze(templatePath, source, components, shimName) {
   try {
     ast = parseTemplate(source);
     const { shadowingMembers, reactiveMembers, dependencies } = extractMembers(componentFiles, project, options);
-    const { imports, symbols, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
-    const metadatas = imports.map(({ metadata }) => metadata);
+    const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
+    const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
     const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
     const shim = createShim(componentFiles, typeCheck, project, shimName);
@@ -32943,8 +33071,8 @@ function extractMembers(components, project, compilerOptions) {
   for (const [fileName, classNames] of components) {
     project.registerRealFile(fileName);
     dependencies.add(normalizeFileName2(fileName));
-    const sourceFile = (0, import_typescript30.createSourceFile)(fileName, readDocument(fileName) ?? "", import_typescript30.ScriptTarget.Latest, true);
-    const classes = sourceFile.statements.filter((statement) => (0, import_typescript30.isClassDeclaration)(statement) && !!statement.name && classNames.includes(statement.name.text));
+    const sourceFile = (0, import_typescript31.createSourceFile)(fileName, readDocument(fileName) ?? "", import_typescript31.ScriptTarget.Latest, true);
+    const classes = sourceFile.statements.filter((statement) => (0, import_typescript31.isClassDeclaration)(statement) && !!statement.name && classNames.includes(statement.name.text));
     for (let i2 = 0; i2 < classes.length; i2++) {
       const members = extractComponentMembers(sourceFile, classes[i2], compilerOptions);
       for (let j = 0; j < members.shadowingMembers.length; j++) {
@@ -32963,6 +33091,7 @@ function extractMembers(components, project, compilerOptions) {
 async function resolveImports(ast, templateDir, cache, options) {
   const imports = new Array();
   const symbols = new Array();
+  const scoped = new Array();
   const errors = new Array();
   const importNodes = ast.filter((node) => node.type === 11 /* Import */);
   for (let i2 = 0; i2 < importNodes.length; i2++) {
@@ -32979,6 +33108,9 @@ async function resolveImports(ast, templateDir, cache, options) {
         const imported = await cache.getImport(specifier.imported, specifier.local, templateDir, node.path);
         if (imported.type === "symbol") {
           symbols.push(Object.assign({}, specifier, imported));
+          if (imported.scope) {
+            scoped.push(...await resolveScopeMetadatas(specifier.local, imported.scope, cache));
+          }
         } else {
           imports.push({ node, specifier, metadata: imported });
         }
@@ -32988,7 +33120,7 @@ async function resolveImports(ast, templateDir, cache, options) {
       }
     }
   }
-  return { imports, symbols, errors };
+  return { imports, symbols, scoped, errors };
 }
 function toError(error) {
   return error instanceof Error ? error : new Error(String(error));
@@ -32996,7 +33128,7 @@ function toError(error) {
 
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
 async function getComponentDiagnostics(fileName, text) {
-  const sourceFile = (0, import_typescript31.createSourceFile)(fileName, text, import_typescript31.ScriptTarget.Latest, true);
+  const sourceFile = (0, import_typescript32.createSourceFile)(fileName, text, import_typescript32.ScriptTarget.Latest, true);
   const diagnostics = findMissingFiles(sourceFile);
   const { options } = loadTsConfig((0, import_node_path9.dirname)(fileName));
   const errors = findWebComponentErrors(sourceFile, true, readSsr((0, import_node_path9.dirname)(fileName)), options);
@@ -33066,7 +33198,7 @@ function toSpan(literal) {
 
 // ../packages/language-core/src/lib/template-completions/template-completions.ts
 var import_node_path12 = require("path");
-var import_typescript33 = require("typescript");
+var import_typescript34 = require("typescript");
 
 // ../packages/language-core/src/lib/utils/component-parts/component-parts.utils.ts
 var import_node_path10 = require("path");
@@ -33104,16 +33236,16 @@ function getComponentParts(metadata, read = readDocument) {
 
 // ../packages/language-core/src/lib/utils/css-properties/css-properties.utils.ts
 var import_node_path11 = require("path");
-var import_typescript32 = require("typescript");
+var import_typescript33 = require("typescript");
 var DECLARATION_RE = /interface CSSStyle(?:Declaration|Properties)\b[^{]*\{/g;
 var PROPERTY_RE = /^ {4}(\w+): string;$/gm;
 var NOT_PROPERTIES = /* @__PURE__ */ new Set(["cssText", "cssFloat"]);
 var properties;
-function getCssProperties(readFile = import_typescript32.sys.readFile) {
+function getCssProperties(readFile = import_typescript33.sys.readFile) {
   if (properties) {
     return properties;
   }
-  const source = readFile((0, import_node_path11.join)((0, import_node_path11.dirname)((0, import_typescript32.getDefaultLibFilePath)({})), "lib.dom.d.ts")) ?? "";
+  const source = readFile((0, import_node_path11.join)((0, import_node_path11.dirname)((0, import_typescript33.getDefaultLibFilePath)({})), "lib.dom.d.ts")) ?? "";
   const names = /* @__PURE__ */ new Set(["float"]);
   for (const { index } of source.matchAll(DECLARATION_RE)) {
     for (const [, name] of source.slice(index, source.indexOf("\n}", index)).matchAll(PROPERTY_RE)) {
@@ -33162,7 +33294,7 @@ var TRIGGER_SNIPPETS = {
 var RETRIGGERING_TRIGGERS = /* @__PURE__ */ new Set(["when", "prefetch"]);
 var RETRIGGERING_KEYWORDS = /* @__PURE__ */ new Set(["if", "else if", "for", "switch", "import"]);
 var SERVER_KEYWORDS = /* @__PURE__ */ new Set(["hydrate", "client"]);
-var TYPE_KINDS = /* @__PURE__ */ new Set([import_typescript33.ScriptElementKind.interfaceElement, import_typescript33.ScriptElementKind.typeElement]);
+var TYPE_KINDS = /* @__PURE__ */ new Set([import_typescript34.ScriptElementKind.interfaceElement, import_typescript34.ScriptElementKind.typeElement]);
 function getTemplateCompletions(analysis, offset) {
   const shimPosition = findShimPosition(analysis, offset);
   if (!shimPosition) {
@@ -33192,7 +33324,7 @@ async function getTemplateExpressionCompletions(templatePath, source, offset, co
   const members = new Array();
   for (let i2 = 0; i2 < allCompletions.length; i2++) {
     const completion = allCompletions[i2];
-    const isMethod = completion.kind === import_typescript33.ScriptElementKind.memberFunctionElement;
+    const isMethod = completion.kind === import_typescript34.ScriptElementKind.memberFunctionElement;
     if (kind !== "handler" || isMethod) {
       members.push({ ...completion, sortText: getMemberSortText(origins.get(completion.name), isMethod) });
     }
@@ -33201,7 +33333,7 @@ async function getTemplateExpressionCompletions(templatePath, source, offset, co
   for (let i2 = 0; i2 < symbols.length; i2++) {
     const symbol = symbols[i2];
     const isValue = !TYPE_KINDS.has(symbol.kind);
-    if (isValue && !origins.has(symbol.name) && (kind !== "handler" || symbol.kind === import_typescript33.ScriptElementKind.functionElement)) {
+    if (isValue && !origins.has(symbol.name) && (kind !== "handler" || symbol.kind === import_typescript34.ScriptElementKind.functionElement)) {
       members.push(symbol);
     }
   }
@@ -33210,7 +33342,7 @@ async function getTemplateExpressionCompletions(templatePath, source, offset, co
   }
   const variables = getTemplateNames(analysis, identifier);
   const names = new Set(variables);
-  const proposed = variables.map((name, index) => ({ name, kind: import_typescript33.ScriptElementKind.letElement, sortText: `0${String(index).padStart(3, "0")}`, replacementSpan: span }));
+  const proposed = variables.map((name, index) => ({ name, kind: import_typescript34.ScriptElementKind.letElement, sortText: `0${String(index).padStart(3, "0")}`, replacementSpan: span }));
   for (let i2 = 0; i2 < members.length; i2++) {
     if (!names.has(members[i2].name)) {
       proposed.push(members[i2]);
@@ -33227,7 +33359,7 @@ function getTemplateKeywordCompletions(templatePath, source, offset) {
   const available = readSsr((0, import_node_path12.dirname)(templatePath)) === false ? keywords.filter((keyword) => !isServerKeyword(keyword, !!clientPlaceholder)) : keywords;
   return available.map((keyword, index) => ({
     name: `@${keyword}`,
-    kind: import_typescript33.ScriptElementKind.keyword,
+    kind: import_typescript34.ScriptElementKind.keyword,
     sortText: String(index),
     replacementSpan: span,
     snippet: KEYWORD_SNIPPETS[keyword],
@@ -33245,7 +33377,7 @@ function getTemplateTriggerCompletions(source, offset) {
   const { names, span } = context;
   return names.map((name, index) => ({
     name,
-    kind: import_typescript33.ScriptElementKind.keyword,
+    kind: import_typescript34.ScriptElementKind.keyword,
     sortText: String(index),
     replacementSpan: span,
     snippet: TRIGGER_SNIPPETS[name] ?? name,
@@ -33264,13 +33396,13 @@ function getTemplateStyleCompletions(source, offset) {
   const [, property, unit] = match;
   if (unit === void 0) {
     const span2 = { start: offset - property.length, end: offset };
-    return getCssProperties().map((name) => ({ name, kind: import_typescript33.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span2 }));
+    return getCssProperties().map((name) => ({ name, kind: import_typescript34.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span2 }));
   }
   if (property.startsWith("--")) {
     return [];
   }
   const span = { start: offset - unit.length, end: offset };
-  return [...CSS_UNITS].map((name) => ({ name, kind: import_typescript33.ScriptElementKind.keyword, sortText: "0", replacementSpan: span }));
+  return [...CSS_UNITS].map((name) => ({ name, kind: import_typescript34.ScriptElementKind.keyword, sortText: "0", replacementSpan: span }));
 }
 function getTemplateKeyEventCompletions(source, offset) {
   const context = getBindingContext(source, offset);
@@ -33286,8 +33418,8 @@ function getTemplateKeyEventCompletions(source, offset) {
   const span = { start: offset - key.length, end: offset };
   const modifiers = Object.keys(KEY_MODIFIERS).filter((modifier) => !written.includes(modifier));
   const parts = written.includes("code") ? modifiers : modifiers.concat("code");
-  const completions = parts.map((name) => ({ name, kind: import_typescript33.ScriptElementKind.keyword, sortText: "1", replacementSpan: span }));
-  return written.includes("code") ? completions : COMMON_KEYS.map((name) => ({ name, kind: import_typescript33.ScriptElementKind.constElement, sortText: "0", replacementSpan: span })).concat(completions);
+  const completions = parts.map((name) => ({ name, kind: import_typescript34.ScriptElementKind.keyword, sortText: "1", replacementSpan: span }));
+  return written.includes("code") ? completions : COMMON_KEYS.map((name) => ({ name, kind: import_typescript34.ScriptElementKind.constElement, sortText: "0", replacementSpan: span })).concat(completions);
 }
 function getTemplateBindingCompletions(metadatas, source, offset) {
   const context = getBindingContext(source, offset);
@@ -33302,14 +33434,14 @@ function getTemplateBindingCompletions(metadatas, source, offset) {
   }
   const models = Array.from(owner.properties.keys()).filter((name) => owner.events.has(toModelChangeEvent(name)));
   if (kind === "twoWay") {
-    return models.map((name) => ({ name, kind: import_typescript33.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
+    return models.map((name) => ({ name, kind: import_typescript34.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
   }
   const events = [...owner.events.keys()].map((name) => ({ name: kind === "event" ? name : `(${name})`, kind: "event", sortText: "1", replacementSpan: span }));
   if (kind === "event") {
     return events;
   }
-  const properties2 = [...owner.properties.keys()].map((name) => ({ name, kind: import_typescript33.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
-  const twoWayBindings = models.map((name) => ({ name: `[(${name})]`, kind: import_typescript33.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
+  const properties2 = [...owner.properties.keys()].map((name) => ({ name, kind: import_typescript34.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
+  const twoWayBindings = models.map((name) => ({ name: `[(${name})]`, kind: import_typescript34.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
   return properties2.concat(twoWayBindings, events);
 }
 async function getTemplateSourceBindingCompletions(templatePath, source, offset) {
@@ -33373,7 +33505,7 @@ async function getTemplateExportPartsCompletions(templatePath, source, offset) {
   const listed = new Set(parseExportParts(value, 0).map(({ inner }) => inner));
   const written = entry.trimStart();
   const span = { start: offset - written.length, end: offset };
-  return parts.names.filter((name) => !listed.has(name) || name === written).map((name) => ({ name, kind: import_typescript33.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
+  return parts.names.filter((name) => !listed.has(name) || name === written).map((name) => ({ name, kind: import_typescript34.ScriptElementKind.memberVariableElement, sortText: "0", replacementSpan: span }));
 }
 function toSelectorCompletion(metadata) {
   return metadata.type === "component" && metadata.extends ? `${metadata.extends} is="${metadata.selector}"` : metadata.selector;
@@ -33414,14 +33546,14 @@ function getTemplateImportPathCompletions(templatePath, source, offset) {
   }
   const { directory, span } = context;
   if (directory === "") {
-    return ["./", "../"].map((name) => ({ name, kind: import_typescript33.ScriptElementKind.directory, sortText: "0", replacementSpan: span }));
+    return ["./", "../"].map((name) => ({ name, kind: import_typescript34.ScriptElementKind.directory, sortText: "0", replacementSpan: span }));
   }
   if (!directory.startsWith(".")) {
     return [];
   }
   return listModuleEntries(resolvePosixPath((0, import_node_path12.dirname)(templatePath), directory)).map(({ name, isDirectory }) => ({
     name,
-    kind: isDirectory ? import_typescript33.ScriptElementKind.directory : import_typescript33.ScriptElementKind.scriptElement,
+    kind: isDirectory ? import_typescript34.ScriptElementKind.directory : import_typescript34.ScriptElementKind.scriptElement,
     sortText: isDirectory ? "0" : "1",
     replacementSpan: span
   }));
@@ -33435,7 +33567,7 @@ function findShimPosition({ typeCheck, languageService, shimPath, bodyLineOffset
 }
 function getTemplateNames({ languageService, bodyLineOffset }, { shimFile, position }) {
   const bodyStart = shimFile.getPositionOfLineAndCharacter(bodyLineOffset, 0);
-  return languageService.getProgram().getTypeChecker().getSymbolsInScope(findNode(shimFile, position), import_typescript33.SymbolFlags.Variable).filter((symbol) => isTemplateName(symbol, shimFile, bodyStart)).map(({ name }) => name);
+  return languageService.getProgram().getTypeChecker().getSymbolsInScope(findNode(shimFile, position), import_typescript34.SymbolFlags.Variable).filter((symbol) => isTemplateName(symbol, shimFile, bodyStart)).map(({ name }) => name);
 }
 function isTemplateName({ name, valueDeclaration }, shimFile, bodyStart) {
   return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name);
@@ -33443,13 +33575,13 @@ function isTemplateName({ name, valueDeclaration }, shimFile, bodyStart) {
 function getMemberOrigins({ languageService }, { shimFile }) {
   const program = languageService.getProgram();
   const checker = program.getTypeChecker();
-  const root = shimFile.statements.find(import_typescript33.isVariableStatement).declarationList.declarations[0];
+  const root = shimFile.statements.find(import_typescript34.isVariableStatement).declarationList.declarations[0];
   const properties2 = checker.getPropertiesOfType(checker.getTypeAtLocation(root));
   const origins = /* @__PURE__ */ new Map();
   for (let i2 = 0; i2 < properties2.length; i2++) {
     const { name, valueDeclaration } = properties2[i2];
     const isDom = !valueDeclaration || program.isSourceFileDefaultLibrary(valueDeclaration.getSourceFile());
-    const isCustomElement = !isDom && (0, import_typescript33.isClassDeclaration)(valueDeclaration.parent) && valueDeclaration.parent.name?.text === "CustomElement";
+    const isCustomElement = !isDom && (0, import_typescript34.isClassDeclaration)(valueDeclaration.parent) && valueDeclaration.parent.name?.text === "CustomElement";
     origins.set(name, isDom ? 2 : isCustomElement ? 1 : 0);
   }
   return origins;
@@ -33459,8 +33591,8 @@ function getImportedSymbolCompletions({ languageService, bodyLineOffset }, { shi
   const completions = new Array();
   for (let i2 = 0; i2 < shimFile.statements.length; i2++) {
     const statement = shimFile.statements[i2];
-    const namedBindings = (0, import_typescript33.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
-    if (namedBindings && (0, import_typescript33.isNamespaceImport)(namedBindings)) {
+    const namedBindings = (0, import_typescript34.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
+    if (namedBindings && (0, import_typescript34.isNamespaceImport)(namedBindings)) {
       addImportedSymbol(completions, checker, namedBindings.name, span);
     } else if (namedBindings) {
       for (let j = 0; j < namedBindings.elements.length; j++) {
@@ -33501,7 +33633,7 @@ function getMemberSortText(origin, isMethod) {
   return String(origin * 2 + (isMethod ? 1 : 0) + 1);
 }
 function findNode(node, position) {
-  return (0, import_typescript33.forEachChild)(node, (child) => child.getStart() <= position && position <= child.getEnd() ? findNode(child, position) : void 0) ?? node;
+  return (0, import_typescript34.forEachChild)(node, (child) => child.getStart() <= position && position <= child.getEnd() ? findNode(child, position) : void 0) ?? node;
 }
 
 // ../packages/language-core/src/lib/template-definition/template-definition.ts
@@ -33577,7 +33709,7 @@ function addTarget(targets, span, declaration) {
 }
 
 // ../packages/language-core/src/lib/template-diagnostics/template-diagnostics.ts
-var import_typescript36 = require("typescript");
+var import_typescript37 = require("typescript");
 
 // ../packages/language-core/src/lib/template-imports/template-imports.ts
 function findUnusedImports(analysis) {
@@ -33685,7 +33817,7 @@ function describeMissingPart(name, { selector, extends: extended }, names) {
 }
 
 // ../packages/language-core/src/lib/template-warnings/template-warnings.ts
-var import_typescript34 = require("typescript");
+var import_typescript35 = require("typescript");
 function getTemplateWarnings(ast, shadowingMembers) {
   const warnings = new Array();
   const declared = new Set(shadowingMembers);
@@ -33717,32 +33849,32 @@ function findGlobalReads(expression) {
   return reads.filter(({ text }) => !guarded.has(text));
 }
 function collectGlobalReads(node, parent, reads, guarded) {
-  if ((0, import_typescript34.isTypeOfExpression)(node) && (0, import_typescript34.isIdentifier)(node.expression)) {
+  if ((0, import_typescript35.isTypeOfExpression)(node) && (0, import_typescript35.isIdentifier)(node.expression)) {
     guarded.add(node.expression.text);
-  } else if (!(0, import_typescript34.isIdentifier)(node)) {
+  } else if (!(0, import_typescript35.isIdentifier)(node)) {
     forEachExpressionChild(node, (child) => collectGlobalReads(child, node, reads, guarded));
   } else if (isBrowserOnlyGlobal(node.text) && !isMemberName(node, parent)) {
     reads.push(node);
   }
 }
 function isMemberName(node, parent) {
-  return ((0, import_typescript34.isPropertyAccessExpression)(parent) || (0, import_typescript34.isPropertyAssignment)(parent)) && parent.name === node;
+  return ((0, import_typescript35.isPropertyAccessExpression)(parent) || (0, import_typescript35.isPropertyAssignment)(parent)) && parent.name === node;
 }
 
 // ../packages/language-core/src/lib/utils/import-conflicts/import-conflicts.utils.ts
-var import_typescript35 = require("typescript");
+var import_typescript36 = require("typescript");
 var IMPORT_MEMBER_CONFLICT_CODE = 90001;
 function getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset) {
   const program = languageService.getProgram();
   const shimFile = program.getSourceFile(shimPath);
   const checker = program.getTypeChecker();
-  const root = shimFile.statements.find(import_typescript35.isVariableStatement).declarationList.declarations[0];
+  const root = shimFile.statements.find(import_typescript36.isVariableStatement).declarationList.declarations[0];
   const rootType = checker.getTypeAtLocation(root);
   let diagnostics;
   for (let i2 = 0; i2 < shimFile.statements.length; i2++) {
     const statement = shimFile.statements[i2];
-    const namedBindings = (0, import_typescript35.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
-    if (namedBindings && (0, import_typescript35.isNamespaceImport)(namedBindings)) {
+    const namedBindings = (0, import_typescript36.isImportDeclaration)(statement) && shimFile.getLineAndCharacterOfPosition(statement.getStart(shimFile)).line >= bodyLineOffset ? statement.importClause?.namedBindings : void 0;
+    if (namedBindings && (0, import_typescript36.isNamespaceImport)(namedBindings)) {
       diagnostics = checkConflict(diagnostics, namedBindings.name, checker, rootType, shimFile);
     } else if (namedBindings) {
       for (let j = 0; j < namedBindings.elements.length; j++) {
@@ -33761,7 +33893,7 @@ function checkConflict(diagnostics, name, checker, rootType, shimFile) {
     file: shimFile,
     start: name.getStart(shimFile),
     length: name.getWidth(shimFile),
-    category: import_typescript35.DiagnosticCategory.Error,
+    category: import_typescript36.DiagnosticCategory.Error,
     code: IMPORT_MEMBER_CONFLICT_CODE,
     messageText: `'${name.text}' is also a member of ${checker.typeToString(rootType)}: import it under another name (\u2026 as name), or rename the member.`
   });
@@ -33785,9 +33917,9 @@ function getTemplateDiagnostics({ analysis, error, ast }) {
       const span = locateDiagnostic(analysis, diagnostic);
       const eventCheck = findEventCheck(analysis.typeCheck, span, diagnostic.code);
       if (eventCheck) {
-        return { span: eventCheck.nameSpan, message: eventCheck.message, category: import_typescript36.DiagnosticCategory.Warning };
+        return { span: eventCheck.nameSpan, message: eventCheck.message, category: import_typescript37.DiagnosticCategory.Warning };
       }
-      const message = (0, import_typescript36.flattenDiagnosticMessageText)(diagnostic.messageText, "\n");
+      const message = (0, import_typescript37.flattenDiagnosticMessageText)(diagnostic.messageText, "\n");
       return {
         span,
         message: describeVariableCall(analysis.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis.typeCheck, span, diagnostic.code, message) ?? message,
@@ -33799,18 +33931,18 @@ function getTemplateDiagnostics({ analysis, error, ast }) {
   const unused = findUnusedImports(analysis);
   if (unused) {
     for (let i2 = 0; i2 < unused.length; i2++) {
-      diagnostics.push({ span: unused[i2].span, message: `'${unused[i2].name}' is declared but never used.`, category: import_typescript36.DiagnosticCategory.Suggestion, unnecessary: true });
+      diagnostics.push({ span: unused[i2].span, message: `'${unused[i2].name}' is declared but never used.`, category: import_typescript37.DiagnosticCategory.Suggestion, unnecessary: true });
     }
   }
   const parts = getExportPartsWarnings(analysis.ast, analysis.metadatas);
   for (let i2 = 0; i2 < parts.length; i2++) {
-    diagnostics.push({ ...parts[i2], category: import_typescript36.DiagnosticCategory.Warning });
+    diagnostics.push({ ...parts[i2], category: import_typescript37.DiagnosticCategory.Warning });
   }
   const { ssr, shadowingMembers } = analysis;
   if (ssr) {
     const warnings = getTemplateWarnings(analysis.ast, shadowingMembers);
     for (let i2 = 0; i2 < warnings.length; i2++) {
-      diagnostics.push({ ...warnings[i2], category: import_typescript36.DiagnosticCategory.Warning });
+      diagnostics.push({ ...warnings[i2], category: import_typescript37.DiagnosticCategory.Warning });
     }
   }
   return diagnostics;
@@ -33819,7 +33951,7 @@ function toTemplateDiagnostic(error, ast) {
   return {
     span: getErrorSpan(error, ast),
     message: error instanceof TemplateError ? error.detail : error.message,
-    category: import_typescript36.DiagnosticCategory.Error
+    category: import_typescript37.DiagnosticCategory.Error
   };
 }
 function locateDiagnostic({ typeCheck, bodyLineOffset, ast }, diagnostic) {
@@ -33844,7 +33976,7 @@ function getTemplateFormatting(source, options) {
 }
 
 // ../packages/language-core/src/lib/template-hover/template-hover.ts
-var import_typescript37 = require("typescript");
+var import_typescript38 = require("typescript");
 function getTemplateHover(analysis, offset) {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
@@ -33893,9 +34025,9 @@ function toMarkdown(quickInfo) {
     return void 0;
   }
   const sections = [`\`\`\`ts
-${(0, import_typescript37.displayPartsToString)(quickInfo.displayParts)}
+${(0, import_typescript38.displayPartsToString)(quickInfo.displayParts)}
 \`\`\``];
-  const documentation = (0, import_typescript37.displayPartsToString)(quickInfo.documentation);
+  const documentation = (0, import_typescript38.displayPartsToString)(quickInfo.documentation);
   if (documentation) {
     sections.push(documentation);
   }
@@ -33903,7 +34035,7 @@ ${(0, import_typescript37.displayPartsToString)(quickInfo.displayParts)}
   if (tags?.length) {
     for (let i2 = 0; i2 < tags.length; i2++) {
       const { name, text } = tags[i2];
-      const description = (0, import_typescript37.displayPartsToString)(text);
+      const description = (0, import_typescript38.displayPartsToString)(text);
       sections.push(description ? `*@${name}* \u2014 ${description}` : `*@${name}*`);
     }
   }
@@ -33911,7 +34043,7 @@ ${(0, import_typescript37.displayPartsToString)(quickInfo.displayParts)}
 }
 
 // ../packages/language-core/src/lib/template-semantic-tokens/template-semantic-tokens.ts
-var import_typescript38 = require("typescript");
+var import_typescript39 = require("typescript");
 var TEMPLATE_SEMANTIC_TOKEN_TYPES = ["property", "event", "decorator", "variable", "function"];
 var TEMPLATE_SEMANTIC_TOKEN_MODIFIERS = ["readonly"];
 function getTemplateSemanticTokens({ ast, metadatas }) {
@@ -33951,15 +34083,15 @@ function getTemplateSemanticTokens({ ast, metadatas }) {
     tryBlock: (node) => addToken(tokens, node.catch.nameSpan, "variable", ["readonly"]),
     defer: (node) => addToken(tokens, node.error?.nameSpan, "variable", ["readonly"]),
     // The name a @render calls: an expression it calls is visited as one
-    render: (node) => (0, import_typescript38.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
+    render: (node) => (0, import_typescript39.isIdentifier)(node.calleeExpression) && addToken(tokens, node.calleeSpan, "function"),
     let: (node) => addToken(tokens, node.nameSpan, "variable", ["readonly"]),
     expression: (expression, variables) => collectVariableReads(expression, expression, variables, (span) => addToken(tokens, span, "variable", ["readonly"]))
   });
   return tokens.sort((first, second) => first.span.start - second.span.start);
 }
 function collectVariableReads(node, parent, variables, collect) {
-  const isMemberName2 = ((0, import_typescript38.isPropertyAccessExpression)(parent) || (0, import_typescript38.isPropertyAssignment)(parent)) && parent.name === node;
-  if ((0, import_typescript38.isIdentifier)(node) && !isMemberName2 && variables.has(node.text)) {
+  const isMemberName2 = ((0, import_typescript39.isPropertyAccessExpression)(parent) || (0, import_typescript39.isPropertyAssignment)(parent)) && parent.name === node;
+  if ((0, import_typescript39.isIdentifier)(node) && !isMemberName2 && variables.has(node.text)) {
     collect(getTemplateSpan(node));
   }
   forEachExpressionChild(node, (child) => collectVariableReads(child, node, variables, collect));
@@ -33971,7 +34103,7 @@ function addToken(tokens, span, type, modifiers = []) {
 }
 
 // ../packages/language-core/src/lib/template-usage/template-usage.ts
-var import_typescript39 = require("typescript");
+var import_typescript40 = require("typescript");
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
 var import_node_path15 = require("path");
@@ -33980,7 +34112,7 @@ var import_node42 = __toESM(require_main3(), 1);
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
 var import_fast_glob = __toESM(require_out4(), 1);
 var import_node_path14 = require("path");
-var import_typescript40 = require("typescript");
+var import_typescript41 = require("typescript");
 var COMPONENT_FILE_SUFFIX = ".xd.component.ts";
 var TemplateRegistry = class {
   /**
@@ -34020,7 +34152,7 @@ var TemplateRegistry = class {
     }
     let metadatas;
     try {
-      metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript40.createSourceFile)(componentPath, text, import_typescript40.ScriptTarget.Latest, true));
+      metadatas = await extractComponentsMetadataFromSourceFile((0, import_typescript41.createSourceFile)(componentPath, text, import_typescript41.ScriptTarget.Latest, true));
     } catch {
       return;
     }
@@ -34120,7 +34252,7 @@ var Debouncer = class {
 };
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
-var import_typescript41 = require("typescript");
+var import_typescript42 = require("typescript");
 var import_node41 = __toESM(require_main3(), 1);
 
 // ../node_modules/vscode-uri/lib/esm/index.mjs
@@ -34471,11 +34603,11 @@ function getDocument(fileName, getOpenDocument) {
 }
 function toSeverity(category) {
   switch (category) {
-    case import_typescript41.DiagnosticCategory.Error:
+    case import_typescript42.DiagnosticCategory.Error:
       return import_node41.DiagnosticSeverity.Error;
-    case import_typescript41.DiagnosticCategory.Warning:
+    case import_typescript42.DiagnosticCategory.Warning:
       return import_node41.DiagnosticSeverity.Warning;
-    case import_typescript41.DiagnosticCategory.Suggestion:
+    case import_typescript42.DiagnosticCategory.Suggestion:
       return import_node41.DiagnosticSeverity.Hint;
     default:
       return import_node41.DiagnosticSeverity.Information;
@@ -34483,30 +34615,30 @@ function toSeverity(category) {
 }
 function toCompletionItemKind(kind) {
   switch (kind) {
-    case import_typescript41.ScriptElementKind.memberVariableElement:
-    case import_typescript41.ScriptElementKind.memberGetAccessorElement:
-    case import_typescript41.ScriptElementKind.memberSetAccessorElement:
+    case import_typescript42.ScriptElementKind.memberVariableElement:
+    case import_typescript42.ScriptElementKind.memberGetAccessorElement:
+    case import_typescript42.ScriptElementKind.memberSetAccessorElement:
       return import_node41.CompletionItemKind.Field;
-    case import_typescript41.ScriptElementKind.memberFunctionElement:
+    case import_typescript42.ScriptElementKind.memberFunctionElement:
       return import_node41.CompletionItemKind.Method;
-    case import_typescript41.ScriptElementKind.functionElement:
+    case import_typescript42.ScriptElementKind.functionElement:
       return import_node41.CompletionItemKind.Function;
-    case import_typescript41.ScriptElementKind.variableElement:
-    case import_typescript41.ScriptElementKind.letElement:
-    case import_typescript41.ScriptElementKind.constElement:
+    case import_typescript42.ScriptElementKind.variableElement:
+    case import_typescript42.ScriptElementKind.letElement:
+    case import_typescript42.ScriptElementKind.constElement:
       return import_node41.CompletionItemKind.Variable;
-    case import_typescript41.ScriptElementKind.classElement:
+    case import_typescript42.ScriptElementKind.classElement:
       return import_node41.CompletionItemKind.Class;
-    case import_typescript41.ScriptElementKind.directory:
+    case import_typescript42.ScriptElementKind.directory:
       return import_node41.CompletionItemKind.Folder;
-    case import_typescript41.ScriptElementKind.scriptElement:
+    case import_typescript42.ScriptElementKind.scriptElement:
       return import_node41.CompletionItemKind.File;
     case "event":
       return import_node41.CompletionItemKind.Event;
     case "component":
       return import_node41.CompletionItemKind.Class;
     case "directive":
-    case import_typescript41.ScriptElementKind.keyword:
+    case import_typescript42.ScriptElementKind.keyword:
       return import_node41.CompletionItemKind.Keyword;
     default:
       return import_node41.CompletionItemKind.Text;

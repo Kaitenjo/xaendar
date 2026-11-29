@@ -201,6 +201,11 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Never follow the content with `slotchange` listeners recomputing it: the event fires per slot and per change, nested slots included (thousands of times in a large table). A content query batches every change of the children of the host.
 - A content query sees elements only: a default slot filled with text alone looks empty; use a named slot, the fallback, or `:has-slotted` in CSS where supported.
 
+## Conflicting selectors
+
+- Two libraries, or two versions of one, declaring the same selector: the first one loaded keeps it globally; the other one is used through a scope the application creates in one module (`export const legacy = createScope('legacy', { elements, directives })`), listing every component and directive of that version that clashes (its own templates use them too). Templates import the scope and write `<legacy:acme-button>` / `@@legacy:tooltip`.
+- Never give a scope to a library: its name would be one more global name. Never rename the components of the project to dodge a clash: they must have unique selectors (the build fails), a scope is only for libraries.
+
 ## Components created in code
 
 Notifications, dialogs and panels whose number or place is known only at runtime: `this.createComponent` (see api.md).

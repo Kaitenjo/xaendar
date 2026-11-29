@@ -121,6 +121,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** An event name holding a quote, <, \ or a control character. A key event takes any key ((keydown.\)): only the name of another event is checked.
 - **Fix:** Rename the event, or write the key event as keydown.<key>.
 
+### `[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name`
+
+- **Cause:** A scope written before a native element, or before a name that is not a custom element name.
+- **Fix:** Write the native element without a scope.
+
 ### `[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`
 
 - **Cause:** A <style>, or a <script> (`… the code of a component goes in its class, the scripts of the page in its HTML`), anywhere in a template, in an <svg> or a standard <template> too.
@@ -830,6 +835,21 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 ## Build
 
+### `first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors`
+
+- **Cause:** A template imports two scopes created with the same name.
+- **Fix:** Import one of them, or give the scopes different names.
+
+### `Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)`
+
+- **Cause:** A warning: two compiled libraries declare the same selector; the first one keeps it.
+- **Fix:** Use the other one through a scope (createScope) and <legacy:acme-button> in the templates.
+
+### `legacy:acme-button names a scope the template does not import, or one not holding it: import the scope created with createScope`
+
+- **Cause:** A tag or a selector names a scope the template does not import.
+- **Fix:** @import the scope, or check the name given to createScope.
+
 ### `The input "title" of XCard has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - <path>`
 
 - **Cause:** A warning, not an error (build and editor): an input, or an alias, named id, title, hidden, lang, dir, tabindex, slot, inert, accesskey, autocapitalize, autofocus, draggable, spellcheck, translate, popover, nonce or aria-* (any case, ariaLabel included): the templates binding that name set the input, not the native attribute.
@@ -986,6 +1006,21 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Fix:** Use only one of them, or ask the authors of one to rename it.
 
 ## Runtime
+
+### `<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)`
+
+- **Cause:** A warning in development: a second class declares a selector already taken (two versions of a library).
+- **Fix:** Create a scope holding it and write the name of the scope before its tag.
+
+### `Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application`
+
+- **Cause:** A browser older than Safari 26, Chrome/Edge 146 or Firefox 159.
+- **Fix:** Load the polyfill first, or keep one version of each library.
+
+### `Error: AcmeButton is not an element of scope "legacy": add it to the elements of createScope('legacy', …)`
+
+- **Cause:** createComponent received a scope not holding the component.
+- **Fix:** Add the class to the elements of the scope, or leave out scope.
 
 ### `XCard does not seem to have a Render Function`
 

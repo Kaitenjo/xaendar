@@ -199,7 +199,7 @@ The result of createComponent: the element, already in the DOM, and the function
 ### CreateComponentOptions, CreateComponentOptionsWithOptionalTarget (types)
 
 ```ts
-CreateComponentOptions<Component, Directives> = { target: Element; properties?; events?; directives?; content?: Node[] }
+CreateComponentOptions<Component, Directives> = { target: Element; properties?; events?; directives?; scope?: ElementScope; content?: Node[] }
 CreateComponentOptionsWithOptionalTarget<Component, Directives> // the same, target optional
 ```
 
@@ -308,6 +308,16 @@ createComponent<Component extends CustomElement, const Directives extends readon
 ```
 
 Creates a component outside of any component or directive (the root of an application in `main.ts`, a component mounted from a service), with the same options as the method but `target` required. The component belongs to nothing: it lives until `ref.destroy()`, which removes it and disposes the effects binding its inputs. Inside a component or a directive use `this.createComponent`, which destroys it along with them. On the server it constructs the component without rendering it.
+
+### createScope (function)
+
+```ts
+createScope(name: string, options: ElementScopeOptions): ElementScope
+// ElementScopeOptions = { elements?: Record<string, Constructor<CustomElement>>; directives?: Record<string, Constructor<CustomDirective | StructuralDirective>> }
+// ElementScope = { readonly name: string; readonly registry: CustomElementRegistry; readonly directives: ReadonlyMap<…> | undefined }
+```
+
+Lets an application use two libraries, or two versions of one, declaring the same selector. A selector another class already takes is left to it (warning in development, warning in the build for two compiled libraries): the other class is used through a scope. The application creates it, never a library (`export const legacy = createScope('legacy', { elements: { 'acme-button': AcmeButtonV1 }, directives: { tooltip: TooltipV1 } })`), in a module the templates import: the name is the string, keys may differ from the selectors of the classes, a class may be global too. Written statically (string name, object literals of classes the module imports or declares): the compiler reads it. Templates write `<legacy:acme-button>` (closing `</acme-button>`), `@@legacy:tooltip`, `*legacy:guard`; a component created in a scope renders in it the tags and selectors the scope holds, the rest globally, so put every clashing piece of the old version in it. `createComponent(Class, { scope })` creates one from code. On the server: `data-xd-scope`, a shadow root without registry, each element given its registry at hydration; a static component naming a scope is interactive. No customized built-in element; HTML strings (`innerHTML`, `@@innerHtml`) use the global registry. Safari 26, Chrome/Edge 146, Firefox 159; elsewhere it throws: polyfill `@webcomponents/scoped-custom-element-registry`.
 
 ### trustUrl (function)
 
