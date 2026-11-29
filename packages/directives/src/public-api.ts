@@ -2,6 +2,7 @@ export { AnimationDirective } from './directives/animation/animation.directive';
 export { ClassDirective } from './directives/class/class.directive';
 export { ComponentOutlet } from './directives/component-outlet/component-outlet.directive';
 export { InnerHtmlDirective } from './directives/inner-html/inner-html.directive';
+export { PortalDirective } from './directives/portal/portal.directive';
 export { StyleDirective } from './directives/style/style.directive';
 export type { ElementAnimation } from './types/element-animation.type';
 export type { ElementClasses } from './types/element-classes.type';
