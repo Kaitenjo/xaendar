@@ -1007,6 +1007,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 ## Runtime
 
+### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`
+
+- **Cause:** An error in development: the template uses without a scope a class whose name another class holds globally (another library, or another version loaded first).
+- **Fix:** Write the tag with a scope holding the imported class, or import the global one.
+
 ### `<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)`
 
 - **Cause:** A warning in development: a second class declares a selector already taken (two versions of a library).
