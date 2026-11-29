@@ -1,5 +1,4 @@
 import type { TemplateNode } from '../../../parser/types/nodes/template-node.type';
-import type { TemplateParameterNode } from '../../../parser/types/nodes/template-parameter-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
 import { TypeCheckContext } from '../../models/context/context';
 import type { LinePart } from '../../types/line-part.type';
@@ -8,7 +7,7 @@ import type { ProcessNode } from '../../types/type-checker-process-node.type';
 import { indentLines, line, mapped, plain } from '../../utils/line-builder/line-builder.utils';
 import { mappedExpression } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
-import { getContentFunction } from '../../utils/template-types/template-types.utils';
+import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
 /**
  * Type-checks the content of a template in an arrow function, declared where the template is: its body is a scope of
@@ -17,11 +16,16 @@ import { getContentFunction } from '../../utils/template-types/template-types.ut
  * the function (see `typeCheckScope`, declaring the template at the start of its scope), so that a parameter whose
  * argument may be left out is optional, and the type of a parameter typed by its default value is the one TypeScript
  * infers. A default value is checked as in JavaScript: it reads the names the content reads, and the parameters before
- * it.
+ * it. A parameter written without type takes the type of its argument, when the template is given as content to a
+ * component rendering it with known arguments (see `declareContentTemplates`).
  *
  * @example
  * // <template row(item: Item, dense: boolean = false, count?: number)>…</template>
  * const __template12 = (item: Item, dense: boolean = false, count?: number): void => {
+ *   …
+ * };
+ * // <user-list><template row(user)>…</template></user-list>
+ * const __template30 = (user: __Expected30[0]): void => {
  *   …
  * };
  *
@@ -29,6 +33,7 @@ import { getContentFunction } from '../../utils/template-types/template-types.ut
  * @param processNode - Callback emitting the lines of each child node.
  * @param context - The enclosing type-check scope.
  * @returns The lines of the arrow function.
+ * @throws If a parameter written without type is not given its type by a component.
  */
 export function typeCheckTemplate(node: TemplateNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
   const templateContext = new TypeCheckContext(context);
@@ -43,7 +48,7 @@ export function typeCheckTemplate(node: TemplateNode, processNode: ProcessNode, 
       parts.push(', ');
     }
 
-    typeCheckParameter(parameters[i], templateContext, parts);
+    typeCheckParameter(node, i, templateContext, parts);
   }
 
   parts.push('): void => {');
@@ -57,14 +62,18 @@ export function typeCheckTemplate(node: TemplateNode, processNode: ProcessNode, 
 
 /**
  * Writes a parameter of the function a template is type-checked in, as declared: its name, `?` when it is optional,
- * its type, if any, and its default value, if any.
+ * its type, if any, and its default value, if any. A parameter written with neither type nor default value takes the
+ * type of its argument from the parameters the component the template is given to expects of it.
  *
- * @param parameter - The parameter.
+ * @param template - The template.
+ * @param index - The index of the parameter.
  * @param context - The scope of the content of the template.
  * @param parts - The parts of the line the parameter is written to: its name and its type mapped onto the template, and
  *   its default value mapped as an expression.
+ * @throws If the parameter has neither type nor default value, and no component gives it its type.
  */
-function typeCheckParameter({ name, nameSpan, type, typeSpan, optional, initializer }: TemplateParameterNode, context: TypeCheckContext, parts: LinePart[]): void {
+function typeCheckParameter(template: TemplateNode, index: number, context: TypeCheckContext, parts: LinePart[]): void {
+  const { name, nameSpan, type, typeSpan, optional, initializer } = template.parameters[index];
   parts.push(mapped(name, nameSpan));
   if (optional) {
     parts.push('?');
@@ -72,6 +81,12 @@ function typeCheckParameter({ name, nameSpan, type, typeSpan, optional, initiali
 
   if (type && typeSpan) {
     parts.push(': ', mapped(type, typeSpan));
+  } else if (!initializer) {
+    if (!context.hasExpectedParameters(template.span.start)) {
+      throw new Error(`The parameter '${name}' of template "${template.declaration.name}" needs a type or a default value, e.g. ${name}: string or ${name} = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it`, { cause: nameSpan });
+    }
+
+    parts.push(': ', mapped(`${getExpectedParametersType(template)}[${index}]`, nameSpan));
   }
 
   if (initializer) {

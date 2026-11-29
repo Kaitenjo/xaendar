@@ -54,6 +54,36 @@ describe('getTemplateDiagnostics of the templates passed as content', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the parameters written without type', () => {
+  it('types them by the arguments the component renders the template with, a generic component instantiated by its inputs', async () => {
+    project.write('src/table.html', '');
+    project.write('src/table.ts', [
+      'import { InputSignal, Property, Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-table\', templateUrl: \'./table.html\' })',
+      'export class Table<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplate(\'cell\') public accessor cell!: QuerySignal<TemplateRef<[row: Row, index: number]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { Table } from \'./table\';\n';
+
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row, index)>{ row.id + index }</template></my-table>`)).toEqual([]);
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row)>{ row.name }</template></my-table>`)).toEqual([
+      ['name', expect.stringContaining('Property \'name\' does not exist on type \'{ id: number; }\''), DiagnosticCategory.Error]
+    ]);
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row, index, extra)></template></my-table>`)).toContainEqual(
+      ['extra', expect.stringContaining('has no element at index \'2\''), DiagnosticCategory.Error]
+    );
+  }, TIMEOUT);
+
+  it('reports them where no component gives them a type', async () => {
+    expect(await diagnose('<template row(item)>{ item }</template>')).toEqual([
+      ['item', expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a @hydrate', () => {
   it('reports a trigger without elements to watch at the trigger, checking the content of the block too', async () => {
     const diagnostics = await diagnose('@hydrate (visible) { @client { <x-unknown></x-unknown> } }');

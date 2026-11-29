@@ -218,6 +218,15 @@ describe('TypeChecker', () => {
       expect(text).toContain('root.name;');
     });
 
+    it('declares the function of a template failing as taking any arguments, which the declaration of the template reads', async () => {
+      const template = '<template row(item)>{ item }</template>@render row(1)';
+      const { errors, text } = await tolerant(template);
+
+      expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value')]);
+      expect(text).toContain('type __Params0 = Parameters<typeof __template0>;');
+      expect(text).toContain('const __template0 = (..._params: any[]): void => {};');
+    });
+
     it('skips the children of a block whose own check fails', async () => {
       const template = '@if (name) { <c-c></c-c> }';
       const checker = new TypeChecker(template, parse(template));

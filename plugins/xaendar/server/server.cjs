@@ -24748,8 +24748,8 @@ function parseTemplateParameters(text, offset, template) {
       throw invalidParameter(parameter, sourceFile, template, offset, "cannot have modifiers or decorators");
     }
     const typed = type?.getWidth(sourceFile) ? type : void 0;
-    if (!typed && (type || !initializer)) {
-      throw invalidParameter(parameter, sourceFile, template, offset, questionToken ? `needs a type, e.g. ${name.text}?: string` : `needs a type or a default value, e.g. ${name.text}: string or ${name.text} = ''`);
+    if (!typed && (type || questionToken)) {
+      throw invalidParameter(parameter, sourceFile, template, offset, questionToken ? `needs a type, e.g. ${name.text}?: string` : `needs a type after its colon, e.g. ${name.text}: string`);
     }
     if (questionToken || initializer) {
       omittable ??= parameter;
@@ -29700,7 +29700,7 @@ function typeCheckTemplate(node, processNode, context) {
     if (i2) {
       parts.push(", ");
     }
-    typeCheckParameter(parameters[i2], templateContext, parts);
+    typeCheckParameter(node, i2, templateContext, parts);
   }
   parts.push("): void => {");
   const { declarations, lines } = typeCheckScope(node.children, templateContext, processNode);
@@ -29710,13 +29710,19 @@ function typeCheckTemplate(node, processNode, context) {
     plain("};")
   ];
 }
-function typeCheckParameter({ name, nameSpan, type, typeSpan, optional, initializer }, context, parts) {
+function typeCheckParameter(template, index, context, parts) {
+  const { name, nameSpan, type, typeSpan, optional, initializer } = template.parameters[index];
   parts.push(mapped(name, nameSpan));
   if (optional) {
     parts.push("?");
   }
   if (type && typeSpan) {
     parts.push(": ", mapped(type, typeSpan));
+  } else if (!initializer) {
+    if (!context.hasExpectedParameters(template.span.start)) {
+      throw new Error(`The parameter '${name}' of template "${template.declaration.name}" needs a type or a default value, e.g. ${name}: string or ${name} = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it`, { cause: nameSpan });
+    }
+    parts.push(": ", mapped(`${getExpectedParametersType(template)}[${index}]`, nameSpan));
   }
   if (initializer) {
     parts.push(" = ", mappedExpression(initializer, context, getTemplateSpan(initializer)));
@@ -30395,7 +30401,8 @@ var TypeChecker = class {
    * own children inline.
    *
    * While the errors are being collected, a node failing is recorded and generates no lines, but for the
-   * children of an element, which are checked on their own.
+   * children of an element, which are checked on their own, and for the function of a template, declared taking any
+   * arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   _processNode = (node, context) => {
     const state = this._states[node.type];
@@ -30409,7 +30416,14 @@ var TypeChecker = class {
       return state(node, this._processNode, context);
     } catch (err) {
       this._errors.push(formatErrorWithPrefix("TypeChecker", this._input, err));
-      return node.type === 0 /* Element */ ? node.children.flatMap((child) => this._processNode(child, context)) : [];
+      switch (node.type) {
+        case 0 /* Element */:
+          return node.children.flatMap((child) => this._processNode(child, context));
+        case 17 /* Template */:
+          return [plain(`const ${getContentFunction(node)} = (..._params: any[]): void => {};`)];
+        default:
+          return [];
+      }
     }
   };
 };
