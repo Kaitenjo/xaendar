@@ -39,7 +39,8 @@
 | `*ngComponentOutlet="component; inputs: …"`, `ViewContainerRef.createComponent` | `@@componentOutlet(component="{card()}" options="{cardOptions}")` of `@xaendar/directives` (options typed `CreateComponentOptionsWithOptionalTarget`, kept in a field), or `this.createComponent(Class, options)` in code |
 | `<ng-content select="…">` | `<slot name="…" />`; children pick it with `slot="…"` |
 | `<ng-template #row let-item>` + `ngTemplateOutlet` | `<template row(item: Item)>` + `@render row(item)` in the same template |
-| `contentChild(TemplateRef)` / a `TemplateRef` input + `ngTemplateOutlet` | `<my-list><template row(item: Item)>…</template></my-list>` read by `@Query.contentTemplate<[item: Item]>('row')`, or `input="{row}"` on an input typed `TemplateRef<[item: Item]> \| null`; the child renders it with `@render row()(item)` |
+| `contentChild(TemplateRef)` / a `TemplateRef` input + `ngTemplateOutlet` | `<my-list><template row(item)>…</template></my-list>` read by `@Query.contentTemplate<[item: Item]>('row')` (parameter types inferred from it), or `input="{row}"` on an input typed `TemplateRef<[item: Item]> \| null`; the child renders it with `@render row()(item)` |
+| `contentChildren(ColumnDirective)` with a `TemplateRef` and inputs per column | `<template column(row) header="Total">` repeated, read by `@Query.contentTemplateAll<[row: Row]>('column')`: `column.template` and its static `column.attributes` |
 | a plain `<template>` cloned by code | `<template #tpl>` without `name(…)`: a real `HTMLTemplateElement` with static content |
 | `@let` | `@let name = value;`, read as `name`, as in Angular |
 | pipes | methods of the class and `computed` signals |

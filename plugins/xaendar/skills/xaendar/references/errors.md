@@ -351,20 +351,50 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A template declared among the children of a component a structural directive is applied to.
 - **Fix:** Apply the structural directive to an element wrapping the component, or pass the template as the value of an input.
 
-### `[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it`
+### `[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)`
 
-- **Cause:** An attribute, an event, a conditional binding, a directive or type arguments on a <template>.
-- **Fix:** Move them to the elements inside the template.
+- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads.
+- **Fix:** Rename the template to a name the component reads, or add the query to the component.
+
+### `[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll`
+
+- **Cause:** Two templates of one name among the children of a component reading one with @Query.contentTemplate or contentTemplateRequired.
+- **Fix:** Keep one template, or read them all with @Query.contentTemplateAll.
+
+### `[TypeChecker] <ex-option-list> is missing the content template "option" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children`
+
+- **Cause:** A component reads a template with @Query.contentTemplateRequired and its element is given none of that name.
+- **Fix:** Write the template among the children of the element, or read it with @Query.contentTemplate if it may be missing.
+
+### `[TypeChecker] The attributes of the template "row" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll`
+
+- **Cause:** Static attributes on a template the component reads with @Query.contentTemplate or contentTemplateRequired, which give the template alone.
+- **Fix:** Remove the attributes, or read the templates with @Query.contentTemplateAll.
+
+### `[TypeChecker] The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them`
+
+- **Cause:** Static attributes on a template that is not among the children of a component's element.
+- **Fix:** Move the template among the children of the component it describes, or remove the attributes.
+
+### `[TypeChecker] Template "column" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here`
+
+- **Cause:** A @render or an expression reads a name several templates of its scope share (the columns of a table, or the row of two lists).
+- **Fix:** Read them in the component with @Query.contentTemplateAll, or give the template rendered here a name of its own.
+
+### `[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it`
+
+- **Cause:** A bound attribute, an event, a conditional binding, a directive, a ref or type arguments on a <template> declaring a template.
+- **Fix:** Move them to the elements inside the template; only static attributes, read by @Query.contentTemplateAll, stay on it.
 
 ### `[Parser] The parameters of a template are declared like the ones of a function, each one with its type, e.g. <template row(item: Item, index: number)>`
 
 - **Cause:** The parameters of a template with a missing or doubled comma, a semicolon, or anything but parameters.
 - **Fix:** Separate the parameters with single commas: name: Type, name: Type.
 
-### `[Parser] The parameter 'item' of template "row" needs a type or a default value, e.g. item: string or item = ''`
+### `[TypeChecker] The parameter 'item' of template "row" needs a type or a default value, e.g. item: string or item = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it`
 
-- **Cause:** A parameter with neither a type nor a default value. The same message ends with cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators, or, for an optional parameter, needs a type.
-- **Fix:** Give each parameter a type, or a default value that gives it its type: name: Type, name = value, name: Type = value or name?: Type.
+- **Cause:** A parameter with neither a type nor a default value, in a template no component types: only a template given as content to a component whose query declares the parameters takes their types from it. The parser reports the other wrong parameters with the same start: cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators, needs a type (optional) or needs a type after its colon.
+- **Fix:** Give the parameter a type, or a default value that gives it its type, or give the template to the component reading it: name: Type, name = value, name: Type = value or name?: Type.
 
 ### `[Parser] The parameter 'index: number' of template "row" must be optional or have a default value, as 'dense = false' before it: a @render leaves out only the last arguments`
 

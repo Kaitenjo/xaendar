@@ -47,7 +47,7 @@ Compiled templates produce imperative JS mounting real DOM nodes through the sco
 
 - `_templateRef(context, depth, template)` is a frozen `{ template, context }`, one per template and scope (a `WeakMap`), so an input bound to it is not set again.
 - `@render` of an expression (`ref`): `_runRender` keeps the template in `BRANCH`, replaces the instance when it changes, renders none for `null`/`undefined`, and passes over the server `<!---->`.
-- Content templates are given to the element by `_setContentTemplates` (a `WeakMap`) before `connectChild`, like the inputs, so `@Query.contentTemplate` (a getter) sees them from the first render; `_ssrComponent` does the same, `_ssrIsland` rejects them. A standard `<template>` gets its static `content` only when empty.
+- Content templates are given to the element by `_setContentTemplates` (a `WeakMap`) before `connectChild`, like the inputs, so `@Query.contentTemplate`/`contentTemplateAll` (getters) see them from the first render; `_ssrComponent` does the same, `_ssrIsland` rejects them. Descriptors are `{ name, template, attributes? }` (attributes a frozen module constant), the same on both sides; several may share a name. A standard `<template>` gets its static `content` only when empty.
 
 ## Hydration and SSR blocks
 

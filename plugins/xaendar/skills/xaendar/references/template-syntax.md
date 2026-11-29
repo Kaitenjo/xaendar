@@ -113,7 +113,7 @@ The whole template language of `*.xd.component.html` files. Templates are HTML5 
 </template>
 ```
 
-- `<template name(params)>` declares a template: only `name(…)` on the tag, parentheses also without parameters. Each parameter needs a type (imported types too) or a default value typing it: `name?: Type`, `name: Type = value`, `name = value`, only after the required ones. The default applies only to an argument left out (an explicit `undefined` stays), reads like JS (content names, earlier parameters) and is computed again when what it reads changes. No rest or destructuring.
+- `<template name(params)>` declares a template: only `name(…)` on the tag (plus static attributes for a content template, below), parentheses also without parameters. Each parameter needs a type (imported types too) or a default value typing it: `name?: Type`, `name: Type = value`, `name = value`, only after the required ones; a template given as content to a component leaves the types out (below). The default applies only to an argument left out (an explicit `undefined` stays), reads like JS (content names, earlier parameters) and is computed again when what it reads changes. No rest or destructuring.
 - `@render name(args)` renders a new instance wherever content goes. A changed argument updates only the nodes reading its parameter. No spread arguments.
 - Visible in the whole of its scope, like an element ref. The content reads the names of its declaration (closure, `@for` items included), not of the `@render`: pass them as arguments. Recursion works.
 - Content created in the namespace of the declaration: a `@render` in another namespace is an error. An element ref the content reads must come before every `@render`.
@@ -150,6 +150,31 @@ public accessor emptyTemplate!: InputSignal<TemplateRef<[]> | null>;
 - A template read in an expression (`emptyTemplate="{nothing}"`) is a `TemplateRef` (from `@xaendar/core`), typed with its parameters as a labeled tuple; one declared among the children of a component's element is passed as content, read by `@Query.contentTemplate('name')`. Its content reads the scope and the component declaring it, wherever it is rendered (as `ngTemplateOutlet`).
 - `@render expression(args)`: a name that is not a template declared in scope is read as an expression (a member, a `@let`), and any chain (`row()`, `templates.row`, `pick(kind)`) followed by the arguments works: `@render row()(item)` reads the query, then passes `item`. `null`/`undefined` renders nothing; a different template replaces the instance. The type-check checks the arguments against `TemplateRef<Params>`.
 - The instance belongs to the component rendering it (inside its shadow root, with its styles). Not allowed: content templates on an element a structural directive is applied to (wrap it), and on an interactive component a static one renders (an island).
+- Content templates are checked against the component's queries: a name it does not read, a missing `contentTemplateRequired` one, two templates for a one-template query are errors, and the parameters must accept the arguments of the `TemplateRef` (the error is on the template's name). So write parameters without type there: `<template row(user)>` takes `User`, and a generic component types it from its inputs (`<ex-table-view rows="{orders()}"><template column(order)>` gives `Order`). A parameter without type anywhere else (input value, `@render` by name) is an error. Components of other libraries without metadata are not checked.
+
+### Several templates under one name
+
+```html
+<ex-table-view rows="{orders()}">
+  <template column(order) header="Order">#{ order.id }</template>
+  <template column(order) header="Total" align="end">{ order.total }</template>
+</ex-table-view>
+
+<!-- ex-table-view -->
+<tr>@for (column of columns(); track $index) { <th>{ column.attributes.header }</th> }</tr>
+@for (row of rows(); track row.id) {
+  <tr>@for (column of columns(); track $index) { <td>@render column.template(row)</td> }</tr>
+}
+```
+
+```ts
+@Query.contentTemplateAll<[row: Row]>('column')
+public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
+```
+
+- `@Query.contentTemplateAll` holds every template of the name, in written order, frozen, `[]` when none: `ContentTemplate` = `{ template, attributes }`. Only it accepts a repeated name and reads attributes.
+- Attributes on a content `<template>` are static only (`''` when bare); bindings are errors, and so are attributes on a template not given as content, or read by `contentTemplate`/`contentTemplateRequired`.
+- A name several templates of one scope share (columns, or `row` of two components) is read only by the components: `@render column()` or `{column}` in that scope is an error.
 
 ### Standard `<template>` elements
 

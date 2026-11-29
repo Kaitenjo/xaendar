@@ -127,7 +127,23 @@ Every child of the component matching a selector or a component class, in docume
 @Query.contentTemplateRequired<[item: Item]>('row') accessor row!: QuerySignal<TemplateRef<[item: Item]>>
 ```
 
-The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed.
+The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed. The parent's templates are type-checked against the type of the accessor, so the parent may write their parameters without type (`<template row(item)>`).
+
+### Query.contentTemplateAll (decorator)
+
+```ts
+@Query.contentTemplateAll<[row: Row]>('column') accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>
+```
+
+Every template passed as content under the name, in written order, as a frozen array (`[]` when none), computed once: Angular's `contentChildren(TemplateRef)` with data. Each `ContentTemplate` holds `template` (render with `@render column.template(row)`) and `attributes`, the static attributes of its `<template>` (`<template column(order) header="Total">` → `{ header: 'Total' }`, `''` for a bare one). The only query accepting a repeated name and attributes.
+
+### ContentTemplate (type)
+
+```ts
+type ContentTemplate<Params extends unknown[] = []> = { readonly template: TemplateRef<Params>; readonly attributes: Readonly<Record<string, string>> }
+```
+
+A template read by `@Query.contentTemplateAll`, with the static attributes of its `<template>`; both frozen.
 
 ### TemplateRef (type)
 
