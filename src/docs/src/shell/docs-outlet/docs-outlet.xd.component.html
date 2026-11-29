@@ -21,6 +21,7 @@
 @import lazy { DirectivesCustomPage } from '../../pages/directives/custom/custom.xd.component.ts'
 @import lazy { DirectivesInnerHtmlPage } from '../../pages/directives/inner-html/inner-html.xd.component.ts'
 @import lazy { DirectivesOverviewPage } from '../../pages/directives/overview/overview.xd.component.ts'
+@import lazy { DirectivesPortalPage } from '../../pages/directives/portal/portal.xd.component.ts'
 @import lazy { DirectivesStructuralPage } from '../../pages/directives/structural/structural.xd.component.ts'
 @import lazy { DirectivesStylePage } from '../../pages/directives/style/style.xd.component.ts'
 @import lazy { EssentialsComponentsPage } from '../../pages/essentials/components/components.xd.component.ts'
@@ -141,6 +142,9 @@
   }
   @case ('directives/inner-html') {
     <page-directives-inner-html />
+  }
+  @case ('directives/portal') {
+    <page-directives-portal />
   }
   @case ('directives/component-outlet') {
     <page-directives-component-outlet />

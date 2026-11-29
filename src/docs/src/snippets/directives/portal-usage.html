@@ -1,0 +1,11 @@
+@import { PortalDirective } from '@xaendar/directives'
+
+<!-- At the end of the body of the document -->
+<aside @@portal class="drawer">…</aside>
+
+<!-- At the end of the first element a selector matches -->
+<div @@portal(target="#overlays") class="toast">{ message() }</div>
+
+<!-- At the end of an element of the template, by its ref -->
+<section #panel class="panel" />
+<p @@portal(target="{ panel }")>Moved into the panel</p>

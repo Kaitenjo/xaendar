@@ -995,6 +995,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: The target "#overlays" of @@portal matches no element of the document',
+    page: 'directives/portal'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row',
+    page: 'directives/portal'
+  },
+  {
+    phase: 'Runtime',
     message: '<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally',
     page: 'components/scoped-elements'
   },

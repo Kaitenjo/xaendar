@@ -1,0 +1,20 @@
+@import { PortalDirective } from '@xaendar/directives'
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+
+<div class="controls">
+  <ex-button (click)="open.set(!open())">
+    @if (open()) {
+      Close the drawer
+    } @else {
+      Open the drawer
+    }
+  </ex-button>
+  <span>Pressed { count() } times</span>
+</div>
+@if (open()) {
+  <aside @@portal class="drawer">
+    <strong>Rendered in the body</strong>
+    <p>Its rules and its bindings are the ones of the component.</p>
+    <ex-button (click)="count.set(count() + 1)">Pressed { count() } times</ex-button>
+  </aside>
+}

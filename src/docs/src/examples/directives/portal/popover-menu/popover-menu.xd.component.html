@@ -1,0 +1,9 @@
+<div class="clipping">
+  <button class="trigger" popovertarget="actions">Actions</button>
+  <div id="actions" class="menu" popover="auto">
+    @for (action of actions; track action) {
+      <button popovertarget="actions" popovertargetaction="hide" (click)="chosen.set(action)">{ action }</button>
+    }
+  </div>
+  <p>Chosen: { chosen() }</p>
+</div>

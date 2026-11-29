@@ -146,6 +146,7 @@
       "directives/style": "Styles",
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
+      "directives/portal": "Portals and overlays",
       "patterns/forms": "Forms",
       "patterns/async-data": "Async data",
       "patterns/routing": "Routing",
@@ -1693,6 +1694,54 @@
           "td3": "The element is rendered while every directive returns <code>true</code>.",
           "td4": "Pending promise",
           "td5": "The element keeps its state; outcomes of older evaluations are discarded."
+        }
+      },
+      "portal": {
+        "eyebrow": "Directives",
+        "title": "Portals and overlays",
+        "lead": "Some content has to leave the place its component renders it: a menu clipped by a box with <code>overflow: hidden</code>, a modal below another layer of the page, a drawer that belongs to the whole page. The platform puts most of it above the page without moving it; <code>@@portal</code> moves the rest elsewhere in the DOM, keeping it part of its template.",
+        "topLayer": {
+          "title": "Above the page, without moving anything",
+          "p1": "An element with the <code>popover</code> attribute, opened by a button with <code>popovertarget</code> or by <code>showPopover()</code>, and a <code>&lt;dialog&gt;</code> opened with <code>showModal()</code>, go into the <em>top layer</em>: above everything, whatever the <code>overflow</code> and the <code>z-index</code> of the elements holding them. They stay where the template renders them, in the shadow root of the component: its rules, its bindings and its listeners work as usual, and the server renders them in their place.",
+          "example1": "A menu opened from a box that clips its content",
+          "p2": "The menu is a popover inside a box with <code>overflow: hidden</code>: open, it is not clipped. <code>popover=\"auto\"</code>, the default, closes it on Escape and on a click outside, and the buttons inside it close it with <code>popovertargetaction=\"hide\"</code>.",
+          "p3": "<em>Anchor positioning</em> places it below its button with CSS only: the button declares <code>anchor-name: --actions</code>, the menu <code>position-anchor: --actions</code> with <code>top: anchor(bottom)</code>. Chromium browsers and Safari 26 support it; elsewhere the popover still opens above the page, placed by its own CSS. For a toast or a notification added by code, <code>createComponent</code> with <code>target: document.body</code> mounts a component anywhere, bound to the life of the component creating it."
+        },
+        "portal": {
+          "title": "Rendering a part elsewhere: @@portal",
+          "p1": "When a part of a template must really live elsewhere in the DOM (a drawer at the end of the body, content in a container of the layout of the page), <code>@@portal</code> of <code>@xaendar/directives</code> moves the element it is applied to at the end of a target: the body of the document by default, the first element a CSS selector matches, or an element given, such as an element ref. A change of the target moves it again.",
+          "example1": "A drawer rendered in the body",
+          "p2": "The element stays part of its template: its bindings, its listeners, its effects and the directives it applies follow the component, and the <code>@if</code> holding it removes it from the body. It is moved into an <code>&lt;xd-portal&gt;</code>, a plain element with <code>display: contents</code>, whose shadow root adopts the stylesheets of the component: the rules of the component keep applying to it, and to nothing else of the target. With <code>moveBefore</code>, the components it holds stay connected, keeping their state.",
+          "p3": "What changes is what depends on the place: the properties it inherits, <code>color</code>, <code>font</code> and the custom properties of a theme included, come from the target, so put the theme on <code>:root</code>; <code>:host</code> is the <code>&lt;xd-portal&gt;</code>, so a state goes on the element as a class, not on the host; <code>::part()</code> and the <code>&lt;slot&gt;</code>s of the component no longer reach it.",
+          "p4": "The server renders the element in its place, since custom directives do not move anything there: the browser moves it once the component hydrates. A target selector matching nothing throws, and so does, in development, an element at the top of a row of a <code>@for</code>."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "Not at the top of a row of a @for",
+            "body": "A <code>@for</code> moves the nodes of its rows when the items change, and would take the element back: <code>@@portal</code> throws there in development. Apply it to an element inside the row, which moves with the row."
+          },
+          "callout2": {
+            "heading": "Events bubble from the target",
+            "body": "The listeners of the template on the element and inside it work as usual. An event bubbling out of it reaches the target and the document, not the elements of the component around its old place: listen on the element itself."
+          },
+          "callout3": {
+            "heading": "Focus and reading order",
+            "body": "Moved content is elsewhere in the order of the keyboard and of the screen readers. For a modal prefer <code>&lt;dialog&gt;</code> with <code>showModal()</code>, which traps the focus and makes the rest of the page inert; a moved panel handles its focus itself."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>popover</code>, <code>popovertarget</code>",
+          "td2": "Above the page in the top layer, closed on Escape and outside clicks, without moving.",
+          "td3": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td4": "A modal in the top layer, with the rest of the page inert.",
+          "td5": "<code>anchor-name</code>, <code>position-anchor</code>",
+          "td6": "Places a popover next to its anchor with CSS.",
+          "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
+          "td8": "Renders the element at the end of the body, or of a target, keeping its template and its styles."
         }
       }
     },
@@ -5133,6 +5182,14 @@
     "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
       "cause": "An error in development: the template imports a class and uses its tag without a scope, while another class, of another library or another version of the same one, holds the name globally.",
       "fix": "Write the tag with the name of a scope holding the class the template imports (<legacy:acme-button>), or import the class defined globally."
+    },
+    "Error: The target \"#overlays\" of @@portal matches no element of the document": {
+      "cause": "@@portal received a CSS selector matching no element of the document.",
+      "fix": "Check the selector, or render the target before the element: give an element ref instead of a selector."
+    },
+    "Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row": {
+      "cause": "An error in development: @@portal is applied to an element at the top of a row of a @for, which the @for would take back when the items change.",
+      "fix": "Apply @@portal to an element inside the row."
     }
   }
 }
