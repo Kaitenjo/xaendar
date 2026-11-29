@@ -187,6 +187,7 @@ export const NAV: readonly NavSection[] = [
         page('components/dom-apis', 'afterRender canvas focus ResizeObserver'),
         page('components/dynamic-creation', 'createComponent imperative dynamic create destroy ComponentRef'),
         page('components/inheritance', 'extends base class subclass'),
+        page('components/scoped-elements', 'createScope scope scoped registry CustomElementRegistry conflict collision version selector'),
         page('components/security', 'security sanitize sanitizer xss csp content security policy nonce trusted types trustUrl trustResourceUrl trustedOrigins rejectUnsafeBindings')
       ]),
       group('templates', [

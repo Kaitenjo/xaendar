@@ -119,6 +119,7 @@
       "components/dom-apis": "Using DOM APIs",
       "components/dynamic-creation": "Creating components in code",
       "components/inheritance": "Inheritance",
+      "components/scoped-elements": "Scoped elements",
       "components/security": "Security and CSP",
       "templates/overview": "Template syntax",
       "templates/text-interpolation": "Text interpolation",
@@ -543,6 +544,72 @@
           "td10": "yes",
           "td11": "Template and stylesheet",
           "td12": "no: each decorated class has its own"
+        }
+      },
+      "scopedElements": {
+        "eyebrow": "Components",
+        "title": "Scoped elements",
+        "lead": "A custom element name is defined once per page: two libraries declaring the same selector, or two versions of the same library, cannot both be global. A scope, created by the application with <code>createScope</code>, defines one of them under the same names in a registry of its own, and the templates choose which one they use by naming the scope before the tag or the selector.",
+        "theProblem": {
+          "title": "Two classes, one name",
+          "p1": "<code>customElements</code> holds one class per tag name, and core holds one directive per selector. When a second class declares a selector already taken, <code>@WebComponent</code> and <code>@Directive</code> leave it to the first one: the second class is not defined globally, and in development a warning says so. The build warns too when two compiled libraries the project depends on declare the same selector.",
+          "p2": "The second class is not lost: it can still be used through a scope. Only the libraries are told apart this way: two components of the project with the same selector still fail the build, since renaming one of them is all it takes."
+        },
+        "creatingAScope": {
+          "title": "Creating a scope",
+          "p1": "A scope is created by the application, never by a library: a name chosen by a library would be one more global name, which two libraries could share again. <code>createScope</code> takes the name of the scope, a string, and the components and directives it holds, by the names the templates use them with.",
+          "p2": "The components are defined, under the names given, in a <code>CustomElementRegistry</code> of the scope, the scoped registries of the platform; the directives in a map of the scope. A name in the scope may differ from the selector the class declares, and a class may be global and in a scope at the same time. The compiler reads the call without running it: the name is a string literal, the elements and the directives object literals of classes the module imports or declares."
+        },
+        "usingAScope": {
+          "title": "Using a scope in a template",
+          "p1": "The template imports the scope like any other symbol, then writes its name before the tag of an element or the selector of a directive: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. The name before <code>:</code> is the one given to <code>createScope</code>, not the name of the variable. A tag or a selector without a scope is the global one.",
+          "p2": "The closing tag is the tag name, <code>&lt;/acme-button&gt;</code>, or the whole tag, <code>&lt;/legacy:acme-button&gt;</code>. The <code>:</code> cannot be part of an input, a custom element name or a selector, so the syntax takes no name away. The type-check reads the class of the scope: its inputs, its events and its element refs are the ones of that version. In the example the badge of the scope is a component of its own, since one project cannot declare a selector twice; with two libraries both classes declare <code>ex-scoped-badge</code>.",
+          "example1": "Two badges under the same name",
+          "p3": "Naming a scope the template does not import, an element or a directive the scope does not hold, two imported scopes with the same name, or a native element (<code>&lt;legacy:div&gt;</code>) is a compile error."
+        },
+        "insideTheScope": {
+          "title": "Inside the components of a scope",
+          "p1": "A component created in a scope renders its template in it: the tags and the selectors the scope holds are the ones of the scope, the others the global ones. The template of the old <code>acme-button</code> writes <code>&lt;acme-icon&gt;</code>: it gets the old icon when the scope holds it, the global one otherwise. Put in the scope every component and directive of the old version that clashes with the new one, not only the ones the application writes."
+        },
+        "fromCode": {
+          "title": "Creating a component of a scope from code",
+          "p1": "<code>createComponent</code> takes the scope as <code>scope</code>: the component is created under the name the scope gives it, and renders its template in the scope. Without it the component is created globally, as <code>document.createElement</code> creates it."
+        },
+        "onTheServer": {
+          "title": "On the server",
+          "p1": "The server renders a component of a scope with the class of the scope, writes the name of the scope on its element, <code>data-xd-scope</code>, and gives the declarative shadow root holding it no registry, <code>shadowrootcustomelementregistry</code>, so that the parser of the browser upgrades none of its elements with a global class. When the component hydrates, each element gets the registry of its scope, or the global one, before it is adopted. A static component whose template names a scope is interactive: only its code in the browser gives the elements their registry."
+        },
+        "browserSupport": {
+          "title": "Browser support",
+          "p1": "Scoped registries are supported by Safari 26, Chrome and Edge 146 and Firefox 159. In an older browser <code>createScope</code> throws: load the polyfill <code>@webcomponents/scoped-custom-element-registry</code> before the application, or keep a single version of each library."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "No customized built-in element in a scope",
+            "body": "A customized built-in element is created with the tag of the native element it extends, <code>&lt;button is=\"copy-button\"&gt;</code>, which no scope holds: <code>createScope</code> throws for one."
+          },
+          "callout2": {
+            "heading": "HTML written by code",
+            "body": "The elements of a template are created in their scope, the ones of an HTML string are not: <code>innerHTML</code>, <code>@@innerHtml</code> and the content of a standard <code>&lt;template&gt;</code> are parsed with the registry of the shadow root, the global one."
+          },
+          "callout3": {
+            "heading": "The scope is loaded with the template",
+            "body": "A template naming a scope imports its module, which imports every class it holds: a <code>@defer</code> or a <code>@hydrate</code> holding an element of the scope does not load its class later."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>createScope('legacy', { elements, directives })</code>",
+          "td2": "Defines components and directives under names of their own, next to the global ones.",
+          "td3": "<code>&lt;legacy:acme-button&gt;</code>",
+          "td4": "The element the scope <code>legacy</code> holds as <code>acme-button</code>.",
+          "td5": "<code>@@legacy:tooltip</code>, <code>*legacy:guard</code>",
+          "td6": "The directive the scope holds under that selector.",
+          "td7": "<code>createComponent(Class, { scope })</code>",
+          "td8": "Creates a component of a scope from code."
         }
       },
       "security": {
@@ -1044,7 +1111,7 @@
         },
         "oneNameOneClass": {
           "title": "One name, one class",
-          "p1": "A name can be defined only once, and a class can be defined under one name only: the example above shows both errors. The compiler checks every component of the project, so two classes claiming the same selector fail the build; without that check, the second <code>define</code> would throw at run time."
+          "p1": "A name can be defined only once, and a class can be defined under one name only: the example above shows both errors. The compiler checks every component of the project, so two classes claiming the same selector fail the build. A class of another library declaring a selector already taken is left out of <code>customElements</code>, with a warning: two libraries, or two versions of one, declaring the same selector are used side by side through a scope (see <a href=\"#/en/components/scoped-elements\">Scoped elements</a>)."
         },
         "usingAComponentIn": {
           "title": "Using a component in a template",
@@ -5037,6 +5104,30 @@
     "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'": {
       "cause": "@HostAttribute('part.name') with a name holding a space, a comma or a colon.",
       "fix": "Write one name without them: @HostAttribute('part.selected')."
+    },
+    "[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name": {
+      "cause": "A tag names a scope before a native element, or before a name that is not a custom element name.",
+      "fix": "A scope holds only components: write the native element without a scope, <div>."
+    },
+    "first and second are both the scope \"legacy\": a template names each scope once, before its tags and its selectors": {
+      "cause": "A template imports two scopes created with the same name, which its tags could not tell apart.",
+      "fix": "Import one of them, or give the scopes different names in createScope."
+    },
+    "Selector \"acme-button\" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)": {
+      "cause": "A warning: two compiled libraries the project depends on declare the same selector. The first one defines it globally, the other one is left out of customElements.",
+      "fix": "Use the component of the second library through a scope: createScope('legacy', { elements: { 'acme-button': AcmeButton } }) and <legacy:acme-button> in the templates."
+    },
+    "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
+      "cause": "A warning in development: a second class declares a selector another class already defines, as two versions of a library do. It is not defined globally.",
+      "fix": "Use it through a scope created with createScope, naming the scope before its tag in the templates."
+    },
+    "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application": {
+      "cause": "The browser has no scoped custom element registries: it is older than Safari 26, Chrome and Edge 146 or Firefox 159.",
+      "fix": "Load the polyfill @webcomponents/scoped-custom-element-registry before the application, or keep a single version of each library."
+    },
+    "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
+      "cause": "createComponent received a scope that does not hold the component.",
+      "fix": "Add the class to the elements of the scope, or create the component without scope."
     }
   }
 }

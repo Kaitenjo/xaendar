@@ -1,0 +1,114 @@
+@import { translations } from '../../../core/i18n/i18n.ts'
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { TwoVersionsComponent } from '../../../examples/components/scoped-elements/two-versions/two-versions.xd.component.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+@import { SCOPED_ELEMENTS_CREATE_COMPONENT, SCOPED_ELEMENTS_SCOPES } from './scoped-elements.snippets.ts'
+
+<span class="eyebrow">
+  { t(translations(), 'pages.components.scopedElements.eyebrow') }
+</span>
+<h1>
+  { t(translations(), 'pages.components.scopedElements.title') }
+</h1>
+<p @@htmlTranslation(key="pages.components.scopedElements.lead") class="lead" />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.theProblem.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.theProblem.p1") />
+<docs-code snippet="components/scope-collision-warning.txt" />
+<p @@htmlTranslation(key="pages.components.scopedElements.theProblem.p2") />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.creatingAScope.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.creatingAScope.p1") />
+<docs-code snippet="{SCOPED_ELEMENTS_SCOPES}" />
+<p @@htmlTranslation(key="pages.components.scopedElements.creatingAScope.p2") />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.usingAScope.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.usingAScope.p1") />
+<docs-code snippet="components/scoped-template.html" />
+<p @@htmlTranslation(key="pages.components.scopedElements.usingAScope.p2") />
+<docs-example name="components/scoped-elements/two-versions"
+  heading="{translations().pages.components.scopedElements.usingAScope.example1}">
+  <ex-two-versions />
+</docs-example>
+<p @@htmlTranslation(key="pages.components.scopedElements.usingAScope.p3") />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.insideTheScope.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.insideTheScope.p1") />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.fromCode.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.fromCode.p1") />
+<docs-code snippet="{SCOPED_ELEMENTS_CREATE_COMPONENT}" />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.onTheServer.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.onTheServer.p1") />
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.browserSupport.title') }
+</h2>
+<p @@htmlTranslation(key="pages.components.scopedElements.browserSupport.p1") />
+
+<section class="edge-cases">
+  <h2>
+    { t(translations(), 'pages.components.scopedElements.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.components.scopedElements.edgeCases.callout1.body")
+      heading="{translations().pages.components.scopedElements.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.components.scopedElements.edgeCases.callout2.body")
+      heading="{translations().pages.components.scopedElements.edgeCases.callout2.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.components.scopedElements.edgeCases.callout3.body")
+      heading="{translations().pages.components.scopedElements.edgeCases.callout3.heading}" />
+  </docs-callout>
+</section>
+
+<h2>
+  { t(translations(), 'pages.components.scopedElements.summary.title') }
+</h2>
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(translations(), 'pages.components.scopedElements.summary.th1') }
+        </th>
+        <th>
+          { t(translations(), 'pages.components.scopedElements.summary.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td1") />
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td3") />
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td5") />
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td6") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td7") />
+        <td @@htmlTranslation(key="pages.components.scopedElements.summary.td8") />
+      </tr>
+    </tbody>
+  </table>
+</div>

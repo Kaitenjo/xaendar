@@ -2,6 +2,7 @@ import { ATTACH_SHADOW, COPY_BUTTON, DELEGATES_FOCUS, MANUAL_SLOTS, NON_LITERAL_
 import { CREATE_COMPONENT, CREATE_COMPONENT_CONTENT } from '../../../components/dynamic-creation/dynamic-creation.snippets';
 import { SEVERAL_STYLESHEETS } from '../../../components/styling/styling.snippets';
 import { MANUAL_SUBCLASS } from '../../../components/inheritance/inheritance.snippets';
+import { SCOPED_ELEMENTS_CREATE_COMPONENT, SCOPED_ELEMENTS_SCOPES } from '../../../components/scoped-elements/scoped-elements.snippets';
 import { PROPERTY_OPTIONS, PROPERTY_TYPE, READ_ONLY_INPUT, TRANSFORM_TYPE } from '../../../components/inputs/inputs.snippets';
 import { CONNECTED_CALLBACK, LIFECYCLE_HOOKS } from '../../../components/lifecycle/lifecycle.snippets';
 import { EVENT_DECLARATION, MEMBER_NAME_CLASH } from '../../../components/outputs/outputs.snippets';
@@ -714,7 +715,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptions',
       kind: 'type',
-      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  content?: Node[];\n};',
+      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n};',
       members: [
         {
           name: 'target',
@@ -739,6 +740,12 @@ export const CORE_API: ApiPackage = {
           snippets: [CREATE_COMPONENT_DIRECTIVES]
         },
         {
+          name: 'scope',
+          group: 'properties',
+          signature: 'scope?: ElementScope',
+          snippets: [SCOPED_ELEMENTS_CREATE_COMPONENT]
+        },
+        {
           name: 'content',
           group: 'properties',
           signature: 'content?: Node[]',
@@ -748,7 +755,7 @@ export const CORE_API: ApiPackage = {
       usage: [
         { key: 'errors', snippets: ['api/core/create-component-errors.txt'] }
       ],
-      guides: ['components/dynamic-creation']
+      guides: ['components/dynamic-creation', 'components/scoped-elements']
     },
     {
       name: 'CreateComponentOptionsWithOptionalTarget',
@@ -845,6 +852,68 @@ export const CORE_API: ApiPackage = {
         { key: 'root', snippets: [STANDALONE_CREATE_COMPONENT] }
       ],
       guides: ['components/dynamic-creation']
+    },
+    {
+      name: 'createScope',
+      kind: 'function',
+      signature: 'function createScope(name: string, options: ElementScopeOptions): ElementScope',
+      members: [
+        {
+          name: 'name',
+          group: 'parameters',
+          signature: 'name: string'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options: ElementScopeOptions'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [SCOPED_ELEMENTS_SCOPES, 'components/scoped-template.html'] }
+      ],
+      guides: ['components/scoped-elements']
+    },
+    {
+      name: 'ElementScope',
+      kind: 'type',
+      signature: 'type ElementScope = {\n  readonly name: string;\n  readonly registry: CustomElementRegistry;\n  readonly directives: ReadonlyMap<string, Constructor<CustomDirective | StructuralDirective>> | undefined;\n};',
+      members: [
+        {
+          name: 'name',
+          group: 'properties',
+          signature: 'readonly name: string'
+        },
+        {
+          name: 'registry',
+          group: 'properties',
+          signature: 'readonly registry: CustomElementRegistry'
+        },
+        {
+          name: 'directives',
+          group: 'properties',
+          signature: 'readonly directives: ReadonlyMap<string, Constructor<CustomDirective | StructuralDirective>> | undefined'
+        }
+      ],
+      guides: ['components/scoped-elements']
+    },
+    {
+      name: 'ElementScopeOptions',
+      kind: 'type',
+      signature: 'type ElementScopeOptions = {\n  readonly elements?: Readonly<Record<string, Constructor<CustomElement>>>;\n  readonly directives?: Readonly<Record<string, Constructor<CustomDirective | StructuralDirective>>>;\n};',
+      members: [
+        {
+          name: 'elements',
+          group: 'properties',
+          signature: 'readonly elements?: Readonly<Record<string, Constructor<CustomElement>>>'
+        },
+        {
+          name: 'directives',
+          group: 'properties',
+          signature: 'readonly directives?: Readonly<Record<string, Constructor<CustomDirective | StructuralDirective>>>'
+        }
+      ],
+      guides: ['components/scoped-elements']
     },
     {
       name: 'customElementOf',

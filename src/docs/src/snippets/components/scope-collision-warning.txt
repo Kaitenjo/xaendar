@@ -1,0 +1,4 @@
+<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)
+
+[vite] Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one
+of @acme/ui-v1 through a scope (createScope)

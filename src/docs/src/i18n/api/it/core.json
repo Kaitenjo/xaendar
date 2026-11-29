@@ -432,6 +432,7 @@
       "properties": "<p>I gruppi di input da legare. Un gruppo lega input per il nome con cui li legano i template: il loro <code>alias</code>, quando ne dichiarano uno, altrimenti il nome del loro accessor <code>@Property</code>, o il nome con cui è esposto un input di una host directive, ciascuno con un getter che ne restituisce il valore, tipizzato come l’input: il getter gira in un effect, quindi l’input segue i signal che legge. Un gruppo con una <code>condition</code> è legato solo mentre la condizione vale; poi i suoi input tornano al loro valore di default. Un input può stare in un solo gruppo.</p>",
       "events": "<p>I gruppi di eventi da ascoltare sull’elemento: gli output del componente e gli eventi di cambiamento dei suoi model, il cui listener riceve un <code>CustomEvent</code> con il detail tipizzato come l’output o il model, gli eventi nativi di un elemento e gli eventi che le sue host directive espongono, il cui listener riceve un <code>Event</code> e può annotarlo (<code>(event: CustomEvent&lt;string&gt;) =&gt; …</code>). Un gruppo con una <code>condition</code> è ascoltato solo mentre la condizione vale.</p>",
       "directives": "<p>Le direttive custom applicate all’elemento quando è nel DOM: una classe, applicata finché il componente vive, o un oggetto che dà la classe in <code>directive</code>, una <code>condition</code> facoltativa e i gruppi delle sue <code>properties</code> ed <code>events</code>, tipizzati sulla direttiva. Una direttiva con una condizione è applicata mentre la condizione vale, con una nuova istanza ogni volta che torna a valere. Una direttiva strutturale non si può applicare.</p>",
+      "scope": "<p>Lo scope in cui creare il componente (vedi <a href=\"#/it/reference/api/core/createScope\"><code>createScope</code></a>), con il nome che lo scope gli dà: il suo template renderizza nello scope i tag e i selettori che lo scope contiene. Lancia un errore quando lo scope non contiene il componente.</p>",
       "content": "<p>I nodi aggiunti all’elemento, come suoi figli: il contenuto che il suo template proietta attraverso gli slot, uno slot con nome prendendo i nodi con il suo nome nell’attributo <code>slot</code>. Un <code>DocumentFragment</code> dà i suoi nodi. Vengono aggiunti dopo che le direttive sono applicate, come i figli di un tag, e non vengono rimossi quando il componente viene distrutto: lasciano il DOM insieme al suo elemento.</p>"
     },
     "usage": {
@@ -503,6 +504,37 @@
         "title": "Montare la radice di un’applicazione",
         "body": "<p>L’entry dell’applicazione crea il suo componente radice, legando un input a un signal del modulo e ascoltando un evento; <code>destroy</code> lo smonta.</p>"
       }
+    }
+  },
+  "createScope": {
+    "summary": "Crea uno scope di componenti e direttive, così che un'applicazione usi due librerie, o due versioni di una, che dichiarano lo stesso selettore.",
+    "description": "<p>Definisce i componenti, con i nomi dati, in un <code>CustomElementRegistry</code> dello scope, e tiene le direttive per selettore. I template che importano lo scope li usano scrivendone il nome prima del tag o del selettore (<code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>); un componente creato nello scope renderizza il suo template nello scope, per i tag e i selettori che lo scope contiene. La classe può essere anche globale, con il suo selettore o no: un selettore già preso da un'altra classe la lascia fuori da <code>customElements</code>, e lo scope è il modo di usarla.</p><p>Lancia un errore per un nome non valido, in un browser senza registri con scope (carica il polyfill <code>@webcomponents/scoped-custom-element-registry</code>), per un elemento che non è un componente o che estende un elemento nativo, e per una direttiva che non è né custom né strutturale. Il compiler legge la chiamata senza eseguirla: scrivi il nome come stringa e le opzioni come oggetti letterali di classi.</p>",
+    "members": {
+      "name": "<p>Il nome che i template scrivono prima del tag o del selettore: una lettera, poi lettere, cifre, <code>-</code> e <code>_</code>. È la stringa, non il nome della variabile che contiene lo scope.</p>",
+      "options": "<p>I componenti e le direttive dello scope (vedi <a href=\"#/it/reference/api/core/ElementScopeOptions\"><code>ElementScopeOptions</code></a>).</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Creare uno scope e usarlo",
+        "body": "<p>L'applicazione crea lo scope della vecchia versione di una libreria, e un template usa entrambe le versioni con gli stessi nomi.</p>"
+      }
+    }
+  },
+  "ElementScope": {
+    "summary": "Uno scope creato da <code>createScope</code>, che i template importano e scrivono prima dei loro tag e selettori.",
+    "description": "<p>Lo scope è congelato. Passalo all'opzione <code>scope</code> di <code>createComponent</code> per creare da codice uno dei suoi componenti (vedi <a href=\"#/it/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>).</p>",
+    "members": {
+      "name": "<p>Il nome che i template scrivono prima del tag o del selettore.</p>",
+      "registry": "<p>Il registro in cui sono definiti i componenti dello scope, che ne crea gli elementi.</p>",
+      "directives": "<p>Le direttive dello scope per selettore, <code>undefined</code> per uno scope senza direttive.</p>"
+    }
+  },
+  "ElementScopeOptions": {
+    "summary": "Cosa contiene uno scope: i suoi componenti e le sue direttive, con i nomi con cui i template li usano.",
+    "description": "<p>Un nome può differire dal selettore che la sua classe dichiara.</p>",
+    "members": {
+      "elements": "<p>I componenti, per il nome di tag che i template scrivono dopo il nome dello scope: un nome di custom element valido. Un customized built-in element non può stare in uno scope.</p>",
+      "directives": "<p>Le direttive custom e strutturali, per il selettore che i template scrivono dopo il nome dello scope.</p>"
     }
   },
   "customElementOf": {

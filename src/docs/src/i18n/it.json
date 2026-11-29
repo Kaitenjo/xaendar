@@ -119,6 +119,7 @@
       "components/dom-apis": "Usare le API del DOM",
       "components/dynamic-creation": "Creare componenti nel codice",
       "components/inheritance": "Ereditarietà",
+      "components/scoped-elements": "Elementi con scope",
       "components/security": "Sicurezza e CSP",
       "templates/overview": "Sintassi dei template",
       "templates/text-interpolation": "Interpolazione del testo",
@@ -543,6 +544,72 @@
           "td10": "sì",
           "td11": "Template e foglio di stile",
           "td12": "no: ogni classe decorata ha i propri"
+        }
+      },
+      "scopedElements": {
+        "eyebrow": "Componenti",
+        "title": "Elementi con scope",
+        "lead": "Il nome di un custom element si definisce una volta sola per pagina: due librerie che dichiarano lo stesso selettore, o due versioni della stessa libreria, non possono essere entrambe globali. Uno scope, creato dall'applicazione con <code>createScope</code>, ne definisce una con gli stessi nomi in un registro suo, e i template scelgono quale usare scrivendo il nome dello scope prima del tag o del selettore.",
+        "theProblem": {
+          "title": "Due classi, un nome",
+          "p1": "<code>customElements</code> tiene una classe per nome di tag, e core una direttiva per selettore. Quando una seconda classe dichiara un selettore già preso, <code>@WebComponent</code> e <code>@Directive</code> lo lasciano alla prima: la seconda classe non viene definita globalmente, e in sviluppo un avviso lo dice. Anche la build avvisa quando due librerie compilate da cui il progetto dipende dichiarano lo stesso selettore.",
+          "p2": "La seconda classe non va persa: si può ancora usare tramite uno scope. Solo le librerie si distinguono così: due componenti del progetto con lo stesso selettore fanno ancora fallire la build, perché basta rinominarne uno."
+        },
+        "creatingAScope": {
+          "title": "Creare uno scope",
+          "p1": "Uno scope lo crea l'applicazione, mai una libreria: un nome scelto da una libreria sarebbe un altro nome globale, che due librerie potrebbero condividere di nuovo. <code>createScope</code> riceve il nome dello scope, una stringa, e i componenti e le direttive che contiene, con i nomi con cui i template li usano.",
+          "p2": "I componenti sono definiti, con i nomi dati, in un <code>CustomElementRegistry</code> dello scope, i registri con scope della piattaforma; le direttive in una mappa dello scope. Un nome nello scope può differire dal selettore che la classe dichiara, e una classe può essere globale e in uno scope nello stesso momento. Il compiler legge la chiamata senza eseguirla: il nome è una stringa letterale, gli elementi e le direttive sono oggetti letterali di classi che il modulo importa o dichiara."
+        },
+        "usingAScope": {
+          "title": "Usare uno scope in un template",
+          "p1": "Il template importa lo scope come qualsiasi altro simbolo, poi ne scrive il nome prima del tag di un elemento o del selettore di una direttiva: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. Il nome prima dei <code>:</code> è quello dato a <code>createScope</code>, non il nome della variabile. Un tag o un selettore senza scope è quello globale.",
+          "p2": "Il tag di chiusura è il nome del tag, <code>&lt;/acme-button&gt;</code>, o il tag intero, <code>&lt;/legacy:acme-button&gt;</code>. I <code>:</code> non possono far parte di un input, del nome di un custom element o di un selettore, quindi la sintassi non toglie nessun nome. Il type-check legge la classe dello scope: input, eventi ed element ref sono quelli di quella versione. Nell'esempio il badge dello scope è un componente a sé, perché un progetto non può dichiarare due volte un selettore; con due librerie entrambe le classi dichiarano <code>ex-scoped-badge</code>.",
+          "example1": "Due badge con lo stesso nome",
+          "p3": "È un errore di compilazione nominare uno scope che il template non importa, un elemento o una direttiva che lo scope non contiene, due scope importati con lo stesso nome, o un elemento nativo (<code>&lt;legacy:div&gt;</code>)."
+        },
+        "insideTheScope": {
+          "title": "Dentro i componenti di uno scope",
+          "p1": "Un componente creato in uno scope renderizza il suo template nello scope: i tag e i selettori che lo scope contiene sono quelli dello scope, gli altri quelli globali. Il template del vecchio <code>acme-button</code> scrive <code>&lt;acme-icon&gt;</code>: ottiene la vecchia icona se lo scope la contiene, quella globale altrimenti. Metti nello scope ogni componente e direttiva della vecchia versione che collide con la nuova, non solo quelli che scrive l'applicazione."
+        },
+        "fromCode": {
+          "title": "Creare da codice un componente di uno scope",
+          "p1": "<code>createComponent</code> riceve lo scope come <code>scope</code>: il componente viene creato con il nome che lo scope gli dà, e renderizza il suo template nello scope. Senza, il componente viene creato globalmente, come lo crea <code>document.createElement</code>."
+        },
+        "onTheServer": {
+          "title": "Sul server",
+          "p1": "Il server renderizza un componente di uno scope con la classe dello scope, scrive il nome dello scope sul suo elemento, <code>data-xd-scope</code>, e lascia senza registro lo shadow root dichiarativo che lo contiene, <code>shadowrootcustomelementregistry</code>, così che il parser del browser non aggiorni nessuno dei suoi elementi con una classe globale. Quando il componente si idrata, ogni elemento riceve il registro del suo scope, o quello globale, prima di essere adottato. Un componente statico il cui template nomina uno scope è interattivo: solo il suo codice nel browser dà agli elementi il loro registro."
+        },
+        "browserSupport": {
+          "title": "Supporto dei browser",
+          "p1": "I registri con scope sono supportati da Safari 26, Chrome ed Edge 146 e Firefox 159. In un browser più vecchio <code>createScope</code> lancia un errore: carica il polyfill <code>@webcomponents/scoped-custom-element-registry</code> prima dell'applicazione, o tieni una sola versione di ogni libreria."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Nessun customized built-in element in uno scope",
+            "body": "Un customized built-in element si crea con il tag dell'elemento nativo che estende, <code>&lt;button is=\"copy-button\"&gt;</code>, che nessuno scope contiene: <code>createScope</code> lancia un errore per uno di essi."
+          },
+          "callout2": {
+            "heading": "HTML scritto dal codice",
+            "body": "Gli elementi di un template sono creati nel loro scope, quelli di una stringa HTML no: <code>innerHTML</code>, <code>@@innerHtml</code> e il contenuto di un <code>&lt;template&gt;</code> standard sono letti con il registro dello shadow root, quello globale."
+          },
+          "callout3": {
+            "heading": "Lo scope si carica con il template",
+            "body": "Un template che nomina uno scope ne importa il modulo, che importa ogni classe che contiene: un <code>@defer</code> o un <code>@hydrate</code> che contiene un elemento dello scope non ne carica la classe più tardi."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Costrutto",
+          "th2": "Scopo",
+          "td1": "<code>createScope('legacy', { elements, directives })</code>",
+          "td2": "Definisce componenti e direttive con nomi propri, accanto a quelli globali.",
+          "td3": "<code>&lt;legacy:acme-button&gt;</code>",
+          "td4": "L'elemento che lo scope <code>legacy</code> contiene come <code>acme-button</code>.",
+          "td5": "<code>@@legacy:tooltip</code>, <code>*legacy:guard</code>",
+          "td6": "La direttiva che lo scope contiene con quel selettore.",
+          "td7": "<code>createComponent(Class, { scope })</code>",
+          "td8": "Crea da codice un componente di uno scope."
         }
       },
       "security": {
@@ -1044,7 +1111,7 @@
         },
         "oneNameOneClass": {
           "title": "Un nome, una classe",
-          "p1": "Un nome si può definire una sola volta, e una classe si può definire con un solo nome: l’esempio qui sopra mostra entrambi gli errori. Il compilatore controlla tutti i componenti del progetto, quindi due classi che reclamano lo stesso selettore fanno fallire la build; senza quel controllo, la seconda <code>define</code> lancerebbe un errore a runtime."
+          "p1": "Un nome si può definire una sola volta, e una classe si può definire con un solo nome: l’esempio qui sopra mostra entrambi gli errori. Il compilatore controlla tutti i componenti del progetto, quindi due classi che reclamano lo stesso selettore fanno fallire la build. Una classe di un’altra libreria che dichiara un selettore già preso resta fuori da <code>customElements</code>, con un avviso: due librerie, o due versioni di una, che dichiarano lo stesso selettore si usano insieme tramite uno scope (vedi <a href=\"#/it/components/scoped-elements\">Elementi con scope</a>)."
         },
         "usingAComponentIn": {
           "title": "Usare un componente in un template",
@@ -5037,6 +5104,30 @@
     "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'": {
       "cause": "@HostAttribute('part.nome') con un nome che contiene uno spazio, una virgola o due punti.",
       "fix": "Scrivi un solo nome senza di essi: @HostAttribute('part.selected')."
+    },
+    "[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name": {
+      "cause": "Un tag nomina uno scope prima di un elemento nativo, o prima di un nome che non è il nome di un custom element.",
+      "fix": "Uno scope contiene solo componenti: scrivi l'elemento nativo senza scope, <div>."
+    },
+    "first and second are both the scope \"legacy\": a template names each scope once, before its tags and its selectors": {
+      "cause": "Un template importa due scope creati con lo stesso nome, che i suoi tag non potrebbero distinguere.",
+      "fix": "Importane uno solo, o dai agli scope nomi diversi in createScope."
+    },
+    "Selector \"acme-button\" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)": {
+      "cause": "Un avviso: due librerie compilate da cui il progetto dipende dichiarano lo stesso selettore. La prima lo definisce globalmente, l'altra resta fuori da customElements.",
+      "fix": "Usa il componente della seconda libreria tramite uno scope: createScope('legacy', { elements: { 'acme-button': AcmeButton } }) e <legacy:acme-button> nei template."
+    },
+    "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
+      "cause": "Un avviso in sviluppo: una seconda classe dichiara un selettore che un'altra classe definisce già, come fanno due versioni di una libreria. Non viene definita globalmente.",
+      "fix": "Usala tramite uno scope creato con createScope, scrivendo il nome dello scope prima del suo tag nei template."
+    },
+    "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application": {
+      "cause": "Il browser non ha i registri di custom element con scope: è precedente a Safari 26, Chrome ed Edge 146 o Firefox 159.",
+      "fix": "Carica il polyfill @webcomponents/scoped-custom-element-registry prima dell'applicazione, o tieni una sola versione di ogni libreria."
+    },
+    "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
+      "cause": "createComponent ha ricevuto uno scope che non contiene il componente.",
+      "fix": "Aggiungi la classe agli elementi dello scope, o crea il componente senza scope."
     }
   }
 }

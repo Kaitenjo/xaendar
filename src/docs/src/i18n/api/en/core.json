@@ -432,6 +432,7 @@
       "properties": "<p>The groups of inputs to bind. A group binds inputs by the name the templates bind them with: their <code>alias</code>, when they declare one, else the name of their <code>@Property</code> accessor, or the name an input of a host directive is exposed with, each one with a getter returning its value, typed as the input: the getter runs in an effect, so the input follows the signals it reads. A group with a <code>condition</code> is bound only while the condition holds; then its inputs go back to their default value. An input can be in a single group.</p>",
       "events": "<p>The groups of events to listen to on the element: the outputs of the component and the events of change of its models, whose listener receives a <code>CustomEvent</code> with the detail typed as the output or the model, the native events of an element, and the events its host directives expose, whose listener receives an <code>Event</code> and can annotate it (<code>(event: CustomEvent&lt;string&gt;) =&gt; …</code>). A group with a <code>condition</code> is listened to only while the condition holds.</p>",
       "directives": "<p>The custom directives applied to the element once it is in the DOM: a class, applied as long as the component lives, or an object giving the class in <code>directive</code>, an optional <code>condition</code> and the groups of its <code>properties</code> and <code>events</code>, typed after the directive. A directive with a condition is applied while the condition holds, with a new instance every time it holds again. A structural directive cannot be applied.</p>",
+      "scope": "<p>The scope the component is created in (see <a href=\"#/en/reference/api/core/createScope\"><code>createScope</code></a>), under the name the scope gives it: its template renders in the scope the tags and the selectors the scope holds. It throws when the scope does not hold the component.</p>",
       "content": "<p>The nodes appended to the element, as its children: the content its template projects through its slots, a named slot taking the nodes with its name in the <code>slot</code> attribute. A <code>DocumentFragment</code> gives its nodes. They are appended once the directives are applied, as the children of a tag are, and are not removed when the component is destroyed: they leave the DOM along with its element.</p>"
     },
     "usage": {
@@ -503,6 +504,37 @@
         "title": "Mounting the root of an application",
         "body": "<p>The entry of the application creates its root component, binding an input to a signal of the module and listening to an event; <code>destroy</code> unmounts it.</p>"
       }
+    }
+  },
+  "createScope": {
+    "summary": "Creates a scope of components and directives, so that an application uses two libraries, or two versions of one, declaring the same selector.",
+    "description": "<p>Defines the components, under the names given, in a <code>CustomElementRegistry</code> of the scope, and keeps the directives by selector. The templates importing the scope use them by writing its name before the tag or the selector (<code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>); a component created in the scope renders its template in it, for the tags and the selectors the scope holds. The class may also be global, under its own selector or not: a selector another class already took leaves it out of <code>customElements</code>, and the scope is how it is used.</p><p>It throws for an invalid name, in a browser without scoped registries (load the polyfill <code>@webcomponents/scoped-custom-element-registry</code>), for an element that is not a component or extends a native element, and for a directive that is neither a custom nor a structural one. The compiler reads the call without running it: write the name as a string and the options as object literals of classes.</p>",
+    "members": {
+      "name": "<p>The name the templates write before the tag or the selector: a letter, then letters, digits, <code>-</code> and <code>_</code>. It is the string, not the name of the variable holding the scope.</p>",
+      "options": "<p>The components and the directives of the scope (see <a href=\"#/en/reference/api/core/ElementScopeOptions\"><code>ElementScopeOptions</code></a>).</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Creating a scope and using it",
+        "body": "<p>The application creates the scope of the old version of a library, and a template uses both versions under the same names.</p>"
+      }
+    }
+  },
+  "ElementScope": {
+    "summary": "A scope <code>createScope</code> creates, which the templates import and name before their tags and selectors.",
+    "description": "<p>The scope is frozen. Pass it to the <code>scope</code> option of <code>createComponent</code> to create one of its components from code (see <a href=\"#/en/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>).</p>",
+    "members": {
+      "name": "<p>The name the templates write before the tag or the selector.</p>",
+      "registry": "<p>The registry the components of the scope are defined in, which creates their elements.</p>",
+      "directives": "<p>The directives of the scope by selector, <code>undefined</code> for a scope without directives.</p>"
+    }
+  },
+  "ElementScopeOptions": {
+    "summary": "What a scope holds: its components and its directives, by the names the templates use them with.",
+    "description": "<p>A name may differ from the selector its class declares.</p>",
+    "members": {
+      "elements": "<p>The components, by the tag name the templates write after the name of the scope: a valid custom element name. A customized built-in element cannot be in a scope.</p>",
+      "directives": "<p>The custom and structural directives, by the selector the templates write after the name of the scope.</p>"
     }
   },
   "customElementOf": {

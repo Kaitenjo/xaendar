@@ -624,6 +624,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/switch'
   },
   {
+    phase: 'Parser',
+    message: '[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name',
+    page: 'components/scoped-elements'
+  },
+  {
     phase: 'Lexer',
     message: '[Lexer] @default never declares no branch: end it with a semicolon, as in @default never;',
     page: 'templates/switch'
@@ -742,6 +747,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: '<path> does not export render(url): export the function rendering a page on the server',
     page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Build',
+    message: 'first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors',
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Build',
+    message: 'Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)',
+    page: 'components/scoped-elements'
   },
   {
     phase: 'TypeChecker',
@@ -972,6 +987,21 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Runtime',
     message: 'inputs.category contains itself, which cannot be written into the HTML',
     page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
+    message: '<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)',
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application",
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)",
+    page: 'components/scoped-elements'
   },
   {
     phase: 'Signals',
