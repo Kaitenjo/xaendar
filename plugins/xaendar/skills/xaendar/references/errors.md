@@ -1000,11 +1000,6 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A component of the project declares a selector that a library it depends on defines, also one the library uses without exporting it. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
 
-### `Error: Selector "ui-card" is defined by both @acme/ui and @other/kit: an application can define it only once.`
-
-- **Cause:** Two libraries the project depends on define the same selector: the second definition would throw at runtime.
-- **Fix:** Use only one of them, or ask the authors of one to rename it.
-
 ## Runtime
 
 ### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`
