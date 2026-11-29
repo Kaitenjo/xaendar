@@ -1144,8 +1144,8 @@
             "body": "Un tag che corrisponde a un pattern di <code>customElements</code> non può essere anche un componente importato dal template: la build fallisce, così il compilatore non tratta mai uno dei tuoi componenti come un elemento di un’altra libreria. Usa pattern specifici per le altre librerie."
           },
           "callout3": {
-            "heading": "Il registro è globale",
-            "body": "C’è un solo registro per pagina e non c’è modo di annullare la definizione di un nome. Due applicazioni nella stessa pagina, o due versioni della stessa libreria, non possono definire lo stesso selettore: il prefisso è l’unica protezione."
+            "heading": "Un nome per registro",
+            "body": "C’è un solo registro globale per pagina e non c’è modo di annullare la definizione di un nome. Quando due applicazioni nella stessa pagina, o due versioni della stessa libreria, dichiarano lo stesso selettore, la prima tiene il nome globale e l’altra si usa tramite uno scope (vedi <a href=\"#/it/components/scoped-elements\">Elementi con scope</a>). Per i componenti di un progetto, un prefisso proprio resta la convenzione."
           }
         },
         "summary": {

@@ -1144,8 +1144,8 @@
             "body": "A tag matching a pattern of <code>customElements</code> cannot also be a component imported by the template: the build fails, so that the compiler never treats one of your components as an element of another library. Keep the patterns specific to the other libraries."
           },
           "callout3": {
-            "heading": "The registry is global",
-            "body": "There is one registry per page and no way to undefine a name. Two applications on the same page, or two versions of the same library, cannot define the same selector: the prefix is the only protection."
+            "heading": "One name per registry",
+            "body": "There is one global registry per page and no way to undefine a name. When two applications on the same page, or two versions of the same library, declare the same selector, the first one keeps the global name and the other one is used through a scope (see <a href=\"#/en/components/scoped-elements\">Scoped elements</a>). For the components of a project, a prefix of its own stays the convention."
           }
         },
         "summary": {
