@@ -565,7 +565,8 @@
           "p1": "Il template importa lo scope come qualsiasi altro simbolo, poi ne scrive il nome prima del tag di un elemento o del selettore di una direttiva: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. Il nome prima dei <code>:</code> è quello dato a <code>createScope</code>, non il nome della variabile. Un tag o un selettore senza scope è quello globale.",
           "p2": "Il tag di chiusura è il nome del tag, <code>&lt;/acme-button&gt;</code>, o il tag intero, <code>&lt;/legacy:acme-button&gt;</code>. I <code>:</code> non possono far parte di un input, del nome di un custom element o di un selettore, quindi la sintassi non toglie nessun nome. Il type-check legge la classe dello scope: input, eventi ed element ref sono quelli di quella versione. Nell'esempio il badge dello scope è un componente a sé, perché un progetto non può dichiarare due volte un selettore; con due librerie entrambe le classi dichiarano <code>ex-scoped-badge</code>.",
           "example1": "Due badge con lo stesso nome",
-          "p3": "È un errore di compilazione nominare uno scope che il template non importa, un elemento o una direttiva che lo scope non contiene, due scope importati con lo stesso nome, o un elemento nativo (<code>&lt;legacy:div&gt;</code>)."
+          "p3": "È un errore di compilazione nominare uno scope che il template non importa, un elemento o una direttiva che lo scope non contiene, due scope importati con lo stesso nome, o un elemento nativo (<code>&lt;legacy:div&gt;</code>).",
+          "p4": "In sviluppo, il modulo di un template controlla che ogni componente e direttiva che usa senza scope sia la classe che importa: quando un'altra classe ha il nome globalmente, come la vecchia versione caricata per prima, la console lo dice, nominando entrambe le classi. Il controllo è escluso da una build di produzione."
         },
         "insideTheScope": {
           "title": "Dentro i componenti di uno scope",
@@ -5128,6 +5129,10 @@
     "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
       "cause": "createComponent ha ricevuto uno scope che non contiene il componente.",
       "fix": "Aggiungi la classe agli elementi dello scope, o crea il componente senza scope."
+    },
+    "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
+      "cause": "Un errore in sviluppo: il template importa una classe e ne usa il tag senza scope, mentre un'altra classe, di un'altra libreria o di un'altra versione della stessa, ha il nome globalmente.",
+      "fix": "Scrivi il tag con il nome di uno scope che contiene la classe che il template importa (<legacy:acme-button>), o importa la classe definita globalmente."
     }
   }
 }

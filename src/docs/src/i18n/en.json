@@ -565,7 +565,8 @@
           "p1": "The template imports the scope like any other symbol, then writes its name before the tag of an element or the selector of a directive: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. The name before <code>:</code> is the one given to <code>createScope</code>, not the name of the variable. A tag or a selector without a scope is the global one.",
           "p2": "The closing tag is the tag name, <code>&lt;/acme-button&gt;</code>, or the whole tag, <code>&lt;/legacy:acme-button&gt;</code>. The <code>:</code> cannot be part of an input, a custom element name or a selector, so the syntax takes no name away. The type-check reads the class of the scope: its inputs, its events and its element refs are the ones of that version. In the example the badge of the scope is a component of its own, since one project cannot declare a selector twice; with two libraries both classes declare <code>ex-scoped-badge</code>.",
           "example1": "Two badges under the same name",
-          "p3": "Naming a scope the template does not import, an element or a directive the scope does not hold, two imported scopes with the same name, or a native element (<code>&lt;legacy:div&gt;</code>) is a compile error."
+          "p3": "Naming a scope the template does not import, an element or a directive the scope does not hold, two imported scopes with the same name, or a native element (<code>&lt;legacy:div&gt;</code>) is a compile error.",
+          "p4": "In development, the module of a template checks that every component and directive it uses without a scope is the class it imports: when another class holds the name globally, as the old version loaded first, the console says so, naming both classes. The check is left out of a build for production."
         },
         "insideTheScope": {
           "title": "Inside the components of a scope",
@@ -5128,6 +5129,10 @@
     "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
       "cause": "createComponent received a scope that does not hold the component.",
       "fix": "Add the class to the elements of the scope, or create the component without scope."
+    },
+    "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
+      "cause": "An error in development: the template imports a class and uses its tag without a scope, while another class, of another library or another version of the same one, holds the name globally.",
+      "fix": "Write the tag with the name of a scope holding the class the template imports (<legacy:acme-button>), or import the class defined globally."
     }
   }
 }
