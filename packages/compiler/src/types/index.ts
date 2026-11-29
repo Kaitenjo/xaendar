@@ -1,4 +1,5 @@
 export * from './class-type-parameter.type';
+export * from './component-content-template-metadata.type';
 export * from './component-declaration.type';
 export * from './component-event-metadata.type';
 export * from './component-members.type';
@@ -11,6 +12,7 @@ export * from './imported-symbol.type';
 export * from './library-component-metadata.type';
 export * from './library-directive-metadata.type';
 export * from './library-manifest/library-manifest-binding.type';
+export * from './library-manifest/library-manifest-content-template.type';
 export * from './library-manifest/library-manifest-declaration.type';
 export * from './library-manifest/library-manifest-input.type';
 export * from './library-manifest/library-manifest.type';

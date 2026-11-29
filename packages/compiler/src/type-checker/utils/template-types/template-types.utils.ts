@@ -68,3 +68,15 @@ export function getParametersType(template: Pick<TemplateNode, 'span'>): string 
 export function getContentFunction(template: Pick<TemplateNode, 'span'>): string {
   return `__template${template.span.start}`;
 }
+
+/**
+ * Returns the name of the type of the parameters a component expects of a template passed to it as content: the
+ * labeled tuple of the arguments it renders the template with, read from its query (see `contentTemplates` of
+ * `ComponentMetadata`).
+ *
+ * @param template - The template.
+ * @returns The name of the type, told apart from the ones of the other templates by the position of the template.
+ */
+export function getExpectedParametersType(template: Pick<TemplateNode, 'span'>): string {
+  return `__Expected${template.span.start}`;
+}

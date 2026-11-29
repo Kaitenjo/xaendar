@@ -33,6 +33,27 @@ describe('getTemplateDiagnostics of an exportparts', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the templates passed as content', () => {
+  it('checks each template against the arguments the component renders it with', async () => {
+    project.write('src/list.html', '');
+    project.write('src/list.ts', [
+      'import { Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-list\', templateUrl: \'./list.html\' })',
+      'export class List {',
+      '  @Query.contentTemplate(\'row\')',
+      '  public accessor row!: QuerySignal<TemplateRef<[user: { name: string }, index: number]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { List } from \'./list\';\n';
+
+    expect(await diagnose(`${imports}<my-list><template row(user: { name: string })>{ user.name }</template></my-list>`)).toEqual([]);
+    expect(await diagnose(`${imports}<my-list><template row(user: number)></template></my-list>`)).toEqual([
+      ['row', expect.stringContaining('does not satisfy the expected type \'(user: { name: string; }, index: number) => void\''), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a @hydrate', () => {
   it('reports a trigger without elements to watch at the trigger, checking the content of the block too', async () => {
     const diagnostics = await diagnose('@hydrate (visible) { @client { <x-unknown></x-unknown> } }');
@@ -479,6 +500,7 @@ describe('getTemplateDiagnostics generic directives', () => {
     const source = `${imports}<p @@list<{ id: number; name: string }>(items="{ items }")></p>\n<p @@list<{ id: number; name: string }>(items="{ [{ id: 1 }] }")></p>`;
 
     const diagnostics = await diagnose(source);
+    console.log(JSON.stringify(diagnostics, null, 1));
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0][1]).toContain('name');
   }, TIMEOUT);

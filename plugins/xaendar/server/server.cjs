@@ -26769,6 +26769,11 @@ var TypeCheckContext = class extends CompilerContext {
    */
   _instantiations = /* @__PURE__ */ new Set();
   /**
+   * The positions of the templates passed as content to a component reading them, whose expected parameters are
+   * declared (see {@link addExpectedParameters}): only the outermost scope fills it.
+   */
+  _expectedParameters = /* @__PURE__ */ new Set();
+  /**
    * Signals the conditions of an `@if` chain of this scope call, mapped to the constant holding their value (see
    * {@link addNarrowedSignal}).
    */
@@ -26965,6 +26970,25 @@ var TypeCheckContext = class extends CompilerContext {
    */
   addInstantiation(position) {
     this.parent?.addInstantiation(position) ?? this._instantiations.add(position);
+  }
+  /**
+   * Records that the type-check code declares the parameters a component expects of a template passed to it as content,
+   * which the template is checked against, its parameters written without a type typed with.
+   *
+   * @param position - The position of the template in the template of the component.
+   */
+  addExpectedParameters(position) {
+    this.parent?.addExpectedParameters(position) ?? this._expectedParameters.add(position);
+  }
+  /**
+   * Tells whether the type-check code declares the parameters a component expects of a template passed to it as content
+   * (see {@link addExpectedParameters}).
+   *
+   * @param position - The position of the template in the template of the component.
+   * @returns `true` if they are declared, `false` otherwise.
+   */
+  hasExpectedParameters(position) {
+    return this.parent?.hasExpectedParameters(position) ?? this._expectedParameters.has(position);
   }
   /**
    * Tells whether the type-check code instantiates the generic component of an element in the scope of the template
@@ -27581,7 +27605,7 @@ function mapTypeModules(type, map) {
   return type.replace(IMPORT_TYPE, (_match, module2, name) => `import(${toStringLiteral(map(fromStringLiteral(module2)))})${name === void 0 ? "" : `.${name}`}`);
 }
 function toLibraryMetadata(declaration, manifest, root) {
-  const { type, className, selector, module: module2, types, typeParameters, inputs, events, ssr, parts } = declaration;
+  const { type, className, selector, module: module2, types, typeParameters, inputs, events, contentTemplates, ssr, parts } = declaration;
   const metadata = {
     type,
     className,
@@ -27600,6 +27624,9 @@ function toLibraryMetadata(declaration, manifest, root) {
   }
   if (type === "component" && parts) {
     metadata.parts = parts;
+  }
+  if (type === "component" && contentTemplates?.length) {
+    metadata.contentTemplates = toContentTemplatesMetadata(contentTemplates, root);
   }
   if (type === "component" && (ssr || !manifest.ssr)) {
     metadata.clientOnly = {};
@@ -27629,6 +27656,14 @@ function toEventsMetadata(events, root) {
   }
   return metadata;
 }
+function toContentTemplatesMetadata(contentTemplates, root) {
+  const metadata = /* @__PURE__ */ new Map();
+  for (let i2 = 0; i2 < contentTemplates.length; i2++) {
+    const { name, type, kind } = contentTemplates[i2];
+    metadata.set(name, { type: mapTypeModules(type, (module2) => toPackagePath(module2, root)), kind });
+  }
+  return metadata;
+}
 function toPackagePath(path, root) {
   return path.startsWith("./") ? `${root}${path.slice(1)}` : path;
 }
@@ -27637,6 +27672,7 @@ function toPackagePath(path, root) {
 var SCHEMA_VERSION = 1;
 var IDENTIFIER2 = /^[A-Za-z_$][\w$]*$/;
 var PART_NAME = /^[^\s,:]+$/;
+var CONTENT_TEMPLATE_KINDS = ["optional", "required", "all"];
 var DECLARATION_FILE = /\.d\.[cm]?ts$/;
 var packages = /* @__PURE__ */ new Map();
 function readLibraryMetadata(declarationFile, exportedName) {
@@ -27717,7 +27753,7 @@ function findInvalidDeclaration({ name, exports: exports2, declarations }, packa
   }
   return void 0;
 }
-function findInvalidMembers({ className, selector, module: module2, types, inputs, events, parts }) {
+function findInvalidMembers({ className, selector, module: module2, types, inputs, events, contentTemplates, parts }) {
   if (!IDENTIFIER2.test(className)) {
     return `has the class name ${className}`;
   }
@@ -27743,6 +27779,13 @@ function findInvalidMembers({ className, selector, module: module2, types, input
     if (!isName(events[i2].name)) {
       return `has the event ${events[i2].name}`;
     }
+  }
+  if (contentTemplates !== void 0 && !Array.isArray(contentTemplates)) {
+    return "has content templates that are not a list";
+  }
+  const invalidTemplate = contentTemplates?.find(({ name, kind }) => typeof name !== "string" || !IDENTIFIER2.test(name) || !CONTENT_TEMPLATE_KINDS.includes(kind));
+  if (invalidTemplate !== void 0) {
+    return `has the content template ${String(invalidTemplate.name)} read as ${String(invalidTemplate.kind)}`;
   }
   if (parts !== void 0 && (!Array.isArray(parts.names) || parts.open !== void 0 && parts.open !== true)) {
     return "has parts that are not a list of names";
@@ -28214,16 +28257,20 @@ function extractTypeParameters(klass) {
 }
 function extractBindingsMetadata(klass, sourceFile, kind, compilerOptions) {
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings = { properties: /* @__PURE__ */ new Map(), events: /* @__PURE__ */ new Map() };
+  const bindings = { properties: /* @__PURE__ */ new Map(), events: /* @__PURE__ */ new Map(), contentTemplates: /* @__PURE__ */ new Map() };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, /* @__PURE__ */ new Set([klass]), bindings);
   const mappedProperties = /* @__PURE__ */ new Map();
   for (const [propName, { name, type, required, alias, declaration, attribute }] of bindings.properties.entries()) {
     mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, attribute }));
   }
-  return {
+  const metadata = {
     properties: mappedProperties,
     events: bindings.events
   };
+  if (kind === "component" && bindings.contentTemplates.size) {
+    metadata.contentTemplates = bindings.contentTemplates;
+  }
+  return metadata;
 }
 function collectBindingsMetadata(klass, kind, accessorOwner, compilerOptions, visitedClasses, bindings) {
   const base = resolveBaseClassOf(klass, compilerOptions);
@@ -28233,7 +28280,7 @@ function collectBindingsMetadata(klass, kind, accessorOwner, compilerOptions, vi
   }
   collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
 }
-function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorOwner, { properties: properties2, events }) {
+function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorOwner, { properties: properties2, events, contentTemplates }) {
   const members = declaration.members;
   for (let i2 = 0; i2 < members.length; i2++) {
     const member = members[i2];
@@ -28290,8 +28337,42 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorO
         const eventName = nameNode.text;
         events.set(eventName, extractEventMetadata(member, eventName, accessorOwner, toMemberDeclaration(nameNode, sourceFile)));
       }
+      continue;
     }
+    collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates);
   }
+}
+var CONTENT_TEMPLATE_QUERIES = {
+  contentTemplate: "optional",
+  contentTemplateRequired: "required",
+  contentTemplateAll: "all"
+};
+function collectContentTemplate(member, modifiers, accessorOwner, sourceFile, contentTemplates) {
+  const nameNode = (0, import_typescript18.getNameOfDeclaration)(member);
+  if (!nameNode || !(0, import_typescript18.isIdentifier)(nameNode)) {
+    return;
+  }
+  for (let i2 = 0; i2 < modifiers.length; i2++) {
+    const modifier = modifiers[i2];
+    const call = (0, import_typescript18.isDecorator)(modifier) && (0, import_typescript18.isCallExpression)(modifier.expression) ? modifier.expression : void 0;
+    const callee = call?.expression;
+    if (!call || !callee || !(0, import_typescript18.isPropertyAccessExpression)(callee) || !(0, import_typescript18.isIdentifier)(callee.expression) || callee.expression.text !== "Query" || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, callee.name.text)) {
+      continue;
+    }
+    const [name] = call.arguments;
+    if (name && (0, import_typescript18.isStringLiteralLike)(name)) {
+      const kind = CONTENT_TEMPLATE_QUERIES[callee.name.text];
+      contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
+    }
+    return;
+  }
+}
+function extractContentTemplateType(member, name, accessorOwner, kind) {
+  if (!member.type) {
+    return "unknown[]";
+  }
+  const value = `ReturnType<${accessorOwner}['${name}']>`;
+  return kind === "all" ? `(${value} extends readonly import('@xaendar/core').ContentTemplate<infer Params>[] ? Params : never)` : `(${value} extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)`;
 }
 function getDecoratedClassDeclarations(sourceFile, decoratorName) {
   const found = new Array();
@@ -28625,6 +28706,9 @@ function getParametersType(template) {
 function getContentFunction(template) {
   return `__template${template.span.start}`;
 }
+function getExpectedParametersType(template) {
+  return `__Expected${template.span.start}`;
+}
 
 // ../packages/compiler/src/type-checker/utils/scope/scope.utils.ts
 var INSTANCE = "__Instance";
@@ -28870,6 +28954,55 @@ function typeCheckElement(node, processNode, context) {
     for (let i2 = 0; i2 < children.length; i2++) {
       lines.push(...processNode(children[i2], childrenContext));
     }
+    lines.push(...typeCheckContentTemplates(node, context));
+  }
+  return lines;
+}
+function typeCheckContentTemplates(node, context) {
+  const lines = new Array();
+  const { children } = node;
+  for (let i2 = 0; i2 < children.length; i2++) {
+    const child = children[i2];
+    if (child.type === 17 /* Template */ && context.hasExpectedParameters(child.span.start)) {
+      lines.push(line(mapped(`${getContentFunction(child)} satisfies (...params: ${getExpectedParametersType(child)}) => void`, child.declaration.nameSpan), ";"));
+    }
+  }
+  return lines;
+}
+function declareContentTemplates(node, metadata, context) {
+  const { contentTemplates } = metadata;
+  if (!contentTemplates && "library" in metadata) {
+    return [];
+  }
+  const lines = new Array();
+  const given = /* @__PURE__ */ new Set();
+  const { children } = node;
+  for (let i2 = 0; i2 < children.length; i2++) {
+    const child = children[i2];
+    if (child.type !== 17 /* Template */) {
+      continue;
+    }
+    const { name, nameSpan } = child.declaration;
+    const read = contentTemplates?.get(name);
+    if (!read) {
+      const names = contentTemplates?.size ? Array.from(contentTemplates.keys()).join(", ") : void 0;
+      throw new Error(`<${node.tagName}> reads no content template named "${name}": ${metadata.className} ${names ? `reads ${names}` : "reads none"} (@Query.contentTemplate)`, { cause: nameSpan });
+    }
+    if (given.has(name) && read.kind !== "all") {
+      throw new Error(`<${node.tagName}> is given the template "${name}" more than once, while ${metadata.className} reads one: pass one, or read them all with @Query.contentTemplateAll`, { cause: nameSpan });
+    }
+    given.add(name);
+    if (read.type !== "unknown[]") {
+      lines.push(plain(`type ${getExpectedParametersType(child)} = ${read.type};`));
+      context.addExpectedParameters(child.span.start);
+    }
+  }
+  if (contentTemplates) {
+    for (const [name, { kind }] of contentTemplates) {
+      if (kind === "required" && !given.has(name)) {
+        throw new Error(`<${node.tagName}> is missing the content template "${name}" ${metadata.className} requires (@Query.contentTemplateRequired): write <template ${name}(\u2026)> among its children`, { cause: node.nameSpan });
+      }
+    }
   }
   return lines;
 }
@@ -28890,7 +29023,7 @@ function assertExtendedTag(node, { className, selector, extends: extended }) {
 }
 function typeCheckComponentBindings(node, declaredMetadata, nativeEvents, context) {
   assertTypeArguments(node.typeArguments, declaredMetadata, `<${node.tagName}>`);
-  const suffix = node.ref ? getInstantiationSuffix(node) : void 0;
+  const suffix = node.ref || declaredMetadata.typeParameters && node.children.some((child) => child.type === 17 /* Template */) ? getInstantiationSuffix(node) : void 0;
   const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, node.typeArguments, node.attributes, node.nameSpan, context, suffix);
   assertUniqueComponentAttributes(node, metadata);
   const requiredProperties = new Set(metadata.properties.entries().filter(([_2, value]) => value.required).map(([key]) => key));
@@ -28923,6 +29056,7 @@ function typeCheckComponentBindings(node, declaredMetadata, nativeEvents, contex
   lines.push(...typeCheckStyleBindings(node.styleBindings, context));
   lines.push(...typeCheckComponentEvents(node.events, metadata, nativeEvents, context));
   lines.push(...conditionalBindingLines);
+  lines.push(...declareContentTemplates(node, metadata, context));
   if (!declarations) {
     return lines;
   }
@@ -29086,7 +29220,15 @@ function withOwnerType(metadata, from, to) {
   for (const [name, event] of metadata.events) {
     events.set(name, { ...event, type: event.type.replaceAll(from, () => to) });
   }
-  return { ...metadata, properties: properties2, events };
+  const copy = { ...metadata, properties: properties2, events };
+  if (metadata.type === "component" && metadata.contentTemplates) {
+    const contentTemplates = /* @__PURE__ */ new Map();
+    for (const [name, template] of metadata.contentTemplates) {
+      contentTemplates.set(name, { ...template, type: template.type.replaceAll(from, () => to) });
+    }
+    copy.contentTemplates = contentTemplates;
+  }
+  return copy;
 }
 function assertDirectiveProperties(attributes, metadata, owner) {
   for (let i2 = 0; i2 < attributes.length; i2++) {
@@ -30365,6 +30507,59 @@ function readIs(tokens, tag) {
     }
   }
   return void 0;
+}
+
+// ../packages/compiler/src/lexer/utils/content-template-context/content-template-context.utils.ts
+var TEMPLATE_NAME_RE = /<template\s+([A-Za-z_$][\w$]*)?$/;
+function getContentTemplateContext(source, offset) {
+  const before = source.slice(0, offset);
+  const match = TEMPLATE_NAME_RE.exec(before);
+  if (!match) {
+    return void 0;
+  }
+  let tokens;
+  try {
+    tokens = new Lexer(before.slice(0, match.index)).tokenize();
+  } catch {
+    return void 0;
+  }
+  const parent = findOpenElement(tokens);
+  const name = match[1] ?? "";
+  return parent && { tagName: parent[0], is: parent[1], span: { start: offset - name.length, end: offset } };
+}
+function findOpenElement(tokens) {
+  const open = new Array();
+  for (let i2 = 0; i2 < tokens.length; i2++) {
+    const token = tokens[i2];
+    switch (token.type) {
+      case 1 /* TAG_OPEN_NAME */:
+        open.push([token.parts[0], void 0]);
+        break;
+      case 5 /* ATTRIBUTE */:
+        if (token.parts[0] === "is" && tokens[i2 + 1]?.type === 6 /* ATTRIBUTE_VALUE */ && open.length) {
+          open[open.length - 1][1] = tokens[i2 + 1].parts[0];
+        }
+        break;
+      case 2 /* TAG_SELF_CLOSE */:
+        open.pop();
+        break;
+      case 3 /* TAG_OPEN_END */:
+        if (open.length && isVoidElement(open[open.length - 1][0])) {
+          open.pop();
+        }
+        break;
+      case 4 /* TAG_CLOSE_NAME */:
+        closeElement(open, token.parts[0]);
+        break;
+    }
+  }
+  return open.at(-1);
+}
+function closeElement(open, tagName) {
+  const index = open.findLastIndex(([name]) => name === tagName);
+  if (index !== -1) {
+    open.length = index;
+  }
 }
 
 // ../packages/compiler/src/lexer/utils/trigger-context/trigger-context.utils.ts
@@ -33275,6 +33470,11 @@ function getCssProperties(readFile = import_typescript34.sys.readFile) {
 var STYLE_BINDING_RE = /^style\.([^.]*)(?:\.([^.]*))?$/;
 var KEY_EVENT_RE = /^key(?:down|up)\.((?:[^.]*\.)*)([^.]*)$/;
 var EXPORT_PARTS_RE = /(?:^|[\s({])(exportparts)\s*=\s*(["'])([^"'{}]*)$/;
+var CONTENT_TEMPLATE_DETAILS = {
+  optional: "Content template",
+  required: "Content template (required)",
+  all: "Content template (any number)"
+};
 var COMMON_KEYS = ["enter", "escape", "space", "tab", "backspace", "delete", "arrowup", "arrowdown", "arrowleft", "arrowright", "home", "end", "pageup", "pagedown"];
 var KEYWORD_SNIPPETS = {
   "if": "@if ($1) {\n	$0\n}",
@@ -33491,6 +33691,23 @@ async function getTemplateSelectorCompletions(templatePath, source, offset) {
         completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: "1", replacementSpan: span, additionalEdits: [getImportInsertion(source, path, className)] });
       }
     }
+  }
+  return completions;
+}
+async function getTemplateContentTemplateCompletions(templatePath, source, offset) {
+  const context = getContentTemplateContext(source, offset);
+  if (!context) {
+    return void 0;
+  }
+  const selector = context.is ?? context.tagName;
+  const component = (await resolveTemplateImports(templatePath, source)).find((metadata) => metadata.type === "component" && metadata.selector === selector);
+  const contentTemplates = component?.type === "component" ? component.contentTemplates : void 0;
+  if (!contentTemplates?.size) {
+    return void 0;
+  }
+  const completions = new Array();
+  for (const [name, { kind }] of contentTemplates) {
+    completions.push({ name, kind: import_typescript35.ScriptElementKind.memberVariableElement, detail: CONTENT_TEMPLATE_DETAILS[kind], sortText: "0", replacementSpan: context.span, snippet: `${name}($1)$0` });
   }
   return completions;
 }
@@ -34016,28 +34233,69 @@ var import_typescript40 = require("typescript");
 function getTemplateHover(analysis, offset) {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
-  return addParts(analysis, offset, hover);
+  return addComponentSections(analysis, offset, hover);
 }
-function addParts({ ast, metadatas }, offset, hover) {
-  let section;
+function addComponentSections({ ast, metadatas, languageService }, offset, hover) {
+  let sections;
   let span;
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
       const name = [node.nameSpan, node.closeNameSpan].find((candidate) => candidate && candidate.start <= offset && offset <= candidate.end);
-      const parts = name && component && getComponentParts(component);
-      if (parts && (parts.names.length || parts.open)) {
-        const names = parts.names.map((part) => `\`${part}\``).join(", ");
-        section = `**Parts**: ${names || "none"}${parts.open ? `${names ? ", and" : ", but"} parts expressions write` : ""}`;
+      if (name && component) {
+        sections = joinSections(describeParts(component), describeContentTemplates(component, languageService));
         span = name;
       }
     }
   });
-  if (!section) {
+  if (!sections) {
     return hover;
   }
   return hover ? { ...hover, contents: `${hover.contents}
 
-${section}` } : { contents: section, span };
+${sections}` } : { contents: sections, span };
+}
+function joinSections(parts, contentTemplates) {
+  return parts && contentTemplates ? `${parts}
+
+${contentTemplates}` : parts ?? contentTemplates;
+}
+function describeParts(component) {
+  const parts = getComponentParts(component);
+  if (!parts || !parts.names.length && !parts.open) {
+    return void 0;
+  }
+  const names = parts.names.map((part) => `\`${part}\``).join(", ");
+  return `**Parts**: ${names || "none"}${parts.open ? `${names ? ", and" : ", but"} parts expressions write` : ""}`;
+}
+function describeContentTemplates({ contentTemplates }, languageService) {
+  if (!contentTemplates?.size) {
+    return void 0;
+  }
+  const descriptions = new Array();
+  for (const [name, template] of contentTemplates) {
+    const kind = template.kind === "required" ? " (required)" : template.kind === "all" ? " (any number)" : "";
+    descriptions.push(`\`${name}(${readDeclaredParameters(template, languageService) ?? "\u2026"})\`${kind}`);
+  }
+  return `**Content templates**: ${descriptions.join(", ")}`;
+}
+function readDeclaredParameters({ declaration }, languageService) {
+  const sourceFile = declaration && languageService.getProgram().getSourceFile(declaration.fileName);
+  const type = sourceFile && findAccessorType(sourceFile, declaration.span.start);
+  const tuple = type && findTemplateTuple(type);
+  return tuple?.elements.map((element) => element.getText()).join(", ");
+}
+function findAccessorType(node, start) {
+  if ((0, import_typescript40.isPropertyDeclaration)(node) && (0, import_typescript40.isIdentifier)(node.name) && node.name.getStart() === start) {
+    return node.type;
+  }
+  return node.pos <= start && start < node.end ? (0, import_typescript40.forEachChild)(node, (child) => findAccessorType(child, start)) : void 0;
+}
+function findTemplateTuple(node) {
+  if ((0, import_typescript40.isTypeReferenceNode)(node) && (0, import_typescript40.isIdentifier)(node.typeName) && (node.typeName.text === "TemplateRef" || node.typeName.text === "ContentTemplate")) {
+    const params = node.typeArguments?.[0];
+    return params && (0, import_typescript40.isTupleTypeNode)(params) ? params : void 0;
+  }
+  return (0, import_typescript40.forEachChild)(node, findTemplateTuple);
 }
 function getDeclarationHover({ languageService }, { span, definitions }) {
   const { fileName, span: declaration } = definitions[0];
@@ -34955,7 +35213,8 @@ var XaendarLanguageServer = class {
   /**
    * Proposes the completions at the cursor in a template: in the path of an `@import`, the modules and directories;
    * between its braces, the components and directives the module declares; on the tag name of an element or the
-   * selector of a directive, the components and directives imported by the template; on the name of an attribute or
+   * selector of a directive, the components and directives imported by the template; on the name of a `<template>`
+   * among the children of a component, the templates it reads from its content; on the name of an attribute or
    * event, the bindings of the component or directive, and after `style.` the CSS properties, then their units; after a `@`, the blocks that can be written there; between the
    * parentheses of a `@defer` or of a `@hydrate`, their triggers, and of a `@placeholder` or of a `@loading`, their
    * parameters; in an
@@ -34975,7 +35234,7 @@ var XaendarLanguageServer = class {
     const offset = document.offsetAt(position);
     const templatePath = fromUri(document.uri);
     const components = this._registry.resolve(templatePath);
-    const completions = isTemplate(document) ? getTemplateImportPathCompletions(templatePath, document.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document.getText(), offset) ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset) ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset) ?? getTemplateTriggerCompletions(document.getText(), offset) ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset) ?? getTemplateStyleCompletions(document.getText(), offset) ?? getTemplateKeyEventCompletions(document.getText(), offset) ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset) ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter)) : void 0;
+    const completions = isTemplate(document) ? getTemplateImportPathCompletions(templatePath, document.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset) ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset) ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset) ?? getTemplateTriggerCompletions(document.getText(), offset) ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset) ?? getTemplateStyleCompletions(document.getText(), offset) ?? getTemplateKeyEventCompletions(document.getText(), offset) ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset) ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter)) : void 0;
     if (completions) {
       return this._toCompletionItems(completions, document);
     }

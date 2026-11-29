@@ -1,12 +1,13 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ClassDecoratorNode } from '../../types/class-decorator-node.type';
 import type { ClassTypeParameter } from '../../types/class-type-parameter.type';
 import type { CollectedBindings } from '../../types/collected-bindings.type';
+import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ComponentEventMetadata } from '../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../types/component-metadata.type';
@@ -732,10 +733,10 @@ function extractTypeParameters(klass: ClassDeclarationWithName): ClassTypeParame
  * @returns The properties, keyed by their alias or name, and the events, keyed by name.
  * @throws If two properties resolve to the same name.
  */
-function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events'> {
+function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> {
   // Inherited accessors are referenced through the class too: its type exposes them, even when the base class isn't exported
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings: CollectedBindings = { properties: new Map(), events: new Map() };
+  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map() };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
@@ -743,10 +744,16 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
     mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, attribute }));
   }
 
-  return {
+  const metadata: Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> = {
     properties: mappedProperties,
     events: bindings.events
   };
+  // Only a component reads templates from its content: a directive has no content of its own
+  if (kind === 'component' && bindings.contentTemplates.size) {
+    metadata.contentTemplates = bindings.contentTemplates;
+  }
+
+  return metadata;
 }
 
 /**
@@ -774,8 +781,8 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
 }
 
 /**
- * Collects the `@Property`, `@Model` and `@Event` accessors declared by a class itself: a model adds its property and
- * its event of change, which share the declaration of the accessor.
+ * Collects the `@Property`, `@Model` and `@Event` accessors declared by a class itself, and its queries of content
+ * templates: a model adds its property and its event of change, which share the declaration of the accessor.
  *
  * @param klass - The class declaring the accessors, with the file declaring it.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
@@ -783,7 +790,7 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
  * @param bindings - The accessors collected so far, filled in place.
  * @throws If two properties resolve to the same name.
  */
-function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, { properties, events }: CollectedBindings): void {
+function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, { properties, events, contentTemplates }: CollectedBindings): void {
   const members = declaration.members;
 
   for (let i = 0; i < members.length; i++) {
@@ -848,8 +855,84 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
         const eventName = nameNode.text;
         events.set(eventName, extractEventMetadata(member, eventName, accessorOwner, toMemberDeclaration(nameNode, sourceFile)));
       }
+
+      continue;
     }
+
+    collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates);
   }
+}
+
+/**
+ * The kind of content template each decorator of `@Query` reading one declares.
+ */
+const CONTENT_TEMPLATE_QUERIES: Readonly<Record<string, ComponentContentTemplateMetadata['kind']>> = {
+  contentTemplate: 'optional',
+  contentTemplateRequired: 'required',
+  contentTemplateAll: 'all'
+};
+
+/**
+ * Collects the content template an accessor reads, when one of its decorators is `@Query.contentTemplate`,
+ * `@Query.contentTemplateRequired` or `@Query.contentTemplateAll` naming it with a string: the template the element of
+ * the component is given among its children under that name. A query naming its template otherwise is left out: the
+ * templates given under any name are then not checked against it.
+ *
+ * @param member - The accessor.
+ * @param modifiers - Its modifiers, its decorators among them.
+ * @param accessorOwner - The type of the class the metadata are extracted for (see {@link getAccessorOwnerType}).
+ * @param sourceFile - The source file declaring the accessor.
+ * @param contentTemplates - The content templates collected so far, filled in place: a template read again by a
+ *   subclass overrides the inherited one.
+ */
+function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNullable<PropertyDeclaration['modifiers']>, accessorOwner: string, sourceFile: SourceFile, contentTemplates: Map<string, ComponentContentTemplateMetadata>): void {
+  const nameNode = getNameOfDeclaration(member);
+  if (!nameNode || !isIdentifier(nameNode)) {
+    return;
+  }
+
+  for (let i = 0; i < modifiers.length; i++) {
+    const modifier = modifiers[i];
+    const call = isDecorator(modifier) && isCallExpression(modifier.expression) ? modifier.expression : undefined;
+    const callee = call?.expression;
+    if (!call || !callee || !isPropertyAccessExpression(callee) || !isIdentifier(callee.expression) || callee.expression.text !== 'Query' || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, callee.name.text)) {
+      continue;
+    }
+
+    const [name] = call.arguments;
+    if (name && isStringLiteralLike(name)) {
+      const kind = CONTENT_TEMPLATE_QUERIES[callee.name.text];
+      contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
+    }
+
+    return;
+  }
+}
+
+/**
+ * Builds the type of the arguments a component renders a content template with, referenced through the accessor of
+ * the query, as the types of the inputs are (see {@link extractBindingType}): the `Params` of the `TemplateRef` it
+ * holds, or of the `ContentTemplate`s for `@Query.contentTemplateAll`.
+ *
+ * @example
+ * // @Query.contentTemplate<[user: User]>('row') accessor row!: QuerySignal<TemplateRef<[user: User]> | null>;
+ * (ReturnType<import('/src/x.xd.component').XComponent['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)
+ *
+ * @param member - The accessor.
+ * @param name - The name of the accessor.
+ * @param accessorOwner - The type of the class the metadata are extracted for (see {@link getAccessorOwnerType}).
+ * @param kind - The kind of the query.
+ * @returns The type, `unknown[]` when the accessor declares no type.
+ */
+function extractContentTemplateType(member: PropertyDeclaration, name: string, accessorOwner: string, kind: ComponentContentTemplateMetadata['kind']): string {
+  if (!member.type) {
+    return 'unknown[]';
+  }
+
+  const value = `ReturnType<${accessorOwner}['${name}']>`;
+  return kind === 'all'
+    ? `(${value} extends readonly import('@xaendar/core').ContentTemplate<infer Params>[] ? Params : never)`
+    : `(${value} extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)`;
 }
 
 /**

@@ -42,6 +42,9 @@ const FIXTURE_FILES: Readonly<Record<string, string>> = {
     'export declare function Event(): Decorator;',
     'export declare const Model: ((...args: any[]) => Decorator) & { required: (...args: any[]) => Decorator };',
     'export declare class CustomElement extends HTMLElement { onInit?(): void; effect(callback: () => void): () => void; }',
+    'export type TemplateRef<Params extends unknown[] = []> = { readonly __template: (...params: Params) => void };',
+    'export type QuerySignal<T> = () => T;',
+    'export declare const Query: { contentTemplate: (name: string) => Decorator, contentTemplateRequired: (name: string) => Decorator };',
     ''
   ].join('\n'),
   'src/child-base.ts': [

@@ -138,3 +138,52 @@ describe('getTemplateHover of imported symbols', () => {
     expect(getTemplateHover(symbols, source.lastIndexOf('Row') + 1)?.contents).toContain('interface Row');
   }, TIMEOUT);
 });
+
+describe('getTemplateHover of a component reading templates from its content', () => {
+  let listProject: FixtureProject;
+
+  beforeAll(() => {
+    listProject = createFixtureProject();
+  });
+
+  afterAll(() => {
+    listProject.dispose();
+  });
+
+  it('adds the templates the component reads from its content on its tag name, with the parameters its accessors declare', async () => {
+    listProject.write('src/list.html', '');
+    listProject.write('src/list.ts', [
+      'import { Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      'type ContentTemplate<Params extends unknown[]> = { template: TemplateRef<Params> };',
+      '@WebComponent({ selector: \'my-list\', templateUrl: \'./list.html\' })',
+      'export class List {',
+      '  @Query.contentTemplate(\'row\') public accessor row!: QuerySignal<TemplateRef<[user: { name: string }, index: number]> | null>;',
+      '  @Query.contentTemplateRequired(\'empty\') public accessor empty!: QuerySignal<TemplateRef<[]>>;',
+      '  @Query.contentTemplateAll(\'columns\') public accessor columns!: QuerySignal<readonly ContentTemplate<[row: number]>[]>;',
+      '  @Query.contentTemplate(\'loose\') public accessor loose!: QuerySignal<TemplateRef<unknown[]> | null>;',
+      '  @Query.contentTemplate(\'bare\') public accessor bare!: QuerySignal<TemplateRef | null>;',
+      '  @Query.contentTemplate(\'untyped\') public accessor untyped;',
+      '}',
+      ''
+    ].join('\n'));
+    const source = '@import { List } from \'./list\';\n<my-list></my-list>';
+    const listAnalysis = (await listProject.analyze(source)).analysis!;
+    const contents = getTemplateHover(listAnalysis, source.indexOf('my-list') + 1)?.contents;
+
+    expect(contents).toMatch(/\n\n\*\*Content templates\*\*: `row\(user: \{ name: string \}, index: number\)`, `empty\(\)` \(required\), `columns\(row: number\)` \(any number\), `loose\(…\)`, `bare\(…\)`, `untyped\(…\)`$/);
+
+    // An accessor TypeScript cannot read, as for a component of a compiled library
+    const metadatas = listAnalysis.metadatas.map(metadata => (metadata.type === 'component' && metadata.contentTemplates
+      ? { ...metadata, contentTemplates: new Map([...metadata.contentTemplates].map(([name, template]) => [name, { ...template, declaration: { fileName: '/nowhere.ts', span: { start: 0, end: 1 } } }])) }
+      : metadata));
+    expect(getTemplateHover({ ...listAnalysis, metadatas }, source.indexOf('my-list') + 1)?.contents).toContain('`row(…)`');
+  }, TIMEOUT);
+
+  it('writes the parts before the content templates', async () => {
+    listProject.write('src/list.html', '<b part="label"></b>');
+    const source = '@import { List } from \'./list\';\n<my-list></my-list>';
+    const hover = getTemplateHover((await listProject.analyze(source)).analysis!, source.indexOf('my-list') + 1);
+
+    expect(hover?.contents).toMatch(/\*\*Parts\*\*: `label`\n\n\*\*Content templates\*\*: `row/);
+  }, TIMEOUT);
+});

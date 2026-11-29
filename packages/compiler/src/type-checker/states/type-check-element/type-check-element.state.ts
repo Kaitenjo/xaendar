@@ -17,6 +17,7 @@ import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding
 import type { SwitchBindingNode } from '../../../parser/types/nodes/switch-binding-node.type';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import { assertUniqueAttributes } from '../../../parser/utils/unique-attributes/unique-attributes.utils';
+import type { ComponentContentTemplateMetadata } from '../../../types/component-content-template-metadata.type';
 import type { ComponentEventMetadata } from '../../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-directive-metadata.type';
@@ -38,6 +39,7 @@ import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/li
 import { mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
+import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
 /**
  * Type-checks an element node: emits the type-check lines for its
@@ -119,6 +121,98 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
     for (let i = 0; i < children.length; i++) {
       lines.push(...processNode(children[i], childrenContext))
     }
+
+    lines.push(...typeCheckContentTemplates(node, context));
+  }
+
+  return lines;
+}
+
+/**
+ * Checks the templates passed as content to the component of an element against the parameters it expects of them
+ * (see {@link declareContentTemplates}), once their functions are declared: each one must accept the arguments the
+ * component renders it with, as a function passed where another one is expected.
+ *
+ * @example
+ * // <user-list><template row(user: User)>…</template></user-list>
+ * __template12 satisfies (...params: __Expected12) => void;
+ *
+ * @param node - The element of the component.
+ * @param context - Current type-check scope.
+ * @returns The lines of the checks, mapped as a whole onto the names of the templates: TypeScript reports the error
+ * of a `satisfies` on its type.
+ */
+function typeCheckContentTemplates(node: ElementNode, context: TypeCheckContext): Line[] {
+  const lines = new Array<Line>();
+  const { children } = node;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.type === ASTNodeType.Template && context.hasExpectedParameters(child.span.start)) {
+      lines.push(line(mapped(`${getContentFunction(child)} satisfies (...params: ${getExpectedParametersType(child)}) => void`, child.declaration.nameSpan), ';'));
+    }
+  }
+
+  return lines;
+}
+
+/**
+ * Checks the templates passed as content to a component against the ones it reads (`@Query.contentTemplate`,
+ * `contentTemplateRequired`, `contentTemplateAll`), and declares the parameters it expects of each of them, the labeled
+ * tuple of the arguments it renders it with: {@link typeCheckContentTemplates} checks the template against it.
+ *
+ * A component of a compiled library whose manifest does not describe its content templates, written before they were,
+ * is not checked.
+ *
+ * @example
+ * // <user-list><template row(user: User)>…</template></user-list>
+ * type __Expected12 = (ReturnType<import('/src/user-list.xd.component').UserList['row']> extends …);
+ *
+ * @param node - The element of the component.
+ * @param metadata - The metadata of the component, instantiated with the types of its type parameters.
+ * @param context - Current type-check scope.
+ * @returns The lines declaring the expected parameters.
+ * @throws If a template is passed under a name the component does not read, more than once under a name it reads
+ *   once, or when a template the component requires is missing.
+ */
+function declareContentTemplates(node: ElementNode, metadata: ComponentMetadata, context: TypeCheckContext): Line[] {
+  const { contentTemplates } = metadata;
+  if (!contentTemplates && 'library' in metadata) {
+    return [];
+  }
+
+  const lines = new Array<Line>();
+  const given = new Set<string>();
+  const { children } = node;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.type !== ASTNodeType.Template) {
+      continue;
+    }
+
+    const { name, nameSpan } = child.declaration;
+    const read = contentTemplates?.get(name);
+    if (!read) {
+      const names = contentTemplates?.size ? Array.from(contentTemplates.keys()).join(', ') : undefined;
+      throw new Error(`<${node.tagName}> reads no content template named "${name}": ${metadata.className} ${names ? `reads ${names}` : 'reads none'} (@Query.contentTemplate)`, { cause: nameSpan });
+    }
+
+    if (given.has(name) && read.kind !== 'all') {
+      throw new Error(`<${node.tagName}> is given the template "${name}" more than once, while ${metadata.className} reads one: pass one, or read them all with @Query.contentTemplateAll`, { cause: nameSpan });
+    }
+
+    given.add(name);
+    if (read.type !== 'unknown[]') {
+      lines.push(plain(`type ${getExpectedParametersType(child)} = ${read.type};`));
+      context.addExpectedParameters(child.span.start);
+    }
+  }
+
+  if (contentTemplates) {
+    for (const [name, { kind }] of contentTemplates) {
+      if (kind === 'required' && !given.has(name)) {
+        throw new Error(`<${node.tagName}> is missing the content template "${name}" ${metadata.className} requires (@Query.contentTemplateRequired): write <template ${name}(…)> among its children`, { cause: node.nameSpan });
+      }
+    }
   }
 
   return lines;
@@ -176,7 +270,8 @@ function assertExtendedTag(node: ElementNode, { className, selector, extends: ex
 function typeCheckComponentBindings(node: ElementNode, declaredMetadata: ComponentMetadata, nativeEvents: NativeEvents, context: TypeCheckContext): Line[] {
   assertTypeArguments(node.typeArguments, declaredMetadata, `<${node.tagName}>`);
   // The instantiation of a component named by an element ref is declared in the scope of the ref, which is typed with it
-  const suffix = node.ref ? getInstantiationSuffix(node) : undefined;
+  // The ones of a component given templates too: the parameters it expects of them name it, read by the templates
+  const suffix = node.ref || declaredMetadata.typeParameters && node.children.some(child => child.type === ASTNodeType.Template) ? getInstantiationSuffix(node) : undefined;
   const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, node.typeArguments, node.attributes, node.nameSpan, context, suffix);
   assertUniqueComponentAttributes(node, metadata);
   const requiredProperties = new Set(metadata.properties.entries().filter(([_, value]) => value.required).map(([key]) => key));
@@ -218,6 +313,7 @@ function typeCheckComponentBindings(node: ElementNode, declaredMetadata: Compone
   lines.push(...typeCheckStyleBindings(node.styleBindings, context));
   lines.push(...typeCheckComponentEvents(node.events, metadata, nativeEvents, context));
   lines.push(...conditionalBindingLines);
+  lines.push(...declareContentTemplates(node, metadata, context));
 
   if (!declarations) {
     return lines;
@@ -531,8 +627,8 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
 }
 
 /**
- * Copies the metadata of a component or of a directive writing the types of its properties and events in terms of
- * another type of its class.
+ * Copies the metadata of a component or of a directive writing the types of its properties, events and content
+ * templates in terms of another type of its class.
  *
  * @param metadata - Metadata of the component or of the directive.
  * @param from - The type of the class the types are written in terms of.
@@ -550,7 +646,17 @@ function withOwnerType<Metadata extends ComponentOrDirectiveMetadata>(metadata: 
     events.set(name, { ...event, type: event.type.replaceAll(from, () => to) });
   }
 
-  return { ...metadata, properties, events };
+  const copy = { ...metadata, properties, events };
+  if (metadata.type === 'component' && metadata.contentTemplates) {
+    const contentTemplates = new Map<string, ComponentContentTemplateMetadata>();
+    for (const [name, template] of metadata.contentTemplates) {
+      contentTemplates.set(name, { ...template, type: template.type.replaceAll(from, () => to) });
+    }
+
+    (copy as ComponentMetadata).contentTemplates = contentTemplates;
+  }
+
+  return copy;
 }
 
 /**

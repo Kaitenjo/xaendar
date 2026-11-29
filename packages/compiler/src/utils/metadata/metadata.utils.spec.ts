@@ -271,6 +271,54 @@ describe('extractComponentsMetadataFromSourceFile', () => {
     });
   });
 
+  describe('content templates', () => {
+    const queried = (className: string, member: string, inferred = 'import(\'@xaendar/core\').TemplateRef<infer Params> | null') => `(ReturnType<import('component').${className}['${member}']> extends ${inferred} ? Params : never)`;
+
+    it('extracts the templates read from the content by name, with their kind and the arguments they are rendered with', async () => {
+      const code = component(`
+        @Query.contentTemplate('row') public accessor row!: QuerySignal<TemplateRef<[user: User]> | null>;
+        @Query.contentTemplateRequired(\`empty\`) accessor empty!: QuerySignal<TemplateRef<[]>>;
+        @Query.contentTemplateAll('column') accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
+        @Query.contentTemplate('untyped') accessor untyped;
+      `);
+      const metadata = (await extract(code))?.get('MyEl');
+
+      expect(Object.fromEntries(metadata!.contentTemplates!)).toEqual({
+        row: { type: queried('MyEl', 'row'), kind: 'optional', declaration: { fileName: 'component.ts', span: expect.any(Object) } },
+        empty: { type: queried('MyEl', 'empty'), kind: 'required', declaration: expect.any(Object) },
+        column: { type: queried('MyEl', 'columns', 'readonly import(\'@xaendar/core\').ContentTemplate<infer Params>[]'), kind: 'all', declaration: expect.any(Object) },
+        untyped: { type: 'unknown[]', kind: 'optional', declaration: expect.any(Object) }
+      });
+      const { start, end } = metadata!.contentTemplates!.get('column')!.declaration!.span;
+      expect(code.slice(start, end)).toBe('columns');
+    });
+
+    it('ignores the other decorators, the queries naming their template otherwise and the accessors without a plain name', async () => {
+      const metadata = (await extract(component(`
+        @Query accessor bare!: unknown;
+        @query() accessor called!: unknown;
+        @a.b.contentTemplate('nested') accessor nested!: unknown;
+        @Other.contentTemplate('other') accessor other!: unknown;
+        @Query.element('.x') accessor element!: unknown;
+        @Query.contentTemplate(name) accessor computed!: unknown;
+        @Query.contentTemplate('key') ['key']!: unknown;
+      `)))?.get('MyEl');
+
+      expect(metadata?.contentTemplates).toBeUndefined();
+    });
+
+    it('inherits the templates of the base classes, a subclass reading a name again overriding them, and leaves them out of a directive', async () => {
+      const base = 'class Base { @Query.contentTemplate(\'row\') accessor row!: QuerySignal<TemplateRef<[]> | null>; @Query.contentTemplate(\'footer\') accessor footer!: QuerySignal<TemplateRef<[]> | null>; }';
+      const metadata = (await extract(`${base}\n${component('@Query.contentTemplateRequired(\'row\') accessor ownRow!: QuerySignal<TemplateRef<[]>>;').replace('class MyEl', 'class MyEl extends Base')}`))?.get('MyEl');
+      const directive = (await extractDirectivesMetadataFromSourceFile(sourceFileOf(`${base}\n@Directive({ selector: '[x]' })\nclass X extends Base {}`)))?.get('X');
+
+      expect([...metadata!.contentTemplates!.keys()]).toEqual(['row', 'footer']);
+      expect(metadata?.contentTemplates?.get('row')).toMatchObject({ type: queried('MyEl', 'ownRow'), kind: 'required' });
+      expect(directive).toBeDefined();
+      expect(directive).not.toHaveProperty('contentTemplates');
+    });
+  });
+
   describe('models', () => {
     it('extracts a model as a property and its event of change, named after its alias if any, both typed by the value of the model', async () => {
       const code = component(`

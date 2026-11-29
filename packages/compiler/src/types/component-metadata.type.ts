@@ -1,5 +1,6 @@
 import type { ComponentPropertyMetadata } from '../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ClassTypeParameter } from './class-type-parameter.type';
+import type { ComponentContentTemplateMetadata } from './component-content-template-metadata.type';
 import type { ComponentDeclaration } from './component-declaration.type';
 import type { ComponentEventMetadata } from './component-event-metadata.type';
 import type { ComponentParts } from './component-parts.type';
@@ -58,6 +59,11 @@ export type ComponentMetadata = {
    * Component output events metadata.
    */
   events: Map<string, ComponentEventMetadata>;
+  /**
+   * The templates the component reads from its content (`@Query.contentTemplate`), keyed by the name of the template.
+   * Absent when it reads none.
+   */
+  contentTemplates?: Map<string, ComponentContentTemplateMetadata>;
   /**
    * The type parameters of the class, if it is generic. The types of its properties and events are written in
    * terms of them, so that the type-check instantiates the class with the types the template gives them.

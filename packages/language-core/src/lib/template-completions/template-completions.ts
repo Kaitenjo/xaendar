@@ -1,4 +1,4 @@
-import { type ComponentOrDirectiveMetadata, getBindingContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
@@ -30,6 +30,15 @@ const KEY_EVENT_RE = /^key(?:down|up)\.((?:[^.]*\.)*)([^.]*)$/;
  * its value, and its text so far, without the quote closing it.
  */
 const EXPORT_PARTS_RE = /(?:^|[\s({])(exportparts)\s*=\s*(["'])([^"'{}]*)$/;
+
+/**
+ * The detail of the completion of a content template, by the kind of the query reading it.
+ */
+const CONTENT_TEMPLATE_DETAILS: Readonly<Record<ComponentContentTemplateMetadata['kind'], string>> = {
+  optional: 'Content template',
+  required: 'Content template (required)',
+  all: 'Content template (any number)'
+};
 
 /**
  * The keys proposed by the completions of the name of a key event, the ones most listened to, written as
@@ -451,6 +460,38 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
         completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: '1', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, className)] });
       }
     }
+  }
+
+  return completions;
+}
+
+/**
+ * Proposes the names of the templates a component reads from its content (`@Query.contentTemplate`) on a `<template>`
+ * written among the children of its element, while the template doesn't compile too: each one as a snippet with the
+ * parentheses of its parameters.
+ *
+ * @param templatePath - The path of the template.
+ * @param source - The current source of the template.
+ * @param offset - The offset in the template.
+ * @returns The completions, `undefined` if the offset is not on the name of a `<template>` inside the element of a
+ *   component reading templates from its content.
+ */
+export async function getTemplateContentTemplateCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
+  const context = getContentTemplateContext(source, offset);
+  if (!context) {
+    return undefined;
+  }
+
+  const selector = context.is ?? context.tagName;
+  const component = (await resolveTemplateImports(templatePath, source)).find(metadata => metadata.type === 'component' && metadata.selector === selector);
+  const contentTemplates = component?.type === 'component' ? component.contentTemplates : undefined;
+  if (!contentTemplates?.size) {
+    return undefined;
+  }
+
+  const completions = new Array<TemplateCompletion>();
+  for (const [name, { kind }] of contentTemplates) {
+    completions.push({ name, kind: ScriptElementKind.memberVariableElement, detail: CONTENT_TEMPLATE_DETAILS[kind], sortText: '0', replacementSpan: context.span, snippet: `${name}($1)$0` });
   }
 
   return completions;

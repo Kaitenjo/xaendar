@@ -204,6 +204,10 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['attribute', { card: { inputs: [{ name: 'size', type: 'number', attribute: 'a"b' }] } }, `${card} has the input size written by the attribute a"b`],
     ['attribute-type', { card: { inputs: [{ name: 'size', type: 'number', attribute: 1 }] } }, `${card} has the input size written by the attribute 1`],
     ['event', { card: { events: [{ name: 'a\\b', type: 'string' }] } }, `${card} has the event a\\b`],
+    ['templates', { card: { contentTemplates: { row: 'x' } } }, `${card} has content templates that are not a list`],
+    ['template', { card: { contentTemplates: [{ name: 'a\'b', type: '[]', kind: 'optional' }] } }, `${card} has the content template a'b read as optional`],
+    ['template-type', { card: { contentTemplates: [{ name: 1, type: '[]', kind: 'optional' }] } }, `${card} has the content template 1 read as optional`],
+    ['template-kind', { card: { contentTemplates: [{ name: 'row', type: '[]', kind: 'many' }] } }, `${card} has the content template row read as many`],
     ['part', { card: { parts: { names: ['a:b'] } } }, `${card} has the part a:b`],
     ['part-type', { card: { parts: { names: [1] } } }, `${card} has the part 1`],
     ['parts', { card: { parts: { names: 'tab' } } }, `${card} has parts that are not a list of names`],
@@ -219,7 +223,7 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
   });
 
   it('reads a declaration of the entry of the package, and a key event or any name a template writes', () => {
-    expect(readEvil('entry', { card: { module: '.', inputs: [{ name: 'my-label', property: 'label', type: 'string' }], events: [{ name: 'done:x.y', type: 'void' }] } })()).toBeDefined();
+    expect(readEvil('entry', { card: { module: '.', inputs: [{ name: 'my-label', property: 'label', type: 'string' }], events: [{ name: 'done:x.y', type: 'void' }], contentTemplates: [{ name: '$row', type: '[]', kind: 'all' }] } })()).toBeDefined();
   });
 
   it('throws on a manifest that is not a file of the package', () => {

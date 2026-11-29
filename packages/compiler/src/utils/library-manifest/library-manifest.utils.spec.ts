@@ -123,6 +123,27 @@ describe('toLibraryMetadata()', () => {
     expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('extends');
   });
 
+  it('describes and reads the templates a component reads from its content, with their modules relative to the package, and none for a directive', () => {
+    const contentTemplates = new Map([
+      ['row', { type: '(ReturnType<import(\'/lib/src/list\').List[\'row\']> extends import(\'@xaendar/core\').TemplateRef<infer Params> | null ? Params : never)', kind: 'required' as const, declaration: { fileName: '/lib/src/list.ts', span: { start: 0, end: 3 } } }],
+      ['cell', { type: 'unknown[]', kind: 'all' as const }]
+    ]);
+    const metadata = { type: 'component', className: 'List', selector: 'ui-list', modulePath: '/lib/src/list.ts', properties: new Map(), events: new Map(), contentTemplates, typescriptNodes: {} } as unknown as ComponentOrDirectiveMetadata;
+    const declaration = toLibraryDeclaration(metadata, './list', './list.d.ts', toPackage);
+
+    expect(declaration.contentTemplates).toEqual([
+      { name: 'row', type: '(ReturnType<import(\'./list\').List[\'row\']> extends import(\'@xaendar/core\').TemplateRef<infer Params> | null ? Params : never)', kind: 'required' },
+      { name: 'cell', type: 'unknown[]', kind: 'all' }
+    ]);
+    expect(Object.fromEntries((toLibraryMetadata(declaration, MANIFEST, '/app/node_modules/@acme/ui') as LibraryComponentMetadata).contentTemplates!)).toEqual({
+      row: { type: '(ReturnType<import(\'/app/node_modules/@acme/ui/list\').List[\'row\']> extends import(\'@xaendar/core\').TemplateRef<infer Params> | null ? Params : never)', kind: 'required' },
+      cell: { type: 'unknown[]', kind: 'all' }
+    });
+    expect(toLibraryDeclaration({ ...metadata, contentTemplates: new Map() } as ComponentOrDirectiveMetadata, './list', './list.d.ts', toPackage)).not.toHaveProperty('contentTemplates');
+    expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('contentTemplates');
+    expect(toLibraryMetadata({ ...declaration, type: 'directive' }, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('contentTemplates');
+  });
+
   it('describes and reads the parts a component exposes, open or not, and none when they are not given', () => {
     const metadata = { type: 'component', className: 'Tabs', selector: 'ui-tabs', modulePath: '/lib/src/tabs.ts', properties: new Map(), events: new Map(), typescriptNodes: {} } as unknown as ComponentOrDirectiveMetadata;
     const names = ['tab', 'selected'];

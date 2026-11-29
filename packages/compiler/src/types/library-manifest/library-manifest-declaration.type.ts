@@ -1,6 +1,7 @@
 import type { ClassTypeParameter } from '../class-type-parameter.type';
 import type { ComponentParts } from '../component-parts.type';
 import type { LibraryManifestBinding } from './library-manifest-binding.type';
+import type { LibraryManifestContentTemplate } from './library-manifest-content-template.type';
 import type { LibraryManifestInput } from './library-manifest-input.type';
 
 /**
@@ -45,6 +46,11 @@ export type LibraryManifestDeclaration = {
    * Its events, the ones its host directives expose included.
    */
   events: LibraryManifestBinding[];
+  /**
+   * The templates a component reads from its content (`@Query.contentTemplate`), by name: absent for a directive, for
+   * a component reading none, and for a manifest written before they were, whose templates are then not checked.
+   */
+  contentTemplates?: LibraryManifestContentTemplate[];
   /**
    * The rendering on the server of a component declaring `ssr: { render: false }`, which renders only in the browser.
    */

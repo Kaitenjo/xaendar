@@ -35,6 +35,12 @@ export class TypeCheckContext extends CompilerContext {
    * them, which is typed with the instantiation: kept by the outermost scope, for the whole template.
    */
   private readonly _instantiations = new Set<number>();
+
+  /**
+   * The positions of the templates passed as content to a component reading them, whose expected parameters are
+   * declared (see {@link addExpectedParameters}): only the outermost scope fills it.
+   */
+  private readonly _expectedParameters = new Set<number>();
   /**
    * Signals the conditions of an `@if` chain of this scope call, mapped to the constant holding their value (see
    * {@link addNarrowedSignal}).
@@ -249,6 +255,27 @@ export class TypeCheckContext extends CompilerContext {
    */
   public addInstantiation(position: number): void {
    this.parent?.addInstantiation(position) ?? this._instantiations.add(position);
+  }
+
+  /**
+   * Records that the type-check code declares the parameters a component expects of a template passed to it as content,
+   * which the template is checked against, its parameters written without a type typed with.
+   *
+   * @param position - The position of the template in the template of the component.
+   */
+  public addExpectedParameters(position: number): void {
+    this.parent?.addExpectedParameters(position) ?? this._expectedParameters.add(position);
+  }
+
+  /**
+   * Tells whether the type-check code declares the parameters a component expects of a template passed to it as content
+   * (see {@link addExpectedParameters}).
+   *
+   * @param position - The position of the template in the template of the component.
+   * @returns `true` if they are declared, `false` otherwise.
+   */
+  public hasExpectedParameters(position: number): boolean {
+    return this.parent?.hasExpectedParameters(position) ?? this._expectedParameters.has(position);
   }
 
   /**

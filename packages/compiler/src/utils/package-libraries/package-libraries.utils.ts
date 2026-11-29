@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
+import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
 import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
 import { findForbiddenNameChar } from '../../lexer/utils/chars/chars.utils';
@@ -24,6 +25,11 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
  * forward.
  */
 const PART_NAME = /^[^\s,:]+$/;
+
+/**
+ * The kinds a content template of a manifest is read as.
+ */
+const CONTENT_TEMPLATE_KINDS: readonly string[] = ['optional', 'required', 'all'] satisfies ReadonlyArray<ComponentContentTemplateMetadata['kind']>;
 
 /**
  * The declaration files, the only modules of a compiled library a template imports its components and directives from.
@@ -267,7 +273,7 @@ function findInvalidDeclaration({ name, exports, declarations }: LibraryManifest
  * @param declaration - The declaration.
  * @returns What is wrong, `undefined` when nothing is.
  */
-function findInvalidMembers({ className, selector, module, types, inputs, events, parts }: LibraryManifestDeclaration): string | undefined {
+function findInvalidMembers({ className, selector, module, types, inputs, events, contentTemplates, parts }: LibraryManifestDeclaration): string | undefined {
   if (!IDENTIFIER.test(className)) {
     return `has the class name ${className}`;
   }
@@ -299,6 +305,15 @@ function findInvalidMembers({ className, selector, module, types, inputs, events
     if (!isName(events[i].name)) {
       return `has the event ${events[i].name}`;
     }
+  }
+
+  if (contentTemplates !== undefined && !Array.isArray(contentTemplates)) {
+    return 'has content templates that are not a list';
+  }
+
+  const invalidTemplate = contentTemplates?.find(({ name, kind }) => typeof name !== 'string' || !IDENTIFIER.test(name) || !CONTENT_TEMPLATE_KINDS.includes(kind));
+  if (invalidTemplate !== undefined) {
+    return `has the content template ${String(invalidTemplate.name)} read as ${String(invalidTemplate.kind)}`;
   }
 
   if (parts !== undefined && (!Array.isArray(parts.names) || (parts.open !== undefined && parts.open !== true))) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../../parser/parser/parser';
+import { ASTNodeType } from '../../../parser/types/node.enum';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
 import { DirectiveMetadata } from '../../../types/directive-metadata.type';
@@ -1470,5 +1471,78 @@ describe('typeCheckElement generic components', () => {
     const foreignContext = new TypeCheckContext();
     foreignContext.addCustomElementPatterns('sl-*');
     expect(() => typeCheckElement(parse('<sl-button(string)></sl-button>'), processNode, foreignContext)).toThrow('<sl-button> declares type arguments, but only a WebComponent imported in the template can declare them.');
+  });
+});
+
+describe('typeCheckElement content templates', () => {
+  const owner = 'import(\'/src/my.xd.component\').MyEl';
+  const processTemplates: ProcessNode = node => node.type === ASTNodeType.Template ? [{ text: 'template;' }] : [{ text: 'child;' }];
+
+  /**
+   * A component reading the content templates given, typed through its accessors as the metadata extraction writes them.
+   */
+  const reading = (templates: Record<string, ['optional' | 'required' | 'all', string?]>, extra: Partial<ComponentMetadata> = {}) => Object.assign(metadata({}), {
+    contentTemplates: new Map(Object.entries(templates).map(([name, [kind, type = `(ReturnType<${owner}['${name}']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)`]]) => [name, { kind, type }])),
+    modulePath: '/src/my.xd.component.ts'
+  }, extra) as ComponentMetadata;
+
+  const check = (template: string, component: ComponentMetadata, context = new TypeCheckContext()) => {
+    context.addImport(component);
+    return typeCheckElement(parse(template), processTemplates, context);
+  };
+
+  it('declares the parameters the component expects of each template, then checks the template against them', () => {
+    const template = '<my-el><template row(user: User)>…</template><p></p></my-el>';
+    const context = new TypeCheckContext();
+    const lines = check(template, reading({ row: ['optional'] }), context);
+
+    expect(text(lines)).toEqual([
+      `type __Expected7 = (ReturnType<${owner}['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never);`,
+      'template;',
+      'child;',
+      '__template7 satisfies (...params: __Expected7) => void;'
+    ]);
+    expect(context.hasExpectedParameters(7)).toBe(true);
+    // The check is reported on the name of the template
+    expect(lines[3].mappings!.map(({ original }) => template.slice(original.start, original.end))).toEqual(['row']);
+  });
+
+  it('checks nothing of a template whose query declares no type', () => {
+    expect(text(check('<my-el><template row()></template></my-el>', reading({ row: ['optional', 'unknown[]'] })))).toEqual(['template;']);
+  });
+
+  it('checks nothing of a component of a compiled library whose manifest does not describe its content templates', () => {
+    expect(text(check('<my-el><template any()></template></my-el>', Object.assign(metadata({}), { library: {} }) as unknown as ComponentMetadata))).toEqual(['template;']);
+  });
+
+  it('throws for a template the component does not read', () => {
+    expect(() => check('<my-el><template rwo()></template></my-el>', reading({ row: ['optional'], empty: ['optional'] }))).toThrow('<my-el> reads no content template named "rwo": MyEl reads row, empty (@Query.contentTemplate)');
+    expect(() => check('<my-el><template row()></template></my-el>', metadata({}))).toThrow('<my-el> reads no content template named "row": MyEl reads none (@Query.contentTemplate)');
+  });
+
+  it('throws for a template given twice under a name read once, and accepts it read by contentTemplateAll', () => {
+    expect(() => check('<my-el><template row()></template><template row()></template></my-el>', reading({ row: ['optional'] }))).toThrow('<my-el> is given the template "row" more than once, while MyEl reads one: pass one, or read them all with @Query.contentTemplateAll');
+    expect(text(check('<my-el><template column()></template><template column()></template></my-el>', reading({ column: ['all', 'unknown[]'] })))).toEqual(['template;', 'template;']);
+  });
+
+  it('throws for a required template missing', () => {
+    expect(() => check('<my-el></my-el>', reading({ row: ['required'] }))).toThrow('<my-el> is missing the content template "row" MyEl requires (@Query.contentTemplateRequired): write <template row(…)> among its children');
+    expect(text(check('<my-el><template row()></template></my-el>', reading({ row: ['required', 'unknown[]'] })))).toEqual(['template;']);
+  });
+
+  it('declares the instantiation of a generic component given templates flat, so that the parameters it expects name it', () => {
+    const component = reading({ row: ['optional', `(ReturnType<${owner}<T>['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)`] }, {
+      typeParameters: [{ name: 'T', hasDefault: false }],
+      properties: new Map([['items', new ComponentPropertyMetadata('items', `ReturnType<${owner}<T>['items']>`)]])
+    });
+
+    const template = '<my-el items="{rows}"><template row(item: Row)></template></my-el>';
+    const start = template.indexOf('<template');
+    const lines = text(check(template, component));
+
+    expect(lines[0]).toBe('// @ts-ignore');
+    expect(lines).toContain(`type __Instance0 = ${owner}<unknown extends __Probed0[0] ? any : __Probed0[0]>;`);
+    expect(lines).toContain(`type __Expected${start} = (ReturnType<__Instance0['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never);`);
+    expect(lines.at(-1)).toBe(`__template${start} satisfies (...params: __Expected${start}) => void;`);
   });
 });

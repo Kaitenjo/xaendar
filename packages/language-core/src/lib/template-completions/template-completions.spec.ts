@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
-import { getTemplateBindingCompletions, getTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
+import { getTemplateBindingCompletions, getTemplateCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
 
 const TIMEOUT = 60_000;
 const source = '<b title="{ title }">{ items[0].na }</b>';
@@ -429,6 +429,51 @@ describe('getTemplateExportPartsCompletions', () => {
     expect(await completionsOf('<div exportparts="')).toBeUndefined();
     expect(await completionsOf('<my-child @@tip(exportparts="')).toBeUndefined();
     expect(await completionsOf('<p>exportparts="</p>')).toBeUndefined();
+  }, TIMEOUT);
+});
+
+describe('getTemplateContentTemplateCompletions', () => {
+  const imports = '@import { Child } from \'./child\';\n@import { List } from \'./list\';\n';
+
+  /**
+   * Returns the completions at the end of a template being written after the imports.
+   */
+  const completionsOf = async (template: string) => (await getTemplateContentTemplateCompletions(listProject.path('src/app.html'), `${imports}${template}`, imports.length + template.length))
+    ?.map(({ name, detail, snippet, replacementSpan }) => ({ name, detail, snippet, span: [replacementSpan!.start - imports.length, replacementSpan!.end - imports.length] }));
+
+  let listProject: FixtureProject;
+
+  beforeAll(() => {
+    listProject = createFixtureProject();
+    listProject.write('src/list.html', '');
+    listProject.write('src/list.ts', [
+      'import { Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-list\', templateUrl: \'./list.html\' })',
+      'export class List {',
+      '  @Query.contentTemplate(\'row\') public accessor row!: QuerySignal<TemplateRef<[]> | null>;',
+      '  @Query.contentTemplateRequired(\'empty\') public accessor empty!: QuerySignal<TemplateRef<[]>>;',
+      '  @Query.contentTemplateAll(\'column\') public accessor columns!: unknown;',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  afterAll(() => {
+    listProject.dispose();
+  });
+
+  it('proposes the templates the component reads from its content on the name of a <template> among its children', async () => {
+    expect(await completionsOf('<my-list>\n  <template ro')).toEqual([
+      { name: 'row', detail: 'Content template', snippet: 'row($1)$0', span: [22, 24] },
+      { name: 'empty', detail: 'Content template (required)', snippet: 'empty($1)$0', span: [22, 24] },
+      { name: 'column', detail: 'Content template (any number)', snippet: 'column($1)$0', span: [22, 24] }
+    ]);
+  }, TIMEOUT);
+
+  it('proposes nothing for a component reading no template, an element that is no component, nor outside the name of a <template>', async () => {
+    expect(await completionsOf('<my-child><template ')).toBeUndefined();
+    expect(await completionsOf('<div><template ')).toBeUndefined();
+    expect(await completionsOf('<my-list><b ')).toBeUndefined();
   }, TIMEOUT);
 });
 
