@@ -9,8 +9,9 @@ import type { QuerySignal } from '../../signals/types/query-signal.type';
 import type { QueryTarget } from '../../signals/types/query-target.type';
 import type { RefQueryDecorator } from '../../types/query/ref-query-decorator.type';
 import type { SingleQueryDecorator } from '../../types/query/single-query-decorator.type';
+import type { ContentTemplate } from '../../types/content-template.type';
 import type { TemplateRef } from '../../types/template-ref.type';
-import { getContentTemplate } from '../../utils/content-templates/content-templates.util';
+import { getContentTemplate, getContentTemplates, NO_CONTENT_TEMPLATES } from '../../utils/content-templates/content-templates.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
 
 /**
@@ -250,6 +251,29 @@ export const Query = Object.assign(singleQuery(query) as unknown as SingleQueryD
    */
   contentTemplateRequired: function contentTemplateRequired<Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<TemplateRef<Params>>> {
     return lazyQuery<TemplateRef<Params>, Class>(element => queryContentTemplateRequired<Params>(element, name));
+  },
+  /**
+   * Decorator that binds an accessor of a web component to all the templates passed to it as content under a name, in
+   * the order they are written, each one with the static attributes of its `<template>`: the columns of a table, the
+   * steps of a wizard, written by the parent as `<template column(order: Order) header="Total">…</template>`.
+   *
+   * Transforms the decorated accessor into a read-only {@link QuerySignal} holding a frozen array of
+   * {@link ContentTemplate}, empty when none is passed under the name. The templates are passed before the component is
+   * connected, and never change: the array is computed once, at the first read once they are passed.
+   *
+   * @param name - The name of the templates, the one they are declared with.
+   * @returns An accessor decorator that replaces the field with a `QuerySignal`.
+   *
+   * @example
+   * ```ts
+   * // <ex-table rows="{orders()}"><template column(order) header="Total">{ order.total }</template></ex-table>
+   * \@Query.contentTemplateAll<[row: Row]>('column')
+   * accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
+   * // In the template of ex-table: @for (column of columns(); track $index) { <th>{ column.attributes.header }</th> }
+   * ```
+   */
+  contentTemplateAll: function contentTemplateAll<Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<readonly ContentTemplate<Params>[]>> {
+    return lazyQuery<readonly ContentTemplate<Params>[], Class>(element => queryContentTemplateAll<Params>(element, name));
   }
 });
 
@@ -278,6 +302,22 @@ export function queryContentTemplate<Params extends unknown[]>(element: CustomEl
  */
 export function queryContentTemplateRequired<Params extends unknown[]>(element: CustomElement, name: string): QuerySignal<TemplateRef<Params>> {
   return requireMatch(queryContentTemplate<Params>(element, name), `No template named '${name}' is passed as content to <${element.localName}>, as its required content template query needs`);
+}
+
+/**
+ * Creates a signal holding all the templates passed as content to `element` under a name (see
+ * `_setContentTemplates`): computed at the first read once the templates are passed, since they never change, an empty
+ * array before.
+ *
+ * @template Params - The parameters of the templates.
+ * @param element - The component the templates are passed to.
+ * @param name - The name of the templates.
+ * @returns A {@link QuerySignal} of the templates.
+ */
+export function queryContentTemplateAll<Params extends unknown[]>(element: CustomElement, name: string): QuerySignal<readonly ContentTemplate<Params>[]> {
+  let templates: readonly ContentTemplate<Params>[] | undefined;
+  const get = () => (templates ??= getContentTemplates<Params>(element, name)) ?? NO_CONTENT_TEMPLATES;
+  return Object.assign(function () { return get(); }, { get });
 }
 
 /**

@@ -199,7 +199,7 @@ describe('parseElement', () => {
       ['in a branch', '<button @if (cond()) { is="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch: it decides the class of the element when it is created'],
       ['in a nested branch', '<button @if (cond()) { @if (other()) { is="copy-button" } }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['written with attr.', '<button attr.is="copy-button"></button>', 'attr.is cannot be written: is decides the class of a customized built-in element when it is created'],
-      ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name and its parameters']
+      ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name, its parameters and static attributes']
     ])('rejects an is attribute %s', (_description, template, message) => {
       expect(() => parse(template)).toThrow(message);
     });
@@ -415,15 +415,24 @@ describe('parseElement', () => {
 
     it.each([
       ['type arguments', '<template(string) row()></template>', 'string'],
-      ['an attribute', '<template row() class="a"></template>', 'class="a"'],
+      ['an attribute bound to an expression', '<template row() title="{a}"></template>', 'title="{a}"'],
+      ['an attr. binding', '<template row() attr.title="a"></template>', 'attr.title="a"'],
       ['a class binding', '<template row() class.on="{a}"></template>', 'class.on'],
       ['an event', '<template row() (click)="go()"></template>', '(click)="go()"'],
       ['a conditional binding', '<template row() @if (on()) { title="a" }></template>', '@if (on()) { title="a" }'],
       ['a directive', '<template row() @@tint></template>', 'tint'],
       ['a structural directive', '<template row() *hasRole></template>', 'hasRole']
     ])('throws for a template declaring %s, pointing to it', (_description, template, binding) => {
-      expect(() => parse(template)).toThrow('A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it');
+      expect(() => parse(template)).toThrow('A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it');
       expect(() => parse(template)).toThrow(expect.objectContaining({ span: expect.objectContaining({ start: template.indexOf(binding) }) }));
+    });
+
+    it('keeps the static attributes of a template, the ones a component given it as content reads', () => {
+      const template = '<template column(order: Order) header="Total" sortable></template>';
+      const node = parse(template)[0] as TemplateNode;
+
+      expect(node.attributes?.map(({ name, value, bare }) => [name, value, bare])).toEqual([['header', 'Total', undefined], ['sortable', 'true', true]]);
+      expect((parse('<template row()></template>')[0] as TemplateNode).attributes).toBeUndefined();
     });
 
     it('throws for invalid parameters', () => {

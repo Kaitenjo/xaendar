@@ -72,11 +72,14 @@ describe('generateServerElement', () => {
 
   it('passes to a component the templates written among its children, by their name and the functions writing them', () => {
     const context = new GeneratorContext(cache);
-    context.addIdentifier('row', 'template', 'template_row_10');
-    const { code, constants } = generate('<user-card><template row()></template></user-card>', context);
+    context.addIdentifier('row', 'template', 'template_row_11');
+    const { code, constants } = generate('<user-card><template row() title="Row"></template></user-card>', context);
 
     expect(code).toEqual(['_ssrComponent(out, context, user_card0$element);', 'out.push(\'{children of user_card0}</user-card>\');']);
-    expect(constants).toEqual(['const user_card0$element = { tagName: \'user-card\', templates: [{ name: \'row\', template: template_row_10 }] };']);
+    expect(constants).toEqual([
+      'const template_row_11$attributes = Object.freeze({ \'title\': \'Row\' });',
+      'const user_card0$element = {\n  tagName: \'user-card\',\n  templates: [{ name: \'row\', template: template_row_11, attributes: template_row_11$attributes }]\n};'
+    ]);
   });
 
   it('initializes the element ref of the element as undefined before writing it', () => {

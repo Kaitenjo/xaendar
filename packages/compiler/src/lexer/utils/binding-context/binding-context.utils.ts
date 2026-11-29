@@ -26,7 +26,7 @@ const NAME_END = /[\s(){}"'=<>/@*]/;
  * @param source - The source of the template.
  * @param offset - The offset in the template.
  * @returns The binding being written, `undefined` if the offset is not on the name of an attribute or event of an opening tag,
- *   or the tag is a `<template>` declaring a template, which declares only its name and its parameters.
+ *   or the tag is a `<template>` declaring a template, whose attributes describe it to the component reading it.
  */
 export function getBindingContext(source: string, offset: number): BindingContext | undefined {
   const before = source.slice(0, offset);
@@ -55,7 +55,7 @@ export function getBindingContext(source: string, offset: number): BindingContex
   // The name of a two-way binding follows its `[(`
   const kind = state === 'attribute' && before.endsWith('[(', start) ? 'twoWay' : state;
 
-  // A <template> declaring a template takes nothing else: a standard <template> takes attributes like any element
+  // A <template> declaring a template takes only static attributes, no binding: a standard <template> takes any
   const tag = tokens.findLast((token): token is TagOpenNameToken | TemplateDeclarationToken => token.type === TokenType.TAG_OPEN_NAME || token.type === TokenType.TEMPLATE_DECLARATION)!;
   if (tag.type === TokenType.TEMPLATE_DECLARATION) {
     return undefined;

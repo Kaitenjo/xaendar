@@ -15,4 +15,8 @@ export type _RenderElementTemplate = {
    * The template: the constant of the module describing it in the browser, the function writing it on the server.
    */
   readonly template: unknown;
+  /**
+   * The static attributes written on the `<template>`, a frozen constant of the module: absent when it has none.
+   */
+  readonly attributes?: Readonly<Record<string, string>>;
 };

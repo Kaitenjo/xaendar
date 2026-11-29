@@ -160,7 +160,8 @@ function typeCheckContentTemplates(node: ElementNode, context: TypeCheckContext)
  * `contentTemplateRequired`, `contentTemplateAll`), and declares the parameters it expects of each of them, the labeled
  * tuple of the arguments it renders it with: {@link typeCheckContentTemplates} checks the template against it.
  *
- * A component of a compiled library whose manifest does not describe its content templates, written before they were,
+ * Every template among the children is recorded as passed as content, the only templates taking static attributes. A
+ * component of a compiled library whose manifest does not describe its content templates, written before they were,
  * is not checked.
  *
  * @example
@@ -172,17 +173,23 @@ function typeCheckContentTemplates(node: ElementNode, context: TypeCheckContext)
  * @param context - Current type-check scope.
  * @returns The lines declaring the expected parameters.
  * @throws If a template is passed under a name the component does not read, more than once under a name it reads
- *   once, or when a template the component requires is missing.
+ *   once, with static attributes under a name it reads once, or when a template the component requires is missing.
  */
 function declareContentTemplates(node: ElementNode, metadata: ComponentMetadata, context: TypeCheckContext): Line[] {
   const { contentTemplates } = metadata;
+  const { children } = node;
+  for (let i = 0; i < children.length; i++) {
+    if (children[i].type === ASTNodeType.Template) {
+      context.addContentTemplate(children[i].span.start);
+    }
+  }
+
   if (!contentTemplates && 'library' in metadata) {
     return [];
   }
 
   const lines = new Array<Line>();
   const given = new Set<string>();
-  const { children } = node;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
     if (child.type !== ASTNodeType.Template) {
@@ -198,6 +205,10 @@ function declareContentTemplates(node: ElementNode, metadata: ComponentMetadata,
 
     if (given.has(name) && read.kind !== 'all') {
       throw new Error(`<${node.tagName}> is given the template "${name}" more than once, while ${metadata.className} reads one: pass one, or read them all with @Query.contentTemplateAll`, { cause: nameSpan });
+    }
+
+    if (child.attributes && read.kind !== 'all') {
+      throw new Error(`The attributes of the template "${name}" are read only by @Query.contentTemplateAll, while ${metadata.className} reads the template with @Query.${read.kind === 'required' ? 'contentTemplateRequired' : 'contentTemplate'}: remove them, or read the templates with @Query.contentTemplateAll`, { cause: child.attributes[0].span });
     }
 
     given.add(name);

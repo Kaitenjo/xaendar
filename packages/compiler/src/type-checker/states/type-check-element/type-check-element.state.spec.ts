@@ -1507,6 +1507,25 @@ describe('typeCheckElement content templates', () => {
     expect(lines[3].mappings!.map(({ original }) => template.slice(original.start, original.end))).toEqual(['row']);
   });
 
+  it('records the templates passed as content, and accepts static attributes on the ones the component reads all of', () => {
+    const template = '<my-el><template column(row: Row) header="Name"></template><template column(row: Row)></template></my-el>';
+    const context = new TypeCheckContext();
+    check(template, reading({ column: ['all'] }), context);
+
+    expect(context.isContentTemplate(template.indexOf('<template'))).toBe(true);
+    expect(context.isContentTemplate(template.lastIndexOf('<template'))).toBe(true);
+    expect(context.isContentTemplate(0)).toBe(false);
+  });
+
+  it('throws for static attributes on a template the component reads one of, pointing to the first one', () => {
+    const template = '<my-el><template row(user: User) header="Name"></template></my-el>';
+    expect(() => check(template, reading({ row: ['required'] }))).toThrow(expect.objectContaining({
+      message: 'The attributes of the template "row" are read only by @Query.contentTemplateAll, while MyEl reads the template with @Query.contentTemplateRequired: remove them, or read the templates with @Query.contentTemplateAll',
+      cause: expect.objectContaining({ start: template.indexOf('header') })
+    }));
+    expect(() => check(template, reading({ row: ['optional'] }))).toThrow('while MyEl reads the template with @Query.contentTemplate:');
+  });
+
   it('checks nothing of a template whose query declares no type', () => {
     expect(text(check('<my-el><template row()></template></my-el>', reading({ row: ['optional', 'unknown[]'] })))).toEqual(['template;']);
   });

@@ -20576,6 +20576,7 @@ function emitResolvedNode(node, parent, generatorContext, options) {
   const span = getTemplateSpan(node);
   if ((0, import_typescript4.isIdentifier)(node) && needsResolution(node, parent, generatorContext, options)) {
     const text = node.text;
+    generatorContext.assertSingleTemplate(text, span);
     const resolved = resolveIdentifier(text, generatorContext, options);
     const expression = (0, import_typescript4.isShorthandPropertyAssignment)(parent) && resolved.expression !== text ? `${text}: ${resolved.expression}` : resolved.expression;
     const segments = segmentOf(expression, span, expression.endsWith(text) ? expression.length - text.length : 0);
@@ -21048,6 +21049,11 @@ var CompilerContext = class {
    */
   _templates = /* @__PURE__ */ new Map();
   /**
+   * The names several templates of this scope are declared with, the templates given as content to the components
+   * (the columns of a table): no expression of the scope can read them, which would not tell the template.
+   */
+  _repeatedTemplates;
+  /**
    * List of identifiers that should not be resolved
    * and touched in anyway
    * (e.g. $event)
@@ -21236,6 +21242,37 @@ var CompilerContext = class {
    */
   addTemplate(name, namespace) {
     this._templates.set(name, namespace);
+  }
+  /**
+   * Registers a name several templates of this scope are declared with (see {@link isRepeatedTemplate}).
+   *
+   * @param name - The name of the templates.
+   */
+  addRepeatedTemplate(name) {
+    (this._repeatedTemplates ??= /* @__PURE__ */ new Set()).add(name);
+  }
+  /**
+   * Tells whether a name, as this scope reads it, is the one several templates of the scope declaring it are declared
+   * with: an expression cannot read it, since it would not tell which template it reads.
+   *
+   * @param name - The name.
+   * @returns `true` when the closest scope declaring the name declares several templates with it.
+   */
+  isRepeatedTemplate(name) {
+    return this.declaresIdentifier(name) ? !!this._repeatedTemplates?.has(name) : !!this.parent?.isRepeatedTemplate(name);
+  }
+  /**
+   * Throws when an expression of the scope reads a name several templates are declared with (see
+   * {@link isRepeatedTemplate}).
+   *
+   * @param name - The name read.
+   * @param span - The span of the name in the template, if known.
+   * @throws If several templates of the scope declaring the name are declared with it.
+   */
+  assertSingleTemplate(name, span) {
+    if (this.isRepeatedTemplate(name)) {
+      throw new Error(`Template "${name}" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here`, { cause: span });
+    }
   }
   /**
    * Registers a new unresolvable identifier name in this scope.
@@ -21820,12 +21857,13 @@ function declareVariable(scopeVariables, variables, name) {
 // ../packages/compiler/src/utils/render-target/render-target.utils.ts
 var import_typescript8 = require("typescript");
 var NAMESPACE_NAMES = { html: "HTML", svg: "SVG", mathml: "MathML" };
-function getRenderedTemplate(node, getTemplateNamespace, namespace) {
+function getRenderedTemplate(node, context, namespace) {
   const { callee, calleeSpan } = node;
-  const templateNamespace = (0, import_typescript8.isIdentifier)(node.calleeExpression) ? getTemplateNamespace(callee) : void 0;
+  const templateNamespace = (0, import_typescript8.isIdentifier)(node.calleeExpression) ? context.getTemplateNamespace(callee) : void 0;
   if (!templateNamespace) {
     return void 0;
   }
+  context.assertSingleTemplate(callee, calleeSpan);
   if (templateNamespace !== namespace) {
     throw new Error(`Template "${callee}" is declared among ${NAMESPACE_NAMES[templateNamespace]} elements, and its content cannot be rendered among ${NAMESPACE_NAMES[namespace]} elements: declare it in the namespace it is rendered in`, { cause: calleeSpan });
   }
@@ -23522,7 +23560,7 @@ function lexTemplateDeclaration(cursor, _context) {
         parameters = lexGroup(cursor, LPAREN);
         break;
       case EQUAL_THEN:
-        throw "A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it takes no attributes";
+        throw "The name of a template is followed by its parameters, not by a value, e.g. <template row(item: Item)>";
       default:
         if (parameters !== void 0) {
           throw "The parameters of a template must be followed by a whitespace, / or >, e.g. <template row(item: Item)>";
@@ -25989,11 +26027,14 @@ function parseElement(cursor, parseNode, token) {
   const typeArguments = token.parts[1] === void 0 ? void 0 : parseTypeArguments(token.parts[1], nameSpan.end + 1);
   let node;
   if (tagName === "template" && declaration) {
-    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes[0] ?? classBindings[0] ?? styleBindings[0] ?? partBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
+    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes.find(isBoundAttribute) ?? classBindings[0] ?? styleBindings[0] ?? partBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
     if (binding) {
-      throw new Error("A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it", { cause: binding.span });
+      throw new Error('A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it', { cause: binding.span });
     }
     node = toTemplateNode(nameSpan, declaration, parameters);
+    if (attributes.length) {
+      node.attributes = attributes;
+    }
   } else {
     node = {
       type: 0 /* Element */,
@@ -26163,6 +26204,9 @@ function toTemplateNode(nameSpan, declaration, parameters) {
     parameters: parseTemplateParameters(parameters, declaration.nameSpan.end + 1, declaration.name),
     children: []
   };
+}
+function isBoundAttribute({ value, attribute, twoWay }) {
+  return typeof value !== "string" || attribute !== void 0 || twoWay === true;
 }
 function assertNameableElement(element, ref) {
   const { tagName } = element;
@@ -26774,6 +26818,11 @@ var TypeCheckContext = class extends CompilerContext {
    */
   _expectedParameters = /* @__PURE__ */ new Set();
   /**
+   * The positions of the templates passed as content to a component, whose static attributes it reads (see
+   * {@link addContentTemplate}): only the outermost scope fills it.
+   */
+  _contentTemplates = /* @__PURE__ */ new Set();
+  /**
    * Signals the conditions of an `@if` chain of this scope call, mapped to the constant holding their value (see
    * {@link addNarrowedSignal}).
    */
@@ -26979,6 +27028,23 @@ var TypeCheckContext = class extends CompilerContext {
    */
   addExpectedParameters(position) {
     this.parent?.addExpectedParameters(position) ?? this._expectedParameters.add(position);
+  }
+  /**
+   * Records that a template is passed as content to a component, the only templates whose static attributes are read.
+   *
+   * @param position - The position of the template in the template of the component.
+   */
+  addContentTemplate(position) {
+    this.parent?.addContentTemplate(position) ?? this._contentTemplates.add(position);
+  }
+  /**
+   * Tells whether a template is passed as content to a component (see {@link addContentTemplate}).
+   *
+   * @param position - The position of the template in the template of the component.
+   * @returns `true` if it is, `false` otherwise.
+   */
+  isContentTemplate(position) {
+    return this.parent?.isContentTemplate(position) ?? this._contentTemplates.has(position);
   }
   /**
    * Tells whether the type-check code declares the parameters a component expects of a template passed to it as content
@@ -28717,9 +28783,16 @@ function getInstantiationSuffix(element) {
 }
 function typeCheckScope(nodes, context, processNode) {
   const lets = new Array();
+  let templates;
   visitScopeDeclarations(nodes, context.namespace, {
     ref: (_element, { name }) => register(context, name, "value"),
-    template: ({ declaration: { name } }, namespace) => {
+    template: (template, namespace) => {
+      const { name } = template.declaration;
+      if (templates?.has(name)) {
+        context.addRepeatedTemplate(name);
+        return;
+      }
+      (templates ??= /* @__PURE__ */ new Map()).set(name, template);
       register(context, name, "value");
       context.addTemplate(name, namespace);
     },
@@ -28734,7 +28807,11 @@ function typeCheckScope(nodes, context, processNode) {
     ref: (element, { name, nameSpan }, namespace) => {
       declarations.push(line("let ", mapped(name, nameSpan), `!: ${getVariableType(element, namespace, context)};`));
     },
-    template: (template) => declarations.push(...declareTemplate(template)),
+    template: (template) => {
+      if (templates.get(template.declaration.name) === template) {
+        declarations.push(...declareTemplate(template));
+      }
+    },
     let: (node) => declarations.push(line("let ", mapped(node.name, node.nameSpan), `!: typeof ${getLetValue(node)};`))
   });
   return { declarations, lines };
@@ -28971,12 +29048,17 @@ function typeCheckContentTemplates(node, context) {
 }
 function declareContentTemplates(node, metadata, context) {
   const { contentTemplates } = metadata;
+  const { children } = node;
+  for (let i2 = 0; i2 < children.length; i2++) {
+    if (children[i2].type === 17 /* Template */) {
+      context.addContentTemplate(children[i2].span.start);
+    }
+  }
   if (!contentTemplates && "library" in metadata) {
     return [];
   }
   const lines = new Array();
   const given = /* @__PURE__ */ new Set();
-  const { children } = node;
   for (let i2 = 0; i2 < children.length; i2++) {
     const child = children[i2];
     if (child.type !== 17 /* Template */) {
@@ -28990,6 +29072,9 @@ function declareContentTemplates(node, metadata, context) {
     }
     if (given.has(name) && read.kind !== "all") {
       throw new Error(`<${node.tagName}> is given the template "${name}" more than once, while ${metadata.className} reads one: pass one, or read them all with @Query.contentTemplateAll`, { cause: nameSpan });
+    }
+    if (child.attributes && read.kind !== "all") {
+      throw new Error(`The attributes of the template "${name}" are read only by @Query.contentTemplateAll, while ${metadata.className} reads the template with @Query.${read.kind === "required" ? "contentTemplateRequired" : "contentTemplate"}: remove them, or read the templates with @Query.contentTemplateAll`, { cause: child.attributes[0].span });
     }
     given.add(name);
     if (read.type !== "unknown[]") {
@@ -29650,7 +29735,7 @@ function typeCheckLet(node, _processNode, context) {
 // ../packages/compiler/src/type-checker/states/type-check-render/type-check-render.state.ts
 function typeCheckRender(node, _processNode, context) {
   const { callee, calleeSpan } = node;
-  const template = getRenderedTemplate(node, (name) => context.getTemplateNamespace(name), context.namespace);
+  const template = getRenderedTemplate(node, context, context.namespace);
   context.recordTemplateHelpers();
   const args = new Array();
   for (let i2 = 0; i2 < node.arguments.length; i2++) {
@@ -29690,6 +29775,9 @@ function typeCheckSwitch(node, processNode, context) {
 
 // ../packages/compiler/src/type-checker/states/type-check-template/type-check-template.state.ts
 function typeCheckTemplate(node, processNode, context) {
+  if (node.attributes && !context.isContentTemplate(node.span.start)) {
+    throw new Error(`The attributes of the template "${node.declaration.name}" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them`, { cause: node.attributes[0].span });
+  }
   const templateContext = new TypeCheckContext(context);
   const { parameters } = node;
   for (let i2 = 0; i2 < parameters.length; i2++) {

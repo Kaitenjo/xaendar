@@ -927,6 +927,25 @@ describe('Query.contentTemplate decorator', () => {
   });
 });
 
+describe('Query.contentTemplateAll decorator', () => {
+  const context = _scope(null, EMPTY_LAYOUT);
+  const first = { render: () => context, parameters: [] };
+  const second = { render: () => context, parameters: [] };
+
+  it('holds all the templates passed as content under its name, empty before they are passed, computed once after', () => {
+    const element = create();
+    const signal = read(Query.contentTemplateAll('column'), element);
+    expect(signal()).toEqual([]);
+
+    _setContentTemplates(element, context, [{ name: 'column', template: first, attributes: { header: 'Name' } }, { name: 'column', template: second }]);
+
+    const columns = signal();
+    expect(columns).toEqual([{ template: { template: first, context }, attributes: { header: 'Name' } }, { template: { template: second, context }, attributes: {} }]);
+    expect(signal.get()).toBe(columns);
+    expect(read(Query.contentTemplateAll('other'), element)()).toEqual([]);
+  });
+});
+
 describe('lazy creation', () => {
   it('creates the signal of an instance only when its accessor is first read, the same one at every read', () => {
     const applied = apply(Query('[item]'));

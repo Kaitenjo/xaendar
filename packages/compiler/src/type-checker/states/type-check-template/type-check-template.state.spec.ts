@@ -80,4 +80,17 @@ describe('typeCheckTemplate', () => {
       cause: { start: template.indexOf('user'), end: template.indexOf('user') + 4 }
     }));
   });
+
+  it('throws for static attributes on a template that is not passed as content to a component, pointing to the first one', () => {
+    const template = '<template column(row: Row) header="Name"></template>';
+    expect(() => typeCheckTemplate(parse(template), () => [], new TypeCheckContext())).toThrow(expect.objectContaining({
+      message: 'The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them',
+      cause: expect.objectContaining({ start: template.indexOf('header') })
+    }));
+
+    const context = new TypeCheckContext();
+    context.addContentTemplate(0);
+    expect(typeCheckTemplate(parse(template), () => [], context)[0].text).toBe('const __template0 = (row: Row): void => {');
+  });
 });
+

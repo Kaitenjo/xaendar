@@ -344,7 +344,8 @@ describe('Generator', () => {
 
     it.each([
       ['a template of another namespace', '<template note() /><svg>@render note()</svg>', '[Generator] Template "note" is declared among HTML elements, and its content cannot be rendered among SVG elements'],
-      ['a template declared twice in a scope', '<template row() /><template row() />', '[Generator] Identifier "row" is already declared in this scope.']
+      ['a template declared twice in a scope', '<template row() /><template row() />@render row()', '[Generator] Template "row" is declared more than once in this scope'],
+      ['a template declared twice in a scope, read as a value', '<my-list><template row() /><template row() /></my-list><my-grid row="{row}"></my-grid>', '[Generator] Template "row" is declared more than once in this scope']
     ])('throws for the render of %s', async (_description, template, message) => {
       await expect(generate(template)).rejects.toThrow(message);
     });

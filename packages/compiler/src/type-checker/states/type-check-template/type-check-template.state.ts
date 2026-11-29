@@ -33,9 +33,14 @@ import { getContentFunction, getExpectedParametersType } from '../../utils/templ
  * @param processNode - Callback emitting the lines of each child node.
  * @param context - The enclosing type-check scope.
  * @returns The lines of the arrow function.
- * @throws If a parameter written without type is not given its type by a component.
+ * @throws If the template has static attributes without being passed as content to a component, or a parameter written
+ *   without type is not given its type by a component.
  */
 export function typeCheckTemplate(node: TemplateNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
+  if (node.attributes && !context.isContentTemplate(node.span.start)) {
+    throw new Error(`The attributes of the template "${node.declaration.name}" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them`, { cause: node.attributes[0].span });
+  }
+
   const templateContext = new TypeCheckContext(context);
   const { parameters } = node;
   for (let i = 0; i < parameters.length; i++) {

@@ -228,6 +228,7 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
   // Leaf Identifier that needs resolution
   if (isIdentifier(node) && needsResolution(node, parent, generatorContext, options)) {
     const text = node.text;
+    generatorContext.assertSingleTemplate(text, span);
     const resolved = resolveIdentifier(text, generatorContext, options);
 
     // A shorthand property ({ name }) keeps its name, and takes the resolved value

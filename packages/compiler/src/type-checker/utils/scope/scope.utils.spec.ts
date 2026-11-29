@@ -108,6 +108,20 @@ describe('typeCheckScope', () => {
     expect(context.getTemplateNamespace('empty')).toBe('svg');
   });
 
+  it('declares a name several templates of the scope are declared with once, registering it as repeated', () => {
+    const template = '<div><template row() /></div><p><template row() /></p>';
+    const context = new TypeCheckContext();
+    const skipTemplates: ProcessNode = (node, nodeContext) => (node.type === ASTNodeType.Template ? [] : processNode(node, nodeContext));
+    const { declarations } = typeCheckScope(parse(template), context, skipTemplates);
+    const first = template.indexOf('<template');
+
+    expect(text(declarations)).toEqual([
+      `type __Params${first} = Parameters<typeof __template${first}>;`,
+      `let row!: __Template<__Params${first}>;`
+    ]);
+    expect(context.isRepeatedTemplate('row')).toBe(true);
+  });
+
   it('declares the @let of the scope, however deeply nested, after the other names, as variables of the template', () => {
     const template = '<div>@let total = count() * 2;</div>@let label = field.value;<input #field />@let doubled = total * 2;';
     const context = new TypeCheckContext();

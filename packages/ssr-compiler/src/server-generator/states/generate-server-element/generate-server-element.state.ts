@@ -144,7 +144,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     appendList(members, 'attributes', descriptors);
     appendList(members, 'conditionalBindings', conditionalBindings);
     if (isComponent) {
-      appendList(members, 'templates', mapContentTemplates(node, generatorContext));
+      appendList(members, 'templates', mapContentTemplates(node, generatorContext, true));
     }
     const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
     if (!clientComponent && directives?.length) {

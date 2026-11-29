@@ -45,9 +45,15 @@ export function declareScope(nodes: readonly ASTNode[], generatorContext: Genera
     },
     template: (template, namespace) => {
       const { name } = template.declaration;
-      const key = `template_${name}_${template.span.start}`;
-      generatorContext.addIdentifier(name, 'template', server ? key : `${key}$template`);
-      generatorContext.addTemplate(name, namespace);
+      const key = getTemplateKey(template);
+      // A name several templates are declared with is read by no expression (see `assertSingleTemplate`)
+      if (templates.some(declared => declared.template.declaration.name === name)) {
+        generatorContext.addRepeatedTemplate(name);
+      } else {
+        generatorContext.addIdentifier(name, 'template', server ? key : `${key}$template`);
+        generatorContext.addTemplate(name, namespace);
+      }
+
       templates.push({ template, key, namespace });
     }
   });
@@ -140,4 +146,18 @@ export function createScope(parent: string, layout: string, nodeStrategy?: strin
   }
 
   return nodeStrategy ? `_scope(${parent}, ${layout}, ${nodeStrategy})` : `_scope(${parent}, ${layout})`;
+}
+
+/**
+ * Returns the name of the function rendering the content of a template, unique in its module, which its constant
+ * (`<key>$template`, in the browser) is named after.
+ *
+ * @example
+ * getTemplateKey(template); // 'template_row_12', for <template row(…)> at offset 12
+ *
+ * @param template - The template.
+ * @returns The name.
+ */
+export function getTemplateKey({ declaration: { name }, span }: TemplateNode): string {
+  return `template_${name}_${span.start}`;
 }

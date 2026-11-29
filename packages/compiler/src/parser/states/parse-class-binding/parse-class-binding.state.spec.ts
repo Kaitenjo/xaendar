@@ -147,7 +147,7 @@ describe('parseStylingBinding', () => {
     expect(() => parse('<div @@tint(part.on="{a}")></div>')).toThrow('part.on cannot be bound inside a directive: bind it on the element');
     expect(() => parse('<div @@tint(@if (a()) { part.on="{a}" })></div>')).toThrow('part.on cannot be bound inside a directive: bind it on the element');
     expect(() => parse('<div attr.part="x"></div>')).toThrow('attr.part cannot be written: part is merged with the directives and the component writing it');
-    expect(() => parse('<template row() part.on="{a}"></template>')).toThrow('A <template> declares only its name and its parameters');
+    expect(() => parse('<template row() part.on="{a}"></template>')).toThrow('A <template> declares only its name, its parameters and static attributes');
     expect(() => parse('<template><div part.on="{a}"></div></template>')).toThrow('<div> is in the content of a <template>, static HTML');
   });
 

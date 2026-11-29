@@ -54,6 +54,28 @@ describe('getTemplateDiagnostics of the templates passed as content', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the templates passed under the same name', () => {
+  it('accepts a name given to several components, or several times to one reading them all, and reports a read of it', async () => {
+    project.write('src/grid.html', '');
+    project.write('src/grid.ts', [
+      'import { ContentTemplate, InputSignal, Property, Query, QuerySignal, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-grid\', templateUrl: \'./grid.html\' })',
+      'export class Grid<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplateAll(\'column\') public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { Grid } from \'./grid\';\n';
+    const grid = '<my-grid rows="{[{ id: 1, name: \'a\' }]}"><template column(row) header="Id">{ row.id }</template><template column(row) header="Name">{ row.name }</template></my-grid>';
+
+    expect(await diagnose(`${imports}${grid}${grid}`)).toEqual([]);
+    expect(await diagnose(`${imports}${grid}@render column({ id: 1, name: 'a' })`)).toEqual([
+      ['column', expect.stringContaining('Template "column" is declared more than once in this scope'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the parameters written without type', () => {
   it('types them by the arguments the component renders the template with, a generic component instantiated by its inputs', async () => {
     project.write('src/table.html', '');

@@ -2290,6 +2290,49 @@ describe('templates passed as content', () => {
     expect(listElement.shadowRoot!.querySelector('b')).toBe(items[0]);
   });
 
+  it('renders on the server all the templates a component receives under a name, with their attributes, and adopts them in the browser', async () => {
+    const queryAll = (element: object, name: string) => (core.Query.contentTemplateAll(name) as unknown as (target: unknown) => { get(this: object): unknown })(accessorStorage()).get.call(element);
+
+    /**
+     * A table writing a header per column, from the attribute of its template, and a cell per row and column.
+     */
+    class Table extends CustomElement {
+      public rows = signal([1, 2]);
+      public columns = queryAll(this, 'column');
+    }
+
+    /**
+     * A page giving the table two columns, the second one without header.
+     */
+    class Page extends CustomElement {
+      public unit = signal('€');
+    }
+
+    const table = await register('table', Table, () => '<table><thead><tr>@for (column of columns(); track $index) {<th>{ column.attributes.header }</th>}</tr></thead><tbody>@for (row of rows(); track row) {<tr>@for (column of columns(); track $index) {<td>@render column.template(row)</td>}</tr>}</tbody></table>', ['rows', 'columns']);
+    const page = await register('page', Page, child => `<${child('table')}><template column(row: number) header="Id">#{ row }</template><template column(row: number) header="Price" sortable>{ row * 10 }{ unit() }</template></${child('table')}>`, ['unit']);
+    onServer = true;
+    const host = load(await renderToString(page.Server));
+    const tableElement = host.shadowRoot!.querySelector(tag('client', 'table'))!;
+    const texts = () => Array.from(tableElement.shadowRoot!.querySelectorAll('th, td')).map(cell => cell.textContent);
+    expect(texts()).toEqual(['Id', 'Price', '#1', '10€', '#2', '20€']);
+    const cells = Array.from(tableElement.shadowRoot!.querySelectorAll('td'));
+
+    onServer = false;
+    table.define();
+    page.define();
+    await flush();
+
+    expect(Array.from(tableElement.shadowRoot!.querySelectorAll('td'))).toEqual(cells);
+    expect(console.warn).not.toHaveBeenCalled();
+    expect((tableElement as unknown as { columns: () => Array<{ attributes: object }> }).columns().map(({ attributes }) => attributes)).toEqual([{ header: 'Id' }, { header: 'Price', sortable: '' }]);
+
+    (host as Page).unit.set('$');
+    (tableElement as Table).rows.set([1, 2, 3]);
+    await flush();
+
+    expect(texts()).toEqual(['Id', 'Price', '#1', '10$', '#2', '20$', '#3', '30$']);
+  });
+
   it('renders the template a component receives as an input, replacing its instance when the input changes', async () => {
     /**
      * A picker rendering the template of its input `template`, if any.

@@ -45,7 +45,7 @@ describe('lexTemplateDeclaration', () => {
     expect(() => lexTemplateDeclaration(new LexerCursor('row()class="a">'), context)).toThrow('The parameters of a template must be followed by a whitespace, / or >');
   });
 
-  it('throws for an attribute given a value', () => {
-    expect(() => lexTemplateDeclaration(new LexerCursor('class="a">'), context)).toThrow('A <template> declares only its name and its parameters');
+  it('throws for a name given a value', () => {
+    expect(() => lexTemplateDeclaration(new LexerCursor('class="a">'), context)).toThrow('The name of a template is followed by its parameters, not by a value, e.g. <template row(item: Item)>');
   });
 });

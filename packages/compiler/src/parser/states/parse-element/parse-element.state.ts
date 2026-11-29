@@ -149,12 +149,16 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const typeArguments = token.parts[1] === undefined ? undefined : parseTypeArguments(token.parts[1], nameSpan.end + 1);
   let node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>;
   if (tagName === 'template' && declaration) {
-    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes[0] ?? classBindings[0] ?? styleBindings[0] ?? partBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
+    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes.find(isBoundAttribute) ?? classBindings[0] ?? styleBindings[0] ?? partBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
     if (binding) {
-      throw new Error('A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it', { cause: binding.span });
+      throw new Error('A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it', { cause: binding.span });
     }
 
     node = toTemplateNode(nameSpan, declaration, parameters);
+    // The static attributes describe a template given as content to the component reading it (see `ContentTemplate`)
+    if (attributes.length) {
+      node.attributes = attributes;
+    }
   } else {
     node = {
       type: ASTNodeType.Element,
@@ -480,6 +484,17 @@ function toTemplateNode(nameSpan: TemplateNode['nameSpan'], declaration: Templat
     parameters: parseTemplateParameters(parameters, declaration.nameSpan.end + 1, declaration.name),
     children: []
   };
+}
+
+/**
+ * Tells whether an attribute of a `<template>` declaring a template is bound: an expression or an `attr.` binding,
+ * where a template takes only static attributes.
+ *
+ * @param attribute - The attribute.
+ * @returns `true` for a bound attribute.
+ */
+function isBoundAttribute({ value, attribute, twoWay }: AttributeNode): boolean {
+  return typeof value !== 'string' || attribute !== undefined || twoWay === true;
 }
 
 /**
