@@ -412,6 +412,20 @@ describe('hydration', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it('adopts an attribute without a value, empty on both sides as in HTML', async () => {
+    const page = await register('bare', class extends CustomElement { }, () => '<div popover></div>');
+    const host = load(await renderToString(page.Server));
+    const div = host.shadowRoot!.firstElementChild!;
+
+    expect(div.getAttribute('popover')).toBe('');
+
+    page.define();
+    await flush();
+    expect(host.shadowRoot!.firstElementChild).toBe(div);
+    expect(div.getAttribute('popover')).toBe('');
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
   it('removes the style the server wrote, adopting the stylesheet of the component', async () => {
     const badge = await registerBadge();
     const host = load(await renderToString(badge.Server));

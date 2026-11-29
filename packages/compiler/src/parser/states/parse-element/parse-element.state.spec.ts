@@ -246,9 +246,9 @@ describe('parseElement', () => {
 
     it('parses a valueless attribute followed by a structural directive, on the element and in a conditional binding', () => {
       const [node] = parse('<span hidden *hasRole(role="admin") @if (cond()) { disabled *visible }></span>') as ElementNode[];
-      expect(node.attributes).toMatchObject([{ name: 'hidden', value: 'true' }]);
+      expect(node.attributes).toMatchObject([{ name: 'hidden', value: '', bare: true }]);
       expect(node.structuralDirectives.map(({ selector }) => selector)).toEqual(['hasRole']);
-      expect(node.conditionalBindings[0].branches[0]).toMatchObject({ attributes: [{ name: 'disabled', value: 'true' }], structuralDirectives: [{ selector: 'visible' }] });
+      expect(node.conditionalBindings[0].branches[0]).toMatchObject({ attributes: [{ name: 'disabled', value: '', bare: true }], structuralDirectives: [{ selector: 'visible' }] });
     });
 
     it.each([
@@ -431,7 +431,7 @@ describe('parseElement', () => {
       const template = '<template column(order: Order) header="Total" sortable></template>';
       const node = parse(template)[0] as TemplateNode;
 
-      expect(node.attributes?.map(({ name, value, bare }) => [name, value, bare])).toEqual([['header', 'Total', undefined], ['sortable', 'true', true]]);
+      expect(node.attributes?.map(({ name, value, bare }) => [name, value, bare])).toEqual([['header', 'Total', undefined], ['sortable', '', true]]);
       expect((parse('<template row()></template>')[0] as TemplateNode).attributes).toBeUndefined();
     });
 

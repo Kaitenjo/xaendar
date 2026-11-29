@@ -118,7 +118,7 @@ function readAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode |
       type: ASTNodeType.Attribute,
       name,
       nameSpan,
-      value: 'true',
+      value: '',
       bare: true,
       span: {
         start: startOffset,

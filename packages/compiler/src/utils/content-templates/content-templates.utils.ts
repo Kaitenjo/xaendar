@@ -60,5 +60,5 @@ export function mapContentTemplates(element: ElementNode, context: GeneratorCont
  * @returns The object literal.
  */
 function toAttributesLiteral(attributes: readonly AttributeNode[]): string {
-  return toObjectLiteral(attributes.map(({ name, value, bare }) => `${toStringLiteral(name)}: ${toStringLiteral(bare ? '' : value as string)}`));
+  return toObjectLiteral(attributes.map(({ name, value }) => `${toStringLiteral(name)}: ${toStringLiteral(value as string)}`));
 }

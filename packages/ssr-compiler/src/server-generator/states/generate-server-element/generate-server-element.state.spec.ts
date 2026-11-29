@@ -37,6 +37,10 @@ describe('generateServerElement', () => {
     expect(functions).toEqual([]);
   });
 
+  it('writes an attribute without a value empty, as in HTML', () => {
+    expect(generate('<div popover></div>').code).toEqual(['out.push(\'<div popover=""></div>\');']);
+  });
+
   it('writes the tag name of an element rendered by the runtime as it is, between quotes', () => {
     const { constants } = generate('<p=x class.a="{ on() }">t</p=x>');
 

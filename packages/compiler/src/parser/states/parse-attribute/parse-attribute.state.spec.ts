@@ -36,7 +36,7 @@ describe('parseAttribute', () => {
       type: ASTNodeType.Attribute,
       name: 'disabled',
       nameSpan: { start: 0, end: 8 },
-      value: 'true',
+      value: '',
       bare: true,
       span: { start: 0, end: 8 }
     });

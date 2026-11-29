@@ -214,6 +214,14 @@ describe('renderToString', () => {
     expect(await renderToString(SizesElement)).toBe('<size-list><template shadowrootmode="open"><size-label data-size="3"><template shadowrootmode="open"><b><!---->4</b></template></size-label></template></size-list>');
   });
 
+  it('writes an attribute without a value empty, as in HTML', async () => {
+    class PopoverElement extends CustomElement { }
+    customElements.define('bare-popover', PopoverElement);
+    _defineServerRender(PopoverElement, await compile('<div popover></div><template><input disabled /></template>'));
+
+    expect(await renderToString(PopoverElement)).toBe('<bare-popover><template shadowrootmode="open"><div popover=""></div><template><input disabled=""></template></template></bare-popover>');
+  });
+
   it('writes the inputs a component reflects as attributes of its element', async () => {
     const metadata: DecoratorMetadataObject = {};
     class LockElement extends CustomElement { }

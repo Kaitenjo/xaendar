@@ -30,7 +30,7 @@ describe('parseDirective', () => {
     expect(directive.selector).toBe('myDirective');
     expect(directive.attributes.map(({ name }) => name)).toEqual(['display', 'visible', 'disabled']);
     expect(directive.attributes[0].value).toBe('block');
-    expect(directive.attributes[2].value).toBe('true');
+    expect(directive.attributes[2].value).toBe('');
     expect(directive.events.map(({ name, handler }) => [name, handler])).toEqual([['change', 'onChange']]);
     expect(directive.span).toEqual({ start: 7, end: 94 });
   });

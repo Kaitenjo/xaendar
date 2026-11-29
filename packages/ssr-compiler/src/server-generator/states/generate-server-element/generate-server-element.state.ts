@@ -298,7 +298,7 @@ function toClientOptions({ selector, clientOnly }: ComponentMetadata, generatorC
 function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, target: string | undefined): string[] {
   const { generatorContext } = owner;
   const metadata = target && attributes.length ? generatorContext.getImportedMetadata(target) : undefined;
-  return attributes.map(({ name, value, span, twoWay, attribute, bare }) => {
+  return attributes.map(({ name, value, span, twoWay, attribute }) => {
     const input = attribute === undefined ? metadata?.properties.get(name) : undefined;
     if (twoWay && !input) {
       throw new Error(`[(${name})] binds a model of a component or of a directive: ${target ?? 'a native element'} has no input "${name}"`, { cause: span });
@@ -310,7 +310,7 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
 
     // A static value of an input an attribute writes goes into the attribute, which the component converts, as on the client
     if (typeof value === 'string' && input?.attribute !== undefined && !input.exposed) {
-      return toObjectLiteral([`name: ${toStringLiteral(input.attribute)}`, `value: ${toStringLiteral(bare ? '' : value)}`, 'setter: _setAttributeInput']);
+      return toObjectLiteral([`name: ${toStringLiteral(input.attribute)}`, `value: ${toStringLiteral(value)}`, 'setter: _setAttributeInput']);
     }
 
     const property = attribute ?? (input && !input.exposed ? input.name : name);

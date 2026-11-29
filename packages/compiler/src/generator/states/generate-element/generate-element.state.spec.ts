@@ -107,6 +107,11 @@ describe('generateElement', () => {
     ].join('\n')]);
   });
 
+  it('writes an attribute without a value empty, as in HTML, on the element and in the static content of a standard <template>', async () => {
+    expect((await run('<div popover></div>')).constants).toEqual(['const div0$element = { tagName: \'div\', attributes: [{ name: \'popover\', value: \'\', setter: _setProperty }] };']);
+    expect((await run('<template><input disabled /></template>')).constants[0]).toContain('<input disabled=\"\">');
+  });
+
   it('generates a standard <template> without content as a bare element', async () => {
     const { constants } = await run('<template></template>');
     expect(constants).toEqual(['const template0$element = { tagName: \'template\' };']);

@@ -25383,7 +25383,7 @@ function readAttribute(cursor, parseNode, token) {
       type: 1 /* Attribute */,
       name,
       nameSpan,
-      value: "true",
+      value: "",
       bare: true,
       span: {
         start: startOffset,
