@@ -85,7 +85,7 @@ async function getModule(key: string, cache: ContextCache): Promise<string | und
  * @param generatorContext - The root generator context.
  * @param current - The tags and the selectors of the content of the block the nodes are in, if any.
  */
-function collectTags(nodes: readonly ASTNode[], eager: Set<string>, deferred: Map<HydrateNode | DeferNode, Set<string>>, generatorContext: GeneratorContext, current?: Set<string>): void {
+export function collectTags(nodes: readonly ASTNode[], eager: Set<string>, deferred: Map<HydrateNode | DeferNode, Set<string>>, generatorContext: GeneratorContext, current?: Set<string>): void {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     switch (node.type) {

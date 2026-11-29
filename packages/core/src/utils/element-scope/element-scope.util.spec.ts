@@ -185,3 +185,38 @@ describe('_componentScope and _elementScope', () => {
     expect(_elementScope(contextOf(null), 'acme-button', undefined)).toBeUndefined();
   });
 });
+
+describe('_checkGlobals', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('reports a component or a directive the template imports while another class holds its name globally', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { _checkGlobals } = await load();
+    const { _defineDirective } = await import('../directive-registry/directive-registry.util');
+    class Global extends HTMLElement { }
+    class Imported { }
+    customElements.define('x-checked-global', Global);
+    _defineDirective('checkedTip', Tooltip);
+
+    _checkGlobals([['x-checked-global', Global], ['@@checkedTip', Tooltip], ['x-checked-missing', Imported]]);
+    expect(error).not.toHaveBeenCalled();
+
+    _checkGlobals([['x-checked-global', Imported], ['@@checkedTip', Imported]]);
+    expect(error).toHaveBeenNthCalledWith(1, '<x-checked-global> is Global globally, while the template imports Imported: write it with the name of a scope holding Imported (createScope), e.g. <legacy:x-checked-global>, or import the class defined globally');
+    expect(error).toHaveBeenNthCalledWith(2, `@@checkedTip is ${Tooltip.name} globally, while the template imports Imported: write it with the name of a scope holding Imported (createScope), e.g. @@legacy:checkedTip, or import the class defined globally`);
+  });
+
+  it('checks nothing in production', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    const { _checkGlobals } = await load();
+    class Other { }
+
+    _checkGlobals([['x-checked-global', Other]]);
+
+    expect(error).not.toHaveBeenCalled();
+  });
+});

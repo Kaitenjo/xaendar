@@ -8,7 +8,7 @@ import type { ContextCache } from '../../types/context-cache.type';
 import type { SymbolImport } from '../../types/symbol-import.type';
 import { Generator } from './generator';
 
-const cache = {} as ContextCache;
+const cache = { getOrInsert: async () => ({ properties: new Map(), events: new Map() }) } as unknown as ContextCache;
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 const generate = (template: string, signals: string[] = []) => new Generator(template, parse(template), cache).generate(signals);

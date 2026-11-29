@@ -8,6 +8,7 @@ import { StructuralDirective } from '../../models/structural-directive/structura
 import type { _Context } from '../../types/context.type';
 import type { ElementScopeOptions } from '../../types/element-scope/element-scope-options.type';
 import type { ElementScope } from '../../types/element-scope/element-scope.type';
+import { _getDirective } from '../directive-registry/directive-registry.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 
@@ -104,6 +105,32 @@ export function createScope(name: string, options: ElementScopeOptions): Element
   registryScopes.set(registry, scope);
   scoped = true;
   return scope;
+}
+
+/**
+ * Checks, in development, that the components and the directives a template uses without a scope are the classes it
+ * imports: a class whose selector another one took is not defined globally (see `@WebComponent`), and the template
+ * would create the other one without a word, as when it imports the new version of a library while the old one, loaded
+ * first, holds the name. The compiler calls it once per module of a template, after the modules of the classes it
+ * imports are evaluated, which have defined them, or left them out, by then.
+ *
+ * @param entries - The tag name of each component, or the selector of each directive after `@@`, with the class the
+ *   template imports.
+ */
+export function _checkGlobals(entries: ReadonlyArray<readonly [selector: string, klass: object]>): void {
+  if (!DEV_MODE) {
+    return;
+  }
+
+  for (let i = 0; i < entries.length; i++) {
+    const [selector, klass] = entries[i];
+    const directive = selector.startsWith('@@');
+    const global = directive ? _getDirective(selector.slice(2)) : customElements.get(selector);
+    if (global && global !== klass) {
+      const written = directive ? selector : `<${selector}>`;
+      console.error(`${written} is ${global.name} globally, while the template imports ${(klass as { name: string }).name}: write it with the name of a scope holding ${(klass as { name: string }).name} (createScope), e.g. ${directive ? `@@legacy:${selector.slice(2)}` : `<legacy:${selector}>`}, or import the class defined globally`);
+    }
+  }
 }
 
 /**

@@ -7,7 +7,7 @@ import type { ContextCache } from '../types/context-cache.type';
 import type { ImportedSymbol } from '../types/imported-symbol.type';
 import { compile, parseTemplate, typeCheckTemplate, typeCheckTemplateTolerant } from './compile';
 
-const component = { type: 'component', selector: 'a-b', properties: new Map(), events: new Map() };
+const component = { type: 'component', selector: 'a-b', className: 'AB', modulePath: '/base/a-b.ts', properties: new Map(), events: new Map() };
 const createCache = () => ({ getOrInsert: vi.fn(async () => component as never), getImport: vi.fn(async () => component as never), set: vi.fn() }) satisfies ContextCache;
 
 /**
@@ -161,6 +161,46 @@ describe('compile', () => {
     await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: wrong })).rejects.toThrow('Element "acme-button" of the scope "legacy" is Tooltip, which is not a component');
     const directives = { ...cache, getImport: async (imported: string) => (imported === 'Tooltip' ? { type: 'component', selector: 'acme-tip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope: { ...scope, elements: [], directives: scope.elements } }) as never };
     await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: directives })).rejects.toThrow('Directive "acme-button" of the scope "legacy" is Tooltip, which is not a directive');
+  });
+
+  it('checks in development the classes the template uses without a scope, leaving out the lazy, deferred, scoped and built-in ones', async () => {
+    const { SyntaxKind } = await import('typescript');
+    const metadatas: Record<string, object> = {
+      'x-eager': { ...component, selector: 'x-eager', className: 'Eager', modulePath: '/base/eager.ts' },
+      'x-default': { ...component, selector: 'x-default', className: 'Fallback', modulePath: '/base/default.ts', typescriptNodes: { klass: { modifiers: [{ kind: SyntaxKind.ExportKeyword }, { kind: SyntaxKind.DefaultKeyword }] } } },
+      'x-plain': { ...component, selector: 'x-plain', className: 'Plain', modulePath: '/base/plain.ts', typescriptNodes: { klass: {} } },
+      'x-library': { ...component, selector: 'x-library', className: 'Library', modulePath: '/lib/library.d.ts', importPath: '@acme/ui/library' },
+      'x-lazy': { ...component, selector: 'x-lazy', className: 'Lazy', modulePath: '/base/lazy.ts' },
+      'x-deferred': { ...component, selector: 'x-deferred', className: 'Deferred', modulePath: '/base/deferred.ts' },
+      'copy-button': { ...component, selector: 'copy-button', className: 'Copy', modulePath: '/base/copy.ts', extends: 'button' },
+      '@@tip': { type: 'directive', selector: 'tip', className: 'Tip', modulePath: '/base/tip.ts', properties: new Map(), events: new Map() },
+      '@@mismatched': { ...component, selector: 'mismatched', className: 'Wrong', modulePath: '/base/wrong.ts' }
+    };
+    const cache: ContextCache = {
+      getOrInsert: async selector => {
+        if (!(selector in metadatas)) {
+          throw new Error(`No metadata for ${selector}`);
+        }
+
+        return metadatas[selector] as never;
+      },
+      getImport: async () => component as never,
+      set: () => undefined
+    };
+    const template = '@import lazy { Lazy } from \'./lazy\';\n<x-eager @@tip @@mismatched></x-eager><x-default /><x-plain /><x-library /><x-lazy /><button is="copy-button"></button>@defer (idle) { <x-deferred /> }';
+
+    const javascript = await compile(template, { signals: [], cache });
+
+    expect(javascript.startsWith([
+      'import { Eager as __global0 } from \'/base/eager.ts\';',
+      'import { Tip as __global1 } from \'/base/tip.ts\';',
+      'import { default as __global2 } from \'/base/default.ts\';',
+      'import { Plain as __global3 } from \'/base/plain.ts\';',
+      'import { Library as __global4 } from \'@acme/ui/library\';'
+    ].join('\n'))).toBe(true);
+    expect(javascript.endsWith('\n\nif (typeof __XAENDAR_DEV__ !== \'boolean\' || __XAENDAR_DEV__) {\n  _checkGlobals([[\'x-eager\', __global0], [\'@@tip\', __global1], [\'x-default\', __global2], [\'x-plain\', __global3], [\'x-library\', __global4]]);\n}')).toBe(true);
+    expect(await compile('<p></p>', { signals: [], cache })).not.toContain('_checkGlobals');
+    expect(await compile('<p></p>', { signals: [] } as never)).not.toContain('_checkGlobals');
   });
 
   it('rejects a qualified element whose scope the template does not import', async () => {
