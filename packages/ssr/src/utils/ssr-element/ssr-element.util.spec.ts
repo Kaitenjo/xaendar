@@ -11,7 +11,7 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _scope, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
+const { _scope, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
 
 /**
  * The layout of a scope holding its header alone, whose 5 slots the runtime reserves.
@@ -264,5 +264,51 @@ describe('_ssrComponent', () => {
     _ssrComponent(out, context, { tagName: 'ssr-load' });
 
     expect(out.filter(html => typeof html === 'string' && !html.startsWith('<template') && html !== '</template>')).toEqual(['<ssr-visible data-xd-hydrate="visible">', '<ssr-load>']);
+  });
+});
+
+describe('scopes', () => {
+  it('renders a component of the scope its tag names, its template creating in the scope the tags the scope holds', () => {
+    class GlobalButton extends CustomElement { }
+    class ScopedButton extends CustomElement { }
+    class ScopedIcon extends CustomElement { }
+    customElements.define('ssr-scoped-button', GlobalButton);
+    const scope = createScope('ssr-legacy', { elements: { 'ssr-scoped-button': ScopedButton, 'ssr-scoped-icon': ScopedIcon } });
+    _defineServerRender(ScopedButton, function (this: InstanceType<typeof CustomElement>, out: ServerOutput) {
+      expect(this).toBeInstanceOf(ScopedButton);
+      _ssrComponent(out, _scope(null, EMPTY_LAYOUT, undefined, this), { tagName: 'ssr-scoped-icon' });
+      out.push('</ssr-scoped-icon>');
+    });
+    _defineServerRender(ScopedIcon, (out: ServerOutput) => {
+      out.push('i');
+    });
+    const out: ServerOutput = [];
+
+    _ssrComponent(out, context, { tagName: 'ssr-scoped-button', scope });
+
+    expect(out.join('')).toBe('<ssr-scoped-button data-xd-scope="ssr-legacy"><template shadowrootmode="open" shadowrootcustomelementregistry><ssr-scoped-icon data-xd-scope="ssr-legacy"><template shadowrootmode="open" shadowrootcustomelementregistry>i</template></ssr-scoped-icon></template>');
+  });
+
+  it('leaves without registry the shadow root of a template naming scopes', () => {
+    class Naming extends CustomElement { }
+    customElements.define('ssr-naming-scopes', Naming);
+    const render = Object.assign((out: ServerOutput) => {
+      out.push('x');
+    }, { scoped: true as const });
+    _defineServerRender(Naming, render);
+    const out: ServerOutput = [];
+
+    _ssrComponent(out, context, { tagName: 'ssr-naming-scopes' });
+
+    expect(out).toEqual(['<ssr-naming-scopes>', '<template shadowrootmode="open" shadowrootcustomelementregistry>', 'x', '</template>']);
+  });
+
+  it('writes the scope of a component rendering only in the browser', () => {
+    const scope = createScope('ssr-client', {});
+    const out: ServerOutput = [];
+
+    _ssrClientComponent(out, context, { tagName: 'x-map', scope }, { island: false });
+
+    expect(out).toEqual(['<x-map data-xd-scope="ssr-client" data-xd-client="">']);
   });
 });

@@ -9,7 +9,8 @@ const HTML_ELEMENT_CLASSES = ['HTMLAnchorElement', 'HTMLAreaElement', 'HTMLAudio
 
 /**
  * Installs the server DOM: the globals `HTMLElement` and `customElements` the modules of the components need when they
- * are evaluated, since a component extends `HTMLElement` and `@WebComponent` defines it in `customElements`, and the
+ * are evaluated, since a component extends `HTMLElement` and `@WebComponent` defines it in `customElements`,
+ * `CustomElementRegistry`, which the scopes construct (see `createScope`), and the
  * classes of the native HTML elements (`HTMLButtonElement`…), which a customized built-in element extends through
  * `customElementOf`: on the server they are all `HTMLElement`, whose `customElementOf` is `CustomElement`. A global
  * already there, such as the one of a browser or of a DOM emulated by the tests, is kept.
@@ -31,6 +32,7 @@ const HTML_ELEMENT_CLASSES = ['HTMLAnchorElement', 'HTMLAreaElement', 'HTMLAudio
  */
 export function loadServerDom(): void {
   globalThis.customElements ??= new ServerCustomElementRegistry() as unknown as CustomElementRegistry;
+  globalThis.CustomElementRegistry ??= ServerCustomElementRegistry as unknown as typeof CustomElementRegistry;
   globalThis.HTMLElement ??= ServerHTMLElement as unknown as typeof HTMLElement;
   for (let i = 0; i < HTML_ELEMENT_CLASSES.length; i++) {
     if (Reflect.get(globalThis, HTML_ELEMENT_CLASSES[i]) === undefined) {

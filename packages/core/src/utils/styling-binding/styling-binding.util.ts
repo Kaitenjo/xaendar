@@ -10,10 +10,9 @@ import type { RenderElementDirective } from '../../types/render-element-directiv
 import type { RenderElement } from '../../types/render-element.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
-import { _getDirective } from '../directive-registry/directive-registry.util';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
-import { _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
 import { templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
 
@@ -171,17 +170,18 @@ export function _removeStyling(_context: _Context, target: Element | BindingHost
  *
  * @param element - The element.
  * @param config - The element as the template describes it, whose `styling` is set.
+ * @param context - The context rendering the element, whose component may be in a scope holding the directives.
  * @throws When no custom directive is registered for the selector of a directive of the element.
  */
-export function _prepareStyling(element: Element, config: RenderElement): void {
+export function _prepareStyling(element: Element, config: RenderElement, context: _Context): void {
   const { styling, directives } = config;
   const writes = (styling! | styling! >> STYLING_SHIFT) & 7;
   let marks = writes;
   if (!config.structuralDirectives?.length && !config.structuralConditionalBindings?.length) {
-    let flags = hostFlags(element) | branchFlags(config.conditionalBindings);
+    let flags = hostFlags(element) | branchFlags(config.conditionalBindings, context);
     if (directives?.length) {
       for (let i = 0; i < directives.length; i++) {
-        flags |= _hostStylingFlags(_resolveDirective(directives[i].selector, CustomDirective));
+        flags |= _hostStylingFlags(_resolveDirective(directives[i], CustomDirective, context));
       }
     }
 
@@ -214,7 +214,7 @@ function hostFlags(element: Element): number {
     return _hostStylingFlags(element.constructor);
   }
 
-  return element.localName.includes('-') && !customElements.get(element.localName) ? 7 : 0;
+  return element.localName.includes('-') && !(element.customElementRegistry ?? customElements).get(element.localName) ? 7 : 0;
 }
 
 /**
@@ -223,16 +223,17 @@ function hostFlags(element: Element): number {
  * not registered yet, which the branch resolves only once selected.
  *
  * @param conditionalBindings - The conditional bindings.
+ * @param context - The context applying them.
  * @returns The flags: `1` for `class`, `2` for `style`, `4` for `part`.
  */
-function branchFlags(conditionalBindings: readonly RenderElementConditionalBinding[] | undefined): number {
+function branchFlags(conditionalBindings: readonly RenderElementConditionalBinding[] | undefined, context: _Context): number {
   let flags = 0;
   if (conditionalBindings?.length) {
     for (let i = 0; i < conditionalBindings.length; i++) {
       const { branches } = conditionalBindings[i];
       for (let j = 0; j < branches.length; j++) {
         const { styling, directives, conditionalBindings: nested } = branches[j];
-        flags |= (styling ?? 0) | branchFlags(nested) | directiveFlags(directives);
+        flags |= (styling ?? 0) | branchFlags(nested, context) | directiveFlags(directives, context);
       }
     }
   }
@@ -245,14 +246,14 @@ function branchFlags(conditionalBindings: readonly RenderElementConditionalBindi
  * registered yet.
  *
  * @param directives - The directives.
+ * @param context - The context applying them.
  * @returns The flags: `1` for `class`, `2` for `style`, `4` for `part`.
  */
-function directiveFlags(directives: readonly RenderElementDirective[] | undefined): number {
+function directiveFlags(directives: readonly RenderElementDirective[] | undefined, context: _Context): number {
   let flags = 0;
   if (directives?.length) {
     for (let i = 0; i < directives.length; i++) {
-      const { selector } = directives[i];
-      const Directive = typeof selector === 'string' ? _getDirective(selector) : selector;
+      const Directive = _findDirective(directives[i], context);
       flags |= Directive ? _hostStylingFlags(Directive) : 7;
     }
   }

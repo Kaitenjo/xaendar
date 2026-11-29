@@ -59,7 +59,7 @@ const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 describe('ComponentOutlet', () => {
   it('is the custom directive of the selector componentOutlet', () => {
-    expect(_resolveDirective('componentOutlet', CustomDirective)).toBe(ComponentOutlet);
+    expect(_resolveDirective({ selector: 'componentOutlet' }, CustomDirective, undefined)).toBe(ComponentOutlet);
   });
 
   it('creates nothing until it starts', () => {

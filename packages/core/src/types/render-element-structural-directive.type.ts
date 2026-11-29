@@ -7,4 +7,4 @@ import type { RenderElementDirective } from './render-element-directive.type';
  * A structural directive only binds its properties: it listens to no event, since it holds no element to dispatch them on,
  * and it declares no conditional binding of its own.
  */
-export type RenderElementStructuralDirective = Pick<RenderElementDirective, 'selector' | 'attributes'>;
+export type RenderElementStructuralDirective = Pick<RenderElementDirective, 'selector' | 'scope' | 'attributes'>;

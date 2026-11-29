@@ -46,7 +46,7 @@ describe('FormFieldDirective', () => {
   });
 
   it('is the custom directive of the selector formField', () => {
-    expect(_resolveDirective('formField', CustomDirective)).toBe(FormFieldDirective);
+    expect(_resolveDirective({ selector: 'formField' }, CustomDirective, undefined)).toBe(FormFieldDirective);
   });
 
   it('gives a native field the states, its own error and the ones of the validators, the first one as its custom error', async () => {

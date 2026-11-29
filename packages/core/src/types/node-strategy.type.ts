@@ -1,4 +1,5 @@
 import type { _Context } from './context.type';
+import type { ElementScope } from './element-scope/element-scope.type';
 import type { NodeBlock } from './node-block.type';
 import type { RenderElementNamespace } from './render-element-namespace.type';
 
@@ -16,9 +17,11 @@ export type NodeStrategy = {
    * @param tagName - The tag name of the element.
    * @param namespace - The namespace an element created is created in, `undefined` for HTML (see `RenderElement`).
    * @param is - The selector of the customized built-in element the element is, `undefined` for any other element.
+   * @param scope - The scope the tag of the element names (`<legacy:acme-button>`), `undefined` for any other element:
+   *   an element created is created in it, or in the scope of the component rendering it (see `_elementScope`).
    * @returns The element.
    */
-  element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string): Element;
+  element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element;
   /**
    * Puts an element got by {@link element} in its place, once its bindings are applied: an element created is inserted,
    * which connects a component, while one adopted already is in its place, and a component starts its hydration.

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { DEV_SOURCE } from '@xaendar/internals';
 import { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
@@ -179,9 +180,59 @@ describe('WebComponent decorator', () => {
     expect(customElements.get('x-form-button')).toBeUndefined();
   });
 
-  it('throws when the selector is already used by another component', () => {
-    decorate('x-duplicated', class extends CustomElement { });
+  it('leaves the selector to the component defining it when another component declares it, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    class Version1 extends CustomElement { }
+    class Version2 extends CustomElement { }
+    decorate('x-duplicated', Version1);
 
-    expect(() => decorate('x-duplicated', class extends CustomElement { })).toThrow();
+    decorate('x-duplicated', Version2);
+
+    expect(customElements.get('x-duplicated')).toBe(Version1);
+    expect(warn).toHaveBeenCalledWith('<x-duplicated> is already defined by Version1: Version2 is not defined globally, use it through a scope (createScope)');
+    warn.mockRestore();
+  });
+
+  it('defines again a class of the file of the one defined, as the development server evaluates it again', () => {
+    const define = vi.spyOn(customElements, 'define').mockImplementation(() => undefined);
+    const get = vi.spyOn(customElements, 'get').mockReturnValue(class extends CustomElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    });
+    class Reevaluated extends CustomElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    }
+
+    decorate('x-reevaluated', Reevaluated);
+
+    expect(define).toHaveBeenCalledWith('x-reevaluated', Reevaluated);
+    define.mockRestore();
+    get.mockRestore();
+  });
+
+  it('throws when the same class is defined twice, as the registry does', () => {
+    class Twice extends CustomElement { }
+    decorate('x-twice', Twice);
+
+    expect(() => decorate('x-twice-again', Twice)).toThrow();
+  });
+
+  it('leaves the selector without a warning in production', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const { WebComponent: ProductionWebComponent } = await import('./web-component.decorator');
+    const { CustomElement: ProductionElement } = await import('../../models/custom-element/custom-element');
+    const register = (klass: Constructor<CustomElement>): void => {
+      const initializers = new Array<Initializer>();
+      ProductionWebComponent({ selector: 'x-production', templateUrl: './x.html' })(klass, { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+      initializers[0].call(klass);
+    };
+    register(class extends ProductionElement { });
+
+    register(class extends ProductionElement { });
+
+    expect(warn).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    warn.mockRestore();
   });
 });

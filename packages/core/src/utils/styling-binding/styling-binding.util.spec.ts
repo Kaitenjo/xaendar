@@ -14,6 +14,11 @@ import { _bindHost } from '../host-bindings/host-bindings.util';
 import { _hasStylingState, createStylingState } from '../styling-state/styling-state.util';
 import { _internedStylingCount, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling, internStyling } from './styling-binding.util';
 
+/**
+ * The context rendering the elements prepared: its component is in no scope.
+ */
+const PREPARE_CONTEXT = [] as unknown as _Context;
+
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
@@ -229,55 +234,64 @@ describe('_prepareStyling', () => {
 
   it('marks the attributes an element applying structural directives writes, and the ones its branches write', () => {
     const structural = document.createElement('div');
-    _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }));
+    _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
     expect(marksOf(structural)).toEqual([true, true]);
 
     const conditional = document.createElement('div');
-    _prepareStyling(conditional, elementOf({ styling: 2, structuralConditionalBindings: [] }));
+    _prepareStyling(conditional, elementOf({ styling: 2, structuralConditionalBindings: [] }), PREPARE_CONTEXT);
     expect(marksOf(conditional)).toEqual([false, false]);
 
     const branch = document.createElement('div');
-    _prepareStyling(branch, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true }, { condition: () => false, conditionalBindings: [{ branches: [{ condition: () => true, styling: 2 }] }] }] }] }));
+    _prepareStyling(branch, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true }, { condition: () => false, conditionalBindings: [{ branches: [{ condition: () => true, styling: 2 }] }] }] }] }), PREPARE_CONTEXT);
     expect(marksOf(branch)).toEqual([false, true]);
   });
 
   it('marks the attributes the directives of the element and of its branches write with their host attributes', () => {
     _defineDirective('prepareStyling', directiveOf({ width: 'style.width.px' }, { width: 1 }));
     const element = document.createElement('div');
-    _prepareStyling(element, elementOf({ styling: 24, directives: [{ selector: 'prepareStyling' }] }));
+    _prepareStyling(element, elementOf({ styling: 24, directives: [{ selector: 'prepareStyling' }] }), PREPARE_CONTEXT);
     expect(marksOf(element)).toEqual([false, true]);
 
     const branch = document.createElement('div');
-    _prepareStyling(branch, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: 'prepareStyling' }] }] }] }));
+    _prepareStyling(branch, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: 'prepareStyling' }] }] }] }), PREPARE_CONTEXT);
     expect(marksOf(branch)).toEqual([false, true]);
 
     // A directive applied by its class, one not registered yet
     const byClass = document.createElement('div');
-    _prepareStyling(byClass, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: directiveOf({ kind: 'class' }, {}) }] }] }] }));
+    _prepareStyling(byClass, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: directiveOf({ kind: 'class' }, {}) }] }] }] }), PREPARE_CONTEXT);
     expect(marksOf(byClass)).toEqual([true, false]);
     const pending = document.createElement('div');
-    _prepareStyling(pending, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: 'not-registered-yet' }] }] }] }));
+    _prepareStyling(pending, elementOf({ styling: 3, conditionalBindings: [{ branches: [{ condition: () => true, directives: [{ selector: 'not-registered-yet' }] }] }] }), PREPARE_CONTEXT);
     expect(marksOf(pending)).toEqual([true, true]);
   });
 
   it('marks the part as the classes and the style, by its own bit', () => {
     const structural = document.createElement('div');
-    _prepareStyling(structural, elementOf({ styling: 4, structuralDirectives: [{ selector: 'visible' }] }));
+    _prepareStyling(structural, elementOf({ styling: 4, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
     expect(getElementSources(structural)?.part).toBe(true);
     expect(marksOf(structural)).toEqual([false, false]);
 
     const custom = document.createElement('x-not-defined-for-parts');
-    _prepareStyling(custom, elementOf({ styling: 32 }));
+    _prepareStyling(custom, elementOf({ styling: 32 }), PREPARE_CONTEXT);
     expect(getElementSources(custom)?.part).toBe(true);
+  });
+
+  it('reads the registry of the element to tell a custom element not defined yet', () => {
+    const element = document.createElement('x-styling-in-scope');
+    Object.defineProperty(element, 'customElementRegistry', { value: { get: () => class { } } });
+
+    _prepareStyling(element, elementOf({ styling: 24 }), PREPARE_CONTEXT);
+
+    expect(getElementSources(element)).toBeUndefined();
   });
 
   it('marks both attributes on a custom element not defined yet, none on a native element', () => {
     const custom = document.createElement('x-not-defined-yet');
-    _prepareStyling(custom, elementOf({ styling: 24 }));
+    _prepareStyling(custom, elementOf({ styling: 24 }), PREPARE_CONTEXT);
     expect(marksOf(custom)).toEqual([true, true]);
 
     const native = document.createElement('div');
-    _prepareStyling(native, elementOf({ styling: 24 }));
+    _prepareStyling(native, elementOf({ styling: 24 }), PREPARE_CONTEXT);
     expect(getElementSources(native)).toBeUndefined();
   });
 
@@ -289,12 +303,12 @@ describe('_prepareStyling', () => {
     Object.defineProperty(Component, Symbol.for('Symbol.metadata'), { value: metadata });
     customElements.define('x-prepare-styling', Component);
     const element = document.createElement('x-prepare-styling');
-    _prepareStyling(element, elementOf({ styling: 24 }));
+    _prepareStyling(element, elementOf({ styling: 24 }), PREPARE_CONTEXT);
     expect(marksOf(element)).toEqual([true, false]);
 
     // The flags of the class are computed once
     const other = document.createElement('x-prepare-styling');
-    _prepareStyling(other, elementOf({ styling: 8 }));
+    _prepareStyling(other, elementOf({ styling: 8 }), PREPARE_CONTEXT);
     expect(marksOf(other)).toEqual([true, false]);
   });
 });
@@ -368,7 +382,7 @@ describe('a state only for the keys two sources share', () => {
     const selector = `lazy${Math.random()}`;
     _defineDirective(selector, Directive);
     const element = document.createElement('div');
-    _prepareStyling(element, elementOf({ styling: { class: 8, style: 16, part: 32 }[styling.name], directives: [{ selector }] }));
+    _prepareStyling(element, elementOf({ styling: { class: 8, style: 16, part: 32 }[styling.name], directives: [{ selector }] }), PREPARE_CONTEXT);
     _setReactiveStyling(scopeOf(styling), element, styling);
     return { element, directive: bindDirective(element, Directive, 0) };
   }
@@ -485,7 +499,7 @@ describe('a state only for the keys two sources share', () => {
   it('keeps the values of a binding without slots in the sources of the element, as the one of an element applying structural directives', async () => {
     const kind = signal('a b');
     const element = document.createElement('div');
-    _prepareStyling(element, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }));
+    _prepareStyling(element, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
     const styling: _RenderStyling = { name: 'class', string: () => kind(), setter: _setReactiveStyling };
     _setReactiveStyling(_scope(null, EMPTY_LAYOUT), element, styling);
     kind.set('b c');
@@ -496,7 +510,7 @@ describe('a state only for the keys two sources share', () => {
     // Without values first, then with them
     const width = signal<string | undefined>(undefined);
     const structural = document.createElement('div');
-    _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }));
+    _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
     const style: _RenderStyling = { name: 'style', string: () => width(), setter: _setReactiveStyling };
     _setReactiveStyling(_scope(null, EMPTY_LAYOUT), structural, style);
     expect(getElementSources(structural)!.style).toBe(style);
@@ -506,7 +520,7 @@ describe('a state only for the keys two sources share', () => {
 
     // A static binding on an element merging its attributes too
     const statics = document.createElement('div');
-    _prepareStyling(statics, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }));
+    _prepareStyling(statics, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
     const binding: _RenderStyling = { name: 'class', text: 'a', statics: ['a', true], setter: _setStyling };
     _setStyling(_scope(null, EMPTY_LAYOUT), statics, binding);
     expect(getElementSources(statics)!.class).toBe(binding);

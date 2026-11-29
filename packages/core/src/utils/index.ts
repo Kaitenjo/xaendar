@@ -25,6 +25,7 @@ export { _createElement, _createMATHMLElement, _createSVGElement } from './creat
 export { customElementOf } from './custom-element-of/custom-element-of.util';
 export { _defer } from './defer/defer.util';
 export * from './directive-registry/directive-registry.util';
+export { _componentScope, _elementScope, _getScope, createScope } from './element-scope/element-scope.util';
 export { _forItems } from './for-items/for-items.util';
 export { _for, _iterationVariables, _runFor } from './for/for.util';
 export { _applyHostAttributes } from './host-bindings/host-bindings.util';

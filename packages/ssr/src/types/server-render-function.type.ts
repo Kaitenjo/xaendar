@@ -11,4 +11,9 @@ export type ServerRenderFunction = {
    * The events the template listens to, if any, which the event contract of the page records.
    */
   events?: readonly string[];
+  /**
+   * Set when the template names a scope before a tag (`<legacy:acme-button>`): the declarative shadow root it renders
+   * has no registry, so that the browser gives its elements theirs (see `claimShadowRoot` of core).
+   */
+  scoped?: true;
 };

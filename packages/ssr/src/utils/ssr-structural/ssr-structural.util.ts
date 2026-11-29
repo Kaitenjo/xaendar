@@ -94,8 +94,9 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
 function collectOutcomes(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[] | undefined, conditionalBindings: readonly RenderElementStructuralDirectiveConditionalBinding[] | undefined, outcomes: Array<boolean | Promise<boolean>>): void {
   if (structuralDirectives?.length) {
     for (let i = 0; i < structuralDirectives.length; i++) {
-      const { selector, attributes } = structuralDirectives[i];
-      const Directive = _resolveDirective(selector, StructuralDirective);
+      const descriptor = structuralDirectives[i];
+      const { attributes } = descriptor;
+      const Directive = _resolveDirective(descriptor, StructuralDirective, context);
       const directive = new Directive();
       if (attributes?.length) {
         for (let j = 0; j < attributes.length; j++) {

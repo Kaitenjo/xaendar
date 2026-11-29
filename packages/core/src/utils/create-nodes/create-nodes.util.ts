@@ -2,6 +2,7 @@ import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { createAnchor, mountNode } from '../context/context.util';
 import { createNamespacedElement } from '../create-element/create-element.util';
+import { _elementScope } from '../element-scope/element-scope.util';
 
 /**
  * The block created as the last node of its parent: no anchor, its content appended to the parent.
@@ -17,7 +18,7 @@ const LAST_BLOCK: NodeBlock = Object.freeze({ anchor: null, marker: undefined })
  * every component without a declarative shadow root, and of every render of a block after the first one.
  */
 export const CREATE_NODES: NodeStrategy = {
-  element: (_context, _parentNode, tagName, namespace, is) => createNamespacedElement(tagName, namespace, is),
+  element: (context, _parentNode, tagName, namespace, is, scope) => createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry),
   mount: (element, parentNode, referenceNode) => {
     parentNode.insertBefore(element, referenceNode);
   },

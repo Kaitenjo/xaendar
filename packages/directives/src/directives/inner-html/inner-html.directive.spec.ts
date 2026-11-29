@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('InnerHtmlDirective', () => {
   it('is the custom directive of the selector innerHtml', () => {
-    expect(_resolveDirective('innerHtml', CustomDirective)).toBe(InnerHtmlDirective);
+    expect(_resolveDirective({ selector: 'innerHtml' }, CustomDirective, undefined)).toBe(InnerHtmlDirective);
   });
 
   it('renders the HTML sanitized as it starts, and again when it changes', async () => {

@@ -27,7 +27,7 @@ function apply(style: string, value: unknown): HTMLElement {
 
 describe('StyleDirective', () => {
   it('is the custom directive of the selector style', () => {
-    expect(_resolveDirective('style', CustomDirective)).toBe(StyleDirective);
+    expect(_resolveDirective({ selector: 'style' }, CustomDirective, undefined)).toBe(StyleDirective);
   });
 
   it('gives the element the properties of its value, keeping the ones it has', () => {

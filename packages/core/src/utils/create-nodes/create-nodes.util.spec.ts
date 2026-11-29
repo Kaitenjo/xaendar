@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HEADER, LAYOUT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _scope } from '../context/context.util';
@@ -29,6 +29,16 @@ describe('CREATE_NODES', () => {
 
     expect(parent.innerHTML).toBe('<p></p><!--anchor-->');
     expect(CREATE_NODES.children(element)).toBe(CREATE_NODES);
+  });
+
+  it('creates an element in the scope its tag names', () => {
+    const registry = { get: () => undefined } as unknown as CustomElementRegistry;
+    const createElement = vi.spyOn(document, 'createElement');
+
+    CREATE_NODES.element(createContext(), document.createElement('div'), 'acme-button', undefined, undefined, { name: 'legacy', registry, directives: undefined });
+
+    expect(createElement).toHaveBeenCalledWith('acme-button', { customElementRegistry: registry });
+    createElement.mockRestore();
   });
 
   it('creates the texts with their value before the reference node, tracked by the context', () => {

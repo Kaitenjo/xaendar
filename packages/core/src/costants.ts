@@ -256,6 +256,13 @@ export const _SUBMIT_ATTRIBUTE = 'data-xd-submit';
  */
 export const _SERVER_STYLE_ATTRIBUTE = 'data-xd-style';
 /**
+ * The attribute of an element the server created in a scope (see `createScope`), holding the name of the scope: the
+ * declarative shadow root holding it has no registry (`shadowrootcustomelementregistry`), so that the parser upgrades
+ * none of its elements with the class of the global registry, and the browser gives each element its registry before
+ * the hydration adopts it (see `claimShadowRoot`), removing the attribute.
+ */
+export const _SCOPE_ATTRIBUTE = 'data-xd-scope';
+/**
  * The key of the property of `window` holding the event contract, the script `renderToString` writes into the page (see
  * `_EventContract`). It is a symbol of the global registry, which no other property can clash with: the script, whose
  * text reads nothing outside of it, gets the same symbol from `Symbol.for` and its description.

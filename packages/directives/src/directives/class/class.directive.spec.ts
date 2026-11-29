@@ -26,7 +26,7 @@ function apply(className: string, value: unknown): HTMLElement {
 
 describe('ClassDirective', () => {
   it('is the custom directive of the selector class', () => {
-    expect(_resolveDirective('class', CustomDirective)).toBe(ClassDirective);
+    expect(_resolveDirective({ selector: 'class' }, CustomDirective, undefined)).toBe(ClassDirective);
   });
 
   it('gives the element the classes of its value, keeping the ones it has', () => {

@@ -1,11 +1,13 @@
-import { isValidCustomElementName } from '@xaendar/internals';
+import { isSameSource, isValidCustomElementName } from '@xaendar/internals';
 
 /**
- * The `customElements` of the server DOM: the tag names the classes of the components are defined with, as a browser
- * holds them.
+ * The `customElements` of the server DOM, and the `CustomElementRegistry` the scopes create (see `createScope`): the
+ * tag names the classes of the components are defined with, as a browser holds them.
  *
- * A class named like the one defined with a tag name replaces it: it is the same component, defined again by its module
- * evaluated again, as the server rendering of the development server does when the module changes.
+ * A class of the file declaring the one defined with a tag name replaces it (see `isSameSource`): it is the same
+ * component, defined again by its module evaluated again, as the server rendering of the development server does when
+ * the module changes. Two classes of different files never do, even when they are named alike, as the ones of two
+ * versions of a library are.
  */
 export class ServerCustomElementRegistry {
   /**
@@ -27,7 +29,7 @@ export class ServerCustomElementRegistry {
    * @param name - The tag name.
    * @param constructor - The class.
    * @throws A `SyntaxError` for an invalid custom element name, a `NotSupportedError` when the name is already defined
-   *   with a class named otherwise, or the class with another name.
+   *   with a class of another file, or the class with another name.
    */
   public define(name: string, constructor: CustomElementConstructor): void {
     if (!isValidCustomElementName(name, false)) {
@@ -35,7 +37,7 @@ export class ServerCustomElementRegistry {
     }
 
     const defined = this._classes.get(name);
-    if (defined && defined.name !== constructor.name) {
+    if (defined && !isSameSource(defined, constructor)) {
       throw new DOMException(`The name "${name}" has already been used with this registry`, 'NotSupportedError');
     }
 
@@ -44,7 +46,7 @@ export class ServerCustomElementRegistry {
     }
 
     /*
-      Reached by a class named like the defined one but not the same object, which is rejected above: the development
+      Reached by a class of the file of the defined one but not the same object, which is rejected above: the development
       server evaluates the module of a component again when it changes, creating a new class, which takes the tag name
     */
     if (defined) {
@@ -96,5 +98,15 @@ export class ServerCustomElementRegistry {
     }
 
     return waiting.promise;
+  }
+
+  /**
+   * Gives its registry to a tree, as a browser does for the elements of a shadow root without one: the server builds
+   * no tree, so there is nothing to do.
+   *
+   * @param _root - The root of the tree.
+   */
+  public initialize(_root: unknown): void {
+    // The server writes strings: no element waits for its registry
   }
 }

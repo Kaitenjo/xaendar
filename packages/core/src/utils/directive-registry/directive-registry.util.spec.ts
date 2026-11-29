@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { DEV_SOURCE } from '@xaendar/internals';
+import { describe, expect, it, vi } from 'vitest';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
 import { _defineDirective, _getDirective } from './directive-registry.util';
@@ -29,19 +30,49 @@ describe('directive registry', () => {
     expect(_getDirective('registered')).toBe(FirstDirective);
   });
 
-  it('replaces the directive registered under its selector with a class of the same name, as its module evaluated again defines it', () => {
-    _defineDirective('re-registered', FirstDirective);
-    const Reevaluated = class FirstDirective extends CustomDirective { };
+  it('replaces the directive registered under its selector with a class of the same file, as its module evaluated again defines it', () => {
+    const First = class FirstDirective extends CustomDirective {
+      public static readonly [DEV_SOURCE] = '/src/first.directive.ts';
+    };
+    const Reevaluated = class FirstDirective extends CustomDirective {
+      public static readonly [DEV_SOURCE] = '/src/first.directive.ts';
+    };
+    _defineDirective('re-registered', First);
 
     _defineDirective('re-registered', Reevaluated);
 
     expect(_getDirective('re-registered')).toBe(Reevaluated);
   });
 
-  it('throws when the selector is already used by another directive', () => {
+  it('registers the same class again', () => {
+    _defineDirective('same', FirstDirective);
+
+    _defineDirective('same', FirstDirective);
+
+    expect(_getDirective('same')).toBe(FirstDirective);
+  });
+
+  it('leaves the selector to the directive registered when another one declares it, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     _defineDirective('duplicated', FirstDirective);
 
-    expect(() => _defineDirective('duplicated', SecondDirective)).toThrow('Selector "duplicated" is already used by directive FirstDirective');
+    _defineDirective('duplicated', SecondDirective);
+
+    expect(_getDirective('duplicated')).toBe(FirstDirective);
+    expect(warn).toHaveBeenCalledWith('Selector "duplicated" of directive SecondDirective is already used by directive FirstDirective: SecondDirective is not registered globally, apply it through a scope (createScope)');
+    warn.mockRestore();
+  });
+
+  it('leaves the selector to a class of another file named alike, as another version of a library declares it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const Version1 = class Tooltip extends CustomDirective { };
+    const Version2 = class Tooltip extends CustomDirective { };
+    _defineDirective('versioned', Version1);
+
+    _defineDirective('versioned', Version2);
+
+    expect(_getDirective('versioned')).toBe(Version1);
+    warn.mockRestore();
   });
 
   it('returns undefined when no directive is registered for the selector', () => {
@@ -54,9 +85,28 @@ describe('directive registry', () => {
     expect(_getDirective('structural')).toBe(ThirdDirective);
   });
 
-  it('throws when a structural directive uses the selector of another directive', () => {
+  it('leaves the selector to the directive registered when a structural directive declares it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     _defineDirective('shared', FirstDirective);
 
-    expect(() => _defineDirective('shared', ThirdDirective)).toThrow('Selector "shared" is already used by directive FirstDirective');
+    _defineDirective('shared', ThirdDirective);
+
+    expect(_getDirective('shared')).toBe(FirstDirective);
+    warn.mockRestore();
+  });
+
+  it('leaves the selector to the directive registered without a warning in production', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const { _defineDirective: define, _getDirective: get } = await import('./directive-registry.util');
+    define('production', FirstDirective);
+
+    define('production', SecondDirective);
+
+    expect(get('production')).toBe(FirstDirective);
+    expect(warn).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    warn.mockRestore();
   });
 });

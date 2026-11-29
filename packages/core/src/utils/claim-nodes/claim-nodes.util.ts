@@ -1,12 +1,14 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { _HYDRATE_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, HYDRATE } from '../../costants';
+import { _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, HYDRATE } from '../../costants';
 import type { _Context } from '../../types/context.type';
+import type { ElementScope } from '../../types/element-scope/element-scope.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementNamespace } from '../../types/render-element-namespace.type';
 import { setNodeStrategy, trackNode } from '../context/context.util';
 import { createNamespacedElement } from '../create-element/create-element.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
+import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
@@ -68,15 +70,17 @@ export class ClaimNodes implements NodeStrategy {
    * Adopts the element at the position, or creates it when the node there is not one with the same tag name, and the
    * same `is` attribute for a customized built-in element.
    *
-   * @param _context - Unused: the element is adopted, or created in its namespace.
+   * @param context - The context rendering the element, which an element created is created in the scope of.
    * @param parentNode - The node the element is rendered into.
    * @param tagName - The tag name of the element.
    * @param namespace - The namespace an element created is created in, `undefined` for HTML.
    * @param is - The selector of the customized built-in element the element is, `undefined` for any other element.
+   * @param scope - The scope the tag of the element names, if any: an element adopted got its registry already (see
+   *   `claimShadowRoot`).
    * @returns The element.
    * @throws The error of the constructor of a custom element created, in the content of a `@try`.
    */
-  public element(_context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string): Element {
+  public element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element {
     const node = this._next(parentNode);
     if (node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
       this._positions.set(parentNode, node.nextSibling);
@@ -84,7 +88,7 @@ export class ClaimNodes implements NodeStrategy {
     }
 
     this._warn(`${describe(node)} where the browser renders <${is === undefined ? tagName : `${tagName} is="${is}"`}>, which it creates`);
-    const element = createNamespacedElement(tagName, namespace, is);
+    const element = createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry);
     this._created.add(element);
     return element;
   }
@@ -400,12 +404,18 @@ export class ClaimNodes implements NodeStrategy {
  * the server wrote first, which no template renders, are removed: the one of the stylesheet of the component, which the
  * browser adopts instead, and the one holding the inline styles of the elements of the root, which their inline style
  * takes first (see `adoptServerStyles`). A component that waited for a trigger, or adopted by a hydration that did,
- * hydrates without warnings.
+ * hydrates without warnings. A shadow root holding elements of a scope has no registry: its elements get theirs first
+ * (see {@link initializeRegistries}).
  *
  * @param root - The shadow root of the component.
  * @returns The strategy.
  */
 export function claimShadowRoot(root: ShadowRoot): ClaimNodes {
+  // `undefined` in a browser without scoped registries, where the server HTML holds no scope that could be hydrated
+  if (root.customElementRegistry === null) {
+    initializeRegistries(root);
+  }
+
   let node = root.firstChild;
   while (node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === 'style') {
     const next = node.nextSibling;
@@ -419,6 +429,40 @@ export function claimShadowRoot(root: ShadowRoot): ClaimNodes {
 
   const { host } = root;
   return new ClaimNodes(host.localName, false, quietElements.has(host) || waitedForTrigger(host));
+}
+
+/**
+ * Gives the elements of a declarative shadow root without registry their registry, before the hydration adopts them:
+ * the one of the scope an element of a scope names (see `_SCOPE_ATTRIBUTE`), the global one for the other custom
+ * elements, then the global one for every element left, the native ones. An element gets its registry before the
+ * elements holding it, the last ones first: `initialize` gives the registry to the descendants still without one too,
+ * so the children another template created globally in an element of a scope, or in a scope in a global element, keep
+ * their own. The components it upgrades wait for the hydration to adopt them.
+ *
+ * @param root - The shadow root.
+ */
+function initializeRegistries(root: ShadowRoot): void {
+  const elements = root.querySelectorAll('*');
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const element = elements[i];
+    const name = element.getAttribute(_SCOPE_ATTRIBUTE);
+    if (name !== null) {
+      element.removeAttribute(_SCOPE_ATTRIBUTE);
+      const scope = _getScope(name);
+      if (scope) {
+        scope.registry.initialize(element);
+        continue;
+      }
+
+      console.warn(`Xaendar: the server rendered <${element.localName}> of scope "${name}" in <${root.host.localName}>, but the browser created no scope with that name: its element gets the global registry`);
+    }
+
+    if (element.localName.includes('-')) {
+      customElements.initialize(element);
+    }
+  }
+
+  customElements.initialize(root);
 }
 
 /**

@@ -92,7 +92,7 @@ export function _renderElement(parentNode: Element, context: _Context, anchor: C
 function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot = config.slot): void {
   const { attributes, events, conditionalBindings, directives, children, ref } = config;
   const nodeStrategy = getNodeStrategy(context);
-  const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is);
+  const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
   if (ref) {
     context[config.refSlot!] = element;
     _setElementRef(element, ref);
@@ -106,12 +106,12 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
 
   // The bindings of `class` and `style` a host attribute may write keep themselves in the sources of the element
   if (config.styling) {
-    _prepareStyling(element, config);
+    _prepareStyling(element, config, context);
   }
 
   // The states of the other attributes the component or the directives write exist before the template writes them
   if (config.shared) {
-    _prepareAttributes(element, config);
+    _prepareAttributes(element, config, context);
   }
 
   if (attributes?.length) {
@@ -404,8 +404,9 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
   // The directives of the template follow the host directives of the component (see `DIRECTIVE_ORDER`)
   const hostDirectives = element instanceof CustomElement ? element.hostDirectives.size : 0;
   for (let i = 0; i < directives.length; i++) {
-    const { selector, attributes, events, conditionalBindings, order } = directives[i];
-    const Directive = _resolveDirective(selector, CustomDirective);
+    const descriptor = directives[i];
+    const { selector, attributes, events, conditionalBindings, order } = descriptor;
+    const Directive = _resolveDirective(descriptor, CustomDirective, context);
     if (element instanceof CustomElement && element.hostDirectives?.has(Directive)) {
       throw new Error(`Directive ${typeof selector === 'string' ? `"${selector}"` : Directive.name} is applied more than once on <${element.localName}>: it is already a host directive of the component`);
     }
@@ -566,8 +567,9 @@ function checkRender(flags: SignalType<Array<SignalType<boolean | undefined>>>):
  */
 function bindStructuralDirectives(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[], collector: StructuralCollector): void {
   for (let i = 0; i < structuralDirectives.length; i++) {
-    const { selector, attributes } = structuralDirectives[i];
-    const Directive = _resolveDirective(selector, StructuralDirective);
+    const descriptor = structuralDirectives[i];
+    const Directive = _resolveDirective(descriptor, StructuralDirective, context);
+    const { attributes } = descriptor;
     const directive = new Directive();
     const flag = signal<boolean | undefined>(undefined);
     let evaluation = 0;

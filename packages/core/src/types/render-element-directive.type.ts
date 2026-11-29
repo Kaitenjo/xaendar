@@ -1,5 +1,6 @@
 import type { Constructor } from '@xaendar/types';
 import type { CustomDirective } from '../models/custom-directive/custom-directive';
+import type { ElementScope } from './element-scope/element-scope.type';
 import type { RenderConditionalBinding } from './render-conditional-binding.type';
 import type { RenderElementAttribute } from './render-element-attribute.type';
 import type { RenderElementEvent } from './render-element-event.type';
@@ -13,6 +14,11 @@ export type RenderElementDirective = {
    * The selector the directive is registered with, or the class of the directive, when it is applied by `createComponent`.
    */
   readonly selector: string | Constructor<CustomDirective>;
+  /**
+   * The scope the selector names (`@@legacy:tooltip`), which holds the directive: left out for any other directive,
+   * found in the scope of the component rendering the element when the scope holds its selector, else globally.
+   */
+  readonly scope?: ElementScope;
   /**
    * The position of the directive among the ones the element applies, in the order they appear, its conditional
    * bindings included (see `DIRECTIVE_ORDER`): left out for the first one, and for an element applying one directive.

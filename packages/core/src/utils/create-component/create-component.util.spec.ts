@@ -216,6 +216,18 @@ describe('_createComponent', () => {
     expect(element.text()).toBe('Copy');
   });
 
+  it('creates the component in a scope under the name the scope gives it', () => {
+    const registry = { getName: (klass: unknown) => klass === Card ? 'acme-card' : null, get: () => undefined } as unknown as CustomElementRegistry;
+    const scope = { name: 'legacy', registry, directives: undefined };
+    const createElement = vi.spyOn(document, 'createElement');
+
+    _createComponent(owner, Card, { target: document.createElement('div'), scope });
+
+    expect(createElement).toHaveBeenCalledWith('acme-card', { customElementRegistry: registry });
+    expect(() => _createComponent(owner, Tipped, { target: document.createElement('div'), scope })).toThrow('Tipped is not an element of scope "legacy": add it to the elements of createScope(\'legacy\', …)');
+    createElement.mockRestore();
+  });
+
   it('sets the inputs before the component is initialized', () => {
     const { element } = _createComponent(owner, Card, { target: document.body, properties: [{ heading: () => 'Hello', size: () => '21' }] });
 

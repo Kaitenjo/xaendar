@@ -1,9 +1,11 @@
+import { isSameSource } from '@xaendar/internals';
 import type { ClassDecorator, Constructor, DecoratorMetadataContext } from '@xaendar/types';
 import { INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
 import { _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { _getRender } from '../../utils/render-registry/render-registry.util';
@@ -13,7 +15,9 @@ import { _getRender } from '../../utils/render-registry/render-registry.util';
  *
  * Registers the component with the browser's Custom Elements registry under the given selector, once the class is
  * complete (its static fields, such as `observedAttributes`, included). The selector is also stored in the class
- * metadata so that the component can be queried by class (see `Query`).
+ * metadata so that the component can be queried by class (see `Query`). A selector another class already defines, the
+ * one of another library or of another version of the same one, stays to it, with a warning in development: the class
+ * is then used through a scope (see `createScope`).
  *
  * The custom directives listed in `hostDirectives` are applied to every instance of the component, and of the
  * components extending it, on the component element itself: they are reached through `hostDirectives` of the
@@ -123,6 +127,20 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
 
       // The browser reads observedAttributes when the class is defined
       _applyAttributeInputs(klass);
+
+      /*
+        A class of another file holding the selector keeps it: two libraries, or two versions of one, declare it, and the
+        application uses this one through a scope (see `createScope`). The class of the same file, evaluated again by the
+        development server, is defined again: the registry of the server replaces it
+      */
+      const defined = customElements.get(options.selector);
+      if (defined && defined !== klass && !isSameSource(defined, klass)) {
+        if (DEV_MODE) {
+          console.warn(`<${options.selector}> is already defined by ${defined.name}: ${klass.name} is not defined globally, use it through a scope (createScope)`);
+        }
+
+        return;
+      }
 
       // A customized built-in element is defined on the tag it extends, an autonomous one on its own
       options.extends ? customElements.define(options.selector, klass, { extends: options.extends }) : customElements.define(options.selector, klass);
