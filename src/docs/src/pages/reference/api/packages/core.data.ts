@@ -296,6 +296,11 @@ export const CORE_API: ApiPackage = {
           signature: 'Query.contentTemplateRequired<Params extends unknown[] = []>(name: string): AccessorDecorator<CustomElement, QuerySignal<TemplateRef<Params>>>'
         },
         {
+          name: 'Query.contentTemplateAll',
+          group: 'variants',
+          signature: 'Query.contentTemplateAll<Params extends unknown[] = []>(name: string): AccessorDecorator<CustomElement, QuerySignal<readonly ContentTemplate<Params>[]>>'
+        },
+        {
           name: 'target',
           group: 'parameters',
           signature: 'target: QueryTarget',
@@ -787,6 +792,24 @@ export const CORE_API: ApiPackage = {
         }
       ],
       guides: ['components/dynamic-creation']
+    },
+    {
+      name: 'ContentTemplate',
+      kind: 'type',
+      signature: 'type ContentTemplate<Params extends unknown[] = []> = {\n  readonly template: TemplateRef<Params>;\n  readonly attributes: Readonly<Record<string, string>>;\n};',
+      members: [
+        {
+          name: 'template',
+          group: 'properties',
+          signature: 'readonly template: TemplateRef<Params>'
+        },
+        {
+          name: 'attributes',
+          group: 'properties',
+          signature: 'readonly attributes: Readonly<Record<string, string>>'
+        }
+      ],
+      guides: ['templates/reusable-templates']
     },
     {
       name: 'TemplateRef',

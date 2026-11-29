@@ -220,7 +220,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it',
+    message: '[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it',
     page: 'templates/reusable-templates'
   },
   {
@@ -229,8 +229,8 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/reusable-templates'
   },
   {
-    phase: 'Parser',
-    message: '[Parser] The parameter \'item\' of template "row" needs a type or a default value, e.g. item: string or item = \'\'',
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The parameter \'item\' of template "row" needs a type or a default value, e.g. item: string or item = \'\': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it',
     page: 'templates/reusable-templates'
   },
   {
@@ -266,6 +266,36 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Generator',
     message: '[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <ex-option-list> is missing the content template "option" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The attributes of the template "row" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] Template "column" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here',
     page: 'templates/reusable-templates'
   },
   {

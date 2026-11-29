@@ -2,6 +2,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ContentTemplateComponent } from '../../../examples/templates/reusable-templates/content-template/content-template.xd.component.ts'
+@import { DataTableComponent } from '../../../examples/templates/reusable-templates/data-table/data-table.xd.component.ts'
 @import { FileTreeComponent } from '../../../examples/templates/reusable-templates/file-tree/file-tree.xd.component.ts'
 @import { PriceSummaryComponent } from '../../../examples/templates/reusable-templates/price-summary/price-summary.xd.component.ts'
 @import { StandardTemplateComponent } from '../../../examples/templates/reusable-templates/standard-template/standard-template.xd.component.ts'
@@ -11,7 +12,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { TEMPLATE_RECEIVER } from './reusable-templates.snippets.ts'
+@import { TABLE_RECEIVER, TEMPLATE_RECEIVER } from './reusable-templates.snippets.ts'
 
 <span class="eyebrow">
   { t(translations(), 'pages.templates.reusableTemplates.eyebrow') }
@@ -79,6 +80,26 @@
 <p @@htmlTranslation(key="pages.templates.reusableTemplates.passing.p4") />
 
 <h2>
+  { t(translations(), 'pages.templates.reusableTemplates.checked.title') }
+</h2>
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.checked.p1") />
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.checked.p2") />
+<docs-code snippet="templates/reusable-template-inferred.html" />
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.checked.p3") />
+
+<h2>
+  { t(translations(), 'pages.templates.reusableTemplates.columns.title') }
+</h2>
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.columns.p1") />
+<docs-code snippet="{TABLE_RECEIVER}" />
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.columns.p2") />
+<docs-example name="templates/reusable-templates/data-table"
+  heading="{translations().pages.templates.reusableTemplates.columns.example1}">
+  <ex-data-table />
+</docs-example>
+<p @@htmlTranslation(key="pages.templates.reusableTemplates.columns.p3") />
+
+<h2>
   { t(translations(), 'pages.templates.reusableTemplates.standard.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.reusableTemplates.standard.p1") />
@@ -110,6 +131,10 @@
       heading="{translations().pages.templates.reusableTemplates.edgeCases.callout4.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.reusableTemplates.edgeCases.callout5.body")
       heading="{translations().pages.templates.reusableTemplates.edgeCases.callout5.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.templates.reusableTemplates.edgeCases.callout6.body")
+      heading="{translations().pages.templates.reusableTemplates.edgeCases.callout6.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.templates.reusableTemplates.edgeCases.callout7.body")
+      heading="{translations().pages.templates.reusableTemplates.edgeCases.callout7.heading}" />
   </docs-callout>
 </section>
 
@@ -174,6 +199,19 @@
           <code>TemplateRef&lt;[param: Type]&gt;</code>
         </td>
         <td @@htmlTranslation(key="pages.templates.reusableTemplates.summary.td6") />
+      </tr>
+      <tr>
+        <td>
+          <code>{ '@Query.contentTemplateAll(\'name\')' }</code>,
+          <code>ContentTemplate&lt;[param: Type]&gt;</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.reusableTemplates.summary.td9") />
+      </tr>
+      <tr>
+        <td>
+          <code>&lt;template name(param)&gt;</code>
+        </td>
+        <td @@htmlTranslation(key="pages.templates.reusableTemplates.summary.td10") />
       </tr>
       <tr>
         <td>
