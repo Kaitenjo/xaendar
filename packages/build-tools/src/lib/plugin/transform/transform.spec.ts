@@ -87,6 +87,7 @@ vi.mock('../plugin-utils/plugin.utils', () => ({
   generateTemplateModule: vi.fn(),
   getImportOrExtract: vi.fn(),
   getMetadataOrExtract: vi.fn(),
+  injectDevSource: vi.fn(),
   injectTemplate: vi.fn()
 }));
 
@@ -103,7 +104,7 @@ import { registerTemplatePath, removeComponentPath } from '../../registry/templa
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { collectFileDiagnostics } from '../../utils/type-check/type-check.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectTemplate } from '../plugin-utils/plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
 import { createTransformHook } from './transform';
 
 /**
@@ -714,6 +715,30 @@ describe('createTransformHook()', () => {
     expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, ['FooComponent']]]), expect.any(Object));
     expect(state.typeCheckQueue!.queueTemplate).toHaveBeenCalledWith(expect.objectContaining({ componentPath: COMPONENT_PATH, shimPath: '/virtual/foo.__typecheck__.ts' }));
     expect(getLanguageService).not.toHaveBeenCalled();
+  });
+
+  it('marks the class with its file in the dev server, so that the file evaluated again replaces it, and not in a build', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+
+    await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'FooComponent', COMPONENT_PATH);
+
+    vi.mocked(injectDevSource).mockClear();
+    await createTransformHook(watchState()).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, undefined);
+    expect(injectDevSource).not.toHaveBeenCalled();
+  });
+
+  it('logs an error and returns null when marking the class with its file throws', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+    vi.mocked(injectDevSource).mockImplementationOnce(() => {
+      throw 'no static block';
+    });
+    const state = createState();
+
+    expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined)).toBeNull();
+    expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the class of ${COMPONENT_PATH}`);
   });
 
   it('checks the template at once in the watch mode of a build, with the language service of the project', async () => {

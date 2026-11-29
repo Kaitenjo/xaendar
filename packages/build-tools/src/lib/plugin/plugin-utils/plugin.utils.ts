@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -338,6 +338,29 @@ export function injectTemplate(code: MagicString, sourceFile: SourceFile, module
 }
 
 /**
+ * Gives the class of a component or of a directive, in the code the development server serves, the path of its file
+ * (`DEV_SOURCE` of `@xaendar/internals`): a class of the same file, which the server evaluates again when it changes,
+ * replaces the one registered with its selector, while the class of another file, of another version of a library,
+ * never does (see `isSameSource`). The static block goes before the one applying the decorators, which register the
+ * class.
+ *
+ * @param code - The `MagicString` wrapping the whole file.
+ * @param sourceFile - The transpiled file.
+ * @param className - The name of the class.
+ * @param source - The path of the file.
+ * @throws When the class, or the static block applying its decorators, is not in the transpiled output.
+ */
+export function injectDevSource(code: MagicString, sourceFile: SourceFile, className: string, source: string): void {
+  const classes = findClassesByName(sourceFile, className);
+  const block = classes?.length ? findApplyDecoratorsStaticBlock(classes) : undefined;
+  if (!block) {
+    throw `Could not find the static block applying the decorators of class "${className}" in the transpiled output.`;
+  }
+
+  code.appendLeft(block.getStart(sourceFile), `static { this[Symbol.for('xaendar.source')] = ${JSON.stringify(source)}; }\n\n  `);
+}
+
+/**
  * Formats a single TS diagnostic into a human-readable, single-line message
  * including its location in the generated shim.
  *
@@ -495,6 +518,12 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
   const symbol: ImportedSymbol = { type: 'symbol', modulePath, reactive: imported === '*' || isReactiveExport(modulePath, imported, compilerOptions) };
   if (external) {
     symbol.importPath = path;
+  }
+
+  // A scope gives the templates its components and its directives (`<legacy:acme-button>`)
+  const scope = imported === '*' || DECLARATION_FILE.test(modulePath) ? undefined : readScopeExport(modulePath, imported, compilerOptions);
+  if (scope) {
+    symbol.scope = scope;
   }
 
   return symbol;

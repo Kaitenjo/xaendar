@@ -1,6 +1,7 @@
-import { isValidCustomElementName } from '@xaendar/internals';
+import { describeInvalidScopeName, isValidCustomElementName } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagOpenNameToken } from '../../../lexer/types/tokens/tag-open-name-token.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
@@ -20,6 +21,7 @@ import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type
 import type { TemplateDeclarationNode } from '../../types/nodes/template-declaration-node.type';
 import type { TemplateNode } from '../../types/nodes/template-node.type';
 import type { Span } from '../../../types/span.type';
+import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
@@ -58,9 +60,16 @@ import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/pa
  */
 export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: TagOpenNameToken): MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode> {
   cursor.advance();
-  const tagName = token.parts[0];
-  const nameSpan = cursor.findSpan(tagName, token.span.start);
+  const written = token.parts[0];
+  const writtenSpan = cursor.findSpan(written, token.span.start);
+  // `<legacy:acme-button>`: the component the scope `legacy` defines as `acme-button`
+  const [scope, tagName] = splitScopedSelector(written);
+  const nameSpan = scope === undefined ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
+  const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  if (scope !== undefined) {
+    assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
+  }
 
   const attributes = new Array<AttributeNode>();
   const classBindings = new Array<ClassBindingNode>();
@@ -166,9 +175,15 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       node.typeArguments = typeArguments;
     }
 
+    // A tag naming a scope is a custom element, which takeIs rejects an `is` on
     if (is) {
       node.is = is.value;
       node.isSpan = is.span;
+    }
+
+    if (scope !== undefined) {
+      node.scope = scope;
+      node.scopeSpan = scopeSpan;
     }
 
     if (ref) {
@@ -200,7 +215,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
 
   // Parse children recursively until closing tag
   const { children } = node;
-  while (!isTagClose(cursor, tagName)) {
+  while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
       children.push(child);
@@ -209,7 +224,10 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
 
   // Consume closing tag </div>
   cursor.advance();
-  node.closeNameSpan = cursor.findSpan(tagName, cursor.getCurrentToken().value.span.start);
+  const closing = cursor.getCurrentToken().value as TagCloseNameToken;
+  const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
+  // `</legacy:acme-button>` closes the element too: the span is the one of the tag name
+  node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
   setTemplateContent(node);
 
   return node;
@@ -481,13 +499,36 @@ function assertNameableElement(element: Pick<ElementNode, 'tagName' | 'structura
 }
 
 /**
+ * Ensures the tag of an element naming a scope (`<legacy:acme-button>`) can be one: a valid name of a scope before a
+ * custom element name, since a scope holds only components.
+ *
+ * @param scope - The name of the scope.
+ * @param tagName - The tag name after it.
+ * @param scopeSpan - The span of the name of the scope.
+ * @param nameSpan - The span of the tag name.
+ * @throws When the name of the scope is invalid, or the tag name is not a custom element name.
+ */
+function assertScopedTag(scope: string, tagName: string, scopeSpan: Span, nameSpan: Span): void {
+  const invalid = describeInvalidScopeName(scope);
+  if (invalid) {
+    throw new Error(invalid, { cause: scopeSpan });
+  }
+
+  if (!isValidCustomElementName(tagName, false)) {
+    throw new Error(`<${scope}:${tagName}> names a scope, which holds only components: ${tagName} is not a custom element name`, { cause: nameSpan });
+  }
+}
+
+/**
  * Returns `true` if the next token in the stream is a closing tag for the given tag name.
  *
  * @param cursor - Parser cursor to peek from.
  * @param tagName - The expected tag name to match.
+ * @param written - The tag name as the opening tag writes it, with the scope it names, which the closing tag may write
+ *   too (`</legacy:acme-button>`).
  * @returns `true` if the next token is TAG_CLOSE_NAME matching `tagName`.
  */
-function isTagClose(cursor: ParserCursor, tagName: string): boolean {
+function isTagClose(cursor: ParserCursor, tagName: string, written: string): boolean {
   const nextToken = cursor.peek();
   
   switch (nextToken.type) {
@@ -496,7 +537,7 @@ function isTagClose(cursor: ParserCursor, tagName: string): boolean {
     
     case TokenType.TAG_CLOSE_NAME:
       const tokenTagName = nextToken.parts[0]; 
-      if (tokenTagName === tagName) {
+      if (tokenTagName === tagName || tokenTagName === written) {
         return true;
       } else {
         throw `Expected closing tag ${tagName}, found ${tokenTagName}`;

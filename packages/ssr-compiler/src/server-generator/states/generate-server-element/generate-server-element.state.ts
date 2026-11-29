@@ -1,5 +1,5 @@
-import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isStructuralElement, mapContentTemplates, orderDirectives, resolveExpression, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
-import { dropsLeadingNewline, escapeAttribute, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
+import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
+import { dropsLeadingNewline, escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Function } from '@xaendar/types';
 import { SUBMIT_ATTRIBUTE } from '../../../costants/ssr-markers.constants';
 import type { GenerateChildren } from '../../types/generate-children.type';
@@ -113,7 +113,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const isHtml = getElementNamespace(tagName, generatorContext.namespace) === 'html';
   // The name its component is looked up by: the `is` of a customized built-in element, the tag name of any other element
   const selector = getElementSelector(node);
-  const isComponent = isValidCustomElementName(selector, false) && !generatorContext.isForeignElement(selector);
+  const isComponent = isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector);
   // Only a native element applies its custom directives on the server
   const withDirectives = !isComponent;
   orderDirectives(node);
@@ -131,6 +131,11 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
+    // A component of a scope is found in the registry of the scope, as the client creates it
+    if (node.scope !== undefined) {
+      members.push(`scope: ${readScopeReference(generatorContext.getImportedMetadata(selector), selector, generatorContext)}`);
+    }
+
     // Written as the first attribute of a customized built-in element, which the runtime finds its component by
     if (node.is) {
       members.push(`is: ${toStringLiteral(node.is)}`);
@@ -492,8 +497,8 @@ function mapStructuralDirectives(structuralDirectives: StructuralDirectiveNode[]
 }
 
 /**
- * Writes the descriptor of a directive: its selector, its order among the directives of its element, if any, as the
- * client writes it, and its properties, left out when it binds none.
+ * Writes the descriptor of a directive: its selector, the scope it names, its order among the directives of its
+ * element, if any, as the client writes it, and its properties, left out when it binds none.
  *
  * @param selector - The selector of the directive.
  * @param attributes - The attribute nodes binding its properties.
@@ -502,7 +507,13 @@ function mapStructuralDirectives(structuralDirectives: StructuralDirectiveNode[]
  * @returns The code of the descriptor.
  */
 function toDirectiveDescriptor(selector: string, attributes: AttributeNode[], owner: DescriptorOwner, order?: number): string {
-  const members = [`selector: '${selector}'`];
+  const [scope, name] = splitScopedSelector(selector);
+  const members = [`selector: '${name}'`];
+  // `@@legacy:tooltip`: the directive the scope holds as `tooltip`
+  if (scope !== undefined) {
+    members.push(`scope: ${readScopeReference(owner.generatorContext.getImportedMetadata(`@@${selector}`), `@@${selector}`, owner.generatorContext)}`);
+  }
+
   if (order) {
     members.push(`order: ${order}`);
   }

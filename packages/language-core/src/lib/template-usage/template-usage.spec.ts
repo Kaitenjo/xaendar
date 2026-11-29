@@ -49,6 +49,7 @@ describe('getTemplateUsage', () => {
       ['a lazy import', '@import lazy { Panel } from \'./panel\';\n<p></p>', 'imports ./panel lazily'],
       ['a custom element outside of the project', '<sl-button></sl-button>', 'renders <sl-button>, which is not a component of the project'],
       ['a customized built-in element outside of the project', '<button is="sl-copy"></button>', 'renders <button is="sl-copy">, which is not a component of the project'],
+      ['an element of a scope', '<legacy:x-child></x-child>', 'renders <legacy:x-child>, an element of a scope'],
       ['a signal of a module', '{ count() }', 'reads the signal count of a module'],
       ['a global only the browser has', '{ document.title }', 'reads the global document'],
       ['a global guarded by typeof', '{ typeof document }', 'reads the global document']

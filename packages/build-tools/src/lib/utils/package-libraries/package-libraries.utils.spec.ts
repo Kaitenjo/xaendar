@@ -32,7 +32,11 @@ describe('registerPackageLibraries()', () => {
     expect(getLibrarySelectorOwner('@@uiTip')).toBe('@acme/ui');
   });
 
-  it('throws on a selector two libraries define', () => {
-    expect(() => registerPackageLibraries([libraryOf('@acme/ui', ['ui-card']), libraryOf('@other/kit', ['ui-card'])])).toThrow('Selector "ui-card" is defined by both @acme/ui and @other/kit');
+  it('describes the selectors two libraries define, which a scope tells apart', () => {
+    expect(registerPackageLibraries([libraryOf('@acme/ui', ['ui-card', 'ui-tab']), libraryOf('@other/kit', ['ui-card']), libraryOf('@third/kit', ['ui-tab'])])).toEqual([
+      expect.stringContaining('Selector "ui-card" is defined by both @acme/ui and @other/kit'),
+      expect.stringContaining('Selector "ui-tab" is defined by both @acme/ui and @third/kit')
+    ]);
+    expect(registerPackageLibraries([libraryOf('@fresh/ui', ['fresh-card'])])).toBeUndefined();
   });
 });

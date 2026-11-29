@@ -19,7 +19,7 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-libraries.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectTemplate } from '../plugin-utils/plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
 
 /**
  * Vite plugin `transform` hook: for every Xaendar component declared in a `.xd.component.ts`
@@ -142,6 +142,16 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
       // TODO className is not unique, we can't use it as a key for the metadata cache
       registerMetadata(className, metadata);
+      // The development server evaluates the file again when it changes: its class replaces the one of its selector
+      if (!state.isBuild) {
+        try {
+          injectDevSource(magicString, jsSourceFile, className, componentPath);
+        } catch (err) {
+          state.logError(err, `Failed to mark the class of ${componentPath}`);
+          return fail();
+        }
+      }
+
       // A customized built-in element without a template renders nothing: there is nothing to compile
       if (!templateUrl) {
         continue;

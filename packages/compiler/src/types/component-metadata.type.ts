@@ -3,6 +3,7 @@ import type { ClassTypeParameter } from './class-type-parameter.type';
 import type { ComponentDeclaration } from './component-declaration.type';
 import type { ComponentEventMetadata } from './component-event-metadata.type';
 import type { ComponentParts } from './component-parts.type';
+import type { MetadataScope } from './metadata-scope.type';
 
 /**
  * Metadata for a web component extracted from the @WebComponent decorator.
@@ -73,6 +74,11 @@ export type ComponentMetadata = {
    * `getComponentParts` of `@xaendar/language-core`). Absent when they are not known.
    */
   parts?: ComponentParts;
+  /**
+   * The scope a template uses the component through (`<legacy:acme-button>`): set only on the copy of the metadata the
+   * template finds by the qualified selector, which {@link selector} holds then (see `resolveTemplateImports`).
+   */
+  scope?: MetadataScope;
   /**
    * TypeScript AST nodes related to the component, including the class declaration and its decorator.
    * These nodes are useful for forward operations without needing to re-parse the source file to extract them.

@@ -34,17 +34,20 @@ export function getPackageLibrariesConfig(libraries: readonly PackageLibrary[]):
 /**
  * Registers the selectors the compiled libraries a project depends on define (see `registerLibrarySelectors`), the ones
  * of their components and directives they do not export included: a component or a directive of the project declaring
- * one of them fails the build.
+ * one of them fails the build. Two libraries defining the same selector are told apart by a scope of the application.
  *
  * @param libraries - The libraries.
- * @throws If two libraries define the same selector.
+ * @returns The messages describing the selectors two libraries define, `undefined` when there are none.
  */
-export function registerPackageLibraries(libraries: readonly PackageLibrary[]): void {
+export function registerPackageLibraries(libraries: readonly PackageLibrary[]): string[] | undefined {
+  let conflicts: string[] | undefined;
   for (let i = 0; i < libraries.length; i++) {
     const { name, selectors } = libraries[i].manifest;
-    const conflict = registerLibrarySelectors(name, selectors);
-    if (conflict) {
-      throw new Error(conflict);
+    const found = registerLibrarySelectors(name, selectors);
+    if (found?.length) {
+      conflicts = conflicts ? conflicts.concat(found) : found;
     }
   }
+
+  return conflicts;
 }

@@ -1,11 +1,10 @@
-import { isValidCustomElementName } from '@xaendar/internals';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { ConditionalBindingBranchNode } from '../../../parser/types/nodes/conditional-binding-branch-node.type';
 import type { DeferNode } from '../../../parser/types/nodes/defer-node.type';
 import type { HydrateNode } from '../../../parser/types/nodes/hydrate-node.type';
 import type { ContextCache } from '../../../types/context-cache.type';
-import { getElementSelector } from '../../../utils/element-selector/element-selector.utils';
+import { getElementSelector, isCustomElementSelector } from '../../../utils/element-selector/element-selector.utils';
 import type { GeneratorContext } from '../../context/context';
 
 /**
@@ -93,7 +92,7 @@ function collectTags(nodes: readonly ASTNode[], eager: Set<string>, deferred: Ma
       case ASTNodeType.Element: {
         const keys = current ?? eager;
         const selector = getElementSelector(node);
-        if (isValidCustomElementName(selector, false) && !generatorContext.isForeignElement(selector)) {
+        if (isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector)) {
           keys.add(selector);
         }
 

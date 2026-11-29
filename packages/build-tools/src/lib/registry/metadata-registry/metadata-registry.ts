@@ -209,23 +209,26 @@ export function clearMetadataForFile(filePath: string): void {
 }
 
 /**
- * Registers the selectors a compiled library defines, as its manifest lists them, unless another library defines one of
- * them: a custom element name, or a directive selector, can be defined only once at runtime.
+ * Registers the selectors a compiled library defines, as its manifest lists them: a selector another library defines
+ * already stays to it, both being defined at runtime, the first one globally, the other one only through a scope of the
+ * application (see `createScope` of `@xaendar/core`).
  * @param library - The name of the package of the library.
  * @param selectors - The selectors, the ones of the directives after `@@`.
- * @returns The error message describing the conflict, or `undefined` if the selectors have been registered.
+ * @returns The messages describing the selectors another library defines already, `undefined` when there are none.
  */
-export function registerLibrarySelectors(library: string, selectors: readonly string[]): string | undefined {
+export function registerLibrarySelectors(library: string, selectors: readonly string[]): string[] | undefined {
+  let conflicts: string[] | undefined;
   for (let i = 0; i < selectors.length; i++) {
     const owner = librarySelectors.get(selectors[i]);
     if (owner !== undefined && owner !== library) {
-      return `Selector "${selectors[i]}" is defined by both ${owner} and ${library}: an application can define it only once.`;
+      (conflicts ??= []).push(`Selector "${selectors[i]}" is defined by both ${owner} and ${library}: ${owner} defines it globally, use the one of ${library} through a scope (createScope)`);
+      continue;
     }
 
     librarySelectors.set(selectors[i], library);
   }
 
-  return undefined;
+  return conflicts;
 }
 
 /**

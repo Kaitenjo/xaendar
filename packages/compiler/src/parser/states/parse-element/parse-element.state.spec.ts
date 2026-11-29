@@ -27,6 +27,23 @@ describe('parseElement', () => {
     expect(() => parse(template)).toThrow(message);
   });
 
+  it('parses the scope a tag names, closed by its tag name or by the tag as written', () => {
+    const template = '<legacy:acme-button>a</acme-button><my-scope:acme-card></my-scope:acme-card>';
+    const [node, closed] = parse(template) as ElementNode[];
+    const close = template.lastIndexOf('acme-card');
+
+    expect(node).toMatchObject({ tagName: 'acme-button', scope: 'legacy', scopeSpan: { start: 1, end: 7 }, nameSpan: { start: 8, end: 19 }, closeNameSpan: { start: 23, end: 34 } });
+    expect(closed).toMatchObject({ tagName: 'acme-card', scope: 'my-scope', closeNameSpan: { start: close, end: close + 9 } });
+    expect((parse('<acme-card></acme-card>')[0] as ElementNode).scope).toBeUndefined();
+  });
+
+  it.each([
+    ['an invalid name of scope', '<le.gacy:acme-button></acme-button>', 'Scope name "le.gacy" is invalid'],
+    ['a native element', '<legacy:div></div>', '<legacy:div> names a scope, which holds only components: div is not a custom element name']
+  ])('throws for a tag naming a scope with %s', (_description, template, message) => {
+    expect(() => parse(template)).toThrow(message);
+  });
+
   it('parses a self-closing element', () => {
     const [node] = parse('<input />') as ElementNode[];
     expect(node).toMatchObject({ tagName: 'input', children: [] });

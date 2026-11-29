@@ -1173,13 +1173,13 @@ function getNativeEventType({ eventMap, foreign }: NativeEvents, name: string): 
 
 /**
  * Tells whether a tag name identifies a custom element, i.e. it starts with
- * a lowercase letter and contains at least one dash.
+ * a lowercase letter and contains at least one dash, after the scope it may name (`legacy:acme-button`).
  *
  * @param tagName - The tag name to classify.
  * @returns `true` if the tag name is a custom element name, `false` otherwise.
  */
 export function isCustomElementTag(tagName: string): boolean {
-  return /^[a-z][a-z0-9._\-]*-[a-z0-9._\-]*$/.test(tagName);
+  return /^(?:[A-Za-z][\w-]*:)?[a-z][a-z0-9._\-]*-[a-z0-9._\-]*$/.test(tagName);
 }
 
 /**

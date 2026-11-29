@@ -53,8 +53,8 @@ function collectReactiveNames(ast: readonly ASTNode[], metadatas: readonly Compo
 
 /**
  * Finds what a template does in the browser: its listeners, its directives, its element refs, its `@hydrate`,
- * `@client` and `@defer` blocks, the components of other libraries or loaded by code, the signals of a module and the
- * globals only the browser has.
+ * `@client` and `@defer` blocks, the components of other libraries or loaded by code, the elements of a scope, the
+ * signals of a module and the globals only the browser has.
  *
  * @param ast - The top-level nodes of the template.
  * @param metadatas - The metadata of the components and directives the template imports.
@@ -75,6 +75,11 @@ function findTemplateLogic(ast: readonly ASTNode[], metadatas: readonly Componen
     },
     element: (node, component) => {
       const selector = getElementSelector(node);
+      // Its declarative shadow root has no registry: only its code in the browser gives the elements theirs
+      if (node.scope !== undefined) {
+        logic ??= `renders <${selector}>, an element of a scope`;
+      }
+
       if (selector.includes('-') && !component) {
         logic ??= `renders <${node.is === undefined ? selector : `${node.tagName} is="${selector}"`}>, which is not a component of the project`;
       }

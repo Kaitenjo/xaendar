@@ -26,6 +26,26 @@ describe('compileServer', () => {
     expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: true }');
   });
 
+  it('writes the scope of the elements and of the directives naming one, and leaves the shadow root without registry', async () => {
+    const scope = { name: 'legacy', elements: [{ key: 'acme-button', imported: 'AcmeButton', local: 'AcmeButton', path: '@acme/v1', baseDir: '/src' }], directives: [{ key: 'tint', imported: 'Tint', local: 'Tint', path: '@acme/v1', baseDir: '/src' }] };
+    const cache = {
+      getImport: vi.fn(async (imported: string) => imported === 'old'
+        ? { type: 'symbol', modulePath: '/src/scopes.ts', reactive: false, scope }
+        : imported === 'AcmeButton'
+          ? { type: 'component', className: 'AcmeButton', selector: 'acme-button', modulePath: '/v1/button.ts', properties: new Map(), events: new Map() }
+          : { type: 'directive', className: 'Tint', selector: 'tint', modulePath: '/v1/tint.ts', properties: new Map(), events: new Map() })
+    } as unknown as ContextCache;
+    const template = '@import { old } from \'./scopes\';\n<legacy:acme-button></acme-button><p @@legacy:tint></p><p></p>';
+
+    const code = await compileServer(template, { signals: [], templateDir: '/src', cache });
+
+    expect(code).toContain('import { old as __import_old } from \'/src/scopes.ts\';');
+    expect(code).toMatch(/tagName: 'acme-button',\s+scope: __import_old/);
+    expect(code).toContain('{ selector: \'tint\', scope: __import_old }');
+    expect(code).toContain('render.scoped = true;');
+    expect(await compileServer('<p></p>', { signals: [], cache: createCache() })).not.toContain('render.scoped');
+  });
+
   it('checks the origin of the URLs bound to the attributes loading a resource', async () => {
     const template = '<iframe src="{ page }"></iframe><iframe class.on="{ on }" src="{ page }"></iframe>';
 

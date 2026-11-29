@@ -81,6 +81,12 @@ describe('TemplateMetadataCache', () => {
     await expect(cache.getImport('Child', 'Child', src, './missing')).rejects.toThrow('Cannot find module "./missing"');
   });
 
+  it('gives the symbol of a scope what the scope declares', async () => {
+    project.write('src/scoped.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child } });\n');
+
+    expect(await new TemplateMetadataCache().getImport('legacy', 'legacy', project.path('src'), './scoped')).toMatchObject({ type: 'symbol', scope: { name: 'legacy', elements: [{ key: 'old-child', imported: 'Child', path: './child' }] } });
+  });
+
   it('resolves a component or a directive a barrel re-exports to the metadata of the file declaring it', async () => {
     const cache = new TemplateMetadataCache();
     const src = project.path('src');

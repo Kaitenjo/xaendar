@@ -1,4 +1,4 @@
-import { isValidCustomElementName, type KeyEventFilter } from '@xaendar/internals';
+import type { KeyEventFilter } from '@xaendar/internals';
 import type { AsyncFunction, Function } from '@xaendar/types';
 import { factory, identifierToKeywordKind, SyntaxKind, type Expression } from 'typescript';
 import { ASTNodeType } from '../../../parser/types/node.enum';
@@ -17,7 +17,7 @@ import { isStructuralElement } from '../../../parser/utils/scope-declarations/sc
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { mapContentTemplates } from '../../../utils/content-templates/content-templates.utils';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
-import { getElementSelector } from '../../../utils/element-selector/element-selector.utils';
+import { getElementSelector, isCustomElementSelector, splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { GeneratorContext } from '../../context/context';
 import type { DescriptorOwner } from '../../types/descriptor-owner.type';
@@ -29,6 +29,7 @@ import { appendBlockPosition, appendContainer, rendersBlock } from '../../utils/
 import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpression, toStringLiteral } from '../../utils/generator/generator.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
+import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
 import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.utils';
 
 /**
@@ -74,7 +75,7 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   const selector = getElementSelector(node);
   const nodeName = getElementIdentifier(node, parentNode, index);
   // A custom element of another library has no metadata: it is generated like a native element
-  const isCustomElement = isValidCustomElementName(selector, false) && !generatorContext.isForeignElement(selector);
+  const isCustomElement = isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector);
   const structural = isStructuralElement(node);
   const owner: DescriptorOwner = { name: nodeName, tagName, generatorContext };
   /*
@@ -102,6 +103,11 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
 
   const namespace = getElementNamespace(tagName, generatorContext.namespace);
   const members = [`tagName: '${tagName}'`];
+  // An element of a scope is created by the registry of the scope, which decides its class
+  if (node.scope !== undefined) {
+    members.push(`scope: ${readScopeReference(await generatorContext.cache?.getOrInsert(selector), selector, generatorContext)}`);
+  }
+
   // A customized built-in element is created with its `is`, which decides its class
   if (node.is) {
     members.push(`is: ${toStringLiteral(node.is)}`);
@@ -506,7 +512,7 @@ function stylingFlags(node: ElementNode, writes: number, structural: boolean): n
 
   const branches = branchStyling(node.conditionalBindings);
   let flags = structural || branches & 8 ? writes : writes & branches;
-  if (isValidCustomElementName(getElementSelector(node), false) || node.directives.length) {
+  if (isCustomElementSelector(getElementSelector(node)) || node.directives.length) {
     flags |= (writes & ~flags) << STYLING_SHIFT;
   }
 
@@ -881,7 +887,7 @@ async function mapDirectives(directives: DirectiveNode[], owner: DescriptorOwner
   for (let i = 0; i < directives.length; i++) {
     const directive = directives[i];
     const { selector, attributes, events, conditionalBindings } = directive;
-    const members = [`selector: '${selector}'`];
+    const members = await mapDirectiveSelector(selector, owner.generatorContext);
     const order = getDirectiveOrder(directive);
     if (order) {
       members.push(`order: ${order}`);
@@ -914,6 +920,25 @@ async function mapStructuralBranch(branch: ConditionalBindingBranchNode, conditi
 }
 
 /**
+ * Maps the selector of a directive to the members of its descriptor: the selector, and the scope it names, if any
+ * (`@@legacy:tooltip` gives `selector: 'tooltip', scope: legacy`).
+ *
+ * @param selector - The selector as the template writes it.
+ * @param generatorContext - The context of the generation.
+ * @returns The members.
+ * @throws When the selector names a scope the template does not import.
+ */
+async function mapDirectiveSelector(selector: string, generatorContext: GeneratorContext): Promise<string[]> {
+  const [scope, name] = splitScopedSelector(selector);
+  const members = [`selector: '${name}'`];
+  if (scope !== undefined) {
+    members.push(`scope: ${readScopeReference(await generatorContext.cache?.getOrInsert(`@@${selector}`), `@@${selector}`, generatorContext)}`);
+  }
+
+  return members;
+}
+
+/**
  * Maps structural directive nodes to the descriptors `_renderElement` applies to decide whether the element is rendered:
  * the directive selector and its properties.
  *
@@ -928,7 +953,7 @@ async function mapStructuralDirectives(structuralDirectives: StructuralDirective
 
   for (let i = 0; i < structuralDirectives.length; i++) {
     const { selector, attributes } = structuralDirectives[i];
-    const members = [`selector: '${selector}'`];
+    const members = await mapDirectiveSelector(selector, owner.generatorContext);
     appendList(members, 'attributes', await mapAttributes(attributes, owner, `@@${selector}`, false, true, false));
     mappedStructuralDirectives.push(toObjectLiteral(members));
   }

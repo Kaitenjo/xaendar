@@ -1,5 +1,5 @@
 import { indent } from '@xaendar/common';
-import { assertImportableSymbol, ASTNodeType, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getTextSeparators, isLastRenderedChild, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
+import { assertImportableSymbol, ASTNodeType, createScope, declareScope, declareTemplateParameters, formatErrorWithPrefix, GeneratorContext, getRuntimeAlias, getTextSeparators, isLastRenderedChild, namesScope, ROOT_NODE, toRuntimeImport, type ASTNode, type ComponentOrDirectiveMetadata, type ContextCache, type ElementNamespace, type GeneratorFunctionToProcess, type SymbolImport, type TemplateNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../costants/ssr-markers.constants';
 import { generateServerClient } from '../states/generate-server-client/generate-server-client.state';
 import { generateServerDefer } from '../states/generate-server-defer/generate-server-defer.state';
@@ -159,6 +159,11 @@ export class ServerGenerator {
       const expressions = generatorContext.functionDeclarations;
       for (let i = 0; i < expressions.length; i++) {
         code.push('', expressions[i]);
+      }
+
+      // The shadow root of a template naming a scope has no registry, so that the browser gives its elements theirs
+      if (namesScope(this._ast)) {
+        code.push('', 'render.scoped = true;');
       }
 
       // Read by the event contract of the page: a template without listeners adds nothing

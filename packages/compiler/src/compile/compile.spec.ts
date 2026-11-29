@@ -124,6 +124,49 @@ describe('compile', () => {
     expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: true,/);
   });
 
+  it('compiles the elements and the directives of a scope the template imports, by the name of the scope', async () => {
+    const button = { ...component, className: 'AcmeButton', selector: 'acme-button', modulePath: '/v1/button.ts', properties: new Map([['label', { name: 'label', type: 'string' }]]) };
+    const tooltip = { type: 'directive', className: 'Tooltip', selector: 'tooltip', modulePath: '/v1/tooltip.ts', properties: new Map(), events: new Map() };
+    const scope = { name: 'legacy', elements: [{ key: 'acme-button', imported: 'AcmeButton', local: 'AcmeButton', path: '@acme/v1', baseDir: '/base' }], directives: [{ key: 'tooltip', imported: 'Tooltip', local: 'Tooltip', path: '@acme/v1', baseDir: '/base' }] };
+    const cache: ContextCache = {
+      getOrInsert: async selector => ({ ...component, selector }) as never,
+      getImport: async imported => (imported === 'old' ? { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope } : imported === 'AcmeButton' ? button : tooltip) as never,
+      set: () => undefined
+    };
+    const template = '@import { old } from \'./scopes\';\n<legacy:acme-button label="{ 1 }" @@legacy:tooltip *legacy:tooltip>x</acme-button>';
+
+    const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], cache });
+
+    expect(javascript).toContain('import { old as __import_old } from \'/base/scopes.ts\';');
+    expect(javascript).toMatch(/tagName: 'acme-button',\s+scope: __import_old,/);
+    expect(javascript).toContain('directives: [{ selector: \'tooltip\', scope: __import_old }]');
+    expect(javascript).toContain('structuralDirectives: [{ selector: \'tooltip\', scope: __import_old }]');
+    expect(typescript.text).toContain('(1) satisfies string;');
+    // The generator alone finds the other components in the cache of the project
+    const generated = await compile(`${template}<x-y title="a"></x-y>`, { templateDir: '/base', signals: [], cache });
+    expect(generated).toContain('scope: __import_old');
+    expect(await compile('<x-y title="a"></x-y>', { templateDir: '/base', signals: [], cache })).not.toContain('scope:');
+  });
+
+  it('rejects two scopes the template imports with the same name, and an element of a scope that is not a component', async () => {
+    const scope = { name: 'legacy', elements: [{ key: 'acme-button', imported: 'Tooltip', local: 'Tooltip', path: '@acme/v1', baseDir: '/base' }], directives: [] };
+    const cache: ContextCache = {
+      getOrInsert: async selector => ({ ...component, selector }) as never,
+      getImport: async imported => (imported === 'Tooltip' ? { type: 'directive', selector: 'tooltip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope: { ...scope, elements: [] } }) as never,
+      set: () => undefined
+    };
+
+    await expect(compile('@import { first, second } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache })).rejects.toThrow('first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors');
+    const wrong = { ...cache, getImport: async (imported: string) => (imported === 'Tooltip' ? { type: 'directive', selector: 'tooltip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope }) as never };
+    await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: wrong })).rejects.toThrow('Element "acme-button" of the scope "legacy" is Tooltip, which is not a component');
+    const directives = { ...cache, getImport: async (imported: string) => (imported === 'Tooltip' ? { type: 'component', selector: 'acme-tip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope: { ...scope, elements: [], directives: scope.elements } }) as never };
+    await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: directives })).rejects.toThrow('Directive "acme-button" of the scope "legacy" is Tooltip, which is not a directive');
+  });
+
+  it('rejects a qualified element whose scope the template does not import', async () => {
+    await expect(compile('<legacy:acme-button></acme-button>', { signals: [], cache: { ...createCache(), getOrInsert: async () => undefined as never } })).rejects.toThrow('legacy:acme-button names a scope the template does not import');
+  });
+
   it('compiles a @hydrate loading the modules of the components only its content renders, and type-checks the expression of when', async () => {
     const declaring = (selector: string) => ({ ...component, selector, className: selector, modulePath: `/base/${selector}.ts` });
     const cache: ContextCache = {

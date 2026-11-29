@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, type DirectiveMetadata, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
 import { dirname, resolve } from 'node:path';
 import { type CompilerOptions, createSourceFile, isClassDeclaration, type Program, ScriptTarget } from 'typescript';
 import { getProjectLanguageService, type ProjectLanguageService, readDocument } from '../language-service/language-service';
@@ -84,8 +84,9 @@ async function analyze(templatePath: string, source: string, components: Readonl
   try {
     ast = parseTemplate(source);
     const { shadowingMembers, reactiveMembers, dependencies } = extractMembers(componentFiles, project, options);
-    const { imports, symbols, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
-    const metadatas = imports.map(({ metadata }) => metadata);
+    const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
+    // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
+    const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
     const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
     const shim = createShim(componentFiles, typeCheck, project, shimName);
@@ -340,12 +341,14 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
  * @param templateDir - The directory of the template, the `@import` paths are relative to.
  * @param cache - The metadata cache of the project.
  * @param options - The options of the project, which drive how the paths that are not relative are resolved.
- * @returns The imported components and directives, the other imported symbols, and a `TemplateError` for each module
- *   that cannot be found (on its path) and for each specifier that cannot be resolved (on its name).
+ * @returns The imported components and directives, the other imported symbols, the components and the directives of
+ *   the scopes imported, found by their qualified selector, and a `TemplateError` for each module that cannot be found
+ *   (on its path) and for each specifier that cannot be resolved (on its name), a scope included.
  */
-async function resolveImports(ast: readonly ASTNode[], templateDir: string, cache: TemplateMetadataCache, options: CompilerOptions): Promise<{ imports: TemplateImport[], symbols: SymbolImport[], errors: TemplateError[] }> {
+async function resolveImports(ast: readonly ASTNode[], templateDir: string, cache: TemplateMetadataCache, options: CompilerOptions): Promise<{ imports: TemplateImport[], symbols: SymbolImport[], scoped: ComponentOrDirectiveMetadata[], errors: TemplateError[] }> {
   const imports = new Array<TemplateImport>();
   const symbols = new Array<SymbolImport>();
+  const scoped = new Array<ComponentOrDirectiveMetadata>();
   const errors = new Array<TemplateError>();
   const importNodes = ast.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
 
@@ -364,6 +367,9 @@ async function resolveImports(ast: readonly ASTNode[], templateDir: string, cach
         const imported = await cache.getImport(specifier.imported, specifier.local, templateDir, node.path);
         if (imported.type === 'symbol') {
           symbols.push(Object.assign({}, specifier, imported));
+          if (imported.scope) {
+            scoped.push(...await resolveScopeMetadatas(specifier.local, imported.scope, cache));
+          }
         } else {
           imports.push({ node, specifier, metadata: imported });
         }
@@ -374,7 +380,7 @@ async function resolveImports(ast: readonly ASTNode[], templateDir: string, cach
     }
   }
 
-  return { imports, symbols, errors };
+  return { imports, symbols, scoped, errors };
 }
 
 /**

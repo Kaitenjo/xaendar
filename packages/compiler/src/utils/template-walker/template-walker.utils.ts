@@ -39,6 +39,29 @@ export function walkTemplate(ast: readonly ASTNode[], metadatas: readonly Compon
 }
 
 /**
+ * Tells whether a template names a scope before the tag of an element (`<legacy:acme-button>`), what the server render
+ * of the template tells the browser by leaving its declarative shadow root without registry.
+ *
+ * @param ast - The top-level nodes of the template.
+ * @returns `true` when an element names a scope.
+ */
+export function namesScope(ast: readonly ASTNode[]): boolean {
+  const found = { scope: false };
+  walkTemplate(ast, [], { element: node => markScope(node, found) });
+  return found.scope;
+}
+
+/**
+ * Records that an element names a scope (see {@link namesScope}).
+ *
+ * @param node - The element.
+ * @param found - What the walk found.
+ */
+function markScope(node: ElementNode, found: { scope: boolean }): void {
+  found.scope ||= node.scope !== undefined;
+}
+
+/**
  * Walks a template on behalf of {@link walkTemplate}.
  */
 class TemplateWalker {

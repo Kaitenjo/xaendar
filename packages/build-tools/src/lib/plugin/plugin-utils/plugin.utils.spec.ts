@@ -21,6 +21,7 @@ vi.mock('@xaendar/compiler', async (importOriginal) => {
     extractDirectivesMetadataFromSourceFile: vi.fn(),
     isReactiveExport: vi.fn(),
     readLibraryMetadata: vi.fn(),
+    readScopeExport: vi.fn(),
     resolveExportedClass: vi.fn(),
     resolveTemplateSpan: vi.fn()
   };
@@ -36,14 +37,14 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
   registerSelectors: vi.fn()
 }));
 
-import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
+import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { getLibrarySelectorOwner, getMetadata, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
 
 function createMetadata(selector: string, className = 'Foo', ownerFile = '/src/foo.ts'): ComponentOrDirectiveMetadata {
   return {
@@ -295,6 +296,26 @@ describe('generateServerStyleModule()', () => {
   it('exports an undefined text when there is no CSS', () => {
     expect(generateServerStyleModule(undefined)).toBe('export const css = undefined;\n');
     expect(generateServerStyleModule('  \n ')).toBe('export const css = undefined;\n');
+  });
+});
+
+describe('injectDevSource()', () => {
+  it('marks the class with its file before the static block applying its decorators', () => {
+    const source = 'class Foo {\n  static {\n    [_Foo, _initClass] = _applyDecs(this, [Directive({ selector: "tip" })], []).c;\n  }\n}';
+    const sourceFile = createSourceFile('directive.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+    const s = new MagicString(source);
+
+    injectDevSource(s, sourceFile, 'Foo', '/src/tip.directive.ts');
+
+    expect(s.toString()).toContain('class Foo {\n  static { this[Symbol.for(\'xaendar.source\')] = "/src/tip.directive.ts"; }\n\n  static {');
+  });
+
+  it('throws when the class or the static block applying its decorators is missing', () => {
+    const source = 'class Foo { }';
+    const sourceFile = createSourceFile('directive.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+
+    expect(() => injectDevSource(new MagicString(source), sourceFile, 'Foo', '/src/tip.ts')).toThrow('Could not find the static block applying the decorators of class "Foo"');
+    expect(() => injectDevSource(new MagicString(source), sourceFile, 'Missing', '/src/tip.ts')).toThrow('class "Missing"');
   });
 });
 
@@ -850,6 +871,14 @@ describe('getImportOrExtract()', () => {
     expect(await getImportOrExtract('count', 'count', '/src', './utils', { baseUrl: '/src' })).toEqual({ type: 'symbol', modulePath, reactive: true });
     expect(await getImportOrExtract('format', 'fmt', '/src', './utils')).toEqual({ type: 'symbol', modulePath, reactive: false });
     expect(isReactiveExport).toHaveBeenCalledWith(modulePath, 'count', { baseUrl: '/src' });
+  });
+
+  it('gives the symbol the scope the module exports', async () => {
+    const scope = { name: 'legacy', elements: [], directives: [] };
+    vi.mocked(readScopeExport).mockReturnValueOnce(scope);
+
+    expect(await getImportOrExtract('legacy', 'legacy', '/src', './utils')).toEqual({ type: 'symbol', modulePath, reactive: false, scope });
+    expect(readScopeExport).toHaveBeenCalledWith(modulePath, 'legacy', undefined);
   });
 
   it('returns a namespace import as a reactive symbol of the module, without analyzing it', async () => {

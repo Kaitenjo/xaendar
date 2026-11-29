@@ -31,7 +31,7 @@ describe('Generator', () => {
   });
 
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
-    const code = await generate('<a-b.c><x:y>t</x:y></a-b.c><p=q&é>{ v() }</p=q&é>');
+    const code = await generate('<a-b.c><x.y>t</x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
 
     expect(code).toContain('const a_b_c0$element = { tagName: \'a-b.c\', children: a_b_c0Children };');
     expect(code).toContain('function a_b_c0__x_y0Children(a_b_c0__x_y0, context) {');
