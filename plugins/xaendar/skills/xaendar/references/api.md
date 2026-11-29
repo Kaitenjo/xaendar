@@ -414,6 +414,16 @@ The `value` of `@@class` and of `@@style`.
 
 Angular's `ngComponentOutlet`: creates the component of the class `component` (required, a class decorated with `@WebComponent`, usually the value of a signal) with `createComponent` and appends it to its element, after its content, or to the `target` of `options` (`CreateComponentOptionsWithOptionalTarget`, the element of the directive then staying empty). When the class or the `options` object changes, the component is destroyed and created again; the directive destroys it when it is destroyed. Keep `options` in a field of the class and bind what changes through the getters of its `properties`: an object literal in the template, or a `computed` returning a new object, recreates the component at every run. The classes it creates are imported by the TypeScript module giving them to the template, which never names them.
 
+### PortalDirective (`@@portal`)
+
+```html
+<aside @@portal class="drawer">…</aside>
+<div @@portal(target="#overlays") class="toast">{ message() }</div>
+<p @@portal(target="{ panel }")>…</p>
+```
+
+Moves the element, once rendered, to the end of `target` (an element, a CSS selector matched in the document, `document.body` by default; a change moves it again; a selector matching nothing throws), inside an `<xd-portal>` (`display: contents`) whose shadow root adopts the stylesheets of the component: its rules keep applying, its bindings, listeners, effects and directives follow the template, and the template removes it. What depends on the place changes: inherited properties and custom properties come from the target (put a theme on `:root`), `:host` is the holder (put states as classes on the element), `::part()` and the slots of the component no longer reach it, bubbling events reach the target, not the component. The server renders it in place; the browser moves it at hydration. Throws in development at the top of a row of a `@for` (apply it inside the row). Prefer `popover` / `<dialog>` with `showModal()` (top layer, nothing moved) for what only has to be above the page.
+
 ### InnerHtmlDirective (`@@innerHtml`)
 
 ```html

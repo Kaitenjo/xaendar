@@ -201,6 +201,12 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Never follow the content with `slotchange` listeners recomputing it: the event fires per slot and per change, nested slots included (thousands of times in a large table). A content query batches every change of the children of the host.
 - A content query sees elements only: a default slot filled with text alone looks empty; use a named slot, the fallback, or `:has-slotted` in CSS where supported.
 
+## Overlays
+
+- Above the page without moving anything: `popover` (`popovertarget`, `popovertargetaction="hide"`, `showPopover()`) for menus, tooltips, pickers; `<dialog>` with `showModal()` for modals (focus trapped, page inert). They escape `overflow` and `z-index` (top layer) and keep the rules, bindings and server rendering of the component. Place them with CSS anchor positioning (`anchor-name` on the trigger, `position-anchor` and `anchor()` on the popover). Write the value of `popover` (`popover="auto"`).
+- Toasts and notifications added by code: `createComponent(Toast, { target: document.body })`.
+- Only a part that must live elsewhere in the DOM (a drawer in the body, content in a layout container): `@@portal` of `@xaendar/directives`, never on an element at the top of a `@for` row.
+
 ## Conflicting selectors
 
 - Two libraries, or two versions of one, declaring the same selector: the first one loaded keeps it globally; the other one is used through a scope the application creates in one module (`export const legacy = createScope('legacy', { elements, directives })`), listing every component and directive of that version that clashes (its own templates use them too). Templates import the scope and write `<legacy:acme-button>` / `@@legacy:tooltip`.
