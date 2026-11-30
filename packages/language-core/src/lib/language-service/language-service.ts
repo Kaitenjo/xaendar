@@ -31,6 +31,12 @@ import { normalizeFileName } from '../utils/path/path.utils';
 const documentOverlays = new Map<string, VirtualFileEntry>();
 
 /**
+ * The last version given to a virtual file or a document overlay. Shared and only growing, so that an entry removed then
+ * added again never gets back a version TypeScript keeps the old text of.
+ */
+let lastEntryVersion = 0;
+
+/**
  * The instances created for the TypeScript projects, keyed by the normalized path of their `tsconfig.json`.
  */
 const projectLanguageServices = new Map<string, ProjectLanguageService>();
@@ -472,7 +478,8 @@ export function removeVirtualFile(virtualPath: string): void {
 }
 
 /**
- * Updates (or creates) a versioned entry, bumping its version only if its content actually changed.
+ * Updates (or creates) a versioned entry, giving it a new version only if its content actually changed: the next of
+ * {@link lastEntryVersion}, never the one of an entry removed before.
  *
  * @param entries - The entries.
  * @param key - The key of the entry.
@@ -483,7 +490,7 @@ function upsertEntry(entries: Map<string, VirtualFileEntry>, key: string, conten
   if (existing?.content !== content) {
     entries.set(key, {
       content,
-      version: (existing?.version ?? 0) + 1,
+      version: ++lastEntryVersion,
     });
   }
 }

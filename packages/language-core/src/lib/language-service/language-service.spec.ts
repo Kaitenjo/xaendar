@@ -210,6 +210,20 @@ describe('upsertVirtualFile() / removeVirtualFile()', () => {
 
     expect(hosts[0].getScriptFileNames()).toEqual([]);
   });
+
+  it('gives a virtual file added again a version it never had', async () => {
+    const { mod, ts } = await load();
+    const { hosts } = mockLanguageServiceFactory(ts);
+    vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
+    mod.getLanguageService({});
+    mod.upsertVirtualFile('/virtual.ts', 'content');
+    const first = hosts[0].getScriptVersion('/virtual.ts');
+
+    mod.removeVirtualFile('/virtual.ts');
+    mod.upsertVirtualFile('/virtual.ts', 'other content');
+
+    expect(hosts[0].getScriptVersion('/virtual.ts')).not.toBe(first);
+  });
 });
 
 describe('LanguageServiceHost', () => {
@@ -557,6 +571,17 @@ describe('document overlays', () => {
 
     expect(host.readFile('/src/closed.ts')).toBe('saved');
     expect(mod.readDocument('/src/closed.ts')).toBe('saved');
+  });
+
+  it('gives a document opened again a version it never had, so that its new text is read', async () => {
+    const { mod, host } = await setupHost();
+
+    mod.setDocumentOverlay('/src/reopened.ts', 'first');
+    const first = host.getScriptVersion('/src/reopened.ts');
+    mod.removeDocumentOverlay('/src/reopened.ts');
+    mod.setDocumentOverlay('/src/reopened.ts', 'second');
+
+    expect(host.getScriptVersion('/src/reopened.ts')).not.toBe(first);
   });
 
   it('reads nothing for a file that is neither open nor on disk', async () => {
