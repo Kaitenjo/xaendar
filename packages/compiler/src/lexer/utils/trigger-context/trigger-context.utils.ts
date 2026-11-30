@@ -145,10 +145,9 @@ export function isTriggerExpression(text: string): boolean {
 function findWrittenParts(source: string, offset: number): { block: TokenType, parts: string[] } | undefined {
   const before = source.slice(0, offset);
   const lexer = new Lexer(before);
-  let tokens: ReturnType<Lexer['tokenize']>;
-  try {
-    tokens = lexer.tokenize();
-  } catch {
+  // The text before the cursor may end inside the construct being written: read it as far as it goes
+  const { tokens, error } = lexer.tokenizeTolerant();
+  if (error) {
     return undefined;
   }
 

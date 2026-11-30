@@ -46,11 +46,9 @@ const WITHOUT_EXPRESSION: ReadonlySet<TokenType> = new Set([TokenType.CATCH, Tok
 export function getExpressionContext(source: string, offset: number): ExpressionContext | undefined {
   const before = source.slice(0, offset);
   const lexer = new Lexer(before);
-  let tokens: ReturnType<Lexer['tokenize']>;
-  
-  try {
-    tokens = lexer.tokenize();
-  } catch {
+  // The text before the cursor may end inside the construct being written: read it as far as it goes
+  const { tokens, error } = lexer.tokenizeTolerant();
+  if (error) {
     return undefined;
   }
 

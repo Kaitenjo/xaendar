@@ -31,10 +31,9 @@ export function getContentTemplateContext(source: string, offset: number): Conte
     return undefined;
   }
 
-  let tokens: ReturnType<Lexer['tokenize']>;
-  try {
-    tokens = new Lexer(before.slice(0, match.index)).tokenize();
-  } catch {
+  // The text before the cursor may end inside the construct being written: read it as far as it goes
+  const { tokens, error } = new Lexer(before.slice(0, match.index)).tokenizeTolerant();
+  if (error) {
     return undefined;
   }
 

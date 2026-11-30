@@ -31,9 +31,8 @@ export function getSelectorContext(source: string, offset: number): SelectorCont
   const [text, symbol, partial] = match;
   const symbolStart = offset - text.length;
   const lexer = new Lexer(before.slice(0, symbolStart));
-  try {
-    lexer.tokenize();
-  } catch {
+  // The text before the cursor may end inside the construct being written: read it as far as it goes
+  if (lexer.tokenizeTolerant().error) {
     return undefined;
   }
 
