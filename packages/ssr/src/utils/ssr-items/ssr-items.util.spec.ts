@@ -15,6 +15,11 @@ describe('_ssrItemMarker', () => {
     expect(_ssrItemMarker('1')).toBe('<!--xd-item:s1-->');
   });
 
+  it('writes any other key, such as an item without track, as one matched by its position', () => {
+    expect(_ssrItemMarker({ id: 1 })).toBe('<!--xd-item:o-->');
+    expect(_ssrItemMarker(undefined)).toBe('<!--xd-item:o-->');
+  });
+
   it('encodes a string as a URI component, so that no key ends the comment early', () => {
     expect(_ssrItemMarker('a b-->c')).toBe('<!--xd-item:sa%20b--%3Ec-->');
   });

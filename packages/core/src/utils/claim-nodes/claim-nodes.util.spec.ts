@@ -406,6 +406,14 @@ describe('ClaimNodes', () => {
       expect(nodeStrategy.element(context, parent, 'b')).toBe(parent.firstChild);
     });
 
+    it('adopts the items whose keys are neither strings nor numbers, such as the items themselves, by their position', () => {
+      const parent = parse('<!--xd-for--><!--xd-item:o--><b></b><!--xd-item:o--><i></i><!--/xd-for-->');
+      const block = nodeStrategy.block(context, parent, null, 'for', 'xd-for');
+
+      expect(nodeStrategy.adoptItems(parent, block, [{}, undefined] as never)).toBe(nodeStrategy);
+      expect(parent.innerHTML).toBe('<b></b><i></i><!--/xd-for-->');
+    });
+
     it('adopts a @for without items', () => {
       const parent = parse('<!--xd-for--><!--/xd-for-->');
       const block = nodeStrategy.block(context, parent, null, 'for', 'xd-for');

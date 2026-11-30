@@ -14,4 +14,14 @@ describe('_encodeTrackKey()', () => {
   it('encodes a string holding a lone surrogate, which a URI component cannot hold', () => {
     expect(_encodeTrackKey('a\uD800')).toBe('sa%EF%BF%BD');
   });
+
+  it.each([
+    ['an object, the item itself without track', {}],
+    ['undefined, a missing property', undefined],
+    ['null', null],
+    ['a boolean', true],
+    ['a symbol', Symbol('key')]
+  ])('encodes %s as a key the server and the browser match by its position, as its value cannot be written', (_description, key) => {
+    expect(_encodeTrackKey(key)).toBe('o');
+  });
 });
