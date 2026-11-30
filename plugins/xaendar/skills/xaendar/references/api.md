@@ -537,9 +537,10 @@ A writable signal: read it by calling it, write it with set or update.
 
 ```ts
 computed<T>(fn: () => T, { equals? }?): Computed<T>
+computed<T>(fn: (previous: T | undefined) => T, { equals?, writable: true }): WritableComputed<T>
 ```
 
-A signal derived from others, evaluated lazily and cached until a dependency changes.
+A signal derived from others, evaluated lazily and cached until a dependency changes. With `writable: true` it can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` read when it was set holds another value (`Object.is`), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
 
 ### effect (function)
 
@@ -580,6 +581,14 @@ Computed<T> = { (): T; get(): T }
 ```
 
 The type returned by computed(). A thrown error is cached like a value until a dependency changes.
+
+### WritableComputed (type)
+
+```ts
+WritableComputed<T> = Computed<T> & { set(value: T): void; update(fn: (previous: T) => T): void; asReadonly(): Computed<T> }
+```
+
+The type returned by `computed(fn, { writable: true })`. `set` runs `fn` first to know the signals it reads; while the value set is read, an error of `fn` is hidden. Recognized as a signal member by the template compiler.
 
 ### InputSignal (type)
 
