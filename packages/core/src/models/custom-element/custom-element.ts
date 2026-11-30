@@ -29,6 +29,11 @@ import { runConnection } from '../../utils/try-scope/try-scope.util';
 import type { CustomDirective } from '../custom-directive/custom-directive';
 
 /**
+ * The options of the shadow root of a component declaring none, shared by all of them.
+ */
+const OPEN_SHADOW_ROOT: ShadowRootInit = Object.freeze({ mode: 'open' });
+
+/**
  * Starts a host directive of a component in the context the component gives its host directives, which the function is
  * called on (see `HostDirectives.forEach`): a function of the module, so that starting them allocates neither a closure
  * nor an iterator.
@@ -232,7 +237,9 @@ export class CustomElement extends HTMLElement {
     this._hostDirectivesContext = null;
     this._state = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
     const metadata = getWebComponentMetadata(this.constructor);
-    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _getRender(this.constructor) ? this.attachShadow({ ...metadata?.[INTERNAL_SHADOW_ROOT], mode: 'open' }) : null);
+    const options = metadata?.[INTERNAL_SHADOW_ROOT];
+    // Almost no component declares options: the others share the ones of a plain open root instead of an object each
+    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _getRender(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = _createHostDirectives(this);
     this.hostDirectives = hostDirectives;
