@@ -1,0 +1,267 @@
+# Build and CLI errors
+
+Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
+
+## Build
+
+### `first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors`
+
+- **Cause:** A template imports two scopes created with the same name.
+- **Fix:** Import one of them, or give the scopes different names.
+
+### `Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)`
+
+- **Cause:** A warning: two compiled libraries declare the same selector; the first one keeps it.
+- **Fix:** Use the other one through a scope (createScope) and <legacy:acme-button> in the templates.
+
+### `legacy:acme-button names a scope the template does not import, or one not holding it: import the scope created with createScope`
+
+- **Cause:** A tag or a selector names a scope the template does not import.
+- **Fix:** @import the scope, or check the name given to createScope.
+
+### `The input "title" of XCard has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - <path>`
+
+- **Cause:** A warning, not an error (build and editor): an input, or an alias, named id, title, hidden, lang, dir, tabindex, slot, inert, accesskey, autocapitalize, autofocus, draggable, spellcheck, translate, popover, nonce or aria-* (any case, ariaLabel included): the templates binding that name set the input, not the native attribute.
+- **Fix:** Rename the input (heading, tip, language…); if the name stays, write the native attribute with attr.title.
+
+### `Invalid custom element name "laberr" in component XCard - <path>`
+
+- **Cause:** A selector that is not a valid custom element name.
+- **Fix:** Use lowercase letters and at least one dash.
+
+### `Selector "x-card" of component "A" - <path> is already used by component "B" - <path>. Custom element names must be unique.`
+
+- **Cause:** Two components with the same selector.
+- **Fix:** Rename one of them.
+
+### `Selector "exTint" of directive "A" - <path> is already used by directive "B" - <path>. Directive selectors must be unique.`
+
+- **Cause:** Two directives with the same selector.
+- **Fix:** Rename one of them, ideally with a prefix.
+
+### `Could not find template at <path>`
+
+- **Cause:** A templateUrl pointing to a missing file.
+- **Fix:** Fix the path, relative to the file of the component.
+
+### `Could not find style at <path>`
+
+- **Cause:** A styleUrl pointing to a missing file.
+- **Fix:** Fix the path, relative to the file of the component.
+
+### `<button> accepts no shadow root: CopyButton, extending it, renders no template and has no stylesheet, its content being the one its tag holds. Remove templateUrl - <path>`
+
+- **Cause:** A customized built-in element declaring `templateUrl` or `styleUrl` on a tag that accepts no shadow root (`button`, `input`, `a`, `li`, `tr`…); a `styleUrl` without `templateUrl` on one that does is reported too (`The styleUrl option of XPanel styles its template, which it does not declare`).
+- **Fix:** Remove the options: the component works on the native element through inputs, events, host bindings and host directives. To render a template, extend a tag accepting a shadow root (`div`, `span`, `section`…) or write an autonomous component.
+
+### `CopyButton extends <button>, whose class is HTMLButtonElement, but its class extends customElementOf(HTMLInputElement): extend customElementOf(HTMLButtonElement) - <path>`
+
+- **Cause:** The class of a customized built-in element does not extend the class of the tag its `extends` names (the browser would throw `Illegal constructor`); a class extending `customElementOf(…)` without `extends` gives `CopyButton extends customElementOf(HTMLButtonElement): declare the tag of the native element it extends with the extends option of @WebComponent`. An `extends` naming no native tag gives `The extends option of CopyButton names <buton>, which is not a native HTML element`.
+- **Fix:** Extend `customElementOf` of the class of the tag (`CustomElement` for a tag whose class is `HTMLElement`), and declare `extends`.
+
+### `The templateUrl option of XCard must be a string literal - <path>`
+
+- **Cause:** A selector, templateUrl or styleUrl given as a constant, a template literal or a computed value, or a required option missing: the plugin reads them from the source code.
+- **Fix:** Write the value as a string literal in the decorator.
+
+### `The ssr option of XCard must be an object literal - <path>`
+
+- **Cause:** The ssr option given as a variable: the plugin has to read it from the source code, to know whether the component renders only in the browser.
+- **Fix:** Write ssr as an object literal in the decorator.
+
+### `The ssr.render option of XCard must be the literal false - <path>`
+
+- **Cause:** ssr.render given as true, as a variable or as a shorthand property.
+- **Fix:** Write render: false, or remove the option.
+
+### `The ssr.hydrate option of XCard must be a string literal next to ssr.render - <path>`
+
+- **Cause:** A hydrate next to render: false given as a variable: the server writes it without the class of the component.
+- **Fix:** Write the trigger as a string literal.
+
+### `The options of @WebComponent in XCard must be an object literal - <path>`
+
+- **Cause:** The options of the decorator passed as a variable, or not passed at all.
+- **Fix:** Write the options as an object literal in the decorator.
+
+### `XCard must be declared in a file ending with .xd.component.ts - <path>`
+
+- **Cause:** A class decorated with @WebComponent in a file that does not follow the component convention, so the plugin does not compile it.
+- **Fix:** Move the class to a file ending with .xd.component.ts.
+
+### `Unsupported stylesheet extension ".styl" for <path>.`
+
+- **Cause:** A styleUrl that is not a .css, .scss, .sass or .less file, such as a Stylus stylesheet.
+- **Fix:** Use CSS, Sass or Less.
+
+### `The "sass" package is required to compile <path>: install it with "npm i -D sass".`
+
+- **Cause:** A .scss or .sass stylesheet in a project that does not have the sass package; the same holds for a .less stylesheet without the less package. They are optional peer dependencies of @xaendar/build-tools.
+- **Fix:** Install the package named in the message, with npm i -D sass or npm i -D less.
+
+### `Failed to compile style - <path>`
+
+- **Cause:** A stylesheet the plugin could not compile: the next line gives the reason, such as an error of Sass or Less, a missing package or an unsupported extension.
+- **Fix:** Fix what the next line reports, in the stylesheet at the given path or in a file it imports.
+
+### `Could not find the static block applying the decorators of class "MyAppRootComponent" in the transpiled output. Make sure @rolldown/plugin-babel with @babel/plugin-proposal-decorators runs before xaendarPlugin() in your Vite config.`
+
+- **Cause:** The decorators were not compiled before the Xaendar plugin ran.
+- **Fix:** Put the Babel plugin before xaendarPlugin().
+
+### `Failed to compile component - <path>`
+
+- **Cause:** In a build, a component that cannot be compiled: its errors are printed before this message.
+- **Fix:** Fix the errors printed before it.
+
+### `Error: Unable to resolve module path "./nope" for "Nope".`
+
+- **Cause:** An @import whose path does not resolve: a relative path leading to no file or folder, a package that is not installed, or an alias that tsconfig.json does not declare.
+- **Fix:** Fix the path, install the package, or declare the alias in the paths of tsconfig.json.
+
+### `Error: <path> does not export render(url): export the function rendering a page on the server`
+
+- **Cause:** The dev server rendering a page with an entry of the server that does not export render: the export removed or renamed.
+- **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
+
+### `Error: <path>/other/card.xd.component.ts declares a component or a directive outside of <path>/src, the folder of the entry of @acme/ui.`
+
+- **Cause:** xd build of a library whose program holds a component or a directive outside the folder of its entry: the package keeps the paths of the modules relative to that folder.
+- **Fix:** Move the file under the folder of the entry (src/ by default).
+
+### `Error: The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
+
+- **Cause:** xd build of a library with two components, or two directives, with the same selector.
+- **Fix:** Rename one of them.
+
+### `Error: card/card.xd.component#CardComponent: the type of one of its bindings reads Size from <path>/src/card/size, which a module of the library must export for the applications to read it.`
+
+- **Cause:** xd build of a library with an input or an event whose type uses a name its module does not export (a type alias declared without export), or a file outside the library: the applications read the types from the declarations of the package.
+- **Fix:** Export the type from its module.
+
+### `Error: The manifest of @acme/ui 1.0.0 has the format 2, which this version of Xaendar does not read: update the Xaendar packages of the project.`
+
+- **Cause:** A library built by a later version of Xaendar, whose xaendar-manifest.json has a format this version does not know.
+- **Fix:** Update the Xaendar packages of the project, @xaendar/cli included.
+
+### `Error: @acme/ui 1.0.0 was compiled by Xaendar 1.5.0, and needs @xaendar/core 1.5.0 or a later 1.x version: the project has 1.2.0.`
+
+- **Cause:** A library compiled by a version of Xaendar later than the @xaendar/core of the project, or by another major version: its compiled code calls the internal helpers of that version.
+- **Fix:** Update @xaendar/core (and the other Xaendar packages) to that version or a later one of the same major version, or install a version of the library compiled for the major version of the project.
+
+### `Error: Cannot read the manifest of @acme/ui, <path>/xaendar-manifest.json: SyntaxError: …`
+
+- **Cause:** The xaendar-manifest.json of a library is missing or damaged.
+- **Fix:** Install the package again.
+
+### `Error: The manifest of @acme/ui, <path>/xaendar-manifest.json, is not one Xaendar writes: card/card.xd.component#Card has the input x'+y+'. Build the library again with xd build.`
+
+- **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, or an export without declaration. The compiled code writes these names as they are, so a manifest holding them could write code into the application.
+- **Fix:** Build the library again with xd build; if it comes from a package of someone else, do not use that version.
+
+### `Error: The manifest of @acme/ui, ../ui/xaendar-manifest.json, is not a file of the package: write xaendar.manifest of its package.json as a path inside it, e.g. ./xaendar-manifest.json`
+
+- **Cause:** The xaendar.manifest of the package.json of a library points outside the package, or is not a ./ path.
+- **Fix:** Point it at ./xaendar-manifest.json, as xd build writes it.
+
+### `Selector "ui-card" of component "CardComponent" - <path> is already used by a component of @acme/ui. Custom element names must be unique.`
+
+- **Cause:** A component of the project declares a selector that a library it depends on defines, also one the library uses without exporting it. A directive gets the same message, ending with Directive selectors must be unique.
+- **Fix:** Rename the selector, ideally with a prefix of the project.
+
+## CLI
+
+### `Tag <Widget> is not a valid custom element name. Custom element names must: …`
+
+- **Cause:** A component name, or a project name followed by -root, that is not a valid custom element name.
+- **Fix:** Use lowercase letters and a dash.
+
+### `Tag <font-face> is a reserved tag name and cannot be used as a custom element name.`
+
+- **Cause:** One of the names reserved by the HTML specification.
+- **Fix:** Pick another name.
+
+### `✖  Directory "user-card" already exists.`
+
+- **Cause:** xd generate component would overwrite an existing folder.
+- **Fix:** Pick another name, or add --force to replace it.
+
+### `✖  Invalid style option: styl. Use one of css, scss, sass, less.`
+
+- **Cause:** A --style option of xd new that is not one of the formats the plugin compiles.
+- **Fix:** Pass css, scss, sass or less, or leave --style out to choose the format from a list.
+
+### `✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.`
+
+- **Cause:** xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.
+- **Fix:** Set it to css, scss, sass or less, or remove it to get CSS.
+
+### `✖  The project does not render on the server: declare "ssr": { "entry": "src/entry-server" } in its xaendar.json.`
+
+- **Cause:** xd prerender in a project whose xaendar.json declares no ssr.
+- **Fix:** Declare the entry of the server in the ssr of xaendar.json, as xd new --ssr does.
+
+### `✖  Invalid ssr entry "src/entry-server.ts" in xaendar.json: write it without extension.`
+
+- **Cause:** xd start, xd build, xd test or xd prerender in a project whose xaendar.json writes the entry of ssr with the extension of its file.
+- **Fix:** Remove the extension: "entry": "src/entry-server".
+
+### `✖  src/entry-server does not export render(url): export the function rendering a page on the server.`
+
+- **Cause:** xd prerender with an entry of the server that does not export render: the export removed or renamed.
+- **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
+
+### `✖  Invalid library name "Acme UI": use the name of an npm package, lowercase, with an optional scope (@acme/ui).`
+
+- **Cause:** xd generate library or xd add library with a name that is not the one of an npm package.
+- **Fix:** Pass a lowercase name, with an optional scope: @acme/ui creates the folder ui.
+
+### `✖  <path>/xaendar.json declares a workspace already: add the library to it with xd add library ui.`
+
+- **Cause:** xd generate library run inside a workspace, which it would nest in it.
+- **Fix:** Run xd add library inside the workspace, or xd generate library outside of it.
+
+### `✖  No xaendar.json found: run xd add library inside a project, or create a workspace with xd generate library.`
+
+- **Cause:** xd add library outside of any project.
+- **Fix:** Run it inside the project or the workspace, or create one with xd generate library.
+
+### `✖  The workspace has a library "@acme/ui" already, or a folder <path>.`
+
+- **Cause:** xd add library with the name of a library of the libs, or of a folder already in libraries/.
+- **Fix:** Pick another name.
+
+### `✖  Cannot add the paths of "@acme/ui" to <path>/tsconfig.json, which cannot be read as plain JSON: add them to its compilerOptions.paths by hand, then run the command again.`
+
+- **Cause:** xd add library with a tsconfig.json holding comments or trailing commas: the command writes nothing.
+- **Fix:** Add the paths printed after the message to compilerOptions.paths, then run the command again.
+
+### `✖  No workspace holds <path>: create one with xd generate library @acme/ui.`
+
+- **Cause:** xd generate component --library outside of any project.
+- **Fix:** Run it inside the workspace, or leave --library out.
+
+### `✖  No library "ui" in the libs of <path>/xaendar.json.`
+
+- **Cause:** xd generate component --library or xd build with a name that is neither the name of the package nor the folder of a library of the libs.
+- **Fix:** Use the key of the library in libs (@acme/ui) or the name of its folder (ui).
+
+### `✖  No workspace holds <path>: xd build ui builds a library of a workspace.`
+
+- **Cause:** xd build with the name of a library, outside of a workspace.
+- **Fix:** Run it inside the workspace, or run xd build alone to build the project.
+
+### `✖  @acme/ui depends on itself, through the libraries of the workspace it depends on: a library is built after the ones it depends on.`
+
+- **Cause:** xd build of libraries of a workspace depending on each other, through the dependencies or the peerDependencies of their package.json: none can be built first.
+- **Fix:** Move what they share into a library both depend on.
+
+### `The styleUrl option of X must be a string literal, or an array literal of string literals`
+
+- **Cause:** `styleUrl` given as a constant, a shorthand or another expression: the build reads it from the source code. Also `… lists no stylesheet` (empty array), `… must list string literals`, `… lists ./a.css twice`.
+- **Fix:** `styleUrl: './x.css'` or `styleUrl: ['../../styles/base.css', './x.css']`, each path once.
+
+### `The library @acme/ui declares "styles" in xaendar.json: only the project has styles every component adopts.`
+
+- **Cause:** `styles` inside an entry of `libs`.
+- **Fix:** Remove it: list the shared stylesheet in the `styleUrl` of the components of the library, or `@use` it in Sass. The project's `styles` never reach the components of a library.

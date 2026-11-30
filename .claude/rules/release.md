@@ -1,0 +1,29 @@
+---
+paths:
+  - "schematics/**"
+  - ".github/**"
+  - "vite-config.ts"
+  - "packages/*/package.json"
+  - "packages/*/vite.config.ts"
+---
+
+# Build, CI and release
+
+Driven from `schematics/` (its own TS project, `npm run build:schematics`): `packages/*/package.json` have no scripts.
+
+```bash
+npm run build:projects      # each package into dist/@xaendar/<name> by "xaendar.target": Vite (browser), tsup (node),
+                            # `xd build` for a "xaendar.library" (directives, forms: with their manifest)
+npm run typecheck:projects  # each package with its tsconfig.typecheck.json
+npm run check:dependencies  # depcheck across packages
+npm run deploy              # a release (normally run by release.yml, see below)
+```
+
+- `npm run deploy` (`schematics/src/deploy.ts`) runs each step in its own process, stopping at the first failure: check extension token → check dependencies → typecheck specs → tests → typecheck:projects → update version → `npm i` (lockfile) → build:projects → pack → commit and push `Release <version>` → tag `xaendar--v<version>` on it and push → publish → publish extension. So a version on npm always has its commit and tag. `--bump=patch|minor|major` (default patch); `--bump=none` finishes a release stopped halfway (no new version, no install; commit, tag, packages and extension already made are skipped). `update:version` also bumps the exact peers (`@xaendar/core` of `ssr`) and the plugin's version and tag.
+- A browser package's `vite.config.ts` calls `getViteConfig(name, dirName, options)` of the root `vite-config.ts`: ESM build of `src/public-api.ts` plus `secondaryEntryPoints` (core's `signals`/`testing`, ssr's `dom`), `.d.ts` bundled by `vite-plugin-dts` with cross-package imports rewritten to `@xaendar/*`, a trimmed `package.json` and the `README.md`. Each package's `package.json` has a `repository` (with `directory`) copied into the published one, which npm checks against the workflow.
+
+## GitHub Actions
+
+- `ci.yml`, on every push to `main` and pull request, on Linux: lint, type-checks, tests with coverage, docs specs and builds. Schematics and tests must work on Linux as on Windows: no `cmd.exe`, no `node:path/win32`, no branch covered on one system only.
+- `release.yml`, started by hand (only when the owner asks: `gh workflow run release.yml -f bump=…`), runs `npm run deploy` on `main` in the `release` environment. npm and the VS Code Marketplace authenticate through trusted publishing (OIDC, `id-token: write`, no token: `publish.ts` skips `npm whoami` there, `publish-extension.ts` runs `vsce publish --oidc`; `VSCE_PAT` only for a release from a computer). Commit and tag are made in the owner's name. After a successful release it runs `docs.yml`.
+- `docs.yml` deploys the tip of `main`: builds the demos, the framework comparison and the prerendered site (`src/docs/dist/client`), then `wrangler deploy` to the Cloudflare Worker `xaendar-docs` (`src/docs/wrangler.jsonc`; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` of `release`). The Worker has no Git integration: no push or pull request deploys it. For a docs-only fix it is started by hand (`gh workflow run docs.yml`), only when the owner asks.
