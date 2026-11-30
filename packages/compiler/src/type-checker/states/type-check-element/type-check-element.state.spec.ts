@@ -9,7 +9,7 @@ import { ComponentPropertyMetadata } from '../../models/component-property-metad
 import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
-import { isCustomElementTag, typeCheckElement } from './type-check-element.state';
+import { typeCheckElement } from './type-check-element.state';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse()[0] as ElementNode;
 const processNode: ProcessNode = () => [{ text: 'child;' }];
@@ -1188,18 +1188,6 @@ describe('typeCheckElement structural directives', () => {
       expect(lineOf('switch (root.kind)').mappings).toContainEqual({ columnStart: 13, columnEnd: 17, original: at(template, 'kind') });
       expect(lineOf('case 1:').mappings).toEqual([{ columnStart: 7, columnEnd: 8, original: { start: template.indexOf('(1)') + 1, end: template.indexOf('(1)') + 2 } }]);
     });
-  });
-});
-
-describe('isCustomElementTag', () => {
-  it.each([
-    ['my-el', true],
-    ['x-a.b_c', true],
-    ['div', false],
-    ['My-el', false],
-    ['-el', false]
-  ])('classifies %s', (tag, expected) => {
-    expect(isCustomElementTag(tag)).toBe(expected);
   });
 });
 
