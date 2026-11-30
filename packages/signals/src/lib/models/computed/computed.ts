@@ -29,7 +29,7 @@ export class Computed<T = any> {
    * N.B. Deliberate, to save memory: a set of the few Computed in this case, which a Watcher starts watching after they
    * went stale, instead of a flag in every Computed. Do not add a field for it.
    */
-  static readonly #unnotified = new WeakSet<Computed<unknown>>();
+  static readonly #unnotified = new WeakSet<Computed>();
   /**
    * The number of Computed added to {@link #unnotified} and not taken out yet, so that an evaluation looks the set up
    * only while it may hold one.
@@ -642,7 +642,7 @@ export class Computed<T = any> {
    * @param computed - The Computed.
    * @returns `true` when it was there: it told no sink yet.
    */
-  static #takeUnnotified(computed: Computed<unknown>): boolean {
+  static #takeUnnotified(computed: Computed): boolean {
     if (!Computed.#unnotifiedCount || !Computed.#unnotified.delete(computed)) {
       return false;
     }
