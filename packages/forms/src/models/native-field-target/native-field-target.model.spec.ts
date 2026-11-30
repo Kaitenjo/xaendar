@@ -36,6 +36,23 @@ describe('NativeFieldTarget', () => {
     expect(new NativeFieldTarget(document.createElement('textarea')).form).toBeNull();
   });
 
+  it('reads the value again once the template rendered the content of a <select> or a <textarea>, which follows the start of the directive', async () => {
+    const select = document.createElement('select');
+    const textarea = document.createElement('textarea');
+    const selectTarget = new NativeFieldTarget(select);
+    const textareaTarget = new NativeFieldTarget(textarea);
+
+    const option = document.createElement('option');
+    option.value = 'a';
+    option.setAttribute('selected', '');
+    select.appendChild(option);
+    textarea.appendChild(document.createTextNode('hello'));
+    await flush();
+
+    expect(selectTarget.value()).toBe('a');
+    expect(textareaTarget.value()).toBe('hello');
+  });
+
   it('gives the error of its constraints, and takes the first error of the validators as its custom error', () => {
     const input = document.createElement('input');
     input.required = true;
