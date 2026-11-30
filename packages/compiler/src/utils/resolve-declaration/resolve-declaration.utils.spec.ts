@@ -151,6 +151,9 @@ describe('resolveExportedClass', () => {
 
   it('resolves nothing for a name the module does not export as a class, or a module that cannot be read', () => {
     expect(resolveExported({ 'main.ts': 'export function format() {}' }, 'format')).toBeUndefined();
+    expect(resolveExported({ 'main.ts': 'class Card {}\nexport class Other {}' }, 'Card')).toBeUndefined();
+    expect(resolveExported({ 'main.ts': 'export default class Card {}' }, 'Card')).toBeUndefined();
+    expect(resolveExported({ 'main.ts': 'class Card {}\nexport { Card as default };' }, 'default')).toEqual({ name: 'Card', file: 'main.ts' });
     expect(resolveExported({ 'main.ts': 'export * from \'./main\';' }, 'Card')).toBeUndefined();
     expect(resolveExportedClass(posix(join(root, 'missing.ts')), 'Card')).toBeUndefined();
   });
