@@ -5,8 +5,8 @@ import { ArmedTriggers } from './armed-triggers';
 /**
  * Creates what disarms a trigger, recording its calls.
  */
-function createHandle(): TriggerHandle & { disarm: ReturnType<typeof vi.fn> } {
-  return { disarm: vi.fn() };
+function createHandle(): TriggerHandle & { disarm: ReturnType<typeof vi.fn<TriggerHandle['disarm']>> } {
+  return { disarm: vi.fn<TriggerHandle['disarm']>() };
 }
 
 describe('ArmedTriggers', () => {

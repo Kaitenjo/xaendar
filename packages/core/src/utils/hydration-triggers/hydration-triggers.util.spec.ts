@@ -51,7 +51,7 @@ const armedLists = new Array<ArmedTriggers<string>>();
  * Arms some triggers, whose function receives `'block'`.
  */
 function arm(triggers: Parameters<typeof armTriggers>[0], elements: readonly Element[], fire: (argument: string) => void = vi.fn(), context?: _Context): ArmedTriggers<string> {
-  const armed = armTriggers(triggers, elements, fire, 'block', context);
+  const armed = armTriggers<string>(triggers, elements, fire, 'block', context);
   armedLists.push(armed);
   return armed;
 }
