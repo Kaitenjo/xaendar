@@ -27,6 +27,13 @@ describe('generateServerText', () => {
     });
   });
 
+  it('escapes the text of a <noscript>, which an agent without scripts parses as HTML, as the browser renders it as text', () => {
+    expect(generateServerText(parseContent('a &lt; b'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: 'a &lt; b' }] });
+    expect(generateServerText(parseContent('{ value }'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({
+      pieces: [{ value: '_escapeText(this.value)' }]
+    });
+  });
+
   it('escapes the text of an element named like one whose content is not decoded in another namespace', () => {
     expect(generateServerText(parseContent('a &gt; b'), { id: 'style0', tag: 'style' }, '0', new GeneratorContext(cache, 'svg'))).toEqual({ pieces: [{ html: 'a &gt; b' }] });
   });
