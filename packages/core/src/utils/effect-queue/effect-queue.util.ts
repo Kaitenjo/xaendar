@@ -1,11 +1,14 @@
-/**
- * The watchers of the effects to run, in the order they were notified: shared by every effect, so that a round of
- * changes schedules a single microtask however many effects it reaches.
- */
-const queue = new Array<Signal.subtle.Watcher>();
+import type { QueuedUpdate } from '../../types/queued-update.type';
 
 /**
- * The index of the next watcher of {@link queue} to run.
+ * The watchers of the effects to run, in the order they were notified: shared by every effect, so that a round of
+ * changes schedules a single microtask however many effects it reaches. Among them, the updates queued (see
+ * {@link queueUpdate}), each one a function followed by its argument.
+ */
+const queue = new Array<unknown>();
+
+/**
+ * The index of the next entry of {@link queue} to run.
  */
 let position = 0;
 
@@ -31,17 +34,44 @@ export function queueWatcher(this: Signal.subtle.Watcher): void {
 }
 
 /**
- * Runs the effects of the queued watchers, in order, the ones queued meanwhile included.
+ * Queues an update among the effects: `update` is called with `argument` once the effects queued before it have run, in
+ * the same microtask, as an effect notified now would. It is how an effect has what it found applied after its own run:
+ * a signal the effect read, written while the update is applied, as by the content it renders, runs the effect again,
+ * while one written during the run of the effect itself would not.
  *
- * An error thrown by an effect escapes the microtask, reaching the global error handler, as it did when each effect had
- * a microtask of its own: the effects after it run in another microtask, scheduled before the error is rethrown.
+ * N.B. Deliberate, to save memory: the function and its argument take two entries of the queue, so that what is updated
+ * needs neither an effect of its own, reading a signal written only to have it run, nor a closure, nor a method the
+ * queue would call. Do not queue an object, nor create an effect for it.
  *
- * @throws The error thrown by an effect.
+ * @template Argument - The type of the argument.
+ * @param update - The function applying the update, a function of a module.
+ * @param argument - Its argument.
+ */
+export function queueUpdate<Argument>(update: QueuedUpdate<Argument>, argument: Argument): void {
+  queue.push(update, argument);
+  if (!scheduled) {
+    scheduled = true;
+    queueMicrotask(runQueue);
+  }
+}
+
+/**
+ * Runs the effects of the queued watchers and the queued updates, in order, the ones queued meanwhile included.
+ *
+ * An error thrown by an effect, or by an update, escapes the microtask, reaching the global error handler, as it did
+ * when each effect had a microtask of its own: the entries after it run in another microtask, scheduled before the
+ * error is rethrown.
+ *
+ * @throws The error thrown by an effect or by an update.
  */
 function runQueue(): void {
   try {
     while (position < queue.length) {
-      runWatcher(queue[position++]);
+      const entry = queue[position++];
+      // An update is followed by its argument
+      typeof entry === 'function'
+        ? (entry as QueuedUpdate<unknown>)(queue[position++])
+        : runWatcher(entry as Signal.subtle.Watcher);
     }
   } catch (error) {
     position < queue.length ? queueMicrotask(runQueue) : resetQueue();
@@ -70,7 +100,7 @@ function runWatcher(watcher: Signal.subtle.Watcher): void {
 }
 
 /**
- * Empties the queue once every watcher in it ran.
+ * Empties the queue once every entry in it ran.
  */
 function resetQueue(): void {
   queue.length = 0;

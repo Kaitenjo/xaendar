@@ -57,7 +57,7 @@ const {
   _setReactiveInput,
   _setReactiveProperty
 } = await import('./render-element.util');
-const { signal } = await import('../../signals');
+const { effect, signal } = await import('../../signals');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
 const { CustomElement } = await import('../../models/custom-element/custom-element');
@@ -195,8 +195,22 @@ class AsyncVisibleDirective extends VisibleDirective {
   }
 }
 
+/**
+ * Structural directive rendering the element while a signal of its class, which it reads itself, is positive.
+ */
+class GateDirective extends StructuralDirective {
+  public static readonly source = signal(1);
+  public static readonly evaluations = vi.fn();
+
+  public shouldRender(): boolean {
+    GateDirective.evaluations();
+    return GateDirective.source() > 0;
+  }
+}
+
 _defineDirective('visible', VisibleDirective);
 _defineDirective('asyncVisible', AsyncVisibleDirective);
+_defineDirective('gate', GateDirective);
 
 /**
  * Lets every pending microtask run, including the ones queued by other microtasks, e.g. a settled promise writing a flag.
@@ -1809,7 +1823,7 @@ describe('_renderElement', () => {
       const parent = document.createElement('section');
       parent.innerHTML = '<!--xd-s:1--><div id="target"></div>';
       const element = parent.lastChild;
-      const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+      const context = _scope(null, STRUCTURAL_LAYOUT, new ClaimNodes('x-host'));
 
       renderStructural(parent, context, { structuralDirectives: [structural()], last: true });
 
@@ -1862,6 +1876,87 @@ describe('_renderElement', () => {
       await settle();
 
       expect(target(parent)!.namespaceURI).toBe(SVG_NS);
+    });
+
+    it('does not render the element again when its structural directive is evaluated again with the same outcome', async () => {
+      GateDirective.source.set(1);
+      GateDirective.evaluations.mockClear();
+      const parent = document.createElement('section');
+      renderStructural(parent, createRoot(), { structuralDirectives: [structural('gate')] });
+      const element = target(parent);
+
+      GateDirective.source.set(2);
+      await settle();
+
+      expect(GateDirective.evaluations).toHaveBeenCalledTimes(2);
+      expect(target(parent)).toBe(element);
+    });
+
+    it('evaluates a structural directive again when the element it renders at first writes a signal the directive read', async () => {
+      GateDirective.source.set(1);
+      const children = vi.fn<RenderChildren>(() => {
+        GateDirective.source.set(0);
+        return undefined;
+      });
+      const parent = document.createElement('section');
+      renderStructural(parent, createRoot(), { structuralDirectives: [structural('gate')], children });
+      expect(target(parent)).not.toBeNull();
+
+      await settle();
+
+      expect(children).toHaveBeenCalledOnce();
+      expect(target(parent)).toBeNull();
+    });
+
+    it('evaluates a structural directive again when the element it renders later writes a signal the directive read', async () => {
+      GateDirective.source.set(0);
+      const children = vi.fn<RenderChildren>(() => {
+        GateDirective.source.set(0);
+        return undefined;
+      });
+      const parent = document.createElement('section');
+      renderStructural(parent, createRoot(), { structuralDirectives: [structural('gate')], children });
+      expect(target(parent)).toBeNull();
+
+      GateDirective.source.set(1);
+      await settle();
+
+      expect(children).toHaveBeenCalledOnce();
+      expect(target(parent)).toBeNull();
+    });
+
+    it('does not render the element when its context is destroyed while its update is queued', async () => {
+      GateDirective.source.set(0);
+      const context = createRoot();
+      const parent = document.createElement('section');
+      renderStructural(parent, context, { structuralDirectives: [structural('gate')] });
+      // Runs after the effect of the directive, which queues the update, and before the update
+      const dispose = effect(() => {
+        GateDirective.source() > 0 && clear(context);
+      });
+
+      GateDirective.source.set(1);
+      await settle();
+
+      expect(parent.childNodes).toHaveLength(0);
+      dispose();
+    });
+
+    it('renders the element untracked when a computation runs around the render', () => {
+      GateDirective.source.set(1);
+      const read = new Signal.State(0);
+      const parent = document.createElement('section');
+      const computation = new Signal.Computed(() => renderStructural(parent, createRoot(), {
+        structuralDirectives: [structural('gate')],
+        children: () => {
+          read.get();
+          return undefined;
+        }
+      }));
+      computation.get();
+
+      expect(target(parent)).not.toBeNull();
+      expect(Signal.subtle.introspectSources(computation)).not.toContain(read);
     });
 
     it('renders the children each time the element is created, destroying them together with the element', async () => {

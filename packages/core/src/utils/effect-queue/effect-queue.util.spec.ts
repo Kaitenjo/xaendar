@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { queueWatcher } from './effect-queue.util';
+import { queueUpdate, queueWatcher } from './effect-queue.util';
 
 /**
  * A watcher recording its calls, whose pending computed signal runs `run`.
@@ -84,5 +84,56 @@ describe('queueWatcher', () => {
     queueWatcher.call(fakeWatcher().watcher);
     expect(tasks).toHaveLength(1);
     tasks.shift()!();
+  });
+});
+
+describe('queueUpdate', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('calls the update with its argument among the effects, in the order they were queued, in a single microtask', () => {
+    const tasks = captureMicrotasks();
+    const order = new Array<string>();
+    const first = fakeWatcher(() => order.push('first'));
+    const last = fakeWatcher(() => order.push('last'));
+    const update = vi.fn((argument: string) => { order.push(argument); });
+
+    queueWatcher.call(first.watcher);
+    queueUpdate(update, 'update');
+    queueWatcher.call(last.watcher);
+    expect(tasks).toHaveLength(1);
+    tasks.shift()!();
+
+    expect(order).toEqual(['first', 'update', 'last']);
+    expect(update).toHaveBeenCalledExactlyOnceWith('update');
+  });
+
+  it('schedules the microtask when nothing else is queued, and runs the updates queued while it runs', () => {
+    const tasks = captureMicrotasks();
+    const later = vi.fn();
+    const update = vi.fn((argument: number) => queueUpdate(later, argument + 1));
+    queueUpdate(update, 1);
+    expect(tasks).toHaveLength(1);
+
+    tasks.shift()!();
+    expect(later).toHaveBeenCalledExactlyOnceWith(2);
+    expect(tasks).toHaveLength(0);
+  });
+
+  it('rethrows the error of an update, running the entries after it in another microtask', () => {
+    const tasks = captureMicrotasks();
+    const after = vi.fn();
+    queueUpdate(() => {
+      throw new Error('boom');
+    }, undefined);
+    queueUpdate(after, 'after');
+
+    expect(() => tasks.shift()!()).toThrow('boom');
+    expect(after).not.toHaveBeenCalled();
+    expect(tasks).toHaveLength(1);
+
+    tasks.shift()!();
+    expect(after).toHaveBeenCalledExactlyOnceWith('after');
   });
 });
