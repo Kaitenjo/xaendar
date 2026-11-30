@@ -5,6 +5,7 @@ import type { LayoutBlock } from '../../types/template-layout/layout-block.type'
 import type { LayoutBranch } from '../../types/template-layout/layout-branch.type';
 import type { LayoutElement } from '../../types/template-layout/layout-element.type';
 import type { LayoutItem } from '../../types/template-layout/layout-item.type';
+import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import { findClosing } from '../balanced-text/balanced-text.utils';
 import { formatImportHeader } from '../import-organization/import-organization.utils';
 import { parseTemplateLayout } from '../template-layout/template-layout.utils';
@@ -199,7 +200,22 @@ function isDropped(previous: LayoutAtom | undefined, next: LayoutAtom | undefine
  */
 function formatPropertyValue(value: string): string {
   const trimmed = value.trim();
-  return trimmed.startsWith('{') && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimmed.slice(1, -1).trim()}}` : value;
+  return trimmed.startsWith('{') && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimExpression(trimmed.slice(1, -1))}}` : value;
+}
+
+/**
+ * Trims an expression, or the types of a declaration, written before what closes it (`}`, `)`, `;`): one ending with a
+ * line comment keeps a line break after it, which would otherwise make a comment of what closes it. Only a line comment
+ * leaves the scan of a template that parses outside of code.
+ *
+ * @param expression - The expression, as written.
+ * @returns The expression without the spaces around it, followed by a line break when it ends with a line comment.
+ */
+function trimExpression(expression: string): string {
+  const trimmed = expression.trim();
+  const scanner = new ExpressionScanner();
+  scanner.readText(trimmed);
+  return scanner.isCode ? trimmed : `${trimmed}\n`;
 }
 
 /**
@@ -236,7 +252,7 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
       return `#${item.name}`;
 
     case 'declaration':
-      return `${item.name}(${item.parameters.trim()})`;
+      return `${item.name}(${trimExpression(item.parameters)})`;
 
     case 'attribute':
       return item.value === undefined ? item.name : `${item.name}=${quote(formatPropertyValue(item.value))}`;
@@ -245,7 +261,7 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
       return `(${item.name})=${quote(item.value)}`;
 
     case 'directive': {
-      const typeArguments = item.typeArguments === undefined ? '' : `<${item.typeArguments.trim()}>`;
+      const typeArguments = item.typeArguments === undefined ? '' : `<${trimExpression(item.typeArguments)}>`;
       return `${item.prefix}${item.name}${typeArguments}${item.items ? `(${printItems(item.items, level, options, ')')}` : ''}`;
     }
 
@@ -280,7 +296,7 @@ function printItems(items: readonly LayoutItem[], level: number, options: Templa
  * @returns The header.
  */
 function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
-  return branch.never ? '@default never;' : `@${branch.keyword}${branch.condition === undefined ? '' : ` (${branch.condition})`}`;
+  return branch.never ? '@default never;' : `@${branch.keyword}${branch.condition === undefined ? '' : ` (${trimExpression(branch.condition)})`}`;
 }
 
 /**
@@ -335,7 +351,7 @@ function printBlockBody(atoms: readonly LayoutAtom[], level: number, options: Te
 function printOpeningTag(element: LayoutElement, level: number, column: number, options: TemplateFormatOptions): { text: string, multiline: boolean, endColumn: number } {
   const items = element.items.map(item => printItem(item, level + 1, options));
   const closer = element.selfClosing ? ' />' : '>';
-  const name = element.typeArguments === undefined ? `<${element.name}` : `<${element.name}(${element.typeArguments.trim()})`;
+  const name = element.typeArguments === undefined ? `<${element.name}` : `<${element.name}(${trimExpression(element.typeArguments)})`;
   const flat = `${name}${items.map(item => ` ${item}`).join('')}${closer}`;
   const hasConditionalBinding = element.items.some(isMultiline);
   if (!element.items.length || (!hasConditionalBinding && column + flat.length <= options.printWidth)) {
@@ -476,7 +492,7 @@ function printContent(atoms: readonly LayoutAtom[], level: number, firstColumn: 
         break;
 
       case 'interpolation':
-        builder.append(atom.expression.trim() ? `{ ${atom.expression.trim()} }` : `{${atom.expression}}`);
+        builder.append(atom.expression.trim() ? `{ ${trimExpression(atom.expression)} }` : `{${atom.expression}}`);
         break;
 
       case 'comment':
@@ -488,11 +504,11 @@ function printContent(atoms: readonly LayoutAtom[], level: number, firstColumn: 
         break;
 
       case 'render':
-        builder.append(`@render ${atom.callee}(${atom.args.trim()})`);
+        builder.append(`@render ${atom.callee}(${trimExpression(atom.args)})`);
         break;
 
       case 'let':
-        builder.append(`@let ${atom.name} = ${atom.value.trim()};`);
+        builder.append(`@let ${atom.name} = ${trimExpression(atom.value)};`);
         break;
 
       default:
