@@ -129,18 +129,22 @@ function getDirectives(elements: Element[], Directive: Constructor<CustomDirecti
 
 /**
  * The prototype shared by the getters of the queries: it extends `Function.prototype`, so that the getter stays a
- * function, and holds their `get`, created once instead of once per query.
+ * function, and holds their `get`, declared once instead of once per query.
+ *
+ * N.B. Deliberate, to save memory: `get` is an accessor giving the getter itself, which reads the query whatever it is
+ * called on, so that `get` keeps working taken off its query (`const { get } = this.items`), as the function bound to
+ * the signal each query held in a property of its own did. Do not make it a method reading `this`, nor a property of
+ * each query.
  */
 const QUERY_PROTOTYPE = Object.create(Function.prototype, {
   get: {
     /**
-     * Reads the current result of the query.
+     * Gives the function reading the current result of the query: the query itself.
      *
-     * @returns The current value.
-     * @throws When a query that has to find something finds nothing.
+     * @returns The query.
      */
-    value(): unknown {
-      return this();
+    get(): unknown {
+      return this;
     }
   }
 });
@@ -284,9 +288,9 @@ function defineQueryClass() {
  * or not, the `slot` attribute being an attribute like any other.
  *
  * N.B. Deliberate, to save memory: the getter keeps the query in its closure, and its `get` is the one of a prototype
- * shared by every query, instead of a function bound to the signal kept in a property of the getter. A query that has
- * to find something is the same query with another getter, not a second signal wrapping the first. Do not give the
- * getter properties of its own.
+ * shared by every query (see {@link QUERY_PROTOTYPE}), instead of a function bound to the signal kept in a property of
+ * the getter. A query that has to find something is the same query with another getter, not a second signal wrapping
+ * the first. Do not give the getter properties of its own.
  *
  * @template Value - The type of the queried value.
  * @param element - The component whose DOM is queried.

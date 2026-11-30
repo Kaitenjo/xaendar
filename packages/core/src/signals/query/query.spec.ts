@@ -691,4 +691,10 @@ describe('asQuerySignal', () => {
     expect(signal.get()).toBe('value');
     expect(Object.keys(signal)).toEqual([]);
   });
+
+  it('keeps its get working taken off the signal, as a function of its own', () => {
+    const { get } = asQuerySignal(() => 'value');
+
+    expect(get()).toBe('value');
+  });
 });
