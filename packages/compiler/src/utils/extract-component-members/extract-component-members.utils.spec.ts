@@ -168,10 +168,11 @@ describe('extractComponentMembers', () => {
           k!: s.QuerySignal<HTMLElement>;
           l!: import('@xaendar/core/signals').Computed<number>;
           m!: s.ReadonlySignal<number>;
+          n!: s.WritableComputed<number>;
         }
       `);
 
-      expect(members).toEqual(['i', 'j', 'k', 'l', 'm']);
+      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n']);
     });
 
     it('ignores side-effect and default imports of the signals module', () => {

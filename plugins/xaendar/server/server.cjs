@@ -32039,7 +32039,7 @@ var import_typescript22 = require("typescript");
 // ../packages/compiler/src/utils/extract-component-members/extract-component-members.utils.ts
 var import_typescript21 = require("typescript");
 var SIGNAL_MODULE_SPECIFIERS = /* @__PURE__ */ new Set(["@xaendar/core/signals"]);
-var SIGNAL_EXPORTS = /* @__PURE__ */ new Set(["signal", "computed", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "QuerySignal", "ReadonlySignal"]);
+var SIGNAL_EXPORTS = /* @__PURE__ */ new Set(["signal", "computed", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "QuerySignal", "ReadonlySignal", "WritableComputed"]);
 var FUNCTION_FINDER = {
   local: (statement, localName) => (0, import_typescript21.isFunctionDeclaration)(statement) && statement.name?.text === localName ? statement : void 0,
   exported: (statement, exportedName) => (0, import_typescript21.isFunctionDeclaration)(statement) && isExportedAs(statement, exportedName) ? statement : void 0

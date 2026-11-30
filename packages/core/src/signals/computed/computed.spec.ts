@@ -60,3 +60,165 @@ describe('computed', () => {
     expect(value()).toBe(4);
   });
 });
+
+describe('computed writable', () => {
+  it('reads the value set until a signal the callback reads changes, then derives it again', () => {
+    const source = signal(1);
+    const value = computed(() => source() * 2, { writable: true });
+    expect(value()).toBe(2);
+
+    value.set(10);
+    expect(value()).toBe(10);
+    expect(value.get()).toBe(10);
+
+    source.set(2);
+    expect(value()).toBe(4);
+  });
+
+  it('drops the value set when a signal the callback reads changes, even when the callback derives the same value', () => {
+    const results = signal(['a']);
+    const page = computed(() => {
+      results();
+      return 1;
+    }, { writable: true });
+    page.update(current => current + 1);
+    expect(page()).toBe(2);
+    expect(page()).toBe(2);
+
+    results.set(['b']);
+    expect(page()).toBe(1);
+  });
+
+  it('keeps the value set while the signals the callback read hold the same values', () => {
+    const source = signal(1);
+    const value = computed(() => source() * 2, { writable: true });
+    value.set(10);
+    source.set(2);
+    source.set(1);
+
+    expect(value()).toBe(10);
+  });
+
+  it('keeps the value set while a computed signal the callback reads throws the same error', () => {
+    const failure = new Error('failed');
+    const fails = signal(true);
+    const check = computed(() => {
+      if (fails()) {
+        throw failure;
+      }
+
+      return 1;
+    });
+    const watcher = new Signal.subtle.Watcher(() => undefined);
+    watcher.watch((check as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE]);
+    const value = computed(() => check(), { writable: true });
+    value.set(3);
+
+    expect(value()).toBe(3);
+  });
+
+  it('keeps a value set before the first read', () => {
+    const value = computed(() => 1, { writable: true });
+    value.set(5);
+
+    expect(value()).toBe(5);
+  });
+
+  it('gives the callback the previous value, the one set or derived, undefined on its first run', () => {
+    const items = signal(['a', 'b', 'c']);
+    const previousValues = new Array<string | undefined>();
+    const selected = computed<string>(previous => {
+      previousValues.push(previous);
+      return previous !== undefined && items().includes(previous) ? previous : items()[0];
+    }, { writable: true });
+    expect(selected()).toBe('a');
+
+    selected.set('c');
+    items.set(['b', 'c']);
+    expect(selected()).toBe('c');
+
+    items.set(['b']);
+    expect(selected()).toBe('b');
+    expect(previousValues[0]).toBeUndefined();
+    expect(previousValues).toContain('c');
+  });
+
+  it('updates from the current value', () => {
+    const value = computed(() => 1, { writable: true });
+    const runs = vi.fn(() => value.update(current => current + 1));
+    const reader = computed(() => runs());
+    reader();
+    value.update(current => current + 1);
+
+    expect(value()).toBe(3);
+    expect(runs).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives itself typed without set and update from asReadonly, sharing its methods with every writable computed', () => {
+    const first = computed(() => 1, { writable: true });
+    const second = computed(() => 2, { writable: true });
+    const readonly = first.asReadonly();
+    expect(readonly).toBe(first);
+    expect(first.set).toBe(second.set);
+    // @ts-expect-error a read-only computed has no set
+    expect(readonly.set).toBe(first.set);
+  });
+
+  it('has no set when not writable', () => {
+    const value = computed(() => 1);
+    // @ts-expect-error a computed is not writable without the option
+    expect(value.set).toBeUndefined();
+  });
+
+  it('tells the readers of a value set and of a value derived again, as its equals decides', () => {
+    const source = signal(1);
+    const value = computed(() => source(), { writable: true, equals: (previous, next) => previous % 2 === next % 2 });
+    const reader = computed(() => value());
+    const watcher = new Signal.subtle.Watcher(() => undefined);
+    watcher.watch((reader as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE]);
+    expect(reader()).toBe(1);
+
+    value.set(3);
+    expect(reader()).toBe(1);
+
+    value.set(4);
+    expect(reader()).toBe(4);
+
+    source.set(5);
+    expect(reader()).toBe(5);
+  });
+
+  it('notifies a watcher of a value set', () => {
+    const value = computed(() => 1, { writable: true });
+    const node = (value as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE];
+    const notify = vi.fn();
+    const watcher = new Signal.subtle.Watcher(notify);
+    watcher.watch(node);
+    node.get();
+
+    value.set(2);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(value()).toBe(2);
+  });
+
+  it('throws the error of the callback, unless a value set since its run hides it', () => {
+    const fails = signal(true);
+    const value = computed(() => {
+      if (fails()) {
+        throw new Error('failed');
+      }
+
+      return 1;
+    }, { writable: true });
+    expect(() => value()).toThrow('failed');
+
+    value.set(7);
+    expect(value()).toBe(7);
+
+    fails.set(false);
+    expect(value()).toBe(1);
+
+    fails.set(true);
+    expect(() => value()).toThrow('failed');
+  });
+});
