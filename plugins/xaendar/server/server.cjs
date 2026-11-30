@@ -21492,35 +21492,8 @@ var CompilerContext = class {
   }
 };
 
-// ../packages/compiler/src/generator/states/generate-element/generate-element.state.ts
-var import_typescript6 = require("typescript");
-
-// ../packages/compiler/src/utils/element-selector/element-selector.utils.ts
-function getElementSelector({ tagName, is, scope }) {
-  return scope === void 0 ? is ?? tagName : `${scope}:${tagName}`;
-}
-function splitScopedSelector(selector) {
-  const colon = selector.indexOf(":");
-  return colon === -1 ? [void 0, selector] : [selector.slice(0, colon), selector.slice(colon + 1)];
-}
-function isCustomElementSelector(selector) {
-  return isValidCustomElementName(splitScopedSelector(selector)[1], false);
-}
-
-// ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
+// ../packages/compiler/src/utils/template-walker/template-walker.utils.ts
 var import_typescript5 = require("typescript");
-function readsEvent(node) {
-  if ((0, import_typescript5.isIdentifier)(node)) {
-    return node.text === "$event";
-  }
-  if ((0, import_typescript5.isPropertyAccessExpression)(node)) {
-    return readsEvent(node.expression);
-  }
-  if ((0, import_typescript5.isPropertyAssignment)(node)) {
-    return readsEvent(node.initializer);
-  }
-  return (0, import_typescript5.forEachChild)(node, readsEvent) ?? false;
-}
 
 // ../packages/compiler/src/parser/utils/for-variables/for-variables.utils.ts
 var FOR_IMPLICIT_VARIABLES = ["$index", "$first", "$last", "$even", "$odd", "$count"];
@@ -21536,8 +21509,19 @@ function getForVariables(node) {
   return variables;
 }
 
+// ../packages/compiler/src/utils/element-selector/element-selector.utils.ts
+function getElementSelector({ tagName, is, scope }) {
+  return scope === void 0 ? is ?? tagName : `${scope}:${tagName}`;
+}
+function splitScopedSelector(selector) {
+  const colon = selector.indexOf(":");
+  return colon === -1 ? [void 0, selector] : [selector.slice(0, colon), selector.slice(colon + 1)];
+}
+function isCustomElementSelector(selector) {
+  return isValidCustomElementName(splitScopedSelector(selector)[1], false);
+}
+
 // ../packages/compiler/src/utils/template-walker/template-walker.utils.ts
-var import_typescript7 = require("typescript");
 function walkTemplate(ast, metadatas, visitor, server = false) {
   new TemplateWalker(metadatas, visitor, server).walkScope(ast, /* @__PURE__ */ new Set());
 }
@@ -21654,7 +21638,7 @@ var TemplateWalker = class {
       }
       case 18 /* Render */:
         this._visitor.render?.(node);
-        if (!(0, import_typescript7.isIdentifier)(node.calleeExpression)) {
+        if (!(0, import_typescript5.isIdentifier)(node.calleeExpression)) {
           this._visitor.expression?.(node.calleeExpression, variables);
         }
         for (let i2 = 0; i2 < node.arguments.length; i2++) {
@@ -21926,6 +21910,24 @@ function declareVariable(scopeVariables, variables, name) {
   scopeVariables ??= new Set(variables);
   scopeVariables.add(name);
   return scopeVariables;
+}
+
+// ../packages/compiler/src/generator/states/generate-element/generate-element.state.ts
+var import_typescript7 = require("typescript");
+
+// ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
+var import_typescript6 = require("typescript");
+function readsEvent(node) {
+  if ((0, import_typescript6.isIdentifier)(node)) {
+    return node.text === "$event";
+  }
+  if ((0, import_typescript6.isPropertyAccessExpression)(node)) {
+    return readsEvent(node.expression);
+  }
+  if ((0, import_typescript6.isPropertyAssignment)(node)) {
+    return readsEvent(node.initializer);
+  }
+  return (0, import_typescript6.forEachChild)(node, readsEvent) ?? false;
 }
 
 // ../packages/compiler/src/utils/render-target/render-target.utils.ts
