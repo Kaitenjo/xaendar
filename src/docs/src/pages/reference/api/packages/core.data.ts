@@ -812,6 +812,22 @@ export const CORE_API: ApiPackage = {
       guides: ['templates/reusable-templates']
     },
     {
+      name: 'ElementEventMap',
+      kind: 'type',
+      signature: `type ElementEventMap<Element> = HTMLElementEventMap
+  & { [Name in Outputs<Element>]: CustomEvent<OutputDetail<Element[Name]>> }
+  & { [Event in ModelChangeName<Element>]: CustomEvent<ModelChangeValue<Element, Event>> };`,
+      guides: ['tools/integrations', 'components/outputs']
+    },
+    {
+      name: 'ElementProperties',
+      kind: 'type',
+      signature: `type ElementProperties<Element> = {
+  -readonly [Name in Inputs<Element>]?: IncomingValue<Element[Name]>;
+};`,
+      guides: ['tools/integrations']
+    },
+    {
       name: 'TemplateRef',
       kind: 'type',
       signature: 'type TemplateRef<Params extends unknown[] = []> = {\n  readonly __template: (...params: Params) => void;\n};',

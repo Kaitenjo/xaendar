@@ -4332,6 +4332,12 @@
             "example1": "A Next.js application, exported as a static site"
           }
         },
+        "types": {
+          "title": "Types outside Xaendar",
+          "p1": "Every component types its own events: <code>addEventListener</code> of its element knows the <code>detail</code> of each <code>@Event</code> and of the change event of each <code>@Model</code> (<a href=\"#/en/reference/api/core/ElementEventMap\"><code>ElementEventMap</code></a>). TypeScript does not know which class a tag belongs to, though: declare the tags of the components of the application in <code>HTMLElementTagNameMap</code>, so that <code>querySelector</code> and <code>createElement</code> give their class.",
+          "p2": "A library built with <code>buildLibrary</code> writes these declarations by itself. <code>xaendar-elements.d.ts</code>, read with its entry, types its tags in the DOM; <code>xaendar-jsx.d.ts</code> and <code>xaendar-vue.d.ts</code>, imported by the applications that need them as <code>@acme/ui/jsx</code> and <code>@acme/ui/vue</code>, type them in JSX and in the templates of Vue, the inputs as props with the type they accept (<a href=\"#/en/reference/api/core/ElementProperties\"><code>ElementProperties</code></a>) and a listener per event.",
+          "p3": "Some things stay untyped. The input of an element read in TypeScript is its <code>InputSignal</code>, so <code>picker.value = 3</code>, which writes it at run time, is a type error: assign it through a variable typed with <code>ElementProperties</code>, or bind it from a template. Vue turns <code>@valueChange</code> into the event <code>value-change</code>, so its declarations leave out the events with an upper case letter, the change events of the models among them. Angular checks nothing on a tag accepted by <code>CUSTOM_ELEMENTS_SCHEMA</code>."
+        },
         "checklist": {
           "title": "Checklist",
           "li1": "Build the components: the two plugins in the configuration of the host when it builds with Vite, a project of their own otherwise.",

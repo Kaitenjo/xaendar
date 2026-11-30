@@ -4332,6 +4332,12 @@
             "example1": "Un’applicazione Next.js, esportata come sito statico"
           }
         },
+        "types": {
+          "title": "Tipi fuori da Xaendar",
+          "p1": "Ogni componente tipizza i propri eventi: <code>addEventListener</code> del suo elemento conosce il <code>detail</code> di ogni <code>@Event</code> e dell'evento di cambio di ogni <code>@Model</code> (<a href=\"#/it/reference/api/core/ElementEventMap\"><code>ElementEventMap</code></a>). TypeScript però non sa a quale classe appartiene un tag: dichiara i tag dei componenti dell'applicazione in <code>HTMLElementTagNameMap</code>, così <code>querySelector</code> e <code>createElement</code> restituiscono la loro classe.",
+          "p2": "Una libreria costruita con <code>buildLibrary</code> scrive queste dichiarazioni da sola. <code>xaendar-elements.d.ts</code>, letto con la sua entry, tipizza i suoi tag nel DOM; <code>xaendar-jsx.d.ts</code> e <code>xaendar-vue.d.ts</code>, importati dalle applicazioni che ne hanno bisogno come <code>@acme/ui/jsx</code> e <code>@acme/ui/vue</code>, li tipizzano in JSX e nei template di Vue: gli input come props con il tipo che accettano (<a href=\"#/it/reference/api/core/ElementProperties\"><code>ElementProperties</code></a>) e un listener per ogni evento.",
+          "p3": "Alcune cose restano senza tipi. L'input di un elemento letto in TypeScript è il suo <code>InputSignal</code>, quindi <code>picker.value = 3</code>, che a runtime lo scrive, è un errore di tipo: assegnalo tramite una variabile tipizzata con <code>ElementProperties</code>, oppure legalo da un template. Vue trasforma <code>@valueChange</code> nell'evento <code>value-change</code>, quindi le sue dichiarazioni escludono gli eventi con una lettera maiuscola, tra cui gli eventi di cambio dei model. Angular non controlla nulla su un tag accettato da <code>CUSTOM_ELEMENTS_SCHEMA</code>."
+        },
         "checklist": {
           "title": "Checklist",
           "li1": "Costruisci i componenti: i due plugin nella configurazione dell’app ospite se usa Vite, un progetto a parte altrimenti.",

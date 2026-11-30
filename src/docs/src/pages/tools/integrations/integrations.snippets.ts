@@ -29,3 +29,40 @@ export default defineConfig({
   ]
 });`
 };
+
+/**
+ * The snippet `elements.d.ts` of an application declaring the tags of its own components, shown by the page
+ * tools/integrations.
+ */
+export const INTEGRATIONS_TAG_NAME_MAP: SourceFile = {
+  name: 'elements.d.ts',
+  lang: 'ts',
+  code: `import type { QtyPickerComponent } from './qty-picker/qty-picker.xd.component';
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'ex-qty-picker': QtyPickerComponent;
+  }
+}
+
+// Elsewhere: the element and its events are typed by the class
+const picker = document.querySelector('ex-qty-picker')!;
+picker.addEventListener('changed', event => console.log(event.detail));`
+};
+
+/**
+ * The snippet `main.tsx` of an application using the components of a library built with \`buildLibrary\` in React and
+ * in Vue, shown by the page tools/integrations.
+ */
+export const INTEGRATIONS_LIBRARY_TYPES: SourceFile = {
+  name: 'main.tsx',
+  lang: 'ts',
+  code: `// The tags of the library are typed in the DOM as soon as its package is imported
+import '@acme/ui';
+// In JSX (React 19): props for the inputs, on + the exact name of each event
+import type {} from '@acme/ui/jsx';
+// In the templates of Vue: props for the inputs, @name for the events with a lowercase name
+import type {} from '@acme/ui/vue';
+
+const panel = <ui-card size="3" onclosed={event => console.log(event.detail.reason)} />;`
+};
