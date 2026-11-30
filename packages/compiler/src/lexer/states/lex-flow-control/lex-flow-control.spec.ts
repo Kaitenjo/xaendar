@@ -9,6 +9,22 @@ import { lexFlowControl } from './lex-flow-control';
 const context: LexerTransitionFunctionContext = { history: [], tokens: [] };
 
 describe('lexFlowControl', () => {
+  it.each([
+    ['@else on its own line', '@if (a) {x}\n@else\n{y}', [TokenType.IF, TokenType.ELSE]],
+    ['@else if separated by a tab', '@if (a) {x} @else\tif (b) {y}', [TokenType.IF, TokenType.ELSE_IF]],
+    ['@else if separated by several spaces and a line break', '@if (a) {x} @else  \n if (b) {y}', [TokenType.IF, TokenType.ELSE_IF]],
+    ['@let followed by a line break', '@let\ntotal = 1;', [TokenType.LET]],
+    ['@defer followed by a line break', '@defer\n(idle) {x}', [TokenType.DEFER]]
+  ])('reads a keyword followed by any whitespace, %s', (_description, template, keywords) => {
+    const types = new Lexer(template).tokenize().map(({ type }) => type);
+
+    expect(types.filter(type => keywords.includes(type))).toEqual(keywords);
+  });
+
+  it('reads @else followed by a word merely starting with if as the keyword of a block', () => {
+    expect(lexFlowControl(new LexerCursor('@else  iffy {'), context)).toEqual({ state: LexerState.FLOW_CONTROL_BLOCK, tokens: [{ type: TokenType.ELSE }] });
+  });
+
   it('recognises @for', () => {
     const cursor = new LexerCursor('@for (x of y) {');
     expect(lexFlowControl(cursor, context)).toEqual({

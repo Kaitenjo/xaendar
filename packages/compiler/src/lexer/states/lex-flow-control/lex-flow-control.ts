@@ -10,6 +10,12 @@ import { LexerTransitionFunctionReturnType } from '../../types/transition-functi
 const NEVER_KEYWORD = /never(?![\w$])/y;
 
 /**
+ * The keywords of the blocks, each one followed by whitespace (a space, a tab or a line break), as the other states read
+ * it: matched from the cursor (see `peekMatch`), one per keyword.
+ */
+const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(['for', 'if', 'empty', 'else', 'switch', 'case', 'default', 'hydrate', 'client', 'placeholder', 'render', 'let', 'import', 'try', 'catch', 'defer', 'loading', 'error'].map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
+
+/**
  * Dispatches on a `@keyword` to determine which flow-control directive begins here.
  * Recognises `@if`, `@for`, `@empty`, `@else`, `@switch`, `@case`, `@default`, `@hydrate`, `@client`, `@placeholder`, `@try`,
  * `@catch`, `@defer`, `@loading`, `@error`, `@render`, `@let` and `@import`. The parentheses following `@catch`, `@error`,
@@ -29,7 +35,7 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
   // Consume '@' character
   cursor.advance();
 
-  if (cursor.peekMatch('for ')) {
+  if (matchesKeyword(cursor, 'for')) {
     cursor.advance(4);
     retVal = {
       state: LexerState.FLOW_CONTROL_CONDITION,
@@ -38,7 +44,7 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
       }],
       pushState: true
     };
-  } else if (cursor.peekMatch('if ')) {
+  } else if (matchesKeyword(cursor, 'if')) {
     cursor.advance(2);
     retVal = {
       state: LexerState.FLOW_CONTROL_CONDITION,
@@ -47,28 +53,14 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
       }],
       pushState: true
     };
-  } else if (cursor.peekMatch('else if ')) {
-    cursor.advance(8);
-    retVal = {
-      state: LexerState.FLOW_CONTROL_CONDITION,
-      tokens: [{
-        type: TokenType.ELSE_IF
-      }],
-      pushState: true
-    };
-  } else if (cursor.peekMatch('empty ')) {
+  } else if (matchesKeyword(cursor, 'empty')) {
     cursor.advance(6);
     // Read with its parentheses, if any, which the parser rejects: @empty takes no parameters
     retVal = lexBlockWithParameters(cursor, TokenType.EMPTY);
-  } else if (cursor.peekMatch('else ')) {
+  } else if (matchesKeyword(cursor, 'else')) {
     cursor.advance(5);
-    retVal = {
-      state: LexerState.FLOW_CONTROL_BLOCK,
-      tokens: [{
-        type: TokenType.ELSE
-      }]
-    };
-  } else if (cursor.peekMatch('switch ')) {
+    retVal = lexElse(cursor);
+  } else if (matchesKeyword(cursor, 'switch')) {
     cursor.advance(7);
     retVal = {
       state: LexerState.FLOW_CONTROL_CONDITION,
@@ -77,7 +69,7 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
       }],
       pushState: true
     };
-  } else if (cursor.peekMatch('case ')) {
+  } else if (matchesKeyword(cursor, 'case')) {
     cursor.advance(5);
     retVal = {
       state: LexerState.CASE_FLOW_CONTROL_CONDITION,
@@ -86,13 +78,13 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
       }],
       pushState: true
     };
-  } else if (cursor.peekMatch('default ')) {
+  } else if (matchesKeyword(cursor, 'default')) {
     cursor.advance(8);
     retVal = lexDefault(cursor, context);
-  } else if (cursor.peekMatch('hydrate ')) {
+  } else if (matchesKeyword(cursor, 'hydrate')) {
     cursor.advance(8);
     retVal = lexBlockWithParameters(cursor, TokenType.HYDRATE);
-  } else if (cursor.peekMatch('client ')) {
+  } else if (matchesKeyword(cursor, 'client')) {
     cursor.advance(7);
     retVal = {
       state: LexerState.FLOW_CONTROL_BLOCK,
@@ -100,10 +92,10 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
         type: TokenType.CLIENT
       }]
     };
-  } else if (cursor.peekMatch('placeholder ')) {
+  } else if (matchesKeyword(cursor, 'placeholder')) {
     cursor.advance(12);
     retVal = lexBlockWithParameters(cursor, TokenType.PLACEHOLDER);
-  } else if (cursor.peekMatch('render ')) {
+  } else if (matchesKeyword(cursor, 'render')) {
     cursor.advance(7);
     retVal = {
       state: LexerState.RENDER,
@@ -111,7 +103,7 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
         type: TokenType.RENDER
       }]
     };
-  } else if (cursor.peekMatch('let ')) {
+  } else if (matchesKeyword(cursor, 'let')) {
     cursor.advance(4);
     retVal = {
       state: LexerState.LET,
@@ -119,12 +111,12 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
         type: TokenType.LET
       }]
     };
-  } else if (cursor.peekMatch('import ')) {
+  } else if (matchesKeyword(cursor, 'import')) {
     cursor.advance(7);
     retVal = {
       state: LexerState.IMPORT
     };
-  } else if (cursor.peekMatch('try ')) {
+  } else if (matchesKeyword(cursor, 'try')) {
     cursor.advance(4);
     retVal = {
       state: LexerState.FLOW_CONTROL_BLOCK,
@@ -132,16 +124,16 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
         type: TokenType.TRY
       }]
     };
-  } else if (cursor.peekMatch('catch ')) {
+  } else if (matchesKeyword(cursor, 'catch')) {
     cursor.advance(6);
     retVal = lexBlockWithParameters(cursor, TokenType.CATCH);
-  } else if (cursor.peekMatch('defer ')) {
+  } else if (matchesKeyword(cursor, 'defer')) {
     cursor.advance(6);
     retVal = lexBlockWithParameters(cursor, TokenType.DEFER);
-  } else if (cursor.peekMatch('loading ')) {
+  } else if (matchesKeyword(cursor, 'loading')) {
     cursor.advance(8);
     retVal = lexBlockWithParameters(cursor, TokenType.LOADING);
-  } else if (cursor.peekMatch('error ')) {
+  } else if (matchesKeyword(cursor, 'error')) {
     cursor.advance(6);
     retVal = lexBlockWithParameters(cursor, TokenType.ERROR);
   } else {
@@ -149,6 +141,39 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
   }
 
   return retVal
+}
+
+/**
+ * Tells whether a keyword of a block, followed by whitespace, starts right after the cursor (see {@link KEYWORDS}).
+ *
+ * @param cursor - The lexer cursor positioned before the keyword.
+ * @param keyword - The keyword.
+ * @returns `true` when it does.
+ */
+function matchesKeyword(cursor: LexerCursor, keyword: string): boolean {
+  return cursor.peekMatch(KEYWORDS.get(keyword)!);
+}
+
+/**
+ * Lexes what follows `@else`: the condition of an `@else if`, the keywords separated by any whitespace, or the block of
+ * the `@else`.
+ *
+ * @param cursor - The lexer cursor positioned on the whitespace after `@else`.
+ * @returns Transition result with the ELSE_IF token and the condition, or the ELSE token and the block.
+ */
+function lexElse(cursor: LexerCursor): LexerTransitionFunctionReturnType {
+  // The whitespace is skipped only before an `if`: the end of the template right after `@else` is the parser's to report
+  if (!cursor.peekMatchAfterSpaces('if')) {
+    return { state: LexerState.FLOW_CONTROL_BLOCK, tokens: [{ type: TokenType.ELSE }] };
+  }
+
+  cursor.skipSpaces();
+  if (matchesKeyword(cursor, 'if')) {
+    cursor.advance(3);
+    return { state: LexerState.FLOW_CONTROL_CONDITION, tokens: [{ type: TokenType.ELSE_IF }], pushState: true };
+  }
+
+  return { state: LexerState.FLOW_CONTROL_BLOCK, tokens: [{ type: TokenType.ELSE }] };
 }
 
 /**
