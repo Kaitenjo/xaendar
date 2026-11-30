@@ -139,7 +139,9 @@ describe('parseForExpression', () => {
     ['an unknown implicit variable', 'item of items; track item; f = $foo', 'is not a known implicit variable'],
     ['an empty alias identifier', 'item of items; track item; = $index', 'is not a valid alias identifier'],
     ['an invalid alias identifier', 'item of items; track item; 1a = $index', 'is not a valid alias identifier'],
-    ['a duplicated implicit alias', 'item of items; track item; a = $index, b = $index', 'is already aliased']
+    ['a duplicated implicit alias', 'item of items; track item; a = $index, b = $index', 'is already aliased'],
+    ['an alias in a fourth section', 'item of items; track item; i = $index; c = $count', '@for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. \'i = $index, c = $count\'.'],
+    ['any text in a fourth section', 'item of items; track item; i = $index; anything', '@for has at most three sections']
   ])('throws for %s', (_name, source, message) => {
     expect(() => parseForExpression(source)).toThrow(message);
   });

@@ -117,6 +117,11 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
     throw '@for requires at least one of these forms: "item of items()" or "numberItems()".';
   }
 
+  // A fourth section would be ignored, its aliases with it
+  if (sections.length > 3) {
+    throw '@for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. \'i = $index, c = $count\'.';
+  }
+
   // ---- Section 1: "item of items" or "items" ----
   const { text: iterSection, offset: iterOffset } = sections[0];
   const aliasMatch = ITEM_ALIAS.exec(iterSection);
