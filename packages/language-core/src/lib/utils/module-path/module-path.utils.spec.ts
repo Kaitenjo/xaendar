@@ -115,7 +115,9 @@ describe('toModulePath()', () => {
     ['a file of a subdirectory', '/src', '/src/ui/button.ts', './ui/button'],
     ['a file of a parent directory', '/src/pages', '/src/ui/button.ts', '../ui/button'],
     ['paths written with backslashes and another drive case', 'C:\\src\\pages', 'c:/src/ui/button.ts', '../ui/button'],
-    ['an index', '/src', '/src/ui/index.ts', './ui/index']
+    ['an index', '/src', '/src/ui/index.ts', './ui/index'],
+    ['a file of a directory whose name starts with a dot', '/src', '/src/.shared/button.ts', './.shared/button'],
+    ['a file whose name starts with two dots', '/src', '/src/..button.ts', './..button']
   ])('writes the path of %s', (_name, baseDir, fileName, expected) => {
     expect(toModulePath(baseDir, fileName)).toBe(expected);
   });

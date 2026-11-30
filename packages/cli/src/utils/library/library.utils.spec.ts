@@ -152,4 +152,14 @@ describe('addLibraryExport()', () => {
 
     expect(readFileSync(entry, 'utf-8')).toBe('export * from \'../src/ui-card/ui-card.xd.component\';\n');
   });
+
+  it('writes a relative path for a component of a folder whose name starts with a dot', () => {
+    const dir = join(root, 'dot-folder');
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    const entry = join(dir, 'src', 'public-api.ts');
+
+    addLibraryExport(entry, join(dir, 'src', '.internal', 'ui-card', 'ui-card.xd.component.ts'));
+
+    expect(readFileSync(entry, 'utf-8')).toBe('export * from \'./.internal/ui-card/ui-card.xd.component\';\n');
+  });
 });

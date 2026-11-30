@@ -132,6 +132,7 @@ function toLibrarySpecifier(specifier: string, fileName: string, { program, base
   }
 
   const path = posix.relative(posix.dirname(toPosixPath(fileName)), target).replace(/(?:\.d)?\.([cm]?)tsx?$/, '.$1js');
-  const relative = path.startsWith('.') ? path : `./${path}`;
+  // A name can start with a dot (`.shared/badge`): only `../` makes the path relative already
+  const relative = path.startsWith('../') ? path : `./${path}`;
   return relative === specifier ? undefined : relative;
 }

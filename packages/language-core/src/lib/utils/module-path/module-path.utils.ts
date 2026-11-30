@@ -56,7 +56,8 @@ export function resolveModulePath(baseDir: string, modulePath: string, compilerO
  */
 export function toModulePath(baseDir: string, fileName: string): string {
   const path = posix.relative(normalizeFileName(baseDir), normalizeFileName(fileName)).replace(/\.ts$/, '');
-  return path.startsWith('.') ? path : `./${path}`;
+  // A name can start with a dot (`.shared/button`): only `../` makes the path relative already
+  return path.startsWith('../') ? path : `./${path}`;
 }
 
 /**
