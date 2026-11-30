@@ -13,8 +13,9 @@
  */
 export function toPascalCase(str: string): string {
   return str
-    .replace(/[-_.](.)/g, (_, c: string) => c.toUpperCase())
-    .replace(/^(.)/, (_, c: string) => c.toUpperCase());
+    // Several separators in a row are one
+    .replace(/[-_.]+(.)/g, (_match, char: string) => char.toUpperCase())
+    .replace(/^(.)/, (_match, char: string) => char.toUpperCase());
 }
 
 /**

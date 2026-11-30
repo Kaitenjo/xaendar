@@ -21,6 +21,11 @@ describe('toPascalCase()', () => {
   it('capitalizes a single lowercase word', () => {
     expect(toPascalCase('button')).toBe('Button');
   });
+
+  it('reads several separators in a row as one', () => {
+    expect(toPascalCase('my--button')).toBe('MyButton');
+    expect(toPascalCase('my-_.button')).toBe('MyButton');
+  });
 });
 
 describe('toKebabCase()', () => {
