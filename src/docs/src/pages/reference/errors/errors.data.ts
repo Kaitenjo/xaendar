@@ -190,6 +190,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] Expected an expression.',
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'row(, item)' misses an expression.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.",
+    page: 'templates/for'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] 'FirstAssignment' is not allowed inside template expressions.",
     page: 'templates/expressions'
   },

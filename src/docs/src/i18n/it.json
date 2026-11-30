@@ -4440,7 +4440,7 @@
   "errors": {
     "[Lexer] Unknown flow-control keyword": {
       "cause": "Una @ nel testo apre un blocco: una keyword scritta senza spazio prima della parentesi (@if(…)), una keyword che non esiste (@unless, @foreach), o una @ semplice, come in un indirizzo email.",
-      "fix": "Scrivi uno spazio dopo la keyword, e &commat; o un’interpolazione come { '@' } per una @ letterale."
+      "fix": "Scrivi uno spazio, un tab o un a capo dopo la keyword, e &commat; o un’interpolazione come { '@' } per una @ letterale."
     },
     "[Lexer] Comment never closed: '<!--' without '-->'": {
       "cause": "Un commento HTML aperto con <!-- e mai chiuso.",
@@ -4529,6 +4529,18 @@
     "[Parser] 'user(); as u' must be a single expression, got '; as u' after 'user()'.": {
       "cause": "Più di un’espressione dove ne è attesa una, come in @if (x; as y) o a; b.",
       "fix": "Scrivi una sola espressione; rileggi il valore dentro il blocco."
+    },
+    "[Parser] Expected an expression.": {
+      "cause": "Unâ€™espressione che contiene solo spazi o commenti, come in @if () o title=\"{}\", che verrebbe scritta come niente.",
+      "fix": "Scrivi lâ€™espressione; rimuovi il binding o il blocco se non ne ha."
+    },
+    "[Parser] 'row(, item)' misses an expression.": {
+      "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto lâ€™argomento seguente.",
+      "fix": "Scrivi ogni argomento, o rimuovi la virgola in piÃ¹."
+    },
+    "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
+      "cause": "Un @for con una quarta sezione, come in track item; i = $index; c = $count: verrebbe ignorata, con i suoi alias.",
+      "fix": "Scrivi gli alias nella terza sezione, separati da virgole: track item; i = $index, c = $count."
     },
     "[Parser] 'FirstAssignment' is not allowed inside template expressions.": {
       "cause": "Un costrutto vietato nelle espressioni. Lo stesso messaggio nomina gli altri: 'new', function expression, 'ThisKeyword', 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
