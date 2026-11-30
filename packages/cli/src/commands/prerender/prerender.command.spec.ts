@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveConfig } from 'vite';
@@ -63,6 +63,39 @@ describe('prerenderCommand()', () => {
 
     expect(readFileSync(join(projectDir, 'dist', 'client', 'about', 'index.html'), 'utf-8')).toBe('<body><app-root>/about</app-root></body>');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'team', 'index.html'), 'utf-8')).toBe('<body><app-root>/team</app-root></body>');
+  });
+
+  it('writes a route into the folder named by its decoded path, which a static server reads, rendering the path as a server gives it', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/café', '/about us', '/100%zz', '/..news'] } }));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'café', 'index.html'), 'utf-8')).toBe('<body><app-root>/caf%C3%A9</app-root></body>');
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'about us', 'index.html'), 'utf-8')).toBe('<body><app-root>/about%20us</app-root></body>');
+    // A path that cannot be decoded names its folder as it is written
+    expect(readFileSync(join(projectDir, 'dist', 'client', '100%zz', 'index.html'), 'utf-8')).toBe('<body><app-root>/100%zz</app-root></body>');
+    expect(readFileSync(join(projectDir, 'dist', 'client', '..news', 'index.html'), 'utf-8')).toBe('<body><app-root>/..news</app-root></body>');
+  });
+
+  it('writes a route with a query string into the folder of its path, rendering it with the query string', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/search?q=tea'] } }));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'search', 'index.html'), 'utf-8')).toBe('<body><app-root>/search?q=tea</app-root></body>');
+  });
+
+  it('exits on a route whose decoded path leads outside of the build of the browser, writing no page', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/..%2F..%2Fescaped'] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith('✖  The route /..%2F..%2Fescaped leads outside of the build of the browser: write the path of a page of the application.');
+    expect(existsSync(join(projectDir, 'escaped'))).toBe(false);
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
 
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
