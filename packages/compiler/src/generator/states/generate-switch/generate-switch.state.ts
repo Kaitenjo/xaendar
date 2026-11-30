@@ -44,7 +44,7 @@ export async function generateSwitch(node: SwitchNode, parentNode: string, index
 
   const switchKey = getBlockIdentifier('switch', parentNode, index);
   const resolved = resolveExpression(node.expression, generatorContext);
-  let variables = resolved.variables;
+  let variables: readonly number[] | undefined = resolved.variables;
   const branches = new Array<BlockBranch>();
   const children = node.children;
   for (let i = 0; i < children.length; i++) {

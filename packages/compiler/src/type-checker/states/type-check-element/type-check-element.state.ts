@@ -1084,7 +1084,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
       declared once, at its first argument
     */
     const parameter = parameters[i];
-    if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => other.text === parameter.text) === i) {
+    if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => isIdentifier(other) && other.text === parameter.text) === i) {
       eventContext.addUnresolvableIdentifier(parameter.text);
     }
   }

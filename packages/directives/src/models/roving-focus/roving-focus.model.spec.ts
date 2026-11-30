@@ -72,7 +72,7 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('c');
     expect(stops()).toEqual(['c']);
 
-    container.querySelector('#c')!.focus();
+    container.querySelector<HTMLElement>('#c')!.focus();
     roving.handleEvent(Object.defineProperty(new FocusEvent('focusin'), 'target', { value: container.querySelector('#c') }));
     expect(stops()).toEqual(['c']);
   });
