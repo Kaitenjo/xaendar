@@ -255,6 +255,16 @@ describe('State', () => {
       expect(unwatched).toHaveBeenCalledOnce();
     });
 
+    it('changes nothing for a node that is not a sink, invoking the unwatched callback once', () => {
+      const unwatched = vi.fn();
+      const state = new State(0, { unwatched });
+      const watcher = makeMockWatcher();
+      state.addSink(watcher, PRIVATE);
+      state.removeSink(watcher, PRIVATE);
+      state.removeSink(watcher, PRIVATE);
+      expect(unwatched).toHaveBeenCalledOnce();
+    });
+
     it('does not invoke unwatched callback while other sinks remain', () => {
       const unwatched = vi.fn();
       const state = new State(0, { unwatched });

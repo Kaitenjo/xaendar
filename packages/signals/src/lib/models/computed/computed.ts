@@ -375,7 +375,8 @@ export class Computed<T = any> {
    *
    * If the sinks set becomes empty after removal, propagates the removal
    * recursively up through `#sources`, tearing down the live dependency
-   * chain and allowing garbage collection of un-watched nodes.
+   * chain and allowing garbage collection of un-watched nodes. A node that is
+   * not a sink changes nothing: the chain is torn down once.
    *
    * @param sink - The dependent node to remove.
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -383,6 +384,10 @@ export class Computed<T = any> {
    */
   public removeSink(sink: Computed | Watcher, symbol: symbol) {
     assertPrivateContext(symbol);
+    if (!smallSetHas(this.#sinks, sink)) {
+      return;
+    }
+
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
 
     if (smallSetSize(this.#sinks) === 0) {
@@ -458,11 +463,12 @@ export class Computed<T = any> {
 
     /*
       Only a live Signal is a sink of its sources: it stops being one of the sources it no longer reads. It is the
-      liveness it had before the evaluation that counts: unwatched by its own callback (an effect disposing itself), it
-      left only the sources read until then, and would stay a sink of the others; watched by it, it was the sink of none
+      liveness it had before the evaluation that counts: watched by its own callback, it was the sink of none.
+      Unwatched by it (an effect disposing itself), it left only the sources read until then: it leaves every previous
+      one, the ones it read again after included, a source it left already ignoring it (see `removeSink`)
     */
     if (live) {
-      forEachInSmallSet(previousSources, Computed.#unlinkSourceNotRead, this);
+      forEachInSmallSet(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
     }
     this.#version = GLOBAL_STATE.version;
 
