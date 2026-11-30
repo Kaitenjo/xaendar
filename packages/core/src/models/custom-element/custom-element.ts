@@ -29,6 +29,41 @@ import { runConnection } from '../../utils/try-scope/try-scope.util';
 import type { CustomDirective } from '../custom-directive/custom-directive';
 
 /**
+ * Starts a host directive of a component in the context the component gives its host directives, which the function is
+ * called on (see `HostDirectives.forEach`): a function of the module, so that starting them allocates neither a closure
+ * nor an iterator.
+ *
+ * @param this - The context of the host directives.
+ * @param directive - The directive.
+ */
+function connectHostDirective(this: _Context, directive: CustomDirective): void {
+  directive[DIRECTIVE_CONNECT](this);
+}
+
+/**
+ * Tells a host directive of a component the component rendered.
+ *
+ * @param directive - The directive.
+ */
+function renderedHostDirective(directive: CustomDirective): void {
+  directive[DIRECTIVE_AFTER_RENDER]();
+}
+
+/**
+ * Stops a host directive of a component being destroyed, its error reported in a microtask so that the other ones stop
+ * too.
+ *
+ * @param directive - The directive.
+ */
+function disconnectHostDirective(directive: CustomDirective): void {
+  try {
+    directive[DIRECTIVE_DISCONNECT]();
+  } catch (error) {
+    reportError(error);
+  }
+}
+
+/**
  * Base class for all custom elements registered via `@WebComponent`.
  *
  * Extends `HTMLElement` with Shadow DOM support and the lifecycle hooks
@@ -317,13 +352,7 @@ export class CustomElement extends HTMLElement {
     clear(this._context, false);
 
     // The host directives are stopped after the component, then their effects are disposed
-    for (const directive of this.hostDirectives.values()) {
-      try {
-        directive[DIRECTIVE_DISCONNECT]();
-      } catch (error) {
-        reportError(error);
-      }
-    }
+    this.hostDirectives.forEach(disconnectHostDirective);
 
     this._clearHostDirectivesContext();
 
@@ -404,9 +433,7 @@ export class CustomElement extends HTMLElement {
     // Bound once the queries are up to date, so a `@HostAttribute` can read them
     _bindHost(this, this, this._context);
     // The host directives, started before the component, see it rendered before it does
-    for (const directive of this.hostDirectives.values()) {
-      directive[DIRECTIVE_AFTER_RENDER]();
-    }
+    this.hostDirectives.forEach(renderedHostDirective);
 
     this.afterRender?.();
     // Hydrated: nothing keeps the marks of its adoption any longer
@@ -460,13 +487,8 @@ export class CustomElement extends HTMLElement {
    */
   private _start(): void {
     this._state = 'rendering';
-    /*
-      The host directives are started before the component, so its `onInit` finds them ready
-      ! is a safe assertion because if hostDirective has at least 1 value the context has been initialized
-    */
-    for (const directive of this.hostDirectives.values()) {
-      directive[DIRECTIVE_CONNECT](this._hostDirectivesContext!);
-    }
+    // The host directives are started before the component, so its `onInit` finds them ready, in the context they have
+    this.hostDirectives.forEach(connectHostDirective, this._hostDirectivesContext);
 
     this.onInit?.();
   }

@@ -3,6 +3,7 @@ import type { Constructor, Dictionary } from '@xaendar/types';
 import { DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
+import { HostDirectiveMap } from '../../models/host-directive-map/host-directive-map';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { SettableInputSignal } from '../../signals/types/settable-input-signal.type';
 import type { ExposedInput } from '../../types/web-component/exposed-input.type';
@@ -94,7 +95,8 @@ const CHECKED_FIELDS = new WeakSet<object>();
  * values bound to its exposed inputs before the element was upgraded, by the templates or by code outside them.
  *
  * @param element - The component the directives are applied to.
- * @returns The instances of the directives, keyed by the class of the directive, empty when the component has none.
+ * @returns The instances of the directives, keyed by the class of the directive (see `HostDirectiveMap`), empty when the
+ *   component has none.
  * @throws When the host directives of the class cannot be resolved (see {@link _resolveHostDirectives}).
  */
 export function _createHostDirectives(element: CustomElement): HostDirectives {
@@ -103,21 +105,39 @@ export function _createHostDirectives(element: CustomElement): HostDirectives {
     return EMPTY_MAP as HostDirectives;
   }
 
-  const instances = new Map<Constructor<CustomDirective>, CustomDirective>();
-  for (let i = 0; i < directives.length; i++) {
-    const { directive: Directive, events } = directives[i];
-    const directive = new Directive();
-    directive[SET_DIRECTIVE_ELEMENT] = element;
-    directive[DIRECTIVE_ORDER] = i;
-    directive[SET_DIRECTIVE_EVENTS] = events;
-    instances.set(Directive, directive);
+  let instances: CustomDirective | CustomDirective[];
+  if (directives.length === 1) {
+    instances = createHostDirective(element, directives, 0);
+  } else {
+    instances = new Array<CustomDirective>(directives.length);
+    for (let i = 0; i < directives.length; i++) {
+      instances[i] = createHostDirective(element, directives, i);
+    }
   }
 
+  const hostDirectives = new HostDirectiveMap(directives, instances) as unknown as HostDirectives;
   if (inputs) {
-    restorePreUpgradeInputs(element, instances, inputs);
+    restorePreUpgradeInputs(element, hostDirectives, inputs);
   }
 
-  return instances as unknown as HostDirectives;
+  return hostDirectives;
+}
+
+/**
+ * Creates a host directive of a component, applied to its element.
+ *
+ * @param element - The component.
+ * @param directives - The host directives of its class.
+ * @param index - The position of the directive among them, its order among the directives of the element.
+ * @returns The instance.
+ */
+function createHostDirective(element: CustomElement, directives: ResolvedHostDirectives['directives'], index: number): CustomDirective {
+  const { directive: Directive, events } = directives[index];
+  const directive = new Directive();
+  directive[SET_DIRECTIVE_ELEMENT] = element;
+  directive[DIRECTIVE_ORDER] = index;
+  directive[SET_DIRECTIVE_EVENTS] = events;
+  return directive;
 }
 
 /**
@@ -183,7 +203,7 @@ export function _resolveHostDirectives(klass: object): ResolvedHostDirectives {
  * @returns The input signal.
  */
 export function _exposedInputOf(element: CustomElement, name: string): SettableInputSignal {
-  return inputOf(element.hostDirectives as unknown as ReadonlyMap<Constructor<CustomDirective>, CustomDirective>, _resolveHostDirectives(element.constructor).inputs![name]!);
+  return inputOf(element.hostDirectives, _resolveHostDirectives(element.constructor).inputs![name]!);
 }
 
 /**
@@ -413,10 +433,10 @@ function createExposedAccessor(Directive: Constructor<CustomDirective>, property
   return {
     configurable: true,
     get(this: CustomElement): SettableInputSignal {
-      return inputOf(this.hostDirectives as unknown as ReadonlyMap<Constructor<CustomDirective>, CustomDirective>, input);
+      return inputOf(this.hostDirectives, input);
     },
     set(this: CustomElement, value: unknown): void {
-      inputOf(this.hostDirectives as unknown as ReadonlyMap<Constructor<CustomDirective>, CustomDirective>, input).set(value, INPUT_SIGNAL_SET_SYMBOL);
+      inputOf(this.hostDirectives, input).set(value, INPUT_SIGNAL_SET_SYMBOL);
     }
   };
 }
@@ -430,7 +450,7 @@ function createExposedAccessor(Directive: Constructor<CustomDirective>, property
  * @param instances - The instances of its host directives.
  * @param inputs - The inputs it exposes.
  */
-function restorePreUpgradeInputs(element: CustomElement, instances: ReadonlyMap<Constructor<CustomDirective>, CustomDirective>, inputs: Readonly<Dictionary<string, ExposedInput>>): void {
+function restorePreUpgradeInputs(element: CustomElement, instances: HostDirectives, inputs: Readonly<Dictionary<string, ExposedInput>>): void {
   const properties = element as unknown as Record<string, unknown>;
   for (const name in inputs) {
     if (Object.hasOwn(element, name)) {
@@ -456,8 +476,8 @@ function restorePreUpgradeInputs(element: CustomElement, instances: ReadonlyMap<
  * @param input - The exposed input.
  * @returns The input signal.
  */
-function inputOf(instances: ReadonlyMap<Constructor<CustomDirective>, CustomDirective>, { directive, property }: ExposedInput): SettableInputSignal {
-  return instances.get(directive)![property] as SettableInputSignal;
+function inputOf(instances: HostDirectives, { directive, property }: ExposedInput): SettableInputSignal {
+  return (instances.get(directive) as CustomDirective)[property] as SettableInputSignal;
 }
 
 /**
