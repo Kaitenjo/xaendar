@@ -1,16 +1,17 @@
 import type { Output } from '@xaendar/core';
-import { CustomDirective, Directive, Event, Property } from '@xaendar/core';
+import { _DEV_MODE, CustomDirective, Directive, Event, Property } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizer } from '../../types/html-sanitizer.type';
-import { renderHtml } from '../../utils/inner-html/inner-html.utils';
+import { assertNoTemplateContent, renderHtml } from '../../utils/inner-html/inner-html.utils';
 
 /**
  * Renders an HTML as the content of the element it is applied to, which an interpolation, writing text, cannot do: the
- * equivalent of `[innerHTML]` of Angular. The element holds nothing else: the content the template gives it is
- * replaced. The HTML is rendered again whenever it changes, and on the server it is written into the page.
+ * equivalent of `[innerHTML]` of Angular. The element holds nothing else: write it empty, as a content the template
+ * gave it would be replaced by the next HTML (in development, an error tells). The HTML is rendered again whenever it
+ * changes, and on the server it is written into the page.
  *
  * The HTML is sanitized by default, as Angular does (see `sanitizeHtml`): the elements, the attributes and the URLs that
  * can run code are removed. `options` changes what is kept, `sanitizer` replaces the sanitizer with one of the
@@ -66,7 +67,17 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
    * browser the effect writes it, and again at each change.
    */
   public onInit(): void {
-    typeof window === 'undefined' ? this._renderHtml() : this.effect(() => this._render());
+    if (typeof window === 'undefined') {
+      this._renderHtml();
+      return;
+    }
+
+    this.effect(() => this._render());
+    // The children the template gives the element follow, rendered after the directive starts
+    if (_DEV_MODE) {
+      const written = this.element.childNodes.length;
+      queueMicrotask(() => assertNoTemplateContent(this.element, written));
+    }
   }
 
   /**

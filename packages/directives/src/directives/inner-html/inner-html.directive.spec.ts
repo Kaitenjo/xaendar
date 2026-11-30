@@ -47,6 +47,20 @@ describe('InnerHtmlDirective', () => {
     expect(_resolveDirective({ selector: 'innerHtml' }, CustomDirective, undefined)).toBe(InnerHtmlDirective);
   });
 
+  it('checks in development, once the template rendered the element, that it gave the element no content', () => {
+    const checks = new Array<VoidFunction>();
+    vi.stubGlobal('queueMicrotask', (check: VoidFunction) => checks.push(check));
+    const empty = apply({ html: '<b>a</b>' });
+    const filled = apply({ html: '<b>a</b>' });
+
+    empty.directive.onInit();
+    filled.directive.onInit();
+    filled.element.append('fallback');
+
+    expect(checks[0]).not.toThrow();
+    expect(checks[1]).toThrow('@@innerHtml is applied to an <article> the template gives content');
+  });
+
   it('renders the HTML sanitized as it starts, and again when it changes', async () => {
     const { directive, element } = apply({ html: '<b onclick="x()">a</b>' });
 

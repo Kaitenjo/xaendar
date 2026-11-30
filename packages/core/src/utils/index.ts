@@ -36,6 +36,7 @@ export { _isKey } from './key-event/key-event.util';
 export * from './let/let.util';
 export { onLeave } from './on-leave/on-leave.util';
 export { _assertPortable } from './portable/portable.util';
+export { DEV_MODE as _DEV_MODE } from './dev-mode/dev-mode.util';
 export * from './render-element/render-element.util';
 export * from './render-registry/render-registry.util';
 export * from './render-text/render-text.util';
