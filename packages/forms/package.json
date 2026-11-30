@@ -1,6 +1,6 @@
 {
   "name": "@xaendar/forms",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "type": "module",
   "author": "Kaitenjo",
   "license": "MIT",
@@ -16,6 +16,6 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@xaendar/core": "1.5.0"
+    "@xaendar/core": "1.5.1"
   }
 }

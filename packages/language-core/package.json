@@ -1,6 +1,6 @@
 {
   "name": "@xaendar/language-core",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "type": "module",
   "author": "Kaitenjo",
   "license": "MIT",
@@ -18,10 +18,10 @@
     "dts": true
   },
   "dependencies": {
-    "@xaendar/compiler": "1.5.0",
+    "@xaendar/compiler": "1.5.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@xaendar/internals": "1.5.0"
+    "@xaendar/internals": "1.5.1"
   }
 }
