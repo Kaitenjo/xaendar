@@ -147,6 +147,7 @@
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
       "directives/portal": "Portali e overlay",
+      "directives/focus": "Gestione del focus",
       "patterns/forms": "Form",
       "patterns/async-data": "Dati asincroni",
       "patterns/routing": "Routing",
@@ -1742,6 +1743,51 @@
           "td6": "Posiziona un popover accanto alla sua ancora con il CSS.",
           "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
           "td8": "Renderizza l'elemento in fondo al body, o a un target, mantenendo il suo template e i suoi stili."
+        }
+      },
+      "focus": {
+        "eyebrow": "Direttive",
+        "title": "Gestione del focus",
+        "lead": "I widget composti e i dialog devono spostare il focus da tastiera come si aspettano gli utenti degli screen reader e della tastiera. <code>@@rovingFocus</code> e <code>@@focusTrap</code> di <code>@xaendar/directives</code> lo fanno una volta, per tutti i componenti: sono il <code>FocusKeyManager</code> e il <code>cdkTrapFocus</code> di Angular, la gestione del focus di React Aria.",
+        "roving": {
+          "title": "Roving tabindex: @@rovingFocus",
+          "p1": "In una barra di tab, un menu, una lista di opzioni o una toolbar, i pattern WAI-ARIA fanno dell'intero gruppo una sola fermata del tasto Tab: le frecce spostano il focus tra le voci, <code>Home</code> e <code>End</code> alla prima e all'ultima, e Tab esce dal gruppo. Senza, un menu di dieci voci richiede dieci Tab per essere attraversato. <code>@@rovingFocus</code> sul contenitore dà alla voce attiva <code>tabindex=\"0\"</code> e alle altre <code>-1</code>, e li sposta con i tasti.",
+          "example1": "Tab: Tab entra su quella selezionata, le frecce si spostano, Tab esce",
+          "p2": "Le voci sono i discendenti che rispettano <code>items</code>, di default gli elementi con i ruoli dei widget composti (<code>tab</code>, <code>menuitem</code>, <code>option</code>, <code>radio</code>, <code>treeitem</code>, <code>gridcell</code>, <code>row</code>…). <code>orientation</code> sceglie le frecce: <code>vertical</code> (il default), <code>horizontal</code>, invertite in un testo da destra a sinistra, o <code>both</code>. I suoi valori sono un'unione di letterali, quindi si scrivono come espressioni, <code>orientation=\"{ 'horizontal' }\"</code>: un attributo statico è una <code>string</code>. <code>wrap</code>, <code>true</code> di default, passa dall'ultima voce alla prima.",
+          "p3": "La voce attiva è all'inizio quella selezionata, spuntata o corrente (<code>aria-selected</code>, <code>aria-checked</code>, <code>aria-current</code>), altrimenti la prima, e una voce che riceve il focus dal mouse o dal codice diventa attiva. Le voci vengono lette quando servono: quelle che un <code>@for</code> o un <code>@if</code> aggiunge o toglie seguono, e le voci disabilitate, nascoste o inerti vengono saltate. Qui il focus su una tab la seleziona anche, come suggerisce il pattern delle tab: la direttiva sposta il focus, il componente decide cosa significa."
+        },
+        "trap": {
+          "title": "Trappola del focus: @@focusTrap",
+          "p1": "Un pannello mostrato sopra la pagina deve tenere il focus: Tab non deve arrivare ai controlli della pagina sotto, e alla chiusura il focus deve tornare dov'era, altrimenti chi usa la tastiera riparte dall'inizio della pagina. Finché <code>active</code> (<code>true</code> di default), <code>@@focusTrap</code> fa girare Tab e Shift+Tab tra gli elementi del suo elemento e riporta dentro un focus che ne esce.",
+          "example1": "Un pannello che tiene il focus, compreso il campo di un componente",
+          "p2": "Attivata, mette il focus sul primo elemento con <code>autofocus</code>, altrimenti sul primo raggiunto da Tab, altrimenti sull'elemento stesso; disattivata o distrutta, restituisce il focus all'elemento che lo aveva prima, salvo <code>restoreFocus</code> a <code>false</code>. Contano gli elementi che i componenti rendono nelle loro shadow root: il campo dell'esempio è un componente <code>&lt;ex-focus-field&gt;</code>, il cui <code>&lt;input&gt;</code> sta nella sua shadow root, dove un selettore della pagina non lo troverebbe.",
+          "p3": "Un <code>&lt;dialog&gt;</code> aperto con <code>showModal()</code> tiene già il focus e rende inerte il resto della pagina: preferiscilo per un dialog modale. Usa <code>@@focusTrap</code> per ciò che non lo è: un drawer, un popup, un overlay spostato da <code>@@portal</code>."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Niente sul server",
+            "body": "Entrambe le direttive lavorano solo nel browser: il server non scrive alcun <code>tabindex</code>, che <code>@@rovingFocus</code> scrive quando l'elemento viene renderizzato o idratato. Scrivi <code>tabindex=\"-1\"</code> sulle voci nel template se non devono essere raggiunte prima."
+          },
+          "callout2": {
+            "heading": "Trappole annidate",
+            "body": "Una trappola attivata dentro un'altra, come una conferma aperta da un dialog, tiene il focus da sola; quando viene disattivata, lo riprende quella esterna."
+          },
+          "callout3": {
+            "heading": "Cosa non viene seguito",
+            "body": "<code>@@focusTrap</code> segue l'ordine dell'albero, non quello di un <code>tabindex</code> positivo, che la piattaforma stessa sconsiglia. <code>@@rovingFocus</code> trova le voci con un selettore, nell'albero del suo elemento: le voci che un componente figlio rende nella propria shadow root non vengono trovate, applica la direttiva dentro quel componente."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Costrutto",
+          "th2": "Scopo",
+          "td1": "<code>@@rovingFocus</code>, <code>@@rovingFocus(orientation=\"{ 'horizontal' }\")</code>",
+          "td2": "Un gruppo raggiunto con una sola fermata di Tab, con frecce, <code>Home</code> e <code>End</code> che spostano il focus tra le voci.",
+          "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
+          "td4": "Tiene il focus dentro l'elemento finché è attiva, e lo restituisce quando viene disattivata.",
+          "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td6": "Un modale nativo: tiene il focus e rende inerte il resto della pagina."
         }
       }
     },

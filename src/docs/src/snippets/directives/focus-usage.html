@@ -1,0 +1,13 @@
+@import { FocusTrapDirective, RovingFocusDirective } from '@xaendar/directives'
+
+<!-- A menu: up and down move the focus, Tab leaves it -->
+<ul role="menu" @@rovingFocus>
+  <li role="menuitem">Copy</li>
+  <li role="menuitem">Paste</li>
+</ul>
+
+<!-- A toolbar of plain buttons: the items by selector, left and right, no wrap -->
+<div role="toolbar" @@rovingFocus(items="button" orientation="{ 'horizontal' }" wrap="{ false }")>…</div>
+
+<!-- A drawer keeping the focus while open, without giving it back once closed -->
+<aside class="drawer" @@focusTrap(active="{ drawerOpen() }" restoreFocus="{ false }")>…</aside>

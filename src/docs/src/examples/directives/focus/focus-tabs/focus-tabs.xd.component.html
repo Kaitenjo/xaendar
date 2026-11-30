@@ -1,0 +1,12 @@
+@import { RovingFocusDirective } from '@xaendar/directives'
+
+<div role="tablist" aria-label="Product" @@rovingFocus(orientation="{ 'horizontal' }")>
+  @for (tab of tabs; track tab.id) {
+    <button role="tab" id="{`tab-${tab.id}`}" aria-selected="{ tab.id === selected() }" aria-controls="panel" (focus)="selected.set(tab.id)">
+      { tab.label }
+    </button>
+  }
+</div>
+<div role="tabpanel" id="panel" aria-labelledby="{`tab-${selected()}`}">
+  { panelText() }
+</div>

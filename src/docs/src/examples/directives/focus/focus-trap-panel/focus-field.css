@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--xd-border-strong);
+  border-radius: 6px;
+  background: var(--xd-bg);
+  color: var(--xd-text);
+  font: inherit;
+}

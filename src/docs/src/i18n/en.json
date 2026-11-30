@@ -147,6 +147,7 @@
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
       "directives/portal": "Portals and overlays",
+      "directives/focus": "Focus management",
       "patterns/forms": "Forms",
       "patterns/async-data": "Async data",
       "patterns/routing": "Routing",
@@ -1742,6 +1743,51 @@
           "td6": "Places a popover next to its anchor with CSS.",
           "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
           "td8": "Renders the element at the end of the body, or of a target, keeping its template and its styles."
+        }
+      },
+      "focus": {
+        "eyebrow": "Directives",
+        "title": "Focus management",
+        "lead": "Composite widgets and dialogs need the keyboard to move the focus as the users of screen readers and of the keyboard expect it. <code>@@rovingFocus</code> and <code>@@focusTrap</code> of <code>@xaendar/directives</code> do it once, for every component: they are Angular's <code>FocusKeyManager</code> and <code>cdkTrapFocus</code>, React Aria's focus management.",
+        "roving": {
+          "title": "Roving tabindex: @@rovingFocus",
+          "p1": "In tabs, a menu, a list of options or a toolbar, the patterns of WAI-ARIA make the whole group a single stop of the Tab key: the arrow keys move the focus among its items, <code>Home</code> and <code>End</code> to the first and the last one, and Tab leaves the group. Without it, a menu of ten items takes ten presses of Tab to cross. <code>@@rovingFocus</code> on the container gives the active item <code>tabindex=\"0\"</code> and the others <code>-1</code>, and moves them with the keys.",
+          "example1": "Tabs: Tab enters on the selected one, the arrows move, Tab leaves",
+          "p2": "The items are the descendants matching <code>items</code>, by default the elements with the roles of the composite widgets (<code>tab</code>, <code>menuitem</code>, <code>option</code>, <code>radio</code>, <code>treeitem</code>, <code>gridcell</code>, <code>row</code>…). <code>orientation</code> chooses the arrows: <code>vertical</code> (the default), <code>horizontal</code>, swapped in a right-to-left text, or <code>both</code>. Its values are a union of literals, so they are written as expressions, <code>orientation=\"{ 'horizontal' }\"</code>: a static attribute is a <code>string</code>. <code>wrap</code>, <code>true</code> by default, goes from the last item to the first one.",
+          "p3": "The active item is at first the selected, checked or current one (<code>aria-selected</code>, <code>aria-checked</code>, <code>aria-current</code>), else the first one, and an item focused by the mouse or by code becomes active. The items are read when they are needed: the ones a <code>@for</code> or an <code>@if</code> adds or removes follow, and disabled, hidden and inert items are skipped. Here focusing a tab also selects it, as the pattern of the tabs suggests: the directive moves the focus, the component decides what it means."
+        },
+        "trap": {
+          "title": "Focus trap: @@focusTrap",
+          "p1": "A panel shown above the page must keep the focus: Tab must not reach the controls of the page under it, and once it closes the focus must go back where it was, or a user of the keyboard starts again from the top of the page. While <code>active</code> (<code>true</code> by default), <code>@@focusTrap</code> sends Tab and Shift+Tab round the elements of its element and brings back a focus moving outside it.",
+          "example1": "A panel keeping the focus, the field of a component included",
+          "p2": "Activated, it focuses the first element with <code>autofocus</code>, else the first one Tab reaches, else the element itself; deactivated or destroyed, it gives the focus back to the element holding it before, unless <code>restoreFocus</code> is <code>false</code>. The elements the components render in their shadow roots count: the field of the example is an <code>&lt;ex-focus-field&gt;</code> component, whose <code>&lt;input&gt;</code> lives in its shadow root, where a selector of the page would not find it.",
+          "p3": "A <code>&lt;dialog&gt;</code> opened with <code>showModal()</code> already keeps the focus and makes the rest of the page inert: prefer it for a modal dialog. Use <code>@@focusTrap</code> for what is not one: a drawer, a popup, an overlay moved by <code>@@portal</code>."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "Nothing on the server",
+            "body": "Both directives work in the browser only: the server writes no <code>tabindex</code>, which <code>@@rovingFocus</code> writes once the element renders or hydrates. Write <code>tabindex=\"-1\"</code> on the items in the template if they must not be reached before."
+          },
+          "callout2": {
+            "heading": "Nested traps",
+            "body": "A trap activated inside another one, as a confirmation opened by a dialog, holds the focus alone; once it is deactivated the outer one holds it again."
+          },
+          "callout3": {
+            "heading": "What is not followed",
+            "body": "<code>@@focusTrap</code> follows the order of the tree, not the one of a positive <code>tabindex</code>, which the platform itself discourages. <code>@@rovingFocus</code> finds its items with a selector, in the tree of its element: items a child component renders in its own shadow root are not found, apply the directive inside that component."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>@@rovingFocus</code>, <code>@@rovingFocus(orientation=\"{ 'horizontal' }\")</code>",
+          "td2": "A group reached by a single stop of Tab, the arrows, <code>Home</code> and <code>End</code> moving the focus among its items.",
+          "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
+          "td4": "Keeps the focus inside the element while active, and gives it back once deactivated.",
+          "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td6": "A native modal: keeps the focus and makes the rest of the page inert."
         }
       }
     },
