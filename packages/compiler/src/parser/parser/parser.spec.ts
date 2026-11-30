@@ -32,6 +32,28 @@ describe('Parser', () => {
     expect(() => parse(template)).toThrow(detail);
   });
 
+  it.each([
+    ['an @if in a <textarea>', '<textarea>@if (a) { x }</textarea>', '@if (a) { x }'],
+    ['a @for in a <title>', '<title>@for (item of items; track item) { { item } }</title>', '@for (item of items; track item) { { item } }'],
+    ['a @switch in an <xmp>', '<xmp>@switch (a) { @case (1) { x } }</xmp>', '@switch (a) { @case (1) { x } }'],
+    ['a @render in a <textarea>', '<textarea>@render row()</textarea>', '@render row()'],
+    ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
+    ['a block nested in an element of a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }']
+  ])('rejects %s, whose content the HTML parser reads as text, the markers of the server included', (_description, template, block) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: expect.stringMatching(/^A block, a @render or an element with a structural directive cannot be written inside <(textarea|title|xmp|noscript)>/),
+      span: { start: template.indexOf(block), end: template.indexOf(block) + block.length }
+    }));
+  });
+
+  it.each([
+    ['text and interpolations in a <textarea>', '<textarea>Hello { name }</textarea>'],
+    ['a block in the <title> of an <svg>', '<svg><title>@if (a) { x }</title></svg>'],
+    ['a block in a <div> of a <foreignObject>', '<svg><foreignObject><div>@if (a) { x }</div></foreignObject></svg>']
+  ])('accepts %s', (_description, template) => {
+    expect(() => parse(template)).not.toThrow();
+  });
+
   it('parses every kind of top-level node', () => {
     const nodes = parse('@import { A } from \'./a\'\n<div></div>hello{value}');
     expect(nodes.map(n => n.type)).toEqual([

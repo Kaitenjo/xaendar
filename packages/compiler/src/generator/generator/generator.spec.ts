@@ -625,10 +625,10 @@ describe('Generator', () => {
     expect(code).toContain('_renderTemplate(root, context, null, render5$render);');
   });
 
-  it('separates nothing in a block rendered where the parser reads the content of the element as text', async () => {
-    const code = await generate('<textarea>@if (a) { { x } }</textarea>');
+  it('separates nothing where the parser reads the content of the element as text', async () => {
+    const code = await generate('<textarea>a{ x }</textarea>');
 
-    expect(code).toContain('_renderText(textarea0__if0, context, textarea0__if0$text0$binding, null, false, 0);');
+    expect(code).toContain('_renderText(textarea0, context, textarea0$text1$binding, null);');
   });
 
   it('writes the expressions only as functions of the module receiving the context, and the configurations as constants, without closures nor bindings', async () => {
