@@ -3845,7 +3845,7 @@
             "entry": "Obbligatoria. Il modulo che esporta <code>render(url)</code>, relativo al progetto e senza estensione (<code>src/entry-server</code>): con l’estensione i comandi si fermano con un errore.",
             "outDir": "Dove <code>xd build</code> scrive il server. Default: <code>dist/server</code>.",
             "prerender": "Le route che <code>xd prerender</code> scrive in file HTML. Default: <code>[\"/\"]</code>.",
-            "csp": "La <code>Content-Security-Policy</code> che <code>xd prerender</code> scrive in ogni pagina, con gli hash dei suoi <code>&lt;script&gt;</code> e <code>&lt;style&gt;</code> inline aggiunti a <code>script-src</code> e <code>style-src</code> (vedi <a href=\"#/it/components/security\">Sicurezza e CSP</a>). Default: nessuna.",
+            "csp": "La <code>Content-Security-Policy</code> che <code>xd prerender</code> scrive in ogni pagina, con gli hash dei suoi <code>&lt;script&gt;</code> e <code>&lt;style&gt;</code> inline aggiunti a <code>script-src</code> e <code>style-src</code>, e a <code>script-src-elem</code> e <code>style-src-elem</code> quando li dichiara (vedi <a href=\"#/it/components/security\">Sicurezza e CSP</a>). Default: nessuna.",
             "staticComponents": "<code>true</code> fa lasciare alla build i <a href=\"#/it/tools/ssr/static-components\">componenti statici</a> fuori dal bundle del browser. Default: <code>false</code>."
           },
           "entry": {

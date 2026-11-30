@@ -25,6 +25,14 @@ describe('content security policy', () => {
       expect(addInlineHashes('default-src', html)).toBe(`default-src; script-src 'self' ${sha('run()')}; style-src 'self' ${sha('p{}')}`);
     });
 
+    it('adds the hashes to script-src-elem and style-src-elem too, which the browser reads for the elements in place of script-src and style-src', () => {
+      const html = '<style>p{}</style><script>run()</script>';
+
+      expect(addInlineHashes('default-src \'self\'; script-src-elem \'self\'; style-src-elem \'self\'', html)).toBe(
+        `default-src 'self'; script-src-elem 'self' ${sha('run()')}; style-src-elem 'self' ${sha('p{}')}; script-src 'self' ${sha('run()')}; style-src 'self' ${sha('p{}')}`
+      );
+    });
+
     it('leaves the policy as it is for a page without inline elements', () => {
       expect(addInlineHashes('default-src \'self\'', '<script src="/a.js"></script><p></p>')).toBe('default-src \'self\'');
     });

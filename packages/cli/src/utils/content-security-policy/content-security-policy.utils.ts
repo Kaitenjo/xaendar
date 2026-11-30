@@ -20,7 +20,8 @@ const HEAD_START = /<head\b[^>]*>/i;
  * `<meta http-equiv="Content-Security-Policy">` first in its `<head>` (or first in the page without one), so that it
  * covers every element after it. The policy is the project's, extended by the hashes of the inline elements of the
  * page: `script-src` with the `'sha256-…'` of each inline `<script>` (the ones without `src`), `style-src` with the one
- * of each `<style>`, shadow roots included. A page thus needs no `'unsafe-inline'`, and no nonce, which a static file,
+ * of each `<style>`, shadow roots included, and `script-src-elem` / `style-src-elem` too when the policy declares them,
+ * since the browser then checks the elements against them only. A page thus needs no `'unsafe-inline'`, and no nonce, which a static file,
  * the same for every request, cannot carry. A directive the policy lacks is added with the sources of `default-src`,
  * or `'self'`, before the hashes; a page without inline elements of a kind leaves its directive as it is.
  *
@@ -60,7 +61,8 @@ export function addInlineHashes(policy: string, html: string): string {
 }
 
 /**
- * Adds hashes to a directive of a policy, adding the directive when the policy lacks it.
+ * Adds hashes to a directive of a policy, adding the directive when the policy lacks it, and to its `-elem` variant
+ * when the policy declares it.
  *
  * @param directives The directives of the policy, changed in place.
  * @param name The name of the directive.
@@ -72,6 +74,12 @@ function addSources(directives: string[], name: string, hashes: Set<string>): vo
   }
 
   const sources = Array.from(hashes, value => `'sha256-${value}'`).join(' ');
+  // The browser checks the elements against the -elem directive when the policy declares it, ignoring the other one
+  const elementIndex = directives.findIndex(directive => nameOf(directive) === `${name}-elem`);
+  if (elementIndex !== -1) {
+    directives[elementIndex] = `${directives[elementIndex]} ${sources}`;
+  }
+
   const index = directives.findIndex(directive => nameOf(directive) === name);
   if (index === -1) {
     const fallback = directives.find(directive => nameOf(directive) === 'default-src');
