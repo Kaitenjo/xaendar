@@ -7,6 +7,7 @@ import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
+import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
@@ -39,6 +40,7 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
  * the fields are only declared, instead of field initializers, which only the constructor of this class would run. Do not
  * initialize a field where it is declared.
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- merged with the interface typing its listeners, at the end of the module
 export class CustomElement extends HTMLElement {
   /**
    * Internal callbacks invoked by the runtime each time the element is inserted into the DOM,
@@ -530,4 +532,49 @@ export class CustomElement extends HTMLElement {
    * and the rendered content is removed.
    */
   public onDestroy?(): void;
+}
+
+/**
+ * The listeners of the events of a component, typed by {@link ElementEventMap} of its class: the `detail` of its
+ * `@Event`s and of the change events of its `@Model`s, besides the native events. The generic overloads of
+ * `HTMLElement` stay, for any other event.
+ *
+ * N.B. Deliberate: an interface merged with the class, in its module, since only a merged declaration types the
+ * methods `HTMLElement` declares by `this`, the class of each component, with no code at run time. Do not move it to a
+ * `.type.ts` file, nor declare the methods in the class, which would need a body.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the N.B. above
+export interface CustomElement {
+  /**
+   * Listens to an event of the element, its type read from the class of the component.
+   *
+   * @param type - The name of the event: a native one, an `@Event` or the change event of a `@Model`.
+   * @param listener - The listener, receiving the event.
+   * @param options - The options of the listener.
+   */
+  addEventListener<Name extends keyof ElementEventMap<this>>(type: Name, listener: (this: this, event: ElementEventMap<this>[Name]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  /**
+   * Listens to any event of the element.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener.
+   * @param options - The options of the listener.
+   */
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  /**
+   * Removes a listener added with `addEventListener`.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener.
+   * @param options - The options the listener was added with.
+   */
+  removeEventListener<Name extends keyof ElementEventMap<this>>(type: Name, listener: (this: this, event: ElementEventMap<this>[Name]) => unknown, options?: boolean | EventListenerOptions): void;
+  /**
+   * Removes a listener of any event added with `addEventListener`.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener.
+   * @param options - The options the listener was added with.
+   */
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 }
