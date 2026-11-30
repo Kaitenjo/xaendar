@@ -35,6 +35,16 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['link', 'button', 'text', 'select', 'area', 'tabindex', 'editable', 'nested']);
   });
 
+  it('leaves out the form controls a disabled fieldset disables, but the ones of its first legend and the links', () => {
+    const element = container([
+      '<button id="a">a</button>',
+      '<fieldset disabled><legend><button id="legend">l</button></legend><button id="b">b</button><input id="c" /><a id="link" href="#">x</a>',
+      '<fieldset><legend><button id="nested">n</button></legend></fieldset></fieldset>'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['a', 'legend', 'link']);
+  });
+
   it('leaves out a hidden or inert element with all its content', () => {
     const element = container('<div hidden><button id="a">a</button></div><div inert><button id="b">b</button></div><button id="c" hidden>c</button><button id="d">d</button>');
 

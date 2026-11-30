@@ -4,6 +4,11 @@
 const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
 /**
+ * The form controls a disabled `<fieldset>` disables (see `isDisabledByFieldset`).
+ */
+const FORM_CONTROLS = 'button, input, select, textarea';
+
+/**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
  * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert element is left
@@ -68,5 +73,27 @@ function isTabbable(element: HTMLElement): boolean {
   return element.matches(FOCUSABLE)
     && (!element.hasAttribute('tabindex') || element.tabIndex >= 0)
     && !(element as HTMLButtonElement).disabled
+    && !isDisabledByFieldset(element)
     && (element.checkVisibility === undefined || element.checkVisibility());
+}
+
+/**
+ * Tells whether a disabled `<fieldset>` disables a form control: one of its descendants, outside of its first
+ * `<legend>`, which the browser cannot focus although its own `disabled` is `false`.
+ *
+ * @param element - The element.
+ * @returns `true` when a fieldset disables it.
+ */
+function isDisabledByFieldset(element: HTMLElement): boolean {
+  if (!element.matches(FORM_CONTROLS)) {
+    return false;
+  }
+
+  for (let fieldset = element.closest('fieldset[disabled]'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset[disabled]') ?? null) {
+    if (!fieldset.querySelector(':scope > legend')?.contains(element)) {
+      return true;
+    }
+  }
+
+  return false;
 }
