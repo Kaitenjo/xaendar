@@ -3,7 +3,8 @@ import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
-import { indentLines, line, mapped, plain } from '../../utils/line-builder/line-builder.utils';
+import { indentLines, line, plain } from '../../utils/line-builder/line-builder.utils';
+import { mappedCaseValue } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
 
 /**
@@ -40,7 +41,7 @@ export function typeCheckSwitch(node: SwitchNode, processNode: ProcessNode, cont
     const conditions = caseNode.condition;
     if (conditions?.length) {
       for (let j = 0; j < conditions.length; j++) {
-        lines.push(line('  case ', mapped(conditions[j], caseNode.conditionSpans[j]), ':'));
+        lines.push(line('  case ', mappedCaseValue(conditions[j], caseNode.conditionSpans[j], context), ':'));
       }
     } else {
       lines.push(plain('  default:'));

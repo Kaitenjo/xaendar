@@ -33,6 +33,13 @@ describe('parseSwitchControlFlow', () => {
     expect(() => new Parser('', tokens).parse()).toThrow('Expected CONDITION after CASE');
   });
 
+  it.each([
+    ['a @case of a block', '@switch (a) { @case (b = 1) { x } }'],
+    ['a @case of the bindings of a tag', '<p @switch (a) { @case (b = 1) { title="x" } }></p>']
+  ])('validates the value of %s as any expression, pointing to what it rejects', (_description, template) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({ span: { start: template.indexOf('='), end: template.indexOf('=') + 1 } }));
+  });
+
   it('throws when a case condition is not followed by BLOCK_OPEN', () => {
     const tokens: Token[] = [
       { type: TokenType.SWITCH, span: { start: 0, end: 6 } },

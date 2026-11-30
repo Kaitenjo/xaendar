@@ -3318,7 +3318,7 @@
         "cases": {
           "title": "Cases",
           "example1": "The status of an order",
-          "p1": "The comparison is strict, <code>===</code>: <code>@case (1)</code> does not match the string <code>'1'</code>. Cases written one after the other without a block share the block of the last one, as <em>pending</em> and <em>paid</em> do. As with <code>@if</code>, the block is rendered again only when another case wins."
+          "p1": "The comparison is strict, <code>===</code>: <code>@case (1)</code> does not match the string <code>'1'</code>. A value is any expression: a literal, a member of the component, a constant the template imports (<code>@case (Status.Paid)</code>), a variable of the template, or several of them separated by commas (<code>@case ('pending', 'paid')</code>). Cases written one after the other without a block share the block of the last one, as <em>pending</em> and <em>paid</em> do. As with <code>@if</code>, the block is rendered again only when another case wins."
         },
         "exhaustive": {
           "title": "Exhaustive cases",
@@ -3333,8 +3333,8 @@
           "example2": "How many times the value is read",
           "p2": "The expression of the switch runs once each time the switch is evaluated, whatever case matches: once for Monday, and once for the weekend too. A method with side effects, or a slow one, is not repeated for every case it is compared with.",
           "callout1": {
-            "heading": "Case values are literals",
-            "p1": "The value of a case cannot read the members of the component. Compare with literals, or move the logic into a computed signal that returns one of them."
+            "heading": "Case values reading names",
+            "p1": "A case value can read a member of the component, a constant the template imports or a variable of the template: it is read each time the @switch selects a case, for the cases written before the one that wins, and a signal it reads selects the case again when it changes, as the expression of the @switch does."
           }
         },
         "summary": {
@@ -4653,10 +4653,6 @@
     "This comparison appears to be unintentional because the types '1' and '2' have no overlap.": {
       "cause": "A readonly member initialized with a literal has a literal type, and the template is checked with it.",
       "fix": "Annotate the member with a wider type."
-    },
-    "Cannot find name 'first'.": {
-      "cause": "A member of the component as the value of an @case, which only accepts literals.",
-      "fix": "Write the literal, or use @if."
     },
     "'root.prices.coffee' is possibly 'undefined'.": {
       "cause": "The strict options of tsconfig.json, such as noUncheckedIndexedAccess, apply to templates too.",

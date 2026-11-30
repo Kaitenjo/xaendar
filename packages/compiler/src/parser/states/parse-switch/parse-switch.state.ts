@@ -9,6 +9,7 @@ import { ASTNodeType } from '../../types/node.enum';
 import { CaseNode } from '../../types/nodes/case-node.type';
 import { SwitchNode } from '../../types/nodes/switch-node.type';
 import { parseDefaultNever } from '../../utils/default-never/default-never.utils';
+import { readCaseValues } from '../../utils/case-values/case-values.utils';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
 import { parseBlockChildren } from '../parse-block-children/parse-block-children.state';
 
@@ -68,8 +69,8 @@ export function parseSwitchControlFlow(cursor: ParserCursor, parseNode: NoArgsFu
             throw 'Expected CONDITION after CASE';
           }
   
-          condition.push(caseCondition.parts[0]);
-          conditionSpans.push(cursor.findConditionSpan(caseCondition));
+          // Each value is any expression, resolved as the others by the generators and the type-check
+          readCaseValues(caseCondition.parts[0], cursor.findConditionSpan(caseCondition), condition, conditionSpans);
           // consume CONDITION
           cursor.advance();
         } while (cursor.peek().type === TokenType.CASE);

@@ -8,12 +8,14 @@ export type * from './generator/types/generator-transition-function-return-type.
 export type * from './generator/types/identifier-kind.type';
 export type * from './generator/types/imported-identifier.type';
 export type * from './generator/types/resolve-expresion-options.type';
+export type * from './generator/types/resolved-case-values.type';
 export type * from './generator/types/resolved-track.type';
 export type * from './generator/types/scope-kind.type';
 export type * from './generator/types/styling-attribute-name.type';
 export type * from './generator/types/template-function-factory.type';
 export type * from './generator/types/variable-address.type';
 export * from './generator/utils/block-position/block-position.utils';
+export * from './generator/utils/case-values/case-values.utils';
 export * from './generator/utils/for-reads/for-reads.utils';
 export * from './generator/utils/generator/generator.utils';
 export * from './generator/utils/module-code/module-code.utils';

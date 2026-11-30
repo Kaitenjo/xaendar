@@ -3318,7 +3318,7 @@
         "cases": {
           "title": "I case",
           "example1": "Lo stato di un ordine",
-          "p1": "Il confronto è stretto, <code>===</code>: <code>@case (1)</code> non corrisponde alla stringa <code>'1'</code>. I case scritti uno dopo l’altro senza blocco condividono il blocco dell’ultimo, come fanno <em>pending</em> e <em>paid</em>. Come per <code>@if</code>, il blocco viene renderizzato di nuovo solo quando vince un altro case."
+          "p1": "Il confronto è stretto, <code>===</code>: <code>@case (1)</code> non corrisponde alla stringa <code>'1'</code>. Un valore è un’espressione qualsiasi: un letterale, un membro del componente, una costante che il template importa (<code>@case (Status.Paid)</code>), una variabile del template, o più di essi separati da virgole (<code>@case ('pending', 'paid')</code>). I case scritti uno dopo l’altro senza blocco condividono il blocco dell’ultimo, come fanno <em>pending</em> e <em>paid</em>. Come per <code>@if</code>, il blocco viene renderizzato di nuovo solo quando vince un altro case."
         },
         "exhaustive": {
           "title": "Case esaustivi",
@@ -3333,8 +3333,8 @@
           "example2": "Quante volte viene letto il valore",
           "p2": "L’espressione dello switch viene eseguita una volta ogni volta che lo switch viene valutato, qualunque case corrisponda: una volta per il lunedì, e una volta anche per il weekend. Un metodo con effetti collaterali, o lento, non viene ripetuto per ogni case con cui viene confrontato.",
           "callout1": {
-            "heading": "I valori dei case sono letterali",
-            "p1": "Il valore di un case non può leggere i membri del componente. Confronta con dei letterali, oppure sposta la logica in un computed che ne restituisce uno."
+            "heading": "Valori dei case che leggono nomi",
+            "p1": "Il valore di un case può leggere un membro del componente, una costante che il template importa o una variabile del template: viene letto ogni volta che lo @switch sceglie un case, per i case scritti prima di quello che vince, e un signal che legge fa scegliere di nuovo il case quando cambia, come fa l’espressione dello @switch."
           }
         },
         "summary": {
@@ -4653,10 +4653,6 @@
     "This comparison appears to be unintentional because the types '1' and '2' have no overlap.": {
       "cause": "Un membro readonly inizializzato con un letterale ha un tipo letterale, e il template viene controllato con quello.",
       "fix": "Annota il membro con un tipo più ampio."
-    },
-    "Cannot find name 'first'.": {
-      "cause": "Un membro del componente come valore di un @case, che accetta solo letterali.",
-      "fix": "Scrivi il letterale, o usa @if."
     },
     "'root.prices.coffee' is possibly 'undefined'.": {
       "cause": "Le opzioni strict di tsconfig.json, come noUncheckedIndexedAccess, valgono anche per i template.",

@@ -322,6 +322,20 @@ describe('renderToString', () => {
     expect(await renderToString(DeferringCard)).toContain('<h2>Card</h2><!--xd-d--><button>Load</button><!--/xd-d--><!--xd-d--></template>');
   });
 
+  it('selects the case of a @switch whose values read a variable of the row or a member, as the browser does', async () => {
+    class CaseListElement extends CustomElement {
+      public items = ['x', 'y', 'z'];
+      public selected = 'y';
+      public fallback = 'z';
+    }
+    customElements.define('case-list', CaseListElement);
+    _defineServerRender(CaseListElement, await compile('@for (item of items; track item) { @switch (selected) { @case (item) { <b>{ item }</b> } @case (fallback) { <u>{ item }</u> } @default { <i>{ item }</i> } } }'));
+
+    const html = await renderToString(CaseListElement);
+
+    expect(html.match(/<(b|u|i)><!---->(\w)<\/\1>/g)).toEqual(['<i><!---->x</i>', '<b><!---->y</b>', '<i><!---->z</i>']);
+  });
+
   it('renders a @for of objects without track, the item being its own key, as the browser does', async () => {
     class ObjectListElement extends CustomElement {
       public users = [{ name: 'Ada' }, { name: 'Alan' }];

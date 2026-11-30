@@ -1,4 +1,4 @@
-import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
+import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveCaseValues, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
 import { dropsLeadingNewline, escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Function } from '@xaendar/types';
 import { SUBMIT_ATTRIBUTE } from '../../../costants/ssr-markers.constants';
@@ -423,8 +423,8 @@ function mapConditionalBindingDescriptors(
 
 /**
  * Maps what selects a branch of a conditional binding, as the client does: the condition of an `@if` or `@else if`
- * branch, the values of the `@case`s of a `@switch` branch, written as declared, `null` for a `@default`, nothing for an
- * `@else`.
+ * branch, the values of the `@case`s of a `@switch` branch (a constant array of literals, or a function of the module
+ * for values reading names, see `resolveCaseValues`), `null` for a `@default`, nothing for an `@else`.
  *
  * @param conditionalBinding - The conditional binding node.
  * @param index - The position of the branch.
@@ -433,8 +433,14 @@ function mapConditionalBindingDescriptors(
  */
 function mapCondition(conditionalBinding: ConditionalBindingNode, index: number, owner: DescriptorOwner): string | undefined {
   if (conditionalBinding.type === ASTNodeType.SwitchBinding) {
-    const { condition } = conditionalBinding.branches[index];
-    return `condition: ${condition ? `[${condition.join(', ')}]` : 'null'}`;
+    const { condition, conditionSpans } = conditionalBinding.branches[index];
+    if (!condition) {
+      return 'condition: null';
+    }
+
+    // Values reading names are read by a function of the module, as the client reads them
+    const values = resolveCaseValues(condition, conditionSpans, owner.generatorContext, SERVER_RESOLVE_OPTIONS);
+    return `condition: ${values.constant ? values.values : declareExpression(owner.generatorContext, `${owner.name}$case`, values.values)}`;
   }
 
   const { condition } = conditionalBinding.branches[index];

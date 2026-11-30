@@ -263,6 +263,33 @@ describe('the variables of a template', () => {
     expect(root.querySelectorAll('li')[1]).toBe(x);
   });
 
+  it('selects the case of a @switch whose values read a variable of the row or a member, again when they change', async () => {
+    class Rows extends CustomElement {
+      public items = signal(['x', 'y']);
+      public selected = signal('y');
+      public fallback = 'x';
+    }
+    const template = [
+      '@for (item of items(); track item) {',
+      '@switch (selected()) { @case (item) {<b>{ item }</b>} @case (fallback) {<u>{ item }</u>} @default {<i>{ item }</i>} }',
+      '<p @switch (selected()) { @case (item) { title="on" } }></p>',
+      '}'
+    ].join('');
+    const { element, root } = await mount(template, Rows, ['items', 'selected']);
+    const cases = () => Array.from(root.querySelectorAll('b, u, i')).map(node => `${node.localName}:${node.textContent}`);
+    expect(cases()).toEqual(['i:x', 'b:y']);
+    expect(Array.from(root.querySelectorAll('p')).map(p => p.title)).toEqual(['', 'on']);
+
+    element.items.set(['y', 'z']);
+    await flush();
+    expect(cases()).toEqual(['b:y', 'i:z']);
+    expect(Array.from(root.querySelectorAll('p')).map(p => p.title)).toEqual(['on', '']);
+
+    element.selected.set('x');
+    await flush();
+    expect(cases()).toEqual(['u:y', 'u:z']);
+  });
+
   it('refreshes the content of a block reading a signal when the variable of the row it reads changes', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }]);

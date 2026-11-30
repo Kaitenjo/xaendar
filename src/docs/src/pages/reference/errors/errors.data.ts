@@ -650,11 +650,6 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: "Cannot find name 'first'.",
-    page: 'templates/switch'
-  },
-  {
-    phase: 'TypeChecker',
     message: '@switch is not exhaustive: no @case covers "delivered". Add the missing @case, or replace @default never; with a @default branch.',
     page: 'templates/switch'
   },

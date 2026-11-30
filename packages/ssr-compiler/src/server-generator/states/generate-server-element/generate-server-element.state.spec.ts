@@ -287,6 +287,16 @@ describe('generateServerElement', () => {
     ]);
   });
 
+  it('reads the values of a @case of the bindings of a tag written with names from a function of the module, as the client does', () => {
+    const context = new GeneratorContext(cache);
+    context.addImportedIdentifier('Status', '__import_Status');
+    const { constants, functions } = generate('<p @switch (kind) { @case (Status.B) { title="B" } @case (2) { title="2" } }></p>', context);
+
+    expect(constants[0]).toContain('condition: p0$case');
+    expect(constants[0]).toContain('condition: [2]');
+    expect(functions).toContain(expressionFunction('p0$case', '[__import_Status.B]'));
+  });
+
   it('marks an element listening to submit, in the branch of a conditional binding listening to it too', () => {
     expect(generate('<form (submit)="f()"></form>').code).toEqual(['out.push(\'<form data-xd-submit=""></form>\');']);
 

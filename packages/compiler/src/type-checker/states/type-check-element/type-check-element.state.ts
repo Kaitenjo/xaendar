@@ -36,7 +36,7 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
@@ -1260,7 +1260,7 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
   const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
   for (let i = 0; i < branches.length; i++) {
     const branch = branches[i];
-    const labels = branch.condition?.map((condition, index) => line('case ', mapped(condition, branch.conditionSpans[index]), ':')) ?? [plain('default:')];
+    const labels = branch.condition?.map((condition, index) => line('case ', mappedCaseValue(condition, branch.conditionSpans[index], context), ':')) ?? [plain('default:')];
 
     lines.push(...indentLines([
       ...labels,

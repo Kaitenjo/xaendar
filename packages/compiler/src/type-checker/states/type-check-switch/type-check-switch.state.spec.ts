@@ -31,6 +31,21 @@ describe('typeCheckSwitch', () => {
     expect(lines[0].mappings![0]).toBeDefined();
   });
 
+  it('resolves the values of a @case as the generated code does: a member on root, an import and a variable by their names, each value its own case', () => {
+    const template = '@switch (x) { @case (first, Status.Done, 2) { <a></a> } }';
+    const context = new TypeCheckContext();
+    context.addImportedIdentifier('Status', 'Status');
+    const lines = typeCheckSwitch(parse(template), processNode, context);
+
+    expect(lines.map(l => l.text).slice(0, 4)).toEqual([
+      'switch (root.x) {',
+      '  case root.first:',
+      '  case Status.Done:',
+      '  case 2:'
+    ]);
+    expect(lines[1].mappings).toContainEqual({ columnStart: 7, columnEnd: 17, original: { start: template.indexOf('first'), end: template.indexOf('first') + 5 } });
+  });
+
   it('keeps the value of an exhaustive switch in a constant, whose default must be never, mapped onto @default never; and recorded', () => {
     const template = '@switch (mode()) { @case (\'idle\') { <a></a> } @default never; }';
     const context = new TypeCheckContext();
@@ -81,9 +96,12 @@ describe('typeCheckSwitch', () => {
 
   it('maps each case value onto the template', () => {
     const template = '@switch (mode()) { @case (\'a\') @case (Mode.B) { x } @default { y } }';
-    const lines = typeCheckSwitch(new Parser(template, new Lexer(template).tokenize()).parse()[0] as SwitchNode, () => [], new TypeCheckContext());
+    const context = new TypeCheckContext();
+    context.addImportedIdentifier('Mode', 'Mode');
+    const lines = typeCheckSwitch(new Parser(template, new Lexer(template).tokenize()).parse()[0] as SwitchNode, () => [], context);
 
     expect(lines[1]).toEqual({ text: '  case \'a\':', mappings: [{ columnStart: 7, columnEnd: 10, original: { start: template.indexOf('\'a\''), end: template.indexOf('\'a\'') + 3 } }] });
-    expect(lines[2].mappings).toEqual([{ columnStart: 7, columnEnd: 13, original: { start: template.indexOf('Mode.B'), end: template.indexOf('Mode.B') + 6 } }]);
+    expect(lines[2].text).toBe('  case Mode.B:');
+    expect(lines[2].mappings).toContainEqual({ columnStart: 7, columnEnd: 13, original: { start: template.indexOf('Mode.B'), end: template.indexOf('Mode.B') + 6 } });
   });
 });

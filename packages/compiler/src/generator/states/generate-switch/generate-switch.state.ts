@@ -3,7 +3,8 @@ import { GeneratorContext } from '../../context/context';
 import type { BlockBranch } from '../../types/block-branch.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
 import { addBranch, allocateBlockSlot, appendBlockPosition, appendContainer, describeBranch, getContentAnchor } from '../../utils/block-position/block-position.utils';
-import { getBlockIdentifier, resolveExpression } from '../../utils/generator/generator.utils';
+import { resolveCaseValues } from '../../utils/case-values/case-values.utils';
+import { getBlockIdentifier, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
 import { declareExpression } from '../../utils/module-code/module-code.utils';
 
 /**
@@ -42,16 +43,25 @@ export async function generateSwitch(node: SwitchNode, parentNode: string, index
   };
 
   const switchKey = getBlockIdentifier('switch', parentNode, index);
-  const { expression, variables } = resolveExpression(node.expression, generatorContext);
+  const resolved = resolveExpression(node.expression, generatorContext);
+  let variables = resolved.variables;
   const branches = new Array<BlockBranch>();
   const children = node.children;
   for (let i = 0; i < children.length; i++) {
     const caseNode = children[i];
     const caseKey = caseNode.condition ? getBlockIdentifier('case', parentNode, `${index}_${i}`) : getBlockIdentifier('default', parentNode, index);
-    addBranch(retVal, branches, describeBranch(caseNode, caseKey, [`condition: ${caseNode.condition ? `[${caseNode.condition.join(', ')}]` : 'null'}`], generatorContext, contentAnchor));
+    let condition = 'null';
+    if (caseNode.condition) {
+      // Values reading names are read by a function of the module, when the case is reached
+      const values = resolveCaseValues(caseNode.condition, caseNode.conditionSpans, generatorContext);
+      condition = values.constant ? values.values : declareExpression(generatorContext, `${caseKey}$values`, values.values);
+      variables = joinVariables(variables, values.variables);
+    }
+
+    addBranch(retVal, branches, describeBranch(caseNode, caseKey, [`condition: ${condition}`], generatorContext, contentAnchor));
   }
 
-  const members = [`expression: ${declareExpression(generatorContext, `${switchKey}$expression`, expression)}`];
+  const members = [`expression: ${declareExpression(generatorContext, `${switchKey}$expression`, resolved.expression)}`];
   const reads = generatorContext.getReads(variables);
   if (reads) {
     members.push(`reads: ${reads}`);
