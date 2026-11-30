@@ -1,14 +1,15 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, HEADER } from '../../costants';
-import { _bindEffect } from '../../signals/effect/effect';
 import { untracked } from '../../signals/untracked';
 import type { _Context } from '../../types/context.type';
 import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { HydrateRun } from '../../types/hydrate-run.type';
+import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
-import { armTriggers, disarmAll, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { armTriggers, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
 /**
  * The nodes of the server of a run holding none: before they are skipped, and once its content adopted them.
@@ -26,13 +27,18 @@ const NO_NODES: readonly Node[] = Object.freeze([]);
  * warnings. When the modules fail to load, the error is logged and the content stays inert.
  *
  * `visible`, `interaction` and `hover` watch the elements of the content: content the server rendered without elements
- * waits for the browser to be idle in their place. The `when` expression is read by a binding (see `_bindEffect`), and
+ * waits for the browser to be idle in their place. The `when` expression is read by a binding (see `bindWhen`), and
  * fires once it is truthy. The triggers following `prefetch`, and the expression of the `when` following it, load the modules of the
  * content without hydrating it: the trigger hydrating it waits for the same load. With `never`, the content stays the
  * HTML of the server for good: no event is recorded and no module is loaded.
  *
  * In a page rendered in the browser, the block is as if it were not there: the content is rendered as soon as its
  * modules are loaded, whatever its triggers. Nothing happens once the context is destroyed.
+ *
+ * N.B. Deliberate, to save memory: a block waiting is one object (see `HydrateRun`), registered itself as what its
+ * context disposes, whose triggers are objects too (see `armTriggers`), and it is released once its content is rendered
+ * or hydrated. A block with nothing to wait for, in a page rendered in the browser without modules to load, or declaring
+ * `never`, creates none. Do not hold a block with a closure, nor create one for a block that waits for nothing.
  *
  * @param parentNode - The parent HTML element the block is rendered into.
  * @param parentContext - The context owning the block.
@@ -42,28 +48,19 @@ const NO_NODES: readonly Node[] = Object.freeze([]);
 export function _hydrate(parentNode: HTMLElement, parentContext: _Context, referenceNode: Comment | null, block: HydrateBlock): void {
   const nodeStrategy = getNodeStrategy(parentContext);
   const nodeBlock = nodeStrategy.block(parentContext, parentNode, referenceNode, 'hydrate', _SSR_MARKERS.hydrate, block.last, block.slot);
-  const run: HydrateRun = {
-    parentNode,
-    parentContext,
-    slot: containerSlot(parentContext, block.container),
-    nodeBlock,
-    block,
-    disarms: [],
-    serverNodes: NO_NODES,
-    active: true,
-    fired: false,
-    hydrated: false,
-    interaction: false,
-    prefetchInteraction: false
-  };
-
-  addCleanup(parentContext, () => {
-    run.active = false;
-    disarmAll(run.disarms);
-  });
-
+  const slot = containerSlot(parentContext, block.container);
   if (nodeBlock.marker === undefined) {
-    load(run, () => show(run, nodeStrategy.adopt(parentNode, nodeBlock, '')));
+    // Rendered in the browser with nothing to load: as if the block were not there
+    if (!block.load) {
+      parentContext[slot] = untracked(() => block.content(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, '')));
+      return;
+    }
+
+    const loading = createRun(parentNode, parentContext, slot, nodeBlock, block, NO_NODES);
+    load(loading, () => {
+      show(loading, nodeStrategy.adopt(parentNode, nodeBlock, ''));
+      removeCleanup(parentContext, loading);
+    });
     return;
   }
 
@@ -71,9 +68,9 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
     The nodes the server rendered stay, owned by a scope of their own until the content adopts them, which removes them
     as its own: in an element, by the element
   */
-  const serverNodes = run.serverNodes = nodeStrategy.skip(parentNode, nodeBlock);
+  const serverNodes = nodeStrategy.skip(parentNode, nodeBlock);
   if (block.track && serverNodes.length) {
-    parentContext[run.slot] = holdServerNodes(parentNode, parentContext, serverNodes);
+    parentContext[slot] = holdServerNodes(parentNode, parentContext, serverNodes);
   }
 
   // Recording its events would stop them for good: the content stays plain HTML, and its modules are never loaded
@@ -81,24 +78,24 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
     return;
   }
 
+  const run = createRun(parentNode, parentContext, slot, nodeBlock, block, serverNodes);
   const elements = elementsOf(serverNodes);
   const triggers = watchedTriggers(block.triggers, elements);
   const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
   run.interaction = triggers.includes('interaction');
   run.prefetchInteraction = !!prefetch?.includes('interaction');
-
   // An interaction fires through the events recorded
-  run.disarms.push(armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, () => fire(run), run.parentContext));
+  run.armed = armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, fire, run, parentContext);
   if (prefetch) {
-    run.disarms.push(armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, () => prefetchModules(run), run.parentContext));
+    run.prefetchArmed = armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, prefetchModules, run, parentContext);
   }
 
   if (block.prefetchWhen) {
-    _bindEffect(parentContext, checkPrefetchWhen, run, undefined, undefined, block.prefetchWhenReads);
+    run.prefetchWhen = bindWhen(parentContext, checkPrefetchWhen, run, block.prefetchWhenReads);
   }
 
   if (block.when) {
-    _bindEffect(parentContext, checkWhen, run, undefined, undefined, block.whenReads);
+    run.when = bindWhen(parentContext, checkWhen, run, block.whenReads);
   }
 
   // Recorded until the content is hydrated, after its trigger fires too, while its modules load
@@ -113,10 +110,71 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   }
 }
 
+/**
+ * Creates a block waiting, which its context disposes (see `HydrateRun`).
+ *
+ * @param parentNode - The parent HTML element the block is rendered into.
+ * @param parentContext - The context owning the block.
+ * @param slot - The slot of the container of the block in the context.
+ * @param nodeBlock - The block, as the node strategy opened it.
+ * @param block - The triggers and the content.
+ * @param serverNodes - The nodes the server rendered, none in a page rendered in the browser.
+ * @returns The block.
+ */
+function createRun(parentNode: HTMLElement, parentContext: _Context, slot: number, nodeBlock: NodeBlock, block: HydrateBlock, serverNodes: readonly Node[]): HydrateRun {
+  const run: HydrateRun = {
+    parentNode,
+    parentContext,
+    slot,
+    nodeBlock,
+    block,
+    armed: null,
+    prefetchArmed: null,
+    when: null,
+    prefetchWhen: null,
+    serverNodes,
+    active: true,
+    fired: false,
+    hydrated: false,
+    interaction: false,
+    prefetchInteraction: false,
+    recorded: undefined,
+    loaded: undefined,
+    dispose: disposeRun
+  };
+  addCleanup(parentContext, run);
+  return run;
+}
+
+/**
+ * Stops a block whose context is cleared, disarming its triggers: the cleanup of the block (see `HydrateRun.dispose`).
+ *
+ * N.B. Deliberate, to save memory: a function of the module, called with the block as `this`, instead of a closure
+ * created for each block. Do not create the `dispose` in {@link createRun}.
+ *
+ * @param this - The block.
+ */
+function disposeRun(this: HydrateRun): void {
+  this.active = false;
+  disarm(this);
+}
+
+/**
+ * Disarms the triggers of a block, the ones loading its modules included.
+ *
+ * @param run - The block.
+ */
+function disarm(run: HydrateRun): void {
+  const { armed, prefetchArmed } = run;
+  run.armed = null;
+  run.prefetchArmed = null;
+  armed?.disarm();
+  prefetchArmed?.disarm();
+}
 
 /**
  * Reads the `when` expression of a block, firing the block once it is truthy, once the binding has run: the callback of
- * the binding of the expression (see `_bindEffect`). Once the block has fired it reads nothing, so it never runs again.
+ * the binding of the expression (see `bindWhen`). Once the block has fired it reads nothing, so it never runs again.
  *
  * @param run - The block, whose `when` is defined.
  */
@@ -128,7 +186,7 @@ function checkWhen(run: HydrateRun): void {
 
 /**
  * Reads the `when` expression following the `prefetch` of a block, loading the modules of its content once it is
- * truthy: the callback of the binding of the expression (see `_bindEffect`). Once the block has fired it reads nothing,
+ * truthy: the callback of the binding of the expression (see `bindWhen`). Once the block has fired it reads nothing,
  * so it never runs again.
  *
  * @param run - The block, whose `prefetchWhen` is defined.
@@ -208,7 +266,12 @@ function fire(run: HydrateRun): void {
   }
 
   run.fired = true;
-  disarmAll(run.disarms);
+  disarm(run);
+  // Fired, the block reads its `when` expressions no more
+  unbindWhen(run.parentContext, run.when);
+  unbindWhen(run.parentContext, run.prefetchWhen);
+  run.when = null;
+  run.prefetchWhen = null;
   load(run, () => adopt(run), () => run.recorded?.stop());
 }
 
@@ -226,8 +289,9 @@ function adopt(run: HydrateRun): void {
   claim.close(parentNode, nodeBlock);
   // The hydration of the content is over: it gets its nodes as the component holding it does
   setNodeStrategy(content, getNodeStrategy(parentContext));
-  // Hydrated: the run keeps neither the nodes of the server nor the events recorded
+  // Hydrated: the block keeps neither the nodes of the server nor the events recorded, and its context no longer holds it
   run.serverNodes = NO_NODES;
+  removeCleanup(parentContext, run);
   const { recorded } = run;
   if (recorded) {
     run.recorded = undefined;

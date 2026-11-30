@@ -9,7 +9,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _scope, EMPTY_LAYOUT, ELEMENT_LAYOUT } = await import('../utils/context/context.util');
+const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT } = await import('../utils/context/context.util');
 const { _renderElement } = await import('../utils/render-element/render-element.util');
 const { _defer } = await import('../utils/defer/defer.util');
 const { getDeferBlocks, setDeferBlockBehavior } = await import('./index');
@@ -31,7 +31,7 @@ const part = (tagName: string) => (parentNode: HTMLElement, parentContext: Conte
 const host = () => {
   const element = document.body.appendChild(document.createElement('x-host'));
   const shadowRoot = element.attachShadow({ mode: 'open' });
-  _defer(shadowRoot as unknown as HTMLElement, _scope(null, EMPTY_LAYOUT), null, { triggers: ['interaction'], content: part('b'), placeholder: part('i') });
+  _defer(shadowRoot as unknown as HTMLElement, _scope(null, STRUCTURAL_LAYOUT), null, { triggers: ['interaction'], content: part('b'), placeholder: part('i') });
   return element;
 };
 

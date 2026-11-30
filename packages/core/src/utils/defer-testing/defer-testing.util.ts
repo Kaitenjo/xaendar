@@ -32,8 +32,19 @@ export function setDeferBlockBehavior(value: DeferBlockBehavior): void {
 }
 
 /**
+ * Tells whether the tests drive the `@defer` blocks: only then a block creates the object driving it, and stays held by
+ * its context once its content is shown.
+ *
+ * @returns `true` once `@xaendar/core/testing` is imported.
+ */
+export function testsDeferBlocks(): boolean {
+  return behavior !== undefined;
+}
+
+/**
  * Registers a `@defer` block in the tests, which find it by the component whose shadow root holds it, until its context
- * is destroyed. Does nothing outside of the tests.
+ * is destroyed. Called only in the tests (see {@link testsDeferBlocks}): outside of them a block creates nothing to
+ * register.
  *
  * @param parentNode - The node the block is rendered into.
  * @param parentContext - The context owning the block.
@@ -41,10 +52,6 @@ export function setDeferBlockBehavior(value: DeferBlockBehavior): void {
  * @returns `true` when the tests drive the blocks by hand, so that the triggers of the block are never armed.
  */
 export function registerDeferBlock(parentNode: Node, parentContext: _Context, fixture: DeferBlockFixture): boolean {
-  if (!behavior) {
-    return false;
-  }
-
   const root = parentNode.getRootNode();
   const registered = blocks.get(root);
   registered ? registered.push(fixture) : blocks.set(root, [fixture]);

@@ -1,10 +1,17 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
+import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ContractEvent } from '../../types/event-contract.type';
 import type { HydrateTrigger } from '../../types/hydrate-trigger.type';
 import type { RecordedEvents } from '../../types/recorded-events.type';
+import type { ListenerTriggerHandle } from '../../types/triggers/listener-trigger-handle.type';
+import type { ScheduledTriggerHandle } from '../../types/triggers/scheduled-trigger-handle.type';
+import type { TriggerHandle } from '../../types/triggers/trigger-handle.type';
+import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
+import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
+import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
 
 /**
  * The events firing the `hover` trigger: the pointer moving over an element, and the focus entering it, for the users
@@ -29,9 +36,49 @@ let contractEvents: _ContractEvent[] | undefined;
 let replayScheduled = false;
 
 /**
- * Arms the triggers of content waiting to be rendered or hydrated: `fire` runs once, when the first of them fires.
- * `load` fires once the code rendering the page is done, `idle` when the browser is idle (after a timeout where
- * `requestIdleCallback` is missing), at the latest once the time it declares has passed, `timer` once its time has
+ * The lists of triggers waiting for the browser to be idle, in the order they started waiting (see {@link whenIdle}).
+ *
+ * N.B. Deliberate, to save memory: one callback of the browser fires them all, in turn while it stays idle, instead of
+ * a callback, a closure and a request of the browser for each block waiting, as a template rendering thousands of
+ * `@defer` without triggers starts. Do not request a callback per list.
+ */
+const idleLists = new Set<TriggerList>();
+
+/**
+ * The request of the callback firing {@link idleLists}, `undefined` while none is pending.
+ */
+let idleRequest: number | undefined;
+
+/**
+ * What disarms a trigger waiting for the browser to be idle: the list leaves the ones waiting. Shared by every list,
+ * since it holds nothing of its own.
+ */
+const IDLE_HANDLE: TriggerHandle = Object.freeze({ disarm: disarmIdle });
+
+/**
+ * The observer shared by the `visible` triggers declaring no options, `undefined` while none of them watches.
+ *
+ * N.B. Deliberate, to save memory: the blocks waiting to enter the viewport share one `IntersectionObserver` for each
+ * options object, a constant of their template, instead of one each, which cost every block an observer in the browser
+ * and its callback. An observer watching nothing is disconnected and dropped. Do not create an observer per block.
+ */
+let defaultWatch: VisibleWatch | undefined;
+
+/**
+ * The observers shared by the `visible` triggers declaring options, by their options object (see {@link defaultWatch}).
+ */
+const optionWatches = new WeakMap<IntersectionObserverInit, VisibleWatch>();
+
+/**
+ * The shared observers by their `IntersectionObserver`, which its callback is told: so that the callback is a function
+ * of the module.
+ */
+const observerWatches = new WeakMap<IntersectionObserver, VisibleWatch>();
+
+/**
+ * Arms the triggers of content waiting to be rendered or hydrated: `fire` runs once, with `argument`, when the first of
+ * them fires. `load` fires once the code rendering the page is done, `idle` when the browser is idle (after a timeout
+ * where `requestIdleCallback` is missing), at the latest once the time it declares has passed, `timer` once its time has
  * passed, `visible` when one of the elements enters the viewport, observed with the options it declares, `interaction`
  * at the first event on one of them, once the listeners of the element and of the ones it holds have handled it, `hover`
  * when the pointer moves over one of them or the focus enters it, before any listener. A trigger naming the element it
@@ -39,38 +86,27 @@ let replayScheduled = false;
  * an expression computes them, are read now, calling the functions of the module of the template with the component and
  * the context of the scope holding the block.
  *
+ * N.B. Deliberate, to save memory: `fire` is a function of a module receiving its argument, the block waiting, and the
+ * result is the object holding both (see `ArmedTriggers`), instead of closures capturing the block. Do not pass a
+ * closure created for each block.
+ *
+ * @template Argument - What `fire` receives.
  * @param triggers - The triggers.
- * @param elements - The elements `visible`, `interaction` and `hover` watch, unless they name the element to watch.
- * @param fire - Runs when a trigger fires.
+ * @param elements - The elements `visible`, `interaction` and `hover` watch, unless they name the element to watch: kept
+ *   while the triggers are armed.
+ * @param fire - Runs when a trigger fires: a function of a module.
+ * @param argument - What `fire` receives.
  * @param context - The context of the scope holding the block, which the triggers naming an element read: given by a
  *   `@defer` or a `@hydrate`, whose triggers are written in the template.
- * @returns Disarms the triggers.
+ * @returns The triggers armed, which `disarm()` disarms.
  */
-export function armTriggers(triggers: readonly Trigger[], elements: readonly Element[], fire: NoArgsVoidFunction, context?: _Context): NoArgsVoidFunction {
-  const disarms = new Array<NoArgsVoidFunction>();
-  const disarm = () => disarmAll(disarms);
-  const once = () => {
-    disarm();
-    fire();
-  };
-
+export function armTriggers<Argument>(triggers: readonly Trigger[], elements: readonly Element[], fire: (argument: Argument) => void, argument: Argument, context?: _Context): ArmedTriggers<Argument> {
+  const armed = new ArmedTriggers(fire, argument);
   for (let i = 0; i < triggers.length; i++) {
-    disarms.push(armTrigger(triggers[i], elements, once, context));
+    armTrigger(triggers[i], elements, armed, context);
   }
 
-  return disarm;
-}
-
-/**
- * Runs the functions disarming some triggers, and forgets them.
- *
- * @param disarms - The functions, emptied.
- */
-export function disarmAll(disarms: NoArgsVoidFunction[]): void {
-  for (let i = 0; i < disarms.length; i++) {
-    disarms[i]();
-  }
-  disarms.length = 0;
+  return armed;
 }
 
 /**
@@ -198,12 +234,12 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
   const targets = element.shadowRoot ? [element, element.shadowRoot] : [element];
   const interaction = trigger === 'interaction';
   // Armed before the events are recorded, so that `hover` sees the focus entering the element before it is stopped
-  const disarm: NoArgsVoidFunction | undefined = interaction ? undefined : armTriggers([trigger], [element], () => hydrateElement(element, start, disarm));
-  const recorded = recordEvents(targets, () => interaction && hydrateElement(element, start, disarm));
+  const armed: ArmedTriggers<NoArgsVoidFunction> | undefined = interaction ? undefined : armTriggers([trigger], [element], call, () => hydrateElement(element, start, armed));
+  const recorded = recordEvents(targets, () => interaction && hydrateElement(element, start, armed));
   elementEvents.set(element, recorded);
   // Fired once the element has done connecting: what the contract recorded was an interaction too
   if (interaction && recorded.events.length) {
-    queueMicrotask(() => hydrateElement(element, start, disarm));
+    queueMicrotask(() => hydrateElement(element, start, armed));
   }
 
   return true;
@@ -215,14 +251,24 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
  *
  * @param element - The element.
  * @param start - Starts the hydration of the element.
- * @param disarm - Disarms the trigger, `undefined` for `interaction`, fired by the events recorded.
+ * @param armed - The trigger armed, `undefined` for `interaction`, fired by the events recorded.
  */
-function hydrateElement(element: Element, start: NoArgsVoidFunction, disarm: NoArgsVoidFunction | undefined): void {
+function hydrateElement(element: Element, start: NoArgsVoidFunction, armed: ArmedTriggers<NoArgsVoidFunction> | undefined): void {
   if (element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
-    disarm?.();
+    armed?.disarm();
     element.removeAttribute(_HYDRATE_ATTRIBUTE);
     start();
   }
+}
+
+/**
+ * Calls a function: what the triggers armed for an element run, their argument being the function starting its
+ * hydration.
+ *
+ * @param callback - The function.
+ */
+function call(callback: NoArgsVoidFunction): void {
+  callback();
 }
 
 /**
@@ -330,134 +376,300 @@ function isOnTargets({ path }: _ContractEvent, targets: readonly EventTarget[]):
 }
 
 /**
- * Arms a trigger (see {@link armTriggers}).
+ * Arms a trigger of a list (see {@link armTriggers}), adding to the list what disarms it.
  *
  * @param trigger - The trigger.
  * @param elements - The elements a trigger watching elements watches, unless it names the element to watch.
- * @param fire - Runs when the trigger fires.
+ * @param armed - The list the trigger is armed for, fired when the trigger fires.
  * @param context - The context of the scope holding the block, which the element a trigger names, and the options of
  *   `visible` when an expression computes them, read.
  * @param options - The options of the observer of `visible`, if it declares them.
- * @returns Disarms the trigger.
  */
-function armTrigger(trigger: Trigger, elements: readonly Element[], fire: NoArgsVoidFunction, context: _Context | undefined, options?: IntersectionObserverInit): NoArgsVoidFunction {
+function armTrigger(trigger: Trigger, elements: readonly Element[], armed: TriggerList, context: _Context | undefined, options?: IntersectionObserverInit): void {
   if (typeof trigger !== 'string') {
     switch (trigger.kind) {
       case 'idle':
-        return whenIdle(fire, trigger.timeout);
+        whenIdle(armed, trigger.timeout);
+        break;
 
       case 'timer':
-        return whenTimer(fire, trigger.delay);
+        armed.add(whenTimer(armed, trigger.delay));
+        break;
 
       default: {
         const { target, options: declared } = trigger;
         const component = context?.[COMPONENT];
-        return armTrigger(trigger.kind, target ? [target.call(component, context!)] : elements, fire, context, typeof declared === 'function' ? declared.call(component, context!) : declared);
+        armTrigger(trigger.kind, target ? [target.call(component, context!)] : elements, armed, context, typeof declared === 'function' ? declared.call(component, context!) : declared);
       }
     }
+
+    return;
   }
 
   switch (trigger) {
     case 'idle':
-      return whenIdle(fire);
+      whenIdle(armed);
+      break;
 
     case 'visible':
-      return whenVisible(elements, fire, options);
+      armed.add(whenVisible(elements, armed, options));
+      break;
 
     // In the bubbling phase, so that the listeners of the elements handle the event first
     case 'interaction':
-      return listen(elements, fire, false);
+      armed.add(whenEvent(elements, armed, false, _RECORDED_EVENTS));
+      break;
 
     // In the capture phase, before the recording of the events of content waiting for its hydration stops them
     case 'hover':
-      return listen(elements, fire, true, HOVER_EVENTS);
+      armed.add(whenEvent(elements, armed, true, HOVER_EVENTS));
+      break;
 
+    // Once the code running now is done
     default:
-      return whenLoaded(fire);
+      armed.add(whenTimer(armed, 0));
   }
 }
 
 /**
- * Runs a function once the code running now is done.
+ * Fires a list of triggers: what a timer runs, with the list as its argument, so that no closure is created for it.
  *
- * @param fire - The function.
- * @returns Cancels it.
+ * @param armed - The list.
  */
-function whenLoaded(fire: NoArgsVoidFunction): NoArgsVoidFunction {
-  return whenTimer(fire, 0);
+function fireArmed(armed: TriggerList): void {
+  armed.fire();
 }
 
 /**
- * Runs a function once a time has passed.
+ * Fires a list of triggers once a time has passed.
  *
- * @param fire - The function.
+ * @param armed - The list.
  * @param delay - The time, in milliseconds.
- * @returns Cancels it.
+ * @returns What clears the timer.
  */
-function whenTimer(fire: NoArgsVoidFunction, delay: number): NoArgsVoidFunction {
-  const timeout = setTimeout(fire, delay);
-  return () => clearTimeout(timeout);
+function whenTimer(armed: TriggerList, delay: number): ScheduledTriggerHandle {
+  return { id: setTimeout(fireArmed, delay, armed), disarm: disarmTimer };
 }
 
 /**
- * Runs a function when the browser is idle, at the latest once a time has passed, or once the code running now is done
- * where `requestIdleCallback` is missing.
+ * Clears the timer of a trigger (see `ScheduledTriggerHandle`).
  *
- * @param fire - The function.
- * @param timeout - The longest time to wait, in milliseconds, if any.
- * @returns Cancels it.
+ * @param this - What disarms the trigger.
  */
-function whenIdle(fire: NoArgsVoidFunction, timeout?: number): NoArgsVoidFunction {
+function disarmTimer(this: ScheduledTriggerHandle): void {
+  clearTimeout(this.id);
+}
+
+/**
+ * Fires a list of triggers when the browser is idle, at the latest once a time has passed, or once the code running now
+ * is done where `requestIdleCallback` is missing: the list joins the ones waiting (see {@link idleLists}), fired by a
+ * single callback of the browser, and a timer fires it at the latest.
+ *
+ * @param armed - The list, which what disarms the trigger is added to.
+ * @param timeout - The longest time to wait, in milliseconds, if any.
+ */
+function whenIdle(armed: TriggerList, timeout?: number): void {
   if (typeof requestIdleCallback !== 'function') {
-    return whenLoaded(fire);
+    armed.add(whenTimer(armed, 0));
+    return;
   }
 
-  const handle = requestIdleCallback(fire, { timeout });
-  return () => cancelIdleCallback(handle);
+  idleLists.add(armed);
+  idleRequest ??= requestIdleCallback(fireIdle);
+  armed.add(IDLE_HANDLE);
+  if (timeout !== undefined) {
+    armed.add(whenTimer(armed, timeout));
+  }
 }
 
 /**
- * Runs a function when one of the elements enters the viewport.
+ * Fires the lists of triggers waiting for the browser to be idle, in the order they started waiting, while it stays
+ * idle: the ones left wait for the next time it is. An error one of them throws leaves the others waiting.
+ *
+ * @param deadline - How long the browser stays idle.
+ */
+function fireIdle(deadline: IdleDeadline): void {
+  idleRequest = undefined;
+  try {
+    for (const armed of idleLists) {
+      // Firing the list disarms it, which takes it out of the ones waiting
+      armed.fire();
+      if (deadline.timeRemaining() <= 0) {
+        break;
+      }
+    }
+  } finally {
+    if (idleLists.size) {
+      idleRequest = requestIdleCallback(fireIdle);
+    }
+  }
+}
+
+/**
+ * Takes a list of triggers out of the ones waiting for the browser to be idle (see {@link IDLE_HANDLE}): the callback
+ * of the browser is canceled with the last one.
+ *
+ * @param this - What disarms the trigger.
+ * @param armed - The list.
+ */
+function disarmIdle(this: TriggerHandle, armed: TriggerList): void {
+  if (idleLists.delete(armed) && !idleLists.size && idleRequest !== undefined) {
+    cancelIdleCallback(idleRequest);
+    idleRequest = undefined;
+  }
+}
+
+/**
+ * Fires a list of triggers when one of the elements enters the viewport: the elements are watched by the observer
+ * shared by the triggers observing with the same options (see {@link defaultWatch}). An element another list already
+ * watches is observed again, so that the browser tells whether it is in the viewport to this one too.
  *
  * @param elements - The elements.
- * @param fire - The function.
+ * @param armed - The list.
  * @param options - The options of the observer, if any.
- * @returns Stops observing the elements.
+ * @returns What stops watching the elements for the list.
  */
-function whenVisible(elements: readonly Element[], fire: NoArgsVoidFunction, options?: IntersectionObserverInit): NoArgsVoidFunction {
-  const observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) {
-      fire();
-    }
-  }, options);
+function whenVisible(elements: readonly Element[], armed: TriggerList, options?: IntersectionObserverInit): VisibleTriggerHandle {
+  const watch = watchOf(options);
+  const { observer, watching } = watch;
   for (let i = 0; i < elements.length; i++) {
-    observer.observe(elements[i]);
+    const element = elements[i];
+    const lists = watching.get(element);
+    if (lists === undefined) {
+      watching.set(element, armed);
+    } else {
+      Array.isArray(lists) ? lists.push(armed) : watching.set(element, [lists, armed]);
+      observer.unobserve(element);
+    }
+
+    observer.observe(element);
   }
 
-  return () => observer.disconnect();
+  return { watch, elements, disarm: disarmVisible };
 }
 
 /**
- * Listens to events on some nodes, by default the ones recorded on content waiting for its hydration: in the capture
- * phase, before any listener of the content, or in the bubbling phase, after them.
+ * Returns the observer shared by the `visible` triggers observing with some options, creating it for the first one.
+ *
+ * @param options - The options, `undefined` for the triggers declaring none.
+ * @returns The observer, with what its elements fire.
+ */
+function watchOf(options: IntersectionObserverInit | undefined): VisibleWatch {
+  let watch = options ? optionWatches.get(options) : defaultWatch;
+  if (!watch) {
+    watch = { observer: new IntersectionObserver(fireVisible, options), options, watching: new Map() };
+    observerWatches.set(watch.observer, watch);
+    options ? optionWatches.set(options, watch) : defaultWatch = watch;
+  }
+
+  return watch;
+}
+
+/**
+ * Fires the lists of triggers watching the elements that entered the viewport: the callback of the shared observers.
+ *
+ * @param entries - The elements whose intersection with the viewport changed.
+ * @param observer - The observer telling of them.
+ */
+function fireVisible(entries: IntersectionObserverEntry[], observer: IntersectionObserver): void {
+  const watching = observerWatches.get(observer)?.watching;
+  for (let i = 0; i < entries.length; i++) {
+    const lists = entries[i].isIntersecting ? watching?.get(entries[i].target) : undefined;
+    if (Array.isArray(lists)) {
+      // Firing a list takes it out of the ones of its elements: they are read from a copy
+      const firing = lists.slice();
+      for (let j = 0; j < firing.length; j++) {
+        firing[j].fire();
+      }
+    } else {
+      lists?.fire();
+    }
+  }
+}
+
+/**
+ * Stops watching the elements of a `visible` trigger for its list (see `VisibleTriggerHandle`): an element no other
+ * list watches is no longer observed, and an observer watching nothing is disconnected and dropped.
+ *
+ * @param this - What disarms the trigger.
+ * @param armed - The list.
+ */
+function disarmVisible(this: VisibleTriggerHandle, armed: TriggerList): void {
+  const { watch, elements } = this;
+  const { observer, watching, options } = watch;
+  for (let i = 0; i < elements.length; i++) {
+    const element = elements[i];
+    const lists = watching.get(element);
+    if (Array.isArray(lists)) {
+      // The last list left is kept as it is, as the first one is
+      lists.length === 2 ? watching.set(element, lists[1 - lists.indexOf(armed)]) : lists.splice(lists.indexOf(armed), 1);
+    } else {
+      watching.delete(element);
+      observer.unobserve(element);
+    }
+  }
+
+  if (!watching.size && observerWatches.delete(observer)) {
+    observer.disconnect();
+    options ? optionWatches.delete(options) : defaultWatch = undefined;
+  }
+}
+
+/**
+ * Fires a list of triggers at the first of some events on some nodes: the list is the listener itself (see
+ * `ArmedTriggers.handleEvent`), so no function is created for it.
+ *
+ * @param targets - The nodes to listen on.
+ * @param armed - The list.
+ * @param capture - Whether to listen in the capture phase, before any listener of the content, or in the bubbling one,
+ *   after them.
+ * @param events - The events to listen to.
+ * @returns What removes the listeners.
+ */
+function whenEvent(targets: readonly EventTarget[], armed: TriggerList, capture: boolean, events: readonly string[]): ListenerTriggerHandle {
+  for (let i = 0; i < targets.length; i++) {
+    for (let j = 0; j < events.length; j++) {
+      targets[i].addEventListener(events[j], armed, capture);
+    }
+  }
+
+  return { targets, events, capture, disarm: disarmEvents };
+}
+
+/**
+ * Removes the listeners of a trigger listening to events (see `ListenerTriggerHandle`).
+ *
+ * @param this - What disarms the trigger.
+ * @param armed - The list, which is the listener.
+ */
+function disarmEvents(this: ListenerTriggerHandle, armed: TriggerList): void {
+  const { targets, events, capture } = this;
+  for (let i = 0; i < targets.length; i++) {
+    for (let j = 0; j < events.length; j++) {
+      targets[i].removeEventListener(events[j], armed, capture);
+    }
+  }
+}
+
+/**
+ * Listens to the events recorded on content waiting for its hydration, in the capture phase, before any listener of the
+ * content.
  *
  * @param targets - The nodes to listen on.
  * @param listener - The listener.
- * @param capture - Whether to listen in the capture phase.
- * @param events - The events to listen to.
  * @returns Removes the listeners.
  */
-function listen(targets: readonly EventTarget[], listener: (event: Event) => void, capture = true, events = _RECORDED_EVENTS): NoArgsVoidFunction {
+function listen(targets: readonly EventTarget[], listener: (event: Event) => void): NoArgsVoidFunction {
   for (let i = 0; i < targets.length; i++) {
-    for (let j = 0; j < events.length; j++) {
-      targets[i].addEventListener(events[j], listener, { capture });
+    for (let j = 0; j < _RECORDED_EVENTS.length; j++) {
+      targets[i].addEventListener(_RECORDED_EVENTS[j], listener, true);
     }
   }
 
   return () => {
     for (let i = 0; i < targets.length; i++) {
-      for (let j = 0; j < events.length; j++) {
-        targets[i].removeEventListener(events[j], listener, { capture });
+      for (let j = 0; j < _RECORDED_EVENTS.length; j++) {
+        targets[i].removeEventListener(_RECORDED_EVENTS[j], listener, true);
       }
     }
   };
