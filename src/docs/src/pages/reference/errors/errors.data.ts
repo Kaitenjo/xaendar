@@ -40,6 +40,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
+    message: '[Lexer] Unexpected end of the template: a tag or an interpolation is not closed',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Lexer',
     message: "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag",
     page: 'templates/overview'
   },
@@ -81,6 +86,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Lexer',
     message: '[Lexer] Expected { after @import',
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] The path of an @import ends on its line: close its quote before the line break',
     page: 'templates/imports'
   },
   {
@@ -197,6 +207,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Parser',
     message: "[Parser] 'row(, item)' misses an expression.",
     page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }",
+    page: 'templates/overview'
   },
   {
     phase: 'Parser',
@@ -591,6 +606,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Runtime',
     message: 'The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead',
+    page: 'directives/inner-html'
+  },
+  {
+    phase: 'Runtime',
+    message: '@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />',
     page: 'directives/inner-html'
   },
   {

@@ -4446,6 +4446,10 @@
       "cause": "Un commento HTML aperto con <!-- e mai chiuso.",
       "fix": "Chiudi il commento con -->."
     },
+    "[Lexer] Unexpected end of the template: a tag or an interpolation is not closed": {
+      "cause": "Un template che finisce dentro un tag, un tag di chiusura o un’interpolazione, come <p>{ name o a < b alla fine di un testo: quello che segue < o { andrebbe perso.",
+      "fix": "Chiudi il tag o l’interpolazione, e scrivi &lt; o { '<' } per un < letterale."
+    },
     "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag": {
       "cause": "Un < letterale nel testo, come in 1 < 2, viene letto come l’inizio di un tag.",
       "fix": "Scrivi { '<' }."
@@ -4481,6 +4485,10 @@
     "[Lexer] Expected { after @import": {
       "cause": "Un import di default: @import Card from …",
       "fix": "Usa un import con nome: @import { Card } from …"
+    },
+    "[Lexer] The path of an @import ends on its line: close its quote before the line break": {
+      "cause": "Il percorso di un @import senza la virgoletta di chiusura sulla stessa riga, perché una stringa di JavaScript non può contenere un a capo.",
+      "fix": "Chiudi la virgoletta del percorso; fai l’escape di una virgoletta che contiene ('./o\\'brien')."
     },
     "[Lexer] Directives cannot be declared inside another directive": {
       "cause": "Una direttiva scritta tra le parentesi di un’altra.",
@@ -4537,6 +4545,10 @@
     "[Parser] 'row(, item)' misses an expression.": {
       "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto lâ€™argomento seguente.",
       "fix": "Scrivi ogni argomento, o rimuovi la virgola in piÃ¹."
+    },
+    "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }": {
+      "cause": "Un blocco, un @render o un elemento con una direttiva strutturale dentro <textarea>, <title> o un elemento raw text (<xmp>, <noscript>…), il cui contenuto il parser HTML legge come testo: i commenti che lo marcano nell’HTML del server verrebbero mostrati, e inviati con un form.",
+      "fix": "Calcola il testo con un’interpolazione, o sposta il blocco attorno all’elemento."
     },
     "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
       "cause": "Un @for con una quarta sezione, come in track item; i = $index; c = $count: verrebbe ignorata, con i suoi alias.",
@@ -4613,6 +4625,10 @@
     "The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead": {
       "cause": "Opzioni di @@innerHtml o di sanitizeHtml che mantengono ciò che esegue sempre codice: script, base o meta in allowElements, un event handler (on…) o srcdoc in allowAttributes, javascript o vbscript in urlSchemes. Conta anche un nome che finisce con * e li comprende.",
       "fix": "Renderizza un HTML di cui l’applicazione si fida con trustHtml(), o passa un sanificatore dell’applicazione, come DOMPurify."
+    },
+    "@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html=\"{ html }\") />": {
+      "cause": "In sviluppo, un elemento che applica @@innerHtml a cui il template dà un contenuto: la direttiva scrive il suo HTML prima che i figli vengano resi, e l’HTML successivo li sostituisce.",
+      "fix": "Scrivi l’elemento vuoto, e metti un contenuto di riserva nell’HTML stesso."
     },
     "[TypeChecker] Unknown property \"shade\" on @@exTint (TintDirective has no @Property with this name).": {
       "cause": "Un input che la direttiva non dichiara.",

@@ -4446,6 +4446,10 @@
       "cause": "An HTML comment opened with <!-- and never closed.",
       "fix": "Close the comment with -->."
     },
+    "[Lexer] Unexpected end of the template: a tag or an interpolation is not closed": {
+      "cause": "A template ending inside a tag, a closing tag or an interpolation, as in <p>{ name or a < b at the end of a text: what follows the < or the { would be dropped.",
+      "fix": "Close the tag or the interpolation, and write &lt; or { '<' } for a literal <."
+    },
     "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag": {
       "cause": "A literal < in text, as in 1 < 2, is read as the start of a tag.",
       "fix": "Write { '<' }."
@@ -4481,6 +4485,10 @@
     "[Lexer] Expected { after @import": {
       "cause": "A default import: @import Card from …",
       "fix": "Use a named import: @import { Card } from …"
+    },
+    "[Lexer] The path of an @import ends on its line: close its quote before the line break": {
+      "cause": "The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.",
+      "fix": "Close the quote of the path; escape a quote it holds ('./o\\'brien')."
     },
     "[Lexer] Directives cannot be declared inside another directive": {
       "cause": "A directive written inside the parentheses of another one.",
@@ -4537,6 +4545,10 @@
     "[Parser] 'row(, item)' misses an expression.": {
       "cause": "An argument missing from a call, as in @render row(, item) or (click)=\"select(, item)\": the parser would drop it, passing the next argument in its place.",
       "fix": "Write every argument, or remove the extra comma."
+    },
+    "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }": {
+      "cause": "A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.",
+      "fix": "Compute the text with an interpolation, or move the block around the element."
     },
     "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
       "cause": "A @for with a fourth section, as in track item; i = $index; c = $count: it would be ignored, its aliases with it.",
@@ -4613,6 +4625,10 @@
     "The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead": {
       "cause": "Options of @@innerHtml or sanitizeHtml keeping what always runs code: script, base or meta in allowElements, an event handler (on…) or srcdoc in allowAttributes, javascript or vbscript in urlSchemes. A name ending with * matching one counts.",
       "fix": "Render an HTML the application trusts with trustHtml(), or pass a sanitizer of the application, such as DOMPurify."
+    },
+    "@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html=\"{ html }\") />": {
+      "cause": "In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.",
+      "fix": "Write the element empty, and put a fallback in the HTML itself."
     },
     "[TypeChecker] Unknown property \"shade\" on @@exTint (TintDirective has no @Property with this name).": {
       "cause": "An input the directive does not declare.",
