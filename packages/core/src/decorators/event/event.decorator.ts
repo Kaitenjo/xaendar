@@ -14,7 +14,7 @@ import { registerEvent } from '../../utils/event-registration/event-registration
  * @param overrideOptions - The options of the dispatch, which win over the default ones they set.
  * @returns The options to dispatch the event with.
  */
-function mergeOptions(options?: Partial<EventOptions>, overrideOptions?: EventOptions): EventInit {
+function mergeOptions<Data>(options?: Partial<EventOptions>, overrideOptions?: EventOptions): CustomEventInit<Data> {
   return {
     bubbles: overrideOptions?.bubbles ?? options?.bubbles,
     cancelable: overrideOptions?.cancelable ?? options?.cancelable,
@@ -23,21 +23,32 @@ function mergeOptions(options?: Partial<EventOptions>, overrideOptions?: EventOp
 }
 
 /**
- * Creates the output of an instance: its `dispatch` dispatches a `CustomEvent` named after the accessor on the host.
+ * Creates the function dispatching the event of an `@Event` accessor on the host it is called on, as `this`: a
+ * `CustomEvent` named after the accessor, whose detail is the value given, if any.
  *
- * @param host - The component or the custom directive declaring the output.
+ * N.B. Deliberate, to save memory: one function per accessor, which the output of each instance binds to its host
+ * (see {@link Event}), instead of a closure per instance capturing the host, the name and the options, which cost each
+ * output 56 bytes against the 24 of a bound function. The `dispatch` of an output stays a function of its own, called
+ * without the output (`const { dispatch } = this.changed`). Do not create a closure per instance, nor move `dispatch` to
+ * a prototype.
+ *
+ * @template Data - The type of the detail of the event.
  * @param name - The name of the event, the name of the accessor.
  * @param options - The default options of every dispatch.
- * @returns The output of the instance.
+ * @returns The function, to bind to a host.
  */
-function createOutput<Data>(host: EventHost, name: string, options: Partial<EventOptions> | undefined): Output<Data> {
-  return new Output<Data>((valueOrOverrideOptions?: Data | EventOptions, overrideOptions?: EventOptions) => {
-    const eventOptions: CustomEventInit<Data> = valueOrOverrideOptions instanceof EventOptions
-      ? mergeOptions(options, valueOrOverrideOptions)
-      : { ...mergeOptions(options, overrideOptions), detail: valueOrOverrideOptions };
+function createDispatch<Data>(name: string, options: Partial<EventOptions> | undefined): (this: EventHost, valueOrOverrideOptions?: Data | EventOptions, overrideOptions?: EventOptions) => void {
+  return function (this: EventHost, valueOrOverrideOptions?: Data | EventOptions, overrideOptions?: EventOptions): void {
+    let eventOptions: CustomEventInit<Data>;
+    if (valueOrOverrideOptions instanceof EventOptions) {
+      eventOptions = mergeOptions(options, valueOrOverrideOptions);
+    } else {
+      eventOptions = mergeOptions(options, overrideOptions);
+      eventOptions.detail = valueOrOverrideOptions;
+    }
 
-    host.dispatchEvent(new CustomEvent(name, eventOptions));
-  });
+    this.dispatchEvent(new CustomEvent(name, eventOptions));
+  };
 }
 
 /**
@@ -56,6 +67,8 @@ function createOutput<Data>(host: EventHost, name: string, options: Partial<Even
  *
  * N.B. The output is kept in the private storage the `accessor` already has for each instance. Do not keep it in a
  * variable of the decorator, which runs once per class: every instance would share one output, dispatching on one element.
+ * Only the function dispatching the event is created once per accessor, each output binding it to its host (see
+ * {@link createDispatch}).
  *
  * @param options - Default `CustomEvent` options for every dispatch. A dispatch overrides them
  *   by passing an {@link EventOptions}.
@@ -78,12 +91,13 @@ export function Event<
     }
 
     registerEvent(context.metadata, name);
+    const dispatch = createDispatch<Data>(name, options);
 
     return {
       get(): Output<Data> {
         let output = target.get.call(this);
         if (!output) {
-          output = createOutput<Data>(this, name, options);
+          output = new Output<Data>(dispatch.bind(this) as Output<Data>['dispatch']);
           target.set.call(this, output);
         }
 
