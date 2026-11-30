@@ -14,6 +14,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** An HTML comment opened with <!-- and never closed.
 - **Fix:** Close the comment with -->.
 
+### `[Lexer] Unexpected end of the template: a tag or an interpolation is not closed`
+
+- **Cause:** A template ending inside a tag, a closing tag or an interpolation, as in <p>{ name or a < b at the end of a text: what follows the < or the { would be dropped.
+- **Fix:** Close the tag or the interpolation, and write &lt; or { '<' } for a literal <.
+
 ### `[Lexer] A tag name starts with a letter, not '…': write a '<' in a text as &lt;`
 
 - **Cause:** A < followed by something other than a letter (a digit, a symbol), which HTML reads as text: a comparison written in a text (1 <2), or a tag name starting with a digit.
@@ -48,6 +53,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 - **Cause:** A default import: @import Card from …
 - **Fix:** Use a named import: @import { Card } from …, or @import { default as Card } from … for a default export.
+
+### `[Lexer] The path of an @import ends on its line: close its quote before the line break`
+
+- **Cause:** The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.
+- **Fix:** Close the quote of the path; escape a quote it holds ('./o\'brien').
 
 ### `[Lexer] Directives cannot be declared inside another directive`
 
@@ -305,6 +315,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 - **Cause:** An argument missing from a call, as in @render row(, item) or (click)="select(, item)": the parser would drop it, passing the next argument in its place.
 - **Fix:** Write every argument, or remove the extra comma.
+
+### `[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`
+
+- **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
+- **Fix:** Compute the text with an interpolation, or move the block around the element.
 
 ### `[Parser] @for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. 'i = $index, c = $count'.`
 
@@ -662,6 +677,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 - **Cause:** Options of @@innerHtml/sanitizeHtml keeping what always runs code: on*/srcdoc in allowAttributes (also `The allowElements of the sanitizer list script…` for script, base, meta, and `The urlSchemes of the sanitizer list javascript…`).
 - **Fix:** Render trusted HTML with trustHtml(), or pass a sanitizer such as DOMPurify.
+
+### `@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />`
+
+- **Cause:** In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.
+- **Fix:** Write the element empty, and put a fallback in the HTML itself.
 
 ### `'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.`
 
