@@ -133,6 +133,15 @@ describe('typeCheckElement', () => {
       ]);
     });
 
+    it('declares a beginning of $event passed twice once', () => {
+      expect(text(run('<div (click)="f($ev, $ev)"></div>'))).toEqual([
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  root.f($ev, $ev);',
+        '}'
+      ]);
+    });
+
     it('does not declare $event for a name that merely starts like it', () => {
       expect(text(run('<div (click)="f($eventual)"></div>'))).toEqual(['root.f(root.$eventual);']);
       expect(text(run('<div (click)="f(event)"></div>'))).toEqual(['root.f(event);']);

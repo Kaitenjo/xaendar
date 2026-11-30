@@ -1079,9 +1079,12 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
   const eventContext = new TypeCheckContext(context);
   eventContext.addUnresolvableIdentifier('$event');
   for (let i = 0; i < parameters.length; i++) {
-    // The beginning of `$event` is left as written, not read from the component, so that TypeScript proposes `$event`
+    /*
+      The beginning of `$event` is left as written, not read from the component, so that TypeScript proposes `$event`;
+      declared once, at its first argument
+    */
     const parameter = parameters[i];
-    if (isEventBeginning(parameter) && parameter.text !== '$event') {
+    if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => other.text === parameter.text) === i) {
       eventContext.addUnresolvableIdentifier(parameter.text);
     }
   }
