@@ -52,6 +52,13 @@ describe('generateServerElement', () => {
     expect(generate('<pre>x</pre>').code).toEqual(['out.push(\'<pre>\\n{children of pre0}</pre>\');']);
   });
 
+  it('leaves the line feed of an element dropping it to _ssrStartTag, which writes it before the content its directives assign', () => {
+    const { code, constants } = generate('<pre @@fill>x</pre>');
+
+    expect(code).toEqual(['_ssrStartTag(out, context, pre0$element);', 'out.push(\'{children of pre0}</pre>\');']);
+    expect(constants).toEqual(['const pre0$element = { tagName: \'pre\', leadingNewline: true, directives: [{ selector: \'fill\' }] };']);
+  });
+
   it('writes the children of an element opening a namespace in its namespace, with an end tag whatever its name', () => {
     const { code } = generate('<svg viewBox="0 0 1 1"><path d="M0" /></svg>');
 

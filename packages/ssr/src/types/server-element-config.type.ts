@@ -20,6 +20,12 @@ export type ServerElementConfig = ServerBindings & {
    */
   readonly is?: string;
   /**
+   * Whether a line feed follows the start tag (`<pre>`, `<textarea>`, `<listing>` of the HTML namespace), whose first
+   * one the parser drops: `_ssrStartTag` writes it before the content a directive assigns to `innerHTML`. Left out for
+   * any other element.
+   */
+  readonly leadingNewline?: true;
+  /**
    * The scope the tag of a component names (`<legacy:acme-button>`), left out for any other element (see
    * `RenderElement.scope` of core).
    */

@@ -127,10 +127,19 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
 
   registerEvents(node, generatorContext);
 
+  // The line feed the parser drops after the start tag goes before the content of the element, its directives' included
+  const leadingNewline = isHtml && dropsLeadingNewline(tagName);
+  let runtimeStartTag = false;
   if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
+    // _ssrStartTag writes it before the content a directive assigns to innerHTML
+    runtimeStartTag = !isComponent;
+    if (leadingNewline && runtimeStartTag) {
+      members.push('leadingNewline: true');
+    }
+
     // A component of a scope is found in the registry of the scope, as the client creates it
     if (node.scope !== undefined) {
       members.push(`scope: ${readScopeReference(generatorContext.getImportedMetadata(selector), selector, generatorContext)}`);
@@ -177,7 +186,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     pieces.push({ html: '>' });
   }
 
-  if (isHtml && dropsLeadingNewline(tagName)) {
+  if (leadingNewline && !runtimeStartTag) {
     pieces.push({ html: '\n' });
   }
 

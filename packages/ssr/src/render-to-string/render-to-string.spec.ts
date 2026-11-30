@@ -359,7 +359,7 @@ describe('renderToString', () => {
     ].join(''));
   });
 
-  it('applies the custom directives of a native element, the ones of its selected branches included: onInit and @HostAttribute run, the effects do not, the content assigned to innerHTML follows the start tag', async () => {
+  it('applies the custom directives of a native element, the ones of its selected branches included: onInit and @HostAttribute run, the effects do not, the content assigned to innerHTML follows the start tag, and the line feed the parser drops', async () => {
     const directiveEffect = vi.fn();
     const fillMetadata: DecoratorMetadataObject = {};
     (HostAttribute('class.filled') as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: 'filled', static: false, metadata: fillMetadata, access: { get: (owner: { filled: boolean }) => owner.filled } });
@@ -400,14 +400,16 @@ describe('renderToString', () => {
      */
     class FilledElement extends CustomElement {
       public html = '<b>a &amp; b</b>';
+      public code = '\nline';
       public on = true;
     }
     customElements.define('filled-card', FilledElement);
-    _defineServerRender(FilledElement, await compile('<p @@fill(content="{ html }")></p><span @if (on) { @@mark }>x</span><i @if (!on) { @@mark }>y</i>', [], [], [imported('directive', 'fill', { content: 'content' })]));
+    _defineServerRender(FilledElement, await compile('<p @@fill(content="{ html }")></p><span @if (on) { @@mark }>x</span><i @if (!on) { @@mark }>y</i><pre @@fill(content="{ code }")></pre>', [], [], [imported('directive', 'fill', { content: 'content' })]));
 
     const html = await renderToString(FilledElement);
 
-    expect(html).toBe('<filled-card><template shadowrootmode="open"><p class="filled"><b>a &amp; b</b></p><span data-mark="">x</span><i>y</i></template></filled-card>');
+    // The parser drops the line feed after <pre>, keeping the one the content starts with
+    expect(html).toBe('<filled-card><template shadowrootmode="open"><p class="filled"><b>a &amp; b</b></p><span data-mark="">x</span><i>y</i><pre class="filled">\n\nline</pre></template></filled-card>');
     expect(directiveEffect).not.toHaveBeenCalled();
   });
 

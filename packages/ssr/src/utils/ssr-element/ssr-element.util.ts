@@ -23,8 +23,9 @@ import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.
  * Then the custom directives are applied, the ones of the element first, then the ones of the selected branches: each
  * one is constructed, its properties are set, `onInit` runs and the attributes and the classes of its `@HostAttribute`
  * are written. Its effects do not run, its events are not listened to and `onDestroy` never runs: the browser applies
- * it again. The content a directive assigns to `innerHTML` is written right after the start tag, as it is: the
- * children of the template follow it, so an element whose content a directive assigns has none.
+ * it again. The content a directive assigns to `innerHTML` is written right after the start tag, as it is, after the
+ * line feed of an element whose first one the parser drops (`leadingNewline`): the children of the template follow it,
+ * so an element whose content a directive assigns has none.
  *
  * @param out - The output.
  * @param context - The runtime context of the element.
@@ -50,6 +51,11 @@ export function _ssrStartTag(out: ServerOutput, context: _Context, config: Serve
   }
 
   out.push(writeStartTag(tagName, element as unknown as Element));
+  // The line feed the parser drops goes before the content, as the browser keeps the first one of the content
+  if (config.leadingNewline) {
+    out.push('\n');
+  }
+
   if (element.innerHTML !== undefined) {
     out.push(element.innerHTML);
   }
