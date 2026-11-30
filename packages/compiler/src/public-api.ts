@@ -8,6 +8,7 @@ export type * from './generator/types/generator-transition-function-return-type.
 export type * from './generator/types/identifier-kind.type';
 export type * from './generator/types/imported-identifier.type';
 export type * from './generator/types/resolve-expresion-options.type';
+export type * from './generator/types/resolved-track.type';
 export type * from './generator/types/scope-kind.type';
 export type * from './generator/types/styling-attribute-name.type';
 export type * from './generator/types/template-function-factory.type';
@@ -20,6 +21,7 @@ export * from './generator/utils/scope-generation/scope-generation.utils';
 export * from './generator/utils/scope-reference/scope-reference.utils';
 export * from './generator/utils/styling/styling.utils';
 export * from './generator/utils/text-separators/text-separators.utils';
+export * from './generator/utils/track/track.utils';
 export * from './generator/utils/url-check/url-check.utils';
 export type * from './lexer/types/binding-context.type';
 export type * from './lexer/types/content-template-context.type';

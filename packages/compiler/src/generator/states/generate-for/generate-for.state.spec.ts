@@ -179,15 +179,25 @@ describe('generateFor', () => {
     expect(functionOf(context, 'for0$track')).toBe('function for0$track(context, item, $index, $first, $last, $even, $odd, $count) {\n  return __keyOf(item) + _read(context, 0, 5) + this.separator + $index;\n}');
   });
 
-  it('names the context of the track function __context when the item or an alias is named context, which would repeat a parameter', async () => {
-    const context = new GeneratorContext(cache);
-    await generateFor(parse('@for (context of items; track context.id) { x }'), 'root', '0', context, null);
+  it('reads an item or an alias named context through a parameter of another name, so that the variables of the enclosing scopes are still read through the context', async () => {
+    const context = contextWith('prefix');
+    await generateFor(parse('@for (context of items; track prefix + context.id) { x }'), 'root', '0', context, null);
     await generateFor(parse('@for (item of items; track context; context = $index) { x }'), 'root', '1', context, null);
     const track = functionOf(context, 'for0$track')!;
 
-    expect(track).toBe('function for0$track(__context, context, $index, $first, $last, $even, $odd, $count) {\n  return context.id;\n}');
-    expect(functionOf(context, 'for1$track')).toBe('function for1$track(__context, item, context, $first, $last, $even, $odd, $count) {\n  return context;\n}');
-    expect(new Function(`'use strict';\n${track}\nreturn for0$track;`)()(null, { id: 7 })).toBe(7);
+    expect(track).toBe('function for0$track(context, __context, $index, $first, $last, $even, $odd, $count) {\n  return _read(context, 0, 5) + __context.id;\n}');
+    expect(functionOf(context, 'for1$track')).toBe('function for1$track(context, item, __context, $first, $last, $even, $odd, $count) {\n  return __context;\n}');
+    const _read = (scope: unknown[], _depth: number, slot: number) => scope[slot];
+    expect(new Function('_read', `'use strict';\n${track}\nreturn for0$track;`)(_read)([0, 0, 0, 0, 0, 'p'], { id: 7 })).toBe('p7');
+  });
+
+  it('names the parameter of an item without alias so that no alias repeats it, as a module does not parse a repeated parameter', async () => {
+    const context = new GeneratorContext(cache);
+    await generateFor(parse('@for (items; track _; _ = $index) { x }'), 'root', '0', context, null);
+    const track = functionOf(context, 'for0$track')!;
+
+    expect(track).toBe('function for0$track(context, __, _, $first, $last, $even, $odd, $count) {\n  return _;\n}');
+    expect(new Function(`'use strict';\n${track}\nreturn for0$track;`)()(null, 'item', 3)).toBe(3);
   });
 
   it.each([
