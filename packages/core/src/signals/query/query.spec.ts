@@ -196,9 +196,9 @@ describe('toMatcher with read', () => {
   it('reads the instances of a directive applied to the elements a ref names', () => {
     const mark = new Mark();
     const [named, other] = [withDirectives('a', mark), withDirectives('b', new Mark())];
+    const matcher = toRefMatcher('row', Mark);
     _setElementRef(named, 'row');
 
-    const matcher = toRefMatcher('row', Mark);
     expect(matcher.description).toBe('#row, read: Mark');
     expect(matcher.pick!([named, other])).toEqual([mark]);
     expect(toRefMatcher('row', 'element').pick!([named, other])).toEqual([named]);
@@ -208,11 +208,11 @@ describe('toMatcher with read', () => {
 describe('toRefMatcher', () => {
   it('picks the elements named by the ref, in order', () => {
     const [first, other, bare, second] = [document.createElement('input'), document.createElement('input'), document.createElement('input'), document.createElement('input')];
+    const matcher = toRefMatcher('note');
     _setElementRef(first, 'note');
     _setElementRef(other, 'title');
     _setElementRef(second, 'note');
 
-    const matcher = toRefMatcher('note');
     expect(matcher).toMatchObject({ selector: '*', description: '#note' });
     expect(matcher.pick!([first, other, bare, second])).toEqual([first, second]);
   });

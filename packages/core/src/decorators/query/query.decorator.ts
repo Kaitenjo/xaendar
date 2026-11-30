@@ -12,6 +12,7 @@ import type { RefQueryDecorator } from '../../types/query/ref-query-decorator.ty
 import type { SingleQueryDecorator } from '../../types/query/single-query-decorator.type';
 import type { TemplateRef } from '../../types/template-ref.type';
 import { getContentTemplate, getContentTemplates, NO_CONTENT_TEMPLATES } from '../../utils/content-templates/content-templates.util';
+import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
 
 /**
  * Decorator that binds an accessor of a web component to the first element
@@ -137,6 +138,7 @@ export const Query = Object.assign(singleQuery(defineQuery) as unknown as Single
    * ```
    */
   refAll: function refAll<ElementType extends Element = HTMLElement, Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<ElementType[]>> {
+    _queryElementRef(name);
     return definedQuery<ElementType[], Class>(() => defineRefQueryAll(name));
   },
   /**
@@ -399,11 +401,19 @@ function singleQuery<Options>(define: (target: QueryTarget, options?: Options) =
  * Creates a decorator of a query holding the element an element ref names, given the function telling what it looks
  * for: its typed signatures are described by {@link RefQueryDecorator}.
  *
+ * N.B. The name of the ref is declared as soon as the decorator is created, when the class is declared, and not when
+ * what the query looks for is resolved, the first time an instance reads it: the elements the ref names are registered
+ * only from then on (see `_queryElementRef`), and an instance may read the query long after it rendered them. Do not
+ * leave it to the resolution.
+ *
  * @param define - Tells what the query looks for, from the name of the ref and the options.
  * @returns The decorator, taking the name of the ref and the options.
  */
 function refQuery(define: (name: string, options?: QueryOptions) => QueryDefinition): (name: string, options?: QueryOptions) => AccessorDecorator<CustomElement, QuerySignal<unknown>> {
-  return (name, options) => definedQuery(() => define(name, options));
+  return (name, options) => {
+    _queryElementRef(name);
+    return definedQuery(() => define(name, options));
+  };
 }
 
 /**

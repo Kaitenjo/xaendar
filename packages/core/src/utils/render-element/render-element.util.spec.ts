@@ -66,7 +66,7 @@ const { TemplateListener } = await import('../../models/template-listener/templa
 const { _defineDirective } = await import('../directive-registry/directive-registry.util');
 const { _removeStyling, _setExpressionStyling, _setStyling } = await import('../styling-binding/styling-binding.util');
 const { _getAppliedDirectives } = await import('../applied-directives/applied-directives.util');
-const { _getElementRef } = await import('../element-refs/element-refs.util');
+const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
 
 type Context = _Context;
@@ -600,8 +600,18 @@ describe('_renderElement', () => {
 
     expect(element?.tagName).toBe('SECTION');
     expect(scope[HEADER + 3]).toBe(element);
-    expect(_getElementRef(element!)).toBe('panel');
+    expect(_getElementRef(element!)).toBeUndefined();
     expect(seen).toEqual([element, element]);
+  });
+
+  it('registers the element named by a ref a query looks for, so that the query finds it', () => {
+    const parent = document.createElement('div');
+    const scope = createRoot();
+    _queryElementRef('panel');
+
+    _renderElement(parent, scope, null, { tagName: 'section', ref: 'panel', refSlot: HEADER + 3 });
+
+    expect(_getElementRef(parent.firstElementChild!)).toBe('panel');
   });
 
   it('calls the same function of the module for every element rendered from one configuration, with the component and the context of each', async () => {

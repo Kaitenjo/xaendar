@@ -5,7 +5,7 @@ import { CustomDirective } from '../../models/custom-directive/custom-directive'
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
-import { _getElementRef } from '../../utils/element-refs/element-refs.util';
+import { _getElementRef, _queryElementRef } from '../../utils/element-refs/element-refs.util';
 import { getExtendedTagName, getSelector } from '../../utils/get-selector/get-selector.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import type { ElementQuery } from '../types/element-query.type';
@@ -49,7 +49,8 @@ export function toMatcher(target: QueryTarget, read?: QueryRead): QueryMatcher {
 
 /**
  * Resolves how a query finds the elements an element ref names, and what it holds for each of them: the ref names
- * one element, or one in each row of a `@for`.
+ * one element, or one in each row of a `@for`. The elements the ref names from now on are registered for it (see
+ * `_queryElementRef`).
  *
  * @param name - The name of the ref, without the `#`.
  * @param read - What the query holds for each element: the element itself (`'element'`, the default), or the
@@ -57,6 +58,7 @@ export function toMatcher(target: QueryTarget, read?: QueryRead): QueryMatcher {
  * @returns The matcher of the elements named by the ref, mapped to what is read from them.
  */
 export function toRefMatcher(name: string, read?: QueryRead): QueryMatcher {
+  _queryElementRef(name);
   return withRead({
     selector: '*',
     description: describe(`#${name}`, read),

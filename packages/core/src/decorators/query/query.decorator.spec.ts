@@ -959,6 +959,35 @@ describe('lazy creation', () => {
     expect(applied.set).toHaveBeenCalledTimes(2);
   });
 
+  it('finds the elements a ref named before the accessor was first read, since the decorator declares the name of the ref', () => {
+    const single = apply(Query.ref('lateField'));
+    const required = apply(Query.refRequired('lateRequired'));
+    const all = apply(Query.refAll('lateNote'));
+    const element = create();
+    document.body.appendChild(element);
+    const [field, mandatory, note] = [named('lateField'), named('lateRequired'), named('lateNote')];
+    element.shadowRoot!.append(field, mandatory, note);
+
+    expect(single.get(element)()).toBe(field);
+    expect(required.get(element)()).toBe(mandatory);
+    expect(all.get(element)()).toEqual([note]);
+    element.remove();
+  });
+
+  it('shares what a query looks for among the instances reading it, each one holding its own value', async () => {
+    const applied = apply(Query.all('[item]'));
+    const [first, second] = [create(), create()];
+    document.body.append(first, second);
+    const [inFirst, inSecond] = [item(), item()];
+    first.shadowRoot!.append(inFirst);
+    second.shadowRoot!.append(inSecond);
+
+    expect(applied.get(first)()).toEqual([inFirst]);
+    expect(applied.get(second)()).toEqual([inSecond]);
+    first.remove();
+    second.remove();
+  });
+
   it('starts at once when first read after the render, following the changes of the Shadow DOM', async () => {
     const element = create();
     document.body.appendChild(element);
