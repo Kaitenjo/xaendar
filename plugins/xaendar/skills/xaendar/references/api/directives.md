@@ -1,0 +1,139 @@
+# `@xaendar/directives`
+
+The built-in directives, imported with `@import { X } from '@xaendar/directives'`.
+
+
+The built-in directives, imported by the templates (`@import { AnimationDirective } from '@xaendar/directives'`), and the sanitizer of HTML. `@xaendar/core` and `@xaendar/internals` are peers, installed with it.
+
+### AnimationDirective (`@@animation`)
+
+```html
+<li @@animation(enter="fade-in" leave="fade-out")>…</li>
+<section @@animation(enter="{slideIn}" leave="{slideOut}")>…</section>
+```
+
+`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `''` by default (no animation on that side); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables both.
+
+- `enter`: once the element is rendered, applies the class and removes it when the CSS animations or transitions it runs on the element itself end (`@keyframes` run at once; a transition needs `@starting-style`), or calls the function with the element. On the server the class is written into the HTML (the browser runs the animation on load) and the hydration does not restart it, only removes the class at its end; a function runs at the hydration.
+- `leave`: through `onLeave`, registered only when `leave` holds an animation as the directive starts: makes the element `inert`, applies the class and waits for the end of its CSS animations or transitions on the element itself (at most their CSS times plus a margin), or waits for the promise of the function (`element.animate(…).finished`). Leaves at once without animations. While both branches are in the DOM the layout grows: take the leaving one out of the flow in CSS (`.stage > [inert] { position: absolute; inset: 0 }`). Its `id` and positional selectors (`:first-child`, `+`, `:nth-child`) still see it until it is removed.
+
+### ElementAnimation (type)
+
+```ts
+type ElementAnimation = string | ((element: HTMLElement) => Promise<unknown> | void)
+```
+
+The `enter` and the `leave` of `@@animation`: a CSS class, or a function animating the element.
+
+### ClassDirective (`@@class`)
+
+```html
+<li @@class(value="{ ({ active: item.id === selected(), done: item.done }) }")>…</li>
+<div class="card" @@class(value="{theme().classes}")>…</div>
+```
+
+Angular's `[ngClass]`: `value` (`ElementClasses`, none by default) is a string of classes, a list or a set of classes, or an object whose keys are classes (several separated by spaces) given while their value is truthy. On a change the classes it no longer holds are removed. Its classes are a source of `class` at the level of the directives: the template's `class` and `class.x` win over it, it wins over the component's `@HostAttribute`, and a class it does not give is left to the others. Written into the page on the server. For a few classes known in advance, `class.x="{…}"` is lighter.
+
+### StyleDirective (`@@style`)
+
+```html
+<div @@style(value="{ ({ 'width.px': width(), backgroundColor: color(), '--accent': accent() }) }")>…</div>
+```
+
+Angular's `[ngStyle]`: `value` (`ElementStyles`, none by default) is an object of properties, in kebab-case or camelCase, followed by their unit if any (`'width.px'`), or custom properties (`'--accent'`), set to a string or a number, with `!important` when the value ends with it; `null`, `undefined` and `''` set nothing. A key that is not a property, or a unit CSS does not have, throws; a value holding a `;` outside parentheses and quotes is left out. On a change the properties it no longer sets are removed. Merged with the other sources of `style` as `@@class` is with `class`; written into the page on the server. For a few properties known in advance, `style.x="{…}"` is lighter.
+
+### ElementClasses, ElementStyles (types)
+
+```ts
+type ElementClasses = string | readonly string[] | ReadonlySet<string> | Readonly<Record<string, unknown>> | null | undefined
+type ElementStyles = Readonly<Record<string, string | number | null | undefined>> | null | undefined
+```
+
+The `value` of `@@class` and of `@@style`.
+
+### ComponentOutlet (`@@componentOutlet`)
+
+```html
+@import { ComponentOutlet } from '@xaendar/directives'
+
+<div @@componentOutlet(component="{card()}") />
+<div @@componentOutlet(component="{card()}" options="{cardOptions}") />
+```
+
+Angular's `ngComponentOutlet`: creates the component of the class `component` (required, a class decorated with `@WebComponent`, usually the value of a signal) with `createComponent` and appends it to its element, after its content, or to the `target` of `options` (`CreateComponentOptionsWithOptionalTarget`, the element of the directive then staying empty). When the class or the `options` object changes, the component is destroyed and created again; the directive destroys it when it is destroyed. Keep `options` in a field of the class and bind what changes through the getters of its `properties`: an object literal in the template, or a `computed` returning a new object, recreates the component at every run. The classes it creates are imported by the TypeScript module giving them to the template, which never names them.
+
+### PortalDirective (`@@portal`)
+
+```html
+<aside @@portal class="drawer">…</aside>
+<div @@portal(target="#overlays") class="toast">{ message() }</div>
+<p @@portal(target="{ panel }")>…</p>
+```
+
+Moves the element, once rendered, to the end of `target` (an element, a CSS selector matched in the document, `document.body` by default; a change moves it again; a selector matching nothing throws), inside an `<xd-portal>` (`display: contents`) whose shadow root adopts the stylesheets of the component: its rules keep applying, its bindings, listeners, effects and directives follow the template, and the template removes it. What depends on the place changes: inherited properties and custom properties come from the target (put a theme on `:root`), `:host` is the holder (put states as classes on the element), `::part()` and the slots of the component no longer reach it, bubbling events reach the target, not the component. The server renders it in place; the browser moves it at hydration. Throws in development at the top of a row of a `@for` (apply it inside the row). Prefer `popover` / `<dialog>` with `showModal()` (top layer, nothing moved) for what only has to be above the page.
+
+### RovingFocusDirective (`@@rovingFocus`)
+
+```html
+<div role="tablist" @@rovingFocus(orientation="{ 'horizontal' }")>
+  @for (tab of tabs; track tab.id) {
+    <button role="tab" aria-selected="{ tab.id === selected() }" (focus)="selected.set(tab.id)">{ tab.label }</button>
+  }
+</div>
+<div role="toolbar" @@rovingFocus(items="button" orientation="{ 'horizontal' }" wrap="{ false }")>…</div>
+```
+
+The roving tabindex of a composite widget (Angular CDK's `FocusKeyManager`): the group is one stop of the Tab key, its active item `tabindex="0"` and the others `-1`; the arrows of `orientation` (`'vertical'` default, `'horizontal'` swapped in RTL, `'both'`; a literal union: bind it with braces, a static value is a `string`), `Home` and `End` move the focus, `wrap` (`true`) goes round. `items`: a CSS selector of descendants, by default the ARIA roles `tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`, `row`; disabled, `aria-disabled="true"`, hidden and inert items skipped; items a `@for`/`@if` adds or removes followed (`MutationObserver`). Active at first: the `aria-selected`/`aria-checked`/`aria-current` item, else the first; an item focused by mouse or code becomes active. It only moves the focus: selecting on focus is the component's choice (`(focus)`). Items in a child component's shadow root are not found. Browser only: no `tabindex` written on the server. Exported type `RovingFocusOrientation`.
+
+### FocusTrapDirective (`@@focusTrap`)
+
+```html
+@if (open()) {
+  <div role="dialog" aria-modal="true" @@focusTrap (keydown.escape)="open.set(false)">…</div>
+}
+<aside class="drawer" @@focusTrap(active="{ drawerOpen() }" restoreFocus="{ false }")>…</aside>
+```
+
+Keeps the focus inside the element while `active` (`true` default; Angular CDK's `cdkTrapFocus`): Tab and Shift+Tab go round its tabbable elements, those components render in their open shadow roots and slots included (tree order, positive `tabindex` order not followed), and a focus moving outside is brought back. Activated, it focuses a microtask later (once the content rendered) the first `[autofocus]`, else the first tabbable, else the element (`tabindex="-1"` added if it has none); deactivated or destroyed, it gives the focus back to the element holding it before when `restoreFocus` (`true`) and it is still connected. Nested traps: only the innermost active one holds the focus. Escape is not handled: bind `(keydown.escape)`. Prefer `<dialog>` with `showModal()` for a modal (traps the focus, page inert); use it for drawers, popups, `@@portal` overlays. Browser only.
+
+### InnerHtmlDirective (`@@innerHtml`)
+
+```html
+<article @@innerHtml(html="{post().body}") />
+<article @@innerHtml(html="{post().body}" options="{withImages}" (sanitized)="log($event.detail)") />
+<span @@innerHtml(html="{icon}") />
+```
+
+Renders an HTML as the content of its element (Angular's `[innerHTML]`), replacing what the template puts there, again at each change; on the server it is written into the page. `html` (`HtmlContent`: `string | SafeHtml | null | undefined`, `''` by default; `null`/`undefined` empty the element) is sanitized with `sanitizeHtml` and `options` (`HtmlSanitizerOptions`, read once per object: a constant or a field, never an object literal in the template). `sanitizer` (`HtmlSanitizer`, `(html: string) => string`, as `DOMPurify.sanitize`) replaces the sanitizer, `options` aside; an HTML wrapped by `trustHtml` is rendered as it is. `(sanitized)` fires, in the browser, when the built-in sanitizer removed something: `detail` is an `HtmlSanitizeReport` (`{ removedElements: string[], removedAttributes: string[] }`, attributes as `img[onerror]`). With Trusted Types the HTML is written through the policy `xaendar#inner-html` (sanitized here) or `xaendar#inner-html-unsafe` (trusted, or from `sanitizer`): list the ones allowed in the `trusted-types` of the CSP. The HTML is not a template: no bindings, listeners or directives; the stylesheet of the component styles it. A `div` or a `ul` of the HTML closes a host `p` in a page rendered on the server: use a `div` or an `article` as host.
+
+### sanitizeHtml (function)
+
+```ts
+sanitizeHtml(html: string, options?: HtmlSanitizerOptions): string
+```
+
+The sanitizer of `@@innerHtml` (Angular's `DomSanitizer.sanitize(SecurityContext.HTML, …)`), without DOM: the same result on the server and in the browser. Keeps by default what Angular keeps: text-level and block elements, lists, tables, media (`img`, `picture`, `audio`, `video`, `source`, `track`), with their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`. Removes forms, SVG, MathML, custom elements, comments, `id`, `name`, `style`, `data-*` and `on*`. A removed element leaves its content, except `script`, `style`, `template`, `noscript`, `iframe`, `noembed`, `noframes`, `object` and `plaintext`, removed with it. URLs (`href`, `src`, every URL of `srcset` and `ping`, `action`, `poster`, `xlink:href`, …) are decoded as the browser does and kept when relative, of an allowed scheme, or `data:` image/audio/video in base64; otherwise the attribute is removed. The output is well formed: texts and values encoded, every element closed, end tags without start tag dropped, implied ends (`li`, `p`, cells) written.
+
+### HtmlSanitizerOptions (type)
+
+```ts
+interface HtmlSanitizerOptions { allowElements?: string[]; allowAttributes?: string[]; removeElements?: string[]; removeAttributes?: string[]; urlSchemes?: string[] }
+```
+
+`allow…` add to the defaults, `remove…` take off them (a removed element keeps its content) and win over `allow…`; names are case-insensitive, `'data-*'`/`'x-*'` are prefixes. Attributes apply to every kept element, or to one only when written `element[attribute]` (`allowAttributes: ['span[style]', 'img[data-*]']`, `removeAttributes: ['a[target]']`). `urlSchemes` replaces `['http', 'https', 'mailto', 'tel', 'ftp', 'sms']`. Options keeping what always runs code throw: `script`, `base`, `meta` in `allowElements`, `on*` or `srcdoc` in `allowAttributes` (a prefix like `o*` too), `javascript`/`vbscript` in `urlSchemes`; use `trustHtml` or a `sanitizer` for such HTML. A kept SVG `animate`/`set` never animates `href` (its `attributeName` is removed). The resource URLs of allowed elements (`iframe`/`embed`/`frame` `src`, `object` `data`/`codebase`, `link` `href`) are kept only for the app's origin or `security.trustedOrigins` of `xaendar.json` (all of them with `resourceUrls: "off"`), as in templates. `setHtmlSanitizerOptions(options)` sets options for every sanitized HTML of the application: a use's lists are added to them, its `urlSchemes` replace theirs; it throws when they keep what always runs code, `undefined` restores the defaults. Allowing `object`, `embed`, `form`, defined custom elements or `style` still lets code or arbitrary CSS through.
+
+### setHtmlSanitizerOptions (function)
+
+```ts
+setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefined): void
+```
+
+Sets the options of the sanitizer of `@@innerHtml` and `sanitizeHtml` for the whole application (Angular has no equivalent: its `DomSanitizer` cannot be configured). Call it once, before the first HTML is sanitized, in `main.ts` and, with SSR, in code the server runs too (each has its own module state); HTML already rendered is not sanitized again. Uses without options sanitize with these; a use's options are joined with them. Throws on options keeping what always runs code; `undefined` restores the defaults.
+
+### trustHtml (function)
+
+```ts
+trustHtml(html: string): SafeHtml
+```
+
+Angular's `bypassSecurityTrustHtml`: bound to the `html` of `@@innerHtml`, the HTML is rendered without sanitizing it. Only for HTML the application builds or has already sanitized.

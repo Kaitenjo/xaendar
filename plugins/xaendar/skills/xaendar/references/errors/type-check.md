@@ -1,0 +1,295 @@
+# Template type errors
+
+Messages prefixed `[TypeChecker]`.
+
+## TypeChecker
+
+### `[TypeChecker] foreign-thing selector is not associated to any WebComponent imported in the template, nor declared in customElements`
+
+- **Cause:** A tag with a dash that is neither a Xaendar component imported by the template nor declared in customElements: a missing @import, or a custom element of another library.
+- **Fix:** Import the component; declare the tags of other libraries in the customElements of xaendar.json.
+
+### `[TypeChecker] sl-button is both imported as a WebComponent and declared in customElements`
+
+- **Cause:** A tag that is a component imported by the template and also matches a pattern of customElements.
+- **Fix:** Narrow the pattern to the tags of the other library, or rename the selector of the component.
+
+### `[TypeChecker] CopyButton is a customized built-in element extending <button>: write it <button is="copy-button">, not <copy-button>`
+
+- **Cause:** A component declaring `extends` written by its selector; the same check reports another tag than the one it extends (`CopyButton extends <button>: write it <button is="copy-button">, not <a is="copy-button">`) and an autonomous component written with `is` (`XCard is an autonomous custom element: write it <x-card>, not <div is="x-card">`).
+- **Fix:** Write the tag its `extends` names, with the selector as `is`; an autonomous component by its tag.
+
+### `[Parser] The is attribute of <button> must be a static selector, e.g. is="copy-button": it decides the class of the element when it is created`
+
+- **Cause:** `is` bound (`is="{ x }"`) or without a value; the parser also rejects `is` written by a conditional binding (`cannot be written by a branch`), `attr.is`, `is` on a custom element (`<x-card> is a custom element: is="…" names the customized built-in element a native element is`) and a value that is not a custom element name.
+- **Fix:** Write the selector of the component as a static `is` on the native tag; choose between different components with `@if`, not with `is`.
+
+### `[TypeChecker] @@exTint selector is not associated to any Directive imported in the template`
+
+- **Cause:** A directive used without @import.
+- **Fix:** Import the directive class in the template.
+
+### `[TypeChecker] x-card is missing the following required properties: ● name`
+
+- **Cause:** A required input not bound.
+- **Fix:** Bind it on the tag.
+
+### `[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`
+
+- **Cause:** A required input bound only in some branches.
+- **Fix:** Add an @else or @default branch binding it, or bind it outside the condition.
+
+### `[TypeChecker] Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
+
+- **Cause:** An expression bound to an event handler attribute (any name starting with on, attr. included), or to srcdoc (`… writes a document the browser runs …`), outside the inputs of a component. The same message family covers `Binding sandbox sets a restriction of the <iframe> …` (sandbox, allow, allowfullscreen, referrerpolicy, csp, credentialless of an <iframe>), `Binding attributeName chooses the attribute the animation writes …` and `Binding to writes into href a value of the application …` (SVG animations), `Binding http-equiv chooses the pragma of the <meta> …` and `Binding content writes the page a refresh of the <meta> goes to …`.
+- **Fix:** Listen with (event)="…", load a page with src, or write the attribute statically (choose between elements with @if); allow it in xaendar.json only for a value the application controls.
+
+### `@HostAttribute('sandbox') on <iframe> sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
+
+- **Cause:** Thrown at run time by a @HostAttribute writing an attribute the template type-check would reject: `@HostAttribute('onclick')`/`('srcdoc')` throw when the class is declared, element-dependent ones (iframe restrictions, SVG animation of href, meta refresh) when the directive or component starts on that element. Uses the `security` of the project (`__XAENDAR_SECURITY__`).
+- **Fix:** Write the attribute in the template, or listen with @HostListener.
+
+### `Xaendar: the URL bound to href runs code (javascript:alert(1)): href is left out, as "security": { "urls": "remove" } in xaendar.json asks.`
+
+- **Cause:** With `"security": { "urls": "remove" }` (the default), a javascript:, vbscript: or non-media data: URL bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server: the attribute is left out, the warning written in development only.
+- **Fix:** Bind a URL of the application, or mark one it builds with trustUrl().
+
+### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): src is left out, as "security": { "resourceUrls": "remove" } in xaendar.json asks.`
+
+- **Cause:** With `"security": { "resourceUrls": "remove" }` (the default), an absolute URL bound to an attribute loading a resource (<iframe>/<embed>/<frame> src, <object> data/codebase, <link>/<base> href) whose origin is not in trustedOrigins: the attribute is left out, the warning written in development only.
+- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), or mark the URL with trustResourceUrl().
+
+### `Xaendar: the URL bound to href runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set "security": { "urls": "remove" } in xaendar.json to leave it out.`
+
+- **Cause:** With `"security": { "urls": "warn" }`, a javascript:, vbscript: or non-media data: URL bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server. With "remove" the attribute is left out (`… is left out, as "security": { "urls": "remove" } …`, in development only).
+- **Fix:** Bind a URL of the application, mark one it builds with trustUrl(), or set "urls": "remove".
+
+### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): it is written as it is. Bind a URL of the application, add its origin to "trustedOrigins", or mark it with trustResourceUrl() when the application trusts it, or set "security": { "resourceUrls": "remove" } in xaendar.json to leave it out.`
+
+- **Cause:** With `"security": { "resourceUrls": "warn" }`, an absolute URL bound to an attribute loading a resource (<iframe>/<embed>/<frame> src, <object> data/codebase, <link>/<base> href) whose origin is not in trustedOrigins.
+- **Fix:** Add the origin to "trustedOrigins" (as URL.origin writes it), mark the URL with trustResourceUrl(), or set "resourceUrls": "remove".
+
+### `"trustedOrigins" of the security of xaendar.json lists cdn.example.com, which is not an origin: write its scheme, its host and its port, if any, as https://cdn.example.com`
+
+- **Cause:** A trustedOrigins entry without scheme, or with a path, query or fragment; the build fails.
+- **Fix:** Write `https://cdn.example.com`, `http://localhost:8080`.
+
+### `The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead`
+
+- **Cause:** Options of @@innerHtml/sanitizeHtml keeping what always runs code: on*/srcdoc in allowAttributes (also `The allowElements of the sanitizer list script…` for script, base, meta, and `The urlSchemes of the sanitizer list javascript…`).
+- **Fix:** Render trusted HTML with trustHtml(), or pass a sanitizer such as DOMPurify.
+
+### `@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />`
+
+- **Cause:** In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.
+- **Fix:** Write the element empty, and put a fallback in the HTML itself.
+
+### `'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.`
+
+- **Cause:** A warning, not an error: a listener for an event that is neither an output of the component nor an event of its element: a different case, a misspelled name, or an event bubbling up from the content of the element.
+- **Fix:** Match the name of the accessor, letter by letter. For an event that bubbles up on purpose, keep the binding (narrow `$event` with `$event as CustomEvent<T>`), or set `"strictEvents": false` in xaendar.json.
+
+### `[TypeChecker] [(value)] binds the input "value" and its event "valueChange", which XCounter does not both declare: declare a model with @Model, or an input and an event with these names.`
+
+- **Cause:** A two-way binding on a component or directive with no input of that name, or no event of change: an @Property without @Model, an aliased model bound by the name of its property, or a misspelled name.
+- **Fix:** Declare the input with @Model (or add an @Event named after the input followed by Change), or bind the model by its alias.
+
+### `[TypeChecker] [(value)] binds a model of a component or of a directive: <input> is not a component imported in the template.`
+
+- **Cause:** A two-way binding on a native element, or on a custom element of another library: they declare no model.
+- **Fix:** Bind the attribute and listen to the event: (input)="setName(field.value)", and write the DOM property from a directive (patterns.md, Forms).
+
+### `Property 'set' does not exist on type 'Computed<number>'.`
+
+- **Cause:** A two-way binding naming a signal that cannot be written: a computed, an input (`InputSignal`), a plain field or method.
+- **Fix:** Bind a `signal()` or a model of the component; for a derived value bind the input and the event separately.
+
+### `[TypeChecker] Unknown property "shade" on @@exTint (TintDirective has no @Property with this name).`
+
+- **Cause:** An input the directive does not declare.
+- **Fix:** Use the name of a @Property of the directive.
+
+### `[TypeChecker] "showValue" is the property of an input of XCard declaring the alias "show-value": bind it as show-value="…", or write the attribute of the element with attr.showValue="…".`
+
+- **Cause:** A template binding an input by the name of its property, while the input declares an alias: the name of the property would be an attribute of the element, which the input never reads.
+- **Fix:** Bind the input by its alias, or write attr.showValue when the attribute of the element is meant.
+
+### `[TypeChecker] Attribute "lang" is written more than once on <x-card>: "lang" is not an input of XCard, so lang="…" and attr.lang="…" write the same attribute of the element`
+
+- **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template".
+- **Fix:** Keep one of them.
+
+### `Type 'string' does not satisfy the expected type 'number'.`
+
+- **Cause:** A static value, always a string, bound to an input of another type.
+- **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Property(0, { attribute: true })`), whose static value the component converts.
+
+### `Property 'secret' is private and only accessible within class 'XCard'.`
+
+- **Cause:** A private or protected member read by the template.
+- **Fix:** Make the member public.
+
+### `Property 'LIMIT' does not exist on type 'XCard'.`
+
+- **Cause:** A module constant read by the template without importing it: the expressions read the members of the class and the names the template imports.
+- **Fix:** Import it in the template: @import { LIMIT } from './limits.ts'.
+
+### `This comparison appears to be unintentional because the types '1' and '2' have no overlap.`
+
+- **Cause:** A readonly member initialized with a literal has a literal type, and the template is checked with it.
+- **Fix:** Annotate the member with a wider type.
+
+### `Argument of type 'string' is not assignable to parameter of type 'never'.`
+
+- **Cause:** A @for iterating a string, which would render a row per character.
+- **Fix:** Iterate an array of what you need, e.g. [...word] in a computed signal.
+
+### `[Parser] @empty must follow the block of a @for`
+
+- **Cause:** An @empty that does not follow the closing brace of a @for.
+- **Fix:** Write it right after the block of the @for: } @empty { … }.
+
+### `[Parser] @empty takes no parameters: it is rendered while the @for has no items`
+
+- **Cause:** An @empty followed by parentheses.
+- **Fix:** Remove them: @empty { … }.
+
+### `Error: @for iterates an array, a number or an iterable (a Map, a Set…), not a string`
+
+- **Cause:** A @for whose expression gives, at runtime, a string, null, undefined or a value that is not iterable, typed as any.
+- **Fix:** Give it an array, a number or an iterable, e.g. an empty array instead of null.
+
+### `'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values`
+
+- **Cause:** A variable of @for, a @let or a parameter of a template called as a function, here in the track expression: they hold values, not signals.
+- **Fix:** Remove the parentheses: track task.id. A variable whose value is a function is called as usual.
+
+### `@switch is not exhaustive: no @case covers "delivered". Add the missing @case, or replace @default never; with a @default branch.`
+
+- **Cause:** A @switch ending with @default never; whose cases do not cover every value of the type of its expression: a missing case, or a type no list of cases can cover, such as string.
+- **Fix:** Add a @case for each value named, or replace @default never; with a @default block.
+
+### `[Parser] @default never; cannot be declared with a @default branch: it states that the @case branches cover every value of the @switch`
+
+- **Cause:** A @switch declaring both @default never; and a @default block.
+- **Fix:** Keep one of the two: @default never; to check the cases, the @default block to render the other values.
+
+### `[Parser] @default never; must be the last item of a @switch`
+
+- **Cause:** A @case written after @default never;.
+- **Fix:** Move @default never; to the end of the @switch.
+
+### `[Lexer] @default never declares no branch: end it with a semicolon, as in @default never;`
+
+- **Cause:** @default never written without its semicolon, or followed by a block.
+- **Fix:** Write @default never; without block, or a @default block without never.
+
+### `'root.prices.coffee' is possibly 'undefined'.`
+
+- **Cause:** The strict options of tsconfig.json, such as noUncheckedIndexedAccess, apply to templates too.
+- **Fix:** Use ?. or ??, or a precise type.
+
+### `Module '"<path>"' has no exported member 'Callout'.`
+
+- **Cause:** An @import naming something the module does not export.
+- **Fix:** Import it by its exact exported name; the default export is imported as default as name.
+
+### `'title' is also a member of XCard: import it under another name (… as name), or rename the member.`
+
+- **Cause:** A name the template imports is also a member of the component, inherited ones included: an expression reading it would be ambiguous.
+- **Fix:** Import it under another name: @import { title as heading } from './utils.ts'.
+
+### `[TypeChecker] "root" is reserved in templates: import it under another name (… as name).`
+
+- **Cause:** A symbol imported as root, $event or a name starting with __, which the compiler uses for itself.
+- **Fix:** Import it under another name with as.
+
+### `[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it`
+
+- **Cause:** An interpolation, a binding, a condition, the iterable of a @for or an argument of a @render reading an element ref whose element comes after it in its scope.
+- **Fix:** Move the element before the expression, or read the variable from an event handler, which runs once the template is rendered.
+
+### `[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables`
+
+- **Cause:** An element ref read by the track expression of a @for.
+- **Fix:** Track the item, a property of it, or $index.
+
+### `Cannot redeclare block-scoped variable 'field'.`
+
+- **Cause:** Two element refs or templates with the same name in the same scope, or one named like a variable of the enclosing @for.
+- **Fix:** Rename one of them: a nested scope (a block, the row of a @for) can reuse the name.
+
+### `Argument of type 'string' is not assignable to parameter of type '__Template<unknown[]>'.`
+
+- **Cause:** A @render calling a name that is not a template declared in its scope or in an enclosing one, nor holds one: a member, an import or an element ref, rendered then as the template it should hold.
+- **Fix:** Declare the template where the @render can see it, or call an expression whose value is a TemplateRef, e.g. @render row()(item) for a query or an input.
+
+### `[TypeChecker] Template "row" is declared among HTML elements, and its content cannot be rendered among SVG elements: declare it in the namespace it is rendered in`
+
+- **Cause:** A @render inside an <svg> (or a <math>) of a template declared among HTML elements, or the other way round: the content is created in the namespace of the declaration. The build reports it as [Generator] too.
+- **Fix:** Declare the template in the namespace of its @render.
+
+### `[TypeChecker] "field" is read by the template rendered by @render row before the element it names is created: render the template after the element, or read the ref from an event handler`
+
+- **Cause:** The content of a template reads an element ref of an enclosing scope, outside of an event handler, and a @render of the template comes before the element of the ref.
+- **Fix:** Move the @render after the element, or pass the value as an argument.
+
+### `[TypeChecker] "total" is read before its @let: only an event handler can read a @let declared after it`
+
+- **Cause:** An interpolation, a binding, a condition, the iterable of a @for, an argument of a @render or the value of a @let, its own included, reading a @let that comes after it in its scope.
+- **Fix:** Move the @let before the expression, or read it from an event handler, which runs once the template is rendered.
+
+### `[TypeChecker] "total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler`
+
+- **Cause:** The content of a template reads a @let of an enclosing scope, outside of an event handler, and a @render of the template comes before the @let.
+- **Fix:** Move the @render after the @let, or pass the value as an argument.
+
+### `[TypeChecker] The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables`
+
+- **Cause:** A @let read by the track expression of a @for.
+- **Fix:** Track the item, a property of it, or $index.
+
+### `'total' is a template variable, not a signal: remove the parentheses and read it as total, since the variables of a template (@for, @let, parameters of a template) hold their values`
+
+- **Cause:** A @let called as a function: it holds its value, not a signal.
+- **Fix:** Remove the parentheses: { total }. A @let whose value is a function is called as usual.
+
+### `Expected 2 arguments, but got 1.`
+
+- **Cause:** A @render passing fewer or more arguments than the template declares parameters: reported on the @render, or on the extra arguments.
+- **Fix:** Pass one argument per parameter.
+
+### `[TypeChecker] Property "name" needs a value: write name="…" or name="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`
+
+- **Cause:** An input of a component or a directive written like a boolean attribute: <x-card name>.
+- **Fix:** Give it a value: name="text" or name="{expression}". The form without a value is only for the attributes of native elements (<input disabled />), and for an input declaring `attribute` in `@Property` (`@Property(false, { attribute: true })`), whose bare attribute is `''`, `true` for a boolean.
+
+### `@Property on name is written by the attribute "name", whose text cannot be converted from a default value that is not a boolean, a number or a string: give attribute a function converting it, e.g. attribute: value => new Date(value)`
+
+- **Cause:** `attribute: true` (or a name) on an input whose default is `undefined`, `null`, an object, or a required input: the conversion of the text cannot be deduced. Thrown when the class is defined.
+- **Fix:** Give `attribute` the conversion: `@Property<InputSignal<Date | null>>(null, { attribute: value => new Date(value) })`.
+
+### `@Property on name is written by the attribute "name" and declares a transform: give attribute a function converting the text of the attribute into the value transform takes`
+
+- **Cause:** `attribute: true` with a `transform`: the conversion deduced from the default would not give what `transform` takes.
+- **Fix:** `attribute: value => …` returning the type `transform` takes.
+
+### `@Property on name of TintDirective is written by the attribute "name": only a component hears its attributes, while the inputs of a directive are bound by the templates`
+
+- **Cause:** `attribute` on an input of a directive (thrown when the directive is created).
+- **Fix:** Remove it: the templates bind the inputs of a directive.
+
+### `[TypeChecker] @@exList declares type arguments, but ListDirective is not generic.`
+
+- **Cause:** Type arguments (@@exList<Row>(…), <ex-list(Row)>) on a directive or a component whose class has no type parameters.
+- **Fix:** Remove them, or add the type parameters to the class.
+
+### `[TypeChecker] @@exList declares 3 type arguments, but ListDirective has 2 type parameters (Item, Key).`
+
+- **Cause:** More type arguments than the class has type parameters.
+- **Fix:** Pass at most one argument per type parameter, in their order.
+
+### `[TypeChecker] <div> declares type arguments, but only a WebComponent imported in the template can declare them.`
+
+- **Cause:** Type arguments after the name of a native element or of a custom element of another library: <div(Row)>.
+- **Fix:** Remove them: only the tags of imported generic components take type arguments.

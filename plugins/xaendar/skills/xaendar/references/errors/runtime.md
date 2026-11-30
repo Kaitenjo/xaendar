@@ -1,0 +1,252 @@
+# Runtime errors
+
+Messages thrown or logged in the browser or on the server, signals included.
+
+## Runtime
+
+### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`
+
+- **Cause:** An error in development: the template uses without a scope a class whose name another class holds globally (another library, or another version loaded first).
+- **Fix:** Write the tag with a scope holding the imported class, or import the global one.
+
+### `<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)`
+
+- **Cause:** A warning in development: a second class declares a selector already taken (two versions of a library).
+- **Fix:** Create a scope holding it and write the name of the scope before its tag.
+
+### `Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application`
+
+- **Cause:** A browser older than Safari 26, Chrome/Edge 146 or Firefox 159.
+- **Fix:** Load the polyfill first, or keep one version of each library.
+
+### `Error: AcmeButton is not an element of scope "legacy": add it to the elements of createScope('legacy', …)`
+
+- **Cause:** createComponent received a scope not holding the component.
+- **Fix:** Add the class to the elements of the scope, or leave out scope.
+
+### `XCard does not seem to have a Render Function`
+
+- **Cause:** The component did not compile, or the class is a subclass without its own @WebComponent.
+- **Fix:** Look for the compiler message printed before it.
+
+### `ReferenceError: Signal is not defined`
+
+- **Cause:** loadSignals() did not run before @xaendar/core was loaded.
+- **Fix:** Call it in a module loaded before the application.
+
+### `Error: No directive registered for selector "exTint"`
+
+- **Cause:** The template imports the directive, but its module was never loaded at runtime.
+- **Fix:** Import the module in the template with @import (not @import lazy), or load it before the template is rendered.
+
+### `Error: Directive TintDirective registered for selector "exTint" is not a StructuralDirective`
+
+- **Cause:** A custom directive applied with *, or a structural one with @@.
+- **Fix:** Use @@ for CustomDirective and * for StructuralDirective.
+
+### `Error: Selector "exTint" is already used by directive TintDirective`
+
+- **Cause:** Two directive classes registered with the same selector.
+- **Fix:** Rename one of them.
+
+### `Error: No template named 'row' is passed as content to <my-list>, as its required content template query needs`
+
+- **Cause:** A @Query.contentTemplateRequired read while no <template row(…)> is declared among the children of the element of the component.
+- **Fix:** Declare the template among the children of the element, or use @Query.contentTemplate, which holds null without one.
+
+### `Error: <my-card> is an interactive component a static one renders, which hydrates by itself in the browser: it cannot receive templates as content`
+
+- **Cause:** A static component passes a template as content to an interactive component, which hydrates by itself in the browser, without the template of the static one.
+- **Fix:** Declare the template in the interactive component, or make the component passing it interactive.
+
+### `Error: No element matches the required query 'input' of <x-search>`
+
+- **Cause:** A @Query.required was read while no element of the shadow root matched it: before the render (in onInit, in an effect created there, in the template), or while the element was not in the template.
+- **Fix:** Read it from afterRender on, in event handlers or in a computed signal read from them. If the element is not always there, use @Query.
+
+### `Error: The required input "name" of ProfileComponent is not bound by a group without condition of createComponent`
+
+- **Cause:** createComponent creating a component, or applying a directive, without binding a @Property.required input in a group without condition: a group with a condition does not bind it whatever happens.
+- **Fix:** Bind the input in a group without condition.
+
+### `Error: The required input "name" of ProfileComponent is not bound by the inputs of renderToString`
+
+- **Cause:** renderToString rendering a component without a @Property.required input among its inputs.
+- **Fix:** Pass the input among the inputs of renderToString.
+
+### `Error: "userId" is the property of an input of ProfileComponent declaring an alias: bind it by its alias`
+
+- **Cause:** createComponent or renderToString binding an input by the name of its property, while the input declares an alias: code outside the class binds an input by the name the templates use.
+- **Fix:** Bind the input by its alias.
+
+### `Error: CardComponent does not declare a property named "hedaing"`
+
+- **Cause:** An input set on a component already constructed, or on a directive, that it does not declare: a name in the properties of createComponent or the inputs of renderToString that is neither an input (by the name the templates bind it with) nor an input a host directive exposes, e.g. a misspelled input or a member that is not an input; the types accept it, since they cannot see the exposures. Templates and code outside them go through the same check.
+- **Fix:** Use the name of an input or of an exposed input; set any other member on the element itself.
+
+### `Error: No element matches the required content query '[header]' of <x-card>`
+
+- **Cause:** A @Query.contentRequired was read while no element of the content matched it: before the parent passed its content, afterRender included, or while the element was not passed.
+- **Fix:** Read it in event handlers. If the content is optional, or to follow it as it arrives, use @Query.content.
+
+### `Error: @HostAttribute('style.width.foo') sets width in "foo", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh`
+
+- **Cause:** A @HostAttribute of a style property whose unit is not one of CSS. Thrown when the class is defined.
+- **Fix:** Write a unit of CSS in lowercase: @HostAttribute('style.width.px').
+
+### `Error: @HostAttribute('class.on') on second binds the class on, which another member binds already`
+
+- **Cause:** Two members of a class, or of the classes it extends, binding the same class, style property or string of class/style with @HostAttribute. Thrown when the class is defined.
+- **Fix:** Bind each class and property with one member, computing its value in a getter.
+
+### `Error: @HostAttribute('class.') names no class`
+
+- **Cause:** A @HostAttribute with class. and no class after it. Thrown when the class is defined, as soon as its module is imported; an empty name throws @HostAttribute('') names no attribute.
+- **Fix:** Name the attribute, or the class after class.: @HostAttribute('class.on').
+
+### `Error: @HostListener('') names no event`
+
+- **Cause:** A @HostListener with an empty name, or with nothing after window: or document:. Thrown when the class is defined.
+- **Fix:** Name the event: @HostListener('click'), @HostListener('window:resize').
+
+### `Error: @HostListener('keydown.ctrl.s'): "ctrl" is not a modifier of the key event "keydown.ctrl.s": alt, control, meta, shift or code`
+
+- **Cause:** A @HostListener on a key event naming a part that is not a modifier, no key (`keydown.`: The key event "keydown." names no key…) or a modifier twice (names "shift" twice). Thrown when the class is defined; the name after the prefix is checked (`document:keydown.ctrl.s` reports keydown.ctrl.s).
+- **Fix:** Use `alt`, `control`, `meta`, `shift`, `code` once each, then the key: @HostListener('document:keydown.control.s').
+
+### `Error: @HostAttribute('role') cannot decorate the static member defaultRole`
+
+- **Cause:** A @HostAttribute on a static field, getter or accessor: the host element belongs to an instance.
+- **Fix:** Decorate an instance member, which may read the static one.
+
+### `Error: @HostListener('click') cannot decorate the static method handle`
+
+- **Cause:** A @HostListener on a static method: the host element belongs to an instance.
+- **Fix:** Decorate an instance method.
+
+### `NotSupportedError: Failed to execute 'define' on 'CustomElementRegistry': the name "x-card" has already been used with this registry`
+
+- **Cause:** Two classes defined with the same selector at runtime.
+- **Fix:** Rename one of them.
+
+### `NotSupportedError: Failed to execute 'attachShadow' on 'Element': Shadow root cannot be created on a host which already hosts a shadow tree.`
+
+- **Cause:** attachShadow called by a component, which already has an open shadow root.
+- **Fix:** Use this.shadowRoot.
+
+### `@import rules are not allowed here.`
+
+- **Cause:** A browser warning: a component stylesheet is a constructed stylesheet, which drops the @import rules of a .css file.
+- **Fix:** Put every rule in the CSS file of the component, or use Sass or Less, whose imports are resolved at build time.
+
+### `ReferenceError: Element ref "field" is read before the element it names is rendered`
+
+- **Cause:** An event handler run while the template is still being rendered, for an event a child component emits from its onInit, reading an element ref whose element is not created yet.
+- **Fix:** Emit the event after the render (afterRender), or read the variable later.
+
+### `ReferenceError: @let "total" is read before its declaration is rendered`
+
+- **Cause:** An event handler run while the template is still being rendered, for an event a child component emits from its onInit, reading a @let the render has not reached yet.
+- **Fix:** Emit the event after the render (afterRender), or read the @let later.
+
+### `Error: ToastComponent does not seem to be decorated with @WebComponent`
+
+- **Cause:** createComponent, or @Query(Class), given a class that is not decorated with @WebComponent itself: a base class, or a subclass of a component without its own decorator.
+- **Fix:** Pass the decorated class, or decorate the subclass with its own @WebComponent.
+
+### `Error: Property "level" is bound by more than one group`
+
+- **Cause:** createComponent with the same input in two groups of properties: the first group to stop holding would reset it while the other still binds it.
+- **Fix:** Bind it in one group, with a getter choosing the value: { level: () => this.urgent() ? 'urgent' : 'info' }.
+
+### `Error: Directive ParityDirective is not a CustomDirective`
+
+- **Cause:** A structural directive in the directives of createComponent: there is no template to render or not.
+- **Fix:** Pass custom directives only; decide whether to create the component in code.
+
+### `Error: Directive TipDirective is applied more than once on <x-card>: it is already a host directive of the component`
+
+- **Cause:** A template (@@tip) or createComponent applying a directive the component already declares in hostDirectives.
+- **Fix:** Bind the inputs the component exposes for its host directive instead of applying the directive again.
+
+### `Error: XCard declares the host directive TipDirective more than once`
+
+- **Cause:** The same directive listed twice in hostDirectives, or listed by the component and by a class it extends, whose host directives it inherits. Reported by the build, thrown when the class is registered.
+- **Fix:** List it once: drop it from the subclass, which already has the one of its parent.
+
+### `Error: TipDirective does not declare an input named "text"`
+
+- **Cause:** A name in the properties of a host directive that is not the name one of its inputs is bound with (its alias, when it declares one); does not declare an event named "…" is the same for events. Reported by the build, thrown when the class is registered.
+- **Fix:** Use the name the templates bind the input with; rename it on the component with { name, alias }.
+
+### `Error: XCard already has an input named "hint", which TipDirective cannot expose`
+
+- **Cause:** An exposed input of a host directive named like an input of the component (or of a class it extends) or like an input another host directive exposes, the ones of its parent included; already has an event named "…" is the same for an exposed event named like an event of the component or another exposed event. Reported by the build, thrown when the class is registered.
+- **Fix:** Expose it under another name: { name: 'text', alias: 'tipText' }.
+
+### `Error: XCard already has a member named "label", which TipDirective cannot expose as an input`
+
+- **Cause:** An exposed input named like a field, a getter, a method or an accessor of the component, of a class it extends or of HTMLElement (`title`, `id`…): the component gets an accessor named after each exposed input, which would hide the member or be hidden by it. Reported by the build; thrown when the class is registered, or for a field when an element of the class first connects.
+- **Fix:** Expose it under another name, or rename the member.
+
+### `Error: Invalid symbol for InputSignal set method`
+
+- **Cause:** set called on an InputSignal through a cast: inputs are written only by the bindings of the parent.
+- **Fix:** For a value the component changes too, copy the input into a local signal in an effect, and write the local one.
+
+### `ReferenceError: HTMLElement is not defined`
+
+- **Cause:** On the server, a module of @xaendar/core or of a component evaluated before loadServerDom(): imported statically by the entry, or before the call.
+- **Fix:** Call loadSignals() and loadServerDom() first in the entry of the server, and import @xaendar/ssr and the components afterwards, with import().
+
+### `ReferenceError: document is not defined`
+
+- **Cause:** On the server, the constructor, a field initializer or onInit of a component reading document (or window), or a module reading it when evaluated: the server DOM has no document.
+- **Fix:** Check typeof document first, or move the code to an effect or to afterRender, which only run in the browser.
+
+### `Error: ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`
+
+- **Cause:** renderToString() received a class the server does not define as a custom element: a class without @WebComponent.
+- **Fix:** Decorate the class with @WebComponent.
+
+### `Error: ProductPageComponent has no template compiled for the server: build its module with the Vite plugin of @xaendar/build-tools in the server environment`
+
+- **Cause:** The module of the component was built without the server rendering of the Vite plugin, so it registered no template for the server: the plugin without its ssr option, Vite without the plugin, or a spec run by xd test, which compiles the templates for the browser.
+- **Fix:** Declare ssr in xaendar.json, or pass ssr to xaendarPlugin(). Check the server rendering with xd start or xd prerender, not in a spec.
+
+### `Error: dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts`
+
+- **Cause:** npm run serve with a build whose entry of the server does not export render: the export removed or renamed, and the project built without running xd start or xd prerender, which report it.
+- **Fix:** Export from src/entry-server.ts the function render(url), which returns the HTML of the page of a URL, then build the project again.
+
+### `Error: inputs.product.onSave is a function, which cannot be written into the HTML: pass the data it is built from, and build it in the component`
+
+- **Cause:** renderToString() received an input, or a value of the transfer state, that is a function or a symbol: the HTML carries data only.
+- **Fix:** Pass the data the function is built from, and build it in the component, which runs on the server and in the browser.
+
+### `Error: inputs.price is an instance of Money, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set`
+
+- **Cause:** renderToString() received an input, or a value of the transfer state, that is an instance of a class other than Date, Map and Set: the browser could not build it again from the HTML.
+- **Fix:** Pass its data as a plain object, and build the instance in the component.
+
+### `Error: inputs.category contains itself, which cannot be written into the HTML`
+
+- **Cause:** renderToString() received an input, or a value of the transfer state, holding an object that contains itself, such as a tree whose nodes point to their parent.
+- **Fix:** Pass the data without the cycle, such as the ids of the parents, and link the objects again in the component.
+
+## Signals
+
+### `Circular dependency detected while computing a Computed signal`
+
+- **Cause:** A computed signal reading itself, directly or through others.
+- **Fix:** Break the cycle with a writable signal.
+
+### `Cannot set value while signals are frozen`
+
+- **Cause:** A signal written, or read (Cannot get value…), inside watched, unwatched or Watcher.notify.
+- **Fix:** Defer the work with queueMicrotask.
+
+### `Cannot unwatch a signal that is not being watched`
+
+- **Cause:** Watcher.unwatch called with a signal the watcher does not watch, as one already unwatched.
+- **Fix:** Unwatch only the signals the watcher watches: Signal.subtle.introspectSources(watcher) lists them.

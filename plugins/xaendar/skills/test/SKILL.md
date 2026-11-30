@@ -111,5 +111,5 @@ it('shows the comments', async () => {
 ## Running
 
 1. From the project folder: `npx xd test 2>&1`.
-2. Template errors are printed as `Xaendar:` blocks above the results (on stderr): a spec failing with `<Class> does not seem to have a Render Function`, or with a `TypeError` thrown from `virtual:xaendar-template`, has one. Look them up in `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/errors.md` and fix them; `npx xd build 2>&1` also reports the type errors of the whole project.
+2. Template errors are printed as `Xaendar:` blocks above the results (on stderr): a spec failing with `<Class> does not seem to have a Render Function`, or with a `TypeError` thrown from `virtual:xaendar-template`, has one. Grep `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/errors/` for their text and fix them; `npx xd build 2>&1` also reports the type errors of the whole project.
 3. Report the passed and failed specs, each failure with `file:line` and its cause, and what you fixed.
