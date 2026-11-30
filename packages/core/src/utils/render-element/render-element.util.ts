@@ -1,4 +1,5 @@
-import { _SSR_MARKERS, COMPONENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, HEADER, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
@@ -28,7 +29,7 @@ import type { RenderElementStructuralDirectiveConditionalBinding } from '../../t
 import type { RenderElementStructuralDirective } from '../../types/render-element-structural-directive.type';
 import type { RenderElement } from '../../types/render-element.type';
 import type { StructuralCollector } from '../../types/structural-collector.type';
-import { _addAppliedDirective, _removeAppliedDirective } from '../applied-directives/applied-directives.util';
+import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
 import { _scope, addCleanup, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
@@ -429,13 +430,7 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
     }
 
     // Registered before connecting, so that `onDestroy` runs before the effects created in `onInit` are disposed
-    addCleanup(context, () => {
-      try {
-        directive[DIRECTIVE_DISCONNECT]();
-      } finally {
-        _removeAppliedDirective(element, directive);
-      }
-    });
+    addCleanup(context, new AppliedDirective(directive));
     _addAppliedDirective(element, directive);
     directive[DIRECTIVE_CONNECT](context);
     // The element has already rendered: the hook follows `onInit` at once

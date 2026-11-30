@@ -5,8 +5,14 @@ import { CustomElement } from '../../models/custom-element/custom-element';
 /**
  * Module-private registry mapping each element to the custom directives a template applies to it (`@@selector`), in
  * the order they are applied. The host directives of a component are not here: the component holds them.
+ *
+ * N.B. Deliberate, to save memory: an element holding a single directive, nearly every one, maps to the directive
+ * itself, and to an array only from the second, as the cleanups of a scope do, and the entry of an element is deleted
+ * with its last directive. An array for a single directive cost each element 28 bytes, and an entry left to the garbage
+ * collector keeps the room of its slot in the table for good, since a `WeakMap` shrinks only when its entries are
+ * deleted. Do not keep an array for one directive, nor an empty one.
  */
-const applied = new WeakMap<Element, CustomDirective[]>();
+const applied = new WeakMap<Element, CustomDirective | CustomDirective[]>();
 
 /**
  * Registers a custom directive a template applies to an element, so that the queries looking for its class find it.
@@ -15,19 +21,33 @@ const applied = new WeakMap<Element, CustomDirective[]>();
  * @param directive - The directive.
  */
 export function _addAppliedDirective(element: Element, directive: CustomDirective): void {
-  const directives = applied.get(element);
-  directives?.push(directive) || applied.set(element, [directive]);
+  const current = applied.get(element);
+  if (current === undefined) {
+    applied.set(element, directive);
+  } else if (Array.isArray(current)) {
+    current.push(directive);
+  } else {
+    applied.set(element, [current, directive]);
+  }
 }
 
 /**
- * Unregisters a custom directive once it is disposed.
+ * Unregisters a custom directive once it is disposed: the entry of its element goes with its last directive.
  *
  * @param element - The element the directive is applied to.
- * @param directive - The directive.
+ * @param directive - The directive, registered with {@link _addAppliedDirective}.
  */
 export function _removeAppliedDirective(element: Element, directive: CustomDirective): void {
-  const directives = applied.get(element)!;
-  directives.splice(directives.indexOf(directive), 1);
+  const current = applied.get(element)!;
+  if (current === directive) {
+    applied.delete(element);
+    return;
+  }
+
+  const directives = current as CustomDirective[];
+  const index = directives.indexOf(directive);
+  // The last directive left is kept as it is, as the first one is
+  directives.length === 2 ? applied.set(element, directives[1 - index]) : directives.splice(index, 1);
 }
 
 /**
@@ -49,10 +69,12 @@ export function _getAppliedDirectives<Directive extends CustomDirective>(element
   }
 
   const directives = applied.get(element);
-  if (directives?.length) {
+  if (Array.isArray(directives)) {
     for (let i = 0; i < directives.length; i++) {
       addInstance(retVal, directives[i], Directive);
     }
+  } else if (directives) {
+    addInstance(retVal, directives, Directive);
   }
 
   return retVal.length === 0 ? undefined : retVal;

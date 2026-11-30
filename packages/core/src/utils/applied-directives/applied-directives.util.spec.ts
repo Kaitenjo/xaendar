@@ -45,6 +45,15 @@ describe('applied directives', () => {
     expect(_getAppliedDirectives(element, Tooltip)).toEqual([host, applied]);
   });
 
+  it('finds the single directive applied to an element', () => {
+    const element = document.createElement('div');
+    const tooltip = new Tooltip();
+    _addAppliedDirective(element, tooltip);
+
+    expect(_getAppliedDirectives(element, Tooltip)).toEqual([tooltip]);
+    expect(_getAppliedDirectives(element, Other)).toBeUndefined();
+  });
+
   it('forgets a directive once it is removed', () => {
     const element = document.createElement('div');
     const [first, second] = [new Tooltip(), new Tooltip()];
@@ -56,5 +65,22 @@ describe('applied directives', () => {
 
     _removeAppliedDirective(element, second);
     expect(_getAppliedDirectives(element, Tooltip)).toBeUndefined();
+  });
+
+  it('forgets the directives in any order, keeping the ones left in the order they were applied', () => {
+    const element = document.createElement('div');
+    const [first, second, third] = [new Tooltip(), new Tooltip(), new Tooltip()];
+    _addAppliedDirective(element, first);
+    _addAppliedDirective(element, second);
+    _addAppliedDirective(element, third);
+
+    _removeAppliedDirective(element, second);
+    expect(_getAppliedDirectives(element, Tooltip)).toEqual([first, third]);
+
+    _removeAppliedDirective(element, third);
+    expect(_getAppliedDirectives(element, Tooltip)).toEqual([first]);
+
+    _addAppliedDirective(element, second);
+    expect(_getAppliedDirectives(element, Tooltip)).toEqual([first, second]);
   });
 });
