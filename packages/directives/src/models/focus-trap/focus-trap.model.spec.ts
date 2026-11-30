@@ -1,0 +1,187 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { FocusTrap } from './focus-trap.model';
+
+/**
+ * Creates a container in the body holding the HTML given, after a button opening it, and the trap of the container.
+ */
+function create(html: string) {
+  const opener = document.body.appendChild(document.createElement('button'));
+  opener.id = 'opener';
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = html;
+  const trap = new FocusTrap(container);
+  return { opener, container, trap };
+}
+
+/**
+ * Gives the trap a Tab pressed while the element given holds the focus.
+ */
+function tab(trap: FocusTrap, focused: HTMLElement, init: KeyboardEventInit = {}): KeyboardEvent {
+  focused.focus();
+  const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, ...init });
+  trap.handleEvent(event);
+  return event;
+}
+
+/**
+ * Gives the trap a focusin of the document reaching the element given.
+ */
+function focusIn(trap: FocusTrap, target: HTMLElement): void {
+  const event = new FocusEvent('focusin', { bubbles: true, composed: true });
+  target.addEventListener('focusin', () => trap.handleEvent(event), { once: true });
+  target.dispatchEvent(event);
+}
+
+/**
+ * Activates a trap, letting its first focus run.
+ */
+async function activate(trap: FocusTrap): Promise<void> {
+  trap.update(true, true);
+  await Promise.resolve();
+}
+
+const BUTTONS = '<button id="a">a</button><button id="b">b</button><button id="c">c</button>';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('FocusTrap', () => {
+  it('focuses the first element when activated, and gives the focus back when deactivated', async () => {
+    const { opener, container, trap } = create(BUTTONS);
+    opener.focus();
+
+    await activate(trap);
+    expect(document.activeElement?.id).toBe('a');
+    await activate(trap);
+    expect(document.activeElement?.id).toBe('a');
+
+    trap.update(false, true);
+    expect(document.activeElement).toBe(opener);
+    trap.update(false, true);
+    expect(container.contains(document.activeElement)).toBe(false);
+  });
+
+  it('focuses nothing when deactivated before its content rendered', async () => {
+    const { opener, trap } = create(BUTTONS);
+    opener.focus();
+    trap.update(true, true);
+    trap.update(false, false);
+    await Promise.resolve();
+
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('focuses the first element with autofocus first', async () => {
+    const { trap } = create('<button id="a">a</button><input id="b" autofocus />');
+    await activate(trap);
+
+    expect(document.activeElement?.id).toBe('b');
+  });
+
+  it('focuses the container when it holds no element the Tab key reaches, keeping its own tabindex', async () => {
+    const { container, trap } = create('<p>text</p>');
+    await activate(trap);
+    expect(document.activeElement).toBe(container);
+    expect(container.getAttribute('tabindex')).toBe('-1');
+
+    const other = create('<p>text</p>');
+    other.container.setAttribute('tabindex', '0');
+    await activate(other.trap);
+    expect(other.container.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('does not give the focus back without restoreFocus, or to an element no longer in the document', async () => {
+    const { opener, trap } = create(BUTTONS);
+    opener.focus();
+    await activate(trap);
+    trap.update(false, false);
+    expect(document.activeElement?.id).toBe('a');
+
+    opener.focus();
+    await activate(trap);
+    opener.remove();
+    trap.update(false, true);
+    expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('goes round the elements with Tab and Shift+Tab', async () => {
+    const { container, trap } = create(BUTTONS);
+    const [first, second, third] = container.children as unknown as HTMLElement[];
+    await activate(trap);
+
+    expect(tab(trap, third).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(tab(trap, first, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(third);
+
+    expect(tab(trap, second).defaultPrevented).toBe(false);
+    expect(tab(trap, second, { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, container).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('ignores the other keys, Tab with a modifier, and keys while inactive', async () => {
+    const { container, trap } = create(BUTTONS);
+    const third = container.lastElementChild as HTMLElement;
+
+    expect(tab(trap, third).defaultPrevented).toBe(false);
+    await activate(trap);
+    expect(tab(trap, third, { key: 'Enter' }).defaultPrevented).toBe(false);
+    expect(tab(trap, third, { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, third, { altKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, third, { metaKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it('keeps Tab on the container when it holds no element the Tab key reaches', async () => {
+    const { container, trap } = create('<p>text</p>');
+    await activate(trap);
+
+    expect(tab(trap, container).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(container);
+  });
+
+  it('goes into the shadow roots of the components inside it', async () => {
+    const { container, trap } = create('<x-button></x-button><button id="last">l</button>');
+    const inner = container.firstElementChild!.attachShadow({ mode: 'open' });
+    inner.innerHTML = '<button id="inner">i</button>';
+    await activate(trap);
+    expect(inner.activeElement?.id).toBe('inner');
+
+    tab(trap, container.lastElementChild as HTMLElement);
+    expect(inner.activeElement?.id).toBe('inner');
+  });
+
+  it('brings back a focus moving outside, leaving the one moving inside', async () => {
+    const { opener, container, trap } = create(BUTTONS);
+    await activate(trap);
+    const second = container.children[1] as HTMLElement;
+    second.focus();
+
+    focusIn(trap, second);
+    expect(document.activeElement).toBe(second);
+
+    opener.focus();
+    focusIn(trap, opener);
+    expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('lets only the innermost active trap keep the focus, the outer one again once it is deactivated', async () => {
+    const outer = create(BUTTONS);
+    await activate(outer.trap);
+    const inner = create('<button id="x">x</button><button id="y">y</button>');
+    await activate(inner.trap);
+    expect(document.activeElement?.id).toBe('x');
+
+    const third = outer.container.lastElementChild as HTMLElement;
+    expect(tab(outer.trap, third).defaultPrevented).toBe(false);
+    focusIn(outer.trap, outer.opener);
+    focusIn(inner.trap, outer.opener);
+    expect(document.activeElement?.id).toBe('x');
+
+    inner.trap.update(false, false);
+    expect(tab(outer.trap, third).defaultPrevented).toBe(true);
+    outer.trap.update(false, false);
+  });
+});

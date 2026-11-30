@@ -119,6 +119,7 @@
       "components/dom-apis": "Using DOM APIs",
       "components/dynamic-creation": "Creating components in code",
       "components/inheritance": "Inheritance",
+      "components/scoped-elements": "Scoped elements",
       "components/security": "Security and CSP",
       "templates/overview": "Template syntax",
       "templates/text-interpolation": "Text interpolation",
@@ -145,6 +146,8 @@
       "directives/style": "Styles",
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
+      "directives/portal": "Portals and overlays",
+      "directives/focus": "Focus management",
       "patterns/forms": "Forms",
       "patterns/async-data": "Async data",
       "patterns/routing": "Routing",
@@ -198,6 +201,8 @@
           "td6": "A <code>.css</code>, <code>.scss</code>, <code>.sass</code> or <code>.less</code> file relative to the class file. See <a href=\"#/en/components/styling\">Styling</a>.",
           "td7": "no",
           "td8": "The tag of the native element the component extends, which makes it a customized built-in element. See <em>Customized built-in elements</em>, below.",
+          "td9": "no",
+          "td10": "The options of the shadow root, as <code>attachShadow</code> takes them: <code>delegatesFocus</code>, <code>slotAssignment</code>, <code>serializable</code>, <code>clonable</code>. See <em>The options of the shadow root</em>, below.",
           "p1": "The decorator does two things at run time: it stores the selector in the metadata of the class, where <code>@Query(Class)</code> finds it, and it calls <code>customElements.define(selector, Class)</code>. The rest happens at build time, where the plugin reads the options straight from the source code."
         },
         "theBaseClassAnd": {
@@ -205,6 +210,13 @@
           "p1": "<code>CustomElement</code> extends <code>HTMLElement</code>. Its constructor attaches an <strong>open</strong> shadow root, where the template is rendered: the page styles do not reach inside it, and the component styles do not leak out. The template is rendered each time the element is connected to the document, and the shadow root is emptied each time it is removed. The <a href=\"#/en/components/lifecycle\">Lifecycle</a> page covers the hooks in between.",
           "example1": "What the base class sets up",
           "p2": "The class is a real <code>HTMLElement</code>: <code>document.createElement('ex-rating')</code> returns an instance of <code>RatingComponent</code>, and every DOM API (attributes, events, <code>classList</code>, ...) works on it as on a native element."
+        },
+        "shadowRootOptions": {
+          "title": "The options of the shadow root",
+          "p1": "The <code>shadowRoot</code> option of <code>@WebComponent</code> passes its options to <code>attachShadow</code>. <code>delegatesFocus: true</code> is the one a component wrapping a focusable element needs: <code>focus()</code> on the element, a click on a part of its template that cannot take the focus and its <code>&lt;label&gt;</code> move the focus to the first focusable element of its template, and <code>:focus</code> matches the element while that one has it.",
+          "p2": "<code>slotAssignment: 'manual'</code> leaves the children of the element unassigned: the <code>slot</code> attribute counts for nothing, and a <code>&lt;slot&gt;</code> shows only the nodes the component gives it with <code>assign()</code>. It is the way to project the children by state, as tabs showing the active panel do:",
+          "p3": "<code>serializable: true</code> keeps the shadow root in <code>getHTML({ serializableShadowRoots: true })</code>, and <code>clonable: true</code> in <code>cloneNode()</code>. The server writes every option on the declarative shadow root of the component (<code>shadowrootdelegatesfocus</code>, <code>shadowrootslotassignment=\"manual\"</code>, <code>shadowrootserializable</code>, <code>shadowrootclonable</code>), so the shadow root the browser parses has them before the component hydrates: the focus is delegated already. The server assigns no slot, though: with manual assignment, the children are projected only once the component hydrates, in the browser, and a browser not reading <code>shadowrootslotassignment</code> gives the component a shadow root assigning by name. HTML has no way to write the assignments of <code>assign()</code>, so until then no child is shown. Content that must show already in the HTML of the server takes the assignment by name, which is declarative: a different <code>slot</code> on each child and <code>&lt;slot name=\"panel-{ active() }\"&gt;</code> in the template, which the server writes right too.",
+          "p4": "The mode is always <code>open</code>: <code>mode</code> is not an option. The framework reads the shadow root of a component through <code>shadowRoot</code>, for its queries and its hydration, which a closed one leaves <code>null</code>; and a closed shadow root does not protect it from the scripts of the page, which can patch <code>attachShadow</code>. A customized built-in element declares <code>shadowRoot</code> only with a template: without one it has no shadow root, and the registration throws."
         },
         "customizedBuiltInElements": {
           "title": "Customized built-in elements",
@@ -252,7 +264,7 @@
           },
           "callout6": {
             "heading": "Closed shadow roots",
-            "p1": "The shadow root is always open, and it cannot be replaced: the base class has already attached it."
+            "p1": "The shadow root is always open, and it cannot be replaced: the base class has already attached it, with the options of <code>shadowRoot</code>."
           }
         },
         "summary": {
@@ -334,6 +346,14 @@
           "li3": "D has a <code>slot</code> attribute that no slot of the inspector matches: it is not rendered, yet it is content all the same, and the queries find it; <code>[slot=\"aside\"]</code> finds only B;",
           "li4": "E is the fallback of a slot: it belongs to the inspector, and no content query finds it."
         },
+        "emptySlot": {
+          "title": "An empty slot",
+          "p1": "To show something else when the parent passes nothing to a slot, no query is needed: write it inside the <code>&lt;slot&gt;</code>, as its fallback, and the browser shows it while nothing is assigned to the slot. See <a href=\"#/en/components/content-projection\">Content projection</a>.",
+          "p2": "A content query is needed when something outside the slot depends on it, which a fallback cannot change: a bar with its border and its padding around the slot, which would stay there empty, an <code>aria-describedby</code> pointing to a description that may be missing, a class of the host given with <code>@HostAttribute('class.with-footer')</code>, or the logic of the class. <code>@Query.contentAll('[slot=\"footer\"]')</code> lists the elements going to the slot, and <code>@if (footer().length)</code> renders the bar, with the slot inside it, only when there is one.",
+          "example1": "A footer bar rendered only with a footer",
+          "p3": "The slot is inside the <code>@if</code>: while the footer is missing it does not exist, so nothing could be assigned to it and the browser would never tell it anything. The query does not depend on it: it looks at the children of the host, rendered or not, and finds the footer as soon as the parent adds it.",
+          "p4": "That is also why Xaendar does not follow the content with <code>slotchange</code>. The event is fired by each slot, for every change of what is assigned to it, through the nested slots too: a table of 1000 rows of 8 cells, each with its slot, fires it thousands of times while it renders, and every event would compute the query again. The <code>MutationObserver</code> of a content query collects all the changes of the children of the host and computes it once."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -347,6 +367,10 @@
           "callout3": {
             "heading": "Forwarded content is not seen",
             "body": "When a component forwards its own content to a child through a <code>&lt;slot&gt;</code>, the content query of the child finds the <code>&lt;slot&gt;</code> element, not what it carries, as with content projected again by <code>&lt;ng-content&gt;</code> in Angular. To know what the template of a component renders, use a <a href=\"#/en/components/queries\">view query</a>."
+          },
+          "callout4": {
+            "heading": "Text is not an element",
+            "body": "A content query finds elements: a default slot filled only with text, <code>&lt;x-card&gt;Hello&lt;/x-card&gt;</code>, looks empty to it. Give that content a named slot, or rely on the fallback of the slot. For the styles alone, the CSS pseudo-class <code>:has-slotted</code> tells whether a slot shows anything, text included, where the browser supports it."
           }
         },
         "summary": {
@@ -524,6 +548,73 @@
           "td12": "no: each decorated class has its own"
         }
       },
+      "scopedElements": {
+        "eyebrow": "Components",
+        "title": "Scoped elements",
+        "lead": "A custom element name is defined once per page: two libraries declaring the same selector, or two versions of the same library, cannot both be global. A scope, created by the application with <code>createScope</code>, defines one of them under the same names in a registry of its own, and the templates choose which one they use by naming the scope before the tag or the selector.",
+        "theProblem": {
+          "title": "Two classes, one name",
+          "p1": "<code>customElements</code> holds one class per tag name, and core holds one directive per selector. When a second class declares a selector already taken, <code>@WebComponent</code> and <code>@Directive</code> leave it to the first one: the second class is not defined globally, and in development a warning says so. The build warns too when two compiled libraries the project depends on declare the same selector.",
+          "p2": "The second class is not lost: it can still be used through a scope. Only the libraries are told apart this way: two components of the project with the same selector still fail the build, since renaming one of them is all it takes."
+        },
+        "creatingAScope": {
+          "title": "Creating a scope",
+          "p1": "A scope is created by the application, never by a library: a name chosen by a library would be one more global name, which two libraries could share again. <code>createScope</code> takes the name of the scope, a string, and the components and directives it holds, by the names the templates use them with.",
+          "p2": "The components are defined, under the names given, in a <code>CustomElementRegistry</code> of the scope, the scoped registries of the platform; the directives in a map of the scope. A name in the scope may differ from the selector the class declares, and a class may be global and in a scope at the same time. The compiler reads the call without running it: the name is a string literal, the elements and the directives object literals of classes the module imports or declares."
+        },
+        "usingAScope": {
+          "title": "Using a scope in a template",
+          "p1": "The template imports the scope like any other symbol, then writes its name before the tag of an element or the selector of a directive: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. The name before <code>:</code> is the one given to <code>createScope</code>, not the name of the variable. A tag or a selector without a scope is the global one.",
+          "p2": "The closing tag is the tag name, <code>&lt;/acme-button&gt;</code>, or the whole tag, <code>&lt;/legacy:acme-button&gt;</code>. The <code>:</code> cannot be part of an input, a custom element name or a selector, so the syntax takes no name away. The type-check reads the class of the scope: its inputs, its events and its element refs are the ones of that version. In the example the badge of the scope is a component of its own, since one project cannot declare a selector twice; with two libraries both classes declare <code>ex-scoped-badge</code>.",
+          "example1": "Two badges under the same name",
+          "p3": "Naming a scope the template does not import, an element or a directive the scope does not hold, two imported scopes with the same name, or a native element (<code>&lt;legacy:div&gt;</code>) is a compile error.",
+          "p4": "In development, the module of a template checks that every component and directive it uses without a scope is the class it imports: when another class holds the name globally, as the old version loaded first, the console says so, naming both classes. The check is left out of a build for production."
+        },
+        "insideTheScope": {
+          "title": "Inside the components of a scope",
+          "p1": "A component created in a scope renders its template in it: the tags and the selectors the scope holds are the ones of the scope, the others the global ones. The template of the old <code>acme-button</code> writes <code>&lt;acme-icon&gt;</code>: it gets the old icon when the scope holds it, the global one otherwise. Put in the scope every component and directive of the old version that clashes with the new one, not only the ones the application writes."
+        },
+        "fromCode": {
+          "title": "Creating a component of a scope from code",
+          "p1": "<code>createComponent</code> takes the scope as <code>scope</code>: the component is created under the name the scope gives it, and renders its template in the scope. Without it the component is created globally, as <code>document.createElement</code> creates it."
+        },
+        "onTheServer": {
+          "title": "On the server",
+          "p1": "The server renders a component of a scope with the class of the scope, writes the name of the scope on its element, <code>data-xd-scope</code>, and gives the declarative shadow root holding it no registry, <code>shadowrootcustomelementregistry</code>, so that the parser of the browser upgrades none of its elements with a global class. When the component hydrates, each element gets the registry of its scope, or the global one, before it is adopted. A static component whose template names a scope is interactive: only its code in the browser gives the elements their registry."
+        },
+        "browserSupport": {
+          "title": "Browser support",
+          "p1": "Scoped registries are supported by Safari 26, Chrome and Edge 146 and Firefox 159. In an older browser <code>createScope</code> throws: load the polyfill <code>@webcomponents/scoped-custom-element-registry</code> before the application, or keep a single version of each library."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "No customized built-in element in a scope",
+            "body": "A customized built-in element is created with the tag of the native element it extends, <code>&lt;button is=\"copy-button\"&gt;</code>, which no scope holds: <code>createScope</code> throws for one."
+          },
+          "callout2": {
+            "heading": "HTML written by code",
+            "body": "The elements of a template are created in their scope, the ones of an HTML string are not: <code>innerHTML</code>, <code>@@innerHtml</code> and the content of a standard <code>&lt;template&gt;</code> are parsed with the registry of the shadow root, the global one."
+          },
+          "callout3": {
+            "heading": "The scope is loaded with the template",
+            "body": "A template naming a scope imports its module, which imports every class it holds: a <code>@defer</code> or a <code>@hydrate</code> holding an element of the scope does not load its class later."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>createScope('legacy', { elements, directives })</code>",
+          "td2": "Defines components and directives under names of their own, next to the global ones.",
+          "td3": "<code>&lt;legacy:acme-button&gt;</code>",
+          "td4": "The element the scope <code>legacy</code> holds as <code>acme-button</code>.",
+          "td5": "<code>@@legacy:tooltip</code>, <code>*legacy:guard</code>",
+          "td6": "The directive the scope holds under that selector.",
+          "td7": "<code>createComponent(Class, { scope })</code>",
+          "td8": "Creates a component of a scope from code."
+        }
+      },
       "security": {
         "eyebrow": "Components",
         "title": "Security and CSP",
@@ -679,7 +770,16 @@
           "title": "Static values and expressions",
           "p1": "A binding on a component tag sets the input, not an attribute. Its value is either the text written in the template, always a string, or the result of an expression in braces, of any type. The template compiler checks both against the type of the input.",
           "example1": "A static value and an expression",
-          "p2": "The input of <code>ex-value-type</code> is <code>InputSignal&lt;unknown&gt;</code>, so both bindings compile, and the child receives a string in the first case and a number in the second. On an input typed <code>number</code> the static value does not compile:"
+          "p2": "The input of <code>ex-value-type</code> is <code>InputSignal&lt;unknown&gt;</code>, so both bindings compile, and the child receives a string in the first case and a number in the second. On an input typed <code>number</code> the static value does not compile, unless the input declares <code>attribute</code> (see <em>Inputs from attributes</em>, below):"
+        },
+        "attributeInputs": {
+          "title": "Inputs from attributes",
+          "p1": "An input is a property: an attribute written in HTML that Xaendar does not compile, such as an <code>index.html</code>, the page of a CMS or the template of another framework, or written with <code>setAttribute()</code>, does not reach it. <code>@Property(value, { attribute: true })</code> lets the attribute of the input write it, as the attributes of a native element write its properties: the decorator adds the attribute to the <code>observedAttributes</code> of the component, and its <code>attributeChangedCallback</code> writes the input. The attribute is named after the input, its alias or the name of its property in kebab-case (<code>showValue</code> becomes <code>show-value</code>), or after the string given as <code>attribute</code>.",
+          "example1": "A meter written by its attributes",
+          "p2": "The text of an attribute is converted from the type of the default value: a boolean is <code>true</code> while the attribute is present, whatever its text, as <code>disabled=\"false\"</code> disables a button; a number is <code>Number(text)</code>, <code>NaN</code> for a text that is not one; a string is the text itself. Any other input, one without a default, a required one or one with a <code>transform</code>, gives <code>attribute</code> a function converting the text, <code>attribute: value =&gt; new Date(value)</code>, or the class does not register. The value goes through <code>transform</code> and <code>equals</code> as an assignment from outside, and the last write wins, the attribute or the property.",
+          "p3": "Removing the attribute resets the input to its default: a boolean defaulting to <code>true</code> cannot be turned off by an attribute, so give boolean inputs read from attributes the default <code>false</code>, as HTML does. With <code>reflect</code> on the same attribute, the input and the attribute stay in step without echoing each other: a change of the attribute holding the reflection of the value is left alone. The attributes present when the element is upgraded are read before <code>onInit</code>.",
+          "p4": "In a Xaendar template a static value of such an input, <code>value=\"3\"</code> or a bare <code>compact</code>, is written into the attribute and converted by the component, on the server too: it is not type-checked as a string, so <code>&lt;ex-meter value=\"3\"&gt;</code> works the same in a template and in any HTML. An expression, <code>value=\"{ 3 }\"</code>, still sets the property and is type-checked. Only a component hears its attributes: an input of a directive declaring <code>attribute</code> throws when the directive is created, and an input a host directive exposes is not written by attributes.",
+          "p5": "<strong>Property or attribute?</strong> The property stays the way to give a component its values: <code>el.items = list</code>, the expressions of the templates, <code>createComponent</code>. It takes any value, objects, lists, functions, templates, values changing often, typed and without conversion. The attribute, with <code>attribute</code> and <code>reflect</code> when the CSS or the accessibility read it, is for the configuration written in HTML, as <code>&lt;input value&gt;</code> gives the initial text while <code>input.value</code> holds the current one: numbers, booleans, strings and keywords (<code>variant=\"primary\"</code>, <code>disabled</code>, <code>max=\"10\"</code>). Do not pass an object as JSON in an attribute: it is parsed again at every write and arrives as a new object each time, which <code>equals</code> always sees as a change; and do not reflect large values, which weigh on the DOM and on the HTML of the server."
         },
         "normalizingAndComparingTransform": {
           "title": "Normalizing and comparing: transform and equals",
@@ -894,9 +994,10 @@
           "title": "Attributes and classes",
           "p1": "<code>@HostAttribute('name')</code> on a field, a getter or an accessor writes its value in the attribute <code>name</code> of the host element; <code>@HostAttribute('class.name')</code> toggles the class <code>name</code>, which the element has while the value is truthy. The member is read inside an effect: a value that reads no signal is written once, while a signal, or a getter reading signals, is written again each time they change.",
           "example1": "A switch drawn by its own element",
-          "p2": "Click the switches, or reach them with Tab and press Space. <code>role</code> reads no signal and is written once. <code>on</code> holds a signal, and the host has the class <code>on</code> while it is <code>true</code>: the stylesheet draws the switch from <code>:host(.on)</code>. The getters of <code>aria-checked</code>, <code>aria-disabled</code> and <code>tabindex</code> are written again when <code>on</code> or <code>locked</code> change. <code>locked</code> is an input reflected on the host: the parent binds it, and the stylesheet reads <code>:host([locked])</code>. Inspect the Wi-Fi switch with the developer tools to watch its attributes change while you turn the airplane mode on.",
-          "p3": "<code>@HostAttribute('class')</code> and <code>@HostAttribute('style')</code> write a string of classes, or of declarations, and <code>@HostAttribute('style.name')</code> a property, followed by its unit if any (<code>'style.width.px'</code>). They are merged key by key with the template rendering the element and with its directives, which win over the component: the template can override a class or a property the component writes, and give it back by binding <code>null</code>. TypeScript checks the member by the name: a string for <code>class</code> and <code>style</code>, a number for a property with a unit. See <a href=\"#/en/templates/binding\">Binding</a>.",
-          "p4": "The attributes are merged too, as a whole: the template rendering the element, which writes them with <code>attr.name</code> (or <code>name</code>, when the component has no input of that name), wins over the directives, which win over the component, and a source with <code>null</code> leaves the attribute to the ones below. See <a href=\"#/en/templates/binding\">Binding</a>."
+          "p2": "Click the switches, or reach them with Tab and press Space. <code>role</code> reads no signal and is written once. <code>on</code> holds a signal, and the host has the class <code>on</code> while it is <code>true</code>: the stylesheet draws the switch from <code>:host(.on)</code>. The getters of <code>aria-checked</code>, <code>aria-disabled</code> and <code>tabindex</code> are written again when <code>on</code> or <code>locked</code> change. <code>locked</code> is an input reflected on the host with <code>reflect: true</code>: the parent binds it, and the stylesheet reads <code>:host([locked])</code>. Inspect the Wi-Fi switch with the developer tools to watch its attributes change while you turn the airplane mode on.",
+          "p3": "<code>@HostAttribute('class')</code> and <code>@HostAttribute('style')</code> write a string of classes, or of declarations, and <code>@HostAttribute('style.name')</code> a property, followed by its unit if any (<code>'style.width.px'</code>); <code>@HostAttribute('part')</code> and <code>@HostAttribute('part.name')</code> write the parts the element exposes to <code>::part()</code>, as the classes. They are merged key by key with the template rendering the element and with its directives, which win over the component: the template can override a class or a property the component writes, and give it back by binding <code>null</code>. TypeScript checks the member by the name: a string for <code>class</code>, <code>style</code> and <code>part</code>, a number for a property with a unit. See <a href=\"#/en/templates/binding\">Binding</a>.",
+          "p4": "The attributes are merged too, as a whole: the template rendering the element, which writes them with <code>attr.name</code> (or <code>name</code>, when the component has no input of that name), wins over the directives, which win over the component, and a source with <code>null</code> leaves the attribute to the ones below. See <a href=\"#/en/templates/binding\">Binding</a>.",
+          "p5": "<code>@Property(value, { reflect: true })</code> reflects an input on the host, as a <code>@HostAttribute</code> on its accessor does, with the same rules: the attribute is named after the input, its alias or its name in kebab-case (<code>showValue</code> becomes <code>show-value</code>), or after the string given as <code>reflect</code>, and it follows the value of the input. Only the input writes it: an attribute written in the HTML sets the input only when it declares <code>attribute</code> too, see <a href=\"#/en/components/inputs\">Inputs</a>. An object or an array would be written as a string, so reflect inputs holding booleans, numbers and strings. A structural directive holds no element, and cannot reflect its inputs."
         },
         "events": {
           "title": "Events of the host",
@@ -1013,7 +1114,7 @@
         },
         "oneNameOneClass": {
           "title": "One name, one class",
-          "p1": "A name can be defined only once, and a class can be defined under one name only: the example above shows both errors. The compiler checks every component of the project, so two classes claiming the same selector fail the build; without that check, the second <code>define</code> would throw at run time."
+          "p1": "A name can be defined only once, and a class can be defined under one name only: the example above shows both errors. The compiler checks every component of the project, so two classes claiming the same selector fail the build. A class of another library declaring a selector already taken is left out of <code>customElements</code>, with a warning: two libraries, or two versions of one, declaring the same selector are used side by side through a scope (see <a href=\"#/en/components/scoped-elements\">Scoped elements</a>)."
         },
         "usingAComponentIn": {
           "title": "Using a component in a template",
@@ -1045,8 +1146,8 @@
             "body": "A tag matching a pattern of <code>customElements</code> cannot also be a component imported by the template: the build fails, so that the compiler never treats one of your components as an element of another library. Keep the patterns specific to the other libraries."
           },
           "callout3": {
-            "heading": "The registry is global",
-            "body": "There is one registry per page and no way to undefine a name. Two applications on the same page, or two versions of the same library, cannot define the same selector: the prefix is the only protection."
+            "heading": "One name per registry",
+            "body": "There is one global registry per page and no way to undefine a name. When two applications on the same page, or two versions of the same library, declare the same selector, the first one keeps the global name and the other one is used through a scope (see <a href=\"#/en/components/scoped-elements\">Scoped elements</a>). For the components of a project, a prefix of its own stays the convention."
           }
         },
         "summary": {
@@ -1074,6 +1175,13 @@
           "example1": "Two paragraphs with the same class",
           "p2": "Both paragraphs have the class <code>title</code>, and each stylesheet styles only its own: the red border stays in the parent, the uppercase stays in the child. The color and the italic, instead, reach the child: they are set on its host element, and inherited properties flow into the shadow root like into any other element."
         },
+        "severalStylesheets": {
+          "title": "Several stylesheets and project styles",
+          "p1": "<code>styleUrl</code> also takes an array: the component adopts the stylesheets in their order, so the last one wins on a tie of specificity. Each file is compiled once into one <code>CSSStyleSheet</code>, shared by every component listing it: a base of resets and typography listed by thirty components is one object, parsed once, while a Sass <code>@use</code> of the same base copies it into the stylesheet of each component.",
+          "example1": "Two components sharing one base stylesheet",
+          "p2": "The styles every component of the application needs, resets, <code>box-sizing</code>, fonts, go in <code>styles</code> of <code>xaendar.json</code>, paths relative to the project: every component of the project rendering a template adopts them before its own, without listing them.",
+          "p3": "The components of the libraries never get them: the project decides what its application imports, and a library shares its own styles with its stylesheets, listed in the <code>styleUrl</code> of its components, or with Sass <code>@use</code>; <code>styles</code> in the <code>libs</code> of <code>xaendar.json</code> is an error. The stylesheets other code adopts in a shadow root, the application or a directive, are kept after the ones of the component, also when it is connected again. On the server the stylesheets are written in one <code>&lt;style&gt;</code>, in the same order, which the browser replaces with the adopted ones when the component hydrates."
+        },
         "stylingTheHost": {
           "title": "Styling the host",
           "p1": "Inside the stylesheet, <code>:host</code> matches the element of the component itself. A custom element is <code>display: inline</code> by default, so most components set a display here. <code>:host(selector)</code> matches the host only when it also matches the selector: a class, an attribute or a state set from outside.",
@@ -1083,13 +1191,22 @@
         "themingWithCustomProperties": {
           "title": "Theming with custom properties",
           "p1": "Custom properties are inherited, so they cross shadow roots: a component can read <code>var(--accent, fallback)</code> and let any ancestor decide the value. This is the way to offer a theming API without exposing the internals.",
-          "example1": "An accent color and a radius set on a container"
+          "example1": "An accent color and a radius set on a container",
+          "p2": "Custom properties are the design tokens of an application: declare them once, on <code>:root</code> of the stylesheet of the page (<code>--app-accent</code>, <code>--app-radius</code>, <code>--app-space-2</code>), change them for a dark theme in <code>@media (prefers-color-scheme: dark)</code> or under a class of <code>&lt;html&gt;</code>, and type the ones you animate with <code>@property</code>. The components read them with a fallback, <code>var(--app-accent, #6750a4)</code>, and still work outside the application. Tokens are values, which cross the shadow roots; rules, as a reset or a typography, do not, and go in shared stylesheets or in <code>styles</code>. For an override a token cannot express, a component exposes the element with <code>part</code>."
         },
         "partsAndProjectedContent": {
           "title": "Parts and projected content",
           "p1": "An element with a <code>part</code> attribute can be styled from outside with <code>::part(name)</code>, and only that element: its children stay private. The content projected into a slot belongs to the template that wrote it, so it is styled by that template’s stylesheet; the component can add rules for it with <code>::slotted(selector)</code>, which only matches the elements assigned to a slot, not their descendants.",
           "example1": "::part and ::slotted",
           "p2": "When both stylesheets style the same projected element, the outer one wins: the green of the parent beats the red of <code>::slotted(.note)</code>. A component’s <code>::slotted</code> rules are defaults that the user of the component can override."
+        },
+        "exposingParts": {
+          "title": "Exposing and forwarding parts",
+          "p1": "An element can expose several parts, separated by spaces: <code>part=\"tab selected\"</code>. <code>::part(tab)</code> matches every element exposing <code>tab</code>, <code>::part(tab selected)</code> only the ones exposing both. After <code>::part()</code> a selector may add the pseudo-classes of the element, as <code>:hover</code>, <code>:focus-visible</code> or <code>:disabled</code>, and its pseudo-elements, as <code>::before</code>; it cannot go further into it (<code>::part(tab) span</code>), nor test its attributes (<code>::part(tab)[aria-selected]</code>) or its position (<code>:nth-child()</code>).",
+          "p2": "So the state of an element inside a component is given to the outside as one more part. <code>part.name=\"{ condition }\"</code> adds the part while the condition is truthy and removes it otherwise, as <code>class.name</code> does with a class, and it adds to the static or computed <code>part</code> of the element, in the branches of its conditional bindings too. A directive or the component writes the parts of its element with <code>@HostAttribute('part')</code> and <code>@HostAttribute('part.name')</code>, merged part by part with the template, which wins.",
+          "example1": "Parts toggled and forwarded",
+          "p3": "<code>::part()</code> reaches only the parts of the component the element is, not the ones of the components it renders. A component forwards them with <code>exportparts</code> on the element of the inner component: <code>exportparts=\"label\"</code> forwards <code>label</code> with its name, <code>exportparts=\"label: button-label\"</code> renames it, as the field above does, so that the page writes <code>ex-part-field::part(button-label)</code>. Each level forwards what the next one may style.",
+          "p4": "The names of the parts are a public API of the component, like its inputs: the pages and the components styling them depend on them, and renaming one breaks their rules without any error. Expose a part for an element its users must be able to restyle as they like, a custom property for a value shared by many components (see the design tokens above), and a slot for content they write themselves. The editor proposes the parts of a component in its <code>exportparts</code>, warns on a name the component does not expose, and shows its parts when hovering its tag; the manifest of a library carries them for the applications using it."
         },
         "dynamicClassesAndStyles": {
           "title": "Dynamic classes and styles",
@@ -1116,7 +1233,7 @@
           },
           "callout4": {
             "heading": "The global stylesheet does not reach components",
-            "body": "The styles of the page, including resets such as <code>box-sizing: border-box</code>, do not apply inside shadow roots. Repeat them in the component stylesheets, or share a stylesheet file between components."
+            "body": "The styles of the page, including resets such as <code>box-sizing: border-box</code>, do not apply inside shadow roots: put them in <code>styles</code> of <code>xaendar.json</code>, which every component of the project adopts, or in a stylesheet the components list in their <code>styleUrl</code>."
           }
         },
         "summary": {
@@ -1132,7 +1249,7 @@
           "td6": "The elements assigned to its slots, not their descendants.",
           "td7": "<code>element::part(name)</code>",
           "td8": "the user of the component",
-          "td9": "The element with <code>part=\"name\"</code> inside the component.",
+          "td9": "The element with <code>part=\"name\"</code>, or <code>part.name=\"{ condition }\"</code>, inside the component.",
           "td10": "<code>var(--name, fallback)</code>",
           "td11": "the component",
           "td12": "A custom property set by any ancestor.",
@@ -1277,7 +1394,7 @@
           "example1": "A comment written in HTML, rendered sanitized",
           "p1": "The HTML is sanitized by default: the elements, the attributes and the URLs that can run code are removed (<code>script</code>, <code>onerror</code>, <code>javascript:</code>), the text-level and block elements, the lists, the tables and the media kept. When something is removed, the element dispatches <code>sanitized</code>, whose detail lists the elements and the attributes removed: the example shows them under the comment.",
           "p2": "<code>options</code> changes what is kept (<code>allowElements</code>, <code>allowAttributes</code>, <code>removeElements</code>, <code>removeAttributes</code>, <code>urlSchemes</code>, an attribute of one element only written <code>element[attribute]</code>), <code>sanitizer</code> replaces the sanitizer with one of the application, and an HTML marked with <code>trustHtml</code> is rendered as it is:",
-          "p3": "The same sanitizer is exported as <code>sanitizeHtml</code>: it needs no DOM, so the server and the browser write the same HTML. The options never keep what always runs code, whatever the HTML: <code>script</code>, <code>base</code> and <code>meta</code> in <code>allowElements</code>, the event handlers (<code>on*</code>) and <code>srcdoc</code> in <code>allowAttributes</code>, <code>javascript</code> and <code>vbscript</code> in <code>urlSchemes</code> throw, so such an HTML goes through <code>trustHtml</code> or a sanitizer of the application; an SVG <code>animate</code> or <code>set</code> kept never animates an <code>href</code>, its <code>attributeName</code> being removed. The URLs loading a resource into the page (the <code>src</code> of an <code>iframe</code> or an <code>embed</code>, the <code>data</code> of an <code>object</code>…) of the elements an application allows are checked as the templates check them: kept when they load from the application or from one of the <code>trustedOrigins</code> of the <code>security</code> of <code>xaendar.json</code>, all of them when its <code>resourceUrls</code> is <code>\"off\"</code>. The <code>html</code> of that <code>security</code>, options of the same shape, applies to every HTML the project sanitizes: the lists a use passes are added to its lists, and its <code>urlSchemes</code> replace them; the build fails when they keep what always runs code.",
+          "p3": "The same sanitizer is exported as <code>sanitizeHtml</code>: it needs no DOM, so the server and the browser write the same HTML. The options never keep what always runs code, whatever the HTML: <code>script</code>, <code>base</code> and <code>meta</code> in <code>allowElements</code>, the event handlers (<code>on*</code>) and <code>srcdoc</code> in <code>allowAttributes</code>, <code>javascript</code> and <code>vbscript</code> in <code>urlSchemes</code> throw, so such an HTML goes through <code>trustHtml</code> or a sanitizer of the application; an SVG <code>animate</code> or <code>set</code> kept never animates an <code>href</code>, its <code>attributeName</code> being removed. The URLs loading a resource into the page (the <code>src</code> of an <code>iframe</code> or an <code>embed</code>, the <code>data</code> of an <code>object</code>…) of the elements an application allows are checked as the templates check them: kept when they load from the application or from one of the <code>trustedOrigins</code> of the <code>security</code> of <code>xaendar.json</code>, all of them when its <code>resourceUrls</code> is <code>\"off\"</code>. Options for every HTML the application sanitizes are set by calling <code>setHtmlSanitizerOptions(options)</code> once, before the first HTML is sanitized, in the code the application runs first (its <code>main.ts</code>) and, with rendering on the server, in the code the server runs too: the lists a use passes are added to them, and its <code>urlSchemes</code> replace theirs; it throws when they keep what always runs code, and <code>setHtmlSanitizerOptions(undefined)</code> goes back to the default ones.",
           "callout1": {
             "heading": "Trust only what the application builds",
             "p1": "<code>trustHtml</code> and a <code>sanitizer</code> of the application turn the sanitization of the directive off: the scripts in the attributes of their HTML run. Use <code>trustHtml</code> only for an HTML the application builds, or that comes from a source it trusts and has already sanitized, and call it where the HTML is built, so that every trusted HTML is easy to find."
@@ -1578,6 +1695,99 @@
           "td3": "The element is rendered while every directive returns <code>true</code>.",
           "td4": "Pending promise",
           "td5": "The element keeps its state; outcomes of older evaluations are discarded."
+        }
+      },
+      "portal": {
+        "eyebrow": "Directives",
+        "title": "Portals and overlays",
+        "lead": "Some content has to leave the place its component renders it: a menu clipped by a box with <code>overflow: hidden</code>, a modal below another layer of the page, a drawer that belongs to the whole page. The platform puts most of it above the page without moving it; <code>@@portal</code> moves the rest elsewhere in the DOM, keeping it part of its template.",
+        "topLayer": {
+          "title": "Above the page, without moving anything",
+          "p1": "An element with the <code>popover</code> attribute, opened by a button with <code>popovertarget</code> or by <code>showPopover()</code>, and a <code>&lt;dialog&gt;</code> opened with <code>showModal()</code>, go into the <em>top layer</em>: above everything, whatever the <code>overflow</code> and the <code>z-index</code> of the elements holding them. They stay where the template renders them, in the shadow root of the component: its rules, its bindings and its listeners work as usual, and the server renders them in their place.",
+          "example1": "A menu opened from a box that clips its content",
+          "p2": "The menu is a popover inside a box with <code>overflow: hidden</code>: open, it is not clipped. <code>popover=\"auto\"</code>, the default, closes it on Escape and on a click outside, and the buttons inside it close it with <code>popovertargetaction=\"hide\"</code>.",
+          "p3": "<em>Anchor positioning</em> places it below its button with CSS only: the button declares <code>anchor-name: --actions</code>, the menu <code>position-anchor: --actions</code> with <code>top: anchor(bottom)</code>. Chromium browsers and Safari 26 support it; elsewhere the popover still opens above the page, placed by its own CSS. For a toast or a notification added by code, <code>createComponent</code> with <code>target: document.body</code> mounts a component anywhere, bound to the life of the component creating it."
+        },
+        "portal": {
+          "title": "Rendering a part elsewhere: @@portal",
+          "p1": "When a part of a template must really live elsewhere in the DOM (a drawer at the end of the body, content in a container of the layout of the page), <code>@@portal</code> of <code>@xaendar/directives</code> moves the element it is applied to at the end of a target: the body of the document by default, the first element a CSS selector matches, or an element given, such as an element ref. A change of the target moves it again.",
+          "example1": "A drawer rendered in the body",
+          "p2": "The element stays part of its template: its bindings, its listeners, its effects and the directives it applies follow the component, and the <code>@if</code> holding it removes it from the body. It is moved into an <code>&lt;xd-portal&gt;</code>, a plain element with <code>display: contents</code>, whose shadow root adopts the stylesheets of the component: the rules of the component keep applying to it, and to nothing else of the target. With <code>moveBefore</code>, the components it holds stay connected, keeping their state.",
+          "p3": "What changes is what depends on the place: the properties it inherits, <code>color</code>, <code>font</code> and the custom properties of a theme included, come from the target, so put the theme on <code>:root</code>; <code>:host</code> is the <code>&lt;xd-portal&gt;</code>, so a state goes on the element as a class, not on the host; <code>::part()</code> and the <code>&lt;slot&gt;</code>s of the component no longer reach it.",
+          "p4": "The server renders the element in its place, since custom directives do not move anything there: the browser moves it once the component hydrates. A target selector matching nothing throws, and so does, in development, an element at the top of a row of a <code>@for</code>."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "Not at the top of a row of a @for",
+            "body": "A <code>@for</code> moves the nodes of its rows when the items change, and would take the element back: <code>@@portal</code> throws there in development. Apply it to an element inside the row, which moves with the row."
+          },
+          "callout2": {
+            "heading": "Events bubble from the target",
+            "body": "The listeners of the template on the element and inside it work as usual. An event bubbling out of it reaches the target and the document, not the elements of the component around its old place: listen on the element itself."
+          },
+          "callout3": {
+            "heading": "Focus and reading order",
+            "body": "Moved content is elsewhere in the order of the keyboard and of the screen readers. For a modal prefer <code>&lt;dialog&gt;</code> with <code>showModal()</code>, which traps the focus and makes the rest of the page inert; a moved panel handles its focus itself."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>popover</code>, <code>popovertarget</code>",
+          "td2": "Above the page in the top layer, closed on Escape and outside clicks, without moving.",
+          "td3": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td4": "A modal in the top layer, with the rest of the page inert.",
+          "td5": "<code>anchor-name</code>, <code>position-anchor</code>",
+          "td6": "Places a popover next to its anchor with CSS.",
+          "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
+          "td8": "Renders the element at the end of the body, or of a target, keeping its template and its styles."
+        }
+      },
+      "focus": {
+        "eyebrow": "Directives",
+        "title": "Focus management",
+        "lead": "Composite widgets and dialogs need the keyboard to move the focus as the users of screen readers and of the keyboard expect it. <code>@@rovingFocus</code> and <code>@@focusTrap</code> of <code>@xaendar/directives</code> do it once, for every component: they are Angular's <code>FocusKeyManager</code> and <code>cdkTrapFocus</code>, React Aria's focus management.",
+        "roving": {
+          "title": "Roving tabindex: @@rovingFocus",
+          "p1": "In tabs, a menu, a list of options or a toolbar, the patterns of WAI-ARIA make the whole group a single stop of the Tab key: the arrow keys move the focus among its items, <code>Home</code> and <code>End</code> to the first and the last one, and Tab leaves the group. Without it, a menu of ten items takes ten presses of Tab to cross. <code>@@rovingFocus</code> on the container gives the active item <code>tabindex=\"0\"</code> and the others <code>-1</code>, and moves them with the keys.",
+          "example1": "Tabs: Tab enters on the selected one, the arrows move, Tab leaves",
+          "p2": "The items are the descendants matching <code>items</code>, by default the elements with the roles of the composite widgets (<code>tab</code>, <code>menuitem</code>, <code>option</code>, <code>radio</code>, <code>treeitem</code>, <code>gridcell</code>, <code>row</code>…). <code>orientation</code> chooses the arrows: <code>vertical</code> (the default), <code>horizontal</code>, swapped in a right-to-left text, or <code>both</code>. Its values are a union of literals, so they are written as expressions, <code>orientation=\"{ 'horizontal' }\"</code>: a static attribute is a <code>string</code>. <code>wrap</code>, <code>true</code> by default, goes from the last item to the first one.",
+          "p3": "The active item is at first the selected, checked or current one (<code>aria-selected</code>, <code>aria-checked</code>, <code>aria-current</code>), else the first one, and an item focused by the mouse or by code becomes active. The items are read when they are needed: the ones a <code>@for</code> or an <code>@if</code> adds or removes follow, and disabled, hidden and inert items are skipped. Here focusing a tab also selects it, as the pattern of the tabs suggests: the directive moves the focus, the component decides what it means."
+        },
+        "trap": {
+          "title": "Focus trap: @@focusTrap",
+          "p1": "A panel shown above the page must keep the focus: Tab must not reach the controls of the page under it, and once it closes the focus must go back where it was, or a user of the keyboard starts again from the top of the page. While <code>active</code> (<code>true</code> by default), <code>@@focusTrap</code> sends Tab and Shift+Tab round the elements of its element and brings back a focus moving outside it.",
+          "example1": "A panel keeping the focus, the field of a component included",
+          "p2": "Activated, it focuses the first element with <code>autofocus</code>, else the first one Tab reaches, else the element itself; deactivated or destroyed, it gives the focus back to the element holding it before, unless <code>restoreFocus</code> is <code>false</code>. The elements the components render in their shadow roots count: the field of the example is an <code>&lt;ex-focus-field&gt;</code> component, whose <code>&lt;input&gt;</code> lives in its shadow root, where a selector of the page would not find it.",
+          "p3": "A <code>&lt;dialog&gt;</code> opened with <code>showModal()</code> already keeps the focus and makes the rest of the page inert: prefer it for a modal dialog. Use <code>@@focusTrap</code> for what is not one: a drawer, a popup, an overlay moved by <code>@@portal</code>."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "Nothing on the server",
+            "body": "Both directives work in the browser only: the server writes no <code>tabindex</code>, which <code>@@rovingFocus</code> writes once the element renders or hydrates. Write <code>tabindex=\"-1\"</code> on the items in the template if they must not be reached before."
+          },
+          "callout2": {
+            "heading": "Nested traps",
+            "body": "A trap activated inside another one, as a confirmation opened by a dialog, holds the focus alone; once it is deactivated the outer one holds it again."
+          },
+          "callout3": {
+            "heading": "What is not followed",
+            "body": "<code>@@focusTrap</code> follows the order of the tree, not the one of a positive <code>tabindex</code>, which the platform itself discourages. <code>@@rovingFocus</code> finds its items with a selector, in the tree of its element: items a child component renders in its own shadow root are not found, apply the directive inside that component."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Construct",
+          "th2": "Purpose",
+          "td1": "<code>@@rovingFocus</code>, <code>@@rovingFocus(orientation=\"{ 'horizontal' }\")</code>",
+          "td2": "A group reached by a single stop of Tab, the arrows, <code>Home</code> and <code>End</code> moving the focus among its items.",
+          "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
+          "td4": "Keeps the focus inside the element while active, and gives it back once deactivated.",
+          "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td6": "A native modal: keeps the focus and makes the rest of the page inert."
         }
       }
     },
@@ -1901,6 +2111,17 @@
           "p2": "Type in the first field, then press <strong>Reset</strong>: the signal is cleared, the field is not. A binding sets the <code>value</code> <em>attribute</em>, which a field only uses as its initial value: once the user has typed, the field shows its <code>value</code> <em>property</em>, and ignores the attribute. The second field uses <code>exBindValue</code>, a directive writing the property in an effect, and follows the signal in both directions. The same directive drives the select.",
           "p3": "The directive skips the write when the field already holds the value: writing it again while the user types would move the caret to the end."
         },
+        "formAssociated": {
+          "title": "A component in the form",
+          "p1": "A component is not a field of the form holding it: its value is not in the <code>FormData</code>, its <code>required</code> blocks nothing, and <code>reset()</code> or a <code>&lt;fieldset disabled&gt;</code> leave it as it is. <code>@xaendar/forms</code> splits what Angular’s forms do in two directives. <code>FormAssociatedDirective</code>, declared by the component in the <code>hostDirectives</code> of its <code>@WebComponent</code>, makes it a field, as the browser defines it: the bridge with the form, the part of a <code>ControlValueAccessor</code> the browser asks for. <code>FormFieldDirective</code>, applied by the code using a field in its template, on a native field as on such a component, gives it Angular’s states, validators and errors, as <code>ngModel</code> and <code>formControl</code> do.",
+          "example1": "A rating and a comment sent with the form",
+          "p2": "<code>FormAssociatedDirective</code> declares the form callbacks the browser calls on a form-associated element, which makes the class form-associated (the decorator sets the static <code>formAssociated</code> the browser reads), attaches its <code>ElementInternals</code> and follows the signals of the component in effects. The component keeps it in a field, <code>this.hostDirectives.get(FormAssociatedDirective)!</code>, and in <code>onInit</code> gives it its value, <code>form.setValue(signal, transform?)</code>, once, as a two-way binding names one field: the form sends it under the <code>name</code> of the element, and a value other than a text, a <code>File</code>, a <code>FormData</code> or <code>null</code> is converted. <code>form.setValidators([validators], anchor?)</code> gives it its own constraints, as a native field has <code>required</code> or <code>minlength</code>: the rating above has its <code>required</code> input. <code>form.disabled</code>, set by the form, a <code>&lt;fieldset&gt;</code> or the <code>disabled</code> attribute, is what its template binds.",
+          "p3": "<code>FormFieldDirective</code> is applied as <code>@@formField(validators=\"{[…]}\")</code>, and the code reaches it with a query, as Angular’s <code>#rating=\"ngModel\"</code>: <code>@Query.ref('rating', { read: FormFieldDirective })</code>. Its states are read-only signals, and only the ones Angular names without a negation are there: <code>untouched</code>, <code>pristine</code> and <code>valid</code>; the opposite is the negation (<code>!control.untouched()</code>). The field is touched once the user leaves it (<code>focusout</code>), as Angular’s on <code>blur</code>: a submission does not touch it, nor does a <code>checkValidity()</code>, so showing every error after a submission is for the form to decide, with a flag of its own. It is dirty as soon as the user changes the value, whether it ends up different or not: it listens to the <code>input</code> and <code>change</code> events a native field dispatches, which the rating dispatches itself when the user chooses a star, so pasting the text a field already holds counts, as in Angular, while a value written by code does not. Both come back with the reset of the form. A component also has them as the custom states <code>touched</code> and <code>dirty</code>, for CSS: the rating is outlined when <code>:host(:state(touched):invalid)</code>, as <code>:user-invalid</code> does for a native field.",
+          "p6": "<code>errors</code> lists every error of the field, each as <code>{ name, message }</code>: first the one its own constraints give, the <code>required</code>, <code>minlength</code> or <code>type=\"email\"</code> of a native field with the message of the browser, or the validators of a component; then the ones of the validators of <code>@@formField</code>, in their order. The names are the ones of the flags of <code>ValidityState</code> (<code>valueMissing</code>, <code>tooLong</code>…) or names of your own (<code>noSundays</code>). To the browser the errors go as it takes them: on a component, a native name sets its flag and a name of your own <code>customError</code>; on a native field, which only takes <code>setCustomValidity()</code>, the first error of the validators becomes its custom error. Either way the form is not submitted and the browser shows the message of the first one. The form above lists the errors of each field once the user has left it, and <code>valid</code> is no more than an empty <code>errors</code>.",
+          "p7": "The validators are the ones of Angular: a function receiving the value of the field and returning its errors by name with their message, or <code>undefined</code> when it passes, as <code>value =&gt; isSunday(value) ? { noSundays: 'Not on Sundays.' } : undefined</code>. <code>@xaendar/forms</code> exports the usual ones: <code>required()</code>, <code>requiredTrue()</code>, <code>minLength(3)</code>, <code>maxLength(20)</code>, <code>min(1)</code>, <code>max(5)</code>, <code>pattern('[a-z]+')</code> and <code>email()</code>. They set the native names (<code>valueMissing</code>, <code>tooShort</code>, <code>rangeUnderflow</code>, <code>patternMismatch</code>, <code>typeMismatch</code>…), with an English message that their last argument replaces. A limit or a pattern is a value or a function (<code>() =&gt; this.maximum()</code>), which the validator follows, as it follows any signal it reads. An empty value passes every validator but <code>required</code>, as in Angular, and a text pattern must match the whole value. The rating uses <code>min(1, …)</code>, since its 0 is a value, not an empty one.",
+          "p4": "The callbacks of the browser keep their names, and the component forwards them to <code>FormAssociatedDirective</code>: <code>formResetCallback</code> writes back the initial value, <code>formDisabledCallback</code> sets <code>disabled</code>, and <code>formStateRestoreCallback</code> writes back the value the browser gives the component when the page is shown again from the history (<code>'restore'</code>) or the form is filled with what it remembers (<code>'autocomplete'</code>). It receives the value given to the form: a converted one cannot be turned back by the directive, so a component converting its value declares its own <code>formStateRestoreCallback</code>, as the rating does; a callback the component declares replaces the forwarding, and calls the one of the directive when it needs it. The <code>ElementInternals</code> stays in reach as <code>form.internals</code>, for <code>form</code>, <code>labels</code>, <code>states</code>, the role and the ARIA properties: the component does not call <code>attachInternals()</code>, which throws a second time.",
+          "p5": "A customized built-in element extending a native field, as <code>&lt;input is=\"…\"&gt;</code>, is a field already: it takes part in the form by itself, and <code>@@formField</code> applies to it as to any native field. The browser gives it no <code>ElementInternals</code>, so <code>@WebComponent</code> rejects <code>FormAssociatedDirective</code>, or a static <code>formAssociated</code>, with <code>extends</code>. On the server there are no <code>ElementInternals</code>, nor effects or events: the directives do nothing there, and <code>form.internals</code> is <code>null</code>."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -2123,7 +2344,7 @@
           "li2": "a page holding the filters being edited and the ones applied: <strong>Apply</strong> copies the first into the second, <strong>Reset</strong> empties both, and the table shows the rows of the applied filters;",
           "li3": "the same 1,000 rows, generated from the same seed, and the same filtering function;",
           "li4": "two updates of the table: a click on a row selects it, and <strong>Raise 5%</strong> raises every salary, replacing the rows with new ones, as data kept immutable is changed;",
-          "li5": "each framework with the optimizations it offers, so that an update renders only what changed:<pre><ul><li>Angular without zone.js, with <code>OnPush</code> components, signals and <code>track</code></li><li>Lit with the rows keyed by their id (<code>repeat</code>), computed again only when the data or the applied filters change (<code>willUpdate</code>), and only the bindings whose value changed written to the page</li><li>React with its components memoized (<code>memo</code>, the table and its rows included,\nwhich are components of their own for that) and callbacks keeping their identity (<code>useCallback</code>, <code>useMemo</code>)</li><li>Xaendar as it is, with signals and <code>track</code></li></ul></pre>",
+          "li5": "each framework with the optimizations it offers, so that an update renders only what changed:<pre><ul><li>Angular without zone.js, with <code>OnPush</code> components, signals and <code>track</code></li><li>Lit with the rows keyed by their id (<code>repeat</code>), computed again only when the data or the applied filters change (<code>willUpdate</code>),\nand only the bindings whose value changed written to the page</li><li>React with its components memoized (<code>memo</code>, the table and its rows included,\nwhich are components of their own for that) and callbacks keeping their identity (<code>useCallback</code>, <code>useMemo</code>)</li><li>Xaendar as it is, with signals and <code>track</code></li></ul></pre>",
           "open": "Each page can be opened on its own, in a new tab:"
         },
         "method": {
@@ -2317,6 +2538,12 @@
           "title": "Options and this",
           "p1": "<code>computed(fn, options)</code> accepts the <code>equals</code> option: when the new result equals the cached one, the consumers are not told that anything changed. Inside a regular <code>function</code>, <code>this</code> is the underlying <code>Signal.Computed</code>; arrow functions keep the <code>this</code> of the class."
         },
+        "writable": {
+          "title": "Writable computed signals",
+          "p1": "<code>computed(fn, { writable: true })</code> returns a <a href=\"#/en/reference/api/core/signals/WritableComputed\"><code>WritableComputed</code></a>: a computed signal with <code>set</code>, <code>update</code> and <code>asReadonly</code>. The value set is read until a signal <code>fn</code> reads changes; then <code>fn</code> runs again. It receives the previous value, the one set or the one it derived, <code>undefined</code> at first: it can keep a choice of the user while it is still valid.",
+          "example1": "A plan picked by the user, kept while it is shown",
+          "p2": "Pick Team, then show only the cheap plans: Team is still there, so it stays selected. Pick Business and do the same: it is gone, so <code>fn</code> falls back on the first plan. Use it where Angular uses <code>linkedSignal</code>, instead of a signal written back by an effect. A writable computed signal costs three signals instead of one: ask for it only where the value is set."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "example1": "Computed signals reading each other throw",
@@ -2325,8 +2552,8 @@
             "body": "A computed signal can run at unpredictable times — or not at all, if nobody reads it. Do not write signals or perform side effects in <code>fn</code>: use an <a href=\"#/en/signals/effects\">effect</a>."
           },
           "callout3": {
-            "heading": "It is read-only",
-            "body": "The function returned by <code>computed()</code> has <code>get()</code> but no <code>set()</code> or <code>update()</code>. To change the value, change its dependencies."
+            "heading": "Read-only unless writable",
+            "body": "A computed signal has <code>get()</code> but no <code>set()</code> or <code>update()</code>: to change the value, change its dependencies, or create it with <code>{ writable: true }</code>. A computed signal that is not writable never receives the previous value."
           }
         },
         "summary": {
@@ -2337,7 +2564,9 @@
           "td2": "Creates a read-only signal derived from the signals <code>fn</code> reads.",
           "td3": "Reads the value, evaluating <code>fn</code> if needed; rethrows a cached error.",
           "td4": "<a href=\"#/en/reference/api/core/signals/computed\"><code>options.equals</code></a>",
-          "td5": "Decides whether a new result is a change, <code>Object.is</code> by default."
+          "td5": "Decides whether a new result is a change, <code>Object.is</code> by default.",
+          "td6": "<a href=\"#/en/reference/api/core/signals/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
+          "td7": "Adds <code>set</code> and <code>update</code>: the value set is read until a signal <code>fn</code> reads changes; <code>fn</code> receives the previous value."
         }
       },
       "effects": {
@@ -2577,7 +2806,8 @@
           "title": "Toggling a class",
           "p1": "<code>class.name=\"{ expression }\"</code> gives the element the class <code>name</code> while the value of the expression is truthy, and takes it away otherwise. The value can be of any type. It works on native elements, on the tags of components, where the class goes on the element itself, and inside <a href=\"#/en/templates/conditional-bindings\">conditional bindings</a>, where the class is taken away when its branch is no longer selected. Any class name without spaces follows the dot, <code>class.is-active</code> included.",
           "example1": "A bound class attribute and two class bindings",
-          "p2": "The class bindings and the <code>class</code> attribute work together, also when it is bound: they are merged class by class, the class bindings winning over the string, and only the classes whose value changes are written. A binding whose value is falsy takes its class away even when <code>class</code> lists it; one holding <code>null</code> or <code>undefined</code> has no opinion, and leaves the class to the string. A class binding follows the signals it reads, as an attribute does."
+          "p2": "The class bindings and the <code>class</code> attribute work together, also when it is bound: they are merged class by class, the class bindings winning over the string, and only the classes whose value changes are written. A binding whose value is falsy takes its class away even when <code>class</code> lists it; one holding <code>null</code> or <code>undefined</code> has no opinion, and leaves the class to the string. A class binding follows the signals it reads, as an attribute does.",
+          "p3": "<code>part.name=\"{ expression }\"</code> works the same way on the parts of the element, the names <code>::part()</code> styles it by from outside its shadow root: the element has the part <code>name</code> while the value is truthy, merged part by part with its <code>part</code> attribute, static or bound. The name holds no space, comma nor colon, which <code>exportparts</code> could not forward. See <a href=\"#/en/components/styling\">Styling</a>."
         },
         "settingAStyle": {
           "title": "Setting a style property",
@@ -2587,7 +2817,7 @@
         },
         "merging": {
           "title": "Merging class and style",
-          "p1": "The <code>class</code> and the <code>style</code> of an element can be written by more than one source: the template rendering it, the directives it applies, its host directives included, and the component it is, through <code>@HostAttribute</code>. They are merged key by key, a class or a property at a time, and for each key the strongest source having an opinion wins: the template, then the directives, then the component. In each of them a key bound alone (<code>class.on</code>, <code>@HostAttribute('style.width.px')</code>) wins over the string (<code>class=\"…\"</code>, <code>@HostAttribute('style')</code>), and of two directives the one applied later wins: the host directives first, in the order the component declares them, then the ones of the template, in the order they appear.",
+          "p1": "The <code>class</code>, the <code>style</code> and the <code>part</code> of an element can be written by more than one source: the template rendering it, the directives it applies, its host directives included, and the component it is, through <code>@HostAttribute</code>. They are merged key by key, a class, a property or a part at a time, and for each key the strongest source having an opinion wins: the template, then the directives, then the component. In each of them a key bound alone (<code>class.on</code>, <code>@HostAttribute('style.width.px')</code>) wins over the string (<code>class=\"…\"</code>, <code>@HostAttribute('style')</code>), and of two directives the one applied later wins: the host directives first, in the order the component declares them, then the ones of the template, in the order they appear.",
           "p2": "A source without opinion on a key leaves it to the ones below: a template binding <code>style.width=\"{ null }\"</code> lets the width of a directive or of the component apply. For a class, <code>false</code> is an opinion, while <code>null</code> is not: <code>class.on=\"{ false }\"</code> takes the class away even when the component adds it, <code>class.on=\"{ null }\"</code> leaves it to the component. When a source goes away (a branch no longer selected, a directive destroyed) the keys it wrote take the value of the sources below, and the keys of the others stay.",
           "p3": "The order the sources run in does not matter: the result depends only on their level. Only the keys whose value changes are written, with <code>classList</code> and <code>style.setProperty</code>, never by writing the whole attribute, so an element adopted from the HTML of the server holding the same values is not written again. The classes and the properties other code writes on the element are not tracked: the runtime touches only the keys it wrote, and removes a key no source has an opinion on only if it wrote it.",
           "p4": "An element written by its template alone, the most common case, costs nothing more: its class and its style are written directly. The merging state is kept only for the elements written by more than one source."
@@ -2599,7 +2829,7 @@
         "writingTheAttribute": {
           "title": "Writing the attribute of a component: attr.",
           "p1": "On the tag of a component, a name that is an input sets the input. <code>attr.name</code> writes the attribute <code>name</code> of the element instead, whatever the component declares: <code>attr.title=\"…\"</code> sets the <code>title</code> attribute even when the component has an input named <code>title</code>, which keeps its value. The value follows the rules of the other attributes, static or an expression, <code>null</code> and booleans included, also in the branches of a <a href=\"#/en/templates/conditional-bindings\">conditional binding</a>. On a native element <code>attr.title</code> is the same as <code>title</code>: it only makes the intention explicit.",
-          "p2": "<code>attr.class</code> and <code>attr.style</code> do not compile: <code>class</code>, <code>style</code>, <code>class.name</code> and <code>style.name</code> write them, merged key by key. An attribute is written once by the template of an element: <code>title</code> and <code>attr.title</code> are the same attribute when <code>title</code> is not an input, and writing both is an error, as is writing <code>attr.title</code> twice. <code>attr.</code> cannot be written in the parentheses of a directive, which binds only its properties, nor in a two-way binding.",
+          "p2": "<code>attr.class</code>, <code>attr.style</code> and <code>attr.part</code> do not compile: <code>class</code>, <code>style</code>, <code>part</code>, <code>class.name</code>, <code>style.name</code> and <code>part.name</code> write them, merged key by key. An attribute is written once by the template of an element: <code>title</code> and <code>attr.title</code> are the same attribute when <code>title</code> is not an input, and writing both is an error, as is writing <code>attr.title</code> twice. <code>attr.</code> cannot be written in the parentheses of a directive, which binds only its properties, nor in a two-way binding.",
           "p3": "A component declaring an input, or an alias, named like an attribute every element reflects (<code>id</code>, <code>title</code>, <code>hidden</code>, <code>lang</code>, <code>dir</code>, <code>tabindex</code>, <code>slot</code>, <code>inert</code>, <code>draggable</code>, <code>spellcheck</code>, <code>popover</code>, <code>aria-*</code>…) gets a warning from the build and from the editor: the templates binding that name set the input, and write the native attribute with <code>attr.name</code>."
         },
         "attributePrecedence": {
@@ -2614,9 +2844,9 @@
           "p1": "A template holds no <code>&lt;script&gt;</code> and no <code>&lt;style&gt;</code>, wherever they are, in an <code>&lt;svg&gt;</code> and in the content of a standard <code>&lt;template&gt;</code> too: the code of a component goes in its class, its styles in its stylesheet (<code>styleUrl</code>), and a binding inside them would write code or styles from the values of the application. The compiler rejects them.",
           "p2": "A value bound to an attribute the browser runs, or to one lifting a restriction, is rejected by the type check, in the build and in the editor: an event handler attribute (any name starting with <code>on</code>, with <code>attr.</code> too) and a <code>srcdoc</code> on any element; the attributes restricting the page of an <code>&lt;iframe&gt;</code> (<code>sandbox</code>, <code>allow</code>, <code>allowfullscreen</code>, <code>referrerpolicy</code>, <code>csp</code>, <code>credentialless</code>), which the browser applies only to the page it loads next; the <code>attributeName</code> of an SVG animation (<code>&lt;animate&gt;</code>, <code>&lt;set&gt;</code>…), and the values (<code>to</code>, <code>from</code>, <code>by</code>, <code>values</code>) of one animating an <code>href</code>; the <code>http-equiv</code> of a <code>&lt;meta&gt;</code>, and the <code>content</code> of a <code>&lt;meta http-equiv=\"refresh\"&gt;</code>. Listen with <code>(event)</code> instead, or write the attribute in the template: a value written there is the author’s own, and is allowed, and so is an input of a component named like them.",
           "p3": "The checks are set by the <code>security</code> of the <code>xaendar.json</code> of the project, for every component it renders, the ones of its libraries included: a library declares none, since its components work in any project. The compiler only flags the attributes holding URLs, and the runtime checks them as the project asks; the templates of a library are type-checked with the defaults. <code>rejectUnsafeBindings</code>, <code>true</code> by default, makes these bindings errors. <code>urls</code>, <code>\"remove\"</code> by default, checks the URLs bound to the attributes loading or opening them (<code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code>, <code>xlink:href</code>…), every image of a <code>srcset</code> and every URL of a <code>ping</code>, on the client and on the server alike: a <code>javascript:</code> or <code>vbscript:</code> URL, or a <code>data:</code> URL that is not an image, an audio or a video, is written with a warning with <code>\"warn\"</code>, left out with <code>\"remove\"</code>, the warning written in development only, and written as it is with <code>\"off\"</code>. <code>resourceUrls</code>, <code>\"remove\"</code> by default, checks the same way the URLs loading a resource into the page (the <code>src</code> of an <code>&lt;iframe&gt;</code>, an <code>&lt;embed&gt;</code> or a <code>&lt;frame&gt;</code>, the <code>data</code> and the <code>codebase</code> of an <code>&lt;object&gt;</code>, the <code>href</code> of a <code>&lt;link&gt;</code> or of the <code>&lt;base&gt;</code>): a relative URL loads from the application, and passes, an absolute one only when its origin is one of the <code>trustedOrigins</code>. The values written in the template and the inputs of the components are not checked.",
-          "p5": "A URL the application builds, or takes from a source it trusts, is marked where it is built: <a href=\"#/en/reference/api/core/trustUrl\"><code>trustUrl()</code></a> passes the check of <code>urls</code>, <a href=\"#/en/reference/api/core/trustResourceUrl\"><code>trustResourceUrl()</code></a> both checks, whatever its origin. The attribute is written with the URL the value holds.",
+          "p5": "A URL the application builds, or takes from a source it trusts, is marked where it is built: <a href=\"#/en/reference/api/core/trustUrl\"><code>trustUrl()</code></a> passes the check of <code>urls</code>, <a href=\"#/en/reference/api/core/trustResourceUrl\"><code>trustResourceUrl()</code></a> both checks, whatever its origin. The attribute is written with the URL the value holds. A URL the code of the application uses itself, outside of a template (a redirect, a <code>window.open</code>, a frame it creates), goes through the same checks with <a href=\"#/en/reference/api/core/sanitizeUrl\"><code>sanitizeUrl()</code></a> and <a href=\"#/en/reference/api/core/sanitizeResourceUrl\"><code>sanitizeResourceUrl()</code></a>, which give <code>null</code> for a URL refused.",
           "p6": "The <code>@HostAttribute</code> of the components and of the directives are checked the same way, with the <code>security</code> of the project, which the build gives to the runtime: a name the browser runs (<code>on*</code>, <code>srcdoc</code>) throws when the class is declared, an attribute lifting a restriction of its element when the directive or the component starts, and the URLs are checked at each write. Where the <code>Content-Security-Policy</code> requires Trusted Types, the static content of a standard <code>&lt;template&gt;</code> is written with the policy <code>xaendar#template</code>, which its <code>trusted-types</code> lists.",
-          "p4": "These checks are made where the compiler sees the binding. An HTML written into an element is sanitized by <a href=\"#/en/directives/inner-html\"><code>@@innerHtml</code></a>, at run time, with the options of its use joined with the <code>html</code> of the <code>security</code> of the project, which apply to every HTML it sanitizes."
+          "p4": "These checks are made where the compiler sees the binding. An HTML written into an element is sanitized by <a href=\"#/en/directives/inner-html\"><code>@@innerHtml</code></a>, at run time, with the options of its use joined with the ones the application sets for every HTML it sanitizes (<code>setHtmlSanitizerOptions()</code>)."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -2642,11 +2872,11 @@
           },
           "callout5": {
             "heading": "A class binding needs an expression",
-            "p1": "The value of <code>class.name</code> and of <code>style.name</code> is always an expression in braces: a static value, or no value, does not compile. Brackets declare only a two-way binding, <code>[(value)]</code>: <code>[title]</code>, <code>[attr.title]</code> or <code>[class.name]</code> are errors, the binding being written <code>title</code>, <code>attr.title</code> or <code>class.name</code>."
+            "p1": "The value of <code>class.name</code>, of <code>style.name</code> and of <code>part.name</code> is always an expression in braces: a static value, or no value, does not compile. Brackets declare only a two-way binding, <code>[(value)]</code>: <code>[title]</code>, <code>[attr.title]</code> or <code>[class.name]</code> are errors, the binding being written <code>title</code>, <code>attr.title</code> or <code>class.name</code>."
           },
           "callout6": {
             "heading": "Classes are toggled on the element, not in directives",
-            "body": "<code>class.name</code> cannot be written in the parentheses of a directive, which only bind its properties: write it on the element. A class can be toggled at most once on an element, as an attribute can be bound once, except in different branches of the same condition."
+            "body": "<code>class.name</code> and <code>part.name</code> cannot be written in the parentheses of a directive, which only bind its properties: write it on the element. A class or a part can be toggled at most once on an element, as an attribute can be bound once, except in different branches of the same condition."
           }
         },
         "summary": {
@@ -3421,7 +3651,7 @@
         "lead": "<code>&lt;template name(…)&gt;</code> declares a piece of template once, with typed parameters, like a function. <code>@render name(…)</code> renders it wherever content can go, and TypeScript checks the arguments as it checks the ones of a call.",
         "declaring": {
           "title": "Declaring and rendering",
-          "p1": "A <code>&lt;template&gt;</code> is a declaration: it renders nothing where it is written. Its name follows the tag name, then its parameters, each with its type, between parentheses that are written also when there are none. Each <code>@render</code> renders a new instance of its content, with elements of its own.",
+          "p1": "A <code>&lt;template&gt;</code> is a declaration: it renders nothing where it is written. Its name follows the tag name, then its parameters, each with its type (a template given as content may leave it out, see below), between parentheses that are written also when there are none. Each <code>@render</code> renders a new instance of its content, with elements of its own.",
           "example1": "A line rendered three times",
           "p2": "In the content, a parameter is a value, read like the item of a <code>@for</code>: <code>label</code>. When an argument changes, the instance is not rendered again: the parameter takes the new value, and only the nodes reading it are updated, as the amounts do when you press the button."
         },
@@ -3452,6 +3682,19 @@
           "example1": "A list rendering its options with a template passed as content, and an empty list with one passed as an input",
           "p4": "The instance belongs to the component rendering it: it is destroyed with it, while its bindings read the component declaring the template and are updated when what they read changes, as the marker does. When the expression gives <code>null</code> or <code>undefined</code> nothing is rendered, and when it gives another template the instance is replaced. On the server the template is rendered where the component receiving it renders it, and the browser adopts it."
         },
+        "checked": {
+          "title": "Templates checked against the component",
+          "p1": "The compiler reads the queries of the component a template is given to: a name it does not read, a template it requires and is missing, two templates for a query reading one are errors on the template, and the parameters of each one must accept the arguments the component renders it with, the type of its <code>TemplateRef</code>. The error is reported on the name of the template, as for a function passed where another one is expected.",
+          "p2": "A parameter can then be written without type: it takes the type of its argument. <code>&lt;template row(user)&gt;</code> given to <code>&lt;user-list&gt;</code> gives <code>user</code> the type <code>User</code>, and given to a generic component its type comes from the inputs: <code>&lt;ex-table-view rows=\"{orders()}\"&gt;</code> gives <code>Order</code>.",
+          "p3": "Only the templates given as content are typed this way: a template passed as the value of an input, or rendered by name, still declares the types of its parameters. A component of another library without metadata, or of a library compiled before its manifest described the templates, is not checked."
+        },
+        "columns": {
+          "title": "Several templates with one name",
+          "p1": "<code>@Query.contentTemplateAll('column')</code> reads every template given under a name, in the order they are written: the columns of a table, the steps of a wizard. Each one is a <code>ContentTemplate</code>, the template and the static attributes of its <code>&lt;template&gt;</code>, which describe it to the component.",
+          "p2": "The attributes are only static, <code>header=\"Total\"</code>, and <code>''</code> for one written without value: a binding on a <code>&lt;template&gt;</code> declaring a template is an error. The table renders a header per column, and a cell per row and column with <code>@render column.template(row)</code>:",
+          "example1": "A generic table whose columns are templates passed as content, typed by its rows",
+          "p3": "A name given to several templates of a scope belongs to the components receiving them: a <code>@render column()</code> or an expression reading it in the scope is an error, since it would not tell which template it reads. Two components of one scope may each receive their <code>row</code>."
+        },
         "standard": {
           "title": "Standard <template> elements",
           "p1": "A <code>&lt;template&gt;</code> that declares no name with its parameters is the <code>&lt;template&gt;</code> element of HTML: it is in the DOM, with its attributes, which may be bound to expressions, and its element ref, while its content is static HTML, in its <code>content</code>, which the browser never renders. Code outside of the templates clones it with the API of the DOM, as a library expecting a <code>&lt;template&gt;</code> does.",
@@ -3479,6 +3722,14 @@
           "callout5": {
             "heading": "A template of another namespace",
             "body": "The namespace of a template rendered by name is checked by the compiler; one rendered through an expression is not: a template declared among HTML elements renders HTML elements wherever it is rendered."
+          },
+          "callout6": {
+            "heading": "Attributes of a template",
+            "body": "Static attributes describe only a template given as content to a component that reads them with <code>@Query.contentTemplateAll</code>: on any other template they are an error, as they are with <code>@Query.contentTemplate</code>, which gives the template alone."
+          },
+          "callout7": {
+            "heading": "Parameters without type",
+            "body": "A parameter without type takes the type of the argument at its position: a template declaring more parameters than the component passes arguments is an error on the parameter in excess, and a component whose query declares no type gives none."
           }
         },
         "summary": {
@@ -3492,7 +3743,9 @@
           "td5": "Passes a template to a component, as the value of an input or as content.",
           "td6": "The template a component receives as content, a <code>TemplateRef</code> typed with its parameters.",
           "td7": "Renders the template an expression gives, the value of an input or of a query: nothing for <code>null</code> or <code>undefined</code>.",
-          "td8": "A standard <code>&lt;template&gt;</code> element, whose static content the code clones."
+          "td8": "A standard <code>&lt;template&gt;</code> element, whose static content the code clones.",
+          "td9": "All the templates given as content under a name, each one with the static attributes of its <code>&lt;template&gt;</code>.",
+          "td10": "A parameter of a template given as content, typed by the argument the component renders it with."
         }
       },
       "textInterpolation": {
@@ -4079,6 +4332,12 @@
             "example1": "A Next.js application, exported as a static site"
           }
         },
+        "types": {
+          "title": "Types outside Xaendar",
+          "p1": "Every component types its own events: <code>addEventListener</code> of its element knows the <code>detail</code> of each <code>@Event</code> and of the change event of each <code>@Model</code> (<a href=\"#/en/reference/api/core/ElementEventMap\"><code>ElementEventMap</code></a>). TypeScript does not know which class a tag belongs to, though: declare the tags of the components of the application in <code>HTMLElementTagNameMap</code>, so that <code>querySelector</code> and <code>createElement</code> give their class.",
+          "p2": "A library built with <code>buildLibrary</code> writes these declarations by itself. <code>xaendar-elements.d.ts</code>, read with its entry, types its tags in the DOM; <code>xaendar-jsx.d.ts</code> and <code>xaendar-vue.d.ts</code>, imported by the applications that need them as <code>@acme/ui/jsx</code> and <code>@acme/ui/vue</code>, type them in JSX and in the templates of Vue, the inputs as props with the type they accept (<a href=\"#/en/reference/api/core/ElementProperties\"><code>ElementProperties</code></a>) and a listener per event.",
+          "p3": "Some things stay untyped. The input of an element read in TypeScript is its <code>InputSignal</code>, so <code>picker.value = 3</code>, which writes it at run time, is a type error: assign it through a variable typed with <code>ElementProperties</code>, or bind it from a template. Vue turns <code>@valueChange</code> into the event <code>value-change</code>, so its declarations leave out the events with an upper case letter, the change events of the models among them. Angular checks nothing on a tag accepted by <code>CUSTOM_ELEMENTS_SCHEMA</code>."
+        },
         "checklist": {
           "title": "Checklist",
           "li1": "Build the components: the two plugins in the configuration of the host when it builds with Vite, a project of their own otherwise.",
@@ -4575,7 +4834,7 @@
       "cause": "A @let named by something other than an identifier; 'root' is reserved in templates is reported for root, $event and the names starting with __ or $$.",
       "fix": "Use an identifier the generated code does not reserve."
     },
-    "[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it": {
+    "[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header=\"Total\">: it renders nothing where it is declared, but where a @render calls it": {
       "cause": "An attribute, an event, a conditional binding, a directive or type arguments on a <template>.",
       "fix": "Move them to the elements inside the template."
     },
@@ -4583,9 +4842,9 @@
       "cause": "The parameters of a template with a missing or doubled comma, a semicolon, or anything but parameters.",
       "fix": "Separate the parameters with single commas: name: Type, name: Type."
     },
-    "[Parser] The parameter 'item' of template \"row\" needs a type or a default value, e.g. item: string or item = ''": {
-      "cause": "A parameter with neither a type nor a default value. The same message ends with cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators, or, for an optional parameter, needs a type.",
-      "fix": "Give each parameter a type, or a default value that gives it its type: name: Type, name = value, name: Type = value or name?: Type."
+    "[TypeChecker] The parameter 'item' of template \"row\" needs a type or a default value, e.g. item: string or item = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it": {
+      "cause": "A parameter with neither a type nor a default value, in a template no component types: only a template given as content to a component whose query declares the parameters takes their types from it.",
+      "fix": "Give the parameter a type, or a default value that gives it its type, or give the template to the component reading it: name: Type, name = value, name: Type = value or name?: Type."
     },
     "[Parser] The parameter 'index: number' of template \"row\" must be optional or have a default value, as 'dense = false' before it: a @render leaves out only the last arguments": {
       "cause": "A required parameter after an optional one or one with a default value: a @render can only leave out the last arguments.",
@@ -4875,6 +5134,30 @@
       "cause": "A template declared among the children of a component a structural directive is applied to: its content is a scope created with the element, after the component receives its templates.",
       "fix": "Apply the structural directive to an element wrapping the component, or pass the template as the value of an input."
     },
+    "[TypeChecker] <user-list> reads no content template named \"rwo\": UserListComponent reads row (@Query.contentTemplate)": {
+      "cause": "A <code>&lt;template&gt;</code> among the children of a component under a name none of its <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> or <code>contentTemplateAll</code> reads: the component would never render it. The message lists the names it reads.",
+      "fix": "Rename the template to one of the names the component reads, or add the query to the component."
+    },
+    "[TypeChecker] <user-list> is given the template \"row\" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll": {
+      "cause": "Two templates of the same name among the children of a component reading one with <code>@Query.contentTemplate</code> or <code>contentTemplateRequired</code>: it would render only the first.",
+      "fix": "Keep one template, or read them all with <code>@Query.contentTemplateAll</code>, which gives an array of them."
+    },
+    "[TypeChecker] <ex-option-list> is missing the content template \"option\" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children": {
+      "cause": "A component reads a template with <code>@Query.contentTemplateRequired</code>, and its element is given none of that name.",
+      "fix": "Write <code>&lt;template option(…)&gt;</code> among the children of the element, or read the template with <code>@Query.contentTemplate</code> if it may be missing."
+    },
+    "[TypeChecker] The attributes of the template \"row\" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll": {
+      "cause": "Static attributes on a template the component reads with <code>@Query.contentTemplate</code> or <code>contentTemplateRequired</code>, which give only the template: nothing would read them.",
+      "fix": "Remove the attributes, or read the templates with <code>@Query.contentTemplateAll</code>, whose <code>ContentTemplate</code> holds them."
+    },
+    "[TypeChecker] The attributes of the template \"column\" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them": {
+      "cause": "Static attributes on a template that is not among the children of the element of a component: no component receives it, so nothing reads them.",
+      "fix": "Move the template among the children of the component it describes, or remove the attributes."
+    },
+    "[TypeChecker] Template \"column\" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here": {
+      "cause": "A <code>@render</code> or an expression reads a name several templates of its scope are declared with, as the columns given to a table are: it cannot tell which one it reads.",
+      "fix": "Read them in the component, with <code>@Query.contentTemplateAll</code>, or give the template rendered here a name of its own."
+    },
     "No template named 'row' is passed as content to <my-list>, as its required content template query needs": {
       "cause": "A @Query.contentTemplateRequired read while no <template row(…)> is declared among the children of the element of the component.",
       "fix": "Declare the template among the children of the element, or use @Query.contentTemplate, which holds null without one."
@@ -4954,6 +5237,66 @@
     "[Lexer] @default never declares no branch: end it with a semicolon, as in @default never;": {
       "cause": "@default never written without the semicolon closing it, or followed by a block.",
       "fix": "Write @default never; with its semicolon and without block, or a @default block without never."
+    },
+    "[Parser] Part \"on\" is bound more than once on <p>": {
+      "cause": "The same part.name written twice on an element, or both outside and inside a conditional binding.",
+      "fix": "Toggle the part once: join the conditions in one expression, or write the part in the branches of the same condition only."
+    },
+    "[Parser] part.on exposes the part by the value of an expression: part.on=\"{expression}\"": {
+      "cause": "A part binding with a static value, or without value.",
+      "fix": "Bind it to an expression in braces: part.on=\"{ selected() }\"; a part always exposed goes in the static part attribute: part=\"on\"."
+    },
+    "[Parser] part.a:b names no part: write part. followed by one name, without whitespace, comma nor colon, e.g. part.selected=\"{ expression }\"": {
+      "cause": "A part binding naming nothing after part., or a name holding a comma or a colon, which exportparts could not forward.",
+      "fix": "Write one name after the dot: part.selected=\"{ expression }\"."
+    },
+    "[Parser] part.on cannot be bound inside a directive: bind it on the element": {
+      "cause": "A part binding in the parentheses of a directive, or in one of its conditional bindings: a directive binds only its own properties.",
+      "fix": "Write part.on on the element, or have the directive expose the part with @HostAttribute('part.on')."
+    },
+    "Error: @HostAttribute('part.') names no part": {
+      "cause": "@HostAttribute('part.') with nothing after the dot.",
+      "fix": "Name the part: @HostAttribute('part.selected'), or bind the whole string with @HostAttribute('part')."
+    },
+    "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'": {
+      "cause": "@HostAttribute('part.name') with a name holding a space, a comma or a colon.",
+      "fix": "Write one name without them: @HostAttribute('part.selected')."
+    },
+    "[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name": {
+      "cause": "A tag names a scope before a native element, or before a name that is not a custom element name.",
+      "fix": "A scope holds only components: write the native element without a scope, <div>."
+    },
+    "first and second are both the scope \"legacy\": a template names each scope once, before its tags and its selectors": {
+      "cause": "A template imports two scopes created with the same name, which its tags could not tell apart.",
+      "fix": "Import one of them, or give the scopes different names in createScope."
+    },
+    "Selector \"acme-button\" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)": {
+      "cause": "A warning: two compiled libraries the project depends on declare the same selector. The first one defines it globally, the other one is left out of customElements.",
+      "fix": "Use the component of the second library through a scope: createScope('legacy', { elements: { 'acme-button': AcmeButton } }) and <legacy:acme-button> in the templates."
+    },
+    "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
+      "cause": "A warning in development: a second class declares a selector another class already defines, as two versions of a library do. It is not defined globally.",
+      "fix": "Use it through a scope created with createScope, naming the scope before its tag in the templates."
+    },
+    "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application": {
+      "cause": "The browser has no scoped custom element registries: it is older than Safari 26, Chrome and Edge 146 or Firefox 159.",
+      "fix": "Load the polyfill @webcomponents/scoped-custom-element-registry before the application, or keep a single version of each library."
+    },
+    "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
+      "cause": "createComponent received a scope that does not hold the component.",
+      "fix": "Add the class to the elements of the scope, or create the component without scope."
+    },
+    "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
+      "cause": "An error in development: the template imports a class and uses its tag without a scope, while another class, of another library or another version of the same one, holds the name globally.",
+      "fix": "Write the tag with the name of a scope holding the class the template imports (<legacy:acme-button>), or import the class defined globally."
+    },
+    "Error: The target \"#overlays\" of @@portal matches no element of the document": {
+      "cause": "@@portal received a CSS selector matching no element of the document.",
+      "fix": "Check the selector, or render the target before the element: give an element ref instead of a selector."
+    },
+    "Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row": {
+      "cause": "An error in development: @@portal is applied to an element at the top of a row of a @for, which the @for would take back when the items change.",
+      "fix": "Apply @@portal to an element inside the row."
     }
   }
 }

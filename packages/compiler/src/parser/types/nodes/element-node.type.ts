@@ -8,6 +8,7 @@ import { ConditionalBindingNode } from './conditional-binding-node.type';
 import { DirectiveNode } from './directive-node.type';
 import type { ElementRefNode } from './element-ref-node.type';
 import { EventNode } from './event-node.type';
+import type { PartBindingNode } from './part-binding-node.type';
 import { StructuralDirectiveNode } from './structural-directive-node.type';
 import type { StyleBindingNode } from './style-binding-node.type';
 
@@ -24,9 +25,18 @@ export type ElementNode = ASTNodeWithSpan<{
    */
   tagName: string;
   /**
-   * Span of the tag name in the opening tag, e.g. `docs-search` in `<docs-search>`.
+   * Span of the tag name in the opening tag, e.g. `docs-search` in `<docs-search>`, without the scope it names.
    */
   nameSpan: Span;
+  /**
+   * The name of the scope the tag names, e.g. `legacy` in `<legacy:acme-button>`: the element is the component the
+   * scope defines under {@link tagName} (see `createScope` of `@xaendar/core`). `undefined` for any other element.
+   */
+  scope?: string;
+  /**
+   * Span of the name of the scope in the opening tag, when the tag names one.
+   */
+  scopeSpan?: Span;
   /**
    * The selector of the customized built-in element the element is, e.g. `copy-button` in
    * `<button is="copy-button">`: its component, the tag extending, is looked up by it instead of the tag name. The `is`
@@ -61,6 +71,10 @@ export type ElementNode = ASTNodeWithSpan<{
    * Style properties set on this element, `style.name="{expression}"`.
    */
   styleBindings: StyleBindingNode[];
+  /**
+   * Parts exposed by this element, `part.name="{expression}"`.
+   */
+  partBindings: PartBindingNode[];
   /**
    * Event binding nodes attached to this element.
    */

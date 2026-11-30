@@ -1,0 +1,20 @@
+.controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 18rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--xd-border-strong);
+  border-radius: 10px;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}

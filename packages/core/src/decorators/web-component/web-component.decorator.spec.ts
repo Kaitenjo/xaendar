@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
+import { DEV_SOURCE } from '@xaendar/internals';
 import { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR } from '../../costants';
+import { INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
+import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { WebComponent } from './web-component.decorator';
 
 type Initializer = (this: Constructor<CustomElement>) => void;
@@ -89,6 +91,50 @@ describe('WebComponent decorator', () => {
     expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-browser', [INTERNAL_RENDER]: false });
   });
 
+  it('observes the attributes writing the inputs of the class before defining it', () => {
+    class Meter extends CustomElement { }
+    const metadata = { [INTERNAL_ATTRIBUTE_INPUTS]: { value: { property: 'value', convert: Number, reflects: false } } };
+    Object.defineProperty(Meter, Symbol.for('Symbol.metadata'), { value: metadata });
+
+    decorate('x-attribute-meter', Meter, metadata);
+
+    expect((Meter as unknown as { observedAttributes: string[] }).observedAttributes).toEqual(['value']);
+    expect(typeof (Meter.prototype as unknown as { attributeChangedCallback: unknown }).attributeChangedCallback).toBe('function');
+  });
+
+  it('stores the options of the shadow root in the class metadata', () => {
+    const metadata = {};
+    const context = { metadata, addInitializer: () => undefined };
+    const shadowRoot = { delegatesFocus: true };
+
+    WebComponent({ selector: 'x-delegating', shadowRoot, templateUrl: './x.html' })(class extends CustomElement { }, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+
+    expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-delegating', [INTERNAL_SHADOW_ROOT]: shadowRoot });
+  });
+
+  it('accepts the options of the shadow root of a customized built-in element with a template', () => {
+    class Panel extends customElementOf(HTMLElement) { }
+    _defineRender(Panel, () => undefined as never);
+    const initializers = new Array<Initializer>();
+    const context = { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) };
+
+    WebComponent({ selector: 'x-focus-panel', extends: 'section', templateUrl: './x.html', shadowRoot: { delegatesFocus: true } })(Panel, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+    initializers[0].call(Panel);
+
+    expect(customElements.get('x-focus-panel')).toBe(Panel);
+  });
+
+  it('rejects the options of the shadow root of a customized built-in element without a template, which has none', () => {
+    class Panel extends customElementOf(HTMLElement) { }
+    const initializers = new Array<Initializer>();
+    const context = { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) };
+
+    WebComponent({ selector: 'x-empty-panel', extends: 'section', shadowRoot: { delegatesFocus: true } })(Panel, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+
+    expect(() => initializers[0].call(Panel)).toThrow('Panel extends <section> without a template and declares shadowRoot: the element has no shadow root, which only a templateUrl gives it');
+    expect(customElements.get('x-empty-panel')).toBeUndefined();
+  });
+
   it('defines a customized built-in element on the tag it extends, storing the tag in the class metadata', () => {
     class CopyButton extends customElementOf(HTMLButtonElement) { }
     const metadata = {};
@@ -103,9 +149,90 @@ describe('WebComponent decorator', () => {
     expect(document.createElement('button', { is: 'x-copy-button' })).toBeInstanceOf(CopyButton);
   });
 
-  it('throws when the selector is already used by another component', () => {
-    decorate('x-duplicated', class extends CustomElement { });
+  it('makes form-associated a component declaring a host directive with a form callback, forwarding it the callbacks', () => {
+    const calls = new Array<string>();
+    class FormControl extends CustomDirective {
+      public formResetCallback(): void {
+        calls.push('reset');
+      }
+    }
+    class Rating extends CustomElement { }
+    const metadata = {};
+    Object.defineProperty(Rating, Symbol.for('Symbol.metadata'), { value: metadata });
 
-    expect(() => decorate('x-duplicated', class extends CustomElement { })).toThrow();
+    decorate('x-form-rating', Rating, metadata, [FormControl]);
+
+    expect((Rating as unknown as { formAssociated: boolean }).formAssociated).toBe(true);
+    (document.createElement('x-form-rating') as unknown as { formResetCallback(): void }).formResetCallback();
+    expect(calls).toEqual(['reset']);
+  });
+
+  it('rejects a customized built-in element declaring static formAssociated = true, which the browser cannot give internals', () => {
+    class FormButton extends customElementOf(HTMLButtonElement) {
+      public static formAssociated = true;
+    }
+    const initializers = new Array<Initializer>();
+    const context = { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) };
+
+    WebComponent({ selector: 'x-form-button', extends: 'button' })(FormButton, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+
+    expect(() => initializers[0].call(FormButton)).toThrow('FormButton extends <button> and is form-associated (a host directive declaring a form callback, or a static formAssociated): a customized built-in element cannot be');
+    expect(customElements.get('x-form-button')).toBeUndefined();
+  });
+
+  it('leaves the selector to the component defining it when another component declares it, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    class Version1 extends CustomElement { }
+    class Version2 extends CustomElement { }
+    decorate('x-duplicated', Version1);
+
+    decorate('x-duplicated', Version2);
+
+    expect(customElements.get('x-duplicated')).toBe(Version1);
+    expect(warn).toHaveBeenCalledWith('<x-duplicated> is already defined by Version1: Version2 is not defined globally, use it through a scope (createScope)');
+    warn.mockRestore();
+  });
+
+  it('defines again a class of the file of the one defined, as the development server evaluates it again', () => {
+    const define = vi.spyOn(customElements, 'define').mockImplementation(() => undefined);
+    const get = vi.spyOn(customElements, 'get').mockReturnValue(class extends CustomElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    });
+    class Reevaluated extends CustomElement {
+      public static readonly [DEV_SOURCE] = '/src/x.ts';
+    }
+
+    decorate('x-reevaluated', Reevaluated);
+
+    expect(define).toHaveBeenCalledWith('x-reevaluated', Reevaluated);
+    define.mockRestore();
+    get.mockRestore();
+  });
+
+  it('throws when the same class is defined twice, as the registry does', () => {
+    class Twice extends CustomElement { }
+    decorate('x-twice', Twice);
+
+    expect(() => decorate('x-twice-again', Twice)).toThrow();
+  });
+
+  it('leaves the selector without a warning in production', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const { WebComponent: ProductionWebComponent } = await import('./web-component.decorator');
+    const { CustomElement: ProductionElement } = await import('../../models/custom-element/custom-element');
+    const register = (klass: Constructor<CustomElement>): void => {
+      const initializers = new Array<Initializer>();
+      ProductionWebComponent({ selector: 'x-production', templateUrl: './x.html' })(klass, { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+      initializers[0].call(klass);
+    };
+    register(class extends ProductionElement { });
+
+    register(class extends ProductionElement { });
+
+    expect(warn).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    warn.mockRestore();
   });
 });

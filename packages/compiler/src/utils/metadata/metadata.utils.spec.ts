@@ -14,6 +14,14 @@ const eventType = (className: string, member: string) => `(import('component').$
 
 describe('extractComponentsMetadataFromSourceFile', () => {
   describe('component declarations', () => {
+    it('extracts the stylesheets of an array in their order, and none from one that cannot be read', async () => {
+      const several = (await extract(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', styleUrl: [\'./base.css\', \'./s.css\'] })')))?.get('MyEl');
+      const unreadable = (await extract(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', styleUrl: [STYLE] })')))?.get('MyEl');
+
+      expect(several?.styleUrls).toEqual(['./base.css', './s.css']);
+      expect(unreadable).not.toHaveProperty('styleUrls');
+    });
+
     it('extracts selector, template and style urls', async () => {
       const metadata = (await extract(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t.xaendar\', styleUrl: \'./s.css\' })')))?.get('MyEl');
 
@@ -22,7 +30,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         className: 'MyEl',
         selector: 'a-b',
         templateUrl: './t.xaendar',
-        styleUrl: './s.css'
+        styleUrls: ['./s.css']
       });
       expect(metadata?.properties.size).toBe(0);
       expect(metadata?.events.size).toBe(0);
@@ -119,6 +127,22 @@ describe('extractComponentsMetadataFromSourceFile', () => {
   });
 
   describe('properties', () => {
+    it('extracts the attribute writing an input, as the runtime names it', async () => {
+      const properties = (await extract(component(`
+        @Property(0, { attribute: true }) accessor showValue!: InputSignal<number>;
+        @Property('', { alias: 'userId', attribute: value => value }) accessor id!: InputSignal<string>;
+        @Property('', { attribute: 'data-label' }) accessor label!: InputSignal<string>;
+        @Property('', { attribute: false }) accessor none!: InputSignal<string>;
+        @Property.required({ attribute(value: string) { return value; } }) accessor level!: InputSignal<string>;
+      `)))?.get('MyEl')?.properties;
+
+      expect(properties?.get('showValue')?.attribute).toBe('show-value');
+      expect(properties?.get('userId')?.attribute).toBe('user-id');
+      expect(properties?.get('label')?.attribute).toBe('data-label');
+      expect(properties?.get('none')?.attribute).toBeUndefined();
+      expect(properties?.get('level')?.attribute).toBe('level');
+    });
+
     it('extracts types, requirement and aliases', async () => {
       const properties = (await extract(component(`
         @Property('x', { alias: 'a' }) accessor foo!: InputSignal<string>;
@@ -244,6 +268,54 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         untyped: { type: 'void' },
         empty: { type: 'void' }
       });
+    });
+  });
+
+  describe('content templates', () => {
+    const queried = (className: string, member: string, inferred = 'import(\'@xaendar/core\').TemplateRef<infer Params> | null') => `(ReturnType<import('component').${className}['${member}']> extends ${inferred} ? Params : never)`;
+
+    it('extracts the templates read from the content by name, with their kind and the arguments they are rendered with', async () => {
+      const code = component(`
+        @Query.contentTemplate('row') public accessor row!: QuerySignal<TemplateRef<[user: User]> | null>;
+        @Query.contentTemplateRequired(\`empty\`) accessor empty!: QuerySignal<TemplateRef<[]>>;
+        @Query.contentTemplateAll('column') accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
+        @Query.contentTemplate('untyped') accessor untyped;
+      `);
+      const metadata = (await extract(code))?.get('MyEl');
+
+      expect(Object.fromEntries(metadata!.contentTemplates!)).toEqual({
+        row: { type: queried('MyEl', 'row'), kind: 'optional', declaration: { fileName: 'component.ts', span: expect.any(Object) } },
+        empty: { type: queried('MyEl', 'empty'), kind: 'required', declaration: expect.any(Object) },
+        column: { type: queried('MyEl', 'columns', 'readonly import(\'@xaendar/core\').ContentTemplate<infer Params>[]'), kind: 'all', declaration: expect.any(Object) },
+        untyped: { type: 'unknown[]', kind: 'optional', declaration: expect.any(Object) }
+      });
+      const { start, end } = metadata!.contentTemplates!.get('column')!.declaration!.span;
+      expect(code.slice(start, end)).toBe('columns');
+    });
+
+    it('ignores the other decorators, the queries naming their template otherwise and the accessors without a plain name', async () => {
+      const metadata = (await extract(component(`
+        @Query accessor bare!: unknown;
+        @query() accessor called!: unknown;
+        @a.b.contentTemplate('nested') accessor nested!: unknown;
+        @Other.contentTemplate('other') accessor other!: unknown;
+        @Query.element('.x') accessor element!: unknown;
+        @Query.contentTemplate(name) accessor computed!: unknown;
+        @Query.contentTemplate('key') ['key']!: unknown;
+      `)))?.get('MyEl');
+
+      expect(metadata?.contentTemplates).toBeUndefined();
+    });
+
+    it('inherits the templates of the base classes, a subclass reading a name again overriding them, and leaves them out of a directive', async () => {
+      const base = 'class Base { @Query.contentTemplate(\'row\') accessor row!: QuerySignal<TemplateRef<[]> | null>; @Query.contentTemplate(\'footer\') accessor footer!: QuerySignal<TemplateRef<[]> | null>; }';
+      const metadata = (await extract(`${base}\n${component('@Query.contentTemplateRequired(\'row\') accessor ownRow!: QuerySignal<TemplateRef<[]>>;').replace('class MyEl', 'class MyEl extends Base')}`))?.get('MyEl');
+      const directive = (await extractDirectivesMetadataFromSourceFile(sourceFileOf(`${base}\n@Directive({ selector: '[x]' })\nclass X extends Base {}`)))?.get('X');
+
+      expect([...metadata!.contentTemplates!.keys()]).toEqual(['row', 'footer']);
+      expect(metadata?.contentTemplates?.get('row')).toMatchObject({ type: queried('MyEl', 'ownRow'), kind: 'required' });
+      expect(directive).toBeDefined();
+      expect(directive).not.toHaveProperty('contentTemplates');
     });
   });
 
@@ -406,7 +478,7 @@ describe('extractDirectivesMetadataFromSourceFile', () => {
       selector: 'myDirective'
     });
     expect(metadata).not.toHaveProperty('templateUrl');
-    expect(metadata).not.toHaveProperty('styleUrl');
+    expect(metadata).not.toHaveProperty('styleUrls');
     expect(metadata?.properties.get('display')).toMatchObject({ name: 'display', type: propertyType('MyDirective', 'display'), required: false });
     expect(metadata?.properties.get('is-visible')).toMatchObject({ name: 'visible', type: propertyType('MyDirective', 'visible'), required: true });
     expect(Object.fromEntries(metadata!.events)).toMatchObject({ toggled: { type: eventType('MyDirective', 'toggled') } });
@@ -534,9 +606,23 @@ describe('findWebComponentErrors', () => {
   it.each([
     ['a constant', '@WebComponent({ selector: \'a-b\', templateUrl: TEMPLATE })', 'templateUrl'],
     ['a template literal', '@WebComponent({ selector: `a-b`, templateUrl: \'./t\' })', 'selector'],
-    ['a shorthand property', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', styleUrl })', 'styleUrl']
+    ['a shorthand property', '@WebComponent({ selector: \'a-b\', templateUrl })', 'templateUrl']
   ])('reports an option given as %s', (_name, decorator, option) => {
     expect(errorsOf(decorator)).toEqual([`The ${option} option of MyEl must be a string literal`]);
+  });
+
+  it.each([
+    ['a shorthand property', 'styleUrl', 'The styleUrl option of MyEl must be a string literal, or an array literal of string literals'],
+    ['a constant', 'styleUrl: STYLE', 'The styleUrl option of MyEl must be a string literal, or an array literal of string literals'],
+    ['an empty array', 'styleUrl: []', 'The styleUrl option of MyEl lists no stylesheet: remove it, or list one'],
+    ['an array holding a constant', 'styleUrl: [\'./a.css\', STYLE]', 'The styleUrl option of MyEl must list string literals'],
+    ['an array listing a file twice', 'styleUrl: [\'./a.css\', \'./a.css\']', 'The styleUrl option of MyEl lists ./a.css twice']
+  ])('reports a styleUrl given as %s', (_name, option, message) => {
+    expect(errorsOf(`@WebComponent({ selector: 'a-b', templateUrl: './t', ${option} })`)).toEqual([message]);
+  });
+
+  it('accepts a styleUrl array of string literals', () => {
+    expect(errorsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', styleUrl: [\'./a.css\', \'./b.css\'] })')).toEqual([]);
   });
 
   it.each([

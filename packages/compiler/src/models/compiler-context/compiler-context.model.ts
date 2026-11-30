@@ -6,6 +6,7 @@ import type { ImportedIdentifier } from '../../generator/types/imported-identifi
 import type { ScopeKind } from '../../generator/types/scope-kind.type';
 import type { VariableAddress } from '../../generator/types/variable-address.type';
 import type { ElementNamespace } from '../../types/element-namespace.type';
+import type { Span } from '../../types/span.type';
 
 /**
  * Tracks the identifiers of one lexical scope of a template (e.g. a `@for` loop body), shared by the generator and the
@@ -49,6 +50,11 @@ export class CompilerContext {
    * Templates declared directly in this scope, mapped to the namespace their content is created in
    */
   private readonly _templates = new Map<string, ElementNamespace>();
+  /**
+   * The names several templates of this scope are declared with, the templates given as content to the components
+   * (the columns of a table): no expression of the scope can read them, which would not tell the template.
+   */
+  private _repeatedTemplates: Set<string> | undefined;
   /**
    * List of identifiers that should not be resolved
    * and touched in anyway
@@ -271,6 +277,40 @@ export class CompilerContext {
    */
   public addTemplate(name: string, namespace: ElementNamespace): void {
     this._templates.set(name, namespace);
+  }
+
+  /**
+   * Registers a name several templates of this scope are declared with (see {@link isRepeatedTemplate}).
+   *
+   * @param name - The name of the templates.
+   */
+  public addRepeatedTemplate(name: string): void {
+    (this._repeatedTemplates ??= new Set()).add(name);
+  }
+
+  /**
+   * Tells whether a name, as this scope reads it, is the one several templates of the scope declaring it are declared
+   * with: an expression cannot read it, since it would not tell which template it reads.
+   *
+   * @param name - The name.
+   * @returns `true` when the closest scope declaring the name declares several templates with it.
+   */
+  public isRepeatedTemplate(name: string): boolean {
+    return this.declaresIdentifier(name) ? !!this._repeatedTemplates?.has(name) : !!this.parent?.isRepeatedTemplate(name);
+  }
+
+  /**
+   * Throws when an expression of the scope reads a name several templates are declared with (see
+   * {@link isRepeatedTemplate}).
+   *
+   * @param name - The name read.
+   * @param span - The span of the name in the template, if known.
+   * @throws If several templates of the scope declaring the name are declared with it.
+   */
+  public assertSingleTemplate(name: string, span: Span | undefined): void {
+    if (this.isRepeatedTemplate(name)) {
+      throw new Error(`Template "${name}" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here`, { cause: span });
+    }
   }
 
   /**

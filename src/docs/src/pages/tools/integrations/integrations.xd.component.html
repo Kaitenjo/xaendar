@@ -4,7 +4,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsDemoComponent } from '../../../ui/docs-demo/docs-demo.xd.component.ts'
-@import { INTEGRATIONS_HOST_VITE_CONFIG } from './integrations.snippets.ts'
+@import { INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_TAG_NAME_MAP } from './integrations.snippets.ts'
 
 <span class="eyebrow">
   { t(translations(), 'pages.tools.integrations.eyebrow') }
@@ -158,6 +158,15 @@
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.next.p1") />
 <docs-demo name="next" heading="{translations().pages.tools.integrations.frameworks.next.example1}" />
+
+<h2>
+  { t(translations(), 'pages.tools.integrations.types.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.integrations.types.p1") />
+<docs-code snippet="{INTEGRATIONS_TAG_NAME_MAP}" />
+<p @@htmlTranslation(key="pages.tools.integrations.types.p2") />
+<docs-code snippet="{INTEGRATIONS_LIBRARY_TYPES}" />
+<p @@htmlTranslation(key="pages.tools.integrations.types.p3") />
 
 <h2>
   { t(translations(), 'pages.tools.integrations.checklist.title') }

@@ -37,6 +37,10 @@ describe('generateServerElement', () => {
     expect(functions).toEqual([]);
   });
 
+  it('writes an attribute without a value empty, as in HTML', () => {
+    expect(generate('<div popover></div>').code).toEqual(['out.push(\'<div popover=""></div>\');']);
+  });
+
   it('writes the tag name of an element rendered by the runtime as it is, between quotes', () => {
     const { constants } = generate('<p=x class.a="{ on() }">t</p=x>');
 
@@ -72,11 +76,14 @@ describe('generateServerElement', () => {
 
   it('passes to a component the templates written among its children, by their name and the functions writing them', () => {
     const context = new GeneratorContext(cache);
-    context.addIdentifier('row', 'template', 'template_row_10');
-    const { code, constants } = generate('<user-card><template row()></template></user-card>', context);
+    context.addIdentifier('row', 'template', 'template_row_11');
+    const { code, constants } = generate('<user-card><template row() title="Row"></template></user-card>', context);
 
     expect(code).toEqual(['_ssrComponent(out, context, user_card0$element);', 'out.push(\'{children of user_card0}</user-card>\');']);
-    expect(constants).toEqual(['const user_card0$element = { tagName: \'user-card\', templates: [{ name: \'row\', template: template_row_10 }] };']);
+    expect(constants).toEqual([
+      'const template_row_11$attributes = Object.freeze({ \'title\': \'Row\' });',
+      'const user_card0$element = {\n  tagName: \'user-card\',\n  templates: [{ name: \'row\', template: template_row_11, attributes: template_row_11$attributes }]\n};'
+    ]);
   });
 
   it('initializes the element ref of the element as undefined before writing it', () => {
@@ -122,6 +129,17 @@ describe('generateServerElement', () => {
     context.addImportedMetadata({ type: 'component', selector: 'x-input', properties: new Map([['class', { name: 'class' }]]) } as never);
     expect(generate('<my-el class="a"></my-el>').constants[0]).toContain('{ name: \'class\', text: \'a\', statics: [\'a\', true], setter: _setStyling }');
     expect(generate('<x-input class="a"></x-input>', context).constants[0]).toContain('{ name: \'class\', value: \'a\', setter: _setInput }');
+  });
+
+  it('writes a static value of an input an attribute writes into the attribute, which the component converts', () => {
+    const meter = () => {
+      const context = new GeneratorContext(cache);
+      context.addImportedMetadata({ type: 'component', selector: 'x-meter', properties: new Map([['size', { name: 'size', attribute: 'data-size' }]]) } as never);
+      return context;
+    };
+
+    expect(generate('<x-meter size="3"></x-meter>', meter()).constants[0]).toContain('{ name: \'data-size\', value: \'3\', setter: _setAttributeInput }');
+    expect(generate('<x-meter size></x-meter>', meter()).constants[0]).toContain('{ name: \'data-size\', value: \'\', setter: _setAttributeInput }');
   });
 
   it('writes an attribute written with attr. through the setters of the attributes, never the input of its name, and as HTML on a native element', () => {

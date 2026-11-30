@@ -1,0 +1,81 @@
+import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
+import { InputSignal } from '@xaendar/core/signals';
+import { ROVING_FOCUS_ITEMS, RovingFocus } from '../../models/roving-focus/roving-focus.model';
+import type { RovingFocusOrientation } from '../../types/roving-focus-orientation.type';
+
+/**
+ * Makes a composite widget (tabs, a menu, a list of options, a toolbar, a radio group) a single stop of the Tab key, as
+ * the patterns of WAI-ARIA ask: its active item has `tabindex="0"` and the others `-1`, the arrow keys move the focus
+ * among the items, `Home` and `End` to the first and the last one, and the Tab key leaves the group. The active item is
+ * at first the selected, checked or current one (`aria-selected`, `aria-checked`, `aria-current`), else the first one;
+ * an item focused by the mouse or by code becomes active.
+ *
+ * The items are the descendants matching `items`, disabled, hidden and inert ones left out, read whenever they are
+ * needed: the ones a `@for` or an `@if` adds or removes follow. Nothing runs on the server: the browser writes the
+ * `tabindex` once it renders or hydrates the element.
+ *
+ * @example
+ * ```html
+ * <div role="tablist" @@rovingFocus(orientation="{ 'horizontal' }")>
+ *   @for (tab of tabs(); track tab.id) {
+ *     <button role="tab" aria-selected="{ tab.id === selected() }" (click)="selected.set(tab.id)">{ tab.label }</button>
+ *   }
+ * </div>
+ * ```
+ */
+@Directive({
+  selector: 'rovingFocus'
+})
+export class RovingFocusDirective extends CustomDirective<HTMLElement> {
+  /**
+   * The CSS selector of the items, matched among the descendants of the element: by default the roles of the composite
+   * widgets (`tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`, `row`).
+   */
+  @Property<InputSignal<string>>(ROVING_FOCUS_ITEMS)
+  public accessor items!: InputSignal<string>;
+  /**
+   * The arrow keys moving the focus: up and down (`vertical`, the default), left and right (`horizontal`, swapped in a
+   * right-to-left text), or all four (`both`).
+   */
+  @Property<InputSignal<RovingFocusOrientation>>('vertical')
+  public accessor orientation!: InputSignal<RovingFocusOrientation>;
+  /**
+   * Whether the focus goes from the last item to the first one, and back: `true` by default.
+   */
+  @Property<InputSignal<boolean>>(true)
+  public accessor wrap!: InputSignal<boolean>;
+  /**
+   * The roving tabindex of the element, `null` until it renders.
+   */
+  private _roving: RovingFocus | null = null;
+
+  /**
+   * Starts managing the items once the element rendered them, and again whenever the inputs change.
+   */
+  public afterRender(): void {
+    this.effect(() => {
+      const options = { items: this.items(), orientation: this.orientation(), wrap: this.wrap() };
+      this._roving ? this._roving.setOptions(options) : this._roving = new RovingFocus(this.element, options);
+    });
+  }
+
+
+  /**
+   * Moves the focus for the keys of the pattern, and makes active an item focused by the mouse or by code.
+   *
+   * @param event - The `keydown` or the `focusin`.
+   */
+  @HostListener('keydown')
+  @HostListener('focusin')
+  private _handle(event: Event): void {
+    this._roving?.handleEvent(event);
+  }
+
+  /**
+   * Stops following the items.
+   */
+  public onDestroy(): void {
+    this._roving?.destroy();
+    this._roving = null;
+  }
+}

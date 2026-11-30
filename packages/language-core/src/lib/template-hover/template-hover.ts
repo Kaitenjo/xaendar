@@ -1,14 +1,16 @@
-import { resolveShimPosition } from '@xaendar/compiler';
-import { displayPartsToString, type QuickInfo } from 'typescript';
+import { type ComponentContentTemplateMetadata, type ComponentMetadata, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
+import { displayPartsToString, forEachChild, isIdentifier, isPropertyDeclaration, isTupleTypeNode, isTypeReferenceNode, type LanguageService, type Node, type QuickInfo, type TypeNode } from 'typescript';
 import { findDefinitionTarget } from '../template-definition/template-definition';
 import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateHover } from '../types/template-hover.type';
+import { getComponentParts } from '../utils/component-parts/component-parts.utils';
 import { toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
  * Finds what to show on the part of a template at an offset:
- * - the tag name of a component, the selector of a directive: the signature and the JSDoc of its class;
+ * - the tag name of a component, the selector of a directive: the signature and the JSDoc of its class, and the parts
+ *   a component exposes and the templates it reads from its content;
  * - an attribute or an event bound to a component or directive: the ones of its `@Property` or `@Event` accessor;
  * - an identifier of an expression or the handler of an event: what TypeScript knows about it.
  *
@@ -18,7 +20,136 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
  */
 export function getTemplateHover(analysis: TemplateAnalysis, offset: number): TemplateHover | undefined {
   const target = findDefinitionTarget(analysis, offset);
-  return target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
+  const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
+  return addComponentSections(analysis, offset, hover);
+}
+
+/**
+ * Adds to the hover of the tag name of a component the parts it exposes to `::part()` (see `getComponentParts`), when
+ * they are known, telling the ones expressions write when they are open, and the templates it reads from its content.
+ *
+ * @param analysis - The analysis of the template.
+ * @param offset - The offset in the template.
+ * @param hover - The hover found, if any.
+ * @returns The hover, with the sections of the component on its tag name.
+ */
+function addComponentSections({ ast, metadatas, languageService }: TemplateAnalysis, offset: number, hover: TemplateHover | undefined): TemplateHover | undefined {
+  let sections: string | undefined;
+  let span: Span | undefined;
+  walkTemplate(ast, metadatas, {
+    element: (node, component) => {
+      const name = [node.nameSpan, node.closeNameSpan].find(candidate => candidate && candidate.start <= offset && offset <= candidate.end);
+      if (name && component) {
+        sections = joinSections(describeParts(component), describeContentTemplates(component, languageService));
+        span = name;
+      }
+    }
+  });
+
+  if (!sections) {
+    return hover;
+  }
+
+  return hover ? { ...hover, contents: `${hover.contents}\n\n${sections}` } : { contents: sections, span: span! };
+}
+
+/**
+ * Joins the sections of the hover of a component, leaving out the missing ones.
+ *
+ * @param parts - The section of the parts, if any.
+ * @param contentTemplates - The section of the content templates, if any.
+ * @returns The sections, `undefined` when there is none.
+ */
+function joinSections(parts: string | undefined, contentTemplates: string | undefined): string | undefined {
+  return parts && contentTemplates ? `${parts}\n\n${contentTemplates}` : parts ?? contentTemplates;
+}
+
+/**
+ * Describes the parts a component exposes to `::part()`, when they are known.
+ *
+ * @param component - The component.
+ * @returns The section, `undefined` when the component exposes none or they are not known.
+ */
+function describeParts(component: ComponentMetadata): string | undefined {
+  const parts = getComponentParts(component);
+  if (!parts || (!parts.names.length && !parts.open)) {
+    return undefined;
+  }
+
+  const names = parts.names.map(part => `\`${part}\``).join(', ');
+  return `**Parts**: ${names || 'none'}${parts.open ? `${names ? ', and' : ', but'} parts expressions write` : ''}`;
+}
+
+/**
+ * Describes the templates a component reads from its content (`@Query.contentTemplate`): each one with the
+ * parameters its accessor declares, when TypeScript can read them, and whether it is required or read any number of
+ * times.
+ *
+ * @example
+ * // **Content templates**: `row(user: User)`, `empty()` (required), `column(…)` (any number)
+ *
+ * @param component - The component.
+ * @param languageService - The LanguageService of the project, which reads the source files of its accessors.
+ * @returns The section, `undefined` when the component reads none.
+ */
+function describeContentTemplates({ contentTemplates }: ComponentMetadata, languageService: LanguageService): string | undefined {
+  if (!contentTemplates?.size) {
+    return undefined;
+  }
+
+  const descriptions = new Array<string>();
+  for (const [name, template] of contentTemplates) {
+    const kind = template.kind === 'required' ? ' (required)' : template.kind === 'all' ? ' (any number)' : '';
+    descriptions.push(`\`${name}(${readDeclaredParameters(template, languageService) ?? '…'})\`${kind}`);
+  }
+
+  return `**Content templates**: ${descriptions.join(', ')}`;
+}
+
+/**
+ * Reads the parameters of a content template as the type of its accessor writes them, the elements of the tuple of its
+ * `TemplateRef` or `ContentTemplate` (`QuerySignal<TemplateRef<[user: User]> | null>` gives `user: User`).
+ *
+ * @param template - The content template.
+ * @param languageService - The LanguageService of the project.
+ * @returns The parameters, `undefined` for a template of a compiled library or an accessor whose type writes no tuple.
+ */
+function readDeclaredParameters({ declaration }: ComponentContentTemplateMetadata, languageService: LanguageService): string | undefined {
+  const sourceFile = declaration && languageService.getProgram()!.getSourceFile(declaration.fileName);
+  const type = sourceFile && findAccessorType(sourceFile, declaration.span.start);
+  const tuple = type && findTemplateTuple(type);
+  return tuple?.elements.map(element => element.getText()).join(', ');
+}
+
+/**
+ * Finds the type annotated on the accessor whose name starts at a position.
+ *
+ * @param node - The node to look into.
+ * @param start - The position of the name of the accessor.
+ * @returns The type, `undefined` if no accessor has its name there.
+ */
+function findAccessorType(node: Node, start: number): TypeNode | undefined {
+  if (isPropertyDeclaration(node) && isIdentifier(node.name) && node.name.getStart() === start) {
+    return node.type;
+  }
+
+  return node.pos <= start && start < node.end ? forEachChild(node, child => findAccessorType(child, start)) : undefined;
+}
+
+/**
+ * Finds the tuple of the parameters of a template in the type of its accessor: the first type argument of a
+ * `TemplateRef` or of a `ContentTemplate`, when it is a tuple.
+ *
+ * @param node - The node to look into.
+ * @returns The tuple, `undefined` if the type has none.
+ */
+function findTemplateTuple(node: Node): ({ elements: readonly Node[] }) | undefined {
+  if (isTypeReferenceNode(node) && isIdentifier(node.typeName) && (node.typeName.text === 'TemplateRef' || node.typeName.text === 'ContentTemplate')) {
+    const params = node.typeArguments?.[0];
+    return params && isTupleTypeNode(params) ? params : undefined;
+  }
+
+  return forEachChild(node, findTemplateTuple);
 }
 
 /**

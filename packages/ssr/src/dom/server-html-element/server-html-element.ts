@@ -3,6 +3,11 @@ import { ServerElement } from '../server-element/server-element';
 import type { ServerShadowRoot } from '../types/server-shadow-root.type';
 
 /**
+ * The registry the next element constructed is created in (see {@link constructInRegistry}), `null` for the global one.
+ */
+let constructionRegistry: CustomElementRegistry | null = null;
+
+/**
  * The `HTMLElement` of the server DOM, which the components extend: it can only be constructed as a custom element
  * defined in the registry, which gives it its tag name, as in a browser.
  */
@@ -12,23 +17,34 @@ export class ServerHTMLElement extends ServerElement {
    */
   public shadowRoot: ServerShadowRoot | null = null;
   /**
+   * The registry of the scope the element is created in (see `createScope`), left out for the global one: the
+   * template of the component it is renders in the scope the tags the scope holds, as in a browser.
+   */
+  public customElementRegistry?: CustomElementRegistry;
+  /**
    * Whether the element attached a shadow root.
    */
   private _attached = false;
 
   /**
-   * Creates the element of a custom element, with the tag name the registry defines its class with.
+   * Creates the element of a custom element, with the tag name the registry defines its class with: the global one, or
+   * the one of a scope (see {@link constructInRegistry}).
    *
    * @throws A `TypeError` when the class is not defined in the registry.
    */
   constructor() {
-    const localName = globalThis.customElements?.getName(new.target as unknown as CustomElementConstructor);
+    const registry = constructionRegistry;
+    constructionRegistry = null;
+    const localName = (registry ?? globalThis.customElements)?.getName(new.target as unknown as CustomElementConstructor);
     if (!localName) {
       throw new TypeError('Illegal constructor');
     }
 
     super();
     this.localName = localName;
+    if (registry) {
+      this.customElementRegistry = registry;
+    }
   }
 
   /**
@@ -44,10 +60,14 @@ export class ServerHTMLElement extends ServerElement {
     }
 
     this._attached = true;
-    const root: ServerShadowRoot = { 
-      host: this, 
-      mode: init.mode, 
-      adoptedStyleSheets: [] 
+    const root: ServerShadowRoot = {
+      host: this,
+      mode: init.mode,
+      delegatesFocus: !!init.delegatesFocus,
+      slotAssignment: init.slotAssignment ?? 'named',
+      serializable: !!init.serializable,
+      clonable: !!init.clonable,
+      adoptedStyleSheets: []
     };
     
     if (init.mode === 'open') {
@@ -93,5 +113,24 @@ export class ServerHTMLElement extends ServerElement {
     if (callback && observed?.includes(name)) {
       callback.call(this, name, oldValue, this.getAttribute(name));
     }
+  }
+}
+
+/**
+ * Constructs the element of a component defined in the registry of a scope, as `createElement` with its
+ * `customElementRegistry` does in a browser: `new` alone reads the global registry, where the class of a scope may not
+ * be defined.
+ *
+ * @param Component - The class of the component.
+ * @param registry - The registry of the scope.
+ * @returns The element.
+ * @throws A `TypeError` when the class is not defined in the registry, and the error of the constructor.
+ */
+export function constructInRegistry<Component extends object>(Component: new () => Component, registry: CustomElementRegistry): Component {
+  constructionRegistry = registry;
+  try {
+    return new Component();
+  } finally {
+    constructionRegistry = null;
   }
 }

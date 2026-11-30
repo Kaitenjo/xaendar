@@ -1,6 +1,8 @@
-import { ATTACH_SHADOW, COPY_BUTTON, NON_LITERAL_OPTIONS, NOTE_PANEL, WEB_COMPONENT_OPTIONS } from '../../../components/anatomy/anatomy.snippets';
+import { ATTACH_SHADOW, COPY_BUTTON, DELEGATES_FOCUS, MANUAL_SLOTS, NON_LITERAL_OPTIONS, NOTE_PANEL, WEB_COMPONENT_OPTIONS } from '../../../components/anatomy/anatomy.snippets';
 import { CREATE_COMPONENT, CREATE_COMPONENT_CONTENT } from '../../../components/dynamic-creation/dynamic-creation.snippets';
+import { SEVERAL_STYLESHEETS } from '../../../components/styling/styling.snippets';
 import { MANUAL_SUBCLASS } from '../../../components/inheritance/inheritance.snippets';
+import { SCOPED_ELEMENTS_CREATE_COMPONENT, SCOPED_ELEMENTS_SCOPES } from '../../../components/scoped-elements/scoped-elements.snippets';
 import { PROPERTY_OPTIONS, PROPERTY_TYPE, READ_ONLY_INPUT, TRANSFORM_TYPE } from '../../../components/inputs/inputs.snippets';
 import { CONNECTED_CALLBACK, LIFECYCLE_HOOKS } from '../../../components/lifecycle/lifecycle.snippets';
 import { EVENT_DECLARATION, MEMBER_NAME_CLASH } from '../../../components/outputs/outputs.snippets';
@@ -13,7 +15,7 @@ import { TRUSTED_URLS } from '../../../templates/binding/binding.snippets';
 import { HYDRATE_COMPONENT } from '../../../tools/ssr/progressive-hydration/progressive-hydration.snippets';
 import { TRANSFER_STATE_COMPONENT, TRANSFER_STATE_ENTRY } from '../../../tools/ssr/transfer-state/transfer-state.snippets';
 import type { ApiPackage } from '../api.data';
-import { CANCELABLE_EVENT, CREATE_COMPONENT_DIRECTIVES, CREATE_COMPONENT_GROUPS, CUSTOM_DIRECTIVE, DIRECTIVE_CREATE_COMPONENT, DIRECTIVE_KINDS, HOST_ATTRIBUTE, HOST_ATTRIBUTE_VALUES, HOST_BINDINGS_DIRECTIVE, HOST_DIRECTIVE_MEMBERS, HOST_LISTENER, HOST_LISTENER_KEYS, HOST_LISTENER_TARGETS, MODEL_CREATE_COMPONENT, MODEL_DIRECTIVE, MODEL_HOST_DIRECTIVE, OUTPUT_DISPATCH, QUERY_CONTENT, QUERY_CONTENT_OPTIONS, QUERY_READ, QUERY_TIMING, STANDALONE_CREATE_COMPONENT, STRUCTURAL_DIRECTIVE } from './core.snippets';
+import { ATTRIBUTE_INPUT, CANCELABLE_EVENT, CREATE_COMPONENT_DIRECTIVES, CREATE_COMPONENT_GROUPS, CUSTOM_DIRECTIVE, DIRECTIVE_CREATE_COMPONENT, DIRECTIVE_KINDS, HOST_ATTRIBUTE, HOST_ATTRIBUTE_VALUES, HOST_BINDINGS_DIRECTIVE, HOST_DIRECTIVE_MEMBERS, HOST_LISTENER, HOST_LISTENER_KEYS, HOST_LISTENER_TARGETS, MODEL_CREATE_COMPONENT, MODEL_DIRECTIVE, MODEL_HOST_DIRECTIVE, OUTPUT_DISPATCH, QUERY_CONTENT, QUERY_CONTENT_OPTIONS, QUERY_READ, QUERY_TIMING, REFLECT_INPUT, STANDALONE_CREATE_COMPONENT, STRUCTURAL_DIRECTIVE } from './core.snippets';
 
 /**
  * The symbols of `@xaendar/core`.
@@ -47,8 +49,8 @@ export const CORE_API: ApiPackage = {
         {
           name: 'styleUrl',
           group: 'options',
-          signature: 'styleUrl?: string',
-          snippets: ['components/css-limits.css']
+          signature: 'styleUrl?: string | readonly string[]',
+          snippets: [SEVERAL_STYLESHEETS, 'components/css-limits.css']
         },
         {
           name: 'hostDirectives',
@@ -61,6 +63,12 @@ export const CORE_API: ApiPackage = {
           group: 'options',
           signature: 'ssr?: WebComponentSsrOptions',
           snippets: [HYDRATE_COMPONENT]
+        },
+        {
+          name: 'shadowRoot',
+          group: 'options',
+          signature: 'shadowRoot?: ShadowRootOptions',
+          snippets: [DELEGATES_FOCUS]
         }
       ],
       usage: [
@@ -92,12 +100,12 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Property',
       kind: 'decorator',
-      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
       members: [
         {
           name: 'Property.required',
           group: 'variants',
-          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
           snippets: ['components/required-error.txt', 'components/required-branch-error.txt']
         },
         {
@@ -110,6 +118,18 @@ export const CORE_API: ApiPackage = {
           name: 'alias',
           group: 'options',
           signature: 'alias?: string'
+        },
+        {
+          name: 'reflect',
+          group: 'options',
+          signature: 'reflect?: boolean | string',
+          snippets: [REFLECT_INPUT]
+        },
+        {
+          name: 'attribute',
+          group: 'options',
+          signature: 'attribute?: boolean | string | ((value: string) => IncomingValue)',
+          snippets: [ATTRIBUTE_INPUT]
         },
         {
           name: 'transform',
@@ -274,6 +294,11 @@ export const CORE_API: ApiPackage = {
           name: 'Query.contentTemplateRequired',
           group: 'variants',
           signature: 'Query.contentTemplateRequired<Params extends unknown[] = []>(name: string): AccessorDecorator<CustomElement, QuerySignal<TemplateRef<Params>>>'
+        },
+        {
+          name: 'Query.contentTemplateAll',
+          group: 'variants',
+          signature: 'Query.contentTemplateAll<Params extends unknown[] = []>(name: string): AccessorDecorator<CustomElement, QuerySignal<readonly ContentTemplate<Params>[]>>'
         },
         {
           name: 'target',
@@ -522,7 +547,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'WebComponentOptions',
       kind: 'type',
-      signature: 'type WebComponentOptions = {\n  selector: string;\n  hostDirectives?: Array<Constructor<CustomDirective> | HostDirectiveOptions>;\n  ssr?: WebComponentSsrOptions;\n} & ({\n  extends?: undefined;\n  styleUrl?: string;\n  templateUrl: string;\n} | {\n  extends: ShadowHostTagName;\n  styleUrl?: string;\n  templateUrl?: string;\n} | {\n  extends: Exclude<keyof HTMLElementTagNameMap, ShadowHostTagName>;\n  styleUrl?: undefined;\n  templateUrl?: undefined;\n});\n\ntype ShadowHostTagName = \'article\' | \'aside\' | \'blockquote\' | \'body\' | \'div\' | \'footer\' | \'h1\' | \'h2\' | \'h3\' | \'h4\' | \'h5\' | \'h6\' | \'header\' | \'main\' | \'nav\' | \'p\' | \'section\' | \'span\';',
+      signature: 'type WebComponentOptions = {\n  selector: string;\n  hostDirectives?: Array<Constructor<CustomDirective> | HostDirectiveOptions>;\n  ssr?: WebComponentSsrOptions;\n} & ({\n  extends?: undefined;\n  styleUrl?: string | readonly string[];\n  templateUrl: string;\n  shadowRoot?: ShadowRootOptions;\n} | {\n  extends: ShadowHostTagName;\n  styleUrl?: string | readonly string[];\n  templateUrl?: string;\n  shadowRoot?: ShadowRootOptions;\n} | {\n  extends: Exclude<keyof HTMLElementTagNameMap, ShadowHostTagName>;\n  styleUrl?: undefined;\n  templateUrl?: undefined;\n  shadowRoot?: undefined;\n});\n\ntype ShadowHostTagName = \'article\' | \'aside\' | \'blockquote\' | \'body\' | \'div\' | \'footer\' | \'h1\' | \'h2\' | \'h3\' | \'h4\' | \'h5\' | \'h6\' | \'header\' | \'main\' | \'nav\' | \'p\' | \'section\' | \'span\';',
       members: [
         {
           name: 'selector',
@@ -540,6 +565,11 @@ export const CORE_API: ApiPackage = {
           signature: 'hostDirectives?: Array<Constructor<CustomDirective> | HostDirectiveOptions>'
         },
         {
+          name: 'shadowRoot',
+          group: 'properties',
+          signature: 'shadowRoot?: ShadowRootOptions'
+        },
+        {
           name: 'ssr',
           group: 'properties',
           signature: 'ssr?: WebComponentSsrOptions'
@@ -547,7 +577,7 @@ export const CORE_API: ApiPackage = {
         {
           name: 'styleUrl',
           group: 'properties',
-          signature: 'styleUrl?: string'
+          signature: 'styleUrl?: string | readonly string[]'
         },
         {
           name: 'templateUrl',
@@ -579,6 +609,36 @@ export const CORE_API: ApiPackage = {
         }
       ],
       guides: ['tools/ssr/progressive-hydration', 'tools/ssr/client-only', 'tools/ssr/static-components']
+    },
+    {
+      name: 'ShadowRootOptions',
+      kind: 'type',
+      signature: 'type ShadowRootOptions = Pick<ShadowRootInit, \'clonable\' | \'delegatesFocus\' | \'serializable\' | \'slotAssignment\'>;',
+      members: [
+        {
+          name: 'delegatesFocus',
+          group: 'properties',
+          signature: 'delegatesFocus?: boolean',
+          snippets: [DELEGATES_FOCUS]
+        },
+        {
+          name: 'slotAssignment',
+          group: 'properties',
+          signature: 'slotAssignment?: \'named\' | \'manual\'',
+          snippets: [MANUAL_SLOTS]
+        },
+        {
+          name: 'serializable',
+          group: 'properties',
+          signature: 'serializable?: boolean'
+        },
+        {
+          name: 'clonable',
+          group: 'properties',
+          signature: 'clonable?: boolean'
+        }
+      ],
+      guides: ['components/anatomy']
     },
     {
       name: 'DirectiveOptions',
@@ -660,7 +720,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptions',
       kind: 'type',
-      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  content?: Node[];\n};',
+      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n};',
       members: [
         {
           name: 'target',
@@ -685,6 +745,12 @@ export const CORE_API: ApiPackage = {
           snippets: [CREATE_COMPONENT_DIRECTIVES]
         },
         {
+          name: 'scope',
+          group: 'properties',
+          signature: 'scope?: ElementScope',
+          snippets: [SCOPED_ELEMENTS_CREATE_COMPONENT]
+        },
+        {
           name: 'content',
           group: 'properties',
           signature: 'content?: Node[]',
@@ -694,7 +760,7 @@ export const CORE_API: ApiPackage = {
       usage: [
         { key: 'errors', snippets: ['api/core/create-component-errors.txt'] }
       ],
-      guides: ['components/dynamic-creation']
+      guides: ['components/dynamic-creation', 'components/scoped-elements']
     },
     {
       name: 'CreateComponentOptionsWithOptionalTarget',
@@ -726,6 +792,40 @@ export const CORE_API: ApiPackage = {
         }
       ],
       guides: ['components/dynamic-creation']
+    },
+    {
+      name: 'ContentTemplate',
+      kind: 'type',
+      signature: 'type ContentTemplate<Params extends unknown[] = []> = {\n  readonly template: TemplateRef<Params>;\n  readonly attributes: Readonly<Record<string, string>>;\n};',
+      members: [
+        {
+          name: 'template',
+          group: 'properties',
+          signature: 'readonly template: TemplateRef<Params>'
+        },
+        {
+          name: 'attributes',
+          group: 'properties',
+          signature: 'readonly attributes: Readonly<Record<string, string>>'
+        }
+      ],
+      guides: ['templates/reusable-templates']
+    },
+    {
+      name: 'ElementEventMap',
+      kind: 'type',
+      signature: `type ElementEventMap<Element> = HTMLElementEventMap
+  & { [Name in Outputs<Element>]: CustomEvent<OutputDetail<Element[Name]>> }
+  & { [Event in ModelChangeName<Element>]: CustomEvent<ModelChangeValue<Element, Event>> };`,
+      guides: ['tools/integrations', 'components/outputs']
+    },
+    {
+      name: 'ElementProperties',
+      kind: 'type',
+      signature: `type ElementProperties<Element> = {
+  -readonly [Name in Inputs<Element>]?: IncomingValue<Element[Name]>;
+};`,
+      guides: ['tools/integrations']
     },
     {
       name: 'TemplateRef',
@@ -793,6 +893,68 @@ export const CORE_API: ApiPackage = {
       guides: ['components/dynamic-creation']
     },
     {
+      name: 'createScope',
+      kind: 'function',
+      signature: 'function createScope(name: string, options: ElementScopeOptions): ElementScope',
+      members: [
+        {
+          name: 'name',
+          group: 'parameters',
+          signature: 'name: string'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options: ElementScopeOptions'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [SCOPED_ELEMENTS_SCOPES, 'components/scoped-template.html'] }
+      ],
+      guides: ['components/scoped-elements']
+    },
+    {
+      name: 'ElementScope',
+      kind: 'type',
+      signature: 'type ElementScope = {\n  readonly name: string;\n  readonly registry: CustomElementRegistry;\n  readonly directives: ReadonlyMap<string, Constructor<CustomDirective | StructuralDirective>> | undefined;\n};',
+      members: [
+        {
+          name: 'name',
+          group: 'properties',
+          signature: 'readonly name: string'
+        },
+        {
+          name: 'registry',
+          group: 'properties',
+          signature: 'readonly registry: CustomElementRegistry'
+        },
+        {
+          name: 'directives',
+          group: 'properties',
+          signature: 'readonly directives: ReadonlyMap<string, Constructor<CustomDirective | StructuralDirective>> | undefined'
+        }
+      ],
+      guides: ['components/scoped-elements']
+    },
+    {
+      name: 'ElementScopeOptions',
+      kind: 'type',
+      signature: 'type ElementScopeOptions = {\n  readonly elements?: Readonly<Record<string, Constructor<CustomElement>>>;\n  readonly directives?: Readonly<Record<string, Constructor<CustomDirective | StructuralDirective>>>;\n};',
+      members: [
+        {
+          name: 'elements',
+          group: 'properties',
+          signature: 'readonly elements?: Readonly<Record<string, Constructor<CustomElement>>>'
+        },
+        {
+          name: 'directives',
+          group: 'properties',
+          signature: 'readonly directives?: Readonly<Record<string, Constructor<CustomDirective | StructuralDirective>>>'
+        }
+      ],
+      guides: ['components/scoped-elements']
+    },
+    {
       name: 'customElementOf',
       kind: 'function',
       signature: 'function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): Constructor<CustomElement & Element>',
@@ -840,6 +1002,32 @@ export const CORE_API: ApiPackage = {
       ],
       usage: [
         { key: 'binding', snippets: [TRUSTED_URLS, 'templates/place-map.html', 'templates/untrusted-resource-warning.txt'] }
+      ],
+      guides: ['templates/binding', 'components/security']
+    },
+    {
+      name: 'sanitizeUrl',
+      kind: 'function',
+      signature: 'function sanitizeUrl(url: string | SafeUrl): string | null',
+      members: [
+        {
+          name: 'url',
+          group: 'parameters',
+          signature: 'url: string | SafeUrl'
+        }
+      ],
+      guides: ['templates/binding', 'components/security']
+    },
+    {
+      name: 'sanitizeResourceUrl',
+      kind: 'function',
+      signature: 'function sanitizeResourceUrl(url: string | SafeUrl): string | null',
+      members: [
+        {
+          name: 'url',
+          group: 'parameters',
+          signature: 'url: string | SafeUrl'
+        }
       ],
       guides: ['templates/binding', 'components/security']
     },

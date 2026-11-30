@@ -1,7 +1,8 @@
-import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type WebComponentOptions } from '@xaendar/core';
+import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type ElementScope, type WebComponentOptions } from '@xaendar/core';
 import { escapeAttribute, escapeRawText } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
+import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
 import type { ClientComponentOptions } from '../../types/client-component-options.type';
 import type { ServerAttribute } from '../../types/server-attribute.type';
 import type { ServerBindings } from '../../types/server-bindings.type';
@@ -121,6 +122,11 @@ export function _ssrIsland(out: ServerOutput, context: _Context, config: ServerE
 export function _ssrClientComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, options: ClientComponentOptions): void {
   const { tagName } = config;
   const element = createServerElement(tagName, config.is);
+  const scope = _elementScope(context, tagName, config.scope);
+  if (scope) {
+    element.setAttribute(_SCOPE_ATTRIBUTE, scope.name);
+  }
+
   const inputs: Dictionary<string, unknown> = {};
   applyClientBindings(element as unknown as Element, context, config, options, inputs);
   writeClientComponent(out, tagName, element as unknown as Element, options.island ? _stringifyState(inputs, `<${tagName}>`) : undefined, options.hydrate);
@@ -221,14 +227,16 @@ function getSsrMetadata(Component: Constructor<CustomElement>): WebComponentOpti
  */
 function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, bind: Function<[element: CustomElement], string | undefined>): void {
   const { tagName, is } = config;
-  const Component = customElements.get(is ?? tagName) as Constructor<CustomElement> | undefined;
+  // A component of a scope is found in its registry, as the browser creates it (see `_elementScope`)
+  const scope = is === undefined ? _elementScope(context, tagName, config.scope) : undefined;
+  const Component = (scope?.registry ?? customElements).get(is ?? tagName) as Constructor<CustomElement> | undefined;
   const definition = Component && _getServerRender(Component);
   if (!Component || (!definition && is === undefined)) {
     _ssrStartTag(out, context, config);
     return;
   }
 
-  _renderComponent(out, tagName, is, Component, definition, bind);
+  _renderComponent(out, tagName, is, Component, definition, bind, scope);
 }
 
 /**
@@ -252,12 +260,18 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  *   serialized, if any: the ones of the root of a page or of a component a static one renders, written into the
  *   `data-xd-inputs` attribute of its start tag, which the browser sets them from (see `CustomElement`). Set once the
  *   template is rendered, the attribute is never read by the code of the component.
+ * @param scope - The scope the component is created in, `undefined` for the global registry: its element holds the
+ *   name of the scope (see `_SCOPE_ATTRIBUTE`), and its shadow root no registry.
  */
-export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>): void {
+export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): void {
   collectEvents(Component, definition);
-  const element = new Component();
+  const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
   if (is !== undefined) {
     element.setAttribute('is', is);
+  }
+
+  if (scope) {
+    element.setAttribute(_SCOPE_ATTRIBUTE, scope.name);
   }
 
   const serializedInputs = bind(element);
@@ -265,7 +279,7 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
 
   // The start tag is written in its place once the template is rendered, with the attributes of the host
   const startTag = out.push('') - 1;
-  definition ? renderShadowRoot(out, element, definition) : element.setAttribute(_CLIENT_ATTRIBUTE, '');
+  definition ? renderShadowRoot(out, element, definition, scope !== undefined) : element.setAttribute(_CLIENT_ATTRIBUTE, '');
   _applyHostAttributes(element, element);
   const hydrate = getSsrMetadata(Component)?.hydrate;
   if (hydrate && hydrate !== 'load') {
@@ -285,14 +299,19 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
  * template. The `<style>` elements hold the nonce of the `Content-Security-Policy` of the response, if any. Rendered
  * outside of a page, by code calling the helpers by itself, the elements keep their `style` attribute.
  *
+ * A shadow root holding elements of a scope, the one of a component of a scope or of a template naming scopes (see
+ * `ServerRenderFunction.scoped`), has no registry (`shadowrootcustomelementregistry`): the browser gives each element
+ * its own before the hydration (see `claimShadowRoot` of core).
+ *
  * @param out - The output.
  * @param element - The element of the component, bound.
  * @param definition - What the server renders the component with.
+ * @param inScope - Whether the component is created in a scope.
  */
-function renderShadowRoot(out: ServerOutput, element: CustomElement, definition: ServerRenderDefinition): void {
+function renderShadowRoot(out: ServerOutput, element: CustomElement, definition: ServerRenderDefinition, inScope: boolean): void {
   const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
   const { nonce } = runtime;
-  out.push('<template shadowrootmode="open">');
+  out.push(writeShadowRootTemplate(element.shadowRoot, inScope || !!definition.render.scoped));
   if (definition.css) {
     out.push(`<style${writeNonceAttribute(nonce)}>${escapeRawText(definition.css, 'style')}</style>`);
   }
@@ -309,6 +328,41 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   _renderInTree(styles, () => definition.render.call(element, out));
   out[slot] = writeShadowStyles(out.slice(slot + 1), styles, nonce);
   out.push('</template>');
+}
+
+/**
+ * Writes the start tag of the declarative shadow root of a component, with the options its `@WebComponent` declares
+ * (`shadowRoot`), which the parser of the browser gives the shadow root it attaches: the shadow root the component
+ * adopts when it hydrates has them already. The server assigns no slot: with `slotAssignment: 'manual'`, the component
+ * assigns them once it hydrates.
+ *
+ * @param root - The shadow root the element attached, `null` for an element attaching none.
+ * @param scoped - Whether the shadow root holds elements of a scope, which leaves it without registry.
+ * @returns The start tag.
+ */
+function writeShadowRootTemplate(root: Pick<ShadowRoot, 'clonable' | 'delegatesFocus' | 'serializable' | 'slotAssignment'> | null, scoped: boolean): string {
+  let tag = '<template shadowrootmode="open"';
+  if (scoped) {
+    tag += ' shadowrootcustomelementregistry';
+  }
+
+  if (root?.delegatesFocus) {
+    tag += ' shadowrootdelegatesfocus';
+  }
+
+  if (root?.slotAssignment === 'manual') {
+    tag += ' shadowrootslotassignment="manual"';
+  }
+
+  if (root?.serializable) {
+    tag += ' shadowrootserializable';
+  }
+
+  if (root?.clonable) {
+    tag += ' shadowrootclonable';
+  }
+
+  return tag + '>';
 }
 
 /**
@@ -346,16 +400,17 @@ function collectEvents(Component: Constructor<CustomElement>, definition: Server
 }
 
 /**
- * Creates the states merging the sources of the `class` and of the `style` of an element written through the runtime,
- * before its bindings are applied, and merges its other attributes, whose states are created when a source first writes
- * them (see `_mergeAttributes`): its template, its directives and the component it is all write them once, merged with
- * the precedence of the client, whatever the order they are applied in, so that the final value is written.
+ * Creates the states merging the sources of the `class`, of the `style` and of the `part` of an element written through
+ * the runtime, before its bindings are applied, and merges its other attributes, whose states are created when a source
+ * first writes them (see `_mergeAttributes`): its template, its directives and the component it is all write them once,
+ * merged with the precedence of the client, whatever the order they are applied in, so that the final value is written.
  *
  * @param element - The element.
  */
 function prepareStyling(element: Element): void {
   _createStylingState(element, 'class');
   _createStylingState(element, 'style');
+  _createStylingState(element, 'part');
   _mergeAttributes(element);
 }
 
@@ -419,8 +474,9 @@ function valueOf({ value }: ServerAttribute, context: _Context): unknown {
  */
 function applyDirectives(element: ServerElement, context: _Context, directives: readonly ServerDirective[]): void {
   for (let i = 0; i < directives.length; i++) {
-    const { selector, attributes, order } = directives[i];
-    const Directive = _resolveDirective(selector, CustomDirective);
+    const descriptor = directives[i];
+    const { attributes, order } = descriptor;
+    const Directive = _resolveDirective(descriptor, CustomDirective, context);
     const directive = new Directive();
     directive[_SET_DIRECTIVE_ELEMENT] = element as unknown as Element;
     directive[_DIRECTIVE_ORDER] = order ?? 0;

@@ -37,7 +37,7 @@ import { declareExpression } from '../../utils/module-code/module-code.utils';
  * @throws If the template the name refers to creates its content in another namespace.
  */
 export async function generateRender(node: RenderNode, parentNode: string, index: string, generatorContext: GeneratorContext, anchor: string | null, separated: boolean): Promise<GeneratorTransitionFunctionReturnType> {
-  const template = getRenderedTemplate(node, name => generatorContext.getTemplateNamespace(name), generatorContext.namespace);
+  const template = getRenderedTemplate(node, generatorContext, generatorContext.namespace);
   const renderKey = getBlockIdentifier('render', parentNode, index);
   const args = new Array<string>();
   let variables: readonly number[] | undefined;

@@ -1,0 +1,72 @@
+/**
+ * The elements the browser can focus by their nature, or by a `tabindex`.
+ */
+const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
+
+/**
+ * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
+ * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
+ * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert element is left
+ * out with all its content. The order of a positive `tabindex` is not followed.
+ *
+ * @param container - The element whose descendants are collected, itself excluded.
+ * @returns The elements, in order.
+ */
+export function collectTabbables(container: Element): HTMLElement[] {
+  const tabbables = new Array<HTMLElement>();
+  collectTabbablesOf(container.shadowRoot ?? container, tabbables);
+  return tabbables;
+}
+
+/**
+ * Gives the element holding the focus, inside the shadow roots of the components holding it.
+ *
+ * @param root - The document, or a shadow root, whose active element is read.
+ * @returns The innermost element holding the focus, or `null` when none does.
+ */
+export function deepActiveElement(root: DocumentOrShadowRoot = document): Element | null {
+  let active = root.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+
+  return active;
+}
+
+/**
+ * Adds to a list the elements the Tab key reaches among the children a parent shows: the elements assigned to a slot,
+ * else its own children.
+ *
+ * @param parent - The parent: an element, a shadow root or a slot.
+ * @param tabbables - The list the elements are added to.
+ */
+function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[]): void {
+  const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements({ flatten: true }) : undefined;
+  const children = assigned?.length ? assigned : parent.children;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.hasAttribute('hidden') || child.hasAttribute('inert')) {
+      continue;
+    }
+
+    if (child instanceof HTMLElement && isTabbable(child)) {
+      tabbables.push(child);
+    }
+
+    collectTabbablesOf(child.shadowRoot ?? child, tabbables);
+  }
+}
+
+/**
+ * Tells whether the Tab key reaches an element: focusable, not disabled, without a negative `tabindex`, and rendered.
+ *
+ * @param element - The element.
+ * @returns `true` when the Tab key reaches it.
+ */
+function isTabbable(element: HTMLElement): boolean {
+  // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
+  return element.matches(FOCUSABLE)
+    && (!element.hasAttribute('tabindex') || element.tabIndex >= 0)
+    && !(element as HTMLButtonElement).disabled
+    && (element.checkVisibility === undefined || element.checkVisibility());
+}

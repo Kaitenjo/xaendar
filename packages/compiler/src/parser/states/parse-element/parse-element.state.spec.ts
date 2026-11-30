@@ -27,6 +27,23 @@ describe('parseElement', () => {
     expect(() => parse(template)).toThrow(message);
   });
 
+  it('parses the scope a tag names, closed by its tag name or by the tag as written', () => {
+    const template = '<legacy:acme-button>a</acme-button><my-scope:acme-card></my-scope:acme-card>';
+    const [node, closed] = parse(template) as ElementNode[];
+    const close = template.lastIndexOf('acme-card');
+
+    expect(node).toMatchObject({ tagName: 'acme-button', scope: 'legacy', scopeSpan: { start: 1, end: 7 }, nameSpan: { start: 8, end: 19 }, closeNameSpan: { start: 23, end: 34 } });
+    expect(closed).toMatchObject({ tagName: 'acme-card', scope: 'my-scope', closeNameSpan: { start: close, end: close + 9 } });
+    expect((parse('<acme-card></acme-card>')[0] as ElementNode).scope).toBeUndefined();
+  });
+
+  it.each([
+    ['an invalid name of scope', '<le.gacy:acme-button></acme-button>', 'Scope name "le.gacy" is invalid'],
+    ['a native element', '<legacy:div></div>', '<legacy:div> names a scope, which holds only components: div is not a custom element name']
+  ])('throws for a tag naming a scope with %s', (_description, template, message) => {
+    expect(() => parse(template)).toThrow(message);
+  });
+
   it('parses a self-closing element', () => {
     const [node] = parse('<input />') as ElementNode[];
     expect(node).toMatchObject({ tagName: 'input', children: [] });
@@ -182,7 +199,7 @@ describe('parseElement', () => {
       ['in a branch', '<button @if (cond()) { is="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch: it decides the class of the element when it is created'],
       ['in a nested branch', '<button @if (cond()) { @if (other()) { is="copy-button" } }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['written with attr.', '<button attr.is="copy-button"></button>', 'attr.is cannot be written: is decides the class of a customized built-in element when it is created'],
-      ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name and its parameters']
+      ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name, its parameters and static attributes']
     ])('rejects an is attribute %s', (_description, template, message) => {
       expect(() => parse(template)).toThrow(message);
     });
@@ -229,9 +246,9 @@ describe('parseElement', () => {
 
     it('parses a valueless attribute followed by a structural directive, on the element and in a conditional binding', () => {
       const [node] = parse('<span hidden *hasRole(role="admin") @if (cond()) { disabled *visible }></span>') as ElementNode[];
-      expect(node.attributes).toMatchObject([{ name: 'hidden', value: 'true' }]);
+      expect(node.attributes).toMatchObject([{ name: 'hidden', value: '', bare: true }]);
       expect(node.structuralDirectives.map(({ selector }) => selector)).toEqual(['hasRole']);
-      expect(node.conditionalBindings[0].branches[0]).toMatchObject({ attributes: [{ name: 'disabled', value: 'true' }], structuralDirectives: [{ selector: 'visible' }] });
+      expect(node.conditionalBindings[0].branches[0]).toMatchObject({ attributes: [{ name: 'disabled', value: '', bare: true }], structuralDirectives: [{ selector: 'visible' }] });
     });
 
     it.each([
@@ -365,7 +382,8 @@ describe('parseElement', () => {
 
       it.each([
         ['shadowrootmode', '<template shadowrootmode="open"></template>'],
-        ['shadowrootclonable', '<template shadowrootclonable></template>']
+        ['shadowrootclonable', '<template shadowrootclonable></template>'],
+        ['shadowrootslotassignment', '<template shadowrootslotassignment="manual"></template>']
       ])('throws for a <template> declaring a shadow root with %s, pointing to it', (name, template) => {
         expect(() => parse(template)).toThrow(`A <template> cannot declare a shadow root with "${name}": the server writes the shadow root of each component`);
         expect(() => parse(template)).toThrow(expect.objectContaining({ span: expect.objectContaining({ start: template.indexOf(name) }) }));
@@ -397,19 +415,28 @@ describe('parseElement', () => {
 
     it.each([
       ['type arguments', '<template(string) row()></template>', 'string'],
-      ['an attribute', '<template row() class="a"></template>', 'class="a"'],
+      ['an attribute bound to an expression', '<template row() title="{a}"></template>', 'title="{a}"'],
+      ['an attr. binding', '<template row() attr.title="a"></template>', 'attr.title="a"'],
       ['a class binding', '<template row() class.on="{a}"></template>', 'class.on'],
       ['an event', '<template row() (click)="go()"></template>', '(click)="go()"'],
       ['a conditional binding', '<template row() @if (on()) { title="a" }></template>', '@if (on()) { title="a" }'],
       ['a directive', '<template row() @@tint></template>', 'tint'],
       ['a structural directive', '<template row() *hasRole></template>', 'hasRole']
     ])('throws for a template declaring %s, pointing to it', (_description, template, binding) => {
-      expect(() => parse(template)).toThrow('A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it');
+      expect(() => parse(template)).toThrow('A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it');
       expect(() => parse(template)).toThrow(expect.objectContaining({ span: expect.objectContaining({ start: template.indexOf(binding) }) }));
     });
 
+    it('keeps the static attributes of a template, the ones a component given it as content reads', () => {
+      const template = '<template column(order: Order) header="Total" sortable></template>';
+      const node = parse(template)[0] as TemplateNode;
+
+      expect(node.attributes?.map(({ name, value, bare }) => [name, value, bare])).toEqual([['header', 'Total', undefined], ['sortable', '', true]]);
+      expect((parse('<template row()></template>')[0] as TemplateNode).attributes).toBeUndefined();
+    });
+
     it('throws for invalid parameters', () => {
-      expect(() => parse('<template row(item)></template>')).toThrow('The parameter \'item\' of template "row" needs a type or a default value, e.g. item: string or item = \'\'');
+      expect(() => parse('<template row(item?)></template>')).toThrow('The parameter \'item?\' of template "row" needs a type, e.g. item?: string');
     });
   });
 

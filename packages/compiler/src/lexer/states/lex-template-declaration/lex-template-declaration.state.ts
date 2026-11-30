@@ -52,7 +52,7 @@ export function lexTemplateDeclaration(cursor: LexerCursor, _context: LexerTrans
         break;
 
       case EQUAL_THEN:
-        throw 'A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it takes no attributes';
+        throw 'The name of a template is followed by its parameters, not by a value, e.g. <template row(item: Item)>';
 
       default:
         if (parameters !== undefined) {

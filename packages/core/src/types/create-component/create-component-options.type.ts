@@ -1,5 +1,6 @@
 import type { NoArgsFunction } from '@xaendar/types';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { ElementScope } from '../element-scope/element-scope.type';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { BindableEvents } from './bindable-events.type';
 import type { BindableProperties } from './bindable-properties.type';
@@ -38,6 +39,11 @@ export type CreateComponentOptions<Component extends CustomDirective | CustomEle
    * The custom directives to apply to the component, once it is mounted.
    */
   directives?: { [Index in keyof Directives]: CreateComponentDirective<Directives[Index]> },
+  /**
+   * The scope the component is created in (see `createScope`), under the name the scope gives it: its template renders
+   * in the scope the tags and the selectors the scope holds. Left out, the component is created globally.
+   */
+  scope?: ElementScope,
   /**
    * The nodes to append to the component, as its children, once it is mounted and its directives are applied: the content
    * its template projects into its slots, a named one through the `slot` attribute of the node. A `DocumentFragment` is

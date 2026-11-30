@@ -22,6 +22,90 @@ afterAll(() => {
  */
 const diagnose = async (source: string) => getTemplateDiagnostics(await project.analyze(source)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
 
+describe('getTemplateDiagnostics of an exportparts', () => {
+  it('warns on a name of exportparts the component does not expose, read from its template', async () => {
+    project.write('src/child.html', '<b part="label"></b>');
+    const diagnostics = await diagnose('@import { Child } from \'./child\';\n<my-child label="a" exportparts="label, nope: other"></my-child>');
+
+    expect(diagnostics).toEqual([
+      ['nope', '\'nope\' is not a part of <my-child>, which exposes label: exportparts forwards only the parts the component exposes.', DiagnosticCategory.Warning]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the templates passed as content', () => {
+  it('checks each template against the arguments the component renders it with', async () => {
+    project.write('src/list.html', '');
+    project.write('src/list.ts', [
+      'import { Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-list\', templateUrl: \'./list.html\' })',
+      'export class List {',
+      '  @Query.contentTemplate(\'row\')',
+      '  public accessor row!: QuerySignal<TemplateRef<[user: { name: string }, index: number]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { List } from \'./list\';\n';
+
+    expect(await diagnose(`${imports}<my-list><template row(user: { name: string })>{ user.name }</template></my-list>`)).toEqual([]);
+    expect(await diagnose(`${imports}<my-list><template row(user: number)></template></my-list>`)).toEqual([
+      ['row', expect.stringContaining('does not satisfy the expected type \'(user: { name: string; }, index: number) => void\''), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the templates passed under the same name', () => {
+  it('accepts a name given to several components, or several times to one reading them all, and reports a read of it', async () => {
+    project.write('src/grid.html', '');
+    project.write('src/grid.ts', [
+      'import { ContentTemplate, InputSignal, Property, Query, QuerySignal, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-grid\', templateUrl: \'./grid.html\' })',
+      'export class Grid<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplateAll(\'column\') public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { Grid } from \'./grid\';\n';
+    const grid = '<my-grid rows="{[{ id: 1, name: \'a\' }]}"><template column(row) header="Id">{ row.id }</template><template column(row) header="Name">{ row.name }</template></my-grid>';
+
+    expect(await diagnose(`${imports}${grid}${grid}`)).toEqual([]);
+    expect(await diagnose(`${imports}${grid}@render column({ id: 1, name: 'a' })`)).toEqual([
+      ['column', expect.stringContaining('Template "column" is declared more than once in this scope'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the parameters written without type', () => {
+  it('types them by the arguments the component renders the template with, a generic component instantiated by its inputs', async () => {
+    project.write('src/table.html', '');
+    project.write('src/table.ts', [
+      'import { InputSignal, Property, Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-table\', templateUrl: \'./table.html\' })',
+      'export class Table<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplate(\'cell\') public accessor cell!: QuerySignal<TemplateRef<[row: Row, index: number]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+    const imports = '@import { Table } from \'./table\';\n';
+
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row, index)>{ row.id + index }</template></my-table>`)).toEqual([]);
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row)>{ row.name }</template></my-table>`)).toEqual([
+      ['name', expect.stringContaining('Property \'name\' does not exist on type \'{ id: number; }\''), DiagnosticCategory.Error]
+    ]);
+    expect(await diagnose(`${imports}<my-table rows="{[{ id: 1 }]}"><template cell(row, index, extra)></template></my-table>`)).toContainEqual(
+      ['extra', expect.stringContaining('has no element at index \'2\''), DiagnosticCategory.Error]
+    );
+  }, TIMEOUT);
+
+  it('reports them where no component gives them a type', async () => {
+    expect(await diagnose('<template row(item)>{ item }</template>')).toEqual([
+      ['item', expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a @hydrate', () => {
   it('reports a trigger without elements to watch at the trigger, checking the content of the block too', async () => {
     const diagnostics = await diagnose('@hydrate (visible) { @client { <x-unknown></x-unknown> } }');
@@ -468,6 +552,7 @@ describe('getTemplateDiagnostics generic directives', () => {
     const source = `${imports}<p @@list<{ id: number; name: string }>(items="{ items }")></p>\n<p @@list<{ id: number; name: string }>(items="{ [{ id: 1 }] }")></p>`;
 
     const diagnostics = await diagnose(source);
+    console.log(JSON.stringify(diagnostics, null, 1));
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0][1]).toContain('name');
   }, TIMEOUT);

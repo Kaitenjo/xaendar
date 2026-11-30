@@ -25,7 +25,8 @@ describe('parseTemplateParameters', () => {
     ['no parameters', '', []],
     ['only whitespace and comments', ' /* none */ ', []],
     ['a trailing comma', 'item: Item, ', ['item']],
-    ['comments between the parameters', 'item: Item /* the row */, index: number', ['item', 'index']]
+    ['comments between the parameters', 'item: Item /* the row */, index: number', ['item', 'index']],
+    ['parameters without type, typed by the component the template is given to', 'user, index', ['user', 'index']]
   ])('accepts %s', (_description, text, names) => {
     expect(parseTemplateParameters(text, OFFSET, 'row').map(({ name }) => name)).toEqual(names);
   });
@@ -47,9 +48,8 @@ describe('parseTemplateParameters', () => {
     ['is a rest parameter', '...items: Item[]', 'cannot be a rest parameter'],
     ['is both optional and with a default value', 'count?: number = 1', 'cannot be both optional and with a default value: the default value already makes it optional'],
     ['has a modifier', 'public item: Item', 'cannot have modifiers or decorators'],
-    ['has neither a type nor a default value', 'item', 'needs a type or a default value, e.g. item: string or item = \'\''],
-    ['has an empty type', 'item:', 'needs a type or a default value, e.g. item: string or item = \'\''],
-    ['has an empty type and a default value', 'item: = 1', 'needs a type or a default value, e.g. item: string or item = \'\''],
+    ['has an empty type', 'item:', 'needs a type after its colon, e.g. item: string'],
+    ['has an empty type and a default value', 'item: = 1', 'needs a type after its colon, e.g. item: string'],
     ['is optional without a type', 'item?', 'needs a type, e.g. item?: string']
   ])('throws for a parameter that %s, pointing to it', (_description, text, reason) => {
     const parameters = `index: number, ${text}`;

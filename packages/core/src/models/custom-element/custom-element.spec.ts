@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
+import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core/signals';
 import { EffectOptions } from '@xaendar/core/signals';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { CLEANUP, CONNECTED_HOOKS, DISCONNECTED_HOOKS, HEADER, HYDRATE, IS_RENDERED } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect, effect } from '../../signals/effect/effect';
 import { input } from '../../signals/input/input';
 import type { _Context } from '../../types/context.type';
+import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
+import type { ElementProperties } from '../../types/element-types/element-properties.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
 import { EMPTY_LAYOUT, _scope, addCleanup, forEachChild, mountNode } from '../../utils/context/context.util';
@@ -15,6 +18,7 @@ import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
 import { CustomDirective } from '../custom-directive/custom-directive';
+import type { Output } from '../output/output';
 import { CustomElement } from './custom-element';
 
 /**
@@ -58,11 +62,11 @@ function createContext(onClear: NoArgsVoidFunction = () => undefined): _Context 
 }
 
 let counter = 0;
-function create(context?: _Context, styleSheet?: CSSStyleSheet): TestElement {
+function create(context?: _Context, ...styleSheets: CSSStyleSheet[]): TestElement {
   const name = `x-base-${counter++}`;
   const klass = class extends CustomElement { };
   if (context) {
-    _defineRender(klass, () => context, styleSheet);
+    _defineRender(klass, () => context, styleSheets);
   }
 
   customElements.define(name, klass);
@@ -111,6 +115,21 @@ describe('CustomElement', () => {
     expect(create().shadowRoot?.mode).toBe('open');
   });
 
+  it('attaches the shadow root with the options its @WebComponent declares, always open', () => {
+    const attachShadow = vi.spyOn(HTMLElement.prototype, 'attachShadow');
+    const name = `x-base-${counter++}`;
+    const klass = class extends CustomElement { };
+    const shadowRoot = { delegatesFocus: true, slotAssignment: 'manual', mode: 'closed' };
+    Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { selector: name, shadowRoot } });
+    customElements.define(name, klass);
+
+    const element = document.createElement(name);
+
+    expect(attachShadow).toHaveBeenCalledWith({ delegatesFocus: true, slotAssignment: 'manual', mode: 'open' });
+    expect(element.shadowRoot?.mode).toBe('open');
+    attachShadow.mockRestore();
+  });
+
   it('tells its elements by instanceof, through the subclasses too, and nothing else', () => {
     const element = create(createContext());
     const Subclass = element.constructor as typeof CustomElement;
@@ -140,13 +159,20 @@ describe('CustomElement', () => {
     element.remove();
   });
 
-  it('adopts the registered stylesheet on connection', () => {
-    const styleSheet = new CSSStyleSheet();
-    const element = create(createContext(), styleSheet);
+  it('adopts the registered stylesheets on connection, in their order, keeping the ones other code adopted after them', () => {
+    const base = new CSSStyleSheet();
+    const own = new CSSStyleSheet();
+    const added = new CSSStyleSheet();
+    const element = create(createContext(), base, own);
 
     document.body.appendChild(element);
+    expect(element.shadowRoot?.adoptedStyleSheets).toEqual([base, own]);
 
-    expect(element.shadowRoot?.adoptedStyleSheets).toEqual([styleSheet]);
+    element.shadowRoot!.adoptedStyleSheets = [...element.shadowRoot!.adoptedStyleSheets, added];
+    element.remove();
+    document.body.appendChild(element);
+
+    expect(element.shadowRoot?.adoptedStyleSheets).toEqual([base, own, added]);
     element.remove();
   });
 
@@ -174,7 +200,7 @@ describe('CustomElement', () => {
         return context;
       });
       const klass = class extends CustomElement { };
-      _defineRender(klass, render, styleSheet);
+      _defineRender(klass, render, styleSheet && [styleSheet]);
       customElements.define(name, klass);
       return render;
     }
@@ -1039,5 +1065,38 @@ describe('CustomElement', () => {
         element.remove();
       });
     });
+  });
+});
+
+describe('the types of the events and the inputs of a component', () => {
+  /**
+   * A component declaring an input with a transform, an aliased input, a model and an output, as the decorators type
+   * them.
+   */
+  abstract class TypedCard extends CustomElement {
+    public declare readonly size: InputSignal<number, string>;
+    public declare readonly heading: Aliased<InputSignal<string>, 'title'>;
+    public declare readonly value: ModelSignal<boolean>;
+    public declare readonly closed: Output<{ reason: string }>;
+    public declare readonly label: string;
+  }
+
+  it('types the listeners of the outputs, of the model changes and of the native events, keeping the generic ones', () => {
+    const card = null as unknown as TypedCard;
+    // Types only: nothing runs
+    if (card) {
+      card.addEventListener('closed', event => expectTypeOf(event.detail).toEqualTypeOf<{ reason: string }>());
+      card.addEventListener('valueChange', event => expectTypeOf(event.detail).toEqualTypeOf<boolean>());
+      card.addEventListener('click', event => expectTypeOf(event).toEqualTypeOf<HTMLElementEventMap['click']>());
+      card.addEventListener('other', (event: Event) => event);
+      card.removeEventListener('closed', event => event.detail.reason);
+    }
+
+    expectTypeOf<ElementEventMap<TypedCard>['closed']>().toEqualTypeOf<CustomEvent<{ reason: string }>>();
+    expectTypeOf<'closed' | 'valueChange' | 'click'>().toExtend<keyof ElementEventMap<TypedCard>>();
+  });
+
+  it('types the inputs by the name of their property, with the values they accept', () => {
+    expectTypeOf<ElementProperties<TypedCard>>().toEqualTypeOf<{ size?: string, heading?: string, value?: boolean }>();
   });
 });

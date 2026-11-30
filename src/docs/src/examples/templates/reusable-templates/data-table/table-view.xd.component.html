@@ -1,0 +1,20 @@
+<table>
+  <thead>
+    <tr>
+      @for (column of columns(); track $index) {
+        <th class.end="{column.attributes.align === 'end'}">{ column.attributes.header }</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows(); track $index) {
+      <tr>
+        @for (column of columns(); track $index) {
+          <td class.end="{column.attributes.align === 'end'}">
+            @render column.template(row)
+          </td>
+        }
+      </tr>
+    }
+  </tbody>
+</table>

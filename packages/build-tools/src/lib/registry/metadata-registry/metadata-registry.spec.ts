@@ -245,10 +245,14 @@ describe('registerLibrarySelectors() / getLibrarySelectorOwner()', () => {
     expect(getLibrarySelectorOwner('ui-card')).toBeUndefined();
   });
 
-  it('rejects a selector another library defines', () => {
-    registerLibrarySelectors('@acme/ui', ['ui-card']);
+  it('leaves a selector to the library defining it first, describing the conflict', () => {
+    expect(registerLibrarySelectors('@acme/ui', ['ui-card'])).toBeUndefined();
 
-    expect(registerLibrarySelectors('@other/kit', ['kit-card', 'ui-card'])).toBe('Selector "ui-card" is defined by both @acme/ui and @other/kit: an application can define it only once.');
+    expect(registerLibrarySelectors('@other/kit', ['ui-card', 'kit-card', 'ui-card'])).toEqual([
+      'Selector "ui-card" is defined by both @acme/ui and @other/kit: @acme/ui defines it globally, use the one of @other/kit through a scope (createScope)',
+      'Selector "ui-card" is defined by both @acme/ui and @other/kit: @acme/ui defines it globally, use the one of @other/kit through a scope (createScope)'
+    ]);
     expect(getLibrarySelectorOwner('ui-card')).toBe('@acme/ui');
+    expect(getLibrarySelectorOwner('kit-card')).toBe('@other/kit');
   });
 });

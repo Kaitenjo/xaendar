@@ -546,7 +546,7 @@ describe('_renderElement', () => {
     _renderElement(parent, context, anchor, { tagName: 'circle', namespace: 1 });
     _renderElement(parent, context, anchor, { tagName: 'button', is: 'copy-button' });
 
-    expect(element.mock.calls).toEqual([[context, parent, 'article', undefined, undefined], [context, parent, 'circle', 1, undefined], [context, parent, 'button', undefined, 'copy-button']]);
+    expect(element.mock.calls).toEqual([[context, parent, 'article', undefined, undefined, undefined], [context, parent, 'circle', 1, undefined, undefined], [context, parent, 'button', undefined, 'copy-button', undefined]]);
     expect(mount).toHaveBeenCalledWith(created, parent, anchor);
     expect(parent.firstChild).toBe(created);
   });
@@ -865,6 +865,24 @@ describe('_renderElement', () => {
       await flush();
       expect(element.className).toBe('base wide');
       expect((element as HTMLElement).style.getPropertyValue('width')).toBe('1px');
+    });
+
+    it('merges the part of a branch with the one of the element, giving it back when it is no longer selected', async () => {
+      const enabled = signal(true);
+      const element = render(document.createElement('div'), createRoot(), {
+        styling: 4,
+        attributes: [{ name: 'part', text: 'tab', statics: ['tab', true], setter: _setStyling }],
+        conditionalBindings: [ifBinding({
+          condition: () => enabled(),
+          styling: 4,
+          attributes: [{ name: 'part', keys: ['tab', 'selected'], values: [() => false, () => true], setter: _setExpressionStyling, unbind: _removeStyling }]
+        })]
+      });
+      expect(element.getAttribute('part')).toBe('selected');
+
+      enabled.set(false);
+      await flush();
+      expect(element.getAttribute('part')).toBe('tab');
     });
 
     it('merges an attribute of a branch with the one a directive of the element writes, giving the value of the directive back when the branch is no longer selected', async () => {

@@ -1,4 +1,4 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { basename } from 'node:path';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit } from 'vscode-languageserver/node';
@@ -335,7 +335,8 @@ export class XaendarLanguageServer {
   /**
    * Proposes the completions at the cursor in a template: in the path of an `@import`, the modules and directories;
    * between its braces, the components and directives the module declares; on the tag name of an element or the
-   * selector of a directive, the components and directives imported by the template; on the name of an attribute or
+   * selector of a directive, the components and directives imported by the template; on the name of a `<template>`
+   * among the children of a component, the templates it reads from its content; on the name of an attribute or
    * event, the bindings of the component or directive, and after `style.` the CSS properties, then their units; after a `@`, the blocks that can be written there; between the
    * parentheses of a `@defer` or of a `@hydrate`, their triggers, and of a `@placeholder` or of a `@loading`, their
    * parameters; in an
@@ -359,9 +360,11 @@ export class XaendarLanguageServer {
     const completions = isTemplate(document)
       ? getTemplateImportPathCompletions(templatePath, document.getText(), offset)
         ?? await getTemplateImportCompletions(templatePath, document.getText(), offset)
+        ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset)
         ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset)
         ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset)
         ?? getTemplateTriggerCompletions(document.getText(), offset)
+        ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset)
         ?? getTemplateStyleCompletions(document.getText(), offset)
         ?? getTemplateKeyEventCompletions(document.getText(), offset)
         ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset)

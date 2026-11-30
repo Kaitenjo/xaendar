@@ -1,0 +1,13 @@
+:host {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+ex-optional-footer-panel {
+  justify-self: stretch;
+}
+
+p {
+  margin: 0;
+}

@@ -7,7 +7,7 @@ import type { ContextCache } from '../types/context-cache.type';
 import type { ImportedSymbol } from '../types/imported-symbol.type';
 import { compile, parseTemplate, typeCheckTemplate, typeCheckTemplateTolerant } from './compile';
 
-const component = { type: 'component', selector: 'a-b', properties: new Map(), events: new Map() };
+const component = { type: 'component', selector: 'a-b', className: 'AB', modulePath: '/base/a-b.ts', properties: new Map(), events: new Map() };
 const createCache = () => ({ getOrInsert: vi.fn(async () => component as never), getImport: vi.fn(async () => component as never), set: vi.fn() }) satisfies ContextCache;
 
 /**
@@ -122,6 +122,89 @@ describe('compile', () => {
     expect(checked).toMatch(/name: 'src',\s+value: img1\$src,\s+url: true,\s+setter/);
     expect(checked).toMatch(/name: 'srcset',\s+value: img1\$srcset,\s+url: true,/);
     expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: true,/);
+  });
+
+  it('compiles the elements and the directives of a scope the template imports, by the name of the scope', async () => {
+    const button = { ...component, className: 'AcmeButton', selector: 'acme-button', modulePath: '/v1/button.ts', properties: new Map([['label', { name: 'label', type: 'string' }]]) };
+    const tooltip = { type: 'directive', className: 'Tooltip', selector: 'tooltip', modulePath: '/v1/tooltip.ts', properties: new Map(), events: new Map() };
+    const scope = { name: 'legacy', elements: [{ key: 'acme-button', imported: 'AcmeButton', local: 'AcmeButton', path: '@acme/v1', baseDir: '/base' }], directives: [{ key: 'tooltip', imported: 'Tooltip', local: 'Tooltip', path: '@acme/v1', baseDir: '/base' }] };
+    const cache: ContextCache = {
+      getOrInsert: async selector => ({ ...component, selector }) as never,
+      getImport: async imported => (imported === 'old' ? { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope } : imported === 'AcmeButton' ? button : tooltip) as never,
+      set: () => undefined
+    };
+    const template = '@import { old } from \'./scopes\';\n<legacy:acme-button label="{ 1 }" @@legacy:tooltip *legacy:tooltip>x</acme-button>';
+
+    const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], cache });
+
+    expect(javascript).toContain('import { old as __import_old } from \'/base/scopes.ts\';');
+    expect(javascript).toMatch(/tagName: 'acme-button',\s+scope: __import_old,/);
+    expect(javascript).toContain('directives: [{ selector: \'tooltip\', scope: __import_old }]');
+    expect(javascript).toContain('structuralDirectives: [{ selector: \'tooltip\', scope: __import_old }]');
+    expect(typescript.text).toContain('(1) satisfies string;');
+    // The generator alone finds the other components in the cache of the project
+    const generated = await compile(`${template}<x-y title="a"></x-y>`, { templateDir: '/base', signals: [], cache });
+    expect(generated).toContain('scope: __import_old');
+    expect(await compile('<x-y title="a"></x-y>', { templateDir: '/base', signals: [], cache })).not.toContain('scope:');
+  });
+
+  it('rejects two scopes the template imports with the same name, and an element of a scope that is not a component', async () => {
+    const scope = { name: 'legacy', elements: [{ key: 'acme-button', imported: 'Tooltip', local: 'Tooltip', path: '@acme/v1', baseDir: '/base' }], directives: [] };
+    const cache: ContextCache = {
+      getOrInsert: async selector => ({ ...component, selector }) as never,
+      getImport: async imported => (imported === 'Tooltip' ? { type: 'directive', selector: 'tooltip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope: { ...scope, elements: [] } }) as never,
+      set: () => undefined
+    };
+
+    await expect(compile('@import { first, second } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache })).rejects.toThrow('first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors');
+    const wrong = { ...cache, getImport: async (imported: string) => (imported === 'Tooltip' ? { type: 'directive', selector: 'tooltip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope }) as never };
+    await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: wrong })).rejects.toThrow('Element "acme-button" of the scope "legacy" is Tooltip, which is not a component');
+    const directives = { ...cache, getImport: async (imported: string) => (imported === 'Tooltip' ? { type: 'component', selector: 'acme-tip' } : { type: 'symbol', modulePath: '/base/scopes.ts', reactive: false, scope: { ...scope, elements: [], directives: scope.elements } }) as never };
+    await expect(compile('@import { first } from \'./scopes\';\n<p></p>', { baseDir: '/base', signals: [], cache: directives })).rejects.toThrow('Directive "acme-button" of the scope "legacy" is Tooltip, which is not a directive');
+  });
+
+  it('checks in development the classes the template uses without a scope, leaving out the lazy, deferred, scoped and built-in ones', async () => {
+    const { SyntaxKind } = await import('typescript');
+    const metadatas: Record<string, object> = {
+      'x-eager': { ...component, selector: 'x-eager', className: 'Eager', modulePath: '/base/eager.ts' },
+      'x-default': { ...component, selector: 'x-default', className: 'Fallback', modulePath: '/base/default.ts', typescriptNodes: { klass: { modifiers: [{ kind: SyntaxKind.ExportKeyword }, { kind: SyntaxKind.DefaultKeyword }] } } },
+      'x-plain': { ...component, selector: 'x-plain', className: 'Plain', modulePath: '/base/plain.ts', typescriptNodes: { klass: {} } },
+      'x-library': { ...component, selector: 'x-library', className: 'Library', modulePath: '/lib/library.d.ts', importPath: '@acme/ui/library' },
+      'x-lazy': { ...component, selector: 'x-lazy', className: 'Lazy', modulePath: '/base/lazy.ts' },
+      'x-deferred': { ...component, selector: 'x-deferred', className: 'Deferred', modulePath: '/base/deferred.ts' },
+      'copy-button': { ...component, selector: 'copy-button', className: 'Copy', modulePath: '/base/copy.ts', extends: 'button' },
+      '@@tip': { type: 'directive', selector: 'tip', className: 'Tip', modulePath: '/base/tip.ts', properties: new Map(), events: new Map() },
+      '@@mismatched': { ...component, selector: 'mismatched', className: 'Wrong', modulePath: '/base/wrong.ts' }
+    };
+    const cache: ContextCache = {
+      getOrInsert: async selector => {
+        if (!(selector in metadatas)) {
+          throw new Error(`No metadata for ${selector}`);
+        }
+
+        return metadatas[selector] as never;
+      },
+      getImport: async () => component as never,
+      set: () => undefined
+    };
+    const template = '@import lazy { Lazy } from \'./lazy\';\n<x-eager @@tip @@mismatched></x-eager><x-default /><x-plain /><x-library /><x-lazy /><button is="copy-button"></button>@defer (idle) { <x-deferred /> }';
+
+    const javascript = await compile(template, { signals: [], cache });
+
+    expect(javascript.startsWith([
+      'import { Eager as __global0 } from \'/base/eager.ts\';',
+      'import { Tip as __global1 } from \'/base/tip.ts\';',
+      'import { default as __global2 } from \'/base/default.ts\';',
+      'import { Plain as __global3 } from \'/base/plain.ts\';',
+      'import { Library as __global4 } from \'@acme/ui/library\';'
+    ].join('\n'))).toBe(true);
+    expect(javascript.endsWith('\n\nif (typeof __XAENDAR_DEV__ !== \'boolean\' || __XAENDAR_DEV__) {\n  _checkGlobals([[\'x-eager\', __global0], [\'@@tip\', __global1], [\'x-default\', __global2], [\'x-plain\', __global3], [\'x-library\', __global4]]);\n}')).toBe(true);
+    expect(await compile('<p></p>', { signals: [], cache })).not.toContain('_checkGlobals');
+    expect(await compile('<p></p>', { signals: [] } as never)).not.toContain('_checkGlobals');
+  });
+
+  it('rejects a qualified element whose scope the template does not import', async () => {
+    await expect(compile('<legacy:acme-button></acme-button>', { signals: [], cache: { ...createCache(), getOrInsert: async () => undefined as never } })).rejects.toThrow('legacy:acme-button names a scope the template does not import');
   });
 
   it('compiles a @hydrate loading the modules of the components only its content renders, and type-checks the expression of when', async () => {

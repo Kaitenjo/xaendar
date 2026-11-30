@@ -450,7 +450,50 @@ describe('ClaimNodes', () => {
     });
   });
 
+  it('creates an element not matching the server in the scope its tag names', () => {
+    const parent = parse('<div></div>');
+    const registry = { get: () => undefined } as unknown as CustomElementRegistry;
+    const createElement = vi.spyOn(document, 'createElement');
+
+    nodeStrategy.element(context, parent, 'acme-button', undefined, undefined, { name: 'legacy', registry, directives: undefined });
+
+    expect(createElement).toHaveBeenCalledWith('acme-button', { customElementRegistry: registry });
+  });
+
   describe('shadow root', () => {
+    it('gives the elements of a shadow root without registry theirs, the deepest first, before adopting them', async () => {
+      const initialized = new Array<[string, string]>();
+      class FakeRegistry {
+        public define(): void {
+          // Nothing to define
+        }
+
+        public initialize(element: Element): void {
+          initialized.push(['legacy', element.localName]);
+        }
+      }
+
+      vi.stubGlobal('CustomElementRegistry', FakeRegistry);
+      const { createScope } = await import('../element-scope/element-scope.util');
+      createScope('legacy', {});
+      const initialize = vi.fn((node: Node) => initialized.push(['global', (node as Element).localName ?? '#root']));
+      Object.assign(customElements, { initialize });
+      const root = document.createElement('x-host').attachShadow({ mode: 'open' });
+      Object.defineProperty(root, 'customElementRegistry', { value: null });
+      root.innerHTML = '<acme-card data-xd-scope="legacy"><acme-icon></acme-icon></acme-card><p><acme-badge data-xd-scope="missing"></acme-badge></p>';
+
+      try {
+        claimShadowRoot(root);
+      } finally {
+        delete (customElements as Partial<CustomElementRegistry>).initialize;
+        vi.unstubAllGlobals();
+      }
+
+      expect(initialized).toEqual([['global', 'acme-badge'], ['global', 'acme-icon'], ['legacy', 'acme-card'], ['global', '#root']]);
+      expect(root.innerHTML).toBe('<acme-card><acme-icon></acme-icon></acme-card><p><acme-badge></acme-badge></p>');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered <acme-badge> of scope "missing" in <x-host>, but the browser created no scope with that name: its element gets the global registry');
+    });
+
     it('removes the <style> elements the server wrote first, once the elements of the root take the declarations of their rule into their inline style', () => {
       const host = document.body.appendChild(document.createElement('div'));
       const root = host.attachShadow({ mode: 'open' });

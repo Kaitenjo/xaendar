@@ -16,6 +16,11 @@ import { _applyHostAttributes, _bindHost } from '../host-bindings/host-bindings.
 import { _removeAttribute, _setExpressionProperty } from '../render-element/render-element.util';
 import { _prepareAttributes, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, removeTemplateAttribute, writeTemplateAttribute } from './attribute-binding.util';
 
+/**
+ * The context rendering the elements prepared: its component is in no scope.
+ */
+const PREPARE_CONTEXT = [] as unknown as _Context;
+
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
@@ -88,7 +93,7 @@ const branchApplying = (selector: string): RenderElementConditionalBinding[] => 
  * Creates the states of attributes, as for an element a branch of which applies a directive not registered yet, which
  * may write any of them.
  */
-const prepareAll = (element: Element, shared: string[]) => _prepareAttributes(element, elementOf({ shared, sharedAlways: true, conditionalBindings: branchApplying('not-registered-yet') }));
+const prepareAll = (element: Element, shared: string[]) => _prepareAttributes(element, elementOf({ shared, sharedAlways: true, conditionalBindings: branchApplying('not-registered-yet') }), PREPARE_CONTEXT);
 
 describe('attributes written with attr.', () => {
   it('write the attribute of a component, never its input of the same name', async () => {
@@ -235,7 +240,7 @@ describe('merging the template, the directives and the component', () => {
   it('keeps no state for an attribute a single level writes, on an element whose other attributes are merged', () => {
     _defineDirective('mergeOne', directiveOf({ id: 'id', role: 'role' }, { id: 'directive', role: 'note' }));
     const element = document.createElement('div');
-    _prepareAttributes(element, elementOf({ shared: ['id', 'title'], directives: [{ selector: 'mergeOne' }] }));
+    _prepareAttributes(element, elementOf({ shared: ['id', 'title'], directives: [{ selector: 'mergeOne' }] }), PREPARE_CONTEXT);
     const scope = _scope(null, EMPTY_LAYOUT);
     _setExpressionAttribute(scope, element, sharedOf('id', () => 'template'));
     _setExpressionAttribute(scope, element, sharedOf('title', () => 'title'));
@@ -277,13 +282,13 @@ describe('_prepareAttributes', () => {
     _defineDirective('branchNothing', directiveOf({}, {}));
     const declared = document.createElement('div');
     const nested: RenderElementConditionalBinding[] = [{ branches: [{ condition: () => false, directives: [{ selector: 'branchNothing' }], conditionalBindings: branchApplying('branchTitle') }, { condition: () => false }] }];
-    _prepareAttributes(declared, elementOf({ shared: ['id', 'title'], sharedAlways: true, conditionalBindings: nested }));
+    _prepareAttributes(declared, elementOf({ shared: ['id', 'title'], sharedAlways: true, conditionalBindings: nested }), PREPARE_CONTEXT);
     expect(_hasAttributeState(declared, 'title')).toBe(true);
     expect(_hasAttributeState(declared, 'id')).toBe(false);
 
     // A directive applied by its class
     const byClass = document.createElement('div');
-    _prepareAttributes(byClass, elementOf({ shared: ['title'], sharedAlways: true, conditionalBindings: [{ branches: [{ condition: () => false, directives: [{ selector: directiveOf({ title: 'title' }, {}) }] }] }] }));
+    _prepareAttributes(byClass, elementOf({ shared: ['title'], sharedAlways: true, conditionalBindings: [{ branches: [{ condition: () => false, directives: [{ selector: directiveOf({ title: 'title' }, {}) }] }] }] }), PREPARE_CONTEXT);
     expect(_hasAttributeState(byClass, 'title')).toBe(true);
   });
 
@@ -291,18 +296,27 @@ describe('_prepareAttributes', () => {
     _defineDirective('prepareAttributes', directiveOf({ id: 'id' }, {}));
     _defineDirective('prepareNothing', directiveOf({ kind: 'class' }, {}));
     const element = document.createElement('div');
-    _prepareAttributes(element, elementOf({ shared: ['id', 'title'], directives: [{ selector: 'prepareNothing' }, { selector: 'prepareAttributes' }] }));
+    _prepareAttributes(element, elementOf({ shared: ['id', 'title'], directives: [{ selector: 'prepareNothing' }, { selector: 'prepareAttributes' }] }), PREPARE_CONTEXT);
     expect(_hasAttributeState(element, 'id')).toBe(true);
     expect(_hasAttributeState(element, 'title')).toBe(false);
 
     const native = document.createElement('div');
-    _prepareAttributes(native, elementOf({ shared: ['id'] }));
+    _prepareAttributes(native, elementOf({ shared: ['id'] }), PREPARE_CONTEXT);
     expect(_hasAttributeState(native, 'id')).toBe(false);
+  });
+
+  it('reads the registry of the element to tell a custom element not defined yet', () => {
+    const element = document.createElement('x-attributes-in-scope');
+    Object.defineProperty(element, 'customElementRegistry', { value: { get: () => class { } } });
+
+    _prepareAttributes(element, elementOf({ shared: ['id'] }), PREPARE_CONTEXT);
+
+    expect(_hasAttributeState(element, 'id')).toBe(false);
   });
 
   it('creates every state on a custom element not defined yet, the ones its component writes on a defined one', () => {
     const pending = document.createElement('x-attributes-not-defined');
-    _prepareAttributes(pending, elementOf({ shared: ['id', 'title'] }));
+    _prepareAttributes(pending, elementOf({ shared: ['id', 'title'] }), PREPARE_CONTEXT);
     expect(_hasAttributeState(pending, 'id')).toBe(true);
     expect(_hasAttributeState(pending, 'title')).toBe(true);
 
@@ -310,7 +324,7 @@ describe('_prepareAttributes', () => {
     Object.defineProperty(Component, Symbol.for('Symbol.metadata'), { value: metadataOf({ title: 'title' }, {}) });
     customElements.define('x-prepare-attributes', Component);
     const element = document.createElement('x-prepare-attributes');
-    _prepareAttributes(element, elementOf({ shared: ['id', 'title'] }));
+    _prepareAttributes(element, elementOf({ shared: ['id', 'title'] }), PREPARE_CONTEXT);
     expect(_hasAttributeState(element, 'id')).toBe(false);
     expect(_hasAttributeState(element, 'title')).toBe(true);
   });

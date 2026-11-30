@@ -121,6 +121,11 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** An event name holding a quote, <, \ or a control character. A key event takes any key ((keydown.\)): only the name of another event is checked.
 - **Fix:** Rename the event, or write the key event as keydown.<key>.
 
+### `[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name`
+
+- **Cause:** A scope written before a native element, or before a name that is not a custom element name.
+- **Fix:** Write the native element without a scope.
+
 ### `[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`
 
 - **Cause:** A <style>, or a <script> (`… the code of a component goes in its class, the scripts of the page in its HTML`), anywhere in a template, in an <svg> or a standard <template> too.
@@ -231,6 +236,36 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A style binding in the parentheses of a directive, which only bind its properties.
 - **Fix:** Write it on the element, or set it from the directive with @HostAttribute('style.color').
 
+### `[Parser] Part "on" is bound more than once on <p>`
+
+- **Cause:** The same part.name written twice on an element, or both outside and inside a conditional binding.
+- **Fix:** Toggle it once, or in different branches of the same condition.
+
+### `[Parser] part.on exposes the part by the value of an expression: part.on="{expression}"`
+
+- **Cause:** A part binding with a static value, or without value.
+- **Fix:** Bind an expression in braces, `part.on="{ selected() }"`; a part always exposed goes in the static `part="on"`.
+
+### `[Parser] part.a:b names no part: write part. followed by one name, without whitespace, comma nor colon, e.g. part.selected="{ expression }"`
+
+- **Cause:** Nothing after `part.`, or a name holding a comma or a colon, which exportparts could not forward.
+- **Fix:** Write one name after the dot.
+
+### `[Parser] part.on cannot be bound inside a directive: bind it on the element`
+
+- **Cause:** A part binding in the parentheses of a directive, or in a conditional binding inside them.
+- **Fix:** Write it on the element, or expose it from the directive with @HostAttribute('part.on').
+
+### `'nope' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.`
+
+- **Cause:** A warning of the editor and of the build (from the browser environment): a name before the `:` of a static `exportparts` entry that the template of the component (or the manifest of its library) does not expose. Not reported when the component computes `part`/`exportparts` with an expression or renders a template it is given.
+- **Fix:** Use a part the component exposes (the hover of its tag lists them), or expose it in the component.
+
+### `@HostAttribute('part.') names no part` / `@HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`
+
+- **Cause:** Thrown when the class is declared: nothing, or more than one name, after `part.`.
+- **Fix:** `@HostAttribute('part.selected')`, or the whole string with `@HostAttribute('part')`.
+
 ### `[Parser] class.on cannot be bound inside a directive: bind it on the element`
 
 - **Cause:** A class binding in the parentheses of a directive, or in a conditional binding inside them, which only bind the properties of the directive.
@@ -316,20 +351,50 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A template declared among the children of a component a structural directive is applied to.
 - **Fix:** Apply the structural directive to an element wrapping the component, or pass the template as the value of an input.
 
-### `[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it`
+### `[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)`
 
-- **Cause:** An attribute, an event, a conditional binding, a directive or type arguments on a <template>.
-- **Fix:** Move them to the elements inside the template.
+- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads.
+- **Fix:** Rename the template to a name the component reads, or add the query to the component.
+
+### `[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll`
+
+- **Cause:** Two templates of one name among the children of a component reading one with @Query.contentTemplate or contentTemplateRequired.
+- **Fix:** Keep one template, or read them all with @Query.contentTemplateAll.
+
+### `[TypeChecker] <ex-option-list> is missing the content template "option" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children`
+
+- **Cause:** A component reads a template with @Query.contentTemplateRequired and its element is given none of that name.
+- **Fix:** Write the template among the children of the element, or read it with @Query.contentTemplate if it may be missing.
+
+### `[TypeChecker] The attributes of the template "row" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll`
+
+- **Cause:** Static attributes on a template the component reads with @Query.contentTemplate or contentTemplateRequired, which give the template alone.
+- **Fix:** Remove the attributes, or read the templates with @Query.contentTemplateAll.
+
+### `[TypeChecker] The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them`
+
+- **Cause:** Static attributes on a template that is not among the children of a component's element.
+- **Fix:** Move the template among the children of the component it describes, or remove the attributes.
+
+### `[TypeChecker] Template "column" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here`
+
+- **Cause:** A @render or an expression reads a name several templates of its scope share (the columns of a table, or the row of two lists).
+- **Fix:** Read them in the component with @Query.contentTemplateAll, or give the template rendered here a name of its own.
+
+### `[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it`
+
+- **Cause:** A bound attribute, an event, a conditional binding, a directive, a ref or type arguments on a <template> declaring a template.
+- **Fix:** Move them to the elements inside the template; only static attributes, read by @Query.contentTemplateAll, stay on it.
 
 ### `[Parser] The parameters of a template are declared like the ones of a function, each one with its type, e.g. <template row(item: Item, index: number)>`
 
 - **Cause:** The parameters of a template with a missing or doubled comma, a semicolon, or anything but parameters.
 - **Fix:** Separate the parameters with single commas: name: Type, name: Type.
 
-### `[Parser] The parameter 'item' of template "row" needs a type or a default value, e.g. item: string or item = ''`
+### `[TypeChecker] The parameter 'item' of template "row" needs a type or a default value, e.g. item: string or item = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it`
 
-- **Cause:** A parameter with neither a type nor a default value. The same message ends with cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators, or, for an optional parameter, needs a type.
-- **Fix:** Give each parameter a type, or a default value that gives it its type: name: Type, name = value, name: Type = value or name?: Type.
+- **Cause:** A parameter with neither a type nor a default value, in a template no component types: only a template given as content to a component whose query declares the parameters takes their types from it. The parser reports the other wrong parameters with the same start: cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators, needs a type (optional) or needs a type after its colon.
+- **Fix:** Give the parameter a type, or a default value that gives it its type, or give the template to the component reading it: name: Type, name = value, name: Type = value or name?: Type.
 
 ### `[Parser] The parameter 'index: number' of template "row" must be optional or have a default value, as 'dense = false' before it: a @render leaves out only the last arguments`
 
@@ -621,7 +686,7 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
 - **Cause:** A static value, always a string, bound to an input of another type.
-- **Fix:** Bind an expression: count="{ 3 }".
+- **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Property(0, { attribute: true })`), whose static value the component converts.
 
 ### `Property 'secret' is private and only accessible within class 'XCard'.`
 
@@ -763,10 +828,25 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A @render passing fewer or more arguments than the template declares parameters: reported on the @render, or on the extra arguments.
 - **Fix:** Pass one argument per parameter.
 
-### `[TypeChecker] Property "name" needs a value: write name="…" or name="{ expression }". An attribute without a value is only valid on a native element.`
+### `[TypeChecker] Property "name" needs a value: write name="…" or name="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`
 
 - **Cause:** An input of a component or a directive written like a boolean attribute: <x-card name>.
-- **Fix:** Give it a value: name="text" or name="{expression}". The form without a value is only for the attributes of native elements (<input disabled />).
+- **Fix:** Give it a value: name="text" or name="{expression}". The form without a value is only for the attributes of native elements (<input disabled />), and for an input declaring `attribute` in `@Property` (`@Property(false, { attribute: true })`), whose bare attribute is `''`, `true` for a boolean.
+
+### `@Property on name is written by the attribute "name", whose text cannot be converted from a default value that is not a boolean, a number or a string: give attribute a function converting it, e.g. attribute: value => new Date(value)`
+
+- **Cause:** `attribute: true` (or a name) on an input whose default is `undefined`, `null`, an object, or a required input: the conversion of the text cannot be deduced. Thrown when the class is defined.
+- **Fix:** Give `attribute` the conversion: `@Property<InputSignal<Date | null>>(null, { attribute: value => new Date(value) })`.
+
+### `@Property on name is written by the attribute "name" and declares a transform: give attribute a function converting the text of the attribute into the value transform takes`
+
+- **Cause:** `attribute: true` with a `transform`: the conversion deduced from the default would not give what `transform` takes.
+- **Fix:** `attribute: value => …` returning the type `transform` takes.
+
+### `@Property on name of TintDirective is written by the attribute "name": only a component hears its attributes, while the inputs of a directive are bound by the templates`
+
+- **Cause:** `attribute` on an input of a directive (thrown when the directive is created).
+- **Fix:** Remove it: the templates bind the inputs of a directive.
 
 ### `[TypeChecker] @@exList declares type arguments, but ListDirective is not generic.`
 
@@ -784,6 +864,21 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Fix:** Remove them: only the tags of imported generic components take type arguments.
 
 ## Build
+
+### `first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors`
+
+- **Cause:** A template imports two scopes created with the same name.
+- **Fix:** Import one of them, or give the scopes different names.
+
+### `Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)`
+
+- **Cause:** A warning: two compiled libraries declare the same selector; the first one keeps it.
+- **Fix:** Use the other one through a scope (createScope) and <legacy:acme-button> in the templates.
+
+### `legacy:acme-button names a scope the template does not import, or one not holding it: import the scope created with createScope`
+
+- **Cause:** A tag or a selector names a scope the template does not import.
+- **Fix:** @import the scope, or check the name given to createScope.
 
 ### `The input "title" of XCard has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - <path>`
 
@@ -935,12 +1030,27 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A component of the project declares a selector that a library it depends on defines, also one the library uses without exporting it. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
 
-### `Error: Selector "ui-card" is defined by both @acme/ui and @other/kit: an application can define it only once.`
-
-- **Cause:** Two libraries the project depends on define the same selector: the second definition would throw at runtime.
-- **Fix:** Use only one of them, or ask the authors of one to rename it.
-
 ## Runtime
+
+### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`
+
+- **Cause:** An error in development: the template uses without a scope a class whose name another class holds globally (another library, or another version loaded first).
+- **Fix:** Write the tag with a scope holding the imported class, or import the global one.
+
+### `<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)`
+
+- **Cause:** A warning in development: a second class declares a selector already taken (two versions of a library).
+- **Fix:** Create a scope holding it and write the name of the scope before its tag.
+
+### `Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application`
+
+- **Cause:** A browser older than Safari 26, Chrome/Edge 146 or Firefox 159.
+- **Fix:** Load the polyfill first, or keep one version of each library.
+
+### `Error: AcmeButton is not an element of scope "legacy": add it to the elements of createScope('legacy', …)`
+
+- **Cause:** createComponent received a scope not holding the component.
+- **Fix:** Add the class to the elements of the scope, or leave out scope.
 
 ### `XCard does not seem to have a Render Function`
 
@@ -1255,3 +1365,13 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 - **Cause:** xd build of libraries of a workspace depending on each other, through the dependencies or the peerDependencies of their package.json: none can be built first.
 - **Fix:** Move what they share into a library both depend on.
+
+### `The styleUrl option of X must be a string literal, or an array literal of string literals`
+
+- **Cause:** `styleUrl` given as a constant, a shorthand or another expression: the build reads it from the source code. Also `… lists no stylesheet` (empty array), `… must list string literals`, `… lists ./a.css twice`.
+- **Fix:** `styleUrl: './x.css'` or `styleUrl: ['../../styles/base.css', './x.css']`, each path once.
+
+### `The library @acme/ui declares "styles" in xaendar.json: only the project has styles every component adopts.`
+
+- **Cause:** `styles` inside an entry of `libs`.
+- **Fix:** Remove it: list the shared stylesheet in the `styleUrl` of the components of the library, or `@use` it in Sass. The project's `styles` never reach the components of a library.

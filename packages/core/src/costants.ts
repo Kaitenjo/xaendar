@@ -7,6 +7,11 @@ export const INTERNAL_ALIAS_TO_ATTRIBUTE = 'aliasToAttribute';
  */
 export const INTERNAL_REQUIRED_INPUTS = 'requiredInputs';
 /**
+ * Internal metadata key holding the inputs the attributes of the element of a component write, by the name of the
+ * attribute (`attribute` of `@Property`).
+ */
+export const INTERNAL_ATTRIBUTE_INPUTS = 'attributeInputs';
+/**
  * Internal metadata key holding the names of the events a class dispatches: the ones of its `@Event`s and the events of
  * change of its `@Model`s.
  */
@@ -24,6 +29,10 @@ export const INTERNAL_EXTENDS = 'extends';
  * Internal metadata key holding the host directives a web component is declared with (see `WebComponent`).
  */
 export const INTERNAL_HOST_DIRECTIVES = 'hostDirectives';
+/**
+ * Internal metadata key holding the options of the shadow root a web component declares (see `WebComponentOptions`).
+ */
+export const INTERNAL_SHADOW_ROOT = 'shadowRoot';
 /**
  * Internal metadata key holding the attributes and the classes a web component or a custom directive binds on its host
  * element (see `HostAttribute`).
@@ -246,6 +255,13 @@ export const _SUBMIT_ATTRIBUTE = 'data-xd-submit';
  * rule. The browser moves the declarations of the rule into the inline style of the element when it adopts it.
  */
 export const _SERVER_STYLE_ATTRIBUTE = 'data-xd-style';
+/**
+ * The attribute of an element the server created in a scope (see `createScope`), holding the name of the scope: the
+ * declarative shadow root holding it has no registry (`shadowrootcustomelementregistry`), so that the parser upgrades
+ * none of its elements with the class of the global registry, and the browser gives each element its registry before
+ * the hydration adopts it (see `claimShadowRoot`), removing the attribute.
+ */
+export const _SCOPE_ATTRIBUTE = 'data-xd-scope';
 /**
  * The key of the property of `window` holding the event contract, the script `renderToString` writes into the page (see
  * `_EventContract`). It is a symbol of the global registry, which no other property can clash with: the script, whose

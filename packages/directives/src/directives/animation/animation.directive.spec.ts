@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe('AnimationDirective', () => {
   it('is the custom directive of the selector animation', () => {
-    expect(_resolveDirective('animation', CustomDirective)).toBe(AnimationDirective);
+    expect(_resolveDirective({ selector: 'animation' }, CustomDirective, undefined)).toBe(AnimationDirective);
   });
 
   it('starts the entry of the element with the animation of enter as it starts', () => {

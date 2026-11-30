@@ -31,7 +31,7 @@ import { RENDER } from '../../utils/template-types/template-types.utils';
  */
 export function typeCheckRender(node: RenderNode, _processNode: ProcessNode, context: TypeCheckContext): Line[] {
   const { callee, calleeSpan } = node;
-  const template = getRenderedTemplate(node, name => context.getTemplateNamespace(name), context.namespace);
+  const template = getRenderedTemplate(node, context, context.namespace);
   // The template a name refers to records the helpers where it is declared: an expression may give one of another template
   context.recordTemplateHelpers();
 

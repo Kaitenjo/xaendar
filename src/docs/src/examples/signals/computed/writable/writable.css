@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+ul {
+  display: flex;
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+}
+
+button {
+  padding: .4rem .8rem;
+  border: 1px solid var(--xd-border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--xd-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.selected {
+  border-color: var(--xd-accent);
+  font-weight: 700;
+}

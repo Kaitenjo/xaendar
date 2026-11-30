@@ -37,6 +37,19 @@ describe('analyzeTemplate', () => {
     ].sort());
   }, TIMEOUT);
 
+  it('finds the components and the directives of a scope by their qualified selector, reporting a scope that cannot be read', async () => {
+    project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nimport { Tooltip } from \'./directives\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child }, directives: { tip: Tooltip } });\nexport const broken = createScope(\'broken\', { elements: { \'old-child\': Tooltip } });\n');
+    const { analysis } = await project.analyze('@import { legacy } from \'./scopes\';\n<legacy:old-child label="{title}" @@legacy:tip></old-child>');
+
+    expect(analysis!.errors).toEqual([]);
+    expect(analysis!.metadatas.map(({ selector }) => selector)).toEqual(['legacy:old-child', 'legacy:tip']);
+    expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'legacy', scope: expect.objectContaining({ name: 'legacy' }) })]);
+    expect(analysis!.typeCheck.text).toContain('(root.title) satisfies');
+
+    const { analysis: broken } = await project.analyze('@import { broken } from \'./scopes\';\n<p></p>');
+    expect(broken!.errors.map(({ message }) => message)).toEqual([expect.stringContaining('Element "old-child" of the scope "broken" is Tooltip, which is not a component')]);
+  }, TIMEOUT);
+
   it('reads the members of the component shadowing a global, and the files declaring its base classes', async () => {
     project.write('src/shadowing.ts', 'import { ChildBase } from \'./child-base\';\nexport class Shadowing extends ChildBase { history = 1; }\nclass Other {}\n');
     const { analysis } = await analyzeTemplate(project.path('src/shadowing.html'), '{ history }', new Map([[project.path('src/shadowing.ts'), ['Shadowing']]]));

@@ -1,0 +1,8 @@
+@import { AcmeButton } from '@acme/ui-v2'
+@import { legacy } from '../scopes'
+
+<!-- The global one: version 2 -->
+<acme-button>Save</acme-button>
+
+<!-- The one of the scope legacy: version 1, with its tooltip -->
+<legacy:acme-button @@legacy:tooltip="Saved as a draft">Draft</acme-button>

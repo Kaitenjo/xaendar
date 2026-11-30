@@ -1,0 +1,14 @@
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+@import { OptionalFooterPanelComponent } from './optional-footer-panel.xd.component.ts'
+
+<ex-optional-footer-panel>
+  <p>A panel with a footer: the bar is rendered.</p>
+  <button slot="footer">Details</button>
+</ex-optional-footer-panel>
+<ex-optional-footer-panel>
+  <p>A panel without footer: no empty bar below.</p>
+  @if (withFooter()) {
+    <button slot="footer">Details</button>
+  }
+</ex-optional-footer-panel>
+<ex-button (click)="toggle()">{ withFooter() ? 'Remove' : 'Add' } the footer of the second panel</ex-button>

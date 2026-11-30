@@ -1,4 +1,4 @@
-import type { _RenderElementTemplate } from '@xaendar/core';
+import type { _RenderElementTemplate, ElementScope } from '@xaendar/core';
 import type { ServerBindings } from './server-bindings.type';
 
 /**
@@ -19,6 +19,11 @@ export type ServerElementConfig = ServerBindings & {
    * attribute: left out for any other element.
    */
   readonly is?: string;
+  /**
+   * The scope the tag of a component names (`<legacy:acme-button>`), left out for any other element (see
+   * `RenderElement.scope` of core).
+   */
+  readonly scope?: ElementScope;
   /**
    * The templates written among the children of the element of a component, the functions writing them, passed to the
    * component before it renders (see `_setContentTemplates` of core). Left out when there are none.

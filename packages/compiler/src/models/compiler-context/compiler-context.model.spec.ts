@@ -280,5 +280,25 @@ describe('CompilerContext', () => {
       expect(child.getTemplateNamespace('field')).toBeUndefined();
       expect(child.getTemplateNamespace('missing')).toBeUndefined();
     });
+
+    it('tells a name several templates of the scope declaring it are declared with, unless a closer scope declares it', () => {
+      const parent = new CompilerContext();
+      parent.addIdentifier('column', 'template', 'template_column_1$template');
+      parent.addRepeatedTemplate('column');
+      parent.addIdentifier('row', 'template', 'template_row_2$template');
+      const child = new CompilerContext(parent);
+      const shadowing = new CompilerContext(parent);
+      shadowing.addUnresolvableIdentifier('column');
+
+      expect(child.isRepeatedTemplate('column')).toBe(true);
+      expect(child.isRepeatedTemplate('row')).toBe(false);
+      expect(child.isRepeatedTemplate('missing')).toBe(false);
+      expect(shadowing.isRepeatedTemplate('column')).toBe(false);
+      expect(() => child.assertSingleTemplate('row', { start: 0, end: 3 })).not.toThrow();
+      expect(() => child.assertSingleTemplate('column', { start: 4, end: 10 })).toThrow(expect.objectContaining({
+        message: 'Template "column" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here',
+        cause: { start: 4, end: 10 }
+      }));
+    });
   });
 });

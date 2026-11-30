@@ -35,6 +35,17 @@ export class TypeCheckContext extends CompilerContext {
    * them, which is typed with the instantiation: kept by the outermost scope, for the whole template.
    */
   private readonly _instantiations = new Set<number>();
+
+  /**
+   * The positions of the templates passed as content to a component reading them, whose expected parameters are
+   * declared (see {@link addExpectedParameters}): only the outermost scope fills it.
+   */
+  private readonly _expectedParameters = new Set<number>();
+  /**
+   * The positions of the templates passed as content to a component, whose static attributes it reads (see
+   * {@link addContentTemplate}): only the outermost scope fills it.
+   */
+  private readonly _contentTemplates = new Set<number>();
   /**
    * Signals the conditions of an `@if` chain of this scope call, mapped to the constant holding their value (see
    * {@link addNarrowedSignal}).
@@ -249,6 +260,46 @@ export class TypeCheckContext extends CompilerContext {
    */
   public addInstantiation(position: number): void {
    this.parent?.addInstantiation(position) ?? this._instantiations.add(position);
+  }
+
+  /**
+   * Records that the type-check code declares the parameters a component expects of a template passed to it as content,
+   * which the template is checked against, its parameters written without a type typed with.
+   *
+   * @param position - The position of the template in the template of the component.
+   */
+  public addExpectedParameters(position: number): void {
+    this.parent?.addExpectedParameters(position) ?? this._expectedParameters.add(position);
+  }
+
+  /**
+   * Records that a template is passed as content to a component, the only templates whose static attributes are read.
+   *
+   * @param position - The position of the template in the template of the component.
+   */
+  public addContentTemplate(position: number): void {
+    this.parent?.addContentTemplate(position) ?? this._contentTemplates.add(position);
+  }
+
+  /**
+   * Tells whether a template is passed as content to a component (see {@link addContentTemplate}).
+   *
+   * @param position - The position of the template in the template of the component.
+   * @returns `true` if it is, `false` otherwise.
+   */
+  public isContentTemplate(position: number): boolean {
+    return this.parent?.isContentTemplate(position) ?? this._contentTemplates.has(position);
+  }
+
+  /**
+   * Tells whether the type-check code declares the parameters a component expects of a template passed to it as content
+   * (see {@link addExpectedParameters}).
+   *
+   * @param position - The position of the template in the template of the component.
+   * @returns `true` if they are declared, `false` otherwise.
+   */
+  public hasExpectedParameters(position: number): boolean {
+    return this.parent?.hasExpectedParameters(position) ?? this._expectedParameters.has(position);
   }
 
   /**

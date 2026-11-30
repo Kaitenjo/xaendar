@@ -10,10 +10,9 @@ import type { RenderElementDirective } from '../../types/render-element-directiv
 import type { RenderElement } from '../../types/render-element.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
 import { createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, keepTemplateValue, mergesAllAttributes, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
-import { _getDirective } from '../directive-registry/directive-registry.util';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
-import { _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
 import { _checkUrl } from '../url-check/url-check.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
 
@@ -113,13 +112,14 @@ export function removeTemplateAttribute(element: Element, attribute: RenderEleme
  *
  * @param element - The element.
  * @param config - The element as the template describes it, whose `shared` is set.
+ * @param context - The context rendering the element, whose component may be in a scope holding the directives.
  * @throws When no custom directive is registered for the selector of a directive of the element.
  */
-export function _prepareAttributes(element: Element, config: RenderElement): void {
+export function _prepareAttributes(element: Element, config: RenderElement, context: _Context): void {
   const names = config.shared!;
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
-    if (declaresHostAttribute(element, name, config.directives) || (config.sharedAlways && branchDeclares(config.conditionalBindings, name))) {
+    if (declaresHostAttribute(element, name, config.directives, context) || (config.sharedAlways && branchDeclares(config.conditionalBindings, name, context))) {
       ensureAttributeState(element, name);
     }
   }
@@ -132,21 +132,22 @@ export function _prepareAttributes(element: Element, config: RenderElement): voi
  * @param element - The element.
  * @param name - The name of the attribute.
  * @param directives - The custom directives the element applies.
+ * @param context - The context applying them.
  * @returns `true` when one may write it.
  * @throws When no custom directive is registered for the selector of a directive.
  */
-function declaresHostAttribute(element: Element, name: string, directives: readonly RenderElementDirective[] | undefined): boolean {
+function declaresHostAttribute(element: Element, name: string, directives: readonly RenderElementDirective[] | undefined, context: _Context): boolean {
   if (element instanceof CustomElement) {
     if (_hostAttributeNames(element.constructor)?.includes(name)) {
       return true;
     }
-  } else if (element.localName.includes('-') && !customElements.get(element.localName)) {
+  } else if (element.localName.includes('-') && !(element.customElementRegistry ?? customElements).get(element.localName)) {
     return true;
   }
 
   if (directives?.length) {
     for (let i = 0; i < directives.length; i++) {
-      if (_hostAttributeNames(_resolveDirective(directives[i].selector, CustomDirective))?.includes(name)) {
+      if (_hostAttributeNames(_resolveDirective(directives[i], CustomDirective, context))?.includes(name)) {
         return true;
       }
     }
@@ -161,15 +162,16 @@ function declaresHostAttribute(element: Element, name: string, directives: reado
  *
  * @param conditionalBindings - The conditional bindings.
  * @param name - The name of the attribute.
+ * @param context - The context applying them.
  * @returns `true` when one may write it.
  */
-function branchDeclares(conditionalBindings: readonly RenderElementConditionalBinding[] | undefined, name: string): boolean {
+function branchDeclares(conditionalBindings: readonly RenderElementConditionalBinding[] | undefined, name: string, context: _Context): boolean {
   if (conditionalBindings?.length) {
     for (let i = 0; i < conditionalBindings.length; i++) {
       const { branches } = conditionalBindings[i];
       for (let j = 0; j < branches.length; j++) {
         const { directives, conditionalBindings: nested } = branches[j];
-        if (directivesDeclare(directives, name) || branchDeclares(nested, name)) {
+        if (directivesDeclare(directives, name, context) || branchDeclares(nested, name, context)) {
           return true;
         }
       }
@@ -184,13 +186,13 @@ function branchDeclares(conditionalBindings: readonly RenderElementConditionalBi
  *
  * @param directives - The directives.
  * @param name - The name of the attribute.
+ * @param context - The context applying them.
  * @returns `true` when one may write it.
  */
-function directivesDeclare(directives: readonly RenderElementDirective[] | undefined, name: string): boolean {
+function directivesDeclare(directives: readonly RenderElementDirective[] | undefined, name: string, context: _Context): boolean {
   if (directives?.length) {
     for (let i = 0; i < directives.length; i++) {
-      const { selector } = directives[i];
-      const Directive = typeof selector === 'string' ? _getDirective(selector) : selector;
+      const Directive = _findDirective(directives[i], context);
       if (!Directive || _hostAttributeNames(Directive)?.includes(name)) {
         return true;
       }

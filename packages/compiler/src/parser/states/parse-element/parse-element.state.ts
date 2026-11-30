@@ -1,6 +1,7 @@
-import { isValidCustomElementName } from '@xaendar/internals';
+import { describeInvalidScopeName, isValidCustomElementName } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagOpenNameToken } from '../../../lexer/types/tokens/tag-open-name-token.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
@@ -14,18 +15,20 @@ import { DirectiveNode } from '../../types/nodes/directive-node.type';
 import { ElementNode } from '../../types/nodes/element-node.type';
 import type { ElementRefNode } from '../../types/nodes/element-ref-node.type';
 import { EventNode } from '../../types/nodes/event-node.type';
+import type { PartBindingNode } from '../../types/nodes/part-binding-node.type';
 import { StructuralDirectiveNode } from '../../types/nodes/structural-directive-node.type';
 import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type';
 import type { TemplateDeclarationNode } from '../../types/nodes/template-declaration-node.type';
 import type { TemplateNode } from '../../types/nodes/template-node.type';
 import type { Span } from '../../../types/span.type';
+import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
 import { parseTypeArguments } from '../../utils/type-arguments/type-arguments.utils';
 import { assertUniqueAttributes, assertUniqueInBranches } from '../../utils/unique-attributes/unique-attributes.utils';
 import { parseAttribute } from '../parse-attribute/parse-attribute.state';
-import { isStylingBinding, parseStylingBinding } from '../parse-class-binding/parse-class-binding.state';
+import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseConditionalBinding } from '../parse-conditional-binding/parse-conditional-binding.state';
 import { parseDirective } from '../parse-directive/parse-directive.state';
 import { parseElementRef } from '../parse-element-ref/parse-element-ref.state';
@@ -57,13 +60,21 @@ import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/pa
  */
 export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: TagOpenNameToken): MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode> {
   cursor.advance();
-  const tagName = token.parts[0];
-  const nameSpan = cursor.findSpan(tagName, token.span.start);
+  const written = token.parts[0];
+  const writtenSpan = cursor.findSpan(written, token.span.start);
+  // `<legacy:acme-button>`: the component the scope `legacy` defines as `acme-button`
+  const [scope, tagName] = splitScopedSelector(written);
+  const nameSpan = scope === undefined ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
+  const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  if (scope !== undefined) {
+    assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
+  }
 
   const attributes = new Array<AttributeNode>();
   const classBindings = new Array<ClassBindingNode>();
   const styleBindings = new Array<StyleBindingNode>();
+  const partBindings = new Array<PartBindingNode>();
   const events = new Array<EventNode>();
   const conditionalBindings = new Array<ConditionalBindingNode>();
   const directives = new Array<DirectiveNode>();
@@ -98,8 +109,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
           attributes.push(attribute);
           events.push(event);
         } else if (isStylingBinding(token)) {
-          const binding = parseStylingBinding(cursor, parseNode, token);
-          binding.type === ASTNodeType.ClassBinding ? classBindings.push(binding) : styleBindings.push(binding);
+          pushStylingBinding(parseStylingBinding(cursor, parseNode, token), classBindings, styleBindings, partBindings);
         } else {
           attributes.push(parseAttribute(cursor, parseNode, token));
         }
@@ -131,6 +141,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   assertUniqueAttributes(attributes, conditionalBindings, isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey, name => `Attribute "${name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
   assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName);
+  assertUniquePartBindings(partBindings, conditionalBindings, tagName);
   assertUniqueDirectives(tagName, directives, conditionalBindings, branch => branch.directives);
   assertUniqueDirectives(tagName, structuralDirectives, conditionalBindings, branch => branch.structuralDirectives);
 
@@ -138,12 +149,16 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const typeArguments = token.parts[1] === undefined ? undefined : parseTypeArguments(token.parts[1], nameSpan.end + 1);
   let node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>;
   if (tagName === 'template' && declaration) {
-    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes[0] ?? classBindings[0] ?? styleBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
+    const binding = typeArguments?.[0] ?? ref ?? is ?? attributes.find(isBoundAttribute) ?? classBindings[0] ?? styleBindings[0] ?? partBindings[0] ?? events[0] ?? conditionalBindings[0] ?? directives[0] ?? structuralDirectives[0];
     if (binding) {
-      throw new Error('A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it', { cause: binding.span });
+      throw new Error('A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it', { cause: binding.span });
     }
 
     node = toTemplateNode(nameSpan, declaration, parameters);
+    // The static attributes describe a template given as content to the component reading it (see `ContentTemplate`)
+    if (attributes.length) {
+      node.attributes = attributes;
+    }
   } else {
     node = {
       type: ASTNodeType.Element,
@@ -152,6 +167,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       attributes,
       classBindings,
       styleBindings,
+      partBindings,
       events,
       children: [],
       conditionalBindings,
@@ -163,9 +179,15 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       node.typeArguments = typeArguments;
     }
 
+    // A tag naming a scope is a custom element, which takeIs rejects an `is` on
     if (is) {
       node.is = is.value;
       node.isSpan = is.span;
+    }
+
+    if (scope !== undefined) {
+      node.scope = scope;
+      node.scopeSpan = scopeSpan;
     }
 
     if (ref) {
@@ -197,7 +219,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
 
   // Parse children recursively until closing tag
   const { children } = node;
-  while (!isTagClose(cursor, tagName)) {
+  while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
       children.push(child);
@@ -206,7 +228,10 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
 
   // Consume closing tag </div>
   cursor.advance();
-  node.closeNameSpan = cursor.findSpan(tagName, cursor.getCurrentToken().value.span.start);
+  const closing = cursor.getCurrentToken().value as TagCloseNameToken;
+  const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
+  // `</legacy:acme-button>` closes the element too: the span is the one of the tag name
+  node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
   setTemplateContent(node);
 
   return node;
@@ -354,6 +379,29 @@ function assertUniqueClassBindings(classBindings: ClassBindingNode[], conditiona
 }
 
 /**
+ * Ensures every part is toggled at most once at a time on an element, across the element itself and all of its
+ * (nested) conditional bindings, as {@link assertUniqueClassBindings} does for the classes.
+ *
+ * @param partBindings - Part binding nodes to check.
+ * @param conditionalBindings - Conditional bindings whose part bindings are checked recursively.
+ * @param tagName - Tag name of the element, used in the error message.
+ * @param bound - Names of the parts already toggled on the element.
+ * @throws If a part is toggled more than once.
+ */
+function assertUniquePartBindings(partBindings: PartBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new Set<string>()): void {
+  for (let i = 0; i < partBindings.length; i++) {
+    const { partName, span } = partBindings[i];
+    if (bound.has(partName)) {
+      throw new Error(`Part "${partName}" is bound more than once on <${tagName}>`, { cause: span });
+    }
+
+    bound.add(partName);
+  }
+
+  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniquePartBindings(branch.partBindings, branch.conditionalBindings, tagName, boundInBranch));
+}
+
+/**
  * Ensures every style property is set at most once at a time on an element, across the element itself and all of its
  * (nested) conditional bindings, as {@link assertUniqueAttributes} does for the attributes: the branches of a
  * conditional binding can set the same property, since only one of them is applied at a time. A property set with
@@ -439,6 +487,17 @@ function toTemplateNode(nameSpan: TemplateNode['nameSpan'], declaration: Templat
 }
 
 /**
+ * Tells whether an attribute of a `<template>` declaring a template is bound: an expression or an `attr.` binding,
+ * where a template takes only static attributes.
+ *
+ * @param attribute - The attribute.
+ * @returns `true` for a bound attribute.
+ */
+function isBoundAttribute({ value, attribute, twoWay }: AttributeNode): boolean {
+  return typeof value !== 'string' || attribute !== undefined || twoWay === true;
+}
+
+/**
  * Ensures an element can be named by an element ref: the ref names it in the whole of its scope, so the
  * element must exist as long as the scope does. A structural directive, applied directly or by a conditional binding,
  * may not render it.
@@ -455,13 +514,36 @@ function assertNameableElement(element: Pick<ElementNode, 'tagName' | 'structura
 }
 
 /**
+ * Ensures the tag of an element naming a scope (`<legacy:acme-button>`) can be one: a valid name of a scope before a
+ * custom element name, since a scope holds only components.
+ *
+ * @param scope - The name of the scope.
+ * @param tagName - The tag name after it.
+ * @param scopeSpan - The span of the name of the scope.
+ * @param nameSpan - The span of the tag name.
+ * @throws When the name of the scope is invalid, or the tag name is not a custom element name.
+ */
+function assertScopedTag(scope: string, tagName: string, scopeSpan: Span, nameSpan: Span): void {
+  const invalid = describeInvalidScopeName(scope);
+  if (invalid) {
+    throw new Error(invalid, { cause: scopeSpan });
+  }
+
+  if (!isValidCustomElementName(tagName, false)) {
+    throw new Error(`<${scope}:${tagName}> names a scope, which holds only components: ${tagName} is not a custom element name`, { cause: nameSpan });
+  }
+}
+
+/**
  * Returns `true` if the next token in the stream is a closing tag for the given tag name.
  *
  * @param cursor - Parser cursor to peek from.
  * @param tagName - The expected tag name to match.
+ * @param written - The tag name as the opening tag writes it, with the scope it names, which the closing tag may write
+ *   too (`</legacy:acme-button>`).
  * @returns `true` if the next token is TAG_CLOSE_NAME matching `tagName`.
  */
-function isTagClose(cursor: ParserCursor, tagName: string): boolean {
+function isTagClose(cursor: ParserCursor, tagName: string, written: string): boolean {
   const nextToken = cursor.peek();
   
   switch (nextToken.type) {
@@ -470,7 +552,7 @@ function isTagClose(cursor: ParserCursor, tagName: string): boolean {
     
     case TokenType.TAG_CLOSE_NAME:
       const tokenTagName = nextToken.parts[0]; 
-      if (tokenTagName === tagName) {
+      if (tokenTagName === tagName || tokenTagName === written) {
         return true;
       } else {
         throw `Expected closing tag ${tagName}, found ${tokenTagName}`;

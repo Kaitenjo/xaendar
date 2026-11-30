@@ -1,12 +1,13 @@
-import { slice } from '@xaendar/common';
+import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ClassDecoratorNode } from '../../types/class-decorator-node.type';
 import type { ClassTypeParameter } from '../../types/class-type-parameter.type';
 import type { CollectedBindings } from '../../types/collected-bindings.type';
+import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ComponentEventMetadata } from '../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../types/component-metadata.type';
@@ -45,7 +46,7 @@ export async function extractComponentsMetadataFromSourceFile(sourceFile: Source
   const declarations = getWebComponentDeclarations(sourceFile);
   for (let i = 0; i < declarations.length; i++) {
     const { klass, decorator } = declarations[i];
-    const { selector, styleUrl, templateUrl, clientOnly, extends: extended } = extractMetadaFromDecorator(decorator);
+    const { selector, styleUrls, templateUrl, clientOnly, extends: extended } = extractMetadaFromDecorator(decorator);
     // Only a customized built-in element may render no template
     if (!selector || (!templateUrl && !extended)) {
       return;
@@ -59,13 +60,16 @@ export async function extractComponentsMetadataFromSourceFile(sourceFile: Source
       className,
       modulePath: sourceFile.fileName,
       selector,
-      styleUrl,
       ...bindings,
       typescriptNodes: declarations[i]
     };
 
     if (templateUrl) {
       metadata.templateUrl = templateUrl;
+    }
+
+    if (styleUrls) {
+      metadata.styleUrls = styleUrls;
     }
 
     if (extended) {
@@ -234,7 +238,8 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
           break;
         case 'styleUrl':
           styleUrl = property;
-          break;
+          reportStyleUrl(errors, sourceFile, className, property);
+          continue;
         case 'extends':
           extendsOption = property;
           break;
@@ -278,6 +283,63 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
   }
 
   return errors;
+}
+
+/**
+ * Reports a `styleUrl` the plugin cannot read: neither a string literal nor an array literal of string literals, an
+ * empty array, or an array listing a file twice.
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the component.
+ * @param className - The name of the class of the component.
+ * @param property - The `styleUrl` option.
+ */
+function reportStyleUrl(errors: WebComponentError[], sourceFile: SourceFile, className: string, property: PropertyAssignment | ShorthandPropertyAssignment): void {
+  const value = isPropertyAssignment(property) ? property.initializer : undefined;
+  if (value && isStringLiteral(value)) {
+    return;
+  }
+
+  if (!value || !isArrayLiteralExpression(value)) {
+    reportAt(errors, sourceFile, `The styleUrl option of ${className} must be a string literal, or an array literal of string literals`, value ?? property);
+    return;
+  }
+
+  if (!value.elements.length) {
+    reportAt(errors, sourceFile, `The styleUrl option of ${className} lists no stylesheet: remove it, or list one`, value);
+    return;
+  }
+
+  const seen = new Set<string>();
+  for (let i = 0; i < value.elements.length; i++) {
+    const element = value.elements[i];
+    if (!isStringLiteral(element)) {
+      reportAt(errors, sourceFile, `The styleUrl option of ${className} must list string literals`, element);
+    } else if (seen.has(element.text)) {
+      reportAt(errors, sourceFile, `The styleUrl option of ${className} lists ${element.text} twice`, element);
+    } else {
+      seen.add(element.text);
+    }
+  }
+}
+
+/**
+ * Reads the paths of the stylesheets of a component from its `styleUrl`: a string literal, or an array literal of string
+ * literals.
+ *
+ * @param initializer - The value of the option.
+ * @returns The paths, in their order, `undefined` when the option cannot be read (see {@link reportStyleUrl}).
+ */
+function readStyleUrls(initializer: Expression): readonly string[] | undefined {
+  if (isStringLiteral(initializer)) {
+    return [initializer.text];
+  }
+
+  if (!isArrayLiteralExpression(initializer) || !initializer.elements.length || !initializer.elements.every(isStringLiteral)) {
+    return undefined;
+  }
+
+  return initializer.elements.map(element => (element as StringLiteral).text);
 }
 
 /**
@@ -671,21 +733,27 @@ function extractTypeParameters(klass: ClassDeclarationWithName): ClassTypeParame
  * @returns The properties, keyed by their alias or name, and the events, keyed by name.
  * @throws If two properties resolve to the same name.
  */
-function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events'> {
+function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> {
   // Inherited accessors are referenced through the class too: its type exposes them, even when the base class isn't exported
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings: CollectedBindings = { properties: new Map(), events: new Map() };
+  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map() };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
-  for (const [propName, { name, type, required, alias, declaration }] of bindings.properties.entries()) {
-    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration }));
+  for (const [propName, { name, type, required, alias, declaration, attribute }] of bindings.properties.entries()) {
+    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, attribute }));
   }
 
-  return {
+  const metadata: Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> = {
     properties: mappedProperties,
     events: bindings.events
   };
+  // Only a component reads templates from its content: a directive has no content of its own
+  if (kind === 'component' && bindings.contentTemplates.size) {
+    metadata.contentTemplates = bindings.contentTemplates;
+  }
+
+  return metadata;
 }
 
 /**
@@ -713,8 +781,8 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
 }
 
 /**
- * Collects the `@Property`, `@Model` and `@Event` accessors declared by a class itself: a model adds its property and
- * its event of change, which share the declaration of the accessor.
+ * Collects the `@Property`, `@Model` and `@Event` accessors declared by a class itself, and its queries of content
+ * templates: a model adds its property and its event of change, which share the declaration of the accessor.
  *
  * @param klass - The class declaring the accessors, with the file declaring it.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
@@ -722,7 +790,7 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
  * @param bindings - The accessors collected so far, filled in place.
  * @throws If two properties resolve to the same name.
  */
-function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, { properties, events }: CollectedBindings): void {
+function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, { properties, events, contentTemplates }: CollectedBindings): void {
   const members = declaration.members;
 
   for (let i = 0; i < members.length; i++) {
@@ -787,8 +855,84 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
         const eventName = nameNode.text;
         events.set(eventName, extractEventMetadata(member, eventName, accessorOwner, toMemberDeclaration(nameNode, sourceFile)));
       }
+
+      continue;
     }
+
+    collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates);
   }
+}
+
+/**
+ * The kind of content template each decorator of `@Query` reading one declares.
+ */
+const CONTENT_TEMPLATE_QUERIES: Readonly<Record<string, ComponentContentTemplateMetadata['kind']>> = {
+  contentTemplate: 'optional',
+  contentTemplateRequired: 'required',
+  contentTemplateAll: 'all'
+};
+
+/**
+ * Collects the content template an accessor reads, when one of its decorators is `@Query.contentTemplate`,
+ * `@Query.contentTemplateRequired` or `@Query.contentTemplateAll` naming it with a string: the template the element of
+ * the component is given among its children under that name. A query naming its template otherwise is left out: the
+ * templates given under any name are then not checked against it.
+ *
+ * @param member - The accessor.
+ * @param modifiers - Its modifiers, its decorators among them.
+ * @param accessorOwner - The type of the class the metadata are extracted for (see {@link getAccessorOwnerType}).
+ * @param sourceFile - The source file declaring the accessor.
+ * @param contentTemplates - The content templates collected so far, filled in place: a template read again by a
+ *   subclass overrides the inherited one.
+ */
+function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNullable<PropertyDeclaration['modifiers']>, accessorOwner: string, sourceFile: SourceFile, contentTemplates: Map<string, ComponentContentTemplateMetadata>): void {
+  const nameNode = getNameOfDeclaration(member);
+  if (!nameNode || !isIdentifier(nameNode)) {
+    return;
+  }
+
+  for (let i = 0; i < modifiers.length; i++) {
+    const modifier = modifiers[i];
+    const call = isDecorator(modifier) && isCallExpression(modifier.expression) ? modifier.expression : undefined;
+    const callee = call?.expression;
+    if (!call || !callee || !isPropertyAccessExpression(callee) || !isIdentifier(callee.expression) || callee.expression.text !== 'Query' || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, callee.name.text)) {
+      continue;
+    }
+
+    const [name] = call.arguments;
+    if (name && isStringLiteralLike(name)) {
+      const kind = CONTENT_TEMPLATE_QUERIES[callee.name.text];
+      contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
+    }
+
+    return;
+  }
+}
+
+/**
+ * Builds the type of the arguments a component renders a content template with, referenced through the accessor of
+ * the query, as the types of the inputs are (see {@link extractBindingType}): the `Params` of the `TemplateRef` it
+ * holds, or of the `ContentTemplate`s for `@Query.contentTemplateAll`.
+ *
+ * @example
+ * // @Query.contentTemplate<[user: User]>('row') accessor row!: QuerySignal<TemplateRef<[user: User]> | null>;
+ * (ReturnType<import('/src/x.xd.component').XComponent['row']> extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)
+ *
+ * @param member - The accessor.
+ * @param name - The name of the accessor.
+ * @param accessorOwner - The type of the class the metadata are extracted for (see {@link getAccessorOwnerType}).
+ * @param kind - The kind of the query.
+ * @returns The type, `unknown[]` when the accessor declares no type.
+ */
+function extractContentTemplateType(member: PropertyDeclaration, name: string, accessorOwner: string, kind: ComponentContentTemplateMetadata['kind']): string {
+  if (!member.type) {
+    return 'unknown[]';
+  }
+
+  const value = `ReturnType<${accessorOwner}['${name}']>`;
+  return kind === 'all'
+    ? `(${value} extends readonly import('@xaendar/core').ContentTemplate<infer Params>[] ? Params : never)`
+    : `(${value} extends import('@xaendar/core').TemplateRef<infer Params> | null ? Params : never)`;
 }
 
 /**
@@ -893,11 +1037,11 @@ function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassDeclar
  * @param decorator - The decorator node to read the arguments from.
  * @returns The literal values declared by the decorator, empty when missing or not literal.
  */
-function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<ComponentMetadata, 'selector' | 'templateUrl' | 'styleUrl' | 'clientOnly' | 'extends'> {
+function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<ComponentMetadata, 'selector' | 'templateUrl' | 'styleUrls' | 'clientOnly' | 'extends'> {
   const retVal: ReturnType<typeof extractMetadaFromDecorator> = {
     selector: '',
     templateUrl: '',
-    styleUrl: undefined,
+    styleUrls: undefined,
   };
 
   try {
@@ -923,7 +1067,7 @@ function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<Compone
             retVal.templateUrl = isStringLiteral(prop.initializer) ? prop.initializer.text : '';
             break;
           case 'styleUrl':
-            retVal.styleUrl = isStringLiteral(prop.initializer) ? prop.initializer.text : undefined;
+            retVal.styleUrls = readStyleUrls(prop.initializer);
             break;
           case 'extends':
             retVal.extends = isStringLiteral(prop.initializer) ? prop.initializer.text : undefined;
@@ -1062,6 +1206,30 @@ function findAliasLiteral(decorator: PropertyDecorator, required: boolean): Stri
 }
 
 /**
+ * Finds the name of the attribute writing an input, declared by `attribute` of `@Property` as the runtime reads it: a
+ * string literal names it, `false` declares none, any other value (`true`, a function converting the text) names it
+ * after the alias of the input or the name of its property, in kebab-case.
+ *
+ * @param options - The options object literal of the decorator.
+ * @param name - The name of the property of the input.
+ * @param alias - Its alias, if any.
+ * @returns The name of the attribute, `undefined` when no attribute writes the input.
+ */
+function findAttributeName(options: ObjectLiteralExpression, name: string, alias: string | undefined): string | undefined {
+  const option = options.properties.find(property => (isPropertyAssignment(property) || isMethodDeclaration(property)) && isIdentifier(property.name) && property.name.text === 'attribute');
+  if (!option) {
+    return undefined;
+  }
+
+  const value = isPropertyAssignment(option) ? option.initializer : undefined;
+  if (value?.kind === SyntaxKind.FalseKeyword) {
+    return undefined;
+  }
+
+  return value && isStringLiteral(value) ? value.text : toKebabCase(alias ?? name);
+}
+
+/**
  * Extracts property metadata from a @Property, @Property.required, @Model or @Model.required decorator.
  *
  * @param property - The accessor decorated with `@Property` or `@Model`.
@@ -1099,6 +1267,11 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
         start: initializer.getStart(),
         end: initializer.getEnd()
       };
+    }
+
+    const attribute = options && isObjectLiteralExpression(options) ? findAttributeName(options, name, metadata.alias) : undefined;
+    if (attribute !== undefined) {
+      metadata.attribute = attribute;
     }
   }
 

@@ -10,6 +10,7 @@ import type { TypeCheckTolerantResult } from '../type-checker/types/type-checker
 import type { CompileOptions } from '../types/compile-options.type';
 import type { ComponentOrDirectiveMetadata } from '../types/component-or-directive-metadata.type';
 import type { ContextCache } from '../types/context-cache.type';
+import type { ScopeDeclaration } from '../types/scope-declaration.type';
 import type { SymbolImport } from '../types/symbol-import.type';
 
 /**
@@ -51,7 +52,7 @@ export async function compile(input: string, options: CompileOptions): Promise<s
   if (baseDir && signals) {
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
     const [javascript, typescript] = await Promise.all([
-      generateJavascriptCode(input, nodes, signals, shadowingMembers, customElements, cache, symbols),
+      generateJavascriptCode(input, nodes, signals, shadowingMembers, customElements, withScopedMetadatas(cache, metadatas), symbols),
       typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings)
     ]);
 
@@ -63,11 +64,42 @@ export async function compile(input: string, options: CompileOptions): Promise<s
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
     return await typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings);
   } else {
-    const symbols = templateDir ? (await resolveTemplateImports(importNodes, templateDir, cache)).symbols : undefined;
+    const imports = templateDir ? await resolveTemplateImports(importNodes, templateDir, cache) : undefined;
     // Safe assertion! Overloads permit baseDir and signals not to be nullable simultaneously
-    return await generateJavascriptCode(input, nodes, signals!, shadowingMembers, customElements, cache, symbols);
+    return await generateJavascriptCode(input, nodes, signals!, shadowingMembers, customElements, imports ? withScopedMetadatas(cache, imports.metadatas) : cache, imports?.symbols);
   }
 }
+/**
+ * Gives the cache of the generator the metadata the scopes the template imports hold (see `resolveTemplateImports`),
+ * found by their qualified selector (`legacy:acme-button`, `@@legacy:tooltip`), which the cache of the project does not
+ * know.
+ *
+ * @param cache - The cache of the project.
+ * @param metadatas - The metadata the template imports.
+ * @returns The cache, the one given when the template imports no scope.
+ */
+export function withScopedMetadatas(cache: ContextCache, metadatas: readonly ComponentOrDirectiveMetadata[]): ContextCache {
+  const scoped = new Map<string, ComponentOrDirectiveMetadata>();
+  for (let i = 0; i < metadatas.length; i++) {
+    const metadata = metadatas[i];
+    if (metadata.scope) {
+      scoped.set(metadata.type === 'directive' ? `@@${metadata.selector}` : metadata.selector, metadata);
+    }
+  }
+
+  if (!scoped.size) {
+    return cache;
+  }
+
+  return {
+    ...cache,
+    getOrInsert: (key, path) => {
+      const metadata = scoped.get(key);
+      return metadata ? Promise.resolve(metadata) : cache.getOrInsert(key, path);
+    }
+  };
+}
+
 /**
  * Tokenises and parses a template into its AST, the first two stages of {@link compile}. The nodes of the last
  * templates parsed are kept: parsing one of them again gives the same nodes, which no caller may change.
@@ -151,11 +183,16 @@ export async function typeCheckTemplateTolerant(input: string, nodes: ASTNode[],
  * Resolves what the `@import` statements of a template import: the metadata of the components and of the directives,
  * and the other symbols (functions, constants, enums, classes, types, namespaces). Exported for the generators of
  * other packages, which read the symbols the same way.
+ *
+ * A symbol that is a scope (`createScope`) gives, besides itself, a copy of the metadata of each component and
+ * directive it holds, found by the selector qualified by the name of the scope (`legacy:acme-button`,
+ * `legacy:tooltip`), which the template writes (see {@link resolveScopeMetadatas}).
+ *
  * @param importNodes - The `@import` nodes of the template.
  * @param baseDir - Absolute path used to resolve relative import paths for `@import` nodes.
  * @param cache - The cache resolving the imports.
  * @returns The metadata of the components and directives, and the symbols, in the order they are imported.
- * @throws If a module can't be resolved.
+ * @throws If a module can't be resolved, or a scope is not one the template can use.
  */
 export async function resolveTemplateImports(importNodes: ImportNode[], baseDir: string, cache: Pick<ContextCache, 'getImport'>): Promise<{ metadatas: ComponentOrDirectiveMetadata[], symbols: SymbolImport[] }> {
   const resolutions = new Array<Promise<SymbolImport | ComponentOrDirectiveMetadata>>();
@@ -171,10 +208,56 @@ export async function resolveTemplateImports(importNodes: ImportNode[], baseDir:
   const metadatas = new Array<ComponentOrDirectiveMetadata>();
   const symbols = new Array<SymbolImport>();
   const resolved = await Promise.all(resolutions);
+  let scopes: Map<string, string> | undefined;
   for (let i = 0; i < resolved.length; i++) {
     const imported = resolved[i];
-    imported.type === 'symbol' ? symbols.push(imported) : metadatas.push(imported);
+    if (imported.type !== 'symbol') {
+      metadatas.push(imported);
+      continue;
+    }
+
+    symbols.push(imported);
+    const { scope } = imported;
+    if (scope) {
+      const { name } = scope;
+      const other = (scopes ??= new Map()).get(name);
+      if (other !== undefined) {
+        throw new Error(`${other} and ${imported.local} are both the scope "${name}": a template names each scope once, before its tags and its selectors`);
+      }
+
+      scopes.set(name, imported.local);
+      metadatas.push(...await resolveScopeMetadatas(imported.local, scope, cache));
+    }
   }
 
   return { metadatas, symbols };
+}
+
+/**
+ * Resolves the components and the directives of a scope a template imports, as copies of their metadata found by the
+ * selector qualified by the name of the scope, holding the scope (see `MetadataScope`).
+ *
+ * @param local - The name the template imports the scope with.
+ * @param scope - What the module of the scope declares.
+ * @param cache - The cache resolving the imports of the module of the scope.
+ * @returns The copies, the components first.
+ * @throws When an element of the scope is not a component, or a directive not a directive.
+ */
+export async function resolveScopeMetadatas(local: string, scope: ScopeDeclaration, cache: Pick<ContextCache, 'getImport'>): Promise<ComponentOrDirectiveMetadata[]> {
+  const { name, elements, directives } = scope;
+  const entries = elements.concat(directives);
+  const resolved = await Promise.all(entries.map(({ imported, local, baseDir, path }) => cache.getImport(imported, local, baseDir, path)));
+  const copies = new Array<ComponentOrDirectiveMetadata>(entries.length);
+  for (let i = 0; i < entries.length; i++) {
+    const { key, local: className } = entries[i];
+    const metadata = resolved[i];
+    const kind = i < elements.length ? 'component' : 'directive';
+    if (metadata.type !== kind) {
+      throw new Error(`${kind === 'component' ? 'Element' : 'Directive'} "${key}" of the scope "${name}" is ${className}, which is not a ${kind}`);
+    }
+
+    copies[i] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key } };
+  }
+
+  return copies;
 }

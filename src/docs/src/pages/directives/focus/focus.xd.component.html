@@ -1,0 +1,85 @@
+@import { translations } from '../../../core/i18n/i18n.ts'
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { FocusTabsComponent } from '../../../examples/directives/focus/focus-tabs/focus-tabs.xd.component.ts'
+@import { FocusTrapPanelComponent } from '../../../examples/directives/focus/focus-trap-panel/focus-trap-panel.xd.component.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+
+<span class="eyebrow">
+  { t(translations(), 'pages.directives.focus.eyebrow') }
+</span>
+<h1>
+  { t(translations(), 'pages.directives.focus.title') }
+</h1>
+<p @@htmlTranslation(key="pages.directives.focus.lead") class="lead" />
+<docs-code snippet="directives/animations-install.sh" />
+
+<h2>
+  { t(translations(), 'pages.directives.focus.roving.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.focus.roving.p1") />
+<docs-example name="directives/focus/focus-tabs" heading="{translations().pages.directives.focus.roving.example1}">
+  <ex-focus-tabs />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.focus.roving.p2") />
+<p @@htmlTranslation(key="pages.directives.focus.roving.p3") />
+
+<h2>
+  { t(translations(), 'pages.directives.focus.trap.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.focus.trap.p1") />
+<docs-example name="directives/focus/focus-trap-panel" heading="{translations().pages.directives.focus.trap.example1}">
+  <ex-focus-trap-panel />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.focus.trap.p2") />
+<p @@htmlTranslation(key="pages.directives.focus.trap.p3") />
+<docs-code snippet="directives/focus-usage.html" />
+
+<section class="edge-cases">
+  <h2>
+    { t(translations(), 'pages.directives.focus.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.directives.focus.edgeCases.callout1.body")
+      heading="{translations().pages.directives.focus.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.focus.edgeCases.callout2.body")
+      heading="{translations().pages.directives.focus.edgeCases.callout2.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.focus.edgeCases.callout3.body")
+      heading="{translations().pages.directives.focus.edgeCases.callout3.heading}" />
+  </docs-callout>
+</section>
+
+<h2>
+  { t(translations(), 'pages.directives.focus.summary.title') }
+</h2>
+<div class="table-wrap">
+  <table class="summary">
+    <thead>
+      <tr>
+        <th>
+          { t(translations(), 'pages.directives.focus.summary.th1') }
+        </th>
+        <th>
+          { t(translations(), 'pages.directives.focus.summary.th2') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td1") />
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td2") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td3") />
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td5") />
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td6") />
+      </tr>
+    </tbody>
+  </table>
+</div>

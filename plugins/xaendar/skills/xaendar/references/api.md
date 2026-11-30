@@ -7,10 +7,10 @@ Every export applications use, by module. Symbols exported only for the compiled
 ### WebComponent (decorator)
 
 ```ts
-@WebComponent({ selector: 'x-y', extends?: 'button', hostDirectives?: [Tip, { directive: Tip, properties?: [{ name: 'text', alias: 'hint' }], events?: ['shown'] }], ssr?: { hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover' | 'never', render?: false, static?: false }, styleUrl?: './x.css', templateUrl: './x.xd.component.html' })
+@WebComponent({ selector: 'x-y', extends?: 'button', hostDirectives?: [Tip, { directive: Tip, properties?: [{ name: 'text', alias: 'hint' }], events?: ['shown'] }], ssr?: { hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover' | 'never', render?: false, static?: false }, shadowRoot?: { delegatesFocus?: boolean, slotAssignment?: 'named' | 'manual', serializable?: boolean, clonable?: boolean }, styleUrl?: './x.css' | ['../../styles/base.css', './x.css'], templateUrl: './x.xd.component.html' })
 ```
 
-Defines a class extending CustomElement as a custom element, with its compiled template and its stylesheet (`.css`, `.scss`, `.sass` or `.less`). The options must be string literals; `hostDirectives` an array literal. The class must be declared in a file ending with `.xd.component.ts`; the decorator is not inherited.
+Defines a class extending CustomElement as a custom element, with its compiled template and its stylesheets (`.css`, `.scss`, `.sass` or `.less`): `styleUrl` is one path or an array literal of paths, adopted in their order after the project's `styles` of `xaendar.json`; each file is one `CSSStyleSheet` shared by every component listing it (prefer it to a Sass `@use` of a base in many components, which copies it into each); an empty array or a file listed twice fails the build. Stylesheets other code adopts in the shadow root are kept after them. The options must be string literals; `hostDirectives` an array literal. The class must be declared in a file ending with `.xd.component.ts`; the decorator is not inherited.
 
 `extends` makes a customized built-in element: the tag of the native element it extends, whose class the component extends through `customElementOf` (`customElementOf(HTMLButtonElement)` for `button`; `CustomElement` for a tag whose class is `HTMLElement`, as `section`, `nav`, `article`). Templates write it with that tag and the selector as a static `is` (`<button is="copy-button">`); `createComponent` creates it so, `@Query(Class)` finds it as `button[is="copy-button"]`, `instanceof CustomElement` holds. `templateUrl` and `styleUrl` are optional, and allowed only on a tag accepting a shadow root (`article`, `aside`, `blockquote`, `body`, `div`, `footer`, `h1`–`h6`, `header`, `main`, `nav`, `p`, `section`, `span`): the template renders into the shadow root. On any other tag the component renders nothing: it adds its inputs, events, host bindings and host directives to the native element, whose content is the one its tag holds. The server writes a template-less one as `<button is="copy-button" data-xd-client="">`, hydrated when its parent is. Safari supports no customized built-in element: the page loads a polyfill (e.g. `@ungap/custom-elements`) first.
 
@@ -18,13 +18,15 @@ Defines a class extending CustomElement as a custom element, with its compiled t
 
 `ssr.hydrate` decides when the elements of the component rendered on the server hydrate: `load` (default) as soon as they can, `idle`, `visible` (in the viewport), `interaction` (first event on them), `hover` (pointer over them, or focus entering them), `never` (they stay the HTML of the server for good, no event recorded; instances the browser creates render as usual). Until then they show the HTML of the server and the events on them are recorded, then replayed. A `@hydrate` block holding the element decides in its place; a component rendered in the browser renders at once. `ssr.static: false` keeps a component in the bundle of the browser where the build would find it static; `true` is not a value. `ssr.render: false` renders the component only in the browser, as a `@client` around each of its elements: the server writes its empty element, runs none of its code and does not evaluate its module for the templates rendering it; it takes no `hydrate: 'never'`. `ssr` must be an object literal and `render` the literal `false`, since the plugin reads them from the source code. Declaring any of these keeps the component in the bundle.
 
+`shadowRoot` holds the options of the shadow root the template renders into (`ShadowRootOptions`, the `ShadowRootInit` of `attachShadow` without `mode`): the mode is always `open`, since the framework reads the root through `shadowRoot` (queries, hydration). `delegatesFocus: true` for a component wrapping an `<input>` or a `<button>`: `element.focus()`, a click on a non-focusable part and its `<label>` move the focus to the first focusable element of the template, and `:focus` matches the host meanwhile. `slotAssignment: 'manual'` assigns no child by `slot`: the component calls `assign()` on a `<slot>` it queries (`@Query<HTMLSlotElement>('slot')`, in an effect of `afterRender`) to project children by state. `serializable` and `clonable` keep the root in `getHTML({ serializableShadowRoots: true })` and `cloneNode()`. The server writes them on the declarative shadow root (`shadowrootdelegatesfocus`, `shadowrootslotassignment="manual"`, `shadowrootserializable`, `shadowrootclonable`), but assigns no slot (HTML cannot write the assignments of `assign()`): manual slots show nothing until the component hydrates. Content that must show in the HTML of the server takes named slots instead (a different `slot` on each child, `<slot name="panel-{ active() }">` in the template). A customized built-in element declares `shadowRoot` only with a template: the registration throws otherwise.
+
 ### Property (decorator)
 
 ```ts
-@Property<InputSignal<T, In>>(defaultValue?, { alias?, transform?: (value: In) => T, equals?, watched?, unwatched? }) accessor name!: InputSignal<T, In>
+@Property<InputSignal<T, In>>(defaultValue?, { alias?, reflect?: boolean | string, attribute?: boolean | string | ((value: string) => In), transform?: (value: In) => T, equals?, watched?, unwatched? }) accessor name!: InputSignal<T, In>
 ```
 
-Declares an input. The accessor holds an InputSignal, set by the bindings of the parent template (or by `createComponent`) and by assignments to the property of the element from outside (`element.name = value`, also before the element is defined), never by attributes. Templates, `createComponent` and `renderToString` bind an input declaring `alias` only by its alias, which the accessor declares in its type (`Aliased<InputSignal<T>, 'alias'>`, or the decorator does not compile); `element.name` from outside uses the name of the property. `transform` converts every bound or assigned value, not the default; templates, `createComponent` and `renderToString` take the type it accepts, `In`, which the accessor declares (`InputSignal<number, string>`) when it differs from `T`, or the decorator does not compile. `equals` compares the transformed value with the current one (`Object.is` by default). A conditional binding that stops holding resets the input to its default.
+Declares an input. The accessor holds an InputSignal, set by the bindings of the parent template (or by `createComponent`) and by assignments to the property of the element from outside (`element.name = value`, also before the element is defined), never by attributes. Templates, `createComponent` and `renderToString` bind an input declaring `alias` only by its alias, which the accessor declares in its type (`Aliased<InputSignal<T>, 'alias'>`, or the decorator does not compile); `element.name` from outside uses the name of the property. `transform` converts every bound or assigned value, not the default; templates, `createComponent` and `renderToString` take the type it accepts, `In`, which the accessor declares (`InputSignal<number, string>`) when it differs from `T`, or the decorator does not compile. `equals` compares the transformed value with the current one (`Object.is` by default). A conditional binding that stops holding resets the input to its default. `reflect` reflects the input on an attribute of the host, as a `@HostAttribute` on the accessor (same rules: boolean → empty attribute or none, `null`/`undefined` remove it, the template's `attr.x` wins, written by the server too): `true` names it after the alias or the property in kebab-case (`showValue` → `show-value`), a string names it; not `class`/`style`, and never on a structural directive (throws). Only the input writes the attribute: an attribute in the HTML never sets the input. Prefer it to `@HostAttribute('name')` stacked on a `@Property`. `attribute` lets an attribute of the element of a component write the input, in any HTML (`index.html`, a CMS, another framework, `setAttribute`): `@WebComponent` adds it to `observedAttributes` and gives the class an `attributeChangedCallback` (calling the class's own, if any). Same naming as `reflect`; the text is converted from the type of the default (boolean: present → `true`, whatever the text; number: `Number(text)`; string: as is), or by the function given (`attribute: value => new Date(value)`), required for another default, a required input or a `transform`, or the class throws when defined. A removed attribute resets the input (so boolean inputs read from attributes default to `false`); with `reflect` on the same attribute they never echo each other. In a template, a static value of such an input (`value="3"`, or bare `compact`) is written into the attribute and converted, on the server too, and not type-checked as a string; an expression sets the property as usual. Only components: a directive declaring it throws, exposed inputs of host directives are not written by attributes. Use it for the components meant to be used in HTML written by hand. Properties stay the way to give values (`el.items = list`, template expressions, `createComponent`): any type, typed, no conversion; attributes are for primitive configuration written in HTML (numbers, booleans, strings, keywords), never objects as JSON (parsed at every write, a new object each time for `equals`), and `reflect` never large values.
 
 ### Property.required (decorator)
 
@@ -125,7 +127,39 @@ Every child of the component matching a selector or a component class, in docume
 @Query.contentTemplateRequired<[item: Item]>('row') accessor row!: QuerySignal<TemplateRef<[item: Item]>>
 ```
 
-The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed.
+The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed. The parent's templates are type-checked against the type of the accessor, so the parent may write their parameters without type (`<template row(item)>`).
+
+### Query.contentTemplateAll (decorator)
+
+```ts
+@Query.contentTemplateAll<[row: Row]>('column') accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>
+```
+
+Every template passed as content under the name, in written order, as a frozen array (`[]` when none), computed once: Angular's `contentChildren(TemplateRef)` with data. Each `ContentTemplate` holds `template` (render with `@render column.template(row)`) and `attributes`, the static attributes of its `<template>` (`<template column(order) header="Total">` → `{ header: 'Total' }`, `''` for a bare one). The only query accepting a repeated name and attributes.
+
+### ContentTemplate (type)
+
+```ts
+type ContentTemplate<Params extends unknown[] = []> = { readonly template: TemplateRef<Params>; readonly attributes: Readonly<Record<string, string>> }
+```
+
+A template read by `@Query.contentTemplateAll`, with the static attributes of its `<template>`; both frozen.
+
+### ElementEventMap (type)
+
+```ts
+ElementEventMap<Element> = HTMLElementEventMap & { [output]: CustomEvent<detail> } & { [`${model}Change`]: CustomEvent<value> }
+```
+
+The events of a component's element by name. Every class extending `CustomElement` types `addEventListener`/`removeEventListener` with it (an interface merged with the class): `card.addEventListener('closed', event => event.detail.reason)` needs no cast; the generic overloads of `HTMLElement` stay.
+
+### ElementProperties (type)
+
+```ts
+ElementProperties<Element> = { [input property]?: value it accepts (before transform) }
+```
+
+The inputs by property name (never alias), models included, as code outside the templates or React 19 assigns them. The accessor is typed `InputSignal`, so `card.size = 3` works at runtime but is a type error: type the values with this.
 
 ### TemplateRef (type)
 
@@ -138,10 +172,10 @@ A template declared by `<template name(…)>` as a value: read by an expression 
 ### HostAttribute (decorator)
 
 ```ts
-@HostAttribute('aria-checked' | 'class' | 'class.on' | 'style' | 'style.width.px') field = value | signal(…); get member(): T; accessor name!: InputSignal<T>
+@HostAttribute('aria-checked' | 'class' | 'class.on' | 'style' | 'style.width.px' | 'part' | 'part.selected') field = value | signal(…); get member(): T; accessor name!: InputSignal<T>
 ```
 
-Binds an attribute, the class string (`'class'`), a class (`'class.name'`), the style string (`'style'`) or a style property (`'style.name'`, with a unit of CSS `'style.width.px'`, or a custom property `'style.--accent'`) of the host element: the component itself, or the element a custom directive is applied to (not on a StructuralDirective: type error). Decorates a non-static field, getter or accessor, `@Property` ones included to reflect an input. The member is read in an effect each time the element connects (a directive: after its onInit; a component: after the render and the query hooks, before afterRender): written again when a signal it reads changes, otherwise once. A member holding a signal or any function is called. `null`, `undefined` are no opinion (removed when nothing else writes the attribute); a boolean adds it empty (`true`) or removes it (`false`), except on `aria-*` and enumerated attributes (`draggable`, `spellcheck`, `contenteditable`, `writingsuggestions`), which get `"true"`/`"false"`; other values `String(value)`. Template bindings follow the same rule. `class` and `style` are merged key by key with the template and the directives (template > directives > component; a single key > the string; `null`/`undefined` no opinion, `false` absent for a class): only this owner's keys are removed at disconnection / destruction, giving back the value below. Typed by the name: `'class'`/`'style'` take `string | null | undefined`, `'style.x.unit'` `number | null | undefined`, `'style.x'` `string | number | null | undefined` (or a signal / function returning them). Any other attribute is merged as a whole the same way, whatever the order the sources write in: the parent template (`attr.x`, or `x` when not an input) > the directives > the component, and at disconnection / destruction only this owner's opinion goes away (an attribute nothing else writes is removed). Throws for an empty name, `'class.'`, `'style.'`, a style property that is not valid, a unit CSS does not have, the same class / property / string bound twice by the class, or a static member.
+Binds an attribute, the class string (`'class'`), a class (`'class.name'`), the style string (`'style'`) a style property (`'style.name'`, with a unit of CSS `'style.width.px'`, or a custom property `'style.--accent'`), the part string (`'part'`) or a part (`'part.name'`, toggled as a class) of the host element: the component itself, or the element a custom directive is applied to (not on a StructuralDirective: type error). Decorates a non-static field, getter or accessor, `@Property` ones included to reflect an input. The member is read in an effect each time the element connects (a directive: after its onInit; a component: after the render and the query hooks, before afterRender): written again when a signal it reads changes, otherwise once. A member holding a signal or any function is called. `null`, `undefined` are no opinion (removed when nothing else writes the attribute); a boolean adds it empty (`true`) or removes it (`false`), except on `aria-*` and enumerated attributes (`draggable`, `spellcheck`, `contenteditable`, `writingsuggestions`), which get `"true"`/`"false"`; other values `String(value)`. Template bindings follow the same rule. `class`, `style` and `part` are merged key by key with the template and the directives (template > directives > component; a single key > the string; `null`/`undefined` no opinion, `false` absent for a class): only this owner's keys are removed at disconnection / destruction, giving back the value below. Typed by the name: `'class'`/`'style'`/`'part'` take `string | null | undefined`, `'style.x.unit'` `number | null | undefined`, `'style.x'` `string | number | null | undefined` (or a signal / function returning them). Any other attribute is merged as a whole the same way, whatever the order the sources write in: the parent template (`attr.x`, or `x` when not an input) > the directives > the component, and at disconnection / destruction only this owner's opinion goes away (an attribute nothing else writes is removed). Throws for an empty name, `'class.'`, `'style.'`, `'part.'`, a part holding whitespace, `,` or `:`, a style property that is not valid, a unit CSS does not have, the same class / property / string bound twice by the class, or a static member.
 
 ### HostListener (decorator)
 
@@ -168,6 +202,7 @@ class X extends CustomElement { hostDirectives: HostDirectives; onInit?(); after
 ```
 
 Base class of components: an open shadow root, the lifecycle hooks, and effects disposed at disconnection. `hostDirectives` is a map from the class of each host directive to its instance (`this.hostDirectives.get(Tip)`, typed): the directives start before `onInit` and stop after `onDestroy`. `connectedCallback` and `disconnectedCallback` belong to the base class: never declare them. Disconnection runs `onDestroy`, disposes the effects, removes the template and destroys the components created with `createComponent`.
+
 
 ### customElementOf (function)
 
@@ -196,7 +231,7 @@ The result of createComponent: the element, already in the DOM, and the function
 ### CreateComponentOptions, CreateComponentOptionsWithOptionalTarget (types)
 
 ```ts
-CreateComponentOptions<Component, Directives> = { target: Element; properties?; events?; directives?; content?: Node[] }
+CreateComponentOptions<Component, Directives> = { target: Element; properties?; events?; directives?; scope?: ElementScope; content?: Node[] }
 CreateComponentOptionsWithOptionalTarget<Component, Directives> // the same, target optional
 ```
 
@@ -245,10 +280,18 @@ The options of an output: a plain object in @Event, an EventOptions instance in 
 ### WebComponentOptions (type)
 
 ```ts
-{ selector: string; hostDirectives?: Array<Constructor<CustomDirective> | HostDirectiveOptions>; ssr?: { hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover' | 'never'; render?: false; static?: false }; styleUrl?: string; templateUrl: string }
+{ selector: string; hostDirectives?: Array<Constructor<CustomDirective> | HostDirectiveOptions>; ssr?: { hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover' | 'never'; render?: false; static?: false }; shadowRoot?: ShadowRootOptions; styleUrl?: string; templateUrl: string }
 ```
 
 The options of @WebComponent.
+
+### ShadowRootOptions (type)
+
+```ts
+Pick<ShadowRootInit, 'clonable' | 'delegatesFocus' | 'serializable' | 'slotAssignment'>
+```
+
+The options of the shadow root of a component (`shadowRoot` of @WebComponent): the mode is always `open`.
 
 ### HostDirectiveOptions (type)
 
@@ -298,6 +341,16 @@ createComponent<Component extends CustomElement, const Directives extends readon
 
 Creates a component outside of any component or directive (the root of an application in `main.ts`, a component mounted from a service), with the same options as the method but `target` required. The component belongs to nothing: it lives until `ref.destroy()`, which removes it and disposes the effects binding its inputs. Inside a component or a directive use `this.createComponent`, which destroys it along with them. On the server it constructs the component without rendering it.
 
+### createScope (function)
+
+```ts
+createScope(name: string, options: ElementScopeOptions): ElementScope
+// ElementScopeOptions = { elements?: Record<string, Constructor<CustomElement>>; directives?: Record<string, Constructor<CustomDirective | StructuralDirective>> }
+// ElementScope = { readonly name: string; readonly registry: CustomElementRegistry; readonly directives: ReadonlyMap<…> | undefined }
+```
+
+Lets an application use two libraries, or two versions of one, declaring the same selector. A selector another class already takes is left to it (warning in development, warning in the build for two compiled libraries): the other class is used through a scope. The application creates it, never a library (`export const legacy = createScope('legacy', { elements: { 'acme-button': AcmeButtonV1 }, directives: { tooltip: TooltipV1 } })`), in a module the templates import: the name is the string, keys may differ from the selectors of the classes, a class may be global too. Written statically (string name, object literals of classes the module imports or declares): the compiler reads it. Templates write `<legacy:acme-button>` (closing `</acme-button>`), `@@legacy:tooltip`, `*legacy:guard`; a component created in a scope renders in it the tags and selectors the scope holds, the rest globally, so put every clashing piece of the old version in it. `createComponent(Class, { scope })` creates one from code. In development a template using a class without a scope whose name another class holds globally logs an error naming both. On the server: `data-xd-scope`, a shadow root without registry, each element given its registry at hydration; a static component naming a scope is interactive. No customized built-in element; HTML strings (`innerHTML`, `@@innerHtml`) use the global registry. Safari 26, Chrome/Edge 146, Firefox 159; elsewhere it throws: polyfill `@webcomponents/scoped-custom-element-registry`.
+
 ### trustUrl (function)
 
 ```ts
@@ -313,6 +366,15 @@ trustResourceUrl(url: string): SafeResourceUrl
 ```
 
 Angular's `bypassSecurityTrustResourceUrl`: the URL passes both `security.urls` and `security.resourceUrls`, whatever its origin. An origin always loaded from is better listed once in `security.trustedOrigins`.
+
+### sanitizeUrl, sanitizeResourceUrl (functions)
+
+```ts
+sanitizeUrl(url: string | SafeUrl): string | null
+sanitizeResourceUrl(url: string | SafeUrl): string | null
+```
+
+Angular's `sanitize(SecurityContext.URL | RESOURCE_URL, url)`, for URLs the code uses itself (`location.href`, `window.open`, a frame it creates): the URL, or `null` when it runs code (`javascript:`, `vbscript:`, non-media `data:`); `sanitizeResourceUrl` also gives `null` for an absolute URL whose origin is not in `security.trustedOrigins`. Always checked, whatever `security.urls`/`resourceUrls` ask. A `trustUrl` value passes `sanitizeUrl`, a `trustResourceUrl` value both.
 
 ### SafeUrl, SafeResourceUrl (types)
 
@@ -384,6 +446,40 @@ The `value` of `@@class` and of `@@style`.
 
 Angular's `ngComponentOutlet`: creates the component of the class `component` (required, a class decorated with `@WebComponent`, usually the value of a signal) with `createComponent` and appends it to its element, after its content, or to the `target` of `options` (`CreateComponentOptionsWithOptionalTarget`, the element of the directive then staying empty). When the class or the `options` object changes, the component is destroyed and created again; the directive destroys it when it is destroyed. Keep `options` in a field of the class and bind what changes through the getters of its `properties`: an object literal in the template, or a `computed` returning a new object, recreates the component at every run. The classes it creates are imported by the TypeScript module giving them to the template, which never names them.
 
+### PortalDirective (`@@portal`)
+
+```html
+<aside @@portal class="drawer">…</aside>
+<div @@portal(target="#overlays") class="toast">{ message() }</div>
+<p @@portal(target="{ panel }")>…</p>
+```
+
+Moves the element, once rendered, to the end of `target` (an element, a CSS selector matched in the document, `document.body` by default; a change moves it again; a selector matching nothing throws), inside an `<xd-portal>` (`display: contents`) whose shadow root adopts the stylesheets of the component: its rules keep applying, its bindings, listeners, effects and directives follow the template, and the template removes it. What depends on the place changes: inherited properties and custom properties come from the target (put a theme on `:root`), `:host` is the holder (put states as classes on the element), `::part()` and the slots of the component no longer reach it, bubbling events reach the target, not the component. The server renders it in place; the browser moves it at hydration. Throws in development at the top of a row of a `@for` (apply it inside the row). Prefer `popover` / `<dialog>` with `showModal()` (top layer, nothing moved) for what only has to be above the page.
+
+### RovingFocusDirective (`@@rovingFocus`)
+
+```html
+<div role="tablist" @@rovingFocus(orientation="{ 'horizontal' }")>
+  @for (tab of tabs; track tab.id) {
+    <button role="tab" aria-selected="{ tab.id === selected() }" (focus)="selected.set(tab.id)">{ tab.label }</button>
+  }
+</div>
+<div role="toolbar" @@rovingFocus(items="button" orientation="{ 'horizontal' }" wrap="{ false }")>…</div>
+```
+
+The roving tabindex of a composite widget (Angular CDK's `FocusKeyManager`): the group is one stop of the Tab key, its active item `tabindex="0"` and the others `-1`; the arrows of `orientation` (`'vertical'` default, `'horizontal'` swapped in RTL, `'both'`; a literal union: bind it with braces, a static value is a `string`), `Home` and `End` move the focus, `wrap` (`true`) goes round. `items`: a CSS selector of descendants, by default the ARIA roles `tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`, `row`; disabled, `aria-disabled="true"`, hidden and inert items skipped; items a `@for`/`@if` adds or removes followed (`MutationObserver`). Active at first: the `aria-selected`/`aria-checked`/`aria-current` item, else the first; an item focused by mouse or code becomes active. It only moves the focus: selecting on focus is the component's choice (`(focus)`). Items in a child component's shadow root are not found. Browser only: no `tabindex` written on the server. Exported type `RovingFocusOrientation`.
+
+### FocusTrapDirective (`@@focusTrap`)
+
+```html
+@if (open()) {
+  <div role="dialog" aria-modal="true" @@focusTrap (keydown.escape)="open.set(false)">…</div>
+}
+<aside class="drawer" @@focusTrap(active="{ drawerOpen() }" restoreFocus="{ false }")>…</aside>
+```
+
+Keeps the focus inside the element while `active` (`true` default; Angular CDK's `cdkTrapFocus`): Tab and Shift+Tab go round its tabbable elements, those components render in their open shadow roots and slots included (tree order, positive `tabindex` order not followed), and a focus moving outside is brought back. Activated, it focuses a microtask later (once the content rendered) the first `[autofocus]`, else the first tabbable, else the element (`tabindex="-1"` added if it has none); deactivated or destroyed, it gives the focus back to the element holding it before when `restoreFocus` (`true`) and it is still connected. Nested traps: only the innermost active one holds the focus. Escape is not handled: bind `(keydown.escape)`. Prefer `<dialog>` with `showModal()` for a modal (traps the focus, page inert); use it for drawers, popups, `@@portal` overlays. Browser only.
+
 ### InnerHtmlDirective (`@@innerHtml`)
 
 ```html
@@ -408,7 +504,15 @@ The sanitizer of `@@innerHtml` (Angular's `DomSanitizer.sanitize(SecurityContext
 interface HtmlSanitizerOptions { allowElements?: string[]; allowAttributes?: string[]; removeElements?: string[]; removeAttributes?: string[]; urlSchemes?: string[] }
 ```
 
-`allow…` add to the defaults, `remove…` take off them (a removed element keeps its content) and win over `allow…`; names are case-insensitive, `'data-*'`/`'x-*'` are prefixes. Attributes apply to every kept element, or to one only when written `element[attribute]` (`allowAttributes: ['span[style]', 'img[data-*]']`, `removeAttributes: ['a[target]']`). `urlSchemes` replaces `['http', 'https', 'mailto', 'tel', 'ftp', 'sms']`. Options keeping what always runs code throw: `script`, `base`, `meta` in `allowElements`, `on*` or `srcdoc` in `allowAttributes` (a prefix like `o*` too), `javascript`/`vbscript` in `urlSchemes`; use `trustHtml` or a `sanitizer` for such HTML. A kept SVG `animate`/`set` never animates `href` (its `attributeName` is removed). The resource URLs of allowed elements (`iframe`/`embed`/`frame` `src`, `object` `data`/`codebase`, `link` `href`) are kept only for the app's origin or `security.trustedOrigins` of `xaendar.json` (all of them with `resourceUrls: "off"`), as in templates. `security.html` of `xaendar.json` (same shape) applies to every sanitized HTML of the project: a use's lists are added to it, its `urlSchemes` replace it; the build fails when it keeps what always runs code. Allowing `object`, `embed`, `form`, defined custom elements or `style` still lets code or arbitrary CSS through.
+`allow…` add to the defaults, `remove…` take off them (a removed element keeps its content) and win over `allow…`; names are case-insensitive, `'data-*'`/`'x-*'` are prefixes. Attributes apply to every kept element, or to one only when written `element[attribute]` (`allowAttributes: ['span[style]', 'img[data-*]']`, `removeAttributes: ['a[target]']`). `urlSchemes` replaces `['http', 'https', 'mailto', 'tel', 'ftp', 'sms']`. Options keeping what always runs code throw: `script`, `base`, `meta` in `allowElements`, `on*` or `srcdoc` in `allowAttributes` (a prefix like `o*` too), `javascript`/`vbscript` in `urlSchemes`; use `trustHtml` or a `sanitizer` for such HTML. A kept SVG `animate`/`set` never animates `href` (its `attributeName` is removed). The resource URLs of allowed elements (`iframe`/`embed`/`frame` `src`, `object` `data`/`codebase`, `link` `href`) are kept only for the app's origin or `security.trustedOrigins` of `xaendar.json` (all of them with `resourceUrls: "off"`), as in templates. `setHtmlSanitizerOptions(options)` sets options for every sanitized HTML of the application: a use's lists are added to them, its `urlSchemes` replace theirs; it throws when they keep what always runs code, `undefined` restores the defaults. Allowing `object`, `embed`, `form`, defined custom elements or `style` still lets code or arbitrary CSS through.
+
+### setHtmlSanitizerOptions (function)
+
+```ts
+setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefined): void
+```
+
+Sets the options of the sanitizer of `@@innerHtml` and `sanitizeHtml` for the whole application (Angular has no equivalent: its `DomSanitizer` cannot be configured). Call it once, before the first HTML is sanitized, in `main.ts` and, with SSR, in code the server runs too (each has its own module state); HTML already rendered is not sanitized again. Uses without options sanitize with these; a use's options are joined with them. Throws on options keeping what always runs code; `undefined` restores the defaults.
 
 ### trustHtml (function)
 
@@ -417,6 +521,47 @@ trustHtml(html: string): SafeHtml
 ```
 
 Angular's `bypassSecurityTrustHtml`: bound to the `html` of `@@innerHtml`, the HTML is rendered without sanitizing it. Only for HTML the application builds or has already sanitized.
+
+## `@xaendar/forms`
+
+### FormAssociatedDirective (host directive)
+
+```ts
+@WebComponent({ selector: 'x-rating', hostDirectives: [FormAssociatedDirective], templateUrl: './x-rating.html' })
+class Rating extends CustomElement {
+  @Model(0) public accessor value!: ModelSignal<number>;
+  public readonly form = this.hostDirectives.get(FormAssociatedDirective)!;
+  public onInit(): void {
+    this.form.setValue(this.value, value => value ? String(value) : null);
+    this.form.setValidators([min(1, 'Choose a rating.')], () => this.firstStar() ?? undefined);
+  }
+}
+```
+
+The bridge of a component with the native forms (form-associated custom elements), the part of Angular's `ControlValueAccessor` the browser needs: the component becomes a field of any `<form>` (`FormData` under its `name`, validity blocking the submission, `reset()`, `<fieldset disabled>`, `<label for>`). It declares the native form callbacks, so `@WebComponent` sets the static `formAssociated` and forwards them (no option, no flag). `setValue(signal, transform?)`: once (a second call throws; connected again, `onInit` calls it again); convert anything not `string | File | FormData | null`. `setValidators(validators, anchor?)`: the component's own constraints, as a native `required`; replaced by each call, `[]` removes them; the anchor returns `HTMLElement | undefined`. `disabled` (read-only signal, bind `disabled="{form.disabled()}"`), `errors` (its own), `internals` (never call `attachInternals()` yourself; `null` on the server), `source`, `setCustomErrors(errors)` (what `FormFieldDirective` uses, as `setCustomValidity`). Callbacks keep their native names (`formResetCallback` writes back the initial value, `formStateRestoreCallback` an unconverted one: a component converting its value declares its own). A component dispatches `input` and `change` when the user changes its value, as a native field does. Not with `extends`.
+
+### FormFieldDirective (template directive)
+
+```html
+@import { FormFieldDirective, maxLength, required } from '@xaendar/forms'
+
+<input #name @@formField(validators="{[required(), maxLength(20)]}") name="name" />
+<x-rating #rating @@formField name="rating" />
+```
+```ts
+@Query.ref('name', { read: FormFieldDirective })
+public accessor nameControl!: QuerySignal<FormFieldDirective | null>;
+```
+
+Angular's `ngModel`/`formControl` states, validators and errors on any field: a native `<input>`/`<select>`/`<textarea>` or a component declaring `FormAssociatedDirective`, applied by the code using the field and read with a ref query (`read`), as `#ctrl="ngModel"`; anything else throws. Read-only signals: `untouched` (only `focusout`, as Angular's blur; a submission or `checkValidity()` does not touch it, the form keeps its own `submitted` flag), `pristine` (dirty from `input`/`change` of the user, even with the same value; never from comparing values; code writes do not count), `valid`, `errors` (`{ name, message }[]`: first the field's own, the native constraints `required`/`minlength`/`type` with the browser message or the component's validators, then the ones of `validators`). The opposite of each state is `!`. Reset with the form. On a native field the first error of `validators` goes to `setCustomValidity`; on a component to `setCustomErrors`. Components also get `:state(touched)`/`:state(dirty)` for CSS; native fields have `:user-invalid`.
+
+### Validators (functions)
+
+```ts
+required(message?), requiredTrue(message?), minLength(length, message?), maxLength(length, message?), min(limit, message?), max(limit, message?), pattern(expected, message?), email(message?)
+```
+
+Angular's validators, exported one by one (no namespace): each returns a `FormValidator`, `(value) => FormValidityErrors | undefined`, errors by name with their message. Names: the `ValidityState` flags (`valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`, `typeMismatch`) or your own (`{ noSundays: '…' }`, `customError` for the browser). Limits and patterns are a value or a getter followed reactively; empty values pass all but `required`; text patterns are anchored; `required` treats `0` and `false` as present (a rating from 0 uses `min(1)`); default messages in English, the last argument replaces them.
 
 ## `@xaendar/core/signals`
 
@@ -432,9 +577,10 @@ A writable signal: read it by calling it, write it with set or update.
 
 ```ts
 computed<T>(fn: () => T, { equals? }?): Computed<T>
+computed<T>(fn: (previous: T | undefined) => T, { equals?, writable: true }): WritableComputed<T>
 ```
 
-A signal derived from others, evaluated lazily and cached until a dependency changes.
+A signal derived from others, evaluated lazily and cached until a dependency changes. With `writable: true` it can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` read when it was set holds another value (`Object.is`), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
 
 ### effect (function)
 
@@ -455,10 +601,18 @@ Runs a function without tracking the signals it reads.
 ### Signal (type)
 
 ```ts
-Signal<T> = { (): T; get(): T; set(value: T): void; update(fn: (prev: T) => T): void }
+Signal<T> = { (): T; get(): T; set(value: T): void; update(fn: (prev: T) => T): void; asReadonly(): ReadonlySignal<T> }
 ```
 
-The type returned by signal(). Annotating a member with it makes the attributes reading the member reactive. `update` reads the current value untracked. It is a function, not a `Signal.State`: never pass it to `Signal.subtle` APIs or a `Watcher`.
+The type returned by signal(). Annotating a member with it makes the attributes reading the member reactive. `update` reads the current value untracked. `asReadonly()` returns the same signal typed as `ReadonlySignal` (no `set`, no `update`): no copy and no run-time check, the protection is the type-check's; keep the writable one private (`public readonly count = this._count.asReadonly()`). It is a function, not a `Signal.State`: never pass it to `Signal.subtle` APIs or a `Watcher`.
+
+### ReadonlySignal (type)
+
+```ts
+ReadonlySignal<T> = { (): T; get(): T }
+```
+
+What `signal.asReadonly()` returns: a view of a writable signal without `set` and `update` (not derived, unlike Computed). Recognized as a signal member by the template compiler.
 
 ### Computed (type)
 
@@ -467,6 +621,14 @@ Computed<T> = { (): T; get(): T }
 ```
 
 The type returned by computed(). A thrown error is cached like a value until a dependency changes.
+
+### WritableComputed (type)
+
+```ts
+WritableComputed<T> = Computed<T> & { set(value: T): void; update(fn: (previous: T) => T): void; asReadonly(): Computed<T> }
+```
+
+The type returned by `computed(fn, { writable: true })`. `set` runs `fn` first to know the signals it reads; while the value set is read, an error of `fn` is hidden. Recognized as a signal member by the template compiler.
 
 ### InputSignal (type)
 
@@ -605,10 +767,10 @@ The low-level API of the proposal: watchers and introspection. It works on `Sign
 ### xaendarPlugin (function)
 
 ```ts
-xaendarPlugin({ customElements?: readonly string[]; strictEvents?: boolean; security?: { urls?: 'off' | 'warn' | 'remove'; resourceUrls?: 'off' | 'warn' | 'remove'; trustedOrigins?: readonly string[]; rejectUnsafeBindings?: boolean; html?: HtmlSanitizerOptions }; ssr?: { entry: string }; libraries?: XaendarLibraryOptions[] }?): Plugin
+xaendarPlugin({ customElements?: readonly string[]; strictEvents?: boolean; security?: { urls?: 'off' | 'warn' | 'remove'; resourceUrls?: 'off' | 'warn' | 'remove'; trustedOrigins?: readonly string[]; rejectUnsafeBindings?: boolean }; ssr?: { entry: string }; libraries?: XaendarLibraryOptions[] }?): Plugin
 ```
 
-The Vite plugin `xd start`/`build`/`test` add themselves, with `customElements`, `strictEvents`, `security`, `ssr` and `libraries` read from `xaendar.json`. `strictEvents` (default `true`) makes the type check warn about the events the elements of a template do not declare (`$event` is then an `Event`); `false` turns the warning off, in the editor too. `security.rejectUnsafeBindings` (default `true`) makes an expression bound to an `on*` attribute or to `srcdoc`, to the restrictions of an `<iframe>` (`sandbox`, `allow`…), to the `attributeName` of an SVG animation (or its values when it animates `href`), to the `http-equiv` of a `<meta>` or the `content` of its refresh a type-check error (static values and inputs allowed); `security.urls` (default `'remove'`) checks the URLs bound to `href`, `src`, `srcset`, `ping`, `action`, `formaction`, `xlink:href`… on the client and on the server: `'warn'` writes a `javascript:`/`vbscript:`/non-media `data:` URL with a warning, `'remove'` leaves it out (warning in development), `'off'` writes it silently; `security.resourceUrls` (default `'remove'`) checks the same way an absolute URL loading a resource (`<iframe src>`, `<embed src>`, `<object data>`, `<link href>`, `<base href>`) whose origin is not in `security.trustedOrigins` (as `URL.origin` writes them). `security` is the project's alone, for every component it renders, the ones of its libraries included: a library declares none, its templates are type-checked with the defaults, and the compiler only flags the attributes holding URLs. The plugin defines `__XAENDAR_SECURITY__`, the project's options, which the runtime applies to those URLs and to `@HostAttribute`. A project running Vite directly lists it after the decorators transform:
+The Vite plugin `xd start`/`build`/`test` add themselves, with `customElements`, `strictEvents`, `security`, `styles`, `ssr` and `libraries` read from `xaendar.json`. `styles` (paths relative to the project) are the stylesheets every component of the project adopts before its own (resets, fonts): never the components of a library, and `styles` in `libs` is an error (a library shares its styles through the `styleUrl` of its components, or Sass `@use`). `strictEvents` (default `true`) makes the type check warn about the events the elements of a template do not declare (`$event` is then an `Event`); `false` turns the warning off, in the editor too. `security.rejectUnsafeBindings` (default `true`) makes an expression bound to an `on*` attribute or to `srcdoc`, to the restrictions of an `<iframe>` (`sandbox`, `allow`…), to the `attributeName` of an SVG animation (or its values when it animates `href`), to the `http-equiv` of a `<meta>` or the `content` of its refresh a type-check error (static values and inputs allowed); `security.urls` (default `'remove'`) checks the URLs bound to `href`, `src`, `srcset`, `ping`, `action`, `formaction`, `xlink:href`… on the client and on the server: `'warn'` writes a `javascript:`/`vbscript:`/non-media `data:` URL with a warning, `'remove'` leaves it out (warning in development), `'off'` writes it silently; `security.resourceUrls` (default `'remove'`) checks the same way an absolute URL loading a resource (`<iframe src>`, `<embed src>`, `<object data>`, `<link href>`, `<base href>`) whose origin is not in `security.trustedOrigins` (as `URL.origin` writes them). `security` is the project's alone, for every component it renders, the ones of its libraries included: a library declares none, its templates are type-checked with the defaults, and the compiler only flags the attributes holding URLs. The plugin defines `__XAENDAR_SECURITY__`, the project's options, which the runtime applies to those URLs and to `@HostAttribute`. A project running Vite directly lists it after the decorators transform:
 
 ```ts
 // vite.config.ts
@@ -636,7 +798,7 @@ It compiles the `*.xd.component.ts` files (template, stylesheet, selector), type
 buildLibrary({ name: string; root: string; entry?: string; outDir: string; ssr?: boolean; customElements?: readonly string[]; strictEvents?: boolean; plugins?: readonly PluginOption[]; xaendarVersion: string; dependencies?: Record<string, string> }): Promise<void>
 ```
 
-What `xd build` runs for each library of a workspace: it compiles the library ahead of time into `outDir` (emptied first), a package ready for `npm publish`. It writes an ES module for the entry (`public-api.js`) and one for each module declaring a component or a directive, the shared code in `chunks/`, not minified, with `@xaendar/*` and the dependencies of the library left as imports; the declarations, emitted by TypeScript with the `tsconfig.json` of `root`, their paths relative with `.js`; `xaendar-manifest.json` (the components and directives, their selectors, inputs and events); the `package.json` (`exports` of the entry and of each module the entry exports, `sideEffects`, `@xaendar/core` `^xaendarVersion` as a peer dependency); the README and the license. With `ssr: true`, it also writes the code of the server into `server/` (the condition `xaendar-server` of `exports`), with `@xaendar/ssr` as an optional peer dependency. `plugins` run before the Xaendar plugin (the Babel transform of the decorators). A library has no `security`: its templates are type-checked with the defaults, and the URLs they bind are checked at runtime with the `security` of the application using it. `dependencies` maps the libraries of the workspace it depends on to the folders of their builds, written before: it reads them from their declarations and manifests, as an application does, and imports them by name. It fails before writing on a component or a directive outside the folder of `entry`, a selector declared twice, or the type of an input or of an event reading a name its module does not export.
+What `xd build` runs for each library of a workspace: it compiles the library ahead of time into `outDir` (emptied first), a package ready for `npm publish`. It writes an ES module for the entry (`public-api.js`) and one for each module declaring a component or a directive, the shared code in `chunks/`, not minified, with `@xaendar/*` and the dependencies of the library left as imports; the declarations, emitted by TypeScript with the `tsconfig.json` of `root`, their paths relative with `.js`; `xaendar-manifest.json` (the components and directives, their selectors, inputs and events); the `package.json` (`exports` of the entry and of each module the entry exports, `sideEffects`, `@xaendar/core` `^xaendarVersion` as a peer dependency); `xaendar-elements.d.ts` (the tags in `HTMLElementTagNameMap`, referenced by the entry's declarations) and, exported as `./jsx` and `./vue`, `xaendar-jsx.d.ts` (React 19 intrinsic elements: input props, `on` + exact event name) and `xaendar-vue.d.ts` (Vue `GlobalComponents`: input props, `@name` for lowercase event names only), none without components; the README and the license. With `ssr: true`, it also writes the code of the server into `server/` (the condition `xaendar-server` of `exports`), with `@xaendar/ssr` as an optional peer dependency. `plugins` run before the Xaendar plugin (the Babel transform of the decorators). A library has no `security`: its templates are type-checked with the defaults, and the URLs they bind are checked at runtime with the `security` of the application using it. `dependencies` maps the libraries of the workspace it depends on to the folders of their builds, written before: it reads them from their declarations and manifests, as an application does, and imports them by name. It fails before writing on a component or a directive outside the folder of `entry`, a selector declared twice, or the type of an input or of an event reading a name its module does not export.
 
 ## `@xaendar/ssr`
 

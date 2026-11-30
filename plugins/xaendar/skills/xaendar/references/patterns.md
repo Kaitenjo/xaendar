@@ -76,6 +76,7 @@ public onDestroy(): void {
 ## Forms
 
 - A form control written as a component (a toggle, a stepper, a date picker) declares its value as a `@Model` and the form binds it with `[(value)]="field"`, `field` a signal of the form.
+- To take part in a native `<form>` too (`FormData`, `required` blocking the submission, `reset()`, `<fieldset disabled>`), the component declares `FormAssociatedDirective` (`@xaendar/forms`) in its `hostDirectives`, keeps it in a field and calls `form.setValue(this.value)` (and `form.setValidators([...])` for its own constraints) in `onInit`; it dispatches `input` and `change` when the user changes its value. The code using any field, native or such a component, applies `@@formField(validators="{[...]}")` for Angular's states and errors, read with `@Query.ref('name', { read: FormFieldDirective })` (api.md, @xaendar/forms).
 - Read each field with `(input)` (text) or `(change)` (select, checkbox) calling a method: `this.name.set((event.target as HTMLInputElement).value)`, or pass a ref property: `(input)="setName(field.value)"`.
 - Validate with a `computed` over the field signals; show the errors after the first submit attempt.
 - `<form novalidate (submit)="submit($event)">`, and `event.preventDefault()` in the method.
@@ -182,7 +183,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 - Tokens are custom properties declared on an ancestor (`:root` in `styles.css`, or `[data-theme='dark']`), read in components with `var(--accent, #2563eb)`. Tokens local to a component go on `:host`.
 - Switch the set of tokens with a signal bound to `data-theme`; to avoid a flash, an inline script in `index.html` applies the stored theme before the scripts load.
-- `part="heading"` lets users restyle one element with `::part(heading)`; nothing else crosses the shadow root.
+- `part="heading"` lets users restyle one element with `::part(heading)`; nothing else crosses the shadow root. Expose a state as one more part (`part.selected="{ … }"`, styled `::part(tab selected)`), forward the parts of an inner component with `exportparts="label: button-label"`, and treat the names as public API (renaming one breaks the users' rules silently). Parts for elements users restyle freely, custom properties for shared values, slots for their own content.
 
 ## DOM work
 
@@ -192,6 +193,29 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Listeners on `window` or `document`: add in `onInit`, remove in `onDestroy` with the same arrow-function field. Listeners in the template need no cleanup.
 - Elements of other libraries that need object properties: create them in `afterRender` (`new VanillaGauge()`, so the import is kept and the element defined), append them to an element of the template, and set the properties in an effect.
 - Do not change bound attributes imperatively (`classList.add` on a bound `class` is lost at the next update): change the state instead.
+
+## Optional slots
+
+- To show something else when the parent passes nothing, write it inside the `<slot>` as its fallback: no query.
+- When something outside the slot depends on it (a bar with border and padding around the slot, an `aria-describedby`, a class of the host, logic of the class), list the content going to it with `@Query.contentAll('[slot="footer"]')` and wrap the bar and its slot in `@if (footer().length)`. It works with the slot inside the `@if`, since the query watches the children of the host (`MutationObserver`), not the assignment.
+- Never follow the content with `slotchange` listeners recomputing it: the event fires per slot and per change, nested slots included (thousands of times in a large table). A content query batches every change of the children of the host.
+- A content query sees elements only: a default slot filled with text alone looks empty; use a named slot, the fallback, or `:has-slotted` in CSS where supported.
+
+## Overlays
+
+- Above the page without moving anything: `popover` (`popovertarget`, `popovertargetaction="hide"`, `showPopover()`) for menus, tooltips, pickers; `<dialog>` with `showModal()` for modals (focus trapped, page inert). They escape `overflow` and `z-index` (top layer) and keep the rules, bindings and server rendering of the component. Place them with CSS anchor positioning (`anchor-name` on the trigger, `position-anchor` and `anchor()` on the popover). A bare `popover` is `popover=""` (auto), as in HTML.
+- Toasts and notifications added by code: `createComponent(Toast, { target: document.body })`.
+- Only a part that must live elsewhere in the DOM (a drawer in the body, content in a layout container): `@@portal` of `@xaendar/directives`, never on an element at the top of a `@for` row.
+
+## Keyboard focus
+
+- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="{ 'horizontal' }"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
+- A panel above the page that is not a `<dialog>` (a drawer, a popup, an overlay moved by `@@portal`): `@@focusTrap(active="{ open() }")`, plus `(keydown.escape)` to close it. The focus goes back to the opener when it closes. A modal is a `<dialog>` with `showModal()`.
+
+## Conflicting selectors
+
+- Two libraries, or two versions of one, declaring the same selector: the first one loaded keeps it globally; the other one is used through a scope the application creates in one module (`export const legacy = createScope('legacy', { elements, directives })`), listing every component and directive of that version that clashes (its own templates use them too). Templates import the scope and write `<legacy:acme-button>` / `@@legacy:tooltip`.
+- Never give a scope to a library: its name would be one more global name. Never rename the components of the project to dodge a clash: they must have unique selectors (the build fails), a scope is only for libraries.
 
 ## Components created in code
 
@@ -325,4 +349,5 @@ A library of components and directives is developed in a workspace:
 
 - `xd generate library @acme/ui` (`xd g l`, `--ssr`, `-s`, `-p`) creates the folder `ui` holding the project testing it (the usual layout) and the library in `libraries/ui` (`package.json`, `src/public-api.ts`, an example component), declared in `"libs": { "@acme/ui": { "root": "libraries/ui" } }` of the single `xaendar.json`. Options of a library: `entry` (default `src/public-api.ts`), `ssr` (default `false`: without it `@hydrate`, `@client` and the `ssr` option of `@WebComponent` are errors in the library, and a server renders its components as `ssr: { render: false }`), its own `customElements`. `xd add library <name> [--ssr]` adds another one.
 - The project imports a library from its sources by its package name (`@import { CardComponent } from '@acme/ui'`, through the `paths` of `tsconfig.json`), as an application installing it does. `xd g c <name> --library @acme/ui` (or run inside `libraries/ui`) creates the component in the library and exports it from its entry. `xd test` runs the libraries' specs too.
+- Outside Xaendar: an application declares the tags of its own components in `HTMLElementTagNameMap` (`declare global { interface HTMLElementTagNameMap { 'ui-card': CardComponent } }` in a `.d.ts`), so `querySelector`/`createElement` give the class; events are already typed by the class (`ElementEventMap`). A built library does it itself, and its users opt into JSX and Vue types with `import type {} from '@acme/ui/jsx'` / `'@acme/ui/vue'`. Vue cannot listen to camelCase events (`@valueChange` becomes `value-change`), the model change events included; Angular checks nothing under `CUSTOM_ELEMENTS_SCHEMA`.
 - `xd build` builds every library in the order of `libs` (`xd build ui` only one) into a package ready for `npm publish dist/ui` (`outDir`, default `dist/<folder>`): components compiled ahead of time, one module per component and directive, their declarations and `xaendar-manifest.json`, plus the server code in `server/` with `ssr: true`. A library is built after the workspace libraries it depends on, which it reads from their builds. It checks the libraries, not the project testing them (`xd start` checks that).

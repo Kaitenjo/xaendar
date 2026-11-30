@@ -60,4 +60,37 @@ describe('typeCheckTemplate', () => {
       '};'
     ]);
   });
+
+  it('types a parameter written without type by the argument the component the template is given to renders it with', () => {
+    const template = '<template row(user, index = 0)></template>';
+    const context = new TypeCheckContext();
+    context.addExpectedParameters(0);
+    const [first] = typeCheckTemplate(parse(template), () => [], context);
+
+    expect(first.text).toBe('const __template0 = (user: __Expected0[0], index = 0): void => {');
+    const column = first.text.indexOf('__Expected0[0]');
+    expect(first.mappings).toContainEqual({ columnStart: column, columnEnd: column + '__Expected0[0]'.length, original: { start: template.indexOf('user'), end: template.indexOf('user') + 4 } });
+  });
+
+  it('throws on a parameter written without type when no component gives it its type', () => {
+    const template = '<template row(item: Item, user)></template>';
+
+    expect(() => typeCheckTemplate(parse(template), () => [], new TypeCheckContext())).toThrow(expect.objectContaining({
+      message: 'The parameter \'user\' of template "row" needs a type or a default value, e.g. user: string or user = \'\': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it',
+      cause: { start: template.indexOf('user'), end: template.indexOf('user') + 4 }
+    }));
+  });
+
+  it('throws for static attributes on a template that is not passed as content to a component, pointing to the first one', () => {
+    const template = '<template column(row: Row) header="Name"></template>';
+    expect(() => typeCheckTemplate(parse(template), () => [], new TypeCheckContext())).toThrow(expect.objectContaining({
+      message: 'The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them',
+      cause: expect.objectContaining({ start: template.indexOf('header') })
+    }));
+
+    const context = new TypeCheckContext();
+    context.addContentTemplate(0);
+    expect(typeCheckTemplate(parse(template), () => [], context)[0].text).toBe('const __template0 = (row: Row): void => {');
+  });
 });
+

@@ -14,6 +14,8 @@ const FUNCTION_PREFIX = 'function __template(';
  * as the ones of a function: each one is a name followed by its type, which may be any type, imported ones included.
  * A parameter may be optional (`count?: number`), or have a default value, with its type (`dense: boolean = false`) or
  * typed by the value (`dense = false`): its argument may then be left out, so only the last parameters may be so.
+ * A parameter may also be written without type (`item`): the type-check gives it the type of the argument the
+ * component reading the template from its content renders it with, and reports it where no component does.
  * The types are not validated here: the type-check reports their errors.
  *
  * @example
@@ -24,8 +26,8 @@ const FUNCTION_PREFIX = 'function __template(';
  * @param template - The name of the template, used in the error messages.
  * @returns The parameters, with their spans in the template.
  * @throws If the text is not a list of parameters, or a parameter destructures its value, is a rest parameter, is
- *   both optional and with a default value, has a modifier, has neither a type nor a default value (an optional one
- *   needs a type), is required after an optional one or one with a default value, its default value is not a valid
+ *   both optional and with a default value, has a modifier, is optional without a type or has a colon without a type,
+ *   is required after an optional one or one with a default value, its default value is not a valid
  *   expression, or its name is not valid or is declared twice.
  */
 export function parseTemplateParameters(text: string, offset: number, template: string): TemplateParameterNode[] {
@@ -62,8 +64,8 @@ export function parseTemplateParameters(text: string, offset: number, template: 
 
     // A written type is empty when only its `:` is
     const typed = type?.getWidth(sourceFile) ? type : undefined;
-    if (!typed && (type || !initializer)) {
-      throw invalidParameter(parameter, sourceFile, template, offset, questionToken ? `needs a type, e.g. ${name.text}?: string` : `needs a type or a default value, e.g. ${name.text}: string or ${name.text} = ''`);
+    if (!typed && (type || questionToken)) {
+      throw invalidParameter(parameter, sourceFile, template, offset, questionToken ? `needs a type, e.g. ${name.text}?: string` : `needs a type after its colon, e.g. ${name.text}: string`);
     }
 
     if (questionToken || initializer) {

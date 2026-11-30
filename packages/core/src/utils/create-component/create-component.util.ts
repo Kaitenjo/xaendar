@@ -44,16 +44,23 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * @param options - The target the component is appended to, the groups of its inputs and of its events, the directives applied to it and its content.
  * @returns The element of the component, along with the function destroying it.
  * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a required input
- * of the component or of a directive is not bound by a group without condition, when a directive is not a custom directive, or when it
- * is already a host directive of the component.
+ * of the component or of a directive is not bound by a group without condition, when a directive is not a custom
+ * directive, when it is already a host directive of the component, or when the scope given does not hold the component.
  */
 export function _createComponent<
   Component extends CustomElement, 
   Directives extends readonly CustomDirective[]
 >(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component> {
-  const selector = getSelector(component);
-  // A customized built-in element is created with the tag it extends, and its selector as `is`
-  const extended = getExtendedTagName(component);
+  const { scope } = options;
+  // A component of a scope is created under the name the scope gives it, which may differ from its selector
+  const scopedName = scope ? scope.registry.getName(component) : undefined;
+  if (scope && !scopedName) {
+    throw new Error(`${component.name} is not an element of scope "${scope.name}": add it to the elements of createScope('${scope.name}', …)`);
+  }
+
+  const selector = scopedName ?? getSelector(component);
+  // A customized built-in element is created with the tag it extends, and its selector as `is`: none is in a scope
+  const extended = scope ? undefined : getExtendedTagName(component);
   const bindings = collectBindings(component, options.properties, options.events);
   const entries = options.directives;
 
@@ -90,7 +97,7 @@ export function _createComponent<
 
   const { attributes, events, conditionalBindings, directives } = bindings;
   const element = untracked(() => {
-    _renderElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, attributes, events, conditionalBindings, directives, slot: HEADER });
+    _renderElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
     // The element is the first node tracked by the context, the only one rendered in it
     const element = context[HEADER] as Component;
     // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element

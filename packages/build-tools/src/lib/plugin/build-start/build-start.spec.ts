@@ -50,8 +50,8 @@ function createState(overrides: Partial<XaendarPluginState>): XaendarPluginState
 /**
  * Runs the hook in an environment.
  */
-async function run(state: XaendarPluginState, consumer: 'client' | 'server' = 'client'): Promise<void> {
-  const context = { environment: { config: { consumer } } } as unknown as PluginContext;
+async function run(state: XaendarPluginState, consumer: 'client' | 'server' = 'client', warn = vi.fn()): Promise<void> {
+  const context = { environment: { config: { consumer } }, warn } as unknown as PluginContext;
   await (createBuildStartHook(state) as unknown as (this: PluginContext) => Promise<void>).call(context);
 }
 
@@ -122,6 +122,16 @@ describe('createBuildStartHook() with compiled libraries', () => {
     await run(createState({ isBuild: false, packageLibraries: [library as never] }));
 
     expect(getLibrarySelectorOwner('ui-card')).toBe('@acme/ui');
+    clearMetadataRegistry();
+  });
+
+  it('warns about a selector two libraries define, which a scope of the application tells apart', async () => {
+    const warn = vi.fn();
+    const libraries = [{ manifest: { name: '@acme/ui', selectors: ['ui-card'] } }, { manifest: { name: '@other/kit', selectors: ['ui-card'] } }];
+
+    await run(createState({ isBuild: false, packageLibraries: libraries as never }), 'client', warn);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Selector "ui-card" is defined by both @acme/ui and @other/kit'));
     clearMetadataRegistry();
   });
 });

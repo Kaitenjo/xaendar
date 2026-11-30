@@ -21,6 +21,7 @@ vi.mock('@xaendar/compiler', async (importOriginal) => {
     extractDirectivesMetadataFromSourceFile: vi.fn(),
     isReactiveExport: vi.fn(),
     readLibraryMetadata: vi.fn(),
+    readScopeExport: vi.fn(),
     resolveExportedClass: vi.fn(),
     resolveTemplateSpan: vi.fn()
   };
@@ -36,14 +37,14 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
   registerSelectors: vi.fn()
 }));
 
-import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
+import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { getLibrarySelectorOwner, getMetadata, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
 
 function createMetadata(selector: string, className = 'Foo', ownerFile = '/src/foo.ts'): ComponentOrDirectiveMetadata {
   return {
@@ -298,6 +299,26 @@ describe('generateServerStyleModule()', () => {
   });
 });
 
+describe('injectDevSource()', () => {
+  it('marks the class with its file before the static block applying its decorators', () => {
+    const source = 'class Foo {\n  static {\n    [_Foo, _initClass] = _applyDecs(this, [Directive({ selector: "tip" })], []).c;\n  }\n}';
+    const sourceFile = createSourceFile('directive.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+    const s = new MagicString(source);
+
+    injectDevSource(s, sourceFile, 'Foo', '/src/tip.directive.ts');
+
+    expect(s.toString()).toContain('class Foo {\n  static { this[Symbol.for(\'xaendar.source\')] = "/src/tip.directive.ts"; }\n\n  static {');
+  });
+
+  it('throws when the class or the static block applying its decorators is missing', () => {
+    const source = 'class Foo { }';
+    const sourceFile = createSourceFile('directive.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
+
+    expect(() => injectDevSource(new MagicString(source), sourceFile, 'Foo', '/src/tip.ts')).toThrow('Could not find the static block applying the decorators of class "Foo"');
+    expect(() => injectDevSource(new MagicString(source), sourceFile, 'Missing', '/src/tip.ts')).toThrow('class "Missing"');
+  });
+});
+
 describe('injectTemplate()', () => {
   const jsSource = [
     'class Foo extends Base {',
@@ -312,11 +333,11 @@ describe('injectTemplate()', () => {
   const specifier = 'virtual:xaendar-template:/foo.html?signals=&lang.js';
   const styleSpecifier = 'virtual:xaendar-style?path=%2Ffoo.css&lang.js';
 
-  function inject(source: string, first: boolean, className: string, styleModuleSpecifier?: string): string {
+  function inject(source: string, first: boolean, className: string, ...styleModuleSpecifiers: string[]): string {
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(source);
     const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render']]);
-    injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, styleModuleSpecifier);
+    injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
     return s.toString();
   }
 
@@ -364,7 +385,7 @@ describe('injectTemplate()', () => {
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(source);
 
-    expect(() => injectTemplate(s, sourceFile, new Map(), 'Foo', specifier, CLIENT_STRATEGY.registration, styleSpecifier)).toThrow();
+    expect(() => injectTemplate(s, sourceFile, new Map(), 'Foo', specifier, CLIENT_STRATEGY.registration, [styleSpecifier])).toThrow();
     expect(s.toString()).toBe(source);
   });
 
@@ -378,7 +399,7 @@ describe('injectTemplate()', () => {
     const sourceFile = createSourceFile('component.js', jsSource, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(jsSource);
 
-    injectTemplate(s, sourceFile, new Map(), 'Foo', specifier, SERVER_STRATEGY.registration, styleSpecifier);
+    injectTemplate(s, sourceFile, new Map(), 'Foo', specifier, SERVER_STRATEGY.registration, [styleSpecifier]);
     const result = s.toString();
 
     expect(result.startsWith([
@@ -386,7 +407,7 @@ describe('injectTemplate()', () => {
       `import { css as __Foo_css } from ${JSON.stringify(styleSpecifier)};`,
       `import { render as __Foo_render } from ${JSON.stringify(specifier)};`
     ].join('\n'))).toBe(true);
-    expect(result).toContain('static { _defineServerRender(this, __Foo_render, __Foo_css); }');
+    expect(result).toContain('static { _defineServerRender(this, __Foo_render, [__Foo_css]); }');
     expect(result).not.toContain('_defineRender');
   });
 
@@ -484,7 +505,16 @@ describe('injectTemplate()', () => {
 
     expect(result.startsWith(`import { sheet as __Foo_sheet } from ${JSON.stringify(styleSpecifier)};\nimport { render as __Foo_render }`)).toBe(true);
     expect(result).not.toContain('CSSStyleSheet');
-    expect(result).toContain('static { _defineRender(this, __Foo_render, __Foo_sheet); }');
+    expect(result).toContain('static { _defineRender(this, __Foo_render, [__Foo_sheet]); }');
+  });
+
+  it('imports several stylesheets and registers them in their order, one module imported once', () => {
+    const baseSpecifier = 'virtual:xaendar-style?path=%2Fbase.css&lang.js';
+    const result = inject(jsSource, false, 'Foo', baseSpecifier, styleSpecifier);
+
+    expect(result).toContain(`import { sheet as __Foo_sheet } from ${JSON.stringify(baseSpecifier)};`);
+    expect(result).toContain(`import { sheet as __Foo_sheet1 } from ${JSON.stringify(styleSpecifier)};`);
+    expect(result).toContain('static { _defineRender(this, __Foo_render, [__Foo_sheet, __Foo_sheet1]); }');
   });
 
   it('prepends the required runtime imports only on the first component of the file', () => {
@@ -514,8 +544,8 @@ describe('injectTemplate()', () => {
       const s = new MagicString(source);
       const moduleImports = new Map<string, string>();
 
-      injectTemplate(s, sourceFile, moduleImports, 'Foo', fooSpecifier, CLIENT_STRATEGY.registration, fooStyleSpecifier);
-      injectTemplate(s, sourceFile, moduleImports, 'Bar', barSpecifier, CLIENT_STRATEGY.registration, barStyleSpecifier);
+      injectTemplate(s, sourceFile, moduleImports, 'Foo', fooSpecifier, CLIENT_STRATEGY.registration, fooStyleSpecifier ? [fooStyleSpecifier] : undefined);
+      injectTemplate(s, sourceFile, moduleImports, 'Bar', barSpecifier, CLIENT_STRATEGY.registration, barStyleSpecifier ? [barStyleSpecifier] : undefined);
       return s.toString();
     }
 
@@ -552,7 +582,7 @@ describe('injectTemplate()', () => {
       expect(result.split(JSON.stringify(styleSpecifier)).length).toBe(2);
       expect(result).toContain(`import { sheet as __Foo_sheet } from ${JSON.stringify(styleSpecifier)};`);
       expect(result).not.toContain('__Bar_sheet');
-      expect(result).toContain('static { _defineRender(this, __Foo_render, __Foo_sheet); }\n\n  static { [_Bar, _initClass2]');
+      expect(result).toContain('static { _defineRender(this, __Foo_render, [__Foo_sheet]); }\n\n  static { [_Bar, _initClass2]');
     });
 
     it('imports each distinct style module of the file', () => {
@@ -561,8 +591,8 @@ describe('injectTemplate()', () => {
 
       expect(result).toContain(`import { sheet as __Foo_sheet } from ${JSON.stringify(styleSpecifier)};`);
       expect(result).toContain(`import { sheet as __Bar_sheet } from ${JSON.stringify(barStyleSpecifier)};`);
-      expect(result).toContain('static { _defineRender(this, __Foo_render, __Foo_sheet); }\n\n  static { [_Foo, _initClass]');
-      expect(result).toContain('static { _defineRender(this, __Foo_render, __Bar_sheet); }\n\n  static { [_Bar, _initClass2]');
+      expect(result).toContain('static { _defineRender(this, __Foo_render, [__Foo_sheet]); }\n\n  static { [_Foo, _initClass]');
+      expect(result).toContain('static { _defineRender(this, __Foo_render, [__Bar_sheet]); }\n\n  static { [_Bar, _initClass2]');
     });
   });
 });
@@ -841,6 +871,14 @@ describe('getImportOrExtract()', () => {
     expect(await getImportOrExtract('count', 'count', '/src', './utils', { baseUrl: '/src' })).toEqual({ type: 'symbol', modulePath, reactive: true });
     expect(await getImportOrExtract('format', 'fmt', '/src', './utils')).toEqual({ type: 'symbol', modulePath, reactive: false });
     expect(isReactiveExport).toHaveBeenCalledWith(modulePath, 'count', { baseUrl: '/src' });
+  });
+
+  it('gives the symbol the scope the module exports', async () => {
+    const scope = { name: 'legacy', elements: [], directives: [] };
+    vi.mocked(readScopeExport).mockReturnValueOnce(scope);
+
+    expect(await getImportOrExtract('legacy', 'legacy', '/src', './utils')).toEqual({ type: 'symbol', modulePath, reactive: false, scope });
+    expect(readScopeExport).toHaveBeenCalledWith(modulePath, 'legacy', undefined);
   });
 
   it('returns a namespace import as a reactive symbol of the module, without analyzing it', async () => {

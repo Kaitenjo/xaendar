@@ -63,6 +63,7 @@ export function parseAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<A
 
     case 'class':
     case 'style':
+    case 'part':
       throw new Error(`${name} cannot be written: ${attribute} is merged with the directives and the component writing it, bound with ${attribute}="…" and ${attribute}.name="{ expression }"`, { cause: nameSpan });
 
     case 'is':
@@ -117,7 +118,7 @@ function readAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode |
       type: ASTNodeType.Attribute,
       name,
       nameSpan,
-      value: 'true',
+      value: '',
       bare: true,
       span: {
         start: startOffset,
@@ -152,6 +153,7 @@ function readAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode |
     nameSpan,
     // Character references are decoded as in HTML: `title="a &amp; b"` holds `a & b`
     value: decodeHTMLAttribute(nextToken.parts[0]),
+    valueSpan: cursor.findSpan(nextToken.parts[0], nextToken.span.start),
     span: {
       start: startOffset,
       end: cursor.getCurrentToken().value.span.end,

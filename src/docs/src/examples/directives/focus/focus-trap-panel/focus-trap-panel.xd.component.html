@@ -1,0 +1,17 @@
+@import { FocusTrapDirective } from '@xaendar/directives'
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+@import { FocusFieldComponent } from './focus-field.xd.component.ts'
+
+<div class="controls">
+  <ex-button (click)="edit()">Edit the name</ex-button>
+  <span>Name: { name() }</span>
+</div>
+@if (open()) {
+  <div role="dialog" aria-modal="true" aria-label="Edit the name" class="panel" @@focusTrap (keydown.escape)="open.set(false)">
+    <ex-focus-field label="Name" [(value)]="draft" />
+    <div class="actions">
+      <ex-button (click)="save()">Save</ex-button>
+      <ex-button (click)="open.set(false)">Cancel</ex-button>
+    </div>
+  </div>
+}

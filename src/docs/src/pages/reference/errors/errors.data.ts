@@ -160,6 +160,26 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] Part "on" is bound more than once on <p>',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] part.on exposes the part by the value of an expression: part.on="{expression}"',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] part.a:b names no part: write part. followed by one name, without whitespace, comma nor colon, e.g. part.selected="{ expression }"',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] part.on cannot be bound inside a directive: bind it on the element',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] Directive "exTint" is applied more than once on <p>',
     page: 'directives/custom'
   },
@@ -200,7 +220,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it',
+    message: '[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header="Total">: it renders nothing where it is declared, but where a @render calls it',
     page: 'templates/reusable-templates'
   },
   {
@@ -209,8 +229,8 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/reusable-templates'
   },
   {
-    phase: 'Parser',
-    message: '[Parser] The parameter \'item\' of template "row" needs a type or a default value, e.g. item: string or item = \'\'',
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The parameter \'item\' of template "row" needs a type or a default value, e.g. item: string or item = \'\': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it',
     page: 'templates/reusable-templates'
   },
   {
@@ -246,6 +266,36 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Generator',
     message: '[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <ex-option-list> is missing the content template "option" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The attributes of the template "row" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] The attributes of the template "column" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them',
+    page: 'templates/reusable-templates'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] Template "column" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here',
     page: 'templates/reusable-templates'
   },
   {
@@ -604,6 +654,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/switch'
   },
   {
+    phase: 'Parser',
+    message: '[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name',
+    page: 'components/scoped-elements'
+  },
+  {
     phase: 'Lexer',
     message: '[Lexer] @default never declares no branch: end it with a semicolon, as in @default never;',
     page: 'templates/switch'
@@ -722,6 +777,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Build',
     message: '<path> does not export render(url): export the function rendering a page on the server',
     page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Build',
+    message: 'first and second are both the scope "legacy": a template names each scope once, before its tags and its selectors',
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Build',
+    message: 'Selector "acme-button" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)',
+    page: 'components/scoped-elements'
   },
   {
     phase: 'TypeChecker',
@@ -850,6 +915,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: "Error: @HostAttribute('part.') names no part",
+    page: 'components/host-bindings'
+  },
+  {
+    phase: 'Runtime',
+    message: "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'",
+    page: 'components/host-bindings'
+  },
+  {
+    phase: 'Runtime',
     message: 'Error: @HostAttribute(\'style.width.foo\') sets width in "foo", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh',
     page: 'components/host-bindings'
   },
@@ -942,6 +1017,36 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Runtime',
     message: 'inputs.category contains itself, which cannot be written into the HTML',
     page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
+    message: '<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)',
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: The target "#overlays" of @@portal matches no element of the document',
+    page: 'directives/portal'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row',
+    page: 'directives/portal'
+  },
+  {
+    phase: 'Runtime',
+    message: '<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally',
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application",
+    page: 'components/scoped-elements'
+  },
+  {
+    phase: 'Runtime',
+    message: "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)",
+    page: 'components/scoped-elements'
   },
   {
     phase: 'Signals',

@@ -26,7 +26,7 @@ import { hoistImportTypes } from '../utils/import-hoisting/import-hoisting.utils
 import { indentLines, plain } from '../utils/line-builder/line-builder.utils.js';
 import { typeCheckScope } from '../utils/scope/scope.utils.js';
 import { checkServerBlocks } from '../utils/server-blocks/server-blocks.utils.js';
-import { getTemplateHelpers } from '../utils/template-types/template-types.utils.js';
+import { getContentFunction, getTemplateHelpers } from '../utils/template-types/template-types.utils.js';
 import { checkTriggerTargets } from '../utils/trigger-targets/trigger-targets.utils.js';
 import { checkVariableOrder } from '../utils/variable-order/variable-order.utils.js';
 
@@ -253,7 +253,8 @@ export class TypeChecker {
    * own children inline.
    *
    * While the errors are being collected, a node failing is recorded and generates no lines, but for the
-   * children of an element, which are checked on their own.
+   * children of an element, which are checked on their own, and for the function of a template, declared taking any
+   * arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   private _processNode = (node: ASTNode, context: TypeCheckContext): Line[] => {
     const state = this._states[node.type];
@@ -271,7 +272,16 @@ export class TypeChecker {
     } catch (err) {
       this._errors.push(formatErrorWithPrefix('TypeChecker', this._input, err));
       // The state of an element fails on its own bindings before it reaches the children, which have not been checked
-      return node.type === ASTNodeType.Element ? node.children.flatMap(child => this._processNode(child, context)) : [];
+      switch (node.type) {
+        case ASTNodeType.Element:
+          return node.children.flatMap(child => this._processNode(child, context));
+
+        case ASTNodeType.Template:
+          return [plain(`const ${getContentFunction(node)} = (..._params: any[]): void => {};`)];
+
+        default:
+          return [];
+      }
     }
   };
 }

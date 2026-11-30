@@ -110,6 +110,7 @@ const testInputs: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   crossed: { value: 'internalValue', initialValue: 'value' },
   picker: { template: 'template' },
   titled: { title: 'title' },
+  sized: { size: 'size' },
   '@@later': { allow: 'allow' },
   '@@hydratedFill': { content: 'content' }
 };
@@ -117,7 +118,12 @@ const testInputs: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 /**
  * The inputs of a component or of a directive, as the metadata of the compiler describe them.
  */
-const toProperties = (inputs: Readonly<Record<string, string>> = {}) => new Map(Object.entries(inputs).map(([bound, name]) => [bound, { name, type: 'unknown', required: false, exposed: false }]));
+const toProperties = (inputs: Readonly<Record<string, string>> = {}) => new Map(Object.entries(inputs).map(([bound, name]) => [bound, { name, type: 'unknown', required: false, exposed: false, attribute: testAttributes[name] }]));
+
+/**
+ * The attributes writing the inputs of the components of the tests, by the name of the property of each input.
+ */
+const testAttributes: Readonly<Record<string, string>> = { size: 'data-size' };
 
 /**
  * The cache of the metadata the browser compiles the templates with: it tells the inputs of `testInputs`, and no module
@@ -157,7 +163,7 @@ async function register(name: string, Base: Constructor<Component>, template: (t
     styleSheet = new CSSStyleSheet();
     styleSheet.replaceSync(css);
   }
-  _defineRender(Client, evaluate(await compile(template(child => tag('client', child)), { signals, cache })), styleSheet);
+  _defineRender(Client, evaluate(await compile(template(child => tag('client', child)), { signals, cache })), styleSheet && [styleSheet]);
   return { Server, define: () => customElements.define(tag('client', name), Client) };
 }
 
@@ -371,6 +377,54 @@ describe('hydration', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+
+  it('writes a static value of an input an attribute writes into the attribute, converted on both sides, and the attribute keeps writing the input', async () => {
+    /**
+     * A label showing its size, written by the attribute data-size.
+     */
+    class Sized extends CustomElement {
+      public declare size: () => number;
+    }
+    const metadata: DecoratorMetadataObject = {};
+    Object.defineProperty(Sized, Symbol.for('Symbol.metadata'), { value: metadata });
+    const access = { get: (element: object) => decorated.get.call(element) };
+    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    Object.defineProperty(Sized.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
+    core._applyAttributeInputs(Sized);
+    const sized = await register('sized', Sized, () => '<b>{ size() + 1 }</b>', ['size']);
+    const page = await register('sizes', class extends CustomElement { }, tag => `<${tag('sized')} size="3"></${tag('sized')}>`);
+    const host = load(await renderToString(page.Server));
+    const label = host.shadowRoot!.firstElementChild!;
+    const bold = label.shadowRoot!.querySelector('b');
+
+    expect(label.getAttribute('data-size')).toBe('3');
+    expect(bold!.textContent).toBe('4');
+
+    sized.define();
+    page.define();
+    await flush();
+    expect(label.shadowRoot!.querySelector('b')).toBe(bold);
+    expect(bold!.textContent).toBe('4');
+
+    label.setAttribute('data-size', '9');
+    await flush();
+    expect(bold!.textContent).toBe('10');
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('adopts an attribute without a value, empty on both sides as in HTML', async () => {
+    const page = await register('bare', class extends CustomElement { }, () => '<div popover></div>');
+    const host = load(await renderToString(page.Server));
+    const div = host.shadowRoot!.firstElementChild!;
+
+    expect(div.getAttribute('popover')).toBe('');
+
+    page.define();
+    await flush();
+    expect(host.shadowRoot!.firstElementChild).toBe(div);
+    expect(div.getAttribute('popover')).toBe('');
+    expect(console.warn).not.toHaveBeenCalled();
+  });
 
   it('removes the style the server wrote, adopting the stylesheet of the component', async () => {
     const badge = await registerBadge();
@@ -2250,6 +2304,49 @@ describe('templates passed as content', () => {
     expect(listElement.shadowRoot!.querySelector('b')).toBe(items[0]);
   });
 
+  it('renders on the server all the templates a component receives under a name, with their attributes, and adopts them in the browser', async () => {
+    const queryAll = (element: object, name: string) => (core.Query.contentTemplateAll(name) as unknown as (target: unknown) => { get(this: object): unknown })(accessorStorage()).get.call(element);
+
+    /**
+     * A table writing a header per column, from the attribute of its template, and a cell per row and column.
+     */
+    class Table extends CustomElement {
+      public rows = signal([1, 2]);
+      public columns = queryAll(this, 'column');
+    }
+
+    /**
+     * A page giving the table two columns, the second one without header.
+     */
+    class Page extends CustomElement {
+      public unit = signal('€');
+    }
+
+    const table = await register('table', Table, () => '<table><thead><tr>@for (column of columns(); track $index) {<th>{ column.attributes.header }</th>}</tr></thead><tbody>@for (row of rows(); track row) {<tr>@for (column of columns(); track $index) {<td>@render column.template(row)</td>}</tr>}</tbody></table>', ['rows', 'columns']);
+    const page = await register('page', Page, child => `<${child('table')}><template column(row: number) header="Id">#{ row }</template><template column(row: number) header="Price" sortable>{ row * 10 }{ unit() }</template></${child('table')}>`, ['unit']);
+    onServer = true;
+    const host = load(await renderToString(page.Server));
+    const tableElement = host.shadowRoot!.querySelector(tag('client', 'table'))!;
+    const texts = () => Array.from(tableElement.shadowRoot!.querySelectorAll('th, td')).map(cell => cell.textContent);
+    expect(texts()).toEqual(['Id', 'Price', '#1', '10€', '#2', '20€']);
+    const cells = Array.from(tableElement.shadowRoot!.querySelectorAll('td'));
+
+    onServer = false;
+    table.define();
+    page.define();
+    await flush();
+
+    expect(Array.from(tableElement.shadowRoot!.querySelectorAll('td'))).toEqual(cells);
+    expect(console.warn).not.toHaveBeenCalled();
+    expect((tableElement as unknown as { columns: () => Array<{ attributes: object }> }).columns().map(({ attributes }) => attributes)).toEqual([{ header: 'Id' }, { header: 'Price', sortable: '' }]);
+
+    (host as Page).unit.set('$');
+    (tableElement as Table).rows.set([1, 2, 3]);
+    await flush();
+
+    expect(texts()).toEqual(['Id', 'Price', '#1', '10$', '#2', '20$', '#3', '30$']);
+  });
+
   it('renders the template a component receives as an input, replacing its instance when the input changes', async () => {
     /**
      * A picker rendering the template of its input `template`, if any.
@@ -2424,6 +2521,42 @@ describe('style bindings', () => {
     await flush();
     expect(element.style.getPropertyValue('gap')).toBe('1px');
     expect(element.className).toBe('extra tile base');
+  });
+
+  it('merges the parts a template binds on an element with the ones of a directive, writes them on the server and adopts them without writing them again', async () => {
+    /**
+     * A directive marking its element as the current one.
+     */
+    class Current extends CustomDirective { }
+    const metadata: DecoratorMetadataObject = {};
+    (core.HostAttribute('part.current') as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: 'on', static: false, metadata, access: { get: () => true } });
+    Object.defineProperty(Current, Symbol.for('Symbol.metadata'), { value: metadata });
+    _defineDirective('current', Current);
+
+    /**
+     * Tabs exposing the selected one with a part.
+     */
+    class Tabs extends CustomElement {
+      public selected = signal(true);
+    }
+
+    const tabs = await register('tabs', Tabs, () => '<button part="tab" part.selected="{selected()}" @@current>A</button>', ['selected']);
+    const html = await renderToString(tabs.Server);
+    expect(html).toContain('<button part="tab selected current">A</button>');
+
+    const host = load(html);
+    const button = host.shadowRoot!.querySelector('button')!;
+    const setAttribute = vi.spyOn(button, 'setAttribute');
+    tabs.define();
+    await flush();
+
+    expect(setAttribute).not.toHaveBeenCalled();
+    expect(button.getAttribute('part')).toBe('tab selected current');
+    expect(console.warn).not.toHaveBeenCalled();
+
+    (host as Tabs).selected.set(false);
+    await flush();
+    expect(button.getAttribute('part')).toBe('tab current');
   });
 
   it('takes the inline style of the root of a page from the <style> before it, which the browser leaves', async () => {

@@ -1,4 +1,5 @@
 import type { BlockPosition } from './block-position.type';
+import type { ElementScope } from './element-scope/element-scope.type';
 import type { RenderChildren } from './render-children.type';
 import type { _RenderElementBinding } from './render-element-binding.type';
 import type { RenderElementConditionalBinding } from './render-element-conditional-binding.type';
@@ -29,6 +30,12 @@ export type RenderElement = BlockPosition & {
    * left out for any other element.
    */
   readonly is?: string;
+  /**
+   * The scope the tag of the element names (`<legacy:acme-button>`), which creates it: left out for any other element,
+   * created in the scope of the component rendering it when the scope holds its tag, else globally (see
+   * `_elementScope`).
+   */
+  readonly scope?: ElementScope;
   /**
    * The namespace the element is created in, the compiler knowing it from the place of the element in the template:
    * `1` for SVG, `2` for MathML, left out for HTML.
@@ -91,9 +98,10 @@ export type RenderElement = BlockPosition & {
    */
   readonly slot?: number;
   /**
-   * The `class` and the `style` of the element another source than its own bindings may write (see `_prepareStyling`):
-   * `1` and `2`, for `class` and `style`, when another source of the template writes them, or the element applies
-   * structural directives, `4` and `8` when its component or its directives may write them. The runtime checks the
+   * The `class`, the `style` and the `part` of the element another source than its own bindings may write (see
+   * `_prepareStyling`): `1`, `2` and `4`, for `class`, `style` and `part`, when another source of the template writes
+   * them, or the element applies structural directives, `8`, `16` and `32` when its component or its directives may
+   * write them, as the compiler writes them. The runtime checks the
    * classes of the component and of the directives, the ones of the branches included. Left out for an element its
    * template alone writes, nearly every one.
    */

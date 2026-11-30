@@ -1,5 +1,5 @@
-import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isStructuralElement, mapContentTemplates, orderDirectives, resolveExpression, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
-import { dropsLeadingNewline, escapeAttribute, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
+import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
+import { dropsLeadingNewline, escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Function } from '@xaendar/types';
 import { SUBMIT_ATTRIBUTE } from '../../../costants/ssr-markers.constants';
 import type { GenerateChildren } from '../../types/generate-children.type';
@@ -108,12 +108,12 @@ function toContentPieces(content: string): ServerCodePiece[] {
  * @returns The code of the element.
  */
 function writeElement(node: ElementNode, id: string, generatorContext: GeneratorContext, children: readonly ServerCodePiece[]): ServerCodePiece[] {
-  const { tagName, attributes, classBindings, styleBindings, ref } = node;
+  const { tagName, attributes, classBindings, styleBindings, partBindings, ref } = node;
   const owner: DescriptorOwner = { name: id, tagName: node.tagName, generatorContext };
   const isHtml = getElementNamespace(tagName, generatorContext.namespace) === 'html';
   // The name its component is looked up by: the `is` of a customized built-in element, the tag name of any other element
   const selector = getElementSelector(node);
-  const isComponent = isValidCustomElementName(selector, false) && !generatorContext.isForeignElement(selector);
+  const isComponent = isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector);
   // Only a native element applies its custom directives on the server
   const withDirectives = !isComponent;
   orderDirectives(node);
@@ -127,10 +127,15 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
 
   registerEvents(node, generatorContext);
 
-  if (isComponent || classBindings.length || styleBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
+  if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
+    // A component of a scope is found in the registry of the scope, as the client creates it
+    if (node.scope !== undefined) {
+      members.push(`scope: ${readScopeReference(generatorContext.getImportedMetadata(selector), selector, generatorContext)}`);
+    }
+
     // Written as the first attribute of a customized built-in element, which the runtime finds its component by
     if (node.is) {
       members.push(`is: ${toStringLiteral(node.is)}`);
@@ -139,7 +144,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     appendList(members, 'attributes', descriptors);
     appendList(members, 'conditionalBindings', conditionalBindings);
     if (isComponent) {
-      appendList(members, 'templates', mapContentTemplates(node, generatorContext));
+      appendList(members, 'templates', mapContentTemplates(node, generatorContext, true));
     }
     const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
     if (!clientComponent && directives?.length) {
@@ -303,6 +308,11 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
       throw new Error(`Unable to resolve the metadata of property "${name}" of ${target}`, { cause: span });
     }
 
+    // A static value of an input an attribute writes goes into the attribute, which the component converts, as on the client
+    if (typeof value === 'string' && input?.attribute !== undefined && !input.exposed) {
+      return toObjectLiteral([`name: ${toStringLiteral(input.attribute)}`, `value: ${toStringLiteral(value)}`, 'setter: _setAttributeInput']);
+    }
+
     const property = attribute ?? (input && !input.exposed ? input.name : name);
     // The family of the setters: an input, one a host directive exposes, an attribute written with `attr.`, or any other attribute
     const kind = input ? input.exposed ? 'ExposedInput' : 'Input' : attribute === undefined ? 'Property' : 'Attribute';
@@ -324,28 +334,30 @@ function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, targ
 
 /**
  * Maps the bindings of an element, or of a branch of one of its conditional bindings, to the descriptors the runtime
- * applies, as the client does: its `class` and its `style`, one descriptor each (see `describeStyling`), merged key by
- * key with the directives and the component writing them, written once (`_setStyling`, `_setExpressionStyling`),
- * unless the component declares an input with their name, then its other attributes (see {@link mapAttributes}).
+ * applies, as the client does: its `class`, its `style` and its `part`, one descriptor each (see `describeStyling`),
+ * merged key by key with the directives and the component writing them, written once (`_setStyling`,
+ * `_setExpressionStyling`), unless the component declares an input with their name, then its other attributes (see
+ * {@link mapAttributes}).
  *
- * @param bindings - The attributes, the classes and the style properties bound.
+ * @param bindings - The attributes, the classes, the style properties and the parts bound.
  * @param owner - The element, which the functions of the expressions are named after.
  * @param component - The tag name of the element when it is a component, `undefined` for a native element.
  * @returns The code of the descriptors.
  * @throws When a directive the template imports does not declare an attribute bound to it.
  */
-function mapBindings({ attributes, classBindings, styleBindings }: Pick<ElementNode, 'attributes' | 'classBindings' | 'styleBindings'>, owner: DescriptorOwner, component: string | undefined): string[] {
+function mapBindings({ attributes, classBindings, styleBindings, partBindings }: Pick<ElementNode, 'attributes' | 'classBindings' | 'styleBindings' | 'partBindings'>, owner: DescriptorOwner, component: string | undefined): string[] {
   const metadata = component && attributes.length ? owner.generatorContext.getImportedMetadata(component) : undefined;
-  const [rest, classAttribute, styleAttribute] = splitStylingAttributes(attributes, name => !!metadata?.properties.has(name));
+  const [rest, classAttribute, styleAttribute, partAttribute] = splitStylingAttributes(attributes, name => !!metadata?.properties.has(name));
   const descriptors = new Array<string>();
   appendStyling(descriptors, describeStyling('class', classAttribute, classBindings, (role, expression) => declareElementExpression(owner, role, expression)));
   appendStyling(descriptors, describeStyling('style', styleAttribute, styleBindings, (role, expression) => declareElementExpression(owner, role, expression)));
+  appendStyling(descriptors, describeStyling('part', partAttribute, partBindings, (role, expression) => declareElementExpression(owner, role, expression)));
   return descriptors.concat(mapAttributes(rest, owner, component));
 }
 
 /**
- * Appends the descriptor of the `class` or of the `style` of an element, written once: `_setStyling` for a static
- * string alone, `_setExpressionStyling` for expressions.
+ * Appends the descriptor of the `class`, of the `style` or of the `part` of an element, written once: `_setStyling` for
+ * a static string alone, `_setExpressionStyling` for expressions.
  *
  * @param descriptors - The code of the descriptors.
  * @param members - The members of the descriptor, `undefined` when the element writes nothing on the attribute.
@@ -485,8 +497,8 @@ function mapStructuralDirectives(structuralDirectives: StructuralDirectiveNode[]
 }
 
 /**
- * Writes the descriptor of a directive: its selector, its order among the directives of its element, if any, as the
- * client writes it, and its properties, left out when it binds none.
+ * Writes the descriptor of a directive: its selector, the scope it names, its order among the directives of its
+ * element, if any, as the client writes it, and its properties, left out when it binds none.
  *
  * @param selector - The selector of the directive.
  * @param attributes - The attribute nodes binding its properties.
@@ -495,7 +507,13 @@ function mapStructuralDirectives(structuralDirectives: StructuralDirectiveNode[]
  * @returns The code of the descriptor.
  */
 function toDirectiveDescriptor(selector: string, attributes: AttributeNode[], owner: DescriptorOwner, order?: number): string {
-  const members = [`selector: '${selector}'`];
+  const [scope, name] = splitScopedSelector(selector);
+  const members = [`selector: '${name}'`];
+  // `@@legacy:tooltip`: the directive the scope holds as `tooltip`
+  if (scope !== undefined) {
+    members.push(`scope: ${readScopeReference(owner.generatorContext.getImportedMetadata(`@@${selector}`), `@@${selector}`, owner.generatorContext)}`);
+  }
+
   if (order) {
     members.push(`order: ${order}`);
   }
@@ -505,17 +523,17 @@ function toDirectiveDescriptor(selector: string, attributes: AttributeNode[], ow
 }
 
 /**
- * Tells whether a branch of a conditional binding writes nothing on the server: no attribute, no class, no mark of
- * `submit` and no custom directive, when the element applies them, neither directly nor through its nested conditional
- * bindings. Its other events are left out.
+ * Tells whether a branch of a conditional binding writes nothing on the server: no attribute, no class, no part, no
+ * mark of `submit` and no custom directive, when the element applies them, neither directly nor through its nested
+ * conditional bindings. Its other events are left out.
  *
  * @param branch - The branch node.
  * @param withDirectives - Whether the element applies its custom directives on the server.
  * @returns `true` when the branch writes nothing.
  */
 function isEmptyBranch(branch: ConditionalBindingBranchNode, withDirectives: boolean): boolean {
-  const { attributes, classBindings, styleBindings, directives, conditionalBindings } = branch;
-  return !attributes.length && !classBindings.length && !styleBindings.length && !listensToSubmit(branch) && !(withDirectives && directives.length) && conditionalBindings.every(({ branches }) => branches.every(nested => isEmptyBranch(nested, withDirectives)));
+  const { attributes, classBindings, styleBindings, partBindings, directives, conditionalBindings } = branch;
+  return !attributes.length && !classBindings.length && !styleBindings.length && !partBindings.length && !listensToSubmit(branch) && !(withDirectives && directives.length) && conditionalBindings.every(({ branches }) => branches.every(nested => isEmptyBranch(nested, withDirectives)));
 }
 
 /**

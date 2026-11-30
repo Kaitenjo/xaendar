@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -142,7 +142,7 @@ export function generateTemplateModule(compiledFunctions: string, dependencyPath
   }
 
   lines.push(
-    'import { _if, _switch, _for, _hydrate, _client, _try, _defer, _scope, _read, _set, _declare, _iterationVariables, _renderElement, _renderText, _renderLiteralText, _setProperty, _setExpressionProperty, _setReactiveProperty, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, _setInput, _setExpressionInput, _setReactiveInput, _setExposedInput, _setExpressionExposedInput, _setReactiveExposedInput, _removeAttribute, _resetProperty, _resetExposedInput, _setStyling, _setExpressionStyling, _setReactiveStyling, _removeStyling, _isKey, _renderTemplate, _templateRef, _parameter, _let, _updateText, _runIf, _runFor, _runRender, _runLet, _runConditionalBinding } from \'@xaendar/core\';',
+    'import { _if, _switch, _for, _hydrate, _client, _try, _defer, _scope, _read, _set, _declare, _iterationVariables, _renderElement, _renderText, _renderLiteralText, _setProperty, _setExpressionProperty, _setReactiveProperty, _setAttribute, _setExpressionAttribute, _setReactiveAttribute, _setInput, _setExpressionInput, _setReactiveInput, _setExposedInput, _setExpressionExposedInput, _setReactiveExposedInput, _setAttributeInput, _removeAttribute, _removeAttributeInput, _resetProperty, _resetExposedInput, _setStyling, _setExpressionStyling, _setReactiveStyling, _removeStyling, _isKey, _renderTemplate, _templateRef, _parameter, _let, _updateText, _runIf, _runFor, _runRender, _runLet, _runConditionalBinding, _checkGlobals } from \'@xaendar/core\';',
     '',
     compiledFunctions,
     '',
@@ -307,14 +307,15 @@ export function generateServerStyleModule(cssText: string | undefined): string {
  * @param className - The name of the target class in this file.
  * @param templateModuleSpecifier - The import specifier of the compiled template module
  *   (see {@link createTemplateModuleSpecifier}).
- * @param styleModuleSpecifier - The import specifier of the compiled style module
- *   (see {@link createStyleModuleSpecifier}), if the component has a stylesheet.
+ * @param styleModuleSpecifiers - The import specifiers of the compiled style modules (see
+ *   {@link createStyleModuleSpecifier}), in the order the stylesheets are adopted: the styles of the project, then the
+ *   ones of the component. Registered as one array, each module imported once per file.
  * @param server - Whether the file is evaluated on the server: its modules then export the code rendering the
  *   template into HTML and the text of the stylesheet, registered via `_defineServerRender` of `@xaendar/ssr`.
  * @throws When no class named `className` is found, or none of them has the static block applying
  *   its decorators — meaning the babel decorators plugin didn't run before xaendarPlugin().
  */
-export function injectTemplate(code: MagicString, sourceFile: SourceFile, moduleImports: Map<string, string>, className: string, templateModuleSpecifier: string, registration: RenderRegistration, styleModuleSpecifier?: string): void {
+export function injectTemplate(code: MagicString, sourceFile: SourceFile, moduleImports: Map<string, string>, className: string, templateModuleSpecifier: string, registration: RenderRegistration, styleModuleSpecifiers?: readonly string[]): void {
   const classes = findClassesByName(sourceFile, className);
   if (!classes?.length) {
     throw `Could not find class "${className}" in the transpiled output.`;
@@ -329,11 +330,34 @@ export function injectTemplate(code: MagicString, sourceFile: SourceFile, module
   const { define, module, styleExport } = registration;
   const first = moduleImports.size === 0;
   const renderName = insertModuleImport(code, moduleImports, 'render', `__${className}_render`, templateModuleSpecifier);
-  const styleName = styleModuleSpecifier && insertModuleImport(code, moduleImports, styleExport, `__${className}_${styleExport}`, styleModuleSpecifier);
-  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderName, styleName);
+  const styleNames = styleModuleSpecifiers?.map((specifier, index) => insertModuleImport(code, moduleImports, styleExport, `__${className}_${styleExport}${index ? index : ''}`, specifier));
+  insertRenderRegistration(code, sourceFile, registrationBlock, define, renderName, styleNames);
   if (first) {
     insertRequiredImports(code, define, module);
   }
+}
+
+/**
+ * Gives the class of a component or of a directive, in the code the development server serves, the path of its file
+ * (`DEV_SOURCE` of `@xaendar/internals`): a class of the same file, which the server evaluates again when it changes,
+ * replaces the one registered with its selector, while the class of another file, of another version of a library,
+ * never does (see `isSameSource`). The static block goes before the one applying the decorators, which register the
+ * class.
+ *
+ * @param code - The `MagicString` wrapping the whole file.
+ * @param sourceFile - The transpiled file.
+ * @param className - The name of the class.
+ * @param source - The path of the file.
+ * @throws When the class, or the static block applying its decorators, is not in the transpiled output.
+ */
+export function injectDevSource(code: MagicString, sourceFile: SourceFile, className: string, source: string): void {
+  const classes = findClassesByName(sourceFile, className);
+  const block = classes?.length ? findApplyDecoratorsStaticBlock(classes) : undefined;
+  if (!block) {
+    throw `Could not find the static block applying the decorators of class "${className}" in the transpiled output.`;
+  }
+
+  code.appendLeft(block.getStart(sourceFile), `static { this[Symbol.for('xaendar.source')] = ${JSON.stringify(source)}; }\n\n  `);
 }
 
 /**
@@ -494,6 +518,12 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
   const symbol: ImportedSymbol = { type: 'symbol', modulePath, reactive: imported === '*' || isReactiveExport(modulePath, imported, compilerOptions) };
   if (external) {
     symbol.importPath = path;
+  }
+
+  // A scope gives the templates its components and its directives (`<legacy:acme-button>`)
+  const scope = imported === '*' || DECLARATION_FILE.test(modulePath) ? undefined : readScopeExport(modulePath, imported, compilerOptions);
+  if (scope) {
+    symbol.scope = scope;
   }
 
   return symbol;
@@ -737,7 +767,7 @@ function insertModuleImport(s: MagicString, moduleImports: Map<string, string>, 
 }
 
 /**
- * Inserts the static block registering the render function and the stylesheet of the component, right before
+ * Inserts the static block registering the render function and the stylesheets of the component, right before
  * `registrationBlock`.
  *
  * @param s - The `MagicString` wrapping the whole component file.
@@ -745,10 +775,10 @@ function insertModuleImport(s: MagicString, moduleImports: Map<string, string>, 
  * @param registrationBlock - The static block the registration is inserted before.
  * @param define - The runtime function registering them, `_defineRender` or `_defineServerRender`.
  * @param renderName - The local binding of the render function.
- * @param styleName - The local binding of the stylesheet, if the component has one.
+ * @param styleNames - The local bindings of the stylesheets, in their order, if the component has any.
  */
-function insertRenderRegistration(s: MagicString, sourceFile: SourceFile, registrationBlock: ClassStaticBlockDeclaration, define: string, renderName: string, styleName?: string): void {
-  const args = `this, ${renderName}${styleName ? `, ${styleName}` : ''}`;
+function insertRenderRegistration(s: MagicString, sourceFile: SourceFile, registrationBlock: ClassStaticBlockDeclaration, define: string, renderName: string, styleNames?: readonly string[]): void {
+  const args = `this, ${renderName}${styleNames?.length ? `, [${styleNames.join(', ')}]` : ''}`;
 
   s.appendLeft(registrationBlock.getStart(sourceFile), `static { ${define}(${args}); }\n\n  `);
 }

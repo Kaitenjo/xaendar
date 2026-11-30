@@ -1,3 +1,4 @@
+import type { ElementScope } from '@xaendar/core';
 import type { ServerAttribute } from './server-attribute.type';
 
 /**
@@ -9,6 +10,11 @@ export type ServerDirective = {
    * The selector the directive is registered with, as the template writes it.
    */
   readonly selector: string;
+  /**
+   * The scope the selector names (`@@legacy:tooltip`), left out for any other directive (see
+   * `RenderElementDirective.scope` of core).
+   */
+  readonly scope?: ElementScope;
   /**
    * The position of the directive among the ones of its element, as the client reads it (see `RenderElementDirective.order`
    * of core): left out for the first one.

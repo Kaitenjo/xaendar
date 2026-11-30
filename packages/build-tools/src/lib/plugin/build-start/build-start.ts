@@ -18,14 +18,17 @@ import { describeStaticComponents, findStaticComponents } from '../../utils/stat
  *
  * @param state - The shared plugin state, whose `staticComponents` are set.
  * @returns The `buildStart` hook handler.
- * @throws If two compiled libraries define the same selector.
  */
 export function createBuildStartHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['buildStart']>> {
   return async function buildStart(this) {
     cacheRealFiles();
     cacheDeclarationFiles();
-    if (state.packageLibraries) {
-      registerPackageLibraries(state.packageLibraries);
+    // Two libraries defining a selector work through a scope of the application: a warning, never a failure
+    const conflicts = state.packageLibraries ? registerPackageLibraries(state.packageLibraries) : undefined;
+    if (conflicts?.length) {
+      for (let i = 0; i < conflicts.length; i++) {
+        this.warn(conflicts[i]);
+      }
     }
 
     if (!state.isBuild) {

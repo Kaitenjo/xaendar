@@ -1,0 +1,8 @@
+<div class="body">
+  <slot />
+</div>
+@if (footer().length) {
+  <footer>
+    <slot name="footer" />
+  </footer>
+}

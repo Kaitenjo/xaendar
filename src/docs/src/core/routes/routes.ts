@@ -187,6 +187,7 @@ export const NAV: readonly NavSection[] = [
         page('components/dom-apis', 'afterRender canvas focus ResizeObserver'),
         page('components/dynamic-creation', 'createComponent imperative dynamic create destroy ComponentRef'),
         page('components/inheritance', 'extends base class subclass'),
+        page('components/scoped-elements', 'createScope scope scoped registry CustomElementRegistry conflict collision version selector'),
         page('components/security', 'security sanitize sanitizer xss csp content security policy nonce trusted types trustUrl trustResourceUrl trustedOrigins rejectUnsafeBindings')
       ]),
       group('templates', [
@@ -216,7 +217,9 @@ export const NAV: readonly NavSection[] = [
         page('directives/class', 'class ClassDirective ngClass classes object list set toggle'),
         page('directives/style', 'style StyleDirective ngStyle styles object unit custom property'),
         page('directives/inner-html', 'innerHTML InnerHtmlDirective html markdown sanitize sanitizeHtml trustHtml trusted types csp'),
-        page('directives/component-outlet', 'componentOutlet ComponentOutlet ngComponentOutlet dynamic create component class outlet host target createComponent')
+        page('directives/component-outlet', 'componentOutlet ComponentOutlet ngComponentOutlet dynamic create component class outlet host target createComponent'),
+        page('directives/portal', 'portal PortalDirective teleport createPortal overlay popover dialog showModal top layer anchor positioning modal tooltip dropdown body'),
+        page('directives/focus', 'focus keyboard accessibility a11y rovingFocus RovingFocusDirective roving tabindex arrow keys tabs menu listbox toolbar focusTrap FocusTrapDirective trap dialog modal drawer cdkTrapFocus FocusKeyManager')
       ]),
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way'),

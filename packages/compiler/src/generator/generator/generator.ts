@@ -26,6 +26,7 @@ import { GeneratorStates } from '../types/generator-states.type.js';
 import { GeneratorTransitionFunctionReturnType } from '../types/generator-transition-function-return-type.type.js';
 import { isLastRenderedChild } from '../utils/block-position/block-position.utils.js';
 import { getDeferredModules } from '../utils/deferred-modules/deferred-modules.utils.js';
+import { getGlobalChecks } from '../utils/global-checks/global-checks.utils';
 import { ROOT_NODE } from '../utils/generator/generator.utils.js';
 import { createScope, declareScope, declareTemplateParameters } from '../utils/scope-generation/scope-generation.utils.js';
 import { getTextSeparators } from '../utils/text-separators/text-separators.utils.js';
@@ -96,7 +97,8 @@ export class Generator {
    *   runtime calls with the component as `this` and the context (see `GeneratorContext.declareFunction`). `render`
    *   takes the strategy getting the nodes, created or adopted from the HTML rendered on the server, and every function
    *   takes the one of its scope, which its context gets. Each runtime scope is created from the layout of its block
-   *   (see `GeneratorContext.declareLayout`), declared once the body of its function is generated.
+   *   (see `GeneratorContext.declareLayout`), declared once the body of its function is generated. The module ends
+   *   with the check, in development, of the classes the template uses without a scope (see `getGlobalChecks`).
    */
   public async generate(signals: string[], shadowingMembers: readonly string[] = [], customElements: readonly string[] = [], symbols: readonly SymbolImport[] = []): Promise<string> {
     /*
@@ -117,6 +119,8 @@ export class Generator {
       }
       generatorContext.addCustomElementPatterns(...customElements);
       generatorContext.deferredModules = await getDeferredModules(this._ast, generatorContext);
+      // In development, the classes used without a scope must be the ones the template imports
+      const globalChecks = await getGlobalChecks(this._ast, generatorContext);
       for (let i = 0; i < symbols.length; i++) {
         const symbol = symbols[i];
         assertImportableSymbol(symbol);
@@ -240,7 +244,8 @@ export class Generator {
       // Only the symbols an expression reads are imported: a type, or a name only a type argument uses, is not a value at runtime
       const imports = symbols.filter(({ local }) => generatorContext.getImportedIdentifier(local)!.used).map(toRuntimeImport);
       // The constants of the module read the ones listing the variables the bindings read; the layout of the root scope is always one of them
-      return imports.concat(generatorContext.readsDeclarations, generatorContext.constantDeclarations, generatedCode).join('\n');
+      const code = imports.concat(generatorContext.readsDeclarations, generatorContext.constantDeclarations, generatedCode);
+      return (globalChecks ? globalChecks.slice(0, -1).concat(code, '', globalChecks[globalChecks.length - 1]) : code).join('\n');
     } catch (err) {
       throw catchErrorWithPrefix('Generator', this._input, err);
     }

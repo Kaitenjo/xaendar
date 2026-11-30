@@ -1,3 +1,4 @@
+import type { ScopeDeclaration } from './scope-declaration.type';
 
 /**
  * What an `@import` specifier that is neither a component nor a directive imports: any other export of a module (a
@@ -24,4 +25,9 @@ export type ImportedSymbol = {
    * namespace, whose members are not analyzed. A binding reading it is updated when the signal changes.
    */
   reactive: boolean;
+  /**
+   * The scope the symbol is, when the module exports it as `createScope(…)` (see `readScopeExport`): the templates use
+   * its components and its directives by naming it before their tag or their selector.
+   */
+  scope?: ScopeDeclaration;
 };

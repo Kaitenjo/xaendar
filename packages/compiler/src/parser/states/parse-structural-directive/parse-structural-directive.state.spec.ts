@@ -28,7 +28,7 @@ describe('parseStructuralDirective', () => {
     expect(structuralDirective.selector).toBe('hasRole');
     expect(structuralDirective.attributes.map(({ name }) => name)).toEqual(['role', 'level', 'strict']);
     expect(structuralDirective.attributes[0].value).toBe('admin');
-    expect(structuralDirective.attributes[2].value).toBe('true');
+    expect(structuralDirective.attributes[2].value).toBe('');
     expect(structuralDirective.span).toEqual({ start: 6, end: 52 });
   });
 

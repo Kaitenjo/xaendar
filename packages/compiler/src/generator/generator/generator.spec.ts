@@ -8,7 +8,7 @@ import type { ContextCache } from '../../types/context-cache.type';
 import type { SymbolImport } from '../../types/symbol-import.type';
 import { Generator } from './generator';
 
-const cache = {} as ContextCache;
+const cache = { getOrInsert: async () => ({ properties: new Map(), events: new Map() }) } as unknown as ContextCache;
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 const generate = (template: string, signals: string[] = []) => new Generator(template, parse(template), cache).generate(signals);
@@ -31,7 +31,7 @@ describe('Generator', () => {
   });
 
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
-    const code = await generate('<a-b.c><x:y>t</x:y></a-b.c><p=q&é>{ v() }</p=q&é>');
+    const code = await generate('<a-b.c><x.y>t</x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
 
     expect(code).toContain('const a_b_c0$element = { tagName: \'a-b.c\', children: a_b_c0Children };');
     expect(code).toContain('function a_b_c0__x_y0Children(a_b_c0__x_y0, context) {');
@@ -344,7 +344,8 @@ describe('Generator', () => {
 
     it.each([
       ['a template of another namespace', '<template note() /><svg>@render note()</svg>', '[Generator] Template "note" is declared among HTML elements, and its content cannot be rendered among SVG elements'],
-      ['a template declared twice in a scope', '<template row() /><template row() />', '[Generator] Identifier "row" is already declared in this scope.']
+      ['a template declared twice in a scope', '<template row() /><template row() />@render row()', '[Generator] Template "row" is declared more than once in this scope'],
+      ['a template declared twice in a scope, read as a value', '<my-list><template row() /><template row() /></my-list><my-grid row="{row}"></my-grid>', '[Generator] Template "row" is declared more than once in this scope']
     ])('throws for the render of %s', async (_description, template, message) => {
       await expect(generate(template)).rejects.toThrow(message);
     });

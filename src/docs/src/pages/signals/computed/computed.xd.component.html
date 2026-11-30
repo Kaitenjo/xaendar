@@ -7,6 +7,7 @@
 @import { ComputedDynamicComponent } from '../../../examples/signals/computed/dynamic-dependencies/dynamic-dependencies.xd.component.ts'
 @import { ComputedErrorsComponent } from '../../../examples/signals/computed/errors/errors.xd.component.ts'
 @import { ComputedLazyComponent } from '../../../examples/signals/computed/lazy/lazy.xd.component.ts'
+@import { ComputedWritableComponent } from '../../../examples/signals/computed/writable/writable.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
@@ -66,6 +67,15 @@
 <p @@htmlTranslation(key="pages.signals.computed.optionsAndThis.p1") />
 <docs-code snippet="{COMPUTED_THIS}" />
 
+<h2>
+  { t(translations(), 'pages.signals.computed.writable.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.computed.writable.p1") />
+<docs-example name="signals/computed/writable" heading="{translations().pages.signals.computed.writable.example1}">
+  <ex-computed-writable />
+</docs-example>
+<p @@htmlTranslation(key="pages.signals.computed.writable.p2") />
+
 <section class="edge-cases">
   <h2>
     { t(translations(), 'pages.signals.computed.edgeCases.title') }
@@ -116,6 +126,10 @@
       <tr>
         <td @@htmlTranslation(key="pages.signals.computed.summary.td4") />
         <td @@htmlTranslation(key="pages.signals.computed.summary.td5") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.signals.computed.summary.td6") />
+        <td @@htmlTranslation(key="pages.signals.computed.summary.td7") />
       </tr>
     </tbody>
   </table>

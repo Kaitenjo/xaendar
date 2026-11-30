@@ -82,9 +82,10 @@ function accessorStorage(): { get(this: object): unknown, set(this: object, valu
  * Declares an input on a component class as the accessor `@Property` decorates: the property holds the input signal,
  * and assigning it sets the value of the input.
  */
-function declareInput(klass: object, name: string, value: unknown, metadata: DecoratorMetadataObject): void {
+function declareInput(klass: object, name: string, value: unknown, metadata: DecoratorMetadataObject, reflect?: boolean): void {
   const access = { get: (element: object) => decorated.get.call(element) };
-  const decorated = (Property(value) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), { name, metadata, access });
+  const context = { kind: 'accessor', name, static: false, metadata, access, addInitializer: () => undefined };
+  const decorated = (Property(value, { reflect }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
   Object.defineProperty((klass as { prototype: object }).prototype, name, {
     get(this: object) { return decorated.get.call(this); },
     set(this: object, newValue: unknown) { decorated.set.call(this, newValue); }
@@ -190,6 +191,57 @@ describe('renderToString', () => {
       '<lazy-element></lazy-element>',
       '</template></team-list>'
     ].join(''));
+  });
+
+  it('writes a static value of an input an attribute writes into the attribute, which the component converts on the server too', async () => {
+    const metadata: DecoratorMetadataObject = {};
+    class SizeElement extends CustomElement {
+      public declare size: () => number;
+    }
+    const access = { get: (element: object) => decorated.get.call(element) };
+    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    Object.defineProperty(SizeElement.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
+    Object.defineProperty(SizeElement, Symbol.for('Symbol.metadata'), { value: metadata });
+    const initializers = new Array<() => void>();
+    core.WebComponent({ selector: 'size-label', templateUrl: './x.html' })(SizeElement, { metadata, addInitializer: (initializer: () => void) => initializers.push(initializer) } as never);
+    initializers[0].call(SizeElement);
+    _defineServerRender(SizeElement, await compile('<b>{ size() + 1 }</b>', ['size']));
+    class SizesElement extends CustomElement { }
+    customElements.define('size-list', SizesElement);
+    const sizeInput = { type: 'component', selector: 'size-label', properties: new Map([['size', { name: 'size', attribute: 'data-size' }]]) } as unknown as ComponentOrDirectiveMetadata;
+    _defineServerRender(SizesElement, await compile('<size-label size="3"></size-label>', [], [], [sizeInput]));
+
+    expect(await renderToString(SizesElement)).toBe('<size-list><template shadowrootmode="open"><size-label data-size="3"><template shadowrootmode="open"><b><!---->4</b></template></size-label></template></size-list>');
+  });
+
+  it('writes an attribute without a value empty, as in HTML', async () => {
+    class PopoverElement extends CustomElement { }
+    customElements.define('bare-popover', PopoverElement);
+    _defineServerRender(PopoverElement, await compile('<div popover></div><template><input disabled /></template>'));
+
+    expect(await renderToString(PopoverElement)).toBe('<bare-popover><template shadowrootmode="open"><div popover=""></div><template><input disabled=""></template></template></bare-popover>');
+  });
+
+  it('writes the inputs a component reflects as attributes of its element', async () => {
+    const metadata: DecoratorMetadataObject = {};
+    class LockElement extends CustomElement { }
+    declareInput(LockElement, 'locked', false, metadata, true);
+    declareInput(LockElement, 'lockLevel', 0, metadata, true);
+    Object.defineProperty(LockElement, Symbol.for('Symbol.metadata'), { value: metadata });
+    customElements.define('lock-switch', LockElement);
+    _defineServerRender(LockElement, await compile('<i></i>'));
+
+    expect(await renderToString(LockElement, { locked: true, lockLevel: 2 })).toBe('<lock-switch locked="" lock-level="2" data-xd-inputs="{&quot;locked&quot;:true,&quot;lockLevel&quot;:2}"><template shadowrootmode="open"><i></i></template></lock-switch>');
+    expect(await renderToString(LockElement)).toBe('<lock-switch lock-level="0"><template shadowrootmode="open"><i></i></template></lock-switch>');
+  });
+
+  it('writes the options of the shadow root its @WebComponent declares on the declarative shadow root, assigning no slot', async () => {
+    class MenuElement extends CustomElement { }
+    Object.defineProperty(MenuElement, Symbol.for('Symbol.metadata'), { value: { selector: 'focus-menu', shadowRoot: { delegatesFocus: true, slotAssignment: 'manual', serializable: true, clonable: true } } });
+    customElements.define('focus-menu', MenuElement);
+    _defineServerRender(MenuElement, await compile('<button>open</button><slot></slot>'));
+
+    expect(await renderToString(MenuElement)).toBe('<focus-menu><template shadowrootmode="open" shadowrootdelegatesfocus shadowrootslotassignment="manual" shadowrootserializable shadowrootclonable><button>open</button><slot></slot></template></focus-menu>');
   });
 
   it('writes the transfer state after the element, its values read on the server by the components, without writing empty inputs or an empty state', async () => {

@@ -1,4 +1,4 @@
-import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, isReactiveExport, readLibraryMetadata, resolveExportedClass } from '@xaendar/compiler';
+import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
 import { type CompilerOptions, createSourceFile, ScriptTarget } from 'typescript';
 import { readDocument } from '../language-service/language-service';
 import type { MetadataEntry } from '../types/metadata-entry.type';
@@ -99,6 +99,12 @@ export class TemplateMetadataCache implements ContextCache {
     const symbol: ImportedSymbol = { type: 'symbol', modulePath: resolved.fileName, reactive: imported === '*' || isReactiveExport(resolved.fileName, imported, this._compilerOptions) };
     if (resolved.external) {
       symbol.importPath = path;
+    }
+
+    // A scope gives the templates its components and its directives (`<legacy:acme-button>`)
+    const scope = imported === '*' ? undefined : readScopeExport(resolved.fileName, imported, this._compilerOptions);
+    if (scope) {
+      symbol.scope = scope;
     }
 
     return symbol;

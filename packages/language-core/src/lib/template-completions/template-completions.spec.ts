@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
-import { getTemplateBindingCompletions, getTemplateCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
+import { getTemplateBindingCompletions, getTemplateCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
 
 const TIMEOUT = 60_000;
 const source = '<b title="{ title }">{ items[0].na }</b>';
@@ -404,6 +404,79 @@ describe('getTemplateBindingCompletions', () => {
   });
 });
 
+describe('getTemplateExportPartsCompletions', () => {
+  const imports = '@import { Child } from \'./child\';\n';
+
+  /**
+   * Returns the completions at the end of a template being written after the imports, as `name@start-end`.
+   */
+  const completionsOf = async (template: string) => (await getTemplateExportPartsCompletions(project.path('src/app.html'), `${imports}${template}`, imports.length + template.length))
+    ?.map(({ name, replacementSpan }) => `${name}@${replacementSpan!.start - imports.length}-${replacementSpan!.end - imports.length}`);
+
+  beforeAll(() => {
+    project.write('src/child.html', '<b part="label"></b><i part.icon="{1}"></i>');
+  });
+
+  it('proposes the parts of the component in its exportparts, but the ones listed already, on the name being written', async () => {
+    expect(await completionsOf('<my-child label="a" exportparts="')).toEqual(['label@33-33', 'icon@33-33']);
+    expect(await completionsOf('<my-child label="a" exportparts="label: text, ic')).toEqual(['icon@46-48']);
+    expect(await completionsOf('<my-child exportparts=\'lab')).toEqual(['label@23-26', 'icon@23-26']);
+  }, TIMEOUT);
+
+  it('proposes nothing for the name a part is forwarded by, nor outside the value of an exportparts of a component', async () => {
+    expect(await completionsOf('<my-child exportparts="label: ')).toBeUndefined();
+    expect(await completionsOf('<my-child title="')).toBeUndefined();
+    expect(await completionsOf('<div exportparts="')).toBeUndefined();
+    expect(await completionsOf('<my-child @@tip(exportparts="')).toBeUndefined();
+    expect(await completionsOf('<p>exportparts="</p>')).toBeUndefined();
+  }, TIMEOUT);
+});
+
+describe('getTemplateContentTemplateCompletions', () => {
+  const imports = '@import { Child } from \'./child\';\n@import { List } from \'./list\';\n';
+
+  /**
+   * Returns the completions at the end of a template being written after the imports.
+   */
+  const completionsOf = async (template: string) => (await getTemplateContentTemplateCompletions(listProject.path('src/app.html'), `${imports}${template}`, imports.length + template.length))
+    ?.map(({ name, detail, snippet, replacementSpan }) => ({ name, detail, snippet, span: [replacementSpan!.start - imports.length, replacementSpan!.end - imports.length] }));
+
+  let listProject: FixtureProject;
+
+  beforeAll(() => {
+    listProject = createFixtureProject();
+    listProject.write('src/list.html', '');
+    listProject.write('src/list.ts', [
+      'import { Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-list\', templateUrl: \'./list.html\' })',
+      'export class List {',
+      '  @Query.contentTemplate(\'row\') public accessor row!: QuerySignal<TemplateRef<[]> | null>;',
+      '  @Query.contentTemplateRequired(\'empty\') public accessor empty!: QuerySignal<TemplateRef<[]>>;',
+      '  @Query.contentTemplateAll(\'column\') public accessor columns!: unknown;',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  afterAll(() => {
+    listProject.dispose();
+  });
+
+  it('proposes the templates the component reads from its content on the name of a <template> among its children', async () => {
+    expect(await completionsOf('<my-list>\n  <template ro')).toEqual([
+      { name: 'row', detail: 'Content template', snippet: 'row($1)$0', span: [22, 24] },
+      { name: 'empty', detail: 'Content template (required)', snippet: 'empty($1)$0', span: [22, 24] },
+      { name: 'column', detail: 'Content template (any number)', snippet: 'column($1)$0', span: [22, 24] }
+    ]);
+  }, TIMEOUT);
+
+  it('proposes nothing for a component reading no template, an element that is no component, nor outside the name of a <template>', async () => {
+    expect(await completionsOf('<my-child><template ')).toBeUndefined();
+    expect(await completionsOf('<div><template ')).toBeUndefined();
+    expect(await completionsOf('<my-list><b ')).toBeUndefined();
+  }, TIMEOUT);
+});
+
 describe('getTemplateSelectorCompletions', () => {
   const imports = '@import { Child } from \'./child\';\n@import { Tooltip, Media as M } from \'./directives\';\n';
 
@@ -412,6 +485,18 @@ describe('getTemplateSelectorCompletions', () => {
    */
   const completionsOf = async (template: string, header = imports) => (await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}${template}`, header.length + template.length))
     ?.map(({ name, kind, sortText, replacementSpan }) => `${name}:${kind}:${sortText}@${replacementSpan!.start - header.length}-${replacementSpan!.end - header.length}`);
+
+  it('proposes the components and the directives of an imported scope by their qualified selector, with their class', async () => {
+    project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nimport { Tooltip } from \'./directives\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child }, directives: { tip: Tooltip } });\nexport const plain = 1;\n');
+    const header = '@import { legacy, plain } from \'./scopes\';\n@import { Missing } from \'./missing\';\n';
+
+    expect(await completionsOf('<leg', header)).toEqual(expect.arrayContaining(['legacy:old-child:component:0@1-4']));
+    expect(await completionsOf('<p @@legacy:', header)).toEqual(expect.arrayContaining(['legacy:tip:directive:0@5-12']));
+    const completions = await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}<`, header.length + 1);
+    expect(completions!.find(({ name }) => name === 'legacy:old-child')!.detail).toBe('Child - scope legacy');
+    const bindings = (await getTemplateSourceBindingCompletions(project.path('src/app.html'), `${header}<legacy:old-child `, header.length + 18))?.map(({ name }) => name);
+    expect(bindings).toContain('label');
+  }, TIMEOUT);
 
   it('proposes the imported components after the < of a tag, while the template doesn\'t compile', async () => {
     expect(await completionsOf('<')).toEqual(['my-child:component:0@1-1']);

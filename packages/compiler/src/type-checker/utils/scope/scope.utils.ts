@@ -37,7 +37,9 @@ export function getInstantiationSuffix(element: Pick<ElementNode, 'span'>): stri
  * templates and of the `@let` it declares, which the expressions and the `@render`s of the whole scope read as written,
  * the ones written before their declaration too. The names are registered in the context before the nodes are checked,
  * and declared once they are, when it is known whether the generic components the variables name were instantiated. A
- * name declared twice in the scope is registered once: TypeScript reports both its declarations.
+ * name declared twice in the scope is registered once: TypeScript reports both its declarations. A name several
+ * templates are declared with, the templates given as content to components may be, is declared once and registered as
+ * repeated, which an expression reading it is an error of (see `assertSingleTemplate`).
  *
  * The `@let` are registered after the other names, in the order they are written, as variables of the template: a
  * `@let` is typed with the constant its value is checked in, where it is written (see `typeCheckLet`).
@@ -49,9 +51,18 @@ export function getInstantiationSuffix(element: Pick<ElementNode, 'span'>): stri
  */
 export function typeCheckScope(nodes: readonly ASTNode[], context: TypeCheckContext, processNode: ProcessNode): { declarations: Line[], lines: Line[] } {
   const lets = new Array<LetNode>();
+  // The first template declared with each name: the ones declared after it with its name are read by no expression
+  let templates: Map<string, TemplateNode> | undefined;
   visitScopeDeclarations(nodes, context.namespace, {
     ref: (_element, { name }) => register(context, name, 'value'),
-    template: ({ declaration: { name } }, namespace) => {
+    template: (template, namespace) => {
+      const { name } = template.declaration;
+      if (templates?.has(name)) {
+        context.addRepeatedTemplate(name);
+        return;
+      }
+
+      (templates ??= new Map()).set(name, template);
       register(context, name, 'value');
       context.addTemplate(name, namespace);
     },
@@ -68,7 +79,11 @@ export function typeCheckScope(nodes: readonly ASTNode[], context: TypeCheckCont
     ref: (element, { name, nameSpan }, namespace) => {
       declarations.push(line('let ', mapped(name, nameSpan), `!: ${getVariableType(element, namespace, context)};`));
     },
-    template: template => declarations.push(...declareTemplate(template)),
+    template: template => {
+      if (templates!.get(template.declaration.name) === template) {
+        declarations.push(...declareTemplate(template));
+      }
+    },
     let: node => declarations.push(line('let ', mapped(node.name, node.nameSpan), `!: typeof ${getLetValue(node)};`))
   });
 

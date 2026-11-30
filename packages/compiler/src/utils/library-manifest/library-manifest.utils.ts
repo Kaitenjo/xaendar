@@ -1,10 +1,13 @@
 import { fromStringLiteral, toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
+import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { ComponentEventMetadata } from '../../types/component-event-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
+import type { ComponentParts } from '../../types/component-parts.type';
 import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
 import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
 import type { LibraryManifestBinding } from '../../types/library-manifest/library-manifest-binding.type';
+import type { LibraryManifestContentTemplate } from '../../types/library-manifest/library-manifest-content-template.type';
 import type { LibraryManifestDeclaration } from '../../types/library-manifest/library-manifest-declaration.type';
 import type { LibraryManifestInput } from '../../types/library-manifest/library-manifest-input.type';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
@@ -57,15 +60,16 @@ export function listTypeReferences(type: string): TypeReference[] | undefined {
 /**
  * Describes a component or a directive of a library for its manifest: its selector, its inputs and events with their
  * types, the modules of the library they reference rewritten by `mapModule`, the module an application imports to define
- * it, and its declarations.
+ * it, its declarations, and the parts a component exposes.
  *
  * @param metadata - The metadata of the component or of the directive, extracted from the sources of the library.
  * @param module - The path of the `exports` of the package leading to the module declaring it.
  * @param types - The declarations of the module, relative to the root of the package.
  * @param mapModule - Rewrites a module the types reference (see {@link mapTypeModules}).
+ * @param parts - The parts of a component, read from its template (see `collectTemplateParts`).
  * @returns The description.
  */
-export function toLibraryDeclaration(metadata: ComponentOrDirectiveMetadata, module: string, types: string, mapModule: (module: string) => string): LibraryManifestDeclaration {
+export function toLibraryDeclaration(metadata: ComponentOrDirectiveMetadata, module: string, types: string, mapModule: (module: string) => string, parts?: ComponentParts): LibraryManifestDeclaration {
   const { type, className, selector, typeParameters } = metadata;
   const declaration: LibraryManifestDeclaration = { type, className, selector, module, types, inputs: toInputs(metadata, mapModule), events: toEvents(metadata, mapModule) };
   if (typeParameters?.length) {
@@ -81,6 +85,14 @@ export function toLibraryDeclaration(metadata: ComponentOrDirectiveMetadata, mod
     if (metadata.clientOnly.hydrate !== undefined) {
       declaration.ssr.hydrate = metadata.clientOnly.hydrate;
     }
+  }
+
+  if (metadata.type === 'component' && metadata.contentTemplates?.size) {
+    declaration.contentTemplates = toContentTemplates(metadata.contentTemplates, mapModule);
+  }
+
+  if (parts) {
+    declaration.parts = parts.open ? { names: parts.names.slice(), open: true } : { names: parts.names.slice() };
   }
 
   return declaration;
@@ -109,6 +121,10 @@ function toInputs({ properties }: ComponentOrDirectiveMetadata, mapModule: (modu
       input.exposed = true;
     }
 
+    if (property.attribute !== undefined) {
+      input.attribute = property.attribute;
+    }
+
     inputs.push(input);
   }
 
@@ -132,6 +148,22 @@ function toEvents({ events }: ComponentOrDirectiveMetadata, mapModule: (module: 
 }
 
 /**
+ * Describes the templates a component reads from its content for the manifest of its library.
+ *
+ * @param contentTemplates - The templates, by name.
+ * @param mapModule - Rewrites a module the types reference.
+ * @returns The templates, in their order.
+ */
+function toContentTemplates(contentTemplates: ReadonlyMap<string, ComponentContentTemplateMetadata>, mapModule: (module: string) => string): LibraryManifestContentTemplate[] {
+  const templates = new Array<LibraryManifestContentTemplate>();
+  for (const [name, { type, kind }] of contentTemplates) {
+    templates.push({ name, type: mapTypeModules(type, mapModule), kind });
+  }
+
+  return templates;
+}
+
+/**
  * Reads the metadata of a component or of a directive of a compiled library from the manifest of its package, the
  * inverse of {@link toLibraryDeclaration}: the modules of the package its types reference become absolute paths, as the
  * type-check of a template reads them, the module the generated code imports is the path of the `exports` of the package
@@ -143,7 +175,7 @@ function toEvents({ events }: ComponentOrDirectiveMetadata, mapModule: (module: 
  * @returns The metadata.
  */
 export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manifest: LibraryManifest, root: string): LibraryComponentMetadata | LibraryDirectiveMetadata {
-  const { type, className, selector, module, types, typeParameters, inputs, events, ssr } = declaration;
+  const { type, className, selector, module, types, typeParameters, inputs, events, contentTemplates, ssr, parts } = declaration;
   const metadata: LibraryComponentMetadata | LibraryDirectiveMetadata = {
     type,
     className,
@@ -160,6 +192,14 @@ export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manif
 
   if (declaration.extends) {
     (metadata as LibraryComponentMetadata).extends = declaration.extends;
+  }
+
+  if (type === 'component' && parts) {
+    (metadata as LibraryComponentMetadata).parts = parts;
+  }
+
+  if (type === 'component' && contentTemplates?.length) {
+    (metadata as LibraryComponentMetadata).contentTemplates = toContentTemplatesMetadata(contentTemplates, root);
   }
 
   if (type === 'component' && (ssr || !manifest.ssr)) {
@@ -183,11 +223,12 @@ export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manif
 function toPropertiesMetadata(inputs: readonly LibraryManifestInput[], root: string): Map<string, ComponentPropertyMetadata> {
   const properties = new Map<string, ComponentPropertyMetadata>();
   for (let i = 0; i < inputs.length; i++) {
-    const { name, property, type, required, exposed } = inputs[i];
+    const { name, property, type, required, exposed, attribute } = inputs[i];
     properties.set(name, new ComponentPropertyMetadata(property ?? name, mapTypeModules(type, module => toPackagePath(module, root)), {
       required: required === true,
       alias: property === undefined ? undefined : name,
-      exposed: exposed === true
+      exposed: exposed === true,
+      attribute
     }));
   }
 
@@ -205,6 +246,23 @@ function toEventsMetadata(events: readonly LibraryManifestBinding[], root: strin
   const metadata = new Map<string, ComponentEventMetadata>();
   for (let i = 0; i < events.length; i++) {
     metadata.set(events[i].name, { type: mapTypeModules(events[i].type, module => toPackagePath(module, root)) });
+  }
+
+  return metadata;
+}
+
+/**
+ * Reads the templates a component of a compiled library reads from its content from the manifest.
+ *
+ * @param contentTemplates - The templates, as the manifest describes them.
+ * @param root - The absolute path of the root of the package.
+ * @returns The templates, by name.
+ */
+function toContentTemplatesMetadata(contentTemplates: readonly LibraryManifestContentTemplate[], root: string): Map<string, ComponentContentTemplateMetadata> {
+  const metadata = new Map<string, ComponentContentTemplateMetadata>();
+  for (let i = 0; i < contentTemplates.length; i++) {
+    const { name, type, kind } = contentTemplates[i];
+    metadata.set(name, { type: mapTypeModules(type, module => toPackagePath(module, root)), kind });
   }
 
   return metadata;

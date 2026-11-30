@@ -119,6 +119,7 @@
       "components/dom-apis": "Usare le API del DOM",
       "components/dynamic-creation": "Creare componenti nel codice",
       "components/inheritance": "Ereditarietà",
+      "components/scoped-elements": "Elementi con scope",
       "components/security": "Sicurezza e CSP",
       "templates/overview": "Sintassi dei template",
       "templates/text-interpolation": "Interpolazione del testo",
@@ -145,6 +146,8 @@
       "directives/style": "Stili",
       "directives/inner-html": "Inner HTML",
       "directives/component-outlet": "Component outlet",
+      "directives/portal": "Portali e overlay",
+      "directives/focus": "Gestione del focus",
       "patterns/forms": "Form",
       "patterns/async-data": "Dati asincroni",
       "patterns/routing": "Routing",
@@ -198,6 +201,8 @@
           "td6": "Un file <code>.css</code>, <code>.scss</code>, <code>.sass</code> o <code>.less</code> relativo al file della classe. Vedi <a href=\"#/it/components/styling\">Stili</a>.",
           "td7": "no",
           "td8": "Il tag dell’elemento nativo che il componente estende, e che ne fa un customized built-in element. Vedi <em>Customized built-in element</em>, più sotto.",
+          "td9": "no",
+          "td10": "Le opzioni dello shadow root, come le accetta <code>attachShadow</code>: <code>delegatesFocus</code>, <code>slotAssignment</code>, <code>serializable</code>, <code>clonable</code>. Vedi <em>Le opzioni dello shadow root</em>, più sotto.",
           "p1": "A runtime il decoratore fa due cose: salva il selettore nei metadati della classe, dove lo trova <code>@Query(Classe)</code>, e chiama <code>customElements.define(selettore, Classe)</code>. Il resto avviene durante la build, quando il plugin legge le opzioni direttamente dal codice sorgente."
         },
         "theBaseClassAnd": {
@@ -205,6 +210,13 @@
           "p1": "<code>CustomElement</code> estende <code>HTMLElement</code>. Il suo costruttore aggancia uno shadow root <strong>aperto</strong>, in cui viene renderizzato il template: gli stili della pagina non vi entrano, e quelli del componente non ne escono. Il template viene renderizzato ogni volta che l’elemento viene collegato al documento, e lo shadow root viene svuotato ogni volta che viene rimosso. La pagina <a href=\"#/it/components/lifecycle\">Ciclo di vita</a> descrive gli hook che stanno nel mezzo.",
           "example1": "Cosa prepara la classe base",
           "p2": "La classe è un vero <code>HTMLElement</code>: <code>document.createElement('ex-rating')</code> restituisce un’istanza di <code>RatingComponent</code>, e tutte le API del DOM (attributi, eventi, <code>classList</code>, ...) funzionano come su un elemento nativo."
+        },
+        "shadowRootOptions": {
+          "title": "Le opzioni dello shadow root",
+          "p1": "L’opzione <code>shadowRoot</code> di <code>@WebComponent</code> passa le sue opzioni ad <code>attachShadow</code>. <code>delegatesFocus: true</code> è quella che serve a un componente che avvolge un elemento focalizzabile: <code>focus()</code> sull’elemento, un clic su una parte del template che non può prendere il focus e la sua <code>&lt;label&gt;</code> spostano il focus sul primo elemento focalizzabile del template, e <code>:focus</code> corrisponde all’elemento finché quello lo tiene.",
+          "p2": "<code>slotAssignment: 'manual'</code> lascia non assegnati i figli dell’elemento: l’attributo <code>slot</code> non conta più nulla, e uno <code>&lt;slot&gt;</code> mostra solo i nodi che il componente gli dà con <code>assign()</code>. È il modo di proiettare i figli in base allo stato, come fanno delle tab che mostrano il pannello attivo:",
+          "p3": "<code>serializable: true</code> tiene lo shadow root in <code>getHTML({ serializableShadowRoots: true })</code>, e <code>clonable: true</code> in <code>cloneNode()</code>. Il server scrive ogni opzione sullo shadow root dichiarativo del componente (<code>shadowrootdelegatesfocus</code>, <code>shadowrootslotassignment=\"manual\"</code>, <code>shadowrootserializable</code>, <code>shadowrootclonable</code>), quindi lo shadow root che il browser legge le ha già prima che il componente si idrati: il focus è già delegato. Il server però non assegna nessuno slot: con l’assegnazione manuale i figli vengono proiettati solo quando il componente si idrata, nel browser, e un browser che non legge <code>shadowrootslotassignment</code> dà al componente uno shadow root che assegna per nome. L’HTML non ha modo di scrivere le assegnazioni di <code>assign()</code>, quindi fino ad allora nessun figlio viene mostrato. Un contenuto che deve comparire già nell’HTML del server usa l’assegnazione per nome, che è dichiarativa: uno <code>slot</code> diverso su ogni figlio e <code>&lt;slot name=\"panel-{ active() }\"&gt;</code> nel template, che anche il server scrive giusto.",
+          "p4": "La modalità è sempre <code>open</code>: <code>mode</code> non è un’opzione. Il framework legge lo shadow root di un componente tramite <code>shadowRoot</code>, per le sue query e la sua idratazione, e uno chiuso lo lascia a <code>null</code>; inoltre uno shadow root chiuso non lo protegge dagli script della pagina, che possono modificare <code>attachShadow</code>. Un customized built-in element dichiara <code>shadowRoot</code> solo con un template: senza, non ha uno shadow root, e la registrazione lancia un errore."
         },
         "customizedBuiltInElements": {
           "title": "Customized built-in element",
@@ -252,7 +264,7 @@
           },
           "callout6": {
             "heading": "Shadow root chiusi",
-            "p1": "Lo shadow root è sempre aperto, e non si può sostituire: la classe base lo ha già agganciato."
+            "p1": "Lo shadow root è sempre aperto, e non si può sostituire: la classe base lo ha già agganciato, con le opzioni di <code>shadowRoot</code>."
           }
         },
         "summary": {
@@ -334,6 +346,14 @@
           "li3": "D ha un attributo <code>slot</code> a cui non corrisponde nessuno slot dell’inspector: non viene renderizzato, ma è contenuto lo stesso, e le query lo trovano; <code>[slot=\"aside\"]</code> trova solo B;",
           "li4": "E è il fallback di uno slot: appartiene all’inspector, e nessuna query sul contenuto lo trova."
         },
+        "emptySlot": {
+          "title": "Uno slot vuoto",
+          "p1": "Per mostrare altro quando il padre non passa nulla a uno slot non serve una query: scrivilo dentro lo <code>&lt;slot&gt;</code>, come suo contenuto di riserva, e il browser lo mostra finché nulla è assegnato allo slot. Vedi <a href=\"#/it/components/content-projection\">Proiezione di contenuto con gli slot</a>.",
+          "p2": "Una content query serve quando dallo slot dipende qualcosa che sta fuori, che il contenuto di riserva non può cambiare: una barra con bordo e padding intorno allo slot, che resterebbe lì vuota, un <code>aria-describedby</code> che punta a una descrizione che può mancare, una classe dell’host data con <code>@HostAttribute('class.with-footer')</code>, o la logica della classe. <code>@Query.contentAll('[slot=\"footer\"]')</code> elenca gli elementi diretti allo slot, e <code>@if (footer().length)</code> renderizza la barra, con lo slot dentro, solo quando ce n’è uno.",
+          "example1": "Una barra del footer renderizzata solo con un footer",
+          "p3": "Lo slot è dentro l’<code>@if</code>: finché il footer manca non esiste, quindi nulla gli potrebbe essere assegnato e il browser non gli segnalerebbe mai niente. La query non dipende da lui: guarda i figli dell’host, renderizzati o no, e trova il footer appena il padre lo aggiunge.",
+          "p4": "È anche il motivo per cui Xaendar non segue il contenuto con <code>slotchange</code>. L’evento parte da ogni slot, per ogni cambio di ciò che gli è assegnato, anche attraverso gli slot annidati: una tabella di 1000 righe da 8 celle, ognuna con il suo slot, lo genera migliaia di volte mentre si renderizza, e ogni evento ricalcolerebbe la query. Il <code>MutationObserver</code> di una content query raccoglie tutti i cambi dei figli dell’host e la calcola una volta sola."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -347,6 +367,10 @@
           "callout3": {
             "heading": "Il contenuto inoltrato non si vede",
             "body": "Quando un componente inoltra il proprio contenuto a un figlio tramite uno <code>&lt;slot&gt;</code>, la query sul contenuto del figlio trova l’elemento <code>&lt;slot&gt;</code>, non ciò che trasporta, come per il contenuto proiettato di nuovo da <code>&lt;ng-content&gt;</code> in Angular. Per sapere cosa renderizza il template di un componente, usa una <a href=\"#/it/components/queries\">query sulla vista</a>."
+          },
+          "callout4": {
+            "heading": "Il testo non è un elemento",
+            "body": "Una content query trova elementi: uno slot di default riempito solo di testo, <code>&lt;x-card&gt;Ciao&lt;/x-card&gt;</code>, le sembra vuoto. Dai a quel contenuto uno slot con nome, o affidati al contenuto di riserva dello slot. Per i soli stili, la pseudo-classe CSS <code>:has-slotted</code> dice se uno slot mostra qualcosa, testo compreso, dove il browser la supporta."
           }
         },
         "summary": {
@@ -524,6 +548,73 @@
           "td12": "no: ogni classe decorata ha i propri"
         }
       },
+      "scopedElements": {
+        "eyebrow": "Componenti",
+        "title": "Elementi con scope",
+        "lead": "Il nome di un custom element si definisce una volta sola per pagina: due librerie che dichiarano lo stesso selettore, o due versioni della stessa libreria, non possono essere entrambe globali. Uno scope, creato dall'applicazione con <code>createScope</code>, ne definisce una con gli stessi nomi in un registro suo, e i template scelgono quale usare scrivendo il nome dello scope prima del tag o del selettore.",
+        "theProblem": {
+          "title": "Due classi, un nome",
+          "p1": "<code>customElements</code> tiene una classe per nome di tag, e core una direttiva per selettore. Quando una seconda classe dichiara un selettore già preso, <code>@WebComponent</code> e <code>@Directive</code> lo lasciano alla prima: la seconda classe non viene definita globalmente, e in sviluppo un avviso lo dice. Anche la build avvisa quando due librerie compilate da cui il progetto dipende dichiarano lo stesso selettore.",
+          "p2": "La seconda classe non va persa: si può ancora usare tramite uno scope. Solo le librerie si distinguono così: due componenti del progetto con lo stesso selettore fanno ancora fallire la build, perché basta rinominarne uno."
+        },
+        "creatingAScope": {
+          "title": "Creare uno scope",
+          "p1": "Uno scope lo crea l'applicazione, mai una libreria: un nome scelto da una libreria sarebbe un altro nome globale, che due librerie potrebbero condividere di nuovo. <code>createScope</code> riceve il nome dello scope, una stringa, e i componenti e le direttive che contiene, con i nomi con cui i template li usano.",
+          "p2": "I componenti sono definiti, con i nomi dati, in un <code>CustomElementRegistry</code> dello scope, i registri con scope della piattaforma; le direttive in una mappa dello scope. Un nome nello scope può differire dal selettore che la classe dichiara, e una classe può essere globale e in uno scope nello stesso momento. Il compiler legge la chiamata senza eseguirla: il nome è una stringa letterale, gli elementi e le direttive sono oggetti letterali di classi che il modulo importa o dichiara."
+        },
+        "usingAScope": {
+          "title": "Usare uno scope in un template",
+          "p1": "Il template importa lo scope come qualsiasi altro simbolo, poi ne scrive il nome prima del tag di un elemento o del selettore di una direttiva: <code>&lt;legacy:acme-button&gt;</code>, <code>@@legacy:tooltip</code>, <code>*legacy:guard</code>. Il nome prima dei <code>:</code> è quello dato a <code>createScope</code>, non il nome della variabile. Un tag o un selettore senza scope è quello globale.",
+          "p2": "Il tag di chiusura è il nome del tag, <code>&lt;/acme-button&gt;</code>, o il tag intero, <code>&lt;/legacy:acme-button&gt;</code>. I <code>:</code> non possono far parte di un input, del nome di un custom element o di un selettore, quindi la sintassi non toglie nessun nome. Il type-check legge la classe dello scope: input, eventi ed element ref sono quelli di quella versione. Nell'esempio il badge dello scope è un componente a sé, perché un progetto non può dichiarare due volte un selettore; con due librerie entrambe le classi dichiarano <code>ex-scoped-badge</code>.",
+          "example1": "Due badge con lo stesso nome",
+          "p3": "È un errore di compilazione nominare uno scope che il template non importa, un elemento o una direttiva che lo scope non contiene, due scope importati con lo stesso nome, o un elemento nativo (<code>&lt;legacy:div&gt;</code>).",
+          "p4": "In sviluppo, il modulo di un template controlla che ogni componente e direttiva che usa senza scope sia la classe che importa: quando un'altra classe ha il nome globalmente, come la vecchia versione caricata per prima, la console lo dice, nominando entrambe le classi. Il controllo è escluso da una build di produzione."
+        },
+        "insideTheScope": {
+          "title": "Dentro i componenti di uno scope",
+          "p1": "Un componente creato in uno scope renderizza il suo template nello scope: i tag e i selettori che lo scope contiene sono quelli dello scope, gli altri quelli globali. Il template del vecchio <code>acme-button</code> scrive <code>&lt;acme-icon&gt;</code>: ottiene la vecchia icona se lo scope la contiene, quella globale altrimenti. Metti nello scope ogni componente e direttiva della vecchia versione che collide con la nuova, non solo quelli che scrive l'applicazione."
+        },
+        "fromCode": {
+          "title": "Creare da codice un componente di uno scope",
+          "p1": "<code>createComponent</code> riceve lo scope come <code>scope</code>: il componente viene creato con il nome che lo scope gli dà, e renderizza il suo template nello scope. Senza, il componente viene creato globalmente, come lo crea <code>document.createElement</code>."
+        },
+        "onTheServer": {
+          "title": "Sul server",
+          "p1": "Il server renderizza un componente di uno scope con la classe dello scope, scrive il nome dello scope sul suo elemento, <code>data-xd-scope</code>, e lascia senza registro lo shadow root dichiarativo che lo contiene, <code>shadowrootcustomelementregistry</code>, così che il parser del browser non aggiorni nessuno dei suoi elementi con una classe globale. Quando il componente si idrata, ogni elemento riceve il registro del suo scope, o quello globale, prima di essere adottato. Un componente statico il cui template nomina uno scope è interattivo: solo il suo codice nel browser dà agli elementi il loro registro."
+        },
+        "browserSupport": {
+          "title": "Supporto dei browser",
+          "p1": "I registri con scope sono supportati da Safari 26, Chrome ed Edge 146 e Firefox 159. In un browser più vecchio <code>createScope</code> lancia un errore: carica il polyfill <code>@webcomponents/scoped-custom-element-registry</code> prima dell'applicazione, o tieni una sola versione di ogni libreria."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Nessun customized built-in element in uno scope",
+            "body": "Un customized built-in element si crea con il tag dell'elemento nativo che estende, <code>&lt;button is=\"copy-button\"&gt;</code>, che nessuno scope contiene: <code>createScope</code> lancia un errore per uno di essi."
+          },
+          "callout2": {
+            "heading": "HTML scritto dal codice",
+            "body": "Gli elementi di un template sono creati nel loro scope, quelli di una stringa HTML no: <code>innerHTML</code>, <code>@@innerHtml</code> e il contenuto di un <code>&lt;template&gt;</code> standard sono letti con il registro dello shadow root, quello globale."
+          },
+          "callout3": {
+            "heading": "Lo scope si carica con il template",
+            "body": "Un template che nomina uno scope ne importa il modulo, che importa ogni classe che contiene: un <code>@defer</code> o un <code>@hydrate</code> che contiene un elemento dello scope non ne carica la classe più tardi."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Costrutto",
+          "th2": "Scopo",
+          "td1": "<code>createScope('legacy', { elements, directives })</code>",
+          "td2": "Definisce componenti e direttive con nomi propri, accanto a quelli globali.",
+          "td3": "<code>&lt;legacy:acme-button&gt;</code>",
+          "td4": "L'elemento che lo scope <code>legacy</code> contiene come <code>acme-button</code>.",
+          "td5": "<code>@@legacy:tooltip</code>, <code>*legacy:guard</code>",
+          "td6": "La direttiva che lo scope contiene con quel selettore.",
+          "td7": "<code>createComponent(Class, { scope })</code>",
+          "td8": "Crea da codice un componente di uno scope."
+        }
+      },
       "security": {
         "eyebrow": "Componenti",
         "title": "Sicurezza e CSP",
@@ -679,7 +770,16 @@
           "title": "Valori statici ed espressioni",
           "p1": "Un binding sul tag di un componente imposta l’input, non un attributo. Il suo valore è o il testo scritto nel template, sempre una stringa, o il risultato di un’espressione tra graffe, di qualsiasi tipo. Il compilatore dei template controlla entrambi rispetto al tipo dell’input.",
           "example1": "Un valore statico e un’espressione",
-          "p2": "L’input di <code>ex-value-type</code> è <code>InputSignal&lt;unknown&gt;</code>, quindi entrambi i binding compilano, e il figlio riceve una stringa nel primo caso e un numero nel secondo. Su un input di tipo <code>number</code> il valore statico non compila:"
+          "p2": "L’input di <code>ex-value-type</code> è <code>InputSignal&lt;unknown&gt;</code>, quindi entrambi i binding compilano, e il figlio riceve una stringa nel primo caso e un numero nel secondo. Su un input di tipo <code>number</code> il valore statico non compila, a meno che l’input dichiari <code>attribute</code> (vedi <em>Input dagli attributi</em>, più sotto):"
+        },
+        "attributeInputs": {
+          "title": "Input dagli attributi",
+          "p1": "Un input è una proprietà: un attributo scritto in un HTML che Xaendar non compila, come un <code>index.html</code>, la pagina di un CMS o il template di un altro framework, oppure scritto con <code>setAttribute()</code>, non lo raggiunge. <code>@Property(valore, { attribute: true })</code> lascia che l’attributo dell’input lo scriva, come gli attributi di un elemento nativo scrivono le sue proprietà: il decoratore aggiunge l’attributo agli <code>observedAttributes</code> del componente, e il suo <code>attributeChangedCallback</code> scrive l’input. L’attributo prende il nome dell’input, il suo alias o il nome della sua proprietà in kebab-case (<code>showValue</code> diventa <code>show-value</code>), oppure la stringa data come <code>attribute</code>.",
+          "example1": "Un meter scritto dai suoi attributi",
+          "p2": "Il testo di un attributo viene convertito dal tipo del valore di default: un booleano è <code>true</code> finché l’attributo è presente, qualunque sia il testo, come <code>disabled=\"false\"</code> disabilita un pulsante; un numero è <code>Number(testo)</code>, <code>NaN</code> per un testo che non lo è; una stringa è il testo stesso. Ogni altro input, uno senza default, uno obbligatorio o uno con un <code>transform</code>, dà ad <code>attribute</code> una funzione che converte il testo, <code>attribute: value =&gt; new Date(value)</code>, altrimenti la classe non si registra. Il valore passa da <code>transform</code> ed <code>equals</code> come un’assegnazione da fuori, e vince l’ultima scrittura, dell’attributo o della proprietà.",
+          "p3": "Togliere l’attributo riporta l’input al suo default: un booleano con default <code>true</code> non può essere spento da un attributo, quindi dai agli input booleani letti dagli attributi il default <code>false</code>, come fa l’HTML. Con <code>reflect</code> sullo stesso attributo, input e attributo restano allineati senza rimbalzarsi: un cambio dell’attributo che contiene il riflesso del valore viene ignorato. Gli attributi presenti quando l’elemento viene aggiornato sono letti prima di <code>onInit</code>.",
+          "p4": "In un template Xaendar un valore statico di un input di questo tipo, <code>value=\"3\"</code> o un <code>compact</code> senza valore, viene scritto nell’attributo e convertito dal componente, anche sul server: non viene controllato come stringa, quindi <code>&lt;ex-meter value=\"3\"&gt;</code> funziona allo stesso modo in un template e in qualunque HTML. Un’espressione, <code>value=\"{ 3 }\"</code>, imposta ancora la proprietà e viene controllata. Solo un componente sente i suoi attributi: l’input di una direttiva che dichiara <code>attribute</code> lancia un errore quando la direttiva viene creata, e un input esposto da una host directive non viene scritto dagli attributi.",
+          "p5": "<strong>Proprietà o attributo?</strong> La proprietà resta il modo di dare a un componente i suoi valori: <code>el.items = list</code>, le espressioni dei template, <code>createComponent</code>. Accetta qualunque valore, oggetti, liste, funzioni, template, valori che cambiano spesso, tipizzata e senza conversioni. L’attributo, con <code>attribute</code> e <code>reflect</code> quando il CSS o l’accessibilità lo leggono, è per la configurazione scritta nell’HTML, come <code>&lt;input value&gt;</code> dà il testo iniziale mentre <code>input.value</code> contiene quello corrente: numeri, booleani, stringhe e parole chiave (<code>variant=\"primary\"</code>, <code>disabled</code>, <code>max=\"10\"</code>). Non passare un oggetto come JSON in un attributo: viene riparsato a ogni scrittura e arriva ogni volta come un oggetto nuovo, che <code>equals</code> vede sempre come un cambio; e non riflettere valori grandi, che appesantiscono il DOM e l’HTML del server."
         },
         "normalizingAndComparingTransform": {
           "title": "Normalizzare e confrontare: transform ed equals",
@@ -894,9 +994,10 @@
           "title": "Attributi e classi",
           "p1": "<code>@HostAttribute('name')</code> su un campo, un getter o un accessor scrive il suo valore nell’attributo <code>name</code> dell’elemento host; <code>@HostAttribute('class.name')</code> attiva e disattiva la classe <code>name</code>, che l’elemento ha finché il valore è truthy. Il membro viene letto dentro un effetto: un valore che non legge signal viene scritto una volta sola, mentre un signal, o un getter che legge signal, viene riscritto ogni volta che cambiano.",
           "example1": "Un interruttore disegnato dal proprio elemento",
-          "p2": "Fai click sugli interruttori, oppure raggiungili con Tab e premi Spazio. <code>role</code> non legge signal e viene scritto una volta sola. <code>on</code> contiene un signal, e l’host ha la classe <code>on</code> finché è <code>true</code>: il foglio di stile disegna l’interruttore a partire da <code>:host(.on)</code>. I getter di <code>aria-checked</code>, <code>aria-disabled</code> e <code>tabindex</code> vengono riscritti quando cambiano <code>on</code> o <code>locked</code>. <code>locked</code> è un input riflesso sull’host: il padre lo lega, e il foglio di stile legge <code>:host([locked])</code>. Ispeziona l’interruttore del Wi-Fi con gli strumenti per sviluppatori per vederne cambiare gli attributi mentre attivi la modalità aereo.",
-          "p3": "<code>@HostAttribute('class')</code> e <code>@HostAttribute('style')</code> scrivono una stringa di classi, o di dichiarazioni, e <code>@HostAttribute('style.name')</code> una proprietà, seguita dalla sua unità se c’è (<code>'style.width.px'</code>). Vengono fusi chiave per chiave con il template che renderizza l’elemento e con le sue direttive, che vincono sul componente: il template può sovrascrivere una classe o una proprietà che il componente scrive, e restituirla legando <code>null</code>. TypeScript controlla il membro in base al nome: una stringa per <code>class</code> e <code>style</code>, un numero per una proprietà con unità. Vedi <a href=\"#/it/templates/binding\">Binding</a>.",
-          "p4": "Anche gli attributi vengono fusi, per intero: il template che renderizza l’elemento, che li scrive con <code>attr.nome</code> (o <code>nome</code>, quando il componente non ha un input con quel nome), vince sulle direttive, che vincono sul componente, e una sorgente con <code>null</code> lascia l’attributo a quelle sotto. Vedi <a href=\"#/it/templates/binding\">Binding</a>."
+          "p2": "Fai click sugli interruttori, oppure raggiungili con Tab e premi Spazio. <code>role</code> non legge signal e viene scritto una volta sola. <code>on</code> contiene un signal, e l’host ha la classe <code>on</code> finché è <code>true</code>: il foglio di stile disegna l’interruttore a partire da <code>:host(.on)</code>. I getter di <code>aria-checked</code>, <code>aria-disabled</code> e <code>tabindex</code> vengono riscritti quando cambiano <code>on</code> o <code>locked</code>. <code>locked</code> è un input riflesso sull’host con <code>reflect: true</code>: il padre lo lega, e il foglio di stile legge <code>:host([locked])</code>. Ispeziona l’interruttore del Wi-Fi con gli strumenti per sviluppatori per vederne cambiare gli attributi mentre attivi la modalità aereo.",
+          "p3": "<code>@HostAttribute('class')</code> e <code>@HostAttribute('style')</code> scrivono una stringa di classi, o di dichiarazioni, e <code>@HostAttribute('style.name')</code> una proprietà, seguita dalla sua unità se c’è (<code>'style.width.px'</code>); <code>@HostAttribute('part')</code> e <code>@HostAttribute('part.name')</code> scrivono le parti che l’elemento espone a <code>::part()</code>, come le classi. Vengono fusi chiave per chiave con il template che renderizza l’elemento e con le sue direttive, che vincono sul componente: il template può sovrascrivere una classe o una proprietà che il componente scrive, e restituirla legando <code>null</code>. TypeScript controlla il membro in base al nome: una stringa per <code>class</code>, <code>style</code> e <code>part</code>, un numero per una proprietà con unità. Vedi <a href=\"#/it/templates/binding\">Binding</a>.",
+          "p4": "Anche gli attributi vengono fusi, per intero: il template che renderizza l’elemento, che li scrive con <code>attr.nome</code> (o <code>nome</code>, quando il componente non ha un input con quel nome), vince sulle direttive, che vincono sul componente, e una sorgente con <code>null</code> lascia l’attributo a quelle sotto. Vedi <a href=\"#/it/templates/binding\">Binding</a>.",
+          "p5": "<code>@Property(valore, { reflect: true })</code> riflette un input sull’host, come fa un <code>@HostAttribute</code> sul suo accessor, con le stesse regole: l’attributo prende il nome dell’input, il suo alias o il suo nome in kebab-case (<code>showValue</code> diventa <code>show-value</code>), oppure la stringa data come <code>reflect</code>, e segue il valore dell’input. Lo scrive solo l’input: un attributo scritto nell’HTML imposta l’input solo se dichiara anche <code>attribute</code>, vedi <a href=\"#/it/components/inputs\">Input</a>. Un oggetto o un array verrebbero scritti come stringa, quindi rifletti input che contengono booleani, numeri e stringhe. Una direttiva strutturale non ha un elemento, e non può riflettere i suoi input."
         },
         "events": {
           "title": "Gli eventi dell’host",
@@ -1013,7 +1114,7 @@
         },
         "oneNameOneClass": {
           "title": "Un nome, una classe",
-          "p1": "Un nome si può definire una sola volta, e una classe si può definire con un solo nome: l’esempio qui sopra mostra entrambi gli errori. Il compilatore controlla tutti i componenti del progetto, quindi due classi che reclamano lo stesso selettore fanno fallire la build; senza quel controllo, la seconda <code>define</code> lancerebbe un errore a runtime."
+          "p1": "Un nome si può definire una sola volta, e una classe si può definire con un solo nome: l’esempio qui sopra mostra entrambi gli errori. Il compilatore controlla tutti i componenti del progetto, quindi due classi che reclamano lo stesso selettore fanno fallire la build. Una classe di un’altra libreria che dichiara un selettore già preso resta fuori da <code>customElements</code>, con un avviso: due librerie, o due versioni di una, che dichiarano lo stesso selettore si usano insieme tramite uno scope (vedi <a href=\"#/it/components/scoped-elements\">Elementi con scope</a>)."
         },
         "usingAComponentIn": {
           "title": "Usare un componente in un template",
@@ -1045,8 +1146,8 @@
             "body": "Un tag che corrisponde a un pattern di <code>customElements</code> non può essere anche un componente importato dal template: la build fallisce, così il compilatore non tratta mai uno dei tuoi componenti come un elemento di un’altra libreria. Usa pattern specifici per le altre librerie."
           },
           "callout3": {
-            "heading": "Il registro è globale",
-            "body": "C’è un solo registro per pagina e non c’è modo di annullare la definizione di un nome. Due applicazioni nella stessa pagina, o due versioni della stessa libreria, non possono definire lo stesso selettore: il prefisso è l’unica protezione."
+            "heading": "Un nome per registro",
+            "body": "C’è un solo registro globale per pagina e non c’è modo di annullare la definizione di un nome. Quando due applicazioni nella stessa pagina, o due versioni della stessa libreria, dichiarano lo stesso selettore, la prima tiene il nome globale e l’altra si usa tramite uno scope (vedi <a href=\"#/it/components/scoped-elements\">Elementi con scope</a>). Per i componenti di un progetto, un prefisso proprio resta la convenzione."
           }
         },
         "summary": {
@@ -1074,6 +1175,13 @@
           "example1": "Due paragrafi con la stessa classe",
           "p2": "Entrambi i paragrafi hanno la classe <code>title</code>, e ogni foglio di stile dà uno stile solo al proprio: il bordo rosso resta nel padre, il maiuscolo resta nel figlio. Il colore e il corsivo, invece, raggiungono il figlio: sono impostati sul suo elemento host, e le proprietà ereditate entrano nello shadow root come in qualsiasi altro elemento."
         },
+        "severalStylesheets": {
+          "title": "Più fogli di stile e stili del progetto",
+          "p1": "<code>styleUrl</code> accetta anche un array: il componente adotta i fogli nel loro ordine, quindi a parità di specificità vince l’ultimo. Ogni file viene compilato una volta in un solo <code>CSSStyleSheet</code>, condiviso da tutti i componenti che lo elencano: una base di reset e tipografia elencata da trenta componenti è un solo oggetto, analizzato una volta, mentre un <code>@use</code> di Sass della stessa base la copia nel foglio di ogni componente.",
+          "example1": "Due componenti che condividono un foglio di base",
+          "p2": "Gli stili che servono a ogni componente dell’applicazione, reset, <code>box-sizing</code>, font, vanno in <code>styles</code> di <code>xaendar.json</code>, con percorsi relativi al progetto: ogni componente del progetto che renderizza un template li adotta prima dei suoi, senza elencarli.",
+          "p3": "I componenti delle librerie non li ricevono mai: è il progetto a decidere cosa importa la sua applicazione, e una libreria condivide i suoi stili con i suoi fogli, elencati nello <code>styleUrl</code> dei suoi componenti, o con <code>@use</code> di Sass; <code>styles</code> nei <code>libs</code> di <code>xaendar.json</code> è un errore. I fogli che altro codice adotta in una shadow root, l’applicazione o una direttiva, vengono mantenuti dopo quelli del componente, anche quando viene collegato di nuovo. Sul server i fogli sono scritti in un solo <code>&lt;style&gt;</code>, nello stesso ordine, che il browser sostituisce con quelli adottati quando il componente si idrata."
+        },
         "stylingTheHost": {
           "title": "Lo stile dell’host",
           "p1": "Dentro il foglio di stile, <code>:host</code> colpisce l’elemento del componente stesso. Un custom element è <code>display: inline</code> per default, quindi la maggior parte dei componenti imposta qui un display. <code>:host(selettore)</code> colpisce l’host solo quando corrisponde anche al selettore: una classe, un attributo o uno stato impostati dall’esterno.",
@@ -1083,13 +1191,22 @@
         "themingWithCustomProperties": {
           "title": "Temi con le custom property",
           "p1": "Le custom property sono ereditate, quindi attraversano gli shadow root: un componente può leggere <code>var(--accent, fallback)</code> e lasciare che sia un antenato qualsiasi a deciderne il valore. È il modo per offrire un’API per i temi senza esporre i dettagli interni.",
-          "example1": "Un colore di accento e un raggio impostati su un contenitore"
+          "example1": "Un colore di accento e un raggio impostati su un contenitore",
+          "p2": "Le custom properties sono i design token di un’applicazione: dichiarale una volta, su <code>:root</code> del foglio della pagina (<code>--app-accent</code>, <code>--app-radius</code>, <code>--app-space-2</code>), cambiale per un tema scuro in <code>@media (prefers-color-scheme: dark)</code> o sotto una classe di <code>&lt;html&gt;</code>, e tipizza con <code>@property</code> quelle che animi. I componenti le leggono con un fallback, <code>var(--app-accent, #6750a4)</code>, e funzionano anche fuori dall’applicazione. I token sono valori, che attraversano le shadow root; le regole, come un reset o una tipografia, no, e vanno in fogli condivisi o in <code>styles</code>. Per un override che un token non può esprimere, un componente espone l’elemento con <code>part</code>."
         },
         "partsAndProjectedContent": {
           "title": "Parti e contenuto proiettato",
           "p1": "Un elemento con l’attributo <code>part</code> può ricevere uno stile dall’esterno con <code>::part(nome)</code>, e solo quell’elemento: i suoi figli restano privati. Il contenuto proiettato in uno slot appartiene al template che lo ha scritto, quindi riceve lo stile dal foglio di quel template; il componente può aggiungere regole con <code>::slotted(selettore)</code>, che colpisce solo gli elementi assegnati a uno slot, non i loro discendenti.",
           "example1": "::part e ::slotted",
           "p2": "Quando entrambi i fogli di stile colpiscono lo stesso elemento proiettato, vince quello esterno: il verde del padre batte il rosso di <code>::slotted(.note)</code>. Le regole <code>::slotted</code> di un componente sono valori di default che chi usa il componente può sovrascrivere."
+        },
+        "exposingParts": {
+          "title": "Esporre e inoltrare le parti",
+          "p1": "Un elemento può esporre più parti, separate da spazi: <code>part=\"tab selected\"</code>. <code>::part(tab)</code> colpisce ogni elemento che espone <code>tab</code>, <code>::part(tab selected)</code> solo quelli che le espongono entrambe. Dopo <code>::part()</code> un selettore può aggiungere le pseudo-classi dell’elemento, come <code>:hover</code>, <code>:focus-visible</code> o <code>:disabled</code>, e i suoi pseudo-elementi, come <code>::before</code>; non può entrare oltre (<code>::part(tab) span</code>), né controllarne gli attributi (<code>::part(tab)[aria-selected]</code>) o la posizione (<code>:nth-child()</code>).",
+          "p2": "Per questo lo stato di un elemento dentro un componente si dà all’esterno come una parte in più. <code>part.nome=\"{ condizione }\"</code> aggiunge la parte finché la condizione è vera e la toglie altrimenti, come fa <code>class.nome</code> con una classe, e si somma al <code>part</code> statico o calcolato dell’elemento, anche nei rami dei suoi binding condizionali. Una direttiva o il componente scrivono le parti del loro elemento con <code>@HostAttribute('part')</code> e <code>@HostAttribute('part.nome')</code>, unite parte per parte con il template, che vince.",
+          "example1": "Parti attivate e inoltrate",
+          "p3": "<code>::part()</code> raggiunge solo le parti del componente che è l’elemento, non quelle dei componenti che renderizza. Un componente le inoltra con <code>exportparts</code> sull’elemento del componente interno: <code>exportparts=\"label\"</code> inoltra <code>label</code> con il suo nome, <code>exportparts=\"label: button-label\"</code> la rinomina, come fa il campo qui sopra, così la pagina scrive <code>ex-part-field::part(button-label)</code>. Ogni livello inoltra quello che il successivo può stilizzare.",
+          "p4": "I nomi delle parti sono un’API pubblica del componente, come i suoi input: le pagine e i componenti che li stilizzano ne dipendono, e rinominarne uno rompe le loro regole senza alcun errore. Esponi una parte per un elemento che chi usa il componente deve poter ristilizzare a piacere, una custom property per un valore condiviso da molti componenti (vedi i design token sopra), e uno slot per il contenuto che scrive lui stesso. L’editor propone le parti di un componente nel suo <code>exportparts</code>, avvisa per un nome che il componente non espone e mostra le sue parti al passaggio sul tag; il manifest di una libreria le porta alle applicazioni che la usano."
         },
         "dynamicClassesAndStyles": {
           "title": "Classi e stili dinamici",
@@ -1116,7 +1233,7 @@
           },
           "callout4": {
             "heading": "Il foglio di stile globale non raggiunge i componenti",
-            "body": "Gli stili della pagina, compresi i reset come <code>box-sizing: border-box</code>, non si applicano dentro gli shadow root. Ripetili nei fogli di stile dei componenti, oppure condividi un file tra più componenti."
+            "body": "Gli stili della pagina, compresi i reset come <code>box-sizing: border-box</code>, non valgono dentro le shadow root: mettili in <code>styles</code> di <code>xaendar.json</code>, che ogni componente del progetto adotta, o in un foglio che i componenti elencano nel loro <code>styleUrl</code>."
           }
         },
         "summary": {
@@ -1132,7 +1249,7 @@
           "td6": "Gli elementi assegnati ai suoi slot, non i loro discendenti.",
           "td7": "<code>elemento::part(nome)</code>",
           "td8": "chi usa il componente",
-          "td9": "L’elemento con <code>part=\"nome\"</code> dentro il componente.",
+          "td9": "L’elemento con <code>part=\"nome\"</code>, o <code>part.nome=\"{ condizione }\"</code>, dentro il componente.",
           "td10": "<code>var(--nome, fallback)</code>",
           "td11": "il componente",
           "td12": "Una custom property impostata da un antenato qualsiasi.",
@@ -1277,7 +1394,7 @@
           "example1": "Un commento scritto in HTML, renderizzato sanificato",
           "p1": "L’HTML è sanificato di default: gli elementi, gli attributi e gli URL che possono eseguire codice vengono rimossi (<code>script</code>, <code>onerror</code>, <code>javascript:</code>), mentre gli elementi di testo e di blocco, le liste, le tabelle e i media restano. Quando rimuove qualcosa, l’elemento emette <code>sanitized</code>, il cui detail elenca gli elementi e gli attributi rimossi: l’esempio li mostra sotto il commento.",
           "p2": "<code>options</code> cambia cosa viene mantenuto (<code>allowElements</code>, <code>allowAttributes</code>, <code>removeElements</code>, <code>removeAttributes</code>, <code>urlSchemes</code>, un attributo di un solo elemento scritto <code>elemento[attributo]</code>), <code>sanitizer</code> sostituisce il sanificatore con uno dell’applicazione, e un HTML marcato con <code>trustHtml</code> viene renderizzato così com’è:",
-          "p3": "Lo stesso sanificatore è esportato come <code>sanitizeHtml</code>: non richiede il DOM, quindi il server e il browser scrivono lo stesso HTML. Le opzioni non mantengono mai ciò che esegue sempre codice, qualunque sia l’HTML: <code>script</code>, <code>base</code> e <code>meta</code> in <code>allowElements</code>, gli event handler (<code>on*</code>) e <code>srcdoc</code> in <code>allowAttributes</code>, <code>javascript</code> e <code>vbscript</code> in <code>urlSchemes</code> lanciano un errore, quindi un HTML del genere passa da <code>trustHtml</code> o da un sanificatore dell’applicazione; un <code>animate</code> o un <code>set</code> SVG mantenuto non anima mai un <code>href</code>, perché il suo <code>attributeName</code> viene rimosso. Gli URL che caricano una risorsa nella pagina (lo <code>src</code> di un <code>iframe</code> o di un <code>embed</code>, il <code>data</code> di un <code>object</code>…) degli elementi che un’applicazione ammette vengono controllati come nei template: mantenuti quando caricano dall’applicazione o da una delle <code>trustedOrigins</code> della <code>security</code> di <code>xaendar.json</code>, tutti quando il suo <code>resourceUrls</code> è <code>\"off\"</code>. L’<code>html</code> di quella <code>security</code>, opzioni della stessa forma, vale per ogni HTML che il progetto sanitizza: le liste passate da un uso si aggiungono alle sue, e i suoi <code>urlSchemes</code> le sostituiscono; la build fallisce quando mantengono ciò che esegue sempre codice.",
+          "p3": "Lo stesso sanificatore è esportato come <code>sanitizeHtml</code>: non richiede il DOM, quindi il server e il browser scrivono lo stesso HTML. Le opzioni non mantengono mai ciò che esegue sempre codice, qualunque sia l’HTML: <code>script</code>, <code>base</code> e <code>meta</code> in <code>allowElements</code>, gli event handler (<code>on*</code>) e <code>srcdoc</code> in <code>allowAttributes</code>, <code>javascript</code> e <code>vbscript</code> in <code>urlSchemes</code> lanciano un errore, quindi un HTML del genere passa da <code>trustHtml</code> o da un sanificatore dell’applicazione; un <code>animate</code> o un <code>set</code> SVG mantenuto non anima mai un <code>href</code>, perché il suo <code>attributeName</code> viene rimosso. Gli URL che caricano una risorsa nella pagina (lo <code>src</code> di un <code>iframe</code> o di un <code>embed</code>, il <code>data</code> di un <code>object</code>…) degli elementi che un’applicazione ammette vengono controllati come nei template: mantenuti quando caricano dall’applicazione o da una delle <code>trustedOrigins</code> della <code>security</code> di <code>xaendar.json</code>, tutti quando il suo <code>resourceUrls</code> è <code>\"off\"</code>. Le opzioni per ogni HTML che l’applicazione sanitizza si impostano chiamando <code>setHtmlSanitizerOptions(options)</code> una volta, prima che venga sanitizzato il primo HTML, nel codice che l’applicazione esegue per primo (il suo <code>main.ts</code>) e, con il rendering sul server, anche nel codice che esegue il server: le liste passate da un uso si aggiungono alle sue, e i suoi <code>urlSchemes</code> le sostituiscono; lancia un errore quando mantengono ciò che esegue sempre codice, e <code>setHtmlSanitizerOptions(undefined)</code> torna a quelle di default.",
           "callout1": {
             "heading": "Fidati solo di ciò che costruisce l’applicazione",
             "p1": "<code>trustHtml</code> e un <code>sanitizer</code> dell’applicazione disattivano la sanificazione della direttiva: gli script negli attributi del loro HTML vengono eseguiti. Usa <code>trustHtml</code> solo per un HTML costruito dall’applicazione, o proveniente da una fonte fidata e già sanificato, e chiamala dove l’HTML viene costruito, così ogni HTML fidato è facile da trovare."
@@ -1578,6 +1695,99 @@
           "td3": "L’elemento viene renderizzato finché ogni direttiva restituisce <code>true</code>.",
           "td4": "Promise in attesa",
           "td5": "L’elemento conserva il suo stato; i risultati delle valutazioni precedenti vengono scartati."
+        }
+      },
+      "portal": {
+        "eyebrow": "Direttive",
+        "title": "Portali e overlay",
+        "lead": "Alcuni contenuti devono uscire dal punto in cui il loro componente li renderizza: un menu tagliato da un contenitore con <code>overflow: hidden</code>, una modale sotto un altro strato della pagina, un pannello che appartiene all'intera pagina. La piattaforma porta quasi tutto sopra la pagina senza spostarlo; <code>@@portal</code> sposta il resto altrove nel DOM, mantenendolo parte del suo template.",
+        "topLayer": {
+          "title": "Sopra la pagina, senza spostare nulla",
+          "p1": "Un elemento con l'attributo <code>popover</code>, aperto da un bottone con <code>popovertarget</code> o da <code>showPopover()</code>, e un <code>&lt;dialog&gt;</code> aperto con <code>showModal()</code>, vanno nel <em>top layer</em>: sopra tutto, qualunque siano <code>overflow</code> e <code>z-index</code> degli elementi che li contengono. Restano dove il template li renderizza, nello shadow root del componente: le sue regole, i suoi binding e i suoi listener funzionano come sempre, e il server li renderizza al loro posto.",
+          "example1": "Un menu aperto da un contenitore che taglia il contenuto",
+          "p2": "Il menu è un popover dentro un contenitore con <code>overflow: hidden</code>: aperto, non viene tagliato. <code>popover=\"auto\"</code>, il valore predefinito, lo chiude con Esc e con un click fuori, e i bottoni al suo interno lo chiudono con <code>popovertargetaction=\"hide\"</code>.",
+          "p3": "L'<em>anchor positioning</em> lo posiziona sotto il suo bottone solo con il CSS: il bottone dichiara <code>anchor-name: --actions</code>, il menu <code>position-anchor: --actions</code> con <code>top: anchor(bottom)</code>. Lo supportano i browser Chromium e Safari 26; altrove il popover si apre comunque sopra la pagina, posizionato dal suo CSS. Per un toast o una notifica aggiunti da codice, <code>createComponent</code> con <code>target: document.body</code> monta un componente ovunque, legato alla vita del componente che lo crea."
+        },
+        "portal": {
+          "title": "Renderizzare una parte altrove: @@portal",
+          "p1": "Quando una parte di un template deve davvero vivere altrove nel DOM (un pannello in fondo al body, contenuto in un contenitore del layout della pagina), <code>@@portal</code> di <code>@xaendar/directives</code> sposta l'elemento a cui è applicata in fondo a un target: il body del documento per impostazione predefinita, il primo elemento che corrisponde a un selettore CSS, o un elemento dato, come un element ref. Un cambio del target lo sposta di nuovo.",
+          "example1": "Un pannello renderizzato nel body",
+          "p2": "L'elemento resta parte del suo template: i suoi binding, i suoi listener, i suoi effetti e le direttive che applica seguono il componente, e l'<code>@if</code> che lo contiene lo rimuove dal body. Viene spostato in un <code>&lt;xd-portal&gt;</code>, un elemento normale con <code>display: contents</code>, il cui shadow root adotta i fogli di stile del componente: le regole del componente continuano a valere per lui, e per nient'altro del target. Con <code>moveBefore</code>, i componenti che contiene restano collegati, mantenendo il loro stato.",
+          "p3": "Cambia ciò che dipende dal posto: le proprietà che eredita, compresi <code>color</code>, <code>font</code> e le custom properties di un tema, arrivano dal target, quindi metti il tema su <code>:root</code>; <code>:host</code> è l'<code>&lt;xd-portal&gt;</code>, quindi uno stato va sull'elemento come classe, non sull'host; <code>::part()</code> e gli <code>&lt;slot&gt;</code> del componente non lo raggiungono più.",
+          "p4": "Il server renderizza l'elemento al suo posto, perché lì le direttive custom non spostano nulla: il browser lo sposta quando il componente si idrata. Un selettore di target che non trova nulla lancia un errore, e così, in sviluppo, un elemento in cima a una riga di un <code>@for</code>."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Non in cima a una riga di un @for",
+            "body": "Un <code>@for</code> sposta i nodi delle sue righe quando gli elementi cambiano, e riporterebbe indietro l'elemento: lì <code>@@portal</code> lancia un errore in sviluppo. Applicalo a un elemento dentro la riga, che si sposta con la riga."
+          },
+          "callout2": {
+            "heading": "Gli eventi risalgono dal target",
+            "body": "I listener del template sull'elemento e al suo interno funzionano come sempre. Un evento che ne risale arriva al target e al documento, non agli elementi del componente intorno al suo vecchio posto: ascolta sull'elemento stesso."
+          },
+          "callout3": {
+            "heading": "Focus e ordine di lettura",
+            "body": "Il contenuto spostato sta altrove nell'ordine della tastiera e dei lettori di schermo. Per una modale preferisci <code>&lt;dialog&gt;</code> con <code>showModal()</code>, che trattiene il focus e rende inerte il resto della pagina; un pannello spostato gestisce il suo focus da sé."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Costrutto",
+          "th2": "Scopo",
+          "td1": "<code>popover</code>, <code>popovertarget</code>",
+          "td2": "Sopra la pagina nel top layer, chiuso con Esc e con i click fuori, senza spostare nulla.",
+          "td3": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td4": "Una modale nel top layer, con il resto della pagina inerte.",
+          "td5": "<code>anchor-name</code>, <code>position-anchor</code>",
+          "td6": "Posiziona un popover accanto alla sua ancora con il CSS.",
+          "td7": "<code>@@portal</code>, <code>@@portal(target=\"#id\")</code>",
+          "td8": "Renderizza l'elemento in fondo al body, o a un target, mantenendo il suo template e i suoi stili."
+        }
+      },
+      "focus": {
+        "eyebrow": "Direttive",
+        "title": "Gestione del focus",
+        "lead": "I widget composti e i dialog devono spostare il focus da tastiera come si aspettano gli utenti degli screen reader e della tastiera. <code>@@rovingFocus</code> e <code>@@focusTrap</code> di <code>@xaendar/directives</code> lo fanno una volta, per tutti i componenti: sono il <code>FocusKeyManager</code> e il <code>cdkTrapFocus</code> di Angular, la gestione del focus di React Aria.",
+        "roving": {
+          "title": "Roving tabindex: @@rovingFocus",
+          "p1": "In una barra di tab, un menu, una lista di opzioni o una toolbar, i pattern WAI-ARIA fanno dell'intero gruppo una sola fermata del tasto Tab: le frecce spostano il focus tra le voci, <code>Home</code> e <code>End</code> alla prima e all'ultima, e Tab esce dal gruppo. Senza, un menu di dieci voci richiede dieci Tab per essere attraversato. <code>@@rovingFocus</code> sul contenitore dà alla voce attiva <code>tabindex=\"0\"</code> e alle altre <code>-1</code>, e li sposta con i tasti.",
+          "example1": "Tab: Tab entra su quella selezionata, le frecce si spostano, Tab esce",
+          "p2": "Le voci sono i discendenti che rispettano <code>items</code>, di default gli elementi con i ruoli dei widget composti (<code>tab</code>, <code>menuitem</code>, <code>option</code>, <code>radio</code>, <code>treeitem</code>, <code>gridcell</code>, <code>row</code>…). <code>orientation</code> sceglie le frecce: <code>vertical</code> (il default), <code>horizontal</code>, invertite in un testo da destra a sinistra, o <code>both</code>. I suoi valori sono un'unione di letterali, quindi si scrivono come espressioni, <code>orientation=\"{ 'horizontal' }\"</code>: un attributo statico è una <code>string</code>. <code>wrap</code>, <code>true</code> di default, passa dall'ultima voce alla prima.",
+          "p3": "La voce attiva è all'inizio quella selezionata, spuntata o corrente (<code>aria-selected</code>, <code>aria-checked</code>, <code>aria-current</code>), altrimenti la prima, e una voce che riceve il focus dal mouse o dal codice diventa attiva. Le voci vengono lette quando servono: quelle che un <code>@for</code> o un <code>@if</code> aggiunge o toglie seguono, e le voci disabilitate, nascoste o inerti vengono saltate. Qui il focus su una tab la seleziona anche, come suggerisce il pattern delle tab: la direttiva sposta il focus, il componente decide cosa significa."
+        },
+        "trap": {
+          "title": "Trappola del focus: @@focusTrap",
+          "p1": "Un pannello mostrato sopra la pagina deve tenere il focus: Tab non deve arrivare ai controlli della pagina sotto, e alla chiusura il focus deve tornare dov'era, altrimenti chi usa la tastiera riparte dall'inizio della pagina. Finché <code>active</code> (<code>true</code> di default), <code>@@focusTrap</code> fa girare Tab e Shift+Tab tra gli elementi del suo elemento e riporta dentro un focus che ne esce.",
+          "example1": "Un pannello che tiene il focus, compreso il campo di un componente",
+          "p2": "Attivata, mette il focus sul primo elemento con <code>autofocus</code>, altrimenti sul primo raggiunto da Tab, altrimenti sull'elemento stesso; disattivata o distrutta, restituisce il focus all'elemento che lo aveva prima, salvo <code>restoreFocus</code> a <code>false</code>. Contano gli elementi che i componenti rendono nelle loro shadow root: il campo dell'esempio è un componente <code>&lt;ex-focus-field&gt;</code>, il cui <code>&lt;input&gt;</code> sta nella sua shadow root, dove un selettore della pagina non lo troverebbe.",
+          "p3": "Un <code>&lt;dialog&gt;</code> aperto con <code>showModal()</code> tiene già il focus e rende inerte il resto della pagina: preferiscilo per un dialog modale. Usa <code>@@focusTrap</code> per ciò che non lo è: un drawer, un popup, un overlay spostato da <code>@@portal</code>."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Niente sul server",
+            "body": "Entrambe le direttive lavorano solo nel browser: il server non scrive alcun <code>tabindex</code>, che <code>@@rovingFocus</code> scrive quando l'elemento viene renderizzato o idratato. Scrivi <code>tabindex=\"-1\"</code> sulle voci nel template se non devono essere raggiunte prima."
+          },
+          "callout2": {
+            "heading": "Trappole annidate",
+            "body": "Una trappola attivata dentro un'altra, come una conferma aperta da un dialog, tiene il focus da sola; quando viene disattivata, lo riprende quella esterna."
+          },
+          "callout3": {
+            "heading": "Cosa non viene seguito",
+            "body": "<code>@@focusTrap</code> segue l'ordine dell'albero, non quello di un <code>tabindex</code> positivo, che la piattaforma stessa sconsiglia. <code>@@rovingFocus</code> trova le voci con un selettore, nell'albero del suo elemento: le voci che un componente figlio rende nella propria shadow root non vengono trovate, applica la direttiva dentro quel componente."
+          }
+        },
+        "summary": {
+          "title": "Riepilogo",
+          "th1": "Costrutto",
+          "th2": "Scopo",
+          "td1": "<code>@@rovingFocus</code>, <code>@@rovingFocus(orientation=\"{ 'horizontal' }\")</code>",
+          "td2": "Un gruppo raggiunto con una sola fermata di Tab, con frecce, <code>Home</code> e <code>End</code> che spostano il focus tra le voci.",
+          "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
+          "td4": "Tiene il focus dentro l'elemento finché è attiva, e lo restituisce quando viene disattivata.",
+          "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td6": "Un modale nativo: tiene il focus e rende inerte il resto della pagina."
         }
       }
     },
@@ -1901,6 +2111,17 @@
           "p2": "Scrivi nel primo campo, poi premi <strong>Reset</strong>: il signal si svuota, il campo no. Un binding imposta l’<em>attributo</em> <code>value</code>, che un campo usa solo come valore iniziale: dopo che l’utente ha scritto, il campo mostra la sua <em>proprietà</em> <code>value</code> e ignora l’attributo. Il secondo campo usa <code>exBindValue</code>, una direttiva che scrive la proprietà in un effect, e segue il signal in entrambe le direzioni. La stessa direttiva guida la select.",
           "p3": "La direttiva salta la scrittura quando il campo contiene già il valore: riscriverlo mentre l’utente digita sposterebbe il cursore alla fine."
         },
+        "formAssociated": {
+          "title": "Un componente nel form",
+          "p1": "Un componente non è un campo del form che lo contiene: il suo valore non è nel <code>FormData</code>, il suo <code>required</code> non blocca nulla, e <code>reset()</code> o un <code>&lt;fieldset disabled&gt;</code> lo lasciano com’è. <code>@xaendar/forms</code> divide ciò che fanno i form di Angular in due direttive. <code>FormAssociatedDirective</code>, dichiarata dal componente nelle <code>hostDirectives</code> del suo <code>@WebComponent</code>, ne fa un campo, come lo definisce il browser: il ponte con il form, la parte di un <code>ControlValueAccessor</code> che il browser chiede. <code>FormFieldDirective</code>, applicata nel template dal codice che usa un campo, su un campo nativo come su un componente del genere, gli dà gli stati, i validatori e gli errori di Angular, come fanno <code>ngModel</code> e <code>formControl</code>.",
+          "example1": "Un voto e un commento inviati con il form",
+          "p2": "<code>FormAssociatedDirective</code> dichiara i callback dei form che il browser chiama su un elemento form-associated, il che rende la classe form-associated (il decoratore imposta il <code>formAssociated</code> statico che il browser legge), collega i suoi <code>ElementInternals</code> e segue i signal del componente con degli effect. Il componente la tiene in un campo, <code>this.hostDirectives.get(FormAssociatedDirective)!</code>, e in <code>onInit</code> le dà il suo valore, <code>form.setValue(signal, transform?)</code>, una volta sola, come un two-way binding nomina un solo campo: il form lo invia con il <code>name</code> dell’elemento, e un valore che non sia un testo, un <code>File</code>, un <code>FormData</code> o <code>null</code> viene convertito. <code>form.setValidators([validatori], anchor?)</code> gli dà i suoi vincoli, come un campo nativo ha <code>required</code> o <code>minlength</code>: il voto qui sopra ha il suo input <code>required</code>. <code>form.disabled</code>, impostato dal form, da un <code>&lt;fieldset&gt;</code> o dall’attributo <code>disabled</code>, è ciò che il suo template collega.",
+          "p3": "<code>FormFieldDirective</code> si applica come <code>@@formField(validators=\"{[…]}\")</code>, e il codice la raggiunge con una query, come il <code>#rating=\"ngModel\"</code> di Angular: <code>@Query.ref('rating', { read: FormFieldDirective })</code>. I suoi stati sono signal di sola lettura, e ci sono solo quelli che Angular nomina senza negazione: <code>untouched</code>, <code>pristine</code> e <code>valid</code>; l’opposto è la negazione (<code>!control.untouched()</code>). Il campo è touched quando l’utente lo lascia (<code>focusout</code>), come quello di Angular sul <code>blur</code>: un invio non lo tocca, né lo tocca un <code>checkValidity()</code>, quindi mostrare tutti gli errori dopo un invio spetta al form, con un flag suo. È dirty appena l’utente cambia il valore, che alla fine sia diverso o no: ascolta gli eventi <code>input</code> e <code>change</code> che un campo nativo manda, e che il voto manda da sé quando l’utente sceglie una stella, quindi incollare il testo che un campo ha già conta, come in Angular, mentre un valore scritto dal codice no. Tornano entrambi con il reset del form. Un componente li ha anche come stati custom <code>touched</code> e <code>dirty</code>, per il CSS: il voto ha un bordo quando <code>:host(:state(touched):invalid)</code>, come fa <code>:user-invalid</code> per un campo nativo.",
+          "p6": "<code>errors</code> elenca ogni errore del campo, ognuno come <code>{ name, message }</code>: prima quello che danno i suoi vincoli, il <code>required</code>, il <code>minlength</code> o il <code>type=\"email\"</code> di un campo nativo con il messaggio del browser, o i validatori di un componente; poi quelli dei validatori di <code>@@formField</code>, nel loro ordine. I nomi sono quelli dei flag di <code>ValidityState</code> (<code>valueMissing</code>, <code>tooLong</code>…) o nomi tuoi (<code>noSundays</code>). Al browser gli errori arrivano come lui li accetta: su un componente, un nome nativo imposta il suo flag e un nome tuo <code>customError</code>; su un campo nativo, che accetta solo <code>setCustomValidity()</code>, il primo errore dei validatori diventa il suo errore custom. In entrambi i casi il form non viene inviato e il browser mostra il messaggio del primo. Il form qui sopra elenca gli errori di ogni campo quando l’utente lo ha lasciato, e <code>valid</code> non è altro che un <code>errors</code> vuoto.",
+          "p7": "I validatori sono quelli di Angular: una funzione che riceve il valore del campo e restituisce i suoi errori per nome con il loro messaggio, o <code>undefined</code> quando passa, come <code>value =&gt; isSunday(value) ? { noSundays: 'Non di domenica.' } : undefined</code>. <code>@xaendar/forms</code> esporta quelli di uso comune: <code>required()</code>, <code>requiredTrue()</code>, <code>minLength(3)</code>, <code>maxLength(20)</code>, <code>min(1)</code>, <code>max(5)</code>, <code>pattern('[a-z]+')</code> e <code>email()</code>. Impostano i nomi nativi (<code>valueMissing</code>, <code>tooShort</code>, <code>rangeUnderflow</code>, <code>patternMismatch</code>, <code>typeMismatch</code>…), con un messaggio in inglese che l’ultimo argomento sostituisce. Un limite o un pattern è un valore o una funzione (<code>() =&gt; this.maximum()</code>), che il validatore segue, come segue ogni signal che legge. Un valore vuoto passa ogni validatore tranne <code>required</code>, come in Angular, e un pattern testuale deve corrispondere a tutto il valore. Il voto usa <code>min(1, …)</code>, perché il suo 0 è un valore, non un valore vuoto.",
+          "p4": "I callback del browser mantengono i loro nomi, e il componente li inoltra a <code>FormAssociatedDirective</code>: <code>formResetCallback</code> riscrive il valore iniziale, <code>formDisabledCallback</code> imposta <code>disabled</code>, e <code>formStateRestoreCallback</code> riscrive il valore che il browser restituisce al componente quando la pagina torna dalla cronologia (<code>'restore'</code>) o il form viene riempito con ciò che ricorda (<code>'autocomplete'</code>). Riceve il valore dato al form: uno convertito non può essere riconvertito dalla direttiva, quindi un componente che converte il suo valore dichiara il proprio <code>formStateRestoreCallback</code>, come fa il voto; un callback che il componente dichiara sostituisce l’inoltro, e chiama quello della direttiva quando gli serve. Gli <code>ElementInternals</code> restano raggiungibili come <code>form.internals</code>, per <code>form</code>, <code>labels</code>, <code>states</code>, il ruolo e le proprietà ARIA: il componente non chiama <code>attachInternals()</code>, che la seconda volta lancia un errore.",
+          "p5": "Un built-in personalizzato che estende un campo nativo, come <code>&lt;input is=\"…\"&gt;</code>, è già un campo: partecipa al form da solo, e <code>@@formField</code> gli si applica come a ogni campo nativo. Il browser non gli dà <code>ElementInternals</code>, quindi <code>@WebComponent</code> rifiuta <code>FormAssociatedDirective</code>, o un <code>formAssociated</code> statico, insieme a <code>extends</code>. Sul server non ci sono <code>ElementInternals</code>, né effect o eventi: le direttive lì non fanno nulla, e <code>form.internals</code> è <code>null</code>."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -2123,7 +2344,7 @@
           "li2": "una pagina che tiene i filtri in modifica e quelli applicati: <strong>Apply</strong> copia i primi nei secondi, <strong>Reset</strong> li svuota entrambi, e la tabella mostra le righe dei filtri applicati;",
           "li3": "le stesse 1.000 righe, generate dallo stesso seed, e la stessa funzione di filtro;",
           "li4": "due aggiornamenti della tabella: un click su una riga la seleziona, e <strong>Raise 5%</strong> aumenta ogni stipendio, sostituendo le righe con righe nuove, come si modificano i dati tenuti immutabili;",
-          "li5": "ogni framework con le ottimizzazioni che offre, perché un aggiornamento disegni solo ciò che è cambiato: <pre><ul><li>Angular senza zone.js, con componenti <code>OnPush</code>, signal e <code>track</code></li><li>Lit con le righe identificate dal loro id (<code>repeat</code>), ricalcolate solo quando cambiano i dati o i filtri applicati (<code>willUpdate</code>), e scritti nella pagina solo i binding il cui valore è cambiato</li><li>React con i componenti memoizzati (<code>memo</code>, compresi la tabella e le sue righe,\nche per questo sono componenti a sé) e callback che mantengono la loro identità (<code>useCallback</code>, <code>useMemo</code>)</li><li>Xaendar così com’è, con signal e <code>track</code></li></ul></pre>",
+          "li5": "ogni framework con le ottimizzazioni che offre, perché un aggiornamento disegni solo ciò che è cambiato: <pre><ul><li>Angular senza zone.js, con componenti <code>OnPush</code>, signal e <code>track</code></li><li>Lit con le righe identificate dal loro id (<code>repeat</code>), ricalcolate solo quando cambiano i dati o i filtri applicati (<code>willUpdate</code>),\ne scritti nella pagina solo i binding il cui valore è cambiato</li><li>React con i componenti memoizzati (<code>memo</code>, compresi la tabella e le sue righe,\nche per questo sono componenti a sé) e callback che mantengono la loro identità (<code>useCallback</code>, <code>useMemo</code>)</li><li>Xaendar così com’è, con signal e <code>track</code></li></ul></pre>",
           "open": "Ogni pagina si può aprire da sola, in una nuova scheda:"
         },
         "method": {
@@ -2317,6 +2538,12 @@
           "title": "Opzioni e this",
           "p1": "<code>computed(fn, opzioni)</code> accetta l’opzione <code>equals</code>: quando il nuovo risultato è uguale a quello in cache, chi dipende dal signal non viene avvisato di alcun cambiamento. Dentro una <code>function</code> normale, <code>this</code> è il <code>Signal.Computed</code> sottostante; le arrow function mantengono il <code>this</code> della classe."
         },
+        "writable": {
+          "title": "Computed impostabili",
+          "p1": "<code>computed(fn, { writable: true })</code> restituisce un <a href=\"#/it/reference/api/core/signals/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
+          "example1": "Un piano scelto dall'utente, tenuto finché è mostrato",
+          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: chiedilo solo dove il valore viene impostato."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "example1": "Signal derivati che si leggono a vicenda lanciano un errore",
@@ -2325,8 +2552,8 @@
             "body": "Un signal derivato può essere eseguito in momenti imprevedibili — o mai, se nessuno lo legge. Non scrivere signal e non eseguire effetti collaterali in <code>fn</code>: usa un <a href=\"#/it/signals/effects\">effetto</a>."
           },
           "callout3": {
-            "heading": "È in sola lettura",
-            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>. Per cambiarne il valore, cambia le sue dipendenze."
+            "heading": "In sola lettura, salvo writable",
+            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>: per cambiarne il valore, cambia le sue dipendenze, oppure crealo con <code>{ writable: true }</code>. Un computed non impostabile non riceve mai il valore precedente."
           }
         },
         "summary": {
@@ -2337,7 +2564,9 @@
           "td2": "Crea un signal in sola lettura derivato dai signal letti da <code>fn</code>.",
           "td3": "Legge il valore, valutando <code>fn</code> se serve; rilancia un errore in cache.",
           "td4": "<a href=\"#/it/reference/api/core/signals/computed\"><code>opzioni.equals</code></a>",
-          "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default."
+          "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default.",
+          "td6": "<a href=\"#/it/reference/api/core/signals/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
+          "td7": "Aggiunge <code>set</code> e <code>update</code>: il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; <code>fn</code> riceve il valore precedente."
         }
       },
       "effects": {
@@ -2577,7 +2806,8 @@
           "title": "Attivare una classe",
           "p1": "<code>class.nome=\"{ espressione }\"</code> dà all’elemento la classe <code>nome</code> finché il valore dell’espressione è truthy, e gliela toglie altrimenti. Il valore può essere di qualsiasi tipo. Funziona sugli elementi nativi, sui tag dei componenti, dove la classe va sull’elemento stesso, e dentro i <a href=\"#/it/templates/conditional-bindings\">binding condizionali</a>, dove la classe viene tolta quando il suo ramo non è più selezionato. Dopo il punto va qualsiasi nome di classe senza spazi, <code>class.is-active</code> compreso.",
           "example1": "Un attributo class legato e due binding di classe",
-          "p2": "I binding di classe e l’attributo <code>class</code> funzionano insieme, anche quando è legato: vengono fusi classe per classe, i binding di classe vincono sulla stringa, e vengono scritte solo le classi il cui valore cambia. Un binding con valore falsy toglie la sua classe anche quando <code>class</code> la elenca; uno che vale <code>null</code> o <code>undefined</code> non ha opinione, e lascia la classe alla stringa. Un binding di classe segue i signal che legge, come un attributo."
+          "p2": "I binding di classe e l’attributo <code>class</code> funzionano insieme, anche quando è legato: vengono fusi classe per classe, i binding di classe vincono sulla stringa, e vengono scritte solo le classi il cui valore cambia. Un binding con valore falsy toglie la sua classe anche quando <code>class</code> la elenca; uno che vale <code>null</code> o <code>undefined</code> non ha opinione, e lascia la classe alla stringa. Un binding di classe segue i signal che legge, come un attributo.",
+          "p3": "<code>part.nome=\"{ espressione }\"</code> funziona allo stesso modo sulle parti dell’elemento, i nomi con cui <code>::part()</code> lo stilizza da fuori della sua shadow root: l’elemento ha la parte <code>nome</code> finché il valore è vero, fusa parte per parte con il suo attributo <code>part</code>, statico o legato. Il nome non contiene spazi, virgole né due punti, che <code>exportparts</code> non potrebbe inoltrare. Vedi <a href=\"#/it/components/styling\">Stili</a>."
         },
         "settingAStyle": {
           "title": "Impostare una proprietà di stile",
@@ -2587,7 +2817,7 @@
         },
         "merging": {
           "title": "Fondere class e style",
-          "p1": "La <code>class</code> e lo <code>style</code> di un elemento possono essere scritti da più sorgenti: il template che lo renderizza, le direttive che applica, comprese le sue host directive, e il componente che è, con <code>@HostAttribute</code>. Vengono fusi chiave per chiave, una classe o una proprietà alla volta, e per ogni chiave vince la sorgente più forte che ha un’opinione: il template, poi le direttive, poi il componente. In ognuna di esse una chiave legata da sola (<code>class.on</code>, <code>@HostAttribute('style.width.px')</code>) vince sulla stringa (<code>class=\"…\"</code>, <code>@HostAttribute('style')</code>). Tra due direttive vince quella applicata dopo: prima le host directive, nell’ordine in cui il componente le dichiara, poi quelle del template, nell’ordine in cui compaiono.",
+          "p1": "La <code>class</code>, lo <code>style</code> e il <code>part</code> di un elemento possono essere scritti da più sorgenti: il template che lo renderizza, le direttive che applica, comprese le sue host directive, e il componente che è, con <code>@HostAttribute</code>. Vengono fusi chiave per chiave, una classe, una proprietà o una parte alla volta, e per ogni chiave vince la sorgente più forte che ha un’opinione: il template, poi le direttive, poi il componente. In ognuna di esse una chiave legata da sola (<code>class.on</code>, <code>@HostAttribute('style.width.px')</code>) vince sulla stringa (<code>class=\"…\"</code>, <code>@HostAttribute('style')</code>). Tra due direttive vince quella applicata dopo: prima le host directive, nell’ordine in cui il componente le dichiara, poi quelle del template, nell’ordine in cui compaiono.",
           "p2": "Una sorgente senza opinione su una chiave la lascia a quelle sotto: un template che lega <code>style.width=\"{ null }\"</code> lascia valere la larghezza di una direttiva o del componente. Per una classe <code>false</code> è un’opinione, <code>null</code> no: <code>class.on=\"{ false }\"</code> toglie la classe anche quando il componente la aggiunge, <code>class.on=\"{ null }\"</code> la lascia al componente. Quando una sorgente sparisce (un ramo non più selezionato, una direttiva distrutta) le chiavi che scriveva prendono il valore delle sorgenti sotto, e le chiavi delle altre restano.",
           "p3": "L’ordine in cui le sorgenti girano non conta: il risultato dipende solo dal loro livello. Vengono scritte solo le chiavi il cui valore cambia, con <code>classList</code> e <code>style.setProperty</code>, mai scrivendo l’attributo intero, così un elemento adottato dall’HTML del server che ha già gli stessi valori non viene riscritto. Le classi e le proprietà che altro codice scrive sull’elemento non vengono tracciate: il runtime tocca solo le chiavi che ha scritto, e rimuove una chiave su cui nessuna sorgente ha un’opinione solo se l’aveva scritta lui.",
           "p4": "Un elemento scritto solo dal suo template, il caso più comune, non costa niente in più: la sua classe e il suo stile vengono scritti direttamente. Lo stato della fusione viene tenuto solo per gli elementi scritti da più di una sorgente."
@@ -2599,7 +2829,7 @@
         "writingTheAttribute": {
           "title": "Scrivere l’attributo di un componente: attr.",
           "p1": "Sul tag di un componente, un nome che è un input imposta l’input. <code>attr.nome</code> scrive invece l’attributo <code>nome</code> dell’elemento, qualunque cosa dichiari il componente: <code>attr.title=\"…\"</code> imposta l’attributo <code>title</code> anche quando il componente ha un input chiamato <code>title</code>, che mantiene il suo valore. Il valore segue le regole degli altri attributi, statico o un’espressione, compresi <code>null</code> e i booleani, anche nei rami di un <a href=\"#/it/templates/conditional-bindings\">binding condizionale</a>. Su un elemento nativo <code>attr.title</code> equivale a <code>title</code>: rende solo esplicita l’intenzione.",
-          "p2": "<code>attr.class</code> e <code>attr.style</code> non compilano: li scrivono <code>class</code>, <code>style</code>, <code>class.name</code> e <code>style.name</code>, fusi chiave per chiave. Il template di un elemento scrive un attributo una volta sola: <code>title</code> e <code>attr.title</code> sono lo stesso attributo quando <code>title</code> non è un input, e scriverli entrambi è un errore, come scrivere due volte <code>attr.title</code>. <code>attr.</code> non si può scrivere tra le parentesi di una direttiva, che lega solo le sue proprietà, né in un binding bidirezionale.",
+          "p2": "<code>attr.class</code>, <code>attr.style</code> e <code>attr.part</code> non compilano: li scrivono <code>class</code>, <code>style</code>, <code>part</code>, <code>class.name</code>, <code>style.name</code> e <code>part.name</code>, fusi chiave per chiave. Il template di un elemento scrive un attributo una volta sola: <code>title</code> e <code>attr.title</code> sono lo stesso attributo quando <code>title</code> non è un input, e scriverli entrambi è un errore, come scrivere due volte <code>attr.title</code>. <code>attr.</code> non si può scrivere tra le parentesi di una direttiva, che lega solo le sue proprietà, né in un binding bidirezionale.",
           "p3": "Un componente che dichiara un input, o un alias, con il nome di un attributo che ogni elemento riflette (<code>id</code>, <code>title</code>, <code>hidden</code>, <code>lang</code>, <code>dir</code>, <code>tabindex</code>, <code>slot</code>, <code>inert</code>, <code>draggable</code>, <code>spellcheck</code>, <code>popover</code>, <code>aria-*</code>…) riceve un avviso dalla build e dall’editor: i template che legano quel nome impostano l’input, e scrivono l’attributo nativo con <code>attr.nome</code>."
         },
         "attributePrecedence": {
@@ -2614,9 +2844,9 @@
           "p1": "Un template non contiene <code>&lt;script&gt;</code> né <code>&lt;style&gt;</code>, ovunque siano, anche in un <code>&lt;svg&gt;</code> e nel contenuto di un <code>&lt;template&gt;</code> standard: il codice di un componente va nella sua classe, i suoi stili nel suo stylesheet (<code>styleUrl</code>), e un binding al loro interno scriverebbe codice o stili dai valori dell’applicazione. Il compiler li rifiuta.",
           "p2": "Un valore collegato a un attributo che il browser esegue, o a uno che toglie una restrizione, viene rifiutato dal type check, nella build e nell’editor: un attributo event handler (qualunque nome che inizia con <code>on</code>, anche con <code>attr.</code>) e uno <code>srcdoc</code> su qualunque elemento; gli attributi che limitano la pagina di un <code>&lt;iframe&gt;</code> (<code>sandbox</code>, <code>allow</code>, <code>allowfullscreen</code>, <code>referrerpolicy</code>, <code>csp</code>, <code>credentialless</code>), che il browser applica solo alla pagina che carica dopo; l’<code>attributeName</code> di un’animazione SVG (<code>&lt;animate&gt;</code>, <code>&lt;set&gt;</code>…), e i valori (<code>to</code>, <code>from</code>, <code>by</code>, <code>values</code>) di una che anima un <code>href</code>; l’<code>http-equiv</code> di un <code>&lt;meta&gt;</code>, e il <code>content</code> di un <code>&lt;meta http-equiv=\"refresh\"&gt;</code>. Ascolta l’evento con <code>(evento)</code>, oppure scrivi l’attributo nel template: un valore scritto lì è dell’autore, ed è ammesso, così come un input di un componente che si chiama allo stesso modo.",
           "p3": "I controlli si impostano con la voce <code>security</code> dello <code>xaendar.json</code> del progetto, per ogni componente che renderizza, compresi quelli delle sue librerie: una libreria non ne dichiara, perché i suoi componenti funzionano in qualsiasi progetto. Il compiler si limita a marcare gli attributi che contengono URL, e il runtime li controlla come chiede il progetto; i template di una libreria passano il type check con i default. <code>rejectUnsafeBindings</code>, <code>true</code> di default, rende errori questi binding. <code>urls</code>, <code>\"remove\"</code> di default, controlla gli URL collegati agli attributi che li caricano o li aprono (<code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code>, <code>xlink:href</code>…), ogni immagine di un <code>srcset</code> e ogni URL di un <code>ping</code>, allo stesso modo sul client e sul server: un URL <code>javascript:</code> o <code>vbscript:</code>, o un URL <code>data:</code> che non è un’immagine, un audio o un video, viene scritto con un warning con <code>\"warn\"</code>, omesso con <code>\"remove\"</code>, con il warning solo in sviluppo, e scritto così com’è con <code>\"off\"</code>. <code>resourceUrls</code>, <code>\"remove\"</code> di default, controlla allo stesso modo gli URL che caricano una risorsa nella pagina (lo <code>src</code> di un <code>&lt;iframe&gt;</code>, di un <code>&lt;embed&gt;</code> o di un <code>&lt;frame&gt;</code>, il <code>data</code> e il <code>codebase</code> di un <code>&lt;object&gt;</code>, l’<code>href</code> di un <code>&lt;link&gt;</code> o della <code>&lt;base&gt;</code>): un URL relativo carica dall’applicazione, e passa, uno assoluto solo quando la sua origine è tra le <code>trustedOrigins</code>. I valori scritti nel template e gli input dei componenti non vengono controllati.",
-          "p5": "Un URL costruito dall’applicazione, o preso da una fonte fidata, si marca dove viene costruito: <a href=\"#/it/reference/api/core/trustUrl\"><code>trustUrl()</code></a> supera il controllo di <code>urls</code>, <a href=\"#/it/reference/api/core/trustResourceUrl\"><code>trustResourceUrl()</code></a> entrambi i controlli, qualunque sia l’origine. L’attributo viene scritto con l’URL contenuto nel valore.",
+          "p5": "Un URL costruito dall’applicazione, o preso da una fonte fidata, si marca dove viene costruito: <a href=\"#/it/reference/api/core/trustUrl\"><code>trustUrl()</code></a> supera il controllo di <code>urls</code>, <a href=\"#/it/reference/api/core/trustResourceUrl\"><code>trustResourceUrl()</code></a> entrambi i controlli, qualunque sia l’origine. L’attributo viene scritto con l’URL contenuto nel valore. Un URL che il codice dell’applicazione usa da sé, fuori da un template (un redirect, un <code>window.open</code>, un frame che crea), passa per gli stessi controlli con <a href=\"#/it/reference/api/core/sanitizeUrl\"><code>sanitizeUrl()</code></a> e <a href=\"#/it/reference/api/core/sanitizeResourceUrl\"><code>sanitizeResourceUrl()</code></a>, che danno <code>null</code> per un URL rifiutato.",
           "p6": "Gli <code>@HostAttribute</code> dei componenti e delle direttive vengono controllati allo stesso modo, con la voce <code>security</code> del progetto, che la build passa al runtime: un nome che il browser esegue (<code>on*</code>, <code>srcdoc</code>) lancia un errore quando la classe viene dichiarata, un attributo che toglie una restrizione del suo elemento quando la direttiva o il componente parte, e gli URL vengono controllati a ogni scrittura. Dove la <code>Content-Security-Policy</code> richiede i Trusted Types, il contenuto statico di un <code>&lt;template&gt;</code> standard viene scritto con la policy <code>xaendar#template</code>, che i suoi <code>trusted-types</code> elencano.",
-          "p4": "Questi controlli avvengono dove il compiler vede il binding. Un HTML scritto in un elemento viene sanitizzato da <a href=\"#/it/directives/inner-html\"><code>@@innerHtml</code></a>, a run time, con le opzioni del suo uso unite all’<code>html</code> della <code>security</code> del progetto, che valgono per ogni HTML che sanitizza."
+          "p4": "Questi controlli avvengono dove il compiler vede il binding. Un HTML scritto in un elemento viene sanitizzato da <a href=\"#/it/directives/inner-html\"><code>@@innerHtml</code></a>, a run time, con le opzioni del suo uso unite a quelle che l’applicazione imposta per ogni HTML che sanitizza (<code>setHtmlSanitizerOptions()</code>)."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -2642,11 +2872,11 @@
           },
           "callout5": {
             "heading": "Un binding di classe richiede un’espressione",
-            "p1": "Il valore di <code>class.name</code> e di <code>style.name</code> è sempre un’espressione tra graffe: un valore statico, o nessun valore, non compila. Le parentesi quadre dichiarano solo un binding bidirezionale, <code>[(value)]</code>: <code>[title]</code>, <code>[attr.title]</code> o <code>[class.name]</code> sono errori, e il binding si scrive <code>title</code>, <code>attr.title</code> o <code>class.name</code>."
+            "p1": "Il valore di <code>class.name</code>, di <code>style.name</code> e di <code>part.name</code> è sempre un’espressione tra graffe: un valore statico, o nessun valore, non compila. Le parentesi quadre dichiarano solo un binding bidirezionale, <code>[(value)]</code>: <code>[title]</code>, <code>[attr.title]</code> o <code>[class.name]</code> sono errori, e il binding si scrive <code>title</code>, <code>attr.title</code> o <code>class.name</code>."
           },
           "callout6": {
             "heading": "Le classi si attivano sull’elemento, non nelle direttive",
-            "body": "<code>class.nome</code> non si può scrivere tra le parentesi di una direttiva, che legano solo le sue proprietà: scrivilo sull’elemento. Una classe si può attivare al massimo una volta su un elemento, come un attributo si può legare una volta, salvo in rami diversi della stessa condizione."
+            "body": "<code>class.nome</code> e <code>part.nome</code> non si possono scrivere tra le parentesi di una direttiva, che legano solo le sue proprietà: scrivili sull’elemento. Una classe o una parte si può attivare al massimo una volta su un elemento, come un attributo si può legare una volta, salvo in rami diversi della stessa condizione."
           }
         },
         "summary": {
@@ -3421,7 +3651,7 @@
         "lead": "<code>&lt;template name(…)&gt;</code> dichiara un pezzo di template una volta sola, con parametri tipizzati, come una funzione. <code>@render name(…)</code> lo renderizza ovunque possa stare del contenuto, e TypeScript controlla gli argomenti come controlla quelli di una chiamata.",
         "declaring": {
           "title": "Dichiarare e renderizzare",
-          "p1": "Un <code>&lt;template&gt;</code> è una dichiarazione: dove è scritto non renderizza niente. Il suo nome segue quello del tag, poi vengono i suoi parametri, ciascuno con il suo tipo, tra parentesi che si scrivono anche quando non ce ne sono. Ogni <code>@render</code> renderizza una nuova istanza del suo contenuto, con elementi tutti suoi.",
+          "p1": "Un <code>&lt;template&gt;</code> è una dichiarazione: dove è scritto non renderizza niente. Il suo nome segue quello del tag, poi vengono i suoi parametri, ciascuno con il suo tipo (un template passato come content può ometterlo, vedi sotto), tra parentesi che si scrivono anche quando non ce ne sono. Ogni <code>@render</code> renderizza una nuova istanza del suo contenuto, con elementi tutti suoi.",
           "example1": "Una riga renderizzata tre volte",
           "p2": "Nel contenuto un parametro è un valore, letto come l’item di un <code>@for</code>: <code>label</code>. Quando un argomento cambia, l’istanza non viene renderizzata di nuovo: il parametro prende il nuovo valore, e si aggiornano solo i nodi che lo leggono, come fanno gli importi quando premi il pulsante."
         },
@@ -3452,6 +3682,19 @@
           "example1": "Una lista che renderizza le opzioni con un template passato come content, e la lista vuota con uno passato come input",
           "p4": "L’istanza appartiene al componente che la renderizza: viene distrutta con lui, mentre i suoi binding leggono il componente che dichiara il template e si aggiornano quando cambia ciò che leggono, come fa il simbolo. Quando l’espressione dà <code>null</code> o <code>undefined</code> non viene renderizzato niente, e quando dà un altro template l’istanza viene sostituita. Sul server il template viene renderizzato dove lo renderizza il componente che lo riceve, e il browser lo adotta."
         },
+        "checked": {
+          "title": "Template controllati contro il componente",
+          "p1": "Il compilatore legge le query del componente a cui un template è passato: un nome che non legge, un template che richiede e manca, due template per una query che ne legge uno sono errori sul template, e i parametri di ognuno devono accettare gli argomenti con cui il componente lo renderizza, il tipo del suo <code>TemplateRef</code>. L’errore è segnalato sul nome del template, come per una funzione passata dove se ne aspetta un’altra.",
+          "p2": "Un parametro può allora essere scritto senza tipo: prende il tipo del suo argomento. <code>&lt;template row(user)&gt;</code> passato a <code>&lt;user-list&gt;</code> dà a <code>user</code> il tipo <code>User</code>, e passato a un componente generico il tipo viene dagli input: <code>&lt;ex-table-view rows=\"{orders()}\"&gt;</code> dà <code>Order</code>.",
+          "p3": "Solo i template passati come content sono tipizzati così: un template passato come valore di un input, o renderizzato per nome, dichiara ancora i tipi dei suoi parametri. Un componente di un’altra libreria senza metadati, o di una libreria compilata prima che il suo manifest descrivesse i template, non viene controllato."
+        },
+        "columns": {
+          "title": "Più template con lo stesso nome",
+          "p1": "<code>@Query.contentTemplateAll('column')</code> legge tutti i template passati con un nome, nell’ordine in cui sono scritti: le colonne di una tabella, i passi di un wizard. Ognuno è un <code>ContentTemplate</code>, il template e gli attributi statici del suo <code>&lt;template&gt;</code>, che lo descrivono al componente.",
+          "p2": "Gli attributi sono solo statici, <code>header=\"Totale\"</code>, e <code>''</code> per uno scritto senza valore: un binding su un <code>&lt;template&gt;</code> che dichiara un template è un errore. La tabella renderizza un’intestazione per colonna, e una cella per riga e colonna con <code>@render column.template(row)</code>:",
+          "example1": "Una tabella generica le cui colonne sono template passati come content, tipizzati dalle sue righe",
+          "p3": "Un nome dato a più template di uno scope appartiene ai componenti che li ricevono: un <code>@render column()</code> o un’espressione che lo legge nello scope è un errore, perché non saprebbe quale template legge. Due componenti dello stesso scope possono ricevere ciascuno il proprio <code>row</code>."
+        },
         "standard": {
           "title": "Elementi <template> standard",
           "p1": "Un <code>&lt;template&gt;</code> che non dichiara un nome con i suoi parametri è l’elemento <code>&lt;template&gt;</code> di HTML: sta nel DOM, con i suoi attributi, che possono essere legati a espressioni, e il suo element ref, mentre il suo contenuto è HTML statico, nel suo <code>content</code>, che il browser non renderizza mai. Il codice fuori dai template lo clona con le API del DOM, come fa una libreria che si aspetta un <code>&lt;template&gt;</code>.",
@@ -3479,6 +3722,14 @@
           "callout5": {
             "heading": "Un template di un altro namespace",
             "body": "Il namespace di un template renderizzato per nome viene controllato dal compilatore; quello di uno renderizzato tramite un’espressione no: un template dichiarato tra elementi HTML renderizza elementi HTML ovunque venga renderizzato."
+          },
+          "callout6": {
+            "heading": "Attributi di un template",
+            "body": "Gli attributi statici descrivono solo un template passato come content a un componente che li legge con <code>@Query.contentTemplateAll</code>: su qualunque altro template sono un errore, come con <code>@Query.contentTemplate</code>, che dà il solo template."
+          },
+          "callout7": {
+            "heading": "Parametri senza tipo",
+            "body": "Un parametro senza tipo prende il tipo dell’argomento nella sua posizione: un template che dichiara più parametri degli argomenti che il componente passa è un errore sul parametro in eccesso, e un componente la cui query non dichiara un tipo non ne dà nessuno."
           }
         },
         "summary": {
@@ -3492,7 +3743,9 @@
           "td5": "Passa un template a un componente, come valore di un input o come content.",
           "td6": "Il template che un componente riceve come content, un <code>TemplateRef</code> tipizzato con i suoi parametri.",
           "td7": "Renderizza il template che dà un’espressione, il valore di un input o di una query: niente per <code>null</code> o <code>undefined</code>.",
-          "td8": "Un elemento <code>&lt;template&gt;</code> standard, il cui contenuto statico viene clonato dal codice."
+          "td8": "Un elemento <code>&lt;template&gt;</code> standard, il cui contenuto statico viene clonato dal codice.",
+          "td9": "Tutti i template passati come content con un nome, ognuno con gli attributi statici del suo <code>&lt;template&gt;</code>.",
+          "td10": "Un parametro di un template passato come content, tipizzato dall’argomento con cui il componente lo renderizza."
         }
       },
       "textInterpolation": {
@@ -3985,7 +4238,7 @@
           "th1": "Cosa",
           "th2": "Da fuori di un template Xaendar",
           "td1": "<strong>Contenuto</strong>",
-          "td2": "I figli del tag vengono proiettati nei suoi elementi <code>&lt;slot&gt;</code>, come per qualsiasi elemento. Vedi <a href=\"#/it/components/content-projection\">Proiezione del contenuto</a>.",
+          "td2": "I figli del tag vengono proiettati nei suoi elementi <code>&lt;slot&gt;</code>, come per qualsiasi elemento. Vedi <a href=\"#/it/components/content-projection\">Proiezione di contenuto con gli slot</a>.",
           "td3": "<strong>Output</strong> (<code>@Event</code>)",
           "td4": "<code>element.addEventListener(nome, …)</code>. Il nome è quello dell’accessor, letterale, e il valore passato a <code>dispatch</code> è il <code>detail</code> dell’evento.",
           "td5": "<strong>Input</strong> (<code>@Property</code>)",
@@ -4078,6 +4331,12 @@
             "p1": "Next.js usa webpack o Turbopack, quindi i componenti arrivano da un bundle a parte, e le sue pagine vengono renderizzate sul server: il bundle viene importato dentro un effect, e il tag viene renderizzato solo quando l’elemento è definito. Vale anche qui tutto quello che è scritto su React.",
             "example1": "Un’applicazione Next.js, esportata come sito statico"
           }
+        },
+        "types": {
+          "title": "Tipi fuori da Xaendar",
+          "p1": "Ogni componente tipizza i propri eventi: <code>addEventListener</code> del suo elemento conosce il <code>detail</code> di ogni <code>@Event</code> e dell'evento di cambio di ogni <code>@Model</code> (<a href=\"#/it/reference/api/core/ElementEventMap\"><code>ElementEventMap</code></a>). TypeScript però non sa a quale classe appartiene un tag: dichiara i tag dei componenti dell'applicazione in <code>HTMLElementTagNameMap</code>, così <code>querySelector</code> e <code>createElement</code> restituiscono la loro classe.",
+          "p2": "Una libreria costruita con <code>buildLibrary</code> scrive queste dichiarazioni da sola. <code>xaendar-elements.d.ts</code>, letto con la sua entry, tipizza i suoi tag nel DOM; <code>xaendar-jsx.d.ts</code> e <code>xaendar-vue.d.ts</code>, importati dalle applicazioni che ne hanno bisogno come <code>@acme/ui/jsx</code> e <code>@acme/ui/vue</code>, li tipizzano in JSX e nei template di Vue: gli input come props con il tipo che accettano (<a href=\"#/it/reference/api/core/ElementProperties\"><code>ElementProperties</code></a>) e un listener per ogni evento.",
+          "p3": "Alcune cose restano senza tipi. L'input di un elemento letto in TypeScript è il suo <code>InputSignal</code>, quindi <code>picker.value = 3</code>, che a runtime lo scrive, è un errore di tipo: assegnalo tramite una variabile tipizzata con <code>ElementProperties</code>, oppure legalo da un template. Vue trasforma <code>@valueChange</code> nell'evento <code>value-change</code>, quindi le sue dichiarazioni escludono gli eventi con una lettera maiuscola, tra cui gli eventi di cambio dei model. Angular non controlla nulla su un tag accettato da <code>CUSTOM_ELEMENTS_SCHEMA</code>."
         },
         "checklist": {
           "title": "Checklist",
@@ -4575,7 +4834,7 @@
       "cause": "Una @let con un nome che non è un identificatore; 'root' is reserved in templates viene segnalato per root, $event e i nomi che iniziano con __ o $$.",
       "fix": "Usa un identificatore che il codice generato non riserva."
     },
-    "[Parser] A <template> declares only its name and its parameters, e.g. <template row(item: Item)>: it renders nothing where it is declared, but where a @render calls it": {
+    "[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header=\"Total\">: it renders nothing where it is declared, but where a @render calls it": {
       "cause": "Un attributo, un evento, un binding condizionale, una direttiva o dei type argument su un <template>.",
       "fix": "Spostali sugli elementi dentro il template."
     },
@@ -4583,9 +4842,9 @@
       "cause": "I parametri di un template con una virgola mancante o doppia, un punto e virgola, o qualcosa che non è un parametro.",
       "fix": "Separa i parametri con una sola virgola: nome: Tipo, nome: Tipo."
     },
-    "[Parser] The parameter 'item' of template \"row\" needs a type or a default value, e.g. item: string or item = ''": {
-      "cause": "Un parametro senza tipo né valore di default. Lo stesso messaggio finisce con cannot destructure its value, cannot be a rest parameter, cannot be both optional and with a default value, cannot have modifiers or decorators o, per un parametro opzionale, needs a type.",
-      "fix": "Dai a ogni parametro un tipo, o un valore di default che gli dia il tipo: name: Type, name = value, name: Type = value oppure name?: Type."
+    "[TypeChecker] The parameter 'item' of template \"row\" needs a type or a default value, e.g. item: string or item = '': only a template given to a component reading it from its content (@Query.contentTemplate) takes the types of its arguments from it": {
+      "cause": "Un parametro senza tipo né valore di default, in un template che nessun componente tipizza: solo un template passato come content a un componente la cui query dichiara i parametri ne prende i tipi.",
+      "fix": "Dai al parametro un tipo, o un valore di default che gli dia il tipo, oppure passa il template al componente che lo legge: name: Type, name = value, name: Type = value o name?: Type."
     },
     "[Parser] The parameter 'index: number' of template \"row\" must be optional or have a default value, as 'dense = false' before it: a @render leaves out only the last arguments": {
       "cause": "Un parametro obbligatorio dopo uno opzionale o con un valore di default: un @render può omettere solo gli ultimi argomenti.",
@@ -4875,6 +5134,30 @@
       "cause": "Un template dichiarato tra i figli di un componente a cui è applicata una direttiva strutturale: il suo contenuto è uno scope creato con l’elemento, dopo che il componente riceve i suoi template.",
       "fix": "Applica la direttiva strutturale a un elemento che contiene il componente, oppure passa il template come valore di un input."
     },
+    "[TypeChecker] <user-list> reads no content template named \"rwo\": UserListComponent reads row (@Query.contentTemplate)": {
+      "cause": "Un <code>&lt;template&gt;</code> tra i figli di un componente con un nome che nessuna delle sue <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> o <code>contentTemplateAll</code> legge: il componente non lo renderizzerebbe mai. Il messaggio elenca i nomi che legge.",
+      "fix": "Rinomina il template con uno dei nomi che il componente legge, oppure aggiungi la query al componente."
+    },
+    "[TypeChecker] <user-list> is given the template \"row\" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll": {
+      "cause": "Due template con lo stesso nome tra i figli di un componente che ne legge uno con <code>@Query.contentTemplate</code> o <code>contentTemplateRequired</code>: renderizzerebbe solo il primo.",
+      "fix": "Tieni un solo template, oppure leggili tutti con <code>@Query.contentTemplateAll</code>, che ne dà un array."
+    },
+    "[TypeChecker] <ex-option-list> is missing the content template \"option\" OptionListComponent requires (@Query.contentTemplateRequired): write <template option(…)> among its children": {
+      "cause": "Un componente legge un template con <code>@Query.contentTemplateRequired</code>, e il suo elemento non ne riceve nessuno con quel nome.",
+      "fix": "Scrivi <code>&lt;template option(…)&gt;</code> tra i figli dell’elemento, oppure leggi il template con <code>@Query.contentTemplate</code> se può mancare."
+    },
+    "[TypeChecker] The attributes of the template \"row\" are read only by @Query.contentTemplateAll, while UserListComponent reads the template with @Query.contentTemplate: remove them, or read the templates with @Query.contentTemplateAll": {
+      "cause": "Attributi statici su un template che il componente legge con <code>@Query.contentTemplate</code> o <code>contentTemplateRequired</code>, che danno solo il template: nessuno li leggerebbe.",
+      "fix": "Togli gli attributi, oppure leggi i template con <code>@Query.contentTemplateAll</code>, il cui <code>ContentTemplate</code> li contiene."
+    },
+    "[TypeChecker] The attributes of the template \"column\" describe it to a component it is given to as content, which reads them with @Query.contentTemplateAll: write the template among the children of the element of a component, or remove them": {
+      "cause": "Attributi statici su un template che non è tra i figli dell’elemento di un componente: nessun componente lo riceve, quindi nessuno li legge.",
+      "fix": "Sposta il template tra i figli del componente che descrive, oppure togli gli attributi."
+    },
+    "[TypeChecker] Template \"column\" is declared more than once in this scope, as the templates given as content to components may be: only the component reads them, with @Query.contentTemplateAll. Give the template a name of its own to read it here": {
+      "cause": "Un <code>@render</code> o un’espressione legge un nome con cui sono dichiarati più template del suo scope, come le colonne passate a una tabella: non può sapere quale legge.",
+      "fix": "Leggili nel componente, con <code>@Query.contentTemplateAll</code>, oppure dai al template renderizzato qui un nome tutto suo."
+    },
     "No template named 'row' is passed as content to <my-list>, as its required content template query needs": {
       "cause": "Una @Query.contentTemplateRequired letta mentre nessun <template row(…)> è dichiarato tra i figli dell’elemento del componente.",
       "fix": "Dichiara il template tra i figli dell’elemento, oppure usa @Query.contentTemplate, che vale null quando manca."
@@ -4954,6 +5237,66 @@
     "[Lexer] @default never declares no branch: end it with a semicolon, as in @default never;": {
       "cause": "@default never scritto senza il punto e virgola che lo chiude, o seguito da un blocco.",
       "fix": "Scrivi @default never; con il punto e virgola e senza blocco, oppure un blocco @default senza never."
+    },
+    "[Parser] Part \"on\" is bound more than once on <p>": {
+      "cause": "Lo stesso part.nome scritto due volte su un elemento, o sia fuori sia dentro un binding condizionale.",
+      "fix": "Attiva la parte una volta sola: unisci le condizioni in un’espressione, o scrivi la parte solo nei rami della stessa condizione."
+    },
+    "[Parser] part.on exposes the part by the value of an expression: part.on=\"{expression}\"": {
+      "cause": "Un binding di parte con un valore statico, o senza valore.",
+      "fix": "Legalo a un’espressione tra graffe: part.on=\"{ selected() }\"; una parte sempre esposta va nell’attributo statico part: part=\"on\"."
+    },
+    "[Parser] part.a:b names no part: write part. followed by one name, without whitespace, comma nor colon, e.g. part.selected=\"{ expression }\"": {
+      "cause": "Un binding di parte che non nomina nulla dopo part., o un nome con una virgola o due punti, che exportparts non potrebbe inoltrare.",
+      "fix": "Scrivi un solo nome dopo il punto: part.selected=\"{ espressione }\"."
+    },
+    "[Parser] part.on cannot be bound inside a directive: bind it on the element": {
+      "cause": "Un binding di parte tra le parentesi di una direttiva, o in uno dei suoi binding condizionali: una direttiva lega solo le sue proprietà.",
+      "fix": "Scrivi part.on sull’elemento, o fai esporre la parte alla direttiva con @HostAttribute('part.on')."
+    },
+    "Error: @HostAttribute('part.') names no part": {
+      "cause": "@HostAttribute('part.') senza nulla dopo il punto.",
+      "fix": "Nomina la parte: @HostAttribute('part.selected'), o lega tutta la stringa con @HostAttribute('part')."
+    },
+    "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'": {
+      "cause": "@HostAttribute('part.nome') con un nome che contiene uno spazio, una virgola o due punti.",
+      "fix": "Scrivi un solo nome senza di essi: @HostAttribute('part.selected')."
+    },
+    "[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name": {
+      "cause": "Un tag nomina uno scope prima di un elemento nativo, o prima di un nome che non è il nome di un custom element.",
+      "fix": "Uno scope contiene solo componenti: scrivi l'elemento nativo senza scope, <div>."
+    },
+    "first and second are both the scope \"legacy\": a template names each scope once, before its tags and its selectors": {
+      "cause": "Un template importa due scope creati con lo stesso nome, che i suoi tag non potrebbero distinguere.",
+      "fix": "Importane uno solo, o dai agli scope nomi diversi in createScope."
+    },
+    "Selector \"acme-button\" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)": {
+      "cause": "Un avviso: due librerie compilate da cui il progetto dipende dichiarano lo stesso selettore. La prima lo definisce globalmente, l'altra resta fuori da customElements.",
+      "fix": "Usa il componente della seconda libreria tramite uno scope: createScope('legacy', { elements: { 'acme-button': AcmeButton } }) e <legacy:acme-button> nei template."
+    },
+    "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
+      "cause": "Un avviso in sviluppo: una seconda classe dichiara un selettore che un'altra classe definisce già, come fanno due versioni di una libreria. Non viene definita globalmente.",
+      "fix": "Usala tramite uno scope creato con createScope, scrivendo il nome dello scope prima del suo tag nei template."
+    },
+    "Error: createScope('legacy') needs the scoped custom element registries, which this browser lacks: load the polyfill @webcomponents/scoped-custom-element-registry before the application": {
+      "cause": "Il browser non ha i registri di custom element con scope: è precedente a Safari 26, Chrome ed Edge 146 o Firefox 159.",
+      "fix": "Carica il polyfill @webcomponents/scoped-custom-element-registry prima dell'applicazione, o tieni una sola versione di ogni libreria."
+    },
+    "Error: AcmeButton is not an element of scope \"legacy\": add it to the elements of createScope('legacy', …)": {
+      "cause": "createComponent ha ricevuto uno scope che non contiene il componente.",
+      "fix": "Aggiungi la classe agli elementi dello scope, o crea il componente senza scope."
+    },
+    "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
+      "cause": "Un errore in sviluppo: il template importa una classe e ne usa il tag senza scope, mentre un'altra classe, di un'altra libreria o di un'altra versione della stessa, ha il nome globalmente.",
+      "fix": "Scrivi il tag con il nome di uno scope che contiene la classe che il template importa (<legacy:acme-button>), o importa la classe definita globalmente."
+    },
+    "Error: The target \"#overlays\" of @@portal matches no element of the document": {
+      "cause": "@@portal ha ricevuto un selettore CSS che non corrisponde a nessun elemento del documento.",
+      "fix": "Controlla il selettore, o renderizza il target prima dell'elemento: passa un element ref invece di un selettore."
+    },
+    "Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row": {
+      "cause": "Un errore in sviluppo: @@portal è applicato a un elemento in cima a una riga di un @for, che il @for riporterebbe indietro quando gli elementi cambiano.",
+      "fix": "Applica @@portal a un elemento dentro la riga."
     }
   }
 }

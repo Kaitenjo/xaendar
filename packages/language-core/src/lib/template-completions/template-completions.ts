@@ -1,4 +1,4 @@
-import { type ComponentOrDirectiveMetadata, getBindingContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
@@ -6,6 +6,7 @@ import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandid
 import type { ShimPosition } from '../types/shim-position.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateCompletion } from '../types/template-completion.type';
+import { getComponentParts } from '../utils/component-parts/component-parts.utils';
 import { getCssProperties } from '../utils/css-properties/css-properties.utils';
 import { listModuleEntries } from '../utils/module-entries/module-entries.utils';
 import { toModulePath } from '../utils/module-path/module-path.utils';
@@ -23,6 +24,21 @@ const STYLE_BINDING_RE = /^style\.([^.]*)(?:\.([^.]*))?$/;
  * part being written.
  */
 const KEY_EVENT_RE = /^key(?:down|up)\.((?:[^.]*\.)*)([^.]*)$/;
+
+/**
+ * Matches the static value of an `exportparts` written up to an offset: the name of the attribute, the quote opening
+ * its value, and its text so far, without the quote closing it.
+ */
+const EXPORT_PARTS_RE = /(?:^|[\s({])(exportparts)\s*=\s*(["'])([^"'{}]*)$/;
+
+/**
+ * The detail of the completion of a content template, by the kind of the query reading it.
+ */
+const CONTENT_TEMPLATE_DETAILS: Readonly<Record<ComponentContentTemplateMetadata['kind'], string>> = {
+  optional: 'Content template',
+  required: 'Content template (required)',
+  all: 'Content template (any number)'
+};
 
 /**
  * The keys proposed by the completions of the name of a key event, the ones most listened to, written as
@@ -402,7 +418,8 @@ export async function getTemplateSourceBindingCompletions(templatePath: string, 
 /**
  * Proposes the selectors of the components and directives where one is being written: the components after the `<` of
  * an opening tag, a customized built-in element as the tag it extends with its `is` (`button is="copy-button"`), the
- * directives after the `@@` or the `*` of a binding. The ones imported by the template come first,
+ * directives after the `@@` or the `*` of a binding, the ones of the scopes the template imports by their qualified
+ * selector (`legacy:acme-button`). The ones imported by the template come first,
  * read from the `@import` statements of the current source, so that they are proposed while the template doesn't
  * compile; then the ones of the project it doesn't import yet, which add their `@import` to the template when chosen.
  *
@@ -423,10 +440,12 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
   const importedSelectors = new Set<string>();
   const completions = new Array<TemplateCompletion>();
   for (let i = 0; i < imported.length; i++) {
-    const { type, selector } = imported[i];
+    const { type, selector, scope, className } = imported[i];
     if (type === kind) {
       importedSelectors.add(selector);
-      completions.push({ name: toSelectorCompletion(imported[i]), kind, sortText: '0', replacementSpan: span });
+      const name = toSelectorCompletion(imported[i]);
+      // The ones of a scope tell the class they are, as another version may hold the same name globally
+      completions.push(scope ? { name, kind, detail: `${className} - scope ${scope.name}`, sortText: '0', replacementSpan: span } : { name, kind, sortText: '0', replacementSpan: span });
     }
   }
 
@@ -444,6 +463,81 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
   }
 
   return completions;
+}
+
+/**
+ * Proposes the names of the templates a component reads from its content (`@Query.contentTemplate`) on a `<template>`
+ * written among the children of its element, while the template doesn't compile too: each one as a snippet with the
+ * parentheses of its parameters.
+ *
+ * @param templatePath - The path of the template.
+ * @param source - The current source of the template.
+ * @param offset - The offset in the template.
+ * @returns The completions, `undefined` if the offset is not on the name of a `<template>` inside the element of a
+ *   component reading templates from its content.
+ */
+export async function getTemplateContentTemplateCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
+  const context = getContentTemplateContext(source, offset);
+  if (!context) {
+    return undefined;
+  }
+
+  const selector = context.is ?? context.tagName;
+  const component = (await resolveTemplateImports(templatePath, source)).find(metadata => metadata.type === 'component' && metadata.selector === selector);
+  const contentTemplates = component?.type === 'component' ? component.contentTemplates : undefined;
+  if (!contentTemplates?.size) {
+    return undefined;
+  }
+
+  const completions = new Array<TemplateCompletion>();
+  for (const [name, { kind }] of contentTemplates) {
+    completions.push({ name, kind: ScriptElementKind.memberVariableElement, detail: CONTENT_TEMPLATE_DETAILS[kind], sortText: '0', replacementSpan: context.span, snippet: `${name}($1)$0` });
+  }
+
+  return completions;
+}
+
+/**
+ * Proposes the names of the parts of a component in the static value of an `exportparts` written on it, while the
+ * template doesn't compile too: the parts the component exposes (see `getComponentParts`), but the ones the value lists
+ * already, on the name of the part an entry forwards, before its colon, not on the name it forwards the part by.
+ *
+ * @param templatePath - The path of the template.
+ * @param source - The current source of the template.
+ * @param offset - The offset in the template.
+ * @returns The completions, `undefined` if the offset is not in the value of an `exportparts` of a component whose
+ *   parts are known.
+ */
+export async function getTemplateExportPartsCompletions(templatePath: string, source: string, offset: number): Promise<TemplateCompletion[] | undefined> {
+  const before = source.slice(0, offset);
+  const match = EXPORT_PARTS_RE.exec(before);
+  if (!match) {
+    return undefined;
+  }
+
+  const value = match[3];
+  const nameEnd = match.index + match[0].indexOf(match[1]) + match[1].length;
+  const context = getBindingContext(source, nameEnd);
+  if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== 'exportparts') {
+    return undefined;
+  }
+
+  const entry = value.slice(value.lastIndexOf(',') + 1);
+  if (entry.includes(':')) {
+    return undefined;
+  }
+
+  const selector = context.is ?? context.tagName;
+  const component = (await resolveTemplateImports(templatePath, source)).find(metadata => metadata.type === 'component' && metadata.selector === selector);
+  const parts = component && getComponentParts(component);
+  if (!parts) {
+    return undefined;
+  }
+
+  const listed = new Set(parseExportParts(value, 0).map(({ inner }) => inner));
+  const written = entry.trimStart();
+  const span = { start: offset - written.length, end: offset };
+  return parts.names.filter(name => !listed.has(name) || name === written).map((name): TemplateCompletion => ({ name, kind: ScriptElementKind.memberVariableElement, sortText: '0', replacementSpan: span }));
 }
 
 /**

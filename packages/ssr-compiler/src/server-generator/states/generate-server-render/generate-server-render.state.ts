@@ -17,7 +17,7 @@ import { SERVER_RESOLVE_OPTIONS } from '../../utils/server-code/server-code.util
  * @throws If the template the name refers to creates its content in another namespace.
  */
 export function generateServerRender(node: RenderNode, _parent: ServerParent, _index: string, generatorContext: GeneratorContext): ServerTransitionResult {
-  const template = getRenderedTemplate(node, name => generatorContext.getTemplateNamespace(name), generatorContext.namespace);
+  const template = getRenderedTemplate(node, generatorContext, generatorContext.namespace);
   const args = `[${node.arguments.map(argument => resolve(argument, generatorContext)).join(', ')}]`;
   return {
     pieces: [{

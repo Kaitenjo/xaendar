@@ -1,0 +1,11 @@
+<!-- <user-list> reads row with @Query.contentTemplate<[user: User]>('row'): user is a User -->
+<user-list users="{users()}">
+  <template row(user)>
+    <b>{ user.name }</b>                                  <!-- checked: User has a name -->
+  </template>
+</user-list>
+
+<!-- A generic component types the parameter from its inputs: order is an Order -->
+<ex-table-view rows="{orders()}">
+  <template column(order) header="Total">{ order.total }</template>
+</ex-table-view>

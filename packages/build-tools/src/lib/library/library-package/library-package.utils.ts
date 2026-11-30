@@ -1,10 +1,12 @@
 import { type ComponentOrDirectiveMetadata, type LibraryManifest, type LibraryManifestDeclaration, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
+import { getComponentParts } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { type Program, resolveModuleName, sys } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
+import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
  * The fields of the `package.json` of a library left out of its package: they serve its development only.
@@ -24,9 +26,10 @@ const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
 /**
  * Writes the manifest of a library (see `LibraryManifest`): what its package exports, by path, and the components and
- * directives it exports, the types of their bindings referencing the modules of the library relative to the root of the
- * package, as the applications read them through its declarations, also the ones the sources reach through an alias of
- * the `paths` of `tsconfig.json` or by the name of the library (see {@link resolveTypeModule}).
+ * directives it exports, with the parts the templates of the components expose (see `getComponentParts`), the types of
+ * their bindings referencing the modules of the library relative to the root of the package, as the applications read
+ * them through its declarations, also the ones the sources reach through an alias of the `paths` of `tsconfig.json` or
+ * by the name of the library (see {@link resolveTypeModule}).
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
@@ -43,7 +46,7 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
   for (const [key, metadata] of analysis.declarations) {
     checkTypeReferences(key, metadata, program, analysis.base, errors);
     const name = key.slice(0, key.indexOf('#'));
-    declarations[key] = toLibraryDeclaration(metadata, `./${name}`, `./${name}.d.ts`, module => toPackageModule(resolveTypeModule(module, program, analysis.base), analysis.base));
+    declarations[key] = toLibraryDeclaration(metadata, `./${name}`, `./${name}.d.ts`, module => toPackageModule(resolveTypeModule(module, program, analysis.base), analysis.base), getComponentParts(metadata, sys.readFile));
   }
 
   if (errors.length) {
@@ -195,7 +198,7 @@ function toPackageModule(module: string, base: string): string {
 }
 
 /**
- * Writes the `exports` of the package of a library.
+ * Writes the `exports` of the package of a library, with `./jsx` and `./vue` when it defines elements.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -208,6 +211,12 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
     if (paths[i] !== '.') {
       exports[paths[i]] = toConditions(paths[i].slice(2), ssr);
     }
+  }
+
+  // The declarations typing the elements in JSX and in Vue, which an application imports when it uses them there
+  if (collectLibraryElements(analysis)?.length) {
+    exports['./jsx'] = { types: `./${JSX_DECLARATIONS}` };
+    exports['./vue'] = { types: `./${VUE_DECLARATIONS}` };
   }
 
   exports['./package.json'] = './package.json';

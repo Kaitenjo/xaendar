@@ -1,7 +1,10 @@
 import type { ComponentPropertyMetadata } from '../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ClassTypeParameter } from './class-type-parameter.type';
+import type { ComponentContentTemplateMetadata } from './component-content-template-metadata.type';
 import type { ComponentDeclaration } from './component-declaration.type';
 import type { ComponentEventMetadata } from './component-event-metadata.type';
+import type { ComponentParts } from './component-parts.type';
+import type { MetadataScope } from './metadata-scope.type';
 
 /**
  * Metadata for a web component extracted from the @WebComponent decorator.
@@ -39,9 +42,10 @@ export type ComponentMetadata = {
    */
   extends?: string;
   /**
-   * URL to the component's style file (CSS or similar).
+   * The URLs of the style files of the component (CSS or similar), in their order: the one of a `styleUrl` string, or
+   * the ones of a `styleUrl` array.
    */
-  styleUrl?: string;
+  styleUrls?: readonly string[];
   /**
    * URL to the component's HTML template file. Absent for a customized built-in element without a template, which
    * renders nothing: its content is the one its tag holds.
@@ -56,6 +60,11 @@ export type ComponentMetadata = {
    */
   events: Map<string, ComponentEventMetadata>;
   /**
+   * The templates the component reads from its content (`@Query.contentTemplate`), keyed by the name of the template.
+   * Absent when it reads none.
+   */
+  contentTemplates?: Map<string, ComponentContentTemplateMetadata>;
+  /**
    * The type parameters of the class, if it is generic. The types of its properties and events are written in
    * terms of them, so that the type-check instantiates the class with the types the template gives them.
    */
@@ -65,6 +74,17 @@ export type ComponentMetadata = {
    * the browser: the trigger of its `ssr.hydrate`, if any.
    */
   clientOnly?: { hydrate?: string };
+  /**
+   * The parts the component exposes to `::part()`, for a component of a compiled library, read from its manifest: the
+   * ones of a component of the project are read from its template, which can change without its class (see
+   * `getComponentParts` of `@xaendar/language-core`). Absent when they are not known.
+   */
+  parts?: ComponentParts;
+  /**
+   * The scope a template uses the component through (`<legacy:acme-button>`): set only on the copy of the metadata the
+   * template finds by the qualified selector, which {@link selector} holds then (see `resolveTemplateImports`).
+   */
+  scope?: MetadataScope;
   /**
    * TypeScript AST nodes related to the component, including the class declaration and its decorator.
    * These nodes are useful for forward operations without needing to re-parse the source file to extract them.
