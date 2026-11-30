@@ -540,6 +540,19 @@ export function removeCleanup(scope: _Context, cleanup: Cleanup): void {
 }
 
 /**
+ * Runs a cleanup of a scope ahead of its clearing, unregistering it (see {@link removeCleanup}): what the disposer of
+ * an effect of a component does. A cleanup no longer registered runs all the same, as one disposing an effect, which
+ * does nothing the second time.
+ *
+ * @param scope - The scope.
+ * @param cleanup - The cleanup.
+ */
+export function releaseCleanup(scope: _Context, cleanup: Cleanup): void {
+  removeCleanup(scope, cleanup);
+  runCleanup(cleanup);
+}
+
+/**
  * Returns how the nodes rendered in a scope are got: the strategy of the branch, while one is rendered inline into it
  * (see {@link renderInline}).
  *

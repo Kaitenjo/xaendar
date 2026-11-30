@@ -13,7 +13,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, removeCleanup } from '../../utils/context/context.util';
+import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
@@ -126,13 +126,11 @@ export class CustomElement extends HTMLElement {
    *   already disposed: when it is called a second time, or after the disconnection.
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
-    const stop = _getComponentRuntime().effect(fn, options);
-    addCleanup(this._context, stop);
+    // The effect itself is the cleanup: no function is created only to dispose it
+    const effect = _getComponentRuntime().effect(fn, options);
+    addCleanup(this._context, effect);
 
-    return () => {
-      removeCleanup(this._context, stop);
-      stop();
-    };
+    return () => releaseCleanup(this._context, effect);
   }
 
   /**

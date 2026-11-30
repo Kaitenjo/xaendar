@@ -1,7 +1,9 @@
-import type { effect } from '../signals/effect/effect';
+import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { EffectOptions } from '../signals/types/effect-options.type';
 import type { _createComponent } from '../utils/create-component/create-component.util';
 import type { registerLeave } from '../utils/leave/leave.util';
 import type { _readPageTransferState } from '../utils/transfer-state/transfer-state.util';
+import type { Unlistener } from './unlistener.type';
 
 /**
  * How the components and the custom directives create what is bound to their lifecycle: the effects of
@@ -12,9 +14,13 @@ import type { _readPageTransferState } from '../utils/transfer-state/transfer-st
  */
 export type _ComponentRuntime = {
   /**
-   * Creates an effect, returning the function disposing it.
+   * Creates an effect, returning what disposes it: the effect itself, or a function.
+   *
+   * N.B. Deliberate, to save memory: the scope of the component, or of the directive, keeps the effect itself among its
+   * cleanups (see `Unlistener`), instead of a function created for each effect only to dispose it. Do not go back to
+   * returning a function.
    */
-  readonly effect: typeof effect;
+  readonly effect: (fn: NoArgsVoidFunction, options?: EffectOptions) => Unlistener;
   /**
    * Creates a component bound to the context its owner returns.
    */
