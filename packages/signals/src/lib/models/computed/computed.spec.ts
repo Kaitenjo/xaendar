@@ -421,6 +421,51 @@ describe('Computed', () => {
       expect(state.getSinks(PRIVATE)).not.toContain(computed);
     });
 
+    it('notifies a Watcher that watched it while stale when a source changes again, once', () => {
+      const state = new State(1);
+      const computed = new Computed(() => state.get());
+      computed.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(computed);
+      expect(notify).not.toHaveBeenCalled();
+
+      state.set(3);
+      state.set(4);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(computed.get()).toBe(4);
+    });
+
+    it('notifies a Watcher of an outer Computed watched while stale, through the inner one', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const outer = new Computed(() => inner.get() * 10);
+      outer.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(outer);
+
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(outer.get()).toBe(30);
+    });
+
+    it('does not notify again a Watcher of a Computed read once watched, before the next change', () => {
+      const state = new State(1);
+      const computed = new Computed(() => state.get());
+      computed.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(computed);
+      expect(computed.get()).toBe(2);
+
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+    });
+
     it('stays a sink of its sources while another sink remains', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
