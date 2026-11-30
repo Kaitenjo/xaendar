@@ -48,8 +48,18 @@ describe('toSameOriginPath()', () => {
     expect(toSameOriginPath('/..//evil.com/x?q=1')).toBe('/evil.com/x?q=1');
   });
 
+  it('reads the path of a URL of another scheme again as a path, its backslashes as slashes', () => {
+    expect(toSameOriginPath(`x:/${BACKSLASH}evil.com/x?q=1`)).toBe('/evil.com/x?q=1');
+    expect(toSameOriginPath(`x:${BACKSLASH}${BACKSLASH}evil.com/x`)).toBe('/evil.com/x');
+    expect(toSameOriginPath('x:a/../..//evil.com/x')).toBe('/evil.com/x');
+  });
+
+  it('gives a path starting with a slash for a URL whose path has none', () => {
+    expect(toSameOriginPath('mailto:someone@example.com')).toBe('/someone@example.com');
+  });
+
   it('gives a path that keeps the origin of any base it is resolved against', () => {
-    const targets = ['//evil.com/x', '//host//evil.com/x', `//host/${BACKSLASH}evil.com/x`, '/..//evil.com/x', `/${BACKSLASH}${BACKSLASH}evil.com/x`, `/${TAB}/evil.com/x`, 'http://evil.com//evil.com/x', `htt${CARRIAGE_RETURN}ps://evil.com/x`];
+    const targets = ['//evil.com/x', '//host//evil.com/x', `//host/${BACKSLASH}evil.com/x`, '/..//evil.com/x', `/${BACKSLASH}${BACKSLASH}evil.com/x`, `/${TAB}/evil.com/x`, 'http://evil.com//evil.com/x', `htt${CARRIAGE_RETURN}ps://evil.com/x`, `x:/${BACKSLASH}evil.com/x`, `x:${BACKSLASH}${BACKSLASH}evil.com/x`];
 
     for (let i = 0; i < targets.length; i++) {
       expect(new URL(toSameOriginPath(targets[i]), 'https://api.example.com').origin).toBe('https://api.example.com');
