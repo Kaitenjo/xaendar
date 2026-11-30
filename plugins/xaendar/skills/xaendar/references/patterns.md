@@ -203,9 +203,14 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 ## Overlays
 
-- Above the page without moving anything: `popover` (`popovertarget`, `popovertargetaction="hide"`, `showPopover()`) for menus, tooltips, pickers; `<dialog>` with `showModal()` for modals (focus trapped, page inert). They escape `overflow` and `z-index` (top layer) and keep the rules, bindings and server rendering of the component. Place them with CSS anchor positioning (`anchor-name` on the trigger, `position-anchor` and `anchor()` on the popover). Write the value of `popover` (`popover="auto"`).
+- Above the page without moving anything: `popover` (`popovertarget`, `popovertargetaction="hide"`, `showPopover()`) for menus, tooltips, pickers; `<dialog>` with `showModal()` for modals (focus trapped, page inert). They escape `overflow` and `z-index` (top layer) and keep the rules, bindings and server rendering of the component. Place them with CSS anchor positioning (`anchor-name` on the trigger, `position-anchor` and `anchor()` on the popover). A bare `popover` is `popover=""` (auto), as in HTML.
 - Toasts and notifications added by code: `createComponent(Toast, { target: document.body })`.
 - Only a part that must live elsewhere in the DOM (a drawer in the body, content in a layout container): `@@portal` of `@xaendar/directives`, never on an element at the top of a `@for` row.
+
+## Keyboard focus
+
+- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="{ 'horizontal' }"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
+- A panel above the page that is not a `<dialog>` (a drawer, a popup, an overlay moved by `@@portal`): `@@focusTrap(active="{ open() }")`, plus `(keydown.escape)` to close it. The focus goes back to the opener when it closes. A modal is a `<dialog>` with `showModal()`.
 
 ## Conflicting selectors
 

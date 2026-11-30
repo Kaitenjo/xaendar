@@ -440,6 +440,30 @@ Angular's `ngComponentOutlet`: creates the component of the class `component` (r
 
 Moves the element, once rendered, to the end of `target` (an element, a CSS selector matched in the document, `document.body` by default; a change moves it again; a selector matching nothing throws), inside an `<xd-portal>` (`display: contents`) whose shadow root adopts the stylesheets of the component: its rules keep applying, its bindings, listeners, effects and directives follow the template, and the template removes it. What depends on the place changes: inherited properties and custom properties come from the target (put a theme on `:root`), `:host` is the holder (put states as classes on the element), `::part()` and the slots of the component no longer reach it, bubbling events reach the target, not the component. The server renders it in place; the browser moves it at hydration. Throws in development at the top of a row of a `@for` (apply it inside the row). Prefer `popover` / `<dialog>` with `showModal()` (top layer, nothing moved) for what only has to be above the page.
 
+### RovingFocusDirective (`@@rovingFocus`)
+
+```html
+<div role="tablist" @@rovingFocus(orientation="{ 'horizontal' }")>
+  @for (tab of tabs; track tab.id) {
+    <button role="tab" aria-selected="{ tab.id === selected() }" (focus)="selected.set(tab.id)">{ tab.label }</button>
+  }
+</div>
+<div role="toolbar" @@rovingFocus(items="button" orientation="{ 'horizontal' }" wrap="{ false }")>…</div>
+```
+
+The roving tabindex of a composite widget (Angular CDK's `FocusKeyManager`): the group is one stop of the Tab key, its active item `tabindex="0"` and the others `-1`; the arrows of `orientation` (`'vertical'` default, `'horizontal'` swapped in RTL, `'both'`; a literal union: bind it with braces, a static value is a `string`), `Home` and `End` move the focus, `wrap` (`true`) goes round. `items`: a CSS selector of descendants, by default the ARIA roles `tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`, `row`; disabled, `aria-disabled="true"`, hidden and inert items skipped; items a `@for`/`@if` adds or removes followed (`MutationObserver`). Active at first: the `aria-selected`/`aria-checked`/`aria-current` item, else the first; an item focused by mouse or code becomes active. It only moves the focus: selecting on focus is the component's choice (`(focus)`). Items in a child component's shadow root are not found. Browser only: no `tabindex` written on the server. Exported type `RovingFocusOrientation`.
+
+### FocusTrapDirective (`@@focusTrap`)
+
+```html
+@if (open()) {
+  <div role="dialog" aria-modal="true" @@focusTrap (keydown.escape)="open.set(false)">…</div>
+}
+<aside class="drawer" @@focusTrap(active="{ drawerOpen() }" restoreFocus="{ false }")>…</aside>
+```
+
+Keeps the focus inside the element while `active` (`true` default; Angular CDK's `cdkTrapFocus`): Tab and Shift+Tab go round its tabbable elements, those components render in their open shadow roots and slots included (tree order, positive `tabindex` order not followed), and a focus moving outside is brought back. Activated, it focuses a microtask later (once the content rendered) the first `[autofocus]`, else the first tabbable, else the element (`tabindex="-1"` added if it has none); deactivated or destroyed, it gives the focus back to the element holding it before when `restoreFocus` (`true`) and it is still connected. Nested traps: only the innermost active one holds the focus. Escape is not handled: bind `(keydown.escape)`. Prefer `<dialog>` with `showModal()` for a modal (traps the focus, page inert); use it for drawers, popups, `@@portal` overlays. Browser only.
+
 ### InnerHtmlDirective (`@@innerHtml`)
 
 ```html
