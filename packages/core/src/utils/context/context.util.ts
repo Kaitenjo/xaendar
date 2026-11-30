@@ -115,6 +115,13 @@ let inlineStrategy: NodeStrategy = CREATE_NODES;
 export const LEAVE_TIMEOUT = 5000;
 
 /**
+ * The number of cleanups up to which a slot holds them in an array of their exact number (see {@link pushCleanup}):
+ * past it the array grows by itself, since copying it for each cleanup added would take a time growing with the square
+ * of their number, as for a scope the code of the application gives thousands of components to.
+ */
+const EXACT_CLEANUPS = 16;
+
+/**
  * The scopes whose nodes may have registered a handler with `onLeave`: clearing one of them reads the handler of the
  * nodes at its top (see {@link markLeavingScope}). `null` until the first handler is registered.
  *
@@ -399,7 +406,7 @@ export function clearInline(scope: _Context, branch: InlineBranch, detach: boole
   }
 
   if (cleanup !== undefined) {
-    runCleanups(scope[base + cleanup] as Cleanup | Cleanup[] | undefined);
+    forEachCleanup(scope, base + cleanup, runCleanupReporting, undefined);
   }
 
   // Emptied as created: a binding not bound yet is passed over by a refresh
@@ -578,15 +585,7 @@ export function getNodeStrategy(scope: _Context): NodeStrategy {
  */
 export function setNodeStrategy(scope: _Context, nodeStrategy: NodeStrategy): void {
   setStrategy(scope, nodeStrategy);
-  const cleanup = scope[CLEANUP];
-  if (Array.isArray(cleanup)) {
-    for (let i = 0; i < cleanup.length; i++) {
-      setHeldNodeStrategy(cleanup[i], nodeStrategy);
-    }
-  } else if (cleanup) {
-    setHeldNodeStrategy(cleanup, nodeStrategy);
-  }
-
+  forEachCleanup(scope, CLEANUP, setHeldNodeStrategy, nodeStrategy);
   forEachChild(scope, setNodeStrategy, nodeStrategy);
 }
 
@@ -673,7 +672,7 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
     disposeSites(scope, sites, bindings!);
   }
 
-  runCleanups(scope[CLEANUP]);
+  forEachCleanup(scope, CLEANUP, runCleanupReporting, undefined);
   if (containers !== undefined) {
     const holder = detach ? scope : null;
     for (let i = containers; i < scope.length; i += CONTAINER_SLOTS) {
@@ -824,17 +823,25 @@ function isInline(content: Container): content is InlineBranch {
 /**
  * Adds a cleanup to a slot holding cleanups (see {@link addCleanup}).
  *
+ * N.B. Deliberate, to save memory: a lone cleanup is kept as it is, and the ones after it in an array of their exact
+ * number, replaced by a longer one each time a cleanup is added, up to {@link EXACT_CLEANUPS}. A `push` into an array of
+ * the exact length makes room for sixteen more items: the third cleanup of a scope cost it 64 bytes of room it never
+ * used, as the listeners, the directives and the effects of every element or component holding a few of them. What
+ * runs the cleanups follows the array replacing the one it runs (see {@link forEachCleanup}). Do not `push` into the
+ * small arrays.
+ *
  * @param scope - The scope.
  * @param slot - The slot.
  * @param cleanup - The cleanup.
  */
 function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): void {
   const current = scope[slot] as Cleanup | Cleanup[] | null | undefined;
-  if (Array.isArray(current)) {
-    current.push(cleanup);
-  } else {
-    // The second cleanup gets an array of exactly two items: a push into an empty array would reserve room for many more
+  if (!Array.isArray(current)) {
     scope[slot] = current ? [current, cleanup] : cleanup;
+  } else if (current.length < EXACT_CLEANUPS) {
+    scope[slot] = current.concat(cleanup);
+  } else {
+    current.push(cleanup);
   }
 }
 
@@ -987,25 +994,45 @@ function disposeSites(scope: _Context, sites: readonly BindingSite[], base: numb
 }
 
 /**
- * Runs the cleanups of a slot holding them (see {@link addCleanup}).
+ * Visits the cleanups of a slot holding them (see {@link addCleanup}), in the order they were registered, the ones
+ * registered meanwhile included when the slot held several already: the array holding them is read as it is at each
+ * step, and so is the longer one replacing it when a cleanup is added (see {@link pushCleanup}).
  *
- * A cleanup throwing, as the `onDestroy` of a directive, is reported in a microtask: the other cleanups, and the rest of
- * the clearing, still run, or the listeners, the effects and the scopes after it would stay alive.
- *
- * @param cleanup - What the slot holds: a single cleanup, an array of them from the second, nothing.
+ * @template Argument - What the visit receives besides the cleanup.
+ * @param scope - The scope.
+ * @param slot - The slot.
+ * @param visit - The visit, a function of a module, never a closure.
+ * @param argument - What the visit receives besides the cleanup.
  */
-function runCleanups(cleanup: Cleanup | Cleanup[] | null | undefined): void {
-  if (Array.isArray(cleanup)) {
-    for (let i = 0; i < cleanup.length; i++) {
-      runCleanupReporting(cleanup[i]);
+function forEachCleanup<Argument>(scope: _Context, slot: number, visit: (cleanup: Cleanup, argument: Argument) => void, argument: Argument): void {
+  let cleanups = scope[slot] as Cleanup | Cleanup[] | null | undefined;
+  if (!Array.isArray(cleanups)) {
+    if (cleanups) {
+      visit(cleanups, argument);
     }
-  } else if (cleanup) {
-    runCleanupReporting(cleanup);
+
+    return;
+  }
+
+  for (let i = 0; ; i++) {
+    if (i >= cleanups.length) {
+      const current = scope[slot] as Cleanup | Cleanup[] | null | undefined;
+      if (current === cleanups || !Array.isArray(current) || current.length <= i) {
+        return;
+      }
+
+      // The cleanups added meanwhile follow the ones visited, in the array that took the place of this one
+      cleanups = current;
+    }
+
+    visit(cleanups[i], argument);
   }
 }
 
 /**
- * Runs a cleanup of a scope being cleared, reporting its error (see {@link runCleanups}).
+ * Runs a cleanup of a scope being cleared, reporting its error in a microtask: a cleanup throwing, as the `onDestroy`
+ * of a directive, does not stop the other cleanups nor the rest of the clearing, or the listeners, the effects and the
+ * scopes after it would stay alive.
  *
  * @param cleanup - The cleanup.
  */
@@ -1129,15 +1156,7 @@ function refreshScope(scope: _Context): void {
     refreshSites(scope, sites, bindings!);
   }
 
-  const cleanup = scope[CLEANUP];
-  if (Array.isArray(cleanup)) {
-    for (let i = 0; i < cleanup.length; i++) {
-      refreshCleanup(cleanup[i]);
-    }
-  } else if (cleanup) {
-    refreshCleanup(cleanup);
-  }
-
+  forEachCleanup(scope, CLEANUP, refreshCleanup, undefined);
   // The containers are read when their turn comes: a binding run again may have shown another branch, or other rows
   if (containers !== undefined) {
     for (let i = containers; i < scope.length; i += CONTAINER_SLOTS) {
