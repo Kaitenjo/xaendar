@@ -2492,6 +2492,12 @@
           "title": "Opzioni e this",
           "p1": "<code>computed(fn, opzioni)</code> accetta l’opzione <code>equals</code>: quando il nuovo risultato è uguale a quello in cache, chi dipende dal signal non viene avvisato di alcun cambiamento. Dentro una <code>function</code> normale, <code>this</code> è il <code>Signal.Computed</code> sottostante; le arrow function mantengono il <code>this</code> della classe."
         },
+        "writable": {
+          "title": "Computed impostabili",
+          "p1": "<code>computed(fn, { writable: true })</code> restituisce un <a href=\"#/it/reference/api/core/signals/WritableComputed\"><code>WritableComputed</code></a>: un computed con <code>set</code>, <code>update</code> e <code>asReadonly</code>. Il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; allora <code>fn</code> gira di nuovo. Riceve il valore precedente, impostato o derivato, <code>undefined</code> la prima volta: può tenere una scelta dell'utente finché è ancora valida.",
+          "example1": "Un piano scelto dall'utente, tenuto finché è mostrato",
+          "p2": "Scegli Team, poi mostra solo i piani economici: Team c'è ancora, quindi resta selezionato. Scegli Business e fai lo stesso: non c'è più, quindi <code>fn</code> torna al primo piano. Usalo dove Angular usa <code>linkedSignal</code>, invece di un signal riscritto da un effect. Un computed impostabile costa tre signal invece di uno: chiedilo solo dove il valore viene impostato."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "example1": "Signal derivati che si leggono a vicenda lanciano un errore",
@@ -2500,8 +2506,8 @@
             "body": "Un signal derivato può essere eseguito in momenti imprevedibili — o mai, se nessuno lo legge. Non scrivere signal e non eseguire effetti collaterali in <code>fn</code>: usa un <a href=\"#/it/signals/effects\">effetto</a>."
           },
           "callout3": {
-            "heading": "È in sola lettura",
-            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>. Per cambiarne il valore, cambia le sue dipendenze."
+            "heading": "In sola lettura, salvo writable",
+            "body": "La funzione restituita da <code>computed()</code> ha <code>get()</code> ma non <code>set()</code> né <code>update()</code>: per cambiarne il valore, cambia le sue dipendenze, oppure crealo con <code>{ writable: true }</code>. Un computed non impostabile non riceve mai il valore precedente."
           }
         },
         "summary": {
@@ -2512,7 +2518,9 @@
           "td2": "Crea un signal in sola lettura derivato dai signal letti da <code>fn</code>.",
           "td3": "Legge il valore, valutando <code>fn</code> se serve; rilancia un errore in cache.",
           "td4": "<a href=\"#/it/reference/api/core/signals/computed\"><code>opzioni.equals</code></a>",
-          "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default."
+          "td5": "Decide se un nuovo risultato è un cambiamento, <code>Object.is</code> di default.",
+          "td6": "<a href=\"#/it/reference/api/core/signals/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
+          "td7": "Aggiunge <code>set</code> e <code>update</code>: il valore impostato viene letto finché un signal letto da <code>fn</code> non cambia; <code>fn</code> riceve il valore precedente."
         }
       },
       "effects": {

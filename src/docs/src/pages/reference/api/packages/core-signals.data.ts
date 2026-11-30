@@ -6,7 +6,7 @@ import { INFINITE_LOOP } from '../../../signals/effects/effects.snippets';
 import { SIGNAL_API } from '../../../signals/overview/overview.snippets';
 import { MEMBERS, STORE } from '../../../signals/shared-state/shared-state.snippets';
 import type { ApiPackage } from '../api.data';
-import { COMPUTED_EQUALS, COMPUTED_MEMBER, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
+import { COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
 import { QUERY_READ } from './core.snippets';
 
 /**
@@ -53,12 +53,13 @@ export const CORE_SIGNALS_API: ApiPackage = {
     {
       name: 'computed',
       kind: 'function',
-      signature: 'function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, \'equals\'>): Computed<Value>',
+      signature: `function computed<Value = unknown>(value: (this: Signal.Computed<Value>) => Value, options?: Pick<SignalOptions<Value>, 'equals'> & { writable?: false }): Computed<Value>;
+function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previous: Value | undefined) => Value, options: Pick<SignalOptions<Value>, 'equals'> & { writable: true }): WritableComputed<Value>;`,
       members: [
         {
           name: 'value',
           group: 'parameters',
-          signature: 'value: (this: Signal.Computed<Value>) => Value',
+          signature: 'value: (this: Signal.Computed<Value>, previous: Value | undefined) => Value',
           snippets: [COMPUTED_THIS]
         },
         {
@@ -66,6 +67,12 @@ export const CORE_SIGNALS_API: ApiPackage = {
           group: 'options',
           signature: 'equals?: SignalEqual<Value>',
           snippets: [COMPUTED_EQUALS]
+        },
+        {
+          name: 'writable',
+          group: 'options',
+          signature: 'writable?: boolean',
+          snippets: [COMPUTED_WRITABLE]
         }
       ],
       usage: [
@@ -195,6 +202,38 @@ export const CORE_SIGNALS_API: ApiPackage = {
         { key: 'readOnlyViews', snippets: [STORE] }
       ],
       guides: ['signals/computed', 'signals/shared-state']
+    },
+    {
+      name: 'WritableComputed',
+      kind: 'type',
+      signature: `type WritableComputed<Value = unknown> = Computed<Value> & {
+  set(value: Value): void;
+  update(updater: (previous: Value) => Value): void;
+  asReadonly(): Computed<Value>;
+}`,
+      members: [
+        {
+          name: 'get',
+          group: 'methods',
+          signature: 'get(): Value'
+        },
+        {
+          name: 'set',
+          group: 'methods',
+          signature: 'set(value: Value): void'
+        },
+        {
+          name: 'update',
+          group: 'methods',
+          signature: 'update(updater: (previous: Value) => Value): void'
+        },
+        {
+          name: 'asReadonly',
+          group: 'methods',
+          signature: 'asReadonly(): Computed<Value>'
+        }
+      ],
+      guides: ['signals/computed']
     },
     {
       name: 'InputSignal',

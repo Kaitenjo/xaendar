@@ -2492,6 +2492,12 @@
           "title": "Options and this",
           "p1": "<code>computed(fn, options)</code> accepts the <code>equals</code> option: when the new result equals the cached one, the consumers are not told that anything changed. Inside a regular <code>function</code>, <code>this</code> is the underlying <code>Signal.Computed</code>; arrow functions keep the <code>this</code> of the class."
         },
+        "writable": {
+          "title": "Writable computed signals",
+          "p1": "<code>computed(fn, { writable: true })</code> returns a <a href=\"#/en/reference/api/core/signals/WritableComputed\"><code>WritableComputed</code></a>: a computed signal with <code>set</code>, <code>update</code> and <code>asReadonly</code>. The value set is read until a signal <code>fn</code> reads changes; then <code>fn</code> runs again. It receives the previous value, the one set or the one it derived, <code>undefined</code> at first: it can keep a choice of the user while it is still valid.",
+          "example1": "A plan picked by the user, kept while it is shown",
+          "p2": "Pick Team, then show only the cheap plans: Team is still there, so it stays selected. Pick Business and do the same: it is gone, so <code>fn</code> falls back on the first plan. Use it where Angular uses <code>linkedSignal</code>, instead of a signal written back by an effect. A writable computed signal costs three signals instead of one: ask for it only where the value is set."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "example1": "Computed signals reading each other throw",
@@ -2500,8 +2506,8 @@
             "body": "A computed signal can run at unpredictable times — or not at all, if nobody reads it. Do not write signals or perform side effects in <code>fn</code>: use an <a href=\"#/en/signals/effects\">effect</a>."
           },
           "callout3": {
-            "heading": "It is read-only",
-            "body": "The function returned by <code>computed()</code> has <code>get()</code> but no <code>set()</code> or <code>update()</code>. To change the value, change its dependencies."
+            "heading": "Read-only unless writable",
+            "body": "A computed signal has <code>get()</code> but no <code>set()</code> or <code>update()</code>: to change the value, change its dependencies, or create it with <code>{ writable: true }</code>. A computed signal that is not writable never receives the previous value."
           }
         },
         "summary": {
@@ -2512,7 +2518,9 @@
           "td2": "Creates a read-only signal derived from the signals <code>fn</code> reads.",
           "td3": "Reads the value, evaluating <code>fn</code> if needed; rethrows a cached error.",
           "td4": "<a href=\"#/en/reference/api/core/signals/computed\"><code>options.equals</code></a>",
-          "td5": "Decides whether a new result is a change, <code>Object.is</code> by default."
+          "td5": "Decides whether a new result is a change, <code>Object.is</code> by default.",
+          "td6": "<a href=\"#/en/reference/api/core/signals/WritableComputed\"><code>computed(fn, { writable: true })</code></a>",
+          "td7": "Adds <code>set</code> and <code>update</code>: the value set is read until a signal <code>fn</code> reads changes; <code>fn</code> receives the previous value."
         }
       },
       "effects": {

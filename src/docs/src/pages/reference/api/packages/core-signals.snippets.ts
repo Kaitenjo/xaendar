@@ -26,6 +26,35 @@ private _computeDoneNames(): string[] {
 };
 
 /**
+ * The snippet `computed-writable.ts`, shown by the API reference of core-signals.
+ */
+export const COMPUTED_WRITABLE: SourceFile = {
+  name: 'computed-writable.ts',
+  lang: 'ts',
+  code: `/**
+ * The page shown: the first one, or the one the user went to, until the results change.
+ */
+public readonly page = computed(() => this._computePage(), { writable: true });
+
+/**
+ * Computes the value of \`page\`.
+ *
+ * @returns The first page, read again whenever the results change.
+ */
+private _computePage(): number {
+  this.results();
+  return 1;
+}
+
+/**
+ * Goes to the next page: \`page\` keeps it until \`results\` changes.
+ */
+public next(): void {
+  this.page.update(page => page + 1);
+}`
+};
+
+/**
  * The snippet `computed-member.ts`, shown by the API reference of core-signals.
  */
 export const COMPUTED_MEMBER: SourceFile = {

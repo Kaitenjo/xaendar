@@ -1,0 +1,16 @@
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+
+<ul>
+  @for (plan of plans(); track plan.name) {
+    <li>
+      <button class.selected="{ plan.name === selected() }" (click)="selected.set(plan.name)">
+        { plan.name }, { plan.price } €
+      </button>
+    </li>
+  }
+</ul>
+<p>
+  Selected:
+  <strong>{ selected() }</strong>
+</p>
+<ex-button (click)="toggleCheap()">{ cheapOnly() ? 'Show every plan' : 'Show only plans under 20 €' }</ex-button>
