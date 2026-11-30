@@ -6,6 +6,7 @@ import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
+import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
  * The fields of the `package.json` of a library left out of its package: they serve its development only.
@@ -197,7 +198,7 @@ function toPackageModule(module: string, base: string): string {
 }
 
 /**
- * Writes the `exports` of the package of a library.
+ * Writes the `exports` of the package of a library, with `./jsx` and `./vue` when it defines elements.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -210,6 +211,12 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
     if (paths[i] !== '.') {
       exports[paths[i]] = toConditions(paths[i].slice(2), ssr);
     }
+  }
+
+  // The declarations typing the elements in JSX and in Vue, which an application imports when it uses them there
+  if (collectLibraryElements(analysis)?.length) {
+    exports['./jsx'] = { types: `./${JSX_DECLARATIONS}` };
+    exports['./vue'] = { types: `./${VUE_DECLARATIONS}` };
   }
 
   exports['./package.json'] = './package.json';

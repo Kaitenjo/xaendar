@@ -11,6 +11,7 @@ import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/works
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 
 /**
@@ -28,7 +29,8 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *   directive, named after its path relative to the folder of the entry (`card/card.xd.component.js`), the templates
  *   compiled into them, the packages the library depends on, the Xaendar ones included, left to the application;
  * - with `ssr`, the same modules compiled for the server, in `server`;
- * - the declarations of the modules (`.d.ts`);
+ * - the declarations of the modules (`.d.ts`), and the ones typing its elements in the DOM, in JSX and in Vue (see
+ *   `writeLibraryElementTypes`);
  * - `xaendar-manifest.json`, describing the components and the directives it exports (see `LibraryManifest`);
  * - its `package.json` (see `createLibraryPackageJson`), and the `README.md` and the license of the library.
  *
@@ -57,6 +59,11 @@ export async function buildLibrary(options: BuildLibraryOptions): Promise<void> 
   }
 
   emitLibraryDeclarations(program, analysis.base);
+  const elements = collectLibraryElements(analysis);
+  if (elements?.length) {
+    await writeLibraryElementTypes(outDir, analysis, elements);
+  }
+
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
   await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion), null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {

@@ -199,6 +199,15 @@ describe('createLibraryPackageJson()', () => {
     });
   });
 
+  it('exports the declarations typing its elements in JSX and in Vue when the library defines elements', () => {
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', component('Card', 'number')]]), false, '1.2.0');
+
+    expect(packageJson.exports).toMatchObject({
+      './jsx': { types: './xaendar-jsx.d.ts' },
+      './vue': { types: './xaendar-vue.d.ts' }
+    });
+  });
+
   it('exports only the code of the browser of a library not rendering on the server', () => {
     const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([]), false, '1.2.0');
 

@@ -36,6 +36,11 @@ vi.mock('../library-declarations/library-declarations.utils', () => ({
   emitLibraryDeclarations: vi.fn()
 }));
 
+vi.mock('../library-element-types/library-element-types.utils', () => ({
+  collectLibraryElements: vi.fn(),
+  writeLibraryElementTypes: vi.fn()
+}));
+
 vi.mock('../library-package/library-package.utils', () => ({
   createLibraryManifest: vi.fn(() => ({ schemaVersion: 1 })),
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
@@ -50,6 +55,7 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { buildLibrary } from './build-library';
 
@@ -122,5 +128,17 @@ describe('buildLibrary()', () => {
     expect(disposeLanguageService).toHaveBeenCalledOnce();
     expect(createLibraryProgram).toHaveBeenCalledWith(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }), resolvePosixPath('/ws/dist/charts'));
     expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false);
+  });
+
+  it('writes the declarations typing its elements when the library defines some', async () => {
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card' }];
+    vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(writeLibraryElementTypes).not.toHaveBeenCalled();
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
+    expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements);
   });
 });
