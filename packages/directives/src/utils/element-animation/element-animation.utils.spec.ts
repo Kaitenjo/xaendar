@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enterElement, leaveElement } from './element-animation.utils';
 
 /**
@@ -19,9 +19,21 @@ function reduceMotion(reduce: boolean): void {
 }
 
 /**
- * Dispatches on a target the end of an animation or a transition, which bubbles, as the browsers do.
+ * The time `Date.now()` gives, moved by the ends of the animations.
+ */
+let clock = 0;
+
+beforeEach(() => {
+  clock = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => clock);
+});
+
+/**
+ * Dispatches on a target the end of an animation or a transition, which bubbles, as the browsers do, once its time has
+ * passed.
  */
 function end(target: Element, type: string, elapsedTime: number): void {
+  clock = Math.max(clock, elapsedTime * 1000);
   const event = new Event(type, { bubbles: true });
   Object.defineProperty(event, 'elapsedTime', { value: elapsedTime });
   target.dispatchEvent(event);

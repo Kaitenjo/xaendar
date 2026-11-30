@@ -26,12 +26,12 @@ export function prefersReducedMotion(): boolean {
  */
 export function playClass(element: Element, className: string): Promise<void> | undefined {
   element.classList.add(className);
-  const { duration, end } = readAnimationTimes(element);
+  const { end } = readAnimationTimes(element);
   if (end === 0) {
     return undefined;
   }
 
-  return new Promise<void>(resolve => new AnimationEnd(element, duration, end, resolve));
+  return new Promise<void>(resolve => new AnimationEnd(element, end, resolve));
 }
 
 /**
@@ -44,29 +44,34 @@ export function readAnimationTimes(element: Element): AnimationTimes {
   const style = getComputedStyle(element);
   const animations = style.animationName === 'none' || !style.animationName
     ? NO_TIMES
-    : readTimes(style.animationDuration, style.animationDelay, style.animationIterationCount);
-  const transitions = readTimes(style.transitionDuration, style.transitionDelay, '1');
+    : readTimes(style.animationName, style.animationDuration, style.animationDelay, style.animationIterationCount);
+  const transitions = style.transitionProperty === 'none'
+    ? NO_TIMES
+    : readTimes(style.transitionProperty || 'all', style.transitionDuration, style.transitionDelay, '1');
   return { duration: Math.max(animations.duration, transitions.duration), end: Math.max(animations.end, transitions.end) };
 }
 
 /**
- * Reads the times of the animations, or of the transitions, of a computed style: the lists of their durations, delays
- * and iteration counts, each item of the shorter lists repeated as CSS does.
+ * Reads the times of the animations, or of the transitions, of a computed style: one per name, the lists of their
+ * durations, delays and iteration counts repeated as CSS does to match the number of names.
  *
+ * @param names - The names of the animations (`animation-name`), or the properties of the transitions
+ *   (`transition-property`).
  * @param durations - The durations (`0.3s, 150ms`).
  * @param delays - The delays.
  * @param iterations - The iteration counts, `1` for the transitions, which run once. `infinite` counts as one.
  * @returns The longest run, and the time the last one ends at.
  */
-function readTimes(durations: string, delays: string, iterations: string): AnimationTimes {
+function readTimes(names: string, durations: string, delays: string, iterations: string): AnimationTimes {
+  const count = names.split(',').length;
   const durationList = (durations || '0s').split(',');
   const delayList = (delays || '0s').split(',');
   const iterationList = (iterations || '1').split(',');
   let duration = 0;
   let end = 0;
-  for (let i = 0; i < durationList.length; i++) {
-    const count = Number.parseFloat(iterationList[i % iterationList.length]);
-    const run = toMilliseconds(durationList[i]) * (Number.isFinite(count) ? count : 1);
+  for (let i = 0; i < count; i++) {
+    const iterationCount = Number.parseFloat(iterationList[i % iterationList.length]);
+    const run = toMilliseconds(durationList[i % durationList.length]) * (Number.isFinite(iterationCount) ? iterationCount : 1);
     if (run > 0) {
       duration = Math.max(duration, run);
       end = Math.max(end, run + Math.max(0, toMilliseconds(delayList[i % delayList.length])));
