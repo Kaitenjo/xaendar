@@ -7,7 +7,7 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 ### `[Lexer] Unknown flow-control keyword`
 
 - **Cause:** An @ in text starts a block: a keyword written without a space before its parenthesis (@if(…)), a keyword that does not exist (@unless, @foreach), or a plain @, as in an email address.
-- **Fix:** Write a space after the keyword, and &commat; or an interpolation such as { '@' } for a literal @.
+- **Fix:** Write a space, a tab or a line break after the keyword, and &commat; or an interpolation such as { '@' } for a literal @.
 
 ### `[Lexer] Comment never closed: '<!--' without '-->'`
 
@@ -295,6 +295,21 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 
 - **Cause:** More than one expression where one is expected, as in @if (x; as y) or a; b.
 - **Fix:** Write a single expression; read the value again inside the block.
+
+### `[Parser] Expected an expression.`
+
+- **Cause:** An expression holding nothing but spaces or comments, as in @if () or title="{}", which would be written as nothing.
+- **Fix:** Write the expression; remove the binding or the block if it has none.
+
+### `[Parser] 'row(, item)' misses an expression.`
+
+- **Cause:** An argument missing from a call, as in @render row(, item) or (click)="select(, item)": the parser would drop it, passing the next argument in its place.
+- **Fix:** Write every argument, or remove the extra comma.
+
+### `[Parser] @for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. 'i = $index, c = $count'.`
+
+- **Cause:** A @for with a fourth section, as in track item; i = $index; c = $count: it would be ignored, its aliases with it.
+- **Fix:** Write the aliases in the third section, separated by commas: track item; i = $index, c = $count.
 
 ### `[Parser] 'FirstAssignment' is not allowed inside template expressions.`
 
