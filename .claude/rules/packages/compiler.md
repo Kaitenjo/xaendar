@@ -23,7 +23,7 @@ Turns a Xaendar template into a JS render-function body plus a type-check result
 ## Shared with ssr-compiler
 
 - `public-api.ts` exports the generator internals `ssr-compiler` builds on (`resolveTemplateImports`, `generator.utils`, `scope-generation`, `catch-error-generation`, `element-namespace`, `render-target`, `symbol-imports`…): change them with both generators in mind and run the `ssr-compiler` specs.
-- Also shared: `getTextSeparators` (where the server writes `<!---->` and the client consumes it), `isLastRenderedChild` (read by the server as `ServerParent.end`), `getReadForVariables`, `mapContentTemplates`, the styling utils. Change both sides together.
+- Also shared: `collectReadNames`/`readsName` (which variables a block declares: the ones of a `@for`, the error of a `@catch`), `getTextSeparators` (where the server writes `<!---->` and the client consumes it), `isLastRenderedChild` (read by the server as `ServerParent.end`), `getReadForVariables`, `mapContentTemplates`, the styling utils. Change both sides together.
 
 ## Expressions
 
@@ -65,7 +65,7 @@ Turns a Xaendar template into a JS render-function body plus a type-check result
 ## Blocks
 
 - `@client`'s `@placeholder`, `@try`'s `@catch` and `@defer`'s `@placeholder`/`@loading`/`@error` are members of their node (`ClientNode`, `TryNode`, `DeferNode`), never list nodes: walkers read them explicitly; an orphan is a parser error. A listener in a `@client` placeholder is an error (the server renders it, the browser replaces it); in a `@defer` placeholder it is allowed.
-- `@try`: the type-check writes a TS `try`/`catch` (error `unknown`); the `@catch` function writes `error` to the slot of its name. Elements are created with `_createElement`, which constructs components inside a `@try` (see `template-runtime.md`).
+- `@try`: the type-check writes a TS `try`/`catch` (error `unknown`); the `@catch` function declares the name and writes `error` to its slot only when its content reads it (`readsName` of `generator/utils/template-reads`, on `collectReadNames`, the analysis `getReadForVariables` uses, wider than needed and never narrower), and so does the `@error` of a `@defer`: an `Error` kept by a scope holds the stack of the call that threw, and what it was running. Elements are created with `_createElement`, which constructs components inside a `@try` (see `template-runtime.md`).
 - Block parentheses are optional (`lexBlockWithParameters`); `@defer` without triggers gets `['idle']`. Block parameters (`minimum`, `after`) are parsed to ms by `readBlockParameters`/`parseDuration`.
 - Triggers: `parseHydrateTriggers` (`never` alone, not after `prefetch`, no element refs) and `parseDeferTriggers` (no `never`) return `{ triggers, prefetch }`, each kind once per list. The type-check checks refs (`satisfies Element`) and observer options; `checkVariableOrder` checks options and `when`, not refs (read after the render).
 - Whole-template checks, so the editor keeps checking block contents: `checkTriggerTargets` (`visible`/`interaction`/`hover` without a ref where no element can be watched) and `checkServerBlocks` (`@hydrate`/`@client` when `ssr` is `false`; `undefined` = unknown, they pass).
