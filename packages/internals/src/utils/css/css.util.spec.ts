@@ -57,6 +57,10 @@ describe('parseStyleDeclarations()', () => {
     expect(parseStyleDeclarations('color; : red; width: ; top: !important; color: red; margin: 0; color: blue')).toEqual(['margin', '0', 'color', 'blue']);
   });
 
+  it('keeps the last value of a property whose name is also the value of an earlier one', () => {
+    expect(parseStyleDeclarations('will-change: transform; transform: none; transform: scale(2)')).toEqual(['will-change', 'transform', 'transform', 'scale(2)']);
+  });
+
   it('closes a declaration left open by a parenthesis at the end of the text', () => {
     expect(parseStyleDeclarations('a: b; background: url(x;y')).toEqual(['a', 'b', 'background', 'url(x;y']);
     expect(parseStyleDeclarations('a: b) c; d: e')).toEqual(['a', 'b) c', 'd', 'e']);
