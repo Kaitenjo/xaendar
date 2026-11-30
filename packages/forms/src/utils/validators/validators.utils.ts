@@ -142,9 +142,10 @@ export function max(limit: ValueOrGetter<number>, message?: string): FormValidat
 }
 
 /**
- * Requires a text to match a pattern. A text pattern must match the whole value, as the `pattern` of a field does; a
- * regular expression is used as it is, anchored or not, and its `lastIndex` is reset so a global one gives the same
- * answer each time. An empty value passes. Sets `patternMismatch`.
+ * Requires a text to match a pattern. A text pattern is read as the `pattern` of a field reads it: it must match the
+ * whole value, compiled with the `v` flag (`\p{Lu}`, set operations), and a pattern the flag rejects (`[(]`) lets any
+ * value pass, as a field ignores it. A regular expression is used as it is, anchored or not, and its `lastIndex` is reset
+ * so a global one gives the same answer each time. An empty value passes. Sets `patternMismatch`.
  *
  * @param expected - The pattern, or a function giving it.
  * @param message - The message of the error.
@@ -157,10 +158,28 @@ export function pattern(expected: ValueOrGetter<RegExp | string>, message = 'The
     }
 
     const source = read(expected);
-    const expression = typeof source === 'string' ? new RegExp(`^(?:${source})$`) : source;
+    const expression = typeof source === 'string' ? toFieldPattern(source) : source;
+    if (!expression) {
+      return undefined;
+    }
+
     expression.lastIndex = 0;
     return expression.test(String(value)) ? undefined : { patternMismatch: message };
   };
+}
+
+/**
+ * Compiles a text pattern as a field compiles its `pattern`: anchored, with the `v` flag.
+ *
+ * @param source - The pattern.
+ * @returns The regular expression, `undefined` for a pattern the `v` flag rejects, which a field ignores.
+ */
+function toFieldPattern(source: string): RegExp | undefined {
+  try {
+    return new RegExp(`^(?:${source})$`, 'v');
+  } catch {
+    return undefined;
+  }
 }
 
 /**
