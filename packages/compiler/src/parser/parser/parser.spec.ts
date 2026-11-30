@@ -23,6 +23,15 @@ describe('Parser', () => {
     expect(error?.message).toContain('[Ln 1, Col 2561] - The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template');
   });
 
+  it.each([
+    ['a missing argument of @render', '@render row(, item)', 'misses an expression'],
+    ['an empty condition of @if', '@if () { x }', 'Expected an expression'],
+    ['a missing argument of an event handler', '<button (click)="a(, 1)"></button>', 'Expected an expression'],
+    ['an empty interpolation of a property', '<p title="{}"></p>', 'Expected an expression']
+  ])('rejects %s, which would be written as nothing', (_description, template, detail) => {
+    expect(() => parse(template)).toThrow(detail);
+  });
+
   it('parses every kind of top-level node', () => {
     const nodes = parse('@import { A } from \'./a\'\n<div></div>hello{value}');
     expect(nodes.map(n => n.type)).toEqual([
