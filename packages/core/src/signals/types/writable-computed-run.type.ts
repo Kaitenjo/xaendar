@@ -1,7 +1,7 @@
 import type { WritableComputedOverride } from './writable-computed-override.type';
 
 /**
- * The state of a writable computed signal, kept under `WRITABLE_RUN` of its getter.
+ * The state of a writable computed signal, which its getter gives when called with `WRITABLE_RUN`.
  *
  * @template Value - The type of the value.
  */

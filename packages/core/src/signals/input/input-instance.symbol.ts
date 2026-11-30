@@ -1,12 +1,13 @@
 import type { SettableInputSignal } from '../types/settable-input-signal.type';
 
 /**
- * The key under which the getter returned by `input()` keeps the `transform` of its options, applied by `set`.
+ * The key the getter returned by `input()` is called with to give the `transform` of its options, applied by `set`.
  */
 export const TRANSFORM = Symbol('transform');
 
 /**
- * The key under which the getter returned by `input()` keeps its initial value, restored by `reset`.
+ * The key the getter returned by `input()` is called with to give its initial value, restored by `reset`: the models
+ * keep theirs under it on the prototype of their accessor.
  */
 export const INITIAL_VALUE = Symbol('initialValue');
 

@@ -15,7 +15,7 @@ const SIGNAL_PROTOTYPE = Object.create(Function.prototype, {
      * @param value - The new value.
      */
     value(value: unknown): void {
-      this[NODE].set(value);
+      this(NODE).set(value);
     }
   },
   get: {
@@ -25,7 +25,7 @@ const SIGNAL_PROTOTYPE = Object.create(Function.prototype, {
      * @returns The current value.
      */
     value(): unknown {
-      return this[NODE].get();
+      return this();
     }
   },
   asReadonly: {
@@ -48,7 +48,7 @@ const SIGNAL_PROTOTYPE = Object.create(Function.prototype, {
      * @param updater - Function receiving the previous value and returning the next one.
      */
     value(updater: (previous: unknown) => unknown): void {
-      const node = this[NODE];
+      const node = this(NODE);
       node.set(updater(untracked(() => node.get())));
     }
   }
@@ -60,14 +60,18 @@ const SIGNAL_PROTOTYPE = Object.create(Function.prototype, {
  * Returns a callable getter that reads the current value, whose prototype holds the `get` and `set`
  * of the underlying {@link Signal.State} and an `update` method to derive the next value from the previous one.
  *
+ * N.B. Deliberate, to save memory: the getter keeps the state in its closure and gives it to the methods of its
+ * prototype when called with {@link NODE}, instead of keeping it in a property of its own too, which cost every signal
+ * the array of its properties (20 bytes) on top of the context of the closure. The call without argument is told first,
+ * so that reading the signal costs nothing more; any other argument reads the value, as a function ignoring its
+ * arguments does (`items.map(count)`). Do not give the getter properties of its own.
+ *
  * @template T - The type of the stored value. Defaults to `unknown`.
  * @param value - The initial value of the signal.
  * @param options - Configuration options for the signal.
  * @returns A {@link SignalType} instance.
  */
 export function signal<T = unknown>(value: T, options?: SignalOptions<T>): SignalType<T> {
-  const signal = new Signal.State(value, options);
-  const getter = () => signal.get();
-  getter[NODE] = signal;
-  return Object.setPrototypeOf(getter, SIGNAL_PROTOTYPE);
+  const node = new Signal.State(value, options);
+  return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, SIGNAL_PROTOTYPE);
 }

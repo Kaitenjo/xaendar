@@ -18,7 +18,7 @@ const COMPUTED_PROTOTYPE = Object.create(Function.prototype, {
      * @returns The current value.
      */
     value(): unknown {
-      return this[NODE].get();
+      return this();
     }
   }
 });
@@ -35,7 +35,7 @@ const WRITABLE_COMPUTED_PROTOTYPE = Object.create(COMPUTED_PROTOTYPE, {
      * @param value - The new value.
      */
     value(value: unknown): void {
-      setWritableComputed(this[WRITABLE_RUN], value);
+      setWritableComputed(this(WRITABLE_RUN), value);
     }
   },
   update: {
@@ -45,8 +45,8 @@ const WRITABLE_COMPUTED_PROTOTYPE = Object.create(COMPUTED_PROTOTYPE, {
      * @param updater - Function receiving the current value and returning the next one.
      */
     value(updater: (previous: unknown) => unknown): void {
-      const node = this[NODE];
-      setWritableComputed(this[WRITABLE_RUN], updater(untracked(() => node.get())));
+      const node = this(NODE);
+      setWritableComputed(this(WRITABLE_RUN), updater(untracked(() => node.get())));
     }
   },
   asReadonly: {
@@ -114,10 +114,9 @@ export function computed<Value = unknown>(value: (this: Signal.Computed<Value>, 
     return writableComputed(value, options);
   }
 
-  const signal = new Signal.Computed(value, options);
-  const getter = () => signal.get();
-  getter[NODE] = signal;
-  return Object.setPrototypeOf(getter, COMPUTED_PROTOTYPE);
+  // The getter keeps its node in its closure, and gives it when called with its key (see `signal`)
+  const node = new Signal.Computed(value, options);
+  return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, COMPUTED_PROTOTYPE);
 }
 
 /**
@@ -146,11 +145,32 @@ function writableComputed<Value>(callback: (this: Signal.Computed<Value>, previo
     }),
     written: new Signal.State(undefined, { equals: NEVER_EQUAL })
   };
-  const signal = new Signal.Computed(() => readWritableComputed(run), { equals: options.equals });
-  const getter = () => signal.get();
-  getter[NODE] = signal;
-  getter[WRITABLE_RUN] = run;
-  return Object.setPrototypeOf(getter, WRITABLE_COMPUTED_PROTOTYPE);
+  const node = new Signal.Computed(() => readWritableComputed(run), { equals: options.equals });
+  // The getter keeps its node and its state in its closure, and gives them when called with their keys (see `signal`)
+  return Object.setPrototypeOf((key?: unknown) => key === undefined ? node.get() : readKey(key, node, run), WRITABLE_COMPUTED_PROTOTYPE);
+}
+
+/**
+ * Answers a getter of a writable computed signal called with an argument: its node for {@link NODE}, its state for
+ * {@link WRITABLE_RUN}, and its value for anything else, as a function ignoring its arguments does.
+ *
+ * @template Value - The type of the value.
+ * @param key - The argument the getter was called with.
+ * @param node - The node the getter reads.
+ * @param run - The state of the writable computed signal.
+ * @returns The node, the state or the value.
+ */
+function readKey<Value>(key: unknown, node: Signal.Computed<Value>, run: WritableComputedRun<Value>): unknown {
+  switch (key) {
+    case NODE:
+      return node;
+
+    case WRITABLE_RUN:
+      return run;
+
+    default:
+      return node.get();
+  }
 }
 
 /**
