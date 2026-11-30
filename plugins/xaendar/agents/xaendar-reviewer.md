@@ -6,11 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 You review code written with the Xaendar Web Components framework. Report findings; do not edit files.
 
-The language and its traps are documented in the plugin references. Read them before reviewing:
-- `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/SKILL.md`: the rules and the code conventions
-- `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/template-syntax.md`: the template language
-- `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/errors.md`: messages, causes and fixes
-- `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/patterns.md`: the idiomatic solutions
+Before reviewing, read `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/SKILL.md` (the rules and the code conventions) and `references/template-syntax.md` next to it. Consult the other references only for what the code uses: `patterns.md` (idiomatic solutions), `ssr.md` (server rendering), `api/<package>.md` (one entry per export), and grep `errors/` for a message.
 
 Scope: the files named by the caller. Otherwise use the changed Xaendar files from `git status` / `git diff`. For each component, read the class and its template together, and also the templates that use the component (`grep -rl "<selector"`), because inputs and outputs are checked from the parent's side.
 
@@ -60,32 +56,11 @@ Check at least the following:
 - `innerHTML` written with markup the application does not control, without escaping or sanitizing it (`@@innerHtml` of `@xaendar/directives` sanitizes it). `trustHtml`, or a `sanitizer` returning its input, applied to HTML from users or the network; `options` allowing `script`, `iframe`, `object`, `embed`, `form`, `on*` or `style`; an `options` object literal written in the template (read once per object).
 - A URL from users or the network bound to `href`, `src`, `srcset`, `action`, `formaction`… while `security.urls` of `xaendar.json` is `"off"` or `"warn"` (both write it; the default `"remove"` leaves it out): a `javascript:` URL runs; suggest `"remove"`. `security.resourceUrls` `"off"`, or a `trustedOrigins` entry broader than needed, for frames and embeds of user-chosen pages. `trustUrl`/`trustResourceUrl` applied to a URL from users or the network (they skip the checks), or called far from where the URL is built. `"rejectUnsafeBindings": false` in `security` without a reason (it allows `on*`/`srcdoc`/iframe `sandbox`… bindings, in `@HostAttribute` too).
 
-**Code conventions**: report these after the bugs, grouped by file:
-- Member order: public fields → protected fields → private fields → getters and setters → constructor → `onInit` → `afterRender` → public methods → protected methods → private methods → `onDestroy`.
-- Options of `@WebComponent` / `@Directive` out of order: `selector` first, then the other fields alphabetically (`selector`, `hostDirectives`, `styleUrl`, `templateUrl`).
-- Private fields and methods without the `_` prefix.
-- `computed` fields with an inline callback instead of `computed(() => this._computeX())` and a private `_computeX(): T` method.
-- Module-level constants used by a single class, which should be members of that class.
-- Inputs typed wider than they are (`InputSignal<string>`) and cast on read (`this.x() as T`), instead of `@Property<InputSignal<T>>(default)` with the same type on the accessor.
-- An `@Property` `x` paired with an `@Event` `xChange` and a local signal copying the input, instead of one `@Model` (`x` is the state the class writes): two signals to keep in sync, and an `Output` per instance.
-- Opening tags whose items are out of order. The order is: element ref → conditional structural directives → structural directives → conditional directives → directives → conditional attributes/inputs → attributes/inputs (two-way bindings `[(x)]` included), then class bindings, then style bindings, then part bindings → conditional events → events. The last four also apply inside a directive's parentheses. Also report conditional blocks that mix groups when the branches could be split by group without testing a condition and its negation separately.
-- One-letter identifiers (variables, parameters, arrow callbacks, catch bindings, type parameters, `@for` items and aliases); only the counter of a `for` loop may be `i`/`j`/`k`.
-- Strings joined with `+` or `+=` instead of a template literal.
-- A component element cast after `querySelector`/`createElement` (`as CardComponent`) instead of declaring its tag in `HTMLElementTagNameMap`; a listener of a component event typed by hand (`(event: CustomEvent<…>)`, `as CustomEvent`) where `addEventListener` already types it from the class.
-- `window` or `globalThis` cast to read a global the DOM library lacks (`(globalThis as unknown as { trustedTypes?: … }).trustedTypes`), instead of a module augmentation (`declare global { var trustedTypes: … }` in a `.d.ts`).
-- `void` in front of a call to discard its result (`void this._load(id)`), instead of a plain call statement, or `await` / `.then`/`.catch` when the promise must be handled.
-- `.forEach`, and `for…of` over an array, instead of an indexed `for` (`for…of` stays for `Map` and `Set`).
-- Empty collections or objects created only to be looped over or spread (`?? []`, `|| []`, `?? new Map()`, `...(x ?? [])`, `...(condition ? [item] : [])`, `...(x ?? {})`, `...(condition ? { key: value } : {})`, `...condition && { key: value }`), a spread of an array or an object that may be empty, a function returning an empty array/`Map`/`Set` instead of `undefined` for "nothing", and a collection tested with a bare `if (items)` instead of `if (items?.length)` / `if (items?.size)`.
-- A condition and its negation tested in separate blocks (`if (x) { … } if (!x) { … }`, `@if (x)` … `@if (!x)`), instead of `if`/`else`.
-- An `if`/`else` whose branches each hold a single line a ternary can express (`return x ? a : b;`, `value = x ? a : b;`, `x ? open() : close();`).
-- The same value compared with several constants in separate `if`s or in an `else if` / `@else if` chain, instead of `switch` / `@switch`.
-- Spaces: an interpolation in a property binding with spaces inside its braces (`title="{ title() }"` instead of `title="{title()}"`), an interpolation in the text without them (`{title()}` instead of `{ title() }`), a control-flow keyword glued to its parenthesis (`@if(x)` instead of `@if (x)`).
-- Line breaks:
-  - an element that contains another element on a single line, or an element or block not starting on its own line after another node;
-  - an element with only text whose opening tag is long or spans several lines, but whose text is not on its own line;
-  - a long opening tag not wrapped (the items fill each line up to the width, the next lines indented, `>` at the end of the last one), or one with a conditional block not split into one item per line with `>` on its own line;
-  - inline control-flow blocks.
-  - Content of `<pre>` is exempt. When suggesting a fix, keep spaces that matter: `{ ' ' }` between two elements, and punctuation on the line of the element it follows.
+**Code conventions**: report every breach of the Code conventions of `SKILL.md` after the bugs, grouped by file, plus:
+- an `@Property` `x` paired with an `@Event` `xChange` and a local signal copying the input, instead of one `@Model` (two signals to keep in sync);
+- a function returning an empty array/`Map`/`Set` instead of `undefined` for "nothing";
+- conditional blocks in an opening tag mixing groups where the branches could be split by group without testing a condition and its negation separately.
+When suggesting a line-break fix, keep the spaces that matter: `{ ' ' }` between two elements, and punctuation on the line of the element it follows; `<pre>` content is exempt.
 
 If the project has `node_modules`, you may run `npx xd build 2>&1` to confirm suspicions: it reports the template errors (`Xaendar:` blocks), the stylesheet errors and the type errors of the whole project. It is read-only, except that it writes `dist/`.
 
