@@ -121,7 +121,8 @@ export const LEAVE_TIMEOUT = 5000;
  * N.B. Deliberate, to save memory and time: a set of the module, created by the first handler, instead of a slot of
  * every scope or a read of every node removed, which every scope and every node paid, though only the applications
  * animating the exit of their elements need it. Without handlers, clearing a scope costs one more comparison. Do not
- * give the scopes a slot for it, nor read the handler of every node.
+ * give the scopes a slot for it, nor read the handler of every node. A scope leaves the set when it is cleared, since a
+ * `WeakSet` gives back the room of an entry only when the entry is deleted: do not leave it to the garbage collector.
  */
 let leavingScopes: WeakSet<_Context> | null = null;
 
@@ -695,6 +696,10 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
   scope.fill(null, HEADER);
   // A scope adopting nodes, cleared while the hydration runs, is not kept by the map of the strategies
   setStrategy(scope, CREATE_NODES);
+  // Its nodes gone, it is marked again by the next handler registered in it: a mark left takes room in the set for good
+  if (leavingScopes !== null) {
+    leavingScopes.delete(scope);
+  }
 }
 
 /**
