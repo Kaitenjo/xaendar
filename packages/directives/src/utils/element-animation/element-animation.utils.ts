@@ -1,5 +1,21 @@
 import type { ElementAnimation } from '../../types/element-animation.type';
-import { playClass, prefersReducedMotion } from '../css-animation/css-animation.utils';
+import type { MotionSource } from '../../types/motion-source.type';
+import { enterClass, playClass, prefersReducedMotion } from '../css-animation/css-animation.utils';
+
+/**
+ * Tells whether an element is not to be animated: the user asked the system to reduce the motion, and the element is
+ * not told to ignore it.
+ *
+ * N.B. Deliberate, to save memory: the setting of the system is read first, so that the input telling to ignore it is
+ * read only when the system asks to reduce the motion, almost never. Reading an input creates its signal: read at every
+ * start, it cost each animated element a signal for a value almost no template binds. Do not read the input first.
+ *
+ * @param motion - What tells whether the element ignores the setting of the system.
+ * @returns `true` when the motion is to be reduced for the element.
+ */
+function reducesMotion(motion: MotionSource): boolean {
+  return prefersReducedMotion() && !motion.ignoreReducedMotion();
+}
 
 /**
  * Animates an element entering the DOM (see `enter` of `AnimationDirective`): applies the class, removed once the CSS
@@ -13,9 +29,9 @@ import { playClass, prefersReducedMotion } from '../css-animation/css-animation.
  *
  * @param element - The element.
  * @param animation - The class, or the function animating the element.
- * @param ignoreReducedMotion - Whether the element is animated even when the motion is to be reduced.
+ * @param motion - What tells whether the element is animated even when the motion is to be reduced.
  */
-export function enterElement(element: HTMLElement, animation: ElementAnimation, ignoreReducedMotion: boolean): void {
+export function enterElement(element: HTMLElement, animation: ElementAnimation, motion: MotionSource): void {
   if (!animation) {
     return;
   }
@@ -28,7 +44,7 @@ export function enterElement(element: HTMLElement, animation: ElementAnimation, 
     return;
   }
 
-  const reduced = !ignoreReducedMotion && prefersReducedMotion();
+  const reduced = reducesMotion(motion);
   if (typeof animation === 'function') {
     if (!reduced) {
       animation(element);
@@ -44,8 +60,7 @@ export function enterElement(element: HTMLElement, animation: ElementAnimation, 
   }
 
   // Applying again the class the server wrote restarts nothing: the animation running since the page loaded is waited for
-  const running = playClass(element, animation);
-  running ? running.then(() => element.classList.remove(animation)) : element.classList.remove(animation);
+  enterClass(element, animation);
 }
 
 /**
@@ -56,12 +71,12 @@ export function enterElement(element: HTMLElement, animation: ElementAnimation, 
  *
  * @param element - The element.
  * @param animation - The class, or the function animating the element.
- * @param ignoreReducedMotion - Whether the element is animated even when the motion is to be reduced.
+ * @param motion - What tells whether the element is animated even when the motion is to be reduced.
  * @returns A promise settling once the element can be removed, nothing to remove it at once.
  */
-export function leaveElement(element: HTMLElement, animation: ElementAnimation, ignoreReducedMotion: boolean): Promise<void> | undefined {
+export function leaveElement(element: HTMLElement, animation: ElementAnimation, motion: MotionSource): Promise<void> | undefined {
   element.setAttribute('inert', '');
-  if (!ignoreReducedMotion && prefersReducedMotion()) {
+  if (reducesMotion(motion)) {
     return undefined;
   }
 

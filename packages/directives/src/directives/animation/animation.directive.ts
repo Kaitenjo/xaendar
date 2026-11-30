@@ -55,10 +55,11 @@ export class AnimationDirective extends CustomDirective<HTMLElement> {
    * Starts the entry of the element, and registers its exit, reading the animation of the exit when it starts.
    */
   public onInit(): void {
-    enterElement(this.element, this.enter(), this.ignoreReducedMotion());
+    // The directive itself tells whether the reduced motion is ignored, its input read only when the system asks for it
+    enterElement(this.element, this.enter(), this);
     // An element without exit leaves as any other, marking no scope
     if (this.leave()) {
-      onLeave(this.element, () => leaveElement(this.element, this.leave(), this.ignoreReducedMotion()));
+      onLeave(this.element, () => leaveElement(this.element, this.leave(), this));
     }
   }
 }

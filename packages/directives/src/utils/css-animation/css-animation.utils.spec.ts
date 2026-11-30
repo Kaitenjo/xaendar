@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { playClass, prefersReducedMotion, readAnimationTimes } from './css-animation.utils';
+import { enterClass, playClass, prefersReducedMotion, readAnimationTimes } from './css-animation.utils';
 
 /**
  * Makes the computed style of every element hold the given animation and transition properties.
@@ -19,11 +19,24 @@ describe('prefersReducedMotion', () => {
     const matchMedia = vi.fn((query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
     vi.stubGlobal('matchMedia', matchMedia);
     expect(prefersReducedMotion()).toBe(true);
-    matchMedia.mockReturnValue({ matches: false });
-    expect(prefersReducedMotion()).toBe(false);
 
     vi.stubGlobal('matchMedia', undefined);
     expect(prefersReducedMotion()).toBe(false);
+  });
+
+  it('asks the list once, following its setting, and again to another matchMedia', () => {
+    const list = { matches: true };
+    const matchMedia = vi.fn(() => list);
+    vi.stubGlobal('matchMedia', matchMedia);
+    expect(prefersReducedMotion()).toBe(true);
+    list.matches = false;
+    expect(prefersReducedMotion()).toBe(false);
+    expect(matchMedia).toHaveBeenCalledExactlyOnceWith('(prefers-reduced-motion: reduce)');
+
+    const other = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal('matchMedia', other);
+    expect(prefersReducedMotion()).toBe(true);
+    expect(other).toHaveBeenCalledOnce();
   });
 });
 
@@ -90,5 +103,82 @@ describe('playClass', () => {
 
     expect(settled).toHaveBeenCalledOnce();
     vi.useRealTimers();
+  });
+});
+
+describe('enterClass', () => {
+  /**
+   * Creates elements whose computed style, read through a spy recording the reads, holds an animation for the ones
+   * whose id starts with `animated`.
+   */
+  function create(...ids: string[]): { elements: HTMLElement[], calls: string[] } {
+    const calls = new Array<string>();
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(element => {
+      calls.push(`read ${element.id}`);
+      return (element.id.startsWith('animated') ? { animationName: 'run', animationDuration: '0.2s' } : {}) as CSSStyleDeclaration;
+    });
+    const elements = ids.map(id => {
+      const element = document.createElement('div');
+      element.id = id;
+      const remove = element.classList.remove.bind(element.classList);
+      vi.spyOn(element.classList, 'remove').mockImplementation((...tokens: string[]) => {
+        calls.push(`remove ${id}`);
+        remove(...tokens);
+      });
+      return element;
+    });
+
+    return { elements, calls };
+  }
+
+  it('removes at once the class of an element running no animation, and at the end of its animation the one of an element running one', async () => {
+    const { elements: [plain, animated], calls } = create('plain', 'animated');
+
+    enterClass(plain, 'in');
+    enterClass(animated, 'in');
+    expect(calls).toEqual(['read plain', 'remove plain', 'read animated']);
+    expect(plain.className).toBe('');
+    expect(animated.className).toBe('in');
+
+    animated.dispatchEvent(new Event('animationcancel'));
+    expect(animated.className).toBe('');
+    await Promise.resolve();
+  });
+
+  it('reads together, in the next microtask, the elements entering after the first sixteen, every style before any class is removed', async () => {
+    const first = Array.from({ length: 16 }, (_, index) => `first-${index}`);
+    const { elements, calls } = create(...first, 'late-0', 'animated-late', 'late-1');
+
+    for (let i = 0; i < elements.length; i++) {
+      enterClass(elements[i], 'in');
+    }
+
+    expect(elements.slice(0, 16).map(element => element.className)).toEqual(first.map(() => ''));
+    expect(elements.slice(16).map(element => element.className)).toEqual(['in', 'in', 'in']);
+    expect(calls).toHaveLength(32);
+
+    await Promise.resolve();
+    expect(calls.slice(32)).toEqual(['read late-0', 'read animated-late', 'read late-1', 'remove late-0', 'remove late-1']);
+    expect(elements[17].className).toBe('in');
+
+    elements[17].dispatchEvent(new Event('animationcancel'));
+    expect(elements[17].className).toBe('');
+  });
+
+  it('reads at once again the elements entering once the microtask has run', async () => {
+    const ids = Array.from({ length: 17 }, (_, index) => `first-${index}`);
+    const { elements, calls } = create(...ids, 'next');
+    for (let i = 0; i < 17; i++) {
+      enterClass(elements[i], 'in');
+    }
+
+    expect(elements[16].className).toBe('in');
+    await Promise.resolve();
+    expect(elements[16].className).toBe('');
+    calls.length = 0;
+
+    enterClass(elements[17], 'in');
+    expect(calls).toEqual(['read next', 'remove next']);
+    await Promise.resolve();
   });
 });

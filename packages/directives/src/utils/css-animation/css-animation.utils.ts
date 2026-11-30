@@ -7,12 +7,56 @@ import type { AnimationTimes } from '../../types/animation-times.type';
 const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0 });
 
 /**
+ * How many elements entering before the next microtask have the animations of their class read as soon as it is applied
+ * (see {@link enterClass}): the ones after them are read together, once the code rendering them is done.
+ */
+const SYNC_ENTERS = 16;
+
+/**
+ * The `matchMedia` the list of {@link reducedMotion} was asked to: another one, as the one a test or a polyfill sets,
+ * is asked again.
+ */
+let reducedMotionSource: typeof matchMedia | undefined;
+
+/**
+ * The media query list telling whether the motion is to be reduced, which follows the setting of the system by itself.
+ *
+ * N.B. Deliberate, to save time and memory: asked once, instead of at each element entering or leaving, which created
+ * a list for each of them and parsed the query each time. Do not call `matchMedia` per element.
+ */
+let reducedMotion: MediaQueryList | undefined;
+
+/**
+ * How many elements entered since the last microtask (see {@link enterClass}).
+ */
+let entered = 0;
+
+/**
+ * The elements entering whose animations are not read yet, in the order they entered.
+ */
+let enteringElements = new Array<Element>();
+
+/**
+ * The class each element of {@link enteringElements} entered with, at the same index.
+ */
+let enteringClasses = new Array<string>();
+
+/**
  * Tells whether the user asked the system to reduce the motion of the interfaces (`prefers-reduced-motion: reduce`).
  *
  * @returns `true` when the motion is to be reduced.
  */
 export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof matchMedia !== 'function') {
+    return false;
+  }
+
+  if (reducedMotionSource !== matchMedia) {
+    reducedMotionSource = matchMedia;
+    reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  }
+
+  return (reducedMotion as MediaQueryList).matches;
 }
 
 /**
@@ -32,6 +76,84 @@ export function playClass(element: Element, className: string): Promise<void> | 
   }
 
   return new Promise<void>(resolve => new AnimationEnd(element, end, resolve));
+}
+
+/**
+ * Applies to an element entering the DOM the CSS class animating its entry, removed once the animations and the
+ * transitions the class runs on the element end, at once when it runs none.
+ *
+ * The first elements entering before the next microtask, {@link SYNC_ENTERS} of them, have their animations read as
+ * soon as the class is applied, so that a class running none is gone before the code rendering the element goes on. The
+ * ones after them are read together in that microtask, once the code rendering them is done: until then they keep
+ * their class.
+ *
+ * N.B. Deliberate, to save time: reading the computed style of an element just inserted makes the browser compute the
+ * styles at once, and build the boxes of the children of its parent, which takes a time growing with their number: a
+ * list of ten thousand rows entering took a hundred times the time of one of a thousand. Read together, after the
+ * render, the styles are computed once. Do not read the style of every element as it enters.
+ *
+ * @param element - The element.
+ * @param className - The class.
+ */
+export function enterClass(element: Element, className: string): void {
+  element.classList.add(className);
+  if (entered === 0) {
+    queueMicrotask(settleEntering);
+  }
+
+  if (entered++ < SYNC_ENTERS) {
+    endEntering(element, className, readAnimationTimes(element).end);
+  } else {
+    enteringElements.push(element);
+    enteringClasses.push(className);
+  }
+}
+
+/**
+ * Reads the animations of the elements that entered since the last microtask and are not read yet, then waits for
+ * their end, or removes their class: the microtask {@link enterClass} queues. Every style is read before any class is
+ * removed, since a class removed between two reads would have the styles computed again.
+ */
+function settleEntering(): void {
+  entered = 0;
+  if (!enteringElements.length) {
+    return;
+  }
+
+  const elements = enteringElements;
+  const classes = enteringClasses;
+  // New lists, so that the room of a large render is given back
+  enteringElements = [];
+  enteringClasses = [];
+  const ends = elements.map(readEnd);
+  for (let i = 0; i < elements.length; i++) {
+    endEntering(elements[i], classes[i], ends[i]);
+  }
+}
+
+/**
+ * Reads the time the last animation or transition of an element ends at.
+ *
+ * @param element - The element.
+ * @returns The time, `0` when the element runs none.
+ */
+function readEnd(element: Element): number {
+  return readAnimationTimes(element).end;
+}
+
+/**
+ * Removes the class an element entered with once its animations and transitions end, at once when it runs none.
+ *
+ * @param element - The element.
+ * @param className - The class.
+ * @param end - The time the last animation or transition of the element ends at, `0` when it runs none.
+ */
+function endEntering(element: Element, className: string, end: number): void {
+  if (end === 0) {
+    element.classList.remove(className);
+  } else {
+    AnimationEnd.wait(element, end, () => element.classList.remove(className));
+  }
 }
 
 /**

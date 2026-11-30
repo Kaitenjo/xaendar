@@ -58,6 +58,17 @@ export class AnimationEnd {
   }
 
   /**
+   * Waits for the CSS animations and transitions of an element to end, then calls a function.
+   *
+   * @param element - The element.
+   * @param end - The time the last animation or transition ends at, from now, delays included, in milliseconds.
+   * @param done - The function called once they end.
+   */
+  public static wait(element: Element, end: number, done: () => void): void {
+    new AnimationEnd(element, end, done);
+  }
+
+  /**
    * Settles the wait on the end of the last animation or transition of the element, or on the cancellation of one.
    *
    * @param event - The event.
