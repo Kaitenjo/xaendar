@@ -743,11 +743,6 @@ Messages printed by the Xaendar compiler, build, runtime and CLI, with cause and
 - **Cause:** A variable of @for, a @let or a parameter of a template called as a function, here in the track expression: they hold values, not signals.
 - **Fix:** Remove the parentheses: track task.id. A variable whose value is a function is called as usual.
 
-### `Cannot find name 'first'.`
-
-- **Cause:** A member of the component as the value of an @case, which only accepts literals.
-- **Fix:** Write the literal, or use @if.
-
 ### `@switch is not exhaustive: no @case covers "delivered". Add the missing @case, or replace @default never; with a @default branch.`
 
 - **Cause:** A @switch ending with @default never; whose cases do not cover every value of the type of its expression: a missing case, or a type no list of cases can cover, such as string.
