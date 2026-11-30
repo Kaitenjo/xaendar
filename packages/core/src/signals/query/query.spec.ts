@@ -9,10 +9,38 @@ import { _addAppliedDirective } from '../../utils/applied-directives/applied-dir
 import { EMPTY_LAYOUT, _scope } from '../../utils/context/context.util';
 import { _setElementRef } from '../../utils/element-refs/element-refs.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
+import { reportError } from '../../utils/report-error/report-error.util';
 import { effect } from '../effect/effect';
-import { createContentQuerySignal, createQuerySignal, toMatcher, toRefMatcher } from './query';
+import type { QueryDefinition } from '../types/query-definition.type';
+import type { QueryMatcher } from '../types/query-matcher.type';
+import type { QueryScope } from '../types/query-scope.type';
+import { asQuerySignal, createQuerySignal, toMatcher, toRefMatcher } from './query';
+
+vi.mock('../../utils/report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 loadSignals();
+
+/**
+ * The callbacks of the observers the queries share, in the order they were created, so that a test tells them changes
+ * as a browser does: happy-dom tells nothing of a node removed from the tree, and calls an observer once for each of
+ * the nodes it observes a change reaches.
+ */
+const observerCallbacks = new Array<MutationCallback>();
+const NativeMutationObserver = globalThis.MutationObserver;
+globalThis.MutationObserver = class extends NativeMutationObserver {
+  constructor(callback: MutationCallback) {
+    super(callback);
+    observerCallbacks.push(callback);
+  }
+};
+
+/**
+ * Tells the observer shared by the queries looking somewhere that some nodes changed.
+ */
+function tell(scope: 'Root' | 'Children' | 'Descendants', ...targets: Node[]): void {
+  const callback = observerCallbacks.find(({ name }) => name === `update${scope}Queries`)!;
+  callback(targets.map(target => ({ target })) as unknown as MutationRecord[], null as unknown as MutationObserver);
+}
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
@@ -29,11 +57,26 @@ function create(render: (element: CustomElement) => void = () => undefined): Cus
 }
 
 /**
+ * Tells what a query looks for, as the decorators do once per accessor.
+ */
+function define(matcher: QueryMatcher | string, many = true, scope: QueryScope = 'root', required?: string): QueryDefinition {
+  return { matcher: typeof matcher === 'string' ? toMatcher(matcher) : matcher, many, scope, required };
+}
+
+/**
+ * A matcher of a selector whose `pick` records each time the query is read.
+ */
+function recording(selector: string) {
+  const pick = vi.fn((elements: Element[]) => elements);
+  return { matcher: { selector, description: selector, pick } as QueryMatcher, pick };
+}
+
+/**
  * Creates a query signal on a new element, then connects the element to the document.
  */
-function connected<Value>(read: (shadowRoot: ShadowRoot) => Value, initialValue: Value, equals?: (a: Value, b: Value) => boolean) {
+function connected<Value>(definition: QueryDefinition) {
   const element = create();
-  const signal = createQuerySignal(element, read, initialValue, equals);
+  const signal = createQuerySignal<Value>(element, definition);
   document.body.appendChild(element);
   return { element, signal };
 }
@@ -153,9 +196,9 @@ describe('toMatcher with read', () => {
   it('reads the instances of a directive applied to the elements a ref names', () => {
     const mark = new Mark();
     const [named, other] = [withDirectives('a', mark), withDirectives('b', new Mark())];
+    const matcher = toRefMatcher('row', Mark);
     _setElementRef(named, 'row');
 
-    const matcher = toRefMatcher('row', Mark);
     expect(matcher.description).toBe('#row, read: Mark');
     expect(matcher.pick!([named, other])).toEqual([mark]);
     expect(toRefMatcher('row', 'element').pick!([named, other])).toEqual([named]);
@@ -165,56 +208,76 @@ describe('toMatcher with read', () => {
 describe('toRefMatcher', () => {
   it('picks the elements named by the ref, in order', () => {
     const [first, other, bare, second] = [document.createElement('input'), document.createElement('input'), document.createElement('input'), document.createElement('input')];
+    const matcher = toRefMatcher('note');
     _setElementRef(first, 'note');
     _setElementRef(other, 'title');
     _setElementRef(second, 'note');
 
-    const matcher = toRefMatcher('note');
     expect(matcher).toMatchObject({ selector: '*', description: '#note' });
     expect(matcher.pick!([first, other, bare, second])).toEqual([first, second]);
   });
 });
 
 describe('createQuerySignal', () => {
-  const read = (shadowRoot: ShadowRoot) => shadowRoot.childElementCount;
+  const spans = define('span');
 
-  it('holds the initial value until the element is connected', () => {
-    expect(createQuerySignal(create(), read, -1)()).toBe(-1);
+  it('holds null, or a list of its own, until the element is connected', () => {
+    const element = create(host => host.shadowRoot!.append(document.createElement('span')));
+    const all = createQuerySignal<Element[]>(element, spans);
+    const other = createQuerySignal<Element[]>(create(), spans);
+
+    expect(createQuerySignal(element, define('span', false))()).toBeNull();
+    expect(all()).toEqual([]);
+    expect(all()).not.toBe(other());
   });
 
   it('does not observe the Shadow DOM until the element is connected', async () => {
     const element = create();
-    const signal = createQuerySignal(element, read, -1);
+    const signal = createQuerySignal<Element[]>(element, spans);
 
     element.shadowRoot!.append(document.createElement('span'));
     await flush();
 
-    expect(signal()).toBe(-1);
+    expect(signal()).toEqual([]);
   });
 
   it('reads the value on connection, right after the render', () => {
     const element = create(element => element.shadowRoot!.append(document.createElement('span')));
-    const signal = createQuerySignal(element, read, -1);
+    const signal = createQuerySignal<Element[]>(element, spans);
 
     document.body.appendChild(element);
 
-    expect(signal()).toBe(1);
+    expect(signal()).toEqual([element.shadowRoot!.firstChild]);
+    element.remove();
+  });
+
+  it('starts at once when it is created on an element already rendered', async () => {
+    const element = create(element => element.shadowRoot!.append(document.createElement('span')));
+    document.body.appendChild(element);
+
+    const signal = createQuerySignal<Element[]>(element, spans);
+    expect(signal()).toHaveLength(1);
+
+    element.shadowRoot!.append(document.createElement('span'));
+    await flush();
+
+    expect(signal()).toHaveLength(2);
     element.remove();
   });
 
   it('is recomputed each time the Shadow DOM changes', async () => {
-    const { element, signal } = connected(read, 0);
+    const { element, signal } = connected<Element[]>(spans);
 
     element.shadowRoot!.append(document.createElement('span'), document.createElement('span'));
     await flush();
 
-    expect(signal()).toBe(2);
-    expect(signal.get()).toBe(2);
+    expect(signal()).toHaveLength(2);
+    expect(signal.get()).toBe(signal());
     element.remove();
   });
 
   it('observes also the nested nodes', async () => {
-    const { element, signal } = connected(shadowRoot => shadowRoot.querySelectorAll('i').length, 0);
+    const { element, signal } = connected<Element[]>(define('i'));
     const wrapper = document.createElement('section');
     element.shadowRoot!.append(wrapper);
     await flush();
@@ -222,17 +285,44 @@ describe('createQuerySignal', () => {
     wrapper.append(document.createElement('i'));
     await flush();
 
-    expect(signal()).toBe(1);
+    expect(signal()).toHaveLength(1);
     element.remove();
   });
 
-  it('uses the given equality function to decide whether to notify', async () => {
-    const { element, signal } = connected(read, 0, () => true);
+  it('holds the first element found, and null when there is none', async () => {
+    const { element, signal } = connected<Element | null>(define('span', false));
+    expect(signal()).toBeNull();
+
+    const [first, second] = [document.createElement('span'), document.createElement('span')];
+    element.shadowRoot!.append(first, second);
+    await flush();
+
+    expect(signal()).toBe(first);
+    element.remove();
+  });
+
+  it('holds the first value its matcher picks, and null when it picks none', async () => {
+    const [first, second] = [document.createElement('span'), document.createElement('span')];
+    const matcher: QueryMatcher = { selector: 'span', description: 'span', pick: elements => elements.filter(element => element !== first) };
+    const { element, signal } = connected<Element | null>(define(matcher, false));
+    expect(signal()).toBeNull();
+
+    element.shadowRoot!.append(first, second);
+    await flush();
+
+    expect(signal()).toBe(second);
+    element.remove();
+  });
+
+  it('does not notify when it finds the same elements again', async () => {
+    const { element, signal } = connected<Element[]>(spans);
+    element.shadowRoot!.append(document.createElement('span'));
+    await flush();
     const spy = vi.fn();
     const dispose = effect(() => spy(signal()));
     spy.mockClear();
 
-    element.shadowRoot!.append(document.createElement('span'));
+    element.shadowRoot!.append(document.createElement('div'));
     await flush();
 
     expect(spy).not.toHaveBeenCalled();
@@ -241,9 +331,9 @@ describe('createQuerySignal', () => {
   });
 
   it('notifies when the value changes', async () => {
-    const { element, signal } = connected(read, 0);
+    const { element, signal } = connected<Element[]>(spans);
     const spy = vi.fn();
-    const dispose = effect(() => spy(signal()));
+    const dispose = effect(() => spy(signal().length));
     spy.mockClear();
 
     element.shadowRoot!.append(document.createElement('span'));
@@ -254,25 +344,136 @@ describe('createQuerySignal', () => {
     element.remove();
   });
 
-  it('stops observing the Shadow DOM when the element is disconnected', async () => {
-    const { element, signal } = connected(read, 0);
+  it('stops following the Shadow DOM when the element is disconnected, and follows it again once it is connected again', async () => {
+    const { element, signal } = connected<Element[]>(spans);
     element.remove();
 
     element.shadowRoot!.append(document.createElement('span'));
     await flush();
+    expect(signal()).toEqual([]);
 
-    expect(signal()).toBe(0);
+    // Rendered again, its shadow root is emptied
+    document.body.appendChild(element);
+    await flush();
+    expect(signal()).toEqual([]);
+
+    element.shadowRoot!.append(document.createElement('span'));
+    await flush();
+    expect(signal()).toHaveLength(1);
+    element.remove();
+  });
+
+  it('keeps every query of an element, each one following the Shadow DOM', async () => {
+    const element = create();
+    const signals = [createQuerySignal<Element[]>(element, spans), createQuerySignal<Element[]>(element, define('i')), createQuerySignal<Element | null>(element, define('b', false))];
+    document.body.appendChild(element);
+
+    const [span, italic, bold] = [document.createElement('span'), document.createElement('i'), document.createElement('b')];
+    element.shadowRoot!.append(span, italic, bold);
+    await flush();
+
+    expect(signals.map(signal => signal())).toEqual([[span], [italic], bold]);
+
+    element.remove();
+    element.shadowRoot!.replaceChildren();
+    await flush();
+    expect(signals.map(signal => signal())).toEqual([[span], [italic], bold]);
+  });
+
+  it('reads again only the queries of the elements whose Shadow DOM changed, once however many changes it had', async () => {
+    const first = recording('span');
+    const second = recording('span');
+    const changed = connected<Element[]>(define(first.matcher));
+    const unchanged = connected<Element[]>(define(second.matcher));
+    first.pick.mockClear();
+    second.pick.mockClear();
+
+    changed.element.shadowRoot!.append(document.createElement('span'));
+    changed.element.shadowRoot!.append(document.createElement('span'));
+    await flush();
+
+    expect(first.pick).toHaveBeenCalledOnce();
+    expect(second.pick).not.toHaveBeenCalled();
+    expect(changed.signal()).toHaveLength(2);
+    changed.element.remove();
+    unchanged.element.remove();
+  });
+
+  it('passes over the changes of a node removed from the Shadow DOM meanwhile', () => {
+    const { matcher, pick } = recording('span');
+    const { element } = connected<Element[]>(define(matcher));
+    pick.mockClear();
+
+    tell('Root', document.createElement('section'));
+    expect(pick).not.toHaveBeenCalled();
+
+    tell('Root', document.createElement('section'), element.shadowRoot!);
+    expect(pick).toHaveBeenCalledOnce();
+    element.remove();
+  });
+
+  it('reports the error of a query without stopping the ones after it', async () => {
+    const error = new Error('boom');
+    const failing: QueryMatcher = {
+      selector: 'span',
+      description: 'span',
+      pick: elements => {
+        if (elements.length) {
+          throw error;
+        }
+
+        return elements;
+      }
+    };
+    const element = create();
+    createQuerySignal(element, define(failing));
+    const signal = createQuerySignal<Element[]>(element, spans);
+    document.body.appendChild(element);
+
+    element.shadowRoot!.append(document.createElement('span'));
+    await flush();
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(signal()).toHaveLength(1);
+    element.remove();
+  });
+
+  describe('of a query that has to find something', () => {
+    const required = define('span', false, 'root', 'No element matches the required query');
+
+    it('throws while it finds nothing, also before the element is connected', () => {
+      const element = create();
+      const signal = createQuerySignal<Element>(element, required);
+      const message = `No element matches the required query 'span' of <${element.localName}>`;
+
+      expect(() => signal()).toThrow(message);
+      expect(() => signal.get()).toThrow(message);
+
+      document.body.appendChild(element);
+      expect(() => signal()).toThrow(message);
+      element.remove();
+    });
+
+    it('holds what it finds', async () => {
+      const { element, signal } = connected<Element>(required);
+      const span = document.createElement('span');
+
+      element.shadowRoot!.append(span);
+      await flush();
+
+      expect(signal()).toBe(span);
+      expect(signal.get()).toBe(span);
+      element.remove();
+    });
   });
 });
 
-describe('createContentQuerySignal', () => {
-  const all = (elements: Element[]) => elements;
-
+describe('createQuerySignal on the content', () => {
   /**
    * Creates a content query signal looking for `[item]` on the given element, then connects the element to the document.
    */
-  function connectedContent(element: CustomElement, descendants = true, map: (elements: Element[]) => Element[] = all) {
-    const signal = createContentQuerySignal(element, toMatcher('[item]'), descendants, map, []);
+  function connectedContent(element: CustomElement, descendants = true, matcher: QueryMatcher | string = '[item]') {
+    const signal = createQuerySignal<Element[]>(element, define(matcher, true, descendants ? 'descendants' : 'children'));
     document.body.appendChild(element);
     return signal;
   }
@@ -281,7 +482,8 @@ describe('createContentQuerySignal', () => {
     const element = withSlots('');
     element.append(item());
 
-    expect(createContentQuerySignal(element, toMatcher('[item]'), true, all, [])()).toEqual([]);
+    expect(createQuerySignal(element, define('[item]', true, 'descendants'))()).toEqual([]);
+    expect(createQuerySignal(element, define('[item]', false, 'descendants'))()).toBeNull();
   });
 
   it('holds the matching elements of the light DOM and their descendants in document order, whether a slot renders them or not', () => {
@@ -292,6 +494,30 @@ describe('createContentQuerySignal', () => {
     element.append(unassigned, wrapper, inA, inMissing);
 
     expect(connectedContent(element)()).toEqual([unassigned, nested, inA, inMissing]);
+    element.remove();
+  });
+
+  it('holds the first matching element of the content, and null when there is none', async () => {
+    const element = withSlots('');
+    const signal = createQuerySignal<Element | null>(element, define('[item]', false, 'descendants'));
+    document.body.appendChild(element);
+    expect(signal()).toBeNull();
+
+    const [first, second] = [item(), item()];
+    element.append(first, second);
+    await flush();
+
+    expect(signal()).toBe(first);
+    element.remove();
+  });
+
+  it('holds what its matcher picks among the matching elements of the content', () => {
+    const element = withSlots('');
+    const [first, second] = [item(), item()];
+    element.append(first, second);
+    const matcher: QueryMatcher = { selector: '[item]', description: '[item]', pick: elements => elements.slice(1) };
+
+    expect(connectedContent(element, true, matcher)()).toEqual([second]);
     element.remove();
   });
 
@@ -308,10 +534,8 @@ describe('createContentQuerySignal', () => {
     const element = withSlots('a');
     const [inB, inA] = [item('b'), item('a')];
     element.append(inB, inA);
-    const signal = createContentQuerySignal(element, toMatcher('[slot="a"]'), true, all, []);
-    document.body.appendChild(element);
 
-    expect(signal()).toEqual([inA]);
+    expect(connectedContent(element, true, '[slot="a"]')()).toEqual([inA]);
     element.remove();
   });
 
@@ -344,8 +568,8 @@ describe('createContentQuerySignal', () => {
     element.append(forwarded);
     outer.attachShadow({ mode: 'open' }).append(element);
     outer.append(item());
-    const items = createContentQuerySignal(element, toMatcher('[item]'), true, all, []);
-    const slots = createContentQuerySignal(element, toMatcher('slot'), true, all, []);
+    const items = createQuerySignal(element, define('[item]', true, 'descendants'));
+    const slots = createQuerySignal(element, define('slot', true, 'descendants'));
 
     document.body.appendChild(outer);
 
@@ -372,36 +596,77 @@ describe('createContentQuerySignal', () => {
     const element = withSlots();
     const wrapper = document.createElement('section');
     element.append(wrapper);
-    const reads = vi.fn(all);
-    const signal = connectedContent(element, false, reads);
-    reads.mockClear();
+    const { matcher, pick } = recording('[item]');
+    const signal = connectedContent(element, false, matcher);
+    pick.mockClear();
 
     wrapper.append(item());
     await flush();
 
-    expect(reads).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
 
     const target = item();
     element.append(target);
+    element.append(document.createElement('section'));
     await flush();
 
+    expect(pick).toHaveBeenCalledOnce();
     expect(signal()).toEqual([target]);
     element.remove();
   });
 
   it('is not recomputed when the Shadow DOM changes', async () => {
     const element = withSlots();
-    const reads = vi.fn(all);
-    connectedContent(element, true, reads);
-    reads.mockClear();
+    const { matcher, pick } = recording('[item]');
+    connectedContent(element, true, matcher);
+    pick.mockClear();
     const slot = document.createElement('slot');
     slot.append(item());
 
     element.shadowRoot!.append(slot);
     await flush();
 
-    expect(reads).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
     element.remove();
+  });
+
+  it('reads again the queries of every element the changed content belongs to, and only the ones looking at any depth', async () => {
+    const outer = withSlots('');
+    const inner = withSlots('');
+    const wrapper = document.createElement('section');
+    wrapper.append(inner);
+    outer.append(wrapper);
+    const deepOuter = recording('[item]');
+    const shallowOuter = recording('[item]');
+    const deepInner = recording('[item]');
+    const outerSignal = createQuerySignal<Element[]>(outer, define(deepOuter.matcher, true, 'descendants'));
+    createQuerySignal<Element[]>(outer, define(shallowOuter.matcher, true, 'children'));
+    const innerSignal = createQuerySignal<Element[]>(inner, define(deepInner.matcher, true, 'descendants'));
+    document.body.appendChild(outer);
+    deepOuter.pick.mockClear();
+    shallowOuter.pick.mockClear();
+    deepInner.pick.mockClear();
+
+    const target = item();
+    inner.append(target);
+    inner.append(document.createElement('section'));
+    await flush();
+
+    expect(deepOuter.pick).toHaveBeenCalled();
+    expect(deepInner.pick).toHaveBeenCalled();
+    expect(shallowOuter.pick).not.toHaveBeenCalled();
+    expect(outerSignal()).toEqual([target]);
+    expect(innerSignal()).toEqual([target]);
+
+    // As a browser tells them: once, whatever the elements observed the changes reach
+    deepOuter.pick.mockClear();
+    deepInner.pick.mockClear();
+    tell('Descendants', inner, inner, wrapper);
+
+    expect(deepOuter.pick).toHaveBeenCalledOnce();
+    expect(deepInner.pick).toHaveBeenCalledOnce();
+    expect(shallowOuter.pick).not.toHaveBeenCalled();
+    outer.remove();
   });
 
   it('stops observing the light DOM when the element is disconnected', async () => {
@@ -416,3 +681,20 @@ describe('createContentQuerySignal', () => {
   });
 });
 
+describe('asQuerySignal', () => {
+  it('makes a function the signal of a query, read by calling it or with get', () => {
+    const read = () => 'value';
+    const signal = asQuerySignal(read);
+
+    expect(signal).toBe(read);
+    expect(signal()).toBe('value');
+    expect(signal.get()).toBe('value');
+    expect(Object.keys(signal)).toEqual([]);
+  });
+
+  it('keeps its get working taken off the signal, as a function of its own', () => {
+    const { get } = asQuerySignal(() => 'value');
+
+    expect(get()).toBe('value');
+  });
+});

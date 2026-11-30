@@ -57,6 +57,6 @@ export function getTextSeparators(nodes: readonly ASTNode[], parentTag: string |
  * @param tagName - The tag name of the element.
  * @returns `true` when the content of the element is text.
  */
-function readsContentAsText(tagName: string): boolean {
+export function readsContentAsText(tagName: string): boolean {
   return isRawTextElement(tagName) || tagName === 'textarea' || tagName === 'title';
 }

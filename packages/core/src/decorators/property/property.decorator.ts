@@ -23,17 +23,16 @@ import { HostAttribute } from '../host-attribute/host-attribute.decorator';
 /**
  * Creates the input signal of an accessor decorated with `@Property`.
  *
+ * N.B. Deliberate, to save memory: the options of the decorator are passed as they are, shared by every input of the
+ * accessor, which reads its equality, its callbacks and its transform from them, instead of an object created for each
+ * input. Do not copy them.
+ *
  * @param value - The default value of the input.
  * @param options - The options of the input: equality, watched and unwatched callbacks, transform.
  * @returns The input signal, holding the default value.
  */
 function createInput<ActualValue, IncomingValue>(value: ActualValue | undefined, options: PropertyDecoratorOptions<ActualValue, IncomingValue> | undefined): SettableInputSignal<ActualValue, IncomingValue> {
-  return input<ActualValue, IncomingValue>(value, {
-    equals: options?.equals,
-    watched: options?.watched,
-    unwatched: options?.unwatched,
-    transform: options?.transform
-  }) as SettableInputSignal<ActualValue, IncomingValue>;
+  return input<ActualValue, IncomingValue>(value, options) as SettableInputSignal<ActualValue, IncomingValue>;
 }
 
 /**

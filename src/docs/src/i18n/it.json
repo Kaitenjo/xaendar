@@ -2118,7 +2118,7 @@
           "p2": "<code>FormAssociatedDirective</code> dichiara i callback dei form che il browser chiama su un elemento form-associated, il che rende la classe form-associated (il decoratore imposta il <code>formAssociated</code> statico che il browser legge), collega i suoi <code>ElementInternals</code> e segue i signal del componente con degli effect. Il componente la tiene in un campo, <code>this.hostDirectives.get(FormAssociatedDirective)!</code>, e in <code>onInit</code> le dà il suo valore, <code>form.setValue(signal, transform?)</code>, una volta sola, come un two-way binding nomina un solo campo: il form lo invia con il <code>name</code> dell’elemento, e un valore che non sia un testo, un <code>File</code>, un <code>FormData</code> o <code>null</code> viene convertito. <code>form.setValidators([validatori], anchor?)</code> gli dà i suoi vincoli, come un campo nativo ha <code>required</code> o <code>minlength</code>: il voto qui sopra ha il suo input <code>required</code>. <code>form.disabled</code>, impostato dal form, da un <code>&lt;fieldset&gt;</code> o dall’attributo <code>disabled</code>, è ciò che il suo template collega.",
           "p3": "<code>FormFieldDirective</code> si applica come <code>@@formField(validators=\"{[…]}\")</code>, e il codice la raggiunge con una query, come il <code>#rating=\"ngModel\"</code> di Angular: <code>@Query.ref('rating', { read: FormFieldDirective })</code>. I suoi stati sono signal di sola lettura, e ci sono solo quelli che Angular nomina senza negazione: <code>untouched</code>, <code>pristine</code> e <code>valid</code>; l’opposto è la negazione (<code>!control.untouched()</code>). Il campo è touched quando l’utente lo lascia (<code>focusout</code>), come quello di Angular sul <code>blur</code>: un invio non lo tocca, né lo tocca un <code>checkValidity()</code>, quindi mostrare tutti gli errori dopo un invio spetta al form, con un flag suo. È dirty appena l’utente cambia il valore, che alla fine sia diverso o no: ascolta gli eventi <code>input</code> e <code>change</code> che un campo nativo manda, e che il voto manda da sé quando l’utente sceglie una stella, quindi incollare il testo che un campo ha già conta, come in Angular, mentre un valore scritto dal codice no. Tornano entrambi con il reset del form. Un componente li ha anche come stati custom <code>touched</code> e <code>dirty</code>, per il CSS: il voto ha un bordo quando <code>:host(:state(touched):invalid)</code>, come fa <code>:user-invalid</code> per un campo nativo.",
           "p6": "<code>errors</code> elenca ogni errore del campo, ognuno come <code>{ name, message }</code>: prima quello che danno i suoi vincoli, il <code>required</code>, il <code>minlength</code> o il <code>type=\"email\"</code> di un campo nativo con il messaggio del browser, o i validatori di un componente; poi quelli dei validatori di <code>@@formField</code>, nel loro ordine. I nomi sono quelli dei flag di <code>ValidityState</code> (<code>valueMissing</code>, <code>tooLong</code>…) o nomi tuoi (<code>noSundays</code>). Al browser gli errori arrivano come lui li accetta: su un componente, un nome nativo imposta il suo flag e un nome tuo <code>customError</code>; su un campo nativo, che accetta solo <code>setCustomValidity()</code>, il primo errore dei validatori diventa il suo errore custom. In entrambi i casi il form non viene inviato e il browser mostra il messaggio del primo. Il form qui sopra elenca gli errori di ogni campo quando l’utente lo ha lasciato, e <code>valid</code> non è altro che un <code>errors</code> vuoto.",
-          "p7": "I validatori sono quelli di Angular: una funzione che riceve il valore del campo e restituisce i suoi errori per nome con il loro messaggio, o <code>undefined</code> quando passa, come <code>value =&gt; isSunday(value) ? { noSundays: 'Non di domenica.' } : undefined</code>. <code>@xaendar/forms</code> esporta quelli di uso comune: <code>required()</code>, <code>requiredTrue()</code>, <code>minLength(3)</code>, <code>maxLength(20)</code>, <code>min(1)</code>, <code>max(5)</code>, <code>pattern('[a-z]+')</code> e <code>email()</code>. Impostano i nomi nativi (<code>valueMissing</code>, <code>tooShort</code>, <code>rangeUnderflow</code>, <code>patternMismatch</code>, <code>typeMismatch</code>…), con un messaggio in inglese che l’ultimo argomento sostituisce. Un limite o un pattern è un valore o una funzione (<code>() =&gt; this.maximum()</code>), che il validatore segue, come segue ogni signal che legge. Un valore vuoto passa ogni validatore tranne <code>required</code>, come in Angular, e un pattern testuale deve corrispondere a tutto il valore. Il voto usa <code>min(1, …)</code>, perché il suo 0 è un valore, non un valore vuoto.",
+          "p7": "I validatori sono quelli di Angular: una funzione che riceve il valore del campo e restituisce i suoi errori per nome con il loro messaggio, o <code>undefined</code> quando passa, come <code>value =&gt; isSunday(value) ? { noSundays: 'Non di domenica.' } : undefined</code>. <code>@xaendar/forms</code> esporta quelli di uso comune: <code>required()</code>, <code>requiredTrue()</code>, <code>minLength(3)</code>, <code>maxLength(20)</code>, <code>min(1)</code>, <code>max(5)</code>, <code>pattern('[a-z]+')</code> e <code>email()</code>. Impostano i nomi nativi (<code>valueMissing</code>, <code>tooShort</code>, <code>rangeUnderflow</code>, <code>patternMismatch</code>, <code>typeMismatch</code>…), con un messaggio in inglese che l’ultimo argomento sostituisce. Un limite o un pattern è un valore o una funzione (<code>() =&gt; this.maximum()</code>), che il validatore segue, come segue ogni signal che legge. Un valore vuoto passa ogni validatore tranne <code>required</code>, come in Angular, e un pattern testuale deve corrispondere a tutto il valore, letto come il <code>pattern</code> di un campo, con il flag <code>v</code>. Il voto usa <code>min(1, …)</code>, perché il suo 0 è un valore, non un valore vuoto.",
           "p4": "I callback del browser mantengono i loro nomi, e il componente li inoltra a <code>FormAssociatedDirective</code>: <code>formResetCallback</code> riscrive il valore iniziale, <code>formDisabledCallback</code> imposta <code>disabled</code>, e <code>formStateRestoreCallback</code> riscrive il valore che il browser restituisce al componente quando la pagina torna dalla cronologia (<code>'restore'</code>) o il form viene riempito con ciò che ricorda (<code>'autocomplete'</code>). Riceve il valore dato al form: uno convertito non può essere riconvertito dalla direttiva, quindi un componente che converte il suo valore dichiara il proprio <code>formStateRestoreCallback</code>, come fa il voto; un callback che il componente dichiara sostituisce l’inoltro, e chiama quello della direttiva quando gli serve. Gli <code>ElementInternals</code> restano raggiungibili come <code>form.internals</code>, per <code>form</code>, <code>labels</code>, <code>states</code>, il ruolo e le proprietà ARIA: il componente non chiama <code>attachInternals()</code>, che la seconda volta lancia un errore.",
           "p5": "Un built-in personalizzato che estende un campo nativo, come <code>&lt;input is=\"…\"&gt;</code>, è già un campo: partecipa al form da solo, e <code>@@formField</code> gli si applica come a ogni campo nativo. Il browser non gli dà <code>ElementInternals</code>, quindi <code>@WebComponent</code> rifiuta <code>FormAssociatedDirective</code>, o un <code>formAssociated</code> statico, insieme a <code>extends</code>. Sul server non ci sono <code>ElementInternals</code>, né effect o eventi: le direttive lì non fanno nulla, e <code>form.internals</code> è <code>null</code>."
         },
@@ -3318,7 +3318,7 @@
         "cases": {
           "title": "I case",
           "example1": "Lo stato di un ordine",
-          "p1": "Il confronto è stretto, <code>===</code>: <code>@case (1)</code> non corrisponde alla stringa <code>'1'</code>. I case scritti uno dopo l’altro senza blocco condividono il blocco dell’ultimo, come fanno <em>pending</em> e <em>paid</em>. Come per <code>@if</code>, il blocco viene renderizzato di nuovo solo quando vince un altro case."
+          "p1": "Il confronto è stretto, <code>===</code>: <code>@case (1)</code> non corrisponde alla stringa <code>'1'</code>. Un valore è un’espressione qualsiasi: un letterale, un membro del componente, una costante che il template importa (<code>@case (Status.Paid)</code>), una variabile del template, o più di essi separati da virgole (<code>@case ('pending', 'paid')</code>). I case scritti uno dopo l’altro senza blocco condividono il blocco dell’ultimo, come fanno <em>pending</em> e <em>paid</em>. Come per <code>@if</code>, il blocco viene renderizzato di nuovo solo quando vince un altro case."
         },
         "exhaustive": {
           "title": "Case esaustivi",
@@ -3333,8 +3333,8 @@
           "example2": "Quante volte viene letto il valore",
           "p2": "L’espressione dello switch viene eseguita una volta ogni volta che lo switch viene valutato, qualunque case corrisponda: una volta per il lunedì, e una volta anche per il weekend. Un metodo con effetti collaterali, o lento, non viene ripetuto per ogni case con cui viene confrontato.",
           "callout1": {
-            "heading": "I valori dei case sono letterali",
-            "p1": "Il valore di un case non può leggere i membri del componente. Confronta con dei letterali, oppure sposta la logica in un computed che ne restituisce uno."
+            "heading": "Valori dei case che leggono nomi",
+            "p1": "Il valore di un case può leggere un membro del componente, una costante che il template importa o una variabile del template: viene letto ogni volta che lo @switch sceglie un case, per i case scritti prima di quello che vince, e un signal che legge fa scegliere di nuovo il case quando cambia, come fa l’espressione dello @switch."
           }
         },
         "summary": {
@@ -3845,7 +3845,7 @@
             "entry": "Obbligatoria. Il modulo che esporta <code>render(url)</code>, relativo al progetto e senza estensione (<code>src/entry-server</code>): con l’estensione i comandi si fermano con un errore.",
             "outDir": "Dove <code>xd build</code> scrive il server. Default: <code>dist/server</code>.",
             "prerender": "Le route che <code>xd prerender</code> scrive in file HTML. Default: <code>[\"/\"]</code>.",
-            "csp": "La <code>Content-Security-Policy</code> che <code>xd prerender</code> scrive in ogni pagina, con gli hash dei suoi <code>&lt;script&gt;</code> e <code>&lt;style&gt;</code> inline aggiunti a <code>script-src</code> e <code>style-src</code> (vedi <a href=\"#/it/components/security\">Sicurezza e CSP</a>). Default: nessuna.",
+            "csp": "La <code>Content-Security-Policy</code> che <code>xd prerender</code> scrive in ogni pagina, con gli hash dei suoi <code>&lt;script&gt;</code> e <code>&lt;style&gt;</code> inline aggiunti a <code>script-src</code> e <code>style-src</code>, e a <code>script-src-elem</code> e <code>style-src-elem</code> quando li dichiara (vedi <a href=\"#/it/components/security\">Sicurezza e CSP</a>). Default: nessuna.",
             "staticComponents": "<code>true</code> fa lasciare alla build i <a href=\"#/it/tools/ssr/static-components\">componenti statici</a> fuori dal bundle del browser. Default: <code>false</code>."
           },
           "entry": {
@@ -4440,11 +4440,15 @@
   "errors": {
     "[Lexer] Unknown flow-control keyword": {
       "cause": "Una @ nel testo apre un blocco: una keyword scritta senza spazio prima della parentesi (@if(…)), una keyword che non esiste (@unless, @foreach), o una @ semplice, come in un indirizzo email.",
-      "fix": "Scrivi uno spazio dopo la keyword, e &commat; o un’interpolazione come { '@' } per una @ letterale."
+      "fix": "Scrivi uno spazio, un tab o un a capo dopo la keyword, e &commat; o un’interpolazione come { '@' } per una @ letterale."
     },
     "[Lexer] Comment never closed: '<!--' without '-->'": {
       "cause": "Un commento HTML aperto con <!-- e mai chiuso.",
       "fix": "Chiudi il commento con -->."
+    },
+    "[Lexer] Unexpected end of the template: a tag or an interpolation is not closed": {
+      "cause": "Un template che finisce dentro un tag, un tag di chiusura o un’interpolazione, come <p>{ name o a < b alla fine di un testo: quello che segue < o { andrebbe perso.",
+      "fix": "Chiudi il tag o l’interpolazione, e scrivi &lt; o { '<' } per un < letterale."
     },
     "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag": {
       "cause": "Un < letterale nel testo, come in 1 < 2, viene letto come l’inizio di un tag.",
@@ -4481,6 +4485,10 @@
     "[Lexer] Expected { after @import": {
       "cause": "Un import di default: @import Card from …",
       "fix": "Usa un import con nome: @import { Card } from …"
+    },
+    "[Lexer] The path of an @import ends on its line: close its quote before the line break": {
+      "cause": "Il percorso di un @import senza la virgoletta di chiusura sulla stessa riga, perché una stringa di JavaScript non può contenere un a capo.",
+      "fix": "Chiudi la virgoletta del percorso; fai l’escape di una virgoletta che contiene ('./o\\'brien')."
     },
     "[Lexer] Directives cannot be declared inside another directive": {
       "cause": "Una direttiva scritta tra le parentesi di un’altra.",
@@ -4529,6 +4537,22 @@
     "[Parser] 'user(); as u' must be a single expression, got '; as u' after 'user()'.": {
       "cause": "Più di un’espressione dove ne è attesa una, come in @if (x; as y) o a; b.",
       "fix": "Scrivi una sola espressione; rileggi il valore dentro il blocco."
+    },
+    "[Parser] Expected an expression.": {
+      "cause": "Unâ€™espressione che contiene solo spazi o commenti, come in @if () o title=\"{}\", che verrebbe scritta come niente.",
+      "fix": "Scrivi lâ€™espressione; rimuovi il binding o il blocco se non ne ha."
+    },
+    "[Parser] 'row(, item)' misses an expression.": {
+      "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto lâ€™argomento seguente.",
+      "fix": "Scrivi ogni argomento, o rimuovi la virgola in piÃ¹."
+    },
+    "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }": {
+      "cause": "Un blocco, un @render o un elemento con una direttiva strutturale dentro <textarea>, <title> o un elemento raw text (<xmp>, <noscript>…), il cui contenuto il parser HTML legge come testo: i commenti che lo marcano nell’HTML del server verrebbero mostrati, e inviati con un form.",
+      "fix": "Calcola il testo con un’interpolazione, o sposta il blocco attorno all’elemento."
+    },
+    "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
+      "cause": "Un @for con una quarta sezione, come in track item; i = $index; c = $count: verrebbe ignorata, con i suoi alias.",
+      "fix": "Scrivi gli alias nella terza sezione, separati da virgole: track item; i = $index, c = $count."
     },
     "[Parser] 'FirstAssignment' is not allowed inside template expressions.": {
       "cause": "Un costrutto vietato nelle espressioni. Lo stesso messaggio nomina gli altri: 'new', function expression, 'ThisKeyword', 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
@@ -4602,6 +4626,10 @@
       "cause": "Opzioni di @@innerHtml o di sanitizeHtml che mantengono ciò che esegue sempre codice: script, base o meta in allowElements, un event handler (on…) o srcdoc in allowAttributes, javascript o vbscript in urlSchemes. Conta anche un nome che finisce con * e li comprende.",
       "fix": "Renderizza un HTML di cui l’applicazione si fida con trustHtml(), o passa un sanificatore dell’applicazione, come DOMPurify."
     },
+    "@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html=\"{ html }\") />": {
+      "cause": "In sviluppo, un elemento che applica @@innerHtml a cui il template dà un contenuto: la direttiva scrive il suo HTML prima che i figli vengano resi, e l’HTML successivo li sostituisce.",
+      "fix": "Scrivi l’elemento vuoto, e metti un contenuto di riserva nell’HTML stesso."
+    },
     "[TypeChecker] Unknown property \"shade\" on @@exTint (TintDirective has no @Property with this name).": {
       "cause": "Un input che la direttiva non dichiara.",
       "fix": "Usa il nome di una @Property della direttiva."
@@ -4641,10 +4669,6 @@
     "This comparison appears to be unintentional because the types '1' and '2' have no overlap.": {
       "cause": "Un membro readonly inizializzato con un letterale ha un tipo letterale, e il template viene controllato con quello.",
       "fix": "Annota il membro con un tipo più ampio."
-    },
-    "Cannot find name 'first'.": {
-      "cause": "Un membro del componente come valore di un @case, che accetta solo letterali.",
-      "fix": "Scrivi il letterale, o usa @if."
     },
     "'root.prices.coffee' is possibly 'undefined'.": {
       "cause": "Le opzioni strict di tsconfig.json, come noUncheckedIndexedAccess, valgono anche per i template.",

@@ -26,7 +26,8 @@ export class NativeFieldTarget implements FormFieldTarget {
   private readonly _field: NativeFormField;
 
   /**
-   * Takes a native field, reading its form and its value.
+   * Takes a native field, reading its form and its value, then its value again in a microtask: a directive starts before
+   * its element renders its content, the options of a `<select>` and the text of a `<textarea>` included.
    *
    * @param field - The field.
    */
@@ -34,6 +35,7 @@ export class NativeFieldTarget implements FormFieldTarget {
     this._field = field;
     this.form = field.form;
     this._value.set(readNativeValue(field));
+    queueMicrotask(() => this.edited());
   }
 
   /**

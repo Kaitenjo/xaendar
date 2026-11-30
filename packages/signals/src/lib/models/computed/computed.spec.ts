@@ -420,6 +420,75 @@ describe('Computed', () => {
       computed.removeSink(watcher, PRIVATE);
       expect(state.getSinks(PRIVATE)).not.toContain(computed);
     });
+
+    it('notifies a Watcher that watched it while stale when a source changes again, once', () => {
+      const state = new State(1);
+      const computed = new Computed(() => state.get());
+      computed.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(computed);
+      expect(notify).not.toHaveBeenCalled();
+
+      state.set(3);
+      state.set(4);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(computed.get()).toBe(4);
+    });
+
+    it('notifies a Watcher of an outer Computed watched while stale, through the inner one', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const outer = new Computed(() => inner.get() * 10);
+      outer.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(outer);
+
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(outer.get()).toBe(30);
+    });
+
+    it('does not notify again a Watcher of a Computed read once watched, before the next change', () => {
+      const state = new State(1);
+      const computed = new Computed(() => state.get());
+      computed.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(computed);
+      expect(computed.get()).toBe(2);
+
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+    });
+
+    it('stays a sink of its sources while another sink remains', () => {
+      const state = new State(1);
+      const computed = new Computed(() => state.get());
+      const first = makeMockWatcher();
+      const second = makeMockWatcher();
+      computed.addSink(first, PRIVATE);
+      computed.addSink(second, PRIVATE);
+      computed.get();
+      computed.removeSink(first, PRIVATE);
+      expect(state.getSinks(PRIVATE)).toContain(computed);
+    });
+
+    it('changes nothing for a node that is not a sink, its sources unwatched once', () => {
+      const unwatched = vi.fn();
+      const state = new State(1, { unwatched });
+      const computed = new Computed(() => state.get());
+      const watcher = makeMockWatcher();
+      computed.addSink(watcher, PRIVATE);
+      computed.get();
+      computed.removeSink(watcher, PRIVATE);
+      computed.removeSink(watcher, PRIVATE);
+      expect(unwatched).toHaveBeenCalledOnce();
+    });
   });
 
   describe('addSource()', () => {
@@ -531,6 +600,33 @@ describe('Computed', () => {
       expect(stop.getSinks(PRIVATE)).toEqual([]);
       expect(after.getSinks(PRIVATE)).toEqual([]);
       expect(unwatched).toHaveBeenCalledOnce();
+    });
+
+    it('unwatches the sources it reads again after it stops being watched during its evaluation, each once', () => {
+      const unwatchedBefore = vi.fn();
+      const unwatchedAfter = vi.fn();
+      const before = new State(1, { unwatched: unwatchedBefore });
+      const after = new State(2, { unwatched: unwatchedAfter });
+      const stop = new State(false);
+      const watcher = new Watcher(() => undefined);
+      const computed: Computed<number> = new Computed(() => {
+        before.get();
+        if (stop.get()) {
+          watcher.unwatch(computed);
+        }
+
+        return after.get();
+      });
+      watcher.watch(computed);
+      computed.get();
+
+      stop.set(true);
+      computed.get();
+      expect(computed.getSinks(PRIVATE)).toEqual([]);
+      expect(before.getSinks(PRIVATE)).toEqual([]);
+      expect(after.getSinks(PRIVATE)).toEqual([]);
+      expect(unwatchedBefore).toHaveBeenCalledOnce();
+      expect(unwatchedAfter).toHaveBeenCalledOnce();
     });
 
     it('does not unlink the sources it did not read when it starts being watched during its evaluation', () => {

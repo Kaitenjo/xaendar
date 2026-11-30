@@ -20,7 +20,9 @@ import { StructuralDirectiveNode } from '../../types/nodes/structural-directive-
 import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type';
 import type { TemplateDeclarationNode } from '../../types/nodes/template-declaration-node.type';
 import type { TemplateNode } from '../../types/nodes/template-node.type';
+import { readsContentAsText } from '../../../generator/utils/text-separators/text-separators.utils';
 import type { Span } from '../../../types/span.type';
+import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
@@ -36,6 +38,11 @@ import { parseEvent } from '../parse-event/parse-event.state';
 import { parseStructuralDirective } from '../parse-structural-directive/parse-structural-directive.state';
 import { parseTemplateDeclaration } from '../parse-template-declaration/parse-template-declaration.state';
 import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/parse-two-way-binding.state';
+
+/**
+ * The nodes the HTML rendered on the server marks with comments: the blocks and the `@render`s.
+ */
+const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeType.For, ASTNodeType.Switch, ASTNodeType.Hydrate, ASTNodeType.Client, ASTNodeType.Try, ASTNodeType.Defer, ASTNodeType.Render]);
 
 /**
  * Parses a TAG_OPEN_NAME token and the subsequent element ref or declaration of a template, attributes, class bindings,
@@ -217,13 +224,21 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
   }
 
-  // Parse children recursively until closing tag
+  // Parse children recursively until closing tag, in the namespace the element creates them in
   const { children } = node;
+  const parentNamespace = cursor.namespace;
+  const namespace = getElementNamespace(tagName, parentNamespace);
+  cursor.namespace = getChildrenNamespace(tagName, namespace);
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
       children.push(child);
     }
+  }
+
+  cursor.namespace = parentNamespace;
+  if (namespace === 'html' && readsContentAsText(tagName)) {
+    assertTextContent(tagName, children);
   }
 
   // Consume closing tag </div>
@@ -256,6 +271,22 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'style':
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements)
+ * holds no block, `@render` or element with a structural directive: the comments marking them in the HTML rendered on
+ * the server would be text there, shown and submitted, and the browser would find none of them to hydrate.
+ *
+ * @param tagName - The tag name of the element.
+ * @param children - The nodes of its content.
+ * @throws If one of the nodes is a block, a `@render` or an element with a structural directive.
+ */
+function assertTextContent(tagName: string, children: readonly ASTNode[]): void {
+  const block = children.find(child => MARKED_NODES.has(child.type) || (child.type === ASTNodeType.Element && isStructuralElement(child)));
+  if (block) {
+    throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: block.span });
   }
 }
 

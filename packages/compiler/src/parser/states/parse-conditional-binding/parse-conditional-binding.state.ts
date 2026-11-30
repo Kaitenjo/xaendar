@@ -22,6 +22,7 @@ import type { StructuralDirectiveNode } from '../../types/nodes/structural-direc
 import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type';
 import type { SwitchBindingNode } from '../../types/nodes/switch-binding-node.type';
 import { parseDefaultNever } from '../../utils/default-never/default-never.utils';
+import { readCaseValues } from '../../utils/case-values/case-values.utils';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
 import { parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
@@ -187,8 +188,8 @@ function parseCases(cursor: ParserCursor): { conditions: string[] | null, condit
     // consume CASE
     cursor.advance();
     const conditionToken = parseCondition(cursor, TokenType.CASE);
-    conditions.push(conditionToken.parts[0]);
-    conditionSpans.push(cursor.findConditionSpan(conditionToken));
+    // Each value is any expression, resolved as the others by the generators and the type-check
+    readCaseValues(conditionToken.parts[0], cursor.findConditionSpan(conditionToken), conditions, conditionSpans);
   } while (cursor.peek().type === TokenType.CASE);
 
   return { conditions, conditionSpans };

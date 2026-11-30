@@ -22,7 +22,7 @@ describe('_createServerRuntime', () => {
     const ref = runtime.createComponent(() => undefined as never, ProbeElement, { target: undefined as never });
 
     expect(fn).not.toHaveBeenCalled();
-    expect(stop()).toBeUndefined();
+    expect((stop as () => void)()).toBeUndefined();
     expect(ref.element).toBeInstanceOf(ProbeElement);
     expect(ref.destroy()).toBeUndefined();
   });

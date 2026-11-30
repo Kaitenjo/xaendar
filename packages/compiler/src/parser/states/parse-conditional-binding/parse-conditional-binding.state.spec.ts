@@ -204,7 +204,7 @@ describe('parseConditionalBinding', () => {
     expect(textOf(template, getTemplateSpan(ifBinding.branches[0].condition!))).toBe('a()');
     expect(ifBinding.branches.map(({ conditionSpans }) => conditionSpans)).toEqual([[], []]);
     expect(textOf(template, getTemplateSpan(switchBinding.expression))).toBe('kind');
-    expect(switchBinding.branches[0].conditionSpans.map(span => textOf(template, span))).toEqual(['1', ' 2 ']);
+    expect(switchBinding.branches[0].conditionSpans.map(span => textOf(template, span))).toEqual(['1', '2']);
     expect(switchBinding.branches[1].conditionSpans).toEqual([]);
   });
 });

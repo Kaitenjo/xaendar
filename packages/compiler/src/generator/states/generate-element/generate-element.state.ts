@@ -26,6 +26,7 @@ import type { StylingAttributeName } from '../../types/styling-attribute-name.ty
 import type { StylingExpressions } from '../../types/styling-expressions.type';
 import type { TemplateListenerCode } from '../../types/template-listener-code.type';
 import { appendBlockPosition, appendContainer, rendersBlock } from '../../utils/block-position/block-position.utils';
+import { resolveCaseValues } from '../../utils/case-values/case-values.utils';
 import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpression, toStringLiteral } from '../../utils/generator/generator.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
@@ -768,7 +769,8 @@ async function mapConditionalBindingDescriptors(
     const members = new Array<string>();
     if (conditionalBinding.type === ASTNodeType.SwitchBinding) {
       const { expression, variables: read } = resolveExpression(conditionalBinding.expression, branchOwner.generatorContext);
-      variables.read = read;
+      // The values of its cases may read variables too
+      variables.read = joinVariables(read, variables.read);
       members.push(`expression: ${declareElementExpression(branchOwner, 'switch', expression)}`);
     }
 
@@ -806,8 +808,8 @@ function appliesStructuralDirectives({ structuralDirectives, conditionalBindings
 
 /**
  * Maps what selects a branch of a conditional binding: the condition of an `@if` or `@else if` branch, a function of
- * the module resolved against the current scope, or the values of the `@case`s of a `@switch` branch, emitted as
- * declared.
+ * the module resolved against the current scope, or the values of the `@case`s of a `@switch` branch, a constant array
+ * of literals, or a function of the module for values reading names (see `resolveCaseValues`).
  *
  * A branch selected when no other one is has no condition to evaluate:
  * an `@else` branch doesn't declare the condition at all, a `@default` one declares a `null` one.
@@ -820,8 +822,15 @@ function appliesStructuralDirectives({ structuralDirectives, conditionalBindings
  */
 function mapCondition(conditionalBinding: ConditionalBindingNode, index: number, owner: DescriptorOwner, variables: { read?: readonly number[] }): string | undefined {
   if (conditionalBinding.type === ASTNodeType.SwitchBinding) {
-    const { condition } = conditionalBinding.branches[index];
-    return `condition: ${condition ? `[${condition.join(', ')}]` : 'null'}`;
+    const { condition, conditionSpans } = conditionalBinding.branches[index];
+    if (!condition) {
+      return 'condition: null';
+    }
+
+    // Values reading names are read by a function of the module, when the case is reached
+    const values = resolveCaseValues(condition, conditionSpans, owner.generatorContext);
+    variables.read = joinVariables(variables.read, values.variables);
+    return `condition: ${values.constant ? values.values : declareElementExpression(owner, 'case', values.values)}`;
   }
 
   const { condition } = conditionalBinding.branches[index];

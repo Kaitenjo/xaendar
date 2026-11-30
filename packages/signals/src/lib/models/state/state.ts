@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
+import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
 import { NoArgsVoidFunction } from '@xaendar/types';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
@@ -211,7 +211,7 @@ export class State<T = any> {
    * Called by `Watcher.prototype.unwatch` when tearing down the live
    * dependency chain. If the sinks set becomes empty after removal, the
    * caller is responsible for propagating the removal up through this
-   * Signal's sources.
+   * Signal's sources. A node that is not a sink changes nothing: `unwatched` runs once.
    *
    * @param sink - The dependent node to remove.
    * @param symbol - The private symbol for validation.
@@ -219,6 +219,10 @@ export class State<T = any> {
    */
   public removeSink(sink: Computed | Watcher, symbol: symbol): void {
     assertPrivateContext(symbol);
+    if (!smallSetHas(this.#sinks, sink)) {
+      return;
+    }
+
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
 
     if (!smallSetSize(this.#sinks) && this.#unwatched) {

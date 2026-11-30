@@ -9,7 +9,7 @@ Runtime of the server rendering: `renderToString` and the helpers `ssr-compiler`
 
 ## Server DOM
 
-- `loadServerDom()` (`@xaendar/ssr/dom`) installs a minimal `HTMLElement`, `customElements`, `CustomElementRegistry` (`initialize` does nothing: the server builds no tree) and the native classes as that `HTMLElement` (so `customElementOf` gives `CustomElement`), keeping existing ones. It runs before core is evaluated: nothing under `src/dom` imports core.
+- `loadServerDom()` (`@xaendar/ssr/dom`) installs a minimal `HTMLElement`, `customElements`, `CustomElementRegistry` (`initialize` does nothing: the server builds no tree) and the native classes as that `HTMLElement` (so `customElementOf` gives `CustomElement`), keeping existing ones. It runs before core is evaluated: nothing under `src/dom` imports core. `ServerElement.setAttribute` throws an `InvalidCharacterError` for the names the browser rejects (empty, white space, `NULL`, `/`, `=`, `>`), since the start tag writes a name as it is.
 - A customized built-in element is found by `is`, written as the first attribute; without template `_renderComponent` writes `data-xd-client` instead of a shadow root; a void root gets no end tag.
 - A component of a scope is found in the scope's registry and constructed with `constructInRegistry` (`ServerHTMLElement` keeps the construction's registry as `customElementRegistry`); markers as in `template-runtime.md`. Registries replace a class only for one of the same file (`isSameSource`).
 
@@ -29,7 +29,7 @@ Runtime of the server rendering: `renderToString` and the helpers `ssr-compiler`
 
 No `style` attribute is written in a page: `writeStartTag` moves it into a rule of the current tree's `ServerStyles` (`ServerRuntime.styles`: the shadow root rendering, swapped by `_renderInTree`; for the page around the root, written before it), the element holding `data-xd-style="<index>"`; equal blocks share a rule. Outside a page (helpers called by themselves) no runtime has `styles`: the attribute stays.
 
-- `addStyleRule` keeps only declarations whose name is a property and whose value cannot end the rule (`staysInDeclaration`), since a user value could restyle the page.
+- `addStyleRule` keeps only declarations whose name is a property and whose value cannot end the rule (`staysInDeclaration`; nor holds a `url(` without quotes CSS reads as a bad URL, ended at its first `)` whatever the quotes, its name found with its escapes decoded: `findUrlEnd`), since a user value could restyle the page.
 - The selector `:is([data-xd-style="N"],#a#b#c#d#e)` has the specificity of five IDs, standing for the attribute (never `!important`).
 - The slot is filled after the render (`writeShadowStyles`): a string, or a promise settling once the async parts are rendered.
 

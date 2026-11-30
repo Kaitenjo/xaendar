@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { LanguageVariant, Node, ScriptTarget, SourceFile, SyntaxKind, VariableStatement, createScanner, createSourceFile, forEachChild, isAsExpression, isCallExpression } from 'typescript';
+import { type Diagnostic, LanguageVariant, Node, ScriptTarget, SourceFile, SyntaxKind, VariableStatement, createScanner, createSourceFile, forEachChild, isAsExpression, isCallExpression, isIdentifier } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
@@ -8,6 +8,12 @@ import { ExpressionValidationResult } from '../../types/expression-validation-re
  * Text the expression is prefixed with to be parsed as the initializer of a declaration.
  */
 const EXPRESSION_PREFIX = 'const x = ';
+
+/**
+ * The codes of the errors of the parser of TypeScript for an expression it recovers by dropping it: "Expression
+ * expected." (`a + `) and "Argument expression expected." (`row(, item)`).
+ */
+const MISSING_EXPRESSION_CODES: ReadonlySet<number> = new Set([1109, 1135]);
 
 /**
  * Offset to add to a position in the source file of an expression to get its offset in the template,
@@ -95,6 +101,19 @@ export function validateExpression(source: string, templateOffset?: number): Exp
 
   const statement = sourceFile.statements[0] as VariableStatement;
   const expression = statement.declarationList.declarations[0].initializer!;
+  // Nothing but whitespace and comments: the parser gives a missing identifier, which would be written as nothing
+  if (isIdentifier(expression) && !expression.text) {
+    throw new Error('Expected an expression.', { cause: toTemplateSpan(sourceFile, EXPRESSION_PREFIX.length, sourceFile.text.length) });
+  }
+
+  /*
+    The parser recovers a missing expression by dropping it: `row(, item)` would pass `item` as the first argument.
+    An incomplete member access (`a.`, an identifier expected) is still recovered, as the editor writes it
+  */
+  const missing = (sourceFile as unknown as { parseDiagnostics: readonly Diagnostic[] }).parseDiagnostics.find(diagnostic => MISSING_EXPRESSION_CODES.has(diagnostic.code));
+  if (missing) {
+    throw new Error(`'${source.trim()}' misses an expression.`, { cause: toTemplateSpan(sourceFile, missing.start!, missing.start! + missing.length!) });
+  }
 
   /*
     The parser stops at the end of the first expression: anything following it but whitespace and comments

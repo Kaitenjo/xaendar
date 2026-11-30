@@ -41,7 +41,7 @@ describe('createShim()', () => {
     expect(upsertVirtualFile).toHaveBeenCalledWith(shim.path, shim.code);
   });
 
-  it('merges multiple imported components into a single intersection type', () => {
+  it('merges multiple imported components into a single intersection type, importing each by its path relative to the shim', () => {
     const componentData = new Map([
       ['/src/foo/foo.component.ts', ['FooComponent']],
       ['/src/bar/bar.directive.ts', ['BarDirective', 'BarBaseDirective']]
@@ -53,7 +53,7 @@ describe('createShim()', () => {
     expect(shim.bodyLineOffset).toBe(5);
     expect(shim.code).toBe([
       "import { FooComponent } from './foo.component';",
-      "import { BarDirective, BarBaseDirective } from './bar.directive';",
+      "import { BarDirective, BarBaseDirective } from '../bar/bar.directive';",
       '',
       'declare const root: InstanceType<typeof FooComponent> & InstanceType<typeof BarDirective> & InstanceType<typeof BarBaseDirective>;',
       '',

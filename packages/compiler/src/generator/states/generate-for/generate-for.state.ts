@@ -1,6 +1,4 @@
-import { ForImplicitVariables } from '../../../parser/types/nodes/for-implicit-variables.type';
 import { ForNode } from '../../../parser/types/nodes/for-node.type';
-import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-variables.utils';
 import { GeneratorContext } from '../../context/context';
 import type { GeneratorFunctionToProcess } from '../../types/generator-function-to-process.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
@@ -8,6 +6,7 @@ import { allocateBlockSlot, appendBlockPosition, appendContainer, getContentAnch
 import { getReadForVariables, writeIterationVariables } from '../../utils/for-reads/for-reads.utils';
 import { getBlockIdentifier, getTextIdentifier, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
 import { declareExpression } from '../../utils/module-code/module-code.utils';
+import { resolveImplicit, resolveTrack } from '../../utils/track/track.utils';
 
 /**
  * Generates code for a `@for` iteration node.
@@ -67,14 +66,11 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
   }
 
   const iterable = resolveExpression(node.iterableExpression, generatorContext);
-  const itemName = node.itemAlias ?? '_';
 
   const itemsName = getTextIdentifier('items', parentNode, index);
   const counterName = getTextIdentifier('i', parentNode, index);
 
   const forContext = new GeneratorContext(generatorContext);
-  // In the order of the parameters of the track expression after the item (see `TrackExpression` of the runtime)
-  const identifiers = FOR_IMPLICIT_VARIABLES.map(variable => resolveImplicit(node, variable));
 
   /*
     Only the variables the body reads are declared for each item, as values: the item and the implicit variables,
@@ -103,29 +99,12 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
 
   retVal.functionsToProcess!.set(forKey, { fn, args: [forKey, 'parentContext', itemsName, counterName, 'anchor', 'nodeStrategy'] });
 
-  /*
-    The track expression is a function written where the @for is, outside of the context of its rows: the item and
-    the implicit variables are its parameters, read as written, while the members of the component, the imports and
-    the variables of the enclosing scopes are resolved like in any other expression of the scope of the @for
-  */
-  // Called with the scope of the @for, it stands for no scope of the runtime
-  const trackContext = new GeneratorContext(generatorContext, undefined, 'declarations');
-  if (node.itemAlias) {
-    trackContext.addUnresolvableIdentifier(node.itemAlias);
-  }
-  for (let i = 0; i < identifiers.length; i++) {
-    trackContext.addUnresolvableIdentifier(identifiers[i]);
-  }
-
-  const track = resolveExpression(node.trackExpression, trackContext);
+  // The track expression is a function written where the @for is, outside of the context of its rows
+  const track = resolveTrack(node, generatorContext);
   const reads = generatorContext.getReads(joinVariables(iterable.variables, track.variables));
-  // An item or an alias named `context` takes the name of the parameter of the context, as it did when the track was a
-  // closure in the function of the block: a duplicate parameter would not parse in a module
-  const contextParameter = itemName === 'context' || identifiers.includes('context') ? '__context' : 'context';
-  const trackParameters = [contextParameter, itemName, ...identifiers].join(', ');
   members.unshift(
     `items: ${declareExpression(generatorContext, `${forKey}$items`, iterable.expression)}`,
-    `track: ${declareExpression(generatorContext, `${forKey}$track`, track.expression, trackParameters)}`,
+    `track: ${declareExpression(generatorContext, `${forKey}$track`, track.expression, track.parameters)}`,
     `block: ${forKey}`
   );
   // The content of the @empty is a scope of its own in the one of the @for, reading none of its variables, which does not move
@@ -148,20 +127,4 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
   retVal.code.push(`_for(${parentNode}, context, ${anchor}, ${config});`);
 
   return retVal
-}
-
-/**
- * Resolves the name that should be used in generated code for a given
- * implicit variable.
- *
- * If the template declared an explicit alias for the variable
- * (e.g. `; $index = i`) that alias is returned. Otherwise the default
- * implicit variable name (e.g. `$index`) is used.
- *
- * @param node - The `ForNode` whose implicit alias map is consulted.
- * @param implicit - The implicit variable to look up (e.g. `'$index'`).
- * @returns The alias string if one was declared, otherwise `implicit` itself.
- */
-function resolveImplicit(node: ForNode, implicit: ForImplicitVariables): string {
-  return node.implicitAliases.get(implicit) ?? implicit;
 }

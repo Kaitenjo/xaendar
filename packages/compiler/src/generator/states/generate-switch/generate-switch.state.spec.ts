@@ -51,6 +51,25 @@ describe('generateSwitch', () => {
     expect(context.readsDeclarations).toEqual(['const _reads0 = [0];']);
   });
 
+  it('reads the values of a @case written with names from a function of the module, listing the variables they read', async () => {
+    const context = new GeneratorContext(cache);
+    context.addIdentifier('item', 'variable');
+    context.addImportedIdentifier('Status', '__import_Status');
+    await generateSwitch(parse('@switch (selected) { @case (Status.Done, item) { <b #ref></b> } @case (\'a\') { <i #ref></i> } }'), 'td0', '0', context, null);
+
+    expect(context.constantDeclarations).toEqual([[
+      'const td0__switch0$switch = {',
+      '  expression: td0__switch0$expression,',
+      '  reads: _reads0,',
+      '  update: _runIf,',
+      '  effect: 0,',
+      '  branches: [{ condition: td0__case0_0$values, block: td0__case0_0 }, { condition: [\'a\'], block: td0__case0_1 }]',
+      '};'
+    ].join('\n')]);
+    expect(context.functionDeclarations).toContain('function td0__case0_0$values(context) {\n  return [__import_Status.Done, _read(context, 0, 5)];\n}');
+    expect(context.readsDeclarations).toEqual(['const _reads0 = [0];']);
+  });
+
   it('renders the content of every branch before the anchor its function receives', async () => {
     const template = '@switch (x) { @case (1) { <a></a> } @default { <c></c> } }';
     const { functionsToProcess } = await generateSwitch(parse(template), 'root', '0', new GeneratorContext(cache), null);

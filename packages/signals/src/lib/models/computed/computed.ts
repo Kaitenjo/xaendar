@@ -22,6 +22,20 @@ import { Watcher } from '../watcher/watcher';
  */
 export class Computed<T = any> {
   /**
+   * The Computed marked `~dirty~` when they became live, a source having changed while they were not: they told no sink
+   * yet, so that the first change reaching them while they are still stale does (see `addSink`), as it does for a
+   * Computed leaving `~clean~`.
+   *
+   * N.B. Deliberate, to save memory: a set of the few Computed in this case, which a Watcher starts watching after they
+   * went stale, instead of a flag in every Computed. Do not add a field for it.
+   */
+  static readonly #unnotified = new WeakSet<Computed>();
+  /**
+   * The number of Computed added to {@link #unnotified} and not taken out yet, so that an evaluation looks the set up
+   * only while it may hold one.
+   */
+  static #unnotifiedCount = 0;
+  /**
    * The current value of the signal.
    *
    * Uninitialised (`!`) until the first evaluation. After that, holds the
@@ -312,7 +326,13 @@ export class Computed<T = any> {
   public setState(newState: ComputedState, symbol: symbol): void {
     assertPrivateContext(symbol);
 
-    if (this.#state === newState) {
+    // Marked stale when it became live, it told no sink yet: the first change reaching it does (see `addSink`)
+    const notifies = (newState === 'dirty' || newState === 'checked') && Computed.#takeUnnotified(this);
+    if (notifies) {
+      forEachInSmallSet(this.#sinks, Computed.#markSinkChecked, undefined);
+    }
+
+    if (this.#state === newState || (notifies && this.#state === 'dirty')) {
       return;
     }
 
@@ -342,7 +362,9 @@ export class Computed<T = any> {
    * A `Computed` sink is `~checked~` once this Signal is not `~clean~`, as it
    * would be had it been notified: a Signal leaving `~clean~` notifies its
    * sinks once, and a later change of its sources, finding it already stale,
-   * notifies nobody. A `Watcher` sink finds it in `getPending`.
+   * notifies nobody. A `Watcher` sink finds it in `getPending`, and is notified
+   * by the next change of a source, as if this Signal left `~clean~` then (see
+   * {@link #unnotified}).
    *
    * @param sink - The dependent node to register.
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -354,6 +376,8 @@ export class Computed<T = any> {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it stale
       if (this.#state === 'clean' && this.#version !== GLOBAL_STATE.version) {
         this.#state = 'dirty';
+        Computed.#unnotified.add(this);
+        Computed.#unnotifiedCount++;
       }
 
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
@@ -375,7 +399,8 @@ export class Computed<T = any> {
    *
    * If the sinks set becomes empty after removal, propagates the removal
    * recursively up through `#sources`, tearing down the live dependency
-   * chain and allowing garbage collection of un-watched nodes.
+   * chain and allowing garbage collection of un-watched nodes. A node that is
+   * not a sink changes nothing: the chain is torn down once.
    *
    * @param sink - The dependent node to remove.
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -383,6 +408,10 @@ export class Computed<T = any> {
    */
   public removeSink(sink: Computed | Watcher, symbol: symbol) {
     assertPrivateContext(symbol);
+    if (!smallSetHas(this.#sinks, sink)) {
+      return;
+    }
+
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
 
     if (smallSetSize(this.#sinks) === 0) {
@@ -431,6 +460,8 @@ export class Computed<T = any> {
       keeps this Signal as a sink, so it is not unwatched and watched again at every evaluation. The evaluation is
       expected to read as many sources as the previous one, so that a Signal reading many of them starts with a Set
     */
+    // Evaluated, it is no longer stale: a change reaching it is told as usual
+    Computed.#takeUnnotified(this);
     const previousSources = this.#sources;
     this.#sources = emptySmallSet(smallSetSize(previousSources));
     // Whether it is a sink of the previous sources, whatever the evaluation does to its own sinks
@@ -458,11 +489,12 @@ export class Computed<T = any> {
 
     /*
       Only a live Signal is a sink of its sources: it stops being one of the sources it no longer reads. It is the
-      liveness it had before the evaluation that counts: unwatched by its own callback (an effect disposing itself), it
-      left only the sources read until then, and would stay a sink of the others; watched by it, it was the sink of none
+      liveness it had before the evaluation that counts: watched by its own callback, it was the sink of none.
+      Unwatched by it (an effect disposing itself), it left only the sources read until then: it leaves every previous
+      one, the ones it read again after included, a source it left already ignoring it (see `removeSink`)
     */
     if (live) {
-      forEachInSmallSet(previousSources, Computed.#unlinkSourceNotRead, this);
+      forEachInSmallSet(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
     }
     this.#version = GLOBAL_STATE.version;
 
@@ -602,6 +634,21 @@ export class Computed<T = any> {
     if (sink instanceof Computed) {
       sink.setState('dirty', PRIVATE);
     }
+  }
+
+  /**
+   * Takes a Computed out of {@link #unnotified}.
+   *
+   * @param computed - The Computed.
+   * @returns `true` when it was there: it told no sink yet.
+   */
+  static #takeUnnotified(computed: Computed): boolean {
+    if (!Computed.#unnotifiedCount || !Computed.#unnotified.delete(computed)) {
+      return false;
+    }
+
+    Computed.#unnotifiedCount--;
+    return true;
   }
 
   /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseTemplate } from '../../../compile/compile';
 import type { TemplateFormatOptions } from '../../types/template-format-options.type';
 import { formatTemplate } from './template-format.utils';
 
@@ -15,6 +16,23 @@ const format = (source: string, formatOptions = options): string => formatTempla
 const lines = (...rows: string[]): string => `${rows.join('\n')}\n`;
 
 describe('formatTemplate', () => {
+  describe('an expression ending with a line comment', () => {
+    it.each([
+      ['a text interpolation', '<p>{ total // in euros\n}</p>'],
+      ['a property interpolation', '<p title="{total // in euros\n}"></p>'],
+      ['a @let', '@let total = price // in euros\n;'],
+      ['a @render', '@render row(item // the current one\n)'],
+      ['a condition', '@if (ready // once loaded\n) {x}'],
+      ['the parameters of a template', '<template row(item: Item // the row\n)><p>{ item }</p></template>']
+    ])('keeps the line break closing the comment of %s, so that its delimiter stays code, the same once formatted again', (_description, source) => {
+      const formatted = format(source);
+
+      expect(() => parseTemplate(formatted)).not.toThrow();
+      expect(parseTemplate(formatted)).toHaveLength(parseTemplate(source).length);
+      expect(format(formatted)).toBe(formatted);
+    });
+  });
+
   describe('the spaces inside the braces of an interpolation', () => {
     it.each([
       ['an attribute', '<p title="{ title() }"></p>', '<p title="{title()}"></p>'],

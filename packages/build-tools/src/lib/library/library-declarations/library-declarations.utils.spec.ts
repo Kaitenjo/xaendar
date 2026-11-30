@@ -66,6 +66,15 @@ describe('emitLibraryDeclarations()', () => {
     expect(card).toContain('element: HTMLElement | undefined;');
   });
 
+  it('writes a relative path to a module of a folder whose name starts with a dot', () => {
+    const dist = emitLibrary('dot-folder', {
+      'src/public-api.ts': 'export * from \'@ui/.shared/badge\';\n',
+      'src/.shared/badge.ts': 'export class Badge {\n  public label = \'\';\n}\n'
+    });
+
+    expect(readFileSync(`${dist}/public-api.d.ts`, 'utf-8')).toBe('export * from "./.shared/badge.js";\n');
+  });
+
   it('writes the declaration files of the library, and leaves the paths of the packages and the ones written so already', () => {
     const dist = emitLibrary('declaration-files', {
       'src/public-api.ts': 'export * from \'./card/card.js\';\nexport type { Legacy } from \'@ui/types/legacy\';\nexport type { Fake } from \'fake-pkg\';\nexport type { Missing } from \'missing-pkg\';\n',

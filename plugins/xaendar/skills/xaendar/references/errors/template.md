@@ -7,12 +7,17 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 ### `[Lexer] Unknown flow-control keyword`
 
 - **Cause:** An @ in text starts a block: a keyword written without a space before its parenthesis (@if(…)), a keyword that does not exist (@unless, @foreach), or a plain @, as in an email address.
-- **Fix:** Write a space after the keyword, and &commat; or an interpolation such as { '@' } for a literal @.
+- **Fix:** Write a space, a tab or a line break after the keyword, and &commat; or an interpolation such as { '@' } for a literal @.
 
 ### `[Lexer] Comment never closed: '<!--' without '-->'`
 
 - **Cause:** An HTML comment opened with <!-- and never closed.
 - **Fix:** Close the comment with -->.
+
+### `[Lexer] Unexpected end of the template: a tag or an interpolation is not closed`
+
+- **Cause:** A template ending inside a tag, a closing tag or an interpolation, as in <p>{ name or a < b at the end of a text: what follows the < or the { would be dropped.
+- **Fix:** Close the tag or the interpolation, and write &lt; or { '<' } for a literal <.
 
 ### `[Lexer] A tag name starts with a letter, not '…': write a '<' in a text as &lt;`
 
@@ -48,6 +53,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** A default import: @import Card from …
 - **Fix:** Use a named import: @import { Card } from …, or @import { default as Card } from … for a default export.
+
+### `[Lexer] The path of an @import ends on its line: close its quote before the line break`
+
+- **Cause:** The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.
+- **Fix:** Close the quote of the path; escape a quote it holds ('./o\'brien').
 
 ### `[Lexer] Directives cannot be declared inside another directive`
 
@@ -295,6 +305,26 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** More than one expression where one is expected, as in @if (x; as y) or a; b.
 - **Fix:** Write a single expression; read the value again inside the block.
+
+### `[Parser] Expected an expression.`
+
+- **Cause:** An expression holding nothing but spaces or comments, as in @if () or title="{}", which would be written as nothing.
+- **Fix:** Write the expression; remove the binding or the block if it has none.
+
+### `[Parser] 'row(, item)' misses an expression.`
+
+- **Cause:** An argument missing from a call, as in @render row(, item) or (click)="select(, item)": the parser would drop it, passing the next argument in its place.
+- **Fix:** Write every argument, or remove the extra comma.
+
+### `[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`
+
+- **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
+- **Fix:** Compute the text with an interpolation, or move the block around the element.
+
+### `[Parser] @for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. 'i = $index, c = $count'.`
+
+- **Cause:** A @for with a fourth section, as in track item; i = $index; c = $count: it would be ignored, its aliases with it.
+- **Fix:** Write the aliases in the third section, separated by commas: track item; i = $index, c = $count.
 
 ### `[Parser] 'FirstAssignment' is not allowed inside template expressions.`
 

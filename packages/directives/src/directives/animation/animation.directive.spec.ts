@@ -65,7 +65,9 @@ describe('AnimationDirective', () => {
     directive.onInit();
     other.directive.onInit();
 
-    expect(vi.mocked(enterElement).mock.calls).toEqual([[element, 'fade-in', false], [other.element, slideIn, true]]);
+    expect(vi.mocked(enterElement).mock.calls).toEqual([[element, 'fade-in', directive], [other.element, slideIn, other.directive]]);
+    expect(directive.ignoreReducedMotion()).toBe(false);
+    expect(other.directive.ignoreReducedMotion()).toBe(true);
   });
 
   it('registers the exit of the element, reading the animation of leave when the element leaves', async () => {
@@ -77,7 +79,8 @@ describe('AnimationDirective', () => {
     const leaving = handlers.get(element)!(element);
 
     expect(leaving).toBeInstanceOf(Promise);
-    expect(leaveElement).toHaveBeenCalledExactlyOnceWith(element, 'slide-out', true);
+    expect(leaveElement).toHaveBeenCalledExactlyOnceWith(element, 'slide-out', directive);
+    expect(directive.ignoreReducedMotion()).toBe(true);
     await leaving;
   });
 
@@ -87,6 +90,6 @@ describe('AnimationDirective', () => {
     directive.onInit();
 
     expect(handlers.has(element)).toBe(false);
-    expect(enterElement).toHaveBeenCalledExactlyOnceWith(element, 'fade-in', false);
+    expect(enterElement).toHaveBeenCalledExactlyOnceWith(element, 'fade-in', directive);
   });
 });

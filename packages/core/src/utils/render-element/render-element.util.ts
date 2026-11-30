@@ -1,20 +1,22 @@
-import { _SSR_MARKERS, COMPONENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, HEADER, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
+import { createEffect } from '../../models/effect/effect';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
 import { TemplateListener } from '../../models/template-listener/template-listener';
-import { _bindSite, effect } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/effect/effect';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
-import { signal } from '../../signals/signal/signal';
 import type { SettableInputSignal } from '../../signals/types/settable-input-signal.type';
-import type { Signal as SignalType } from '../../signals/types/signal.type';
 import { untracked } from '../../signals/untracked';
 import type { BindingHost } from '../../types/binding-host.type';
 import type { ConditionalBindingRun } from '../../types/conditional-binding-run.type';
 import type { _Context } from '../../types/context.type';
+import type { Effect } from '../../types/effect.type';
 import type { ElementBinding } from '../../types/element-binding.type';
+import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderChildren } from '../../types/render-children.type';
 import type { RenderConditionalBinding } from '../../types/render-conditional-binding.type';
@@ -27,11 +29,14 @@ import type { RenderElementEvent } from '../../types/render-element-event.type';
 import type { RenderElementStructuralDirectiveConditionalBinding } from '../../types/render-element-structural-directive-conditional-binding.type';
 import type { RenderElementStructuralDirective } from '../../types/render-element-structural-directive.type';
 import type { RenderElement } from '../../types/render-element.type';
-import type { StructuralCollector } from '../../types/structural-collector.type';
-import { _addAppliedDirective, _removeAppliedDirective } from '../applied-directives/applied-directives.util';
+import type { StructuralDirectiveRun } from '../../types/structural-directive-run.type';
+import type { StructuralElement } from '../../types/structural-element.type';
+import type { StructuralEvaluation } from '../../types/structural-evaluation.type';
+import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
-import { _scope, addCleanup, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { _resolveDirective } from '../resolve-directive/resolve-directive.util';
@@ -57,12 +62,12 @@ import { connectChild } from '../try-scope/try-scope.util';
  * allows it: the condition of the rendering is the AND of the outcomes of the structural directives currently applied, either
  * directly or through the selected branch of a conditional binding. While none is applied the element is rendered.
  *
- * Each structural directive evaluates {@link StructuralDirective.shouldRender} inside its own effect, writing the outcome
- * into its flag; an effect registered in the current context reads the flags and, when the AND changes, renders the element
- * in a child context or destroys it by clearing that context. The structural directives, and the conditional bindings
- * applying them, live in the current context, so they outlive the element they create and destroy.
+ * Each structural directive evaluates {@link StructuralDirective.shouldRender} inside its own effect, which keeps its
+ * outcome; when one changes, the element is updated once the effects that ran before are over: when the AND changed, it
+ * is rendered in a child context, or destroyed by clearing that context. The structural directives, and the conditional
+ * bindings applying them, live in the current context, so they outlive the element they create and destroy.
  *
- * An asynchronous outcome is written once it settles: until then, the flag keeps its previous value, and a flag still
+ * An asynchronous outcome is kept once it settles: until then, the directive keeps its previous outcome, and one still
  * without any outcome neither renders nor destroys the element. The element is inserted before an anchor placed where
  * it belongs, so it keeps its position among its siblings however many times it is created again.
  *
@@ -429,13 +434,7 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
     }
 
     // Registered before connecting, so that `onDestroy` runs before the effects created in `onInit` are disposed
-    addCleanup(context, () => {
-      try {
-        directive[DIRECTIVE_DISCONNECT]();
-      } finally {
-        _removeAppliedDirective(element, directive);
-      }
-    });
+    addCleanup(context, new AppliedDirective(directive));
     _addAppliedDirective(element, directive);
     directive[DIRECTIVE_CONNECT](context);
     // The element has already rendered: the hook follows `onInit` at once
@@ -446,15 +445,25 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
 /**
  * Renders an element only while every structural directive applied to it allows it, see {@link _renderElement}.
  *
- * Places an anchor where the element belongs and a child context the element is rendered in, then applies the
- * structural directives, either directly or through conditional bindings, collecting their flags. Finally registers
- * in the context the effect reading the flags: since it is created after the flags of the structural directives applied
- * from the start, the element is rendered, if it has to be, synchronously. Then, being an effect, it reacts once to all
- * the changes made at the same time, e.g. when a branch is selected in place of another, so the element is never
- * created or destroyed by an intermediate state.
+ * Places an anchor where the element belongs and a child context the element is rendered in, kept with the anchor in the
+ * container of the element (see `CONTENT`, `POSITION`), then applies the structural directives, either directly or
+ * through conditional bindings: each one is evaluated in an effect of its own, which keeps its last outcome. Finally
+ * applies the first outcome, synchronously: the element is rendered, if it has to be, before the function returns.
+ *
+ * From then on an outcome that changes queues the update of the element among the effects (see `queueUpdate`), which
+ * renders or destroys the element once the effects that ran before it are over. Queued once however many outcomes
+ * change at the same time, e.g. when a branch is selected in place of another, it never creates or destroys the element
+ * by an intermediate state.
  *
  * In the hydration of a component, the element the server rendered is adopted when the first outcome renders it too, and
  * when the outcome is asynchronous and still pending: the element follows the outcome once it settles.
+ *
+ * N.B. Deliberate, to save memory: one object for the element, holding the evaluation of its first structural directive
+ * too (see `StructuralElement`), and one effect per directive, whose callback is a function of the module taking the
+ * object (see `createEffect`). The outcomes are fields the update reads, queued by the effect changing one: not signals
+ * a second effect of the element reads, with a signal listing them, which cost every element an effect, two signals and
+ * three closures more. Do not go back to flags read by an effect, nor to closures.
+ *
  * @param parentNode - The parent HTML element the element is rendered into.
  * @param context - The current template execution scope, owning the structural directives.
  * @param anchor - The node to insert the element before, or `null` to append it.
@@ -462,90 +471,140 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
  * @throws When no structural directive is registered for a selector.
  */
 function renderStructuralElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement): void {
-  const nodeStrategy = getNodeStrategy(context);
   const { structuralDirectives, structuralConditionalBindings } = config;
-  const block = nodeStrategy.block(context, parentNode, anchor, 'structural', _SSR_MARKERS.structural, config.last, config.slot);
-  const elementContext = _scope(context, STRUCTURAL_LAYOUT);
-  context[containerSlot(context, config.container)] = elementContext;
-  const flags = signal(new Array<SignalType<boolean | undefined>>());
-  const collector: StructuralCollector = {
-    add: flag => flags.update(list => [...list, flag]),
-    remove: flagToRemove => flags.update(list => list.filter(flag => flag !== flagToRemove))
-  };
-
+  const block = getNodeStrategy(context).block(context, parentNode, anchor, 'structural', _SSR_MARKERS.structural, config.last, config.slot);
+  const slot = containerSlot(context, config.container);
+  context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);
+  context[slot + POSITION] = block.anchor ?? parentNode;
+  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement };
   if (structuralDirectives?.length) {
-    bindStructuralDirectives(context, structuralDirectives, collector);
+    element.directive = createStructuralDirective(context, structuralDirectives[0]);
+    element.outcome = undefined;
+    element.effect = createEffect(evaluateStructural, undefined, element, element);
+    bindStructuralDirectives(context, structuralDirectives, element, 1);
   }
 
   if (structuralConditionalBindings?.length) {
-    bindConditionalBindings(context, structuralConditionalBindings, collector, bindStructuralBranch);
+    bindConditionalBindings(context, structuralConditionalBindings, element, bindStructuralBranch);
   }
 
-  let rendered = false;
-  let first = true;
-
-  addCleanup(context, effect(() => {
-    const shouldRender = checkRender(flags);
-    if (first) {
-      first = false;
-      untracked(() => {
-        /*
-          The first outcome decides how the element is rendered: adopted when the server rendered it too. An asynchronous
-          outcome still pending keeps the one of the server, which is no element when the element is not adopted
-        */
-        rendered = shouldRender ?? block.marker === '1';
-        swapNodeStrategy(elementContext, nodeStrategy.adopt(parentNode, block, rendered ? '1' : '0'));
-        rendered && renderElement(parentNode, elementContext, block.anchor, config, HEADER);
-        nodeStrategy.close(parentNode, block);
-      });
-      return;
-    }
-
-    // Should render is undefined when one of the structural directives shouldRender effects is asynchronous and still running
-    if (shouldRender === undefined || shouldRender === rendered) {
-      return;
-    }
-
-    rendered = shouldRender;
-    untracked(() => {
-      // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
-      clear(elementContext, true, context);
-      shouldRender && renderElement(parentNode, elementContext, block.anchor, config, HEADER);
-    });
-  }));
+  addCleanup(context, element);
+  element.state = 'idle';
+  // A template renders untracked: no closure is created unless a computation is running around this one
+  Signal.subtle.currentComputed()
+    ? untracked(() => adoptStructuralElement(element, parentNode, block))
+    : adoptStructuralElement(element, parentNode, block);
 }
 
 /**
- * Applies a branch of a conditional binding applying structural directives: its structural directives, whose flags the
- * collector of the element gathers.
+ * Applies the first outcome of the structural directives of an element, which decides how the element is rendered:
+ * adopted when the server rendered it too. An asynchronous outcome still pending keeps the one of the server, which is
+ * no element when the element is not adopted.
  *
- * @param collector - The collector of the flags of the structural directives of the element.
+ * @param element - The element.
+ * @param parentNode - The node the element is rendered into.
+ * @param block - The block of the element, as the node strategy opened it.
+ */
+function adoptStructuralElement(element: StructuralElement, parentNode: Element, block: NodeBlock): void {
+  const { context, config } = element;
+  const nodeStrategy = getNodeStrategy(context);
+  const elementContext = context[containerSlot(context, config.container) + CONTENT] as _Context;
+  const rendered = element.rendered = checkRender(element) ?? block.marker === '1';
+  swapNodeStrategy(elementContext, nodeStrategy.adopt(parentNode, block, rendered ? '1' : '0'));
+  rendered && renderElement(parentNode, elementContext, block.anchor, config, HEADER);
+  nodeStrategy.close(parentNode, block);
+}
+
+/**
+ * Queues the update of an element one of whose structural directives changed its outcome, was applied or was removed,
+ * unless one is queued already, its first outcome is not applied yet or the scope holding it was cleared.
+ *
+ * @param element - The element.
+ */
+function queueStructuralUpdate(element: StructuralElement): void {
+  if (element.state === 'idle') {
+    element.state = 'queued';
+    queueUpdate(updateStructuralElement, element);
+  }
+}
+
+/**
+ * Renders an element, or destroys it, when the outcome of its structural directives is no longer the one it was
+ * rendered or destroyed for: the update queued among the effects (see {@link queueStructuralUpdate}). Nothing computes
+ * around it, so what it renders is tracked by nothing.
+ *
+ * @param element - The element.
+ */
+function updateStructuralElement(element: StructuralElement): void {
+  // The scope holding the element was cleared while the update was queued
+  if (element.state === 'disposed') {
+    return;
+  }
+
+  element.state = 'idle';
+  const shouldRender = checkRender(element);
+  // Undefined when the outcome of one of the structural directives is asynchronous and still pending
+  if (shouldRender === undefined || shouldRender === element.rendered) {
+    return;
+  }
+
+  element.rendered = shouldRender;
+  const { context, config } = element;
+  const slot = containerSlot(context, config.container);
+  const elementContext = context[slot + CONTENT] as _Context;
+  const position = context[slot + POSITION] as Node;
+  // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
+  clear(elementContext, true, context);
+  shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER);
+}
+
+/**
+ * Stops the first structural directive of an element, and the updates of the element, when the scope holding it is
+ * cleared (see `StructuralElement.dispose`): an outcome still pending no longer counts, and an update still queued
+ * applies nothing.
+ *
+ * @param this - The element.
+ */
+function disposeStructuralElement(this: StructuralElement): void {
+  this.state = 'disposed';
+  this.evaluation++;
+  this.effect?.dispose();
+}
+
+/**
+ * Applies a branch of a conditional binding applying structural directives: its structural directives, which join the
+ * ones of the element.
+ *
+ * @param element - The element.
  * @param context - The context of the branch.
  * @param branch - The branch.
  * @throws When no structural directive is registered for a selector.
  */
-function bindStructuralBranch(collector: StructuralCollector, context: _Context, branch: RenderElementStructuralDirectiveConditionalBinding['branches'][number]): void {
+function bindStructuralBranch(element: StructuralElement, context: _Context, branch: RenderElementStructuralDirectiveConditionalBinding['branches'][number]): void {
   if (branch.structuralDirectives?.length) {
-    bindStructuralDirectives(context, branch.structuralDirectives, collector);
+    bindStructuralDirectives(context, branch.structuralDirectives, element, 0);
   }
 }
 
 /**
- * Resolves the rendering outcome of a set of structural directive flags: renders only when every flag reads `true`.
+ * Resolves the rendering outcome of the structural directives applied to an element: renders only when the outcome of
+ * every one is `true`.
  *
- * @param flags - Signal holding the list of per-directive flags registered by the applied structural directives.
- * @returns The first flag value, in order, that is `false` or `undefined` (the latter meaning an async directive is
- * still pending); `true` when every flag reads `true`.
+ * @param element - The element.
+ * @returns The first outcome, in the order the directives were applied, that is `false` or `undefined` (the latter
+ * meaning an async directive is still pending); `true` when every outcome is `true`, and when no directive is applied.
  */
-function checkRender(flags: SignalType<Array<SignalType<boolean | undefined>>>): boolean | undefined {
-  const signalFlags = flags();
+function checkRender(element: StructuralElement): boolean | undefined {
+  if (element.outcome !== true) {
+    return element.outcome;
+  }
 
-  for (let i = 0; i < signalFlags.length; i++) {
-    const value = signalFlags[i]();
-    switch (value) {
-      case false:
-      case undefined:
-        return value;
+  if (element.others) {
+    for (let i = 0; i < element.others.length; i++) {
+      const { outcome } = element.others[i];
+      if (outcome !== true) {
+        return outcome;
+      }
     }
   }
 
@@ -553,47 +612,93 @@ function checkRender(flags: SignalType<Array<SignalType<boolean | undefined>>>):
 }
 
 /**
- * Applies a list of structural directives: each directive is instantiated and its properties are bound, then its
- * `shouldRender` is evaluated inside an effect writing the outcome into the flag the directive registers in `flags`.
- * When the context is destroyed the effect is disposed and the flag unregistered.
+ * Creates a structural directive, binding its properties.
  *
- * A synchronous outcome is written as soon as it is evaluated, an asynchronous one once it settles, unless the directive
- * was evaluated again, or the context destroyed, in the meantime: until then the flag keeps its previous value, which is
- * `undefined` before the first outcome. A rejected outcome leaves the flag as it is.
  * @param context - The current template execution scope.
- * @param structuralDirectives - The list of structural directives to apply.
- * @param collector - Collects the flags of the structural directives applied to the element.
+ * @param descriptor - The structural directive.
+ * @returns The directive.
+ * @throws When no structural directive is registered for the selector.
+ */
+function createStructuralDirective(context: _Context, descriptor: RenderElementStructuralDirective): StructuralDirective {
+  const Directive = _resolveDirective(descriptor, StructuralDirective, context);
+  const { attributes } = descriptor;
+  const directive = new Directive();
+  if (attributes?.length) {
+    bindProperties(directive, context, attributes);
+  }
+
+  return directive;
+}
+
+/**
+ * Applies a list of structural directives to an element besides the first one it declares: each directive is
+ * instantiated and its properties are bound, then it joins the other ones of the element and its `shouldRender` is
+ * evaluated inside an effect keeping its outcome. When the context is destroyed the effect is disposed and the
+ * directive leaves the ones of the element.
+ *
+ * @param context - The current template execution scope.
+ * @param structuralDirectives - The list of structural directives.
+ * @param element - The element.
+ * @param from - The index of the first directive of the list to apply.
  * @throws When no structural directive is registered for a selector.
  */
-function bindStructuralDirectives(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[], collector: StructuralCollector): void {
-  for (let i = 0; i < structuralDirectives.length; i++) {
-    const descriptor = structuralDirectives[i];
-    const Directive = _resolveDirective(descriptor, StructuralDirective, context);
-    const { attributes } = descriptor;
-    const directive = new Directive();
-    const flag = signal<boolean | undefined>(undefined);
-    let evaluation = 0;
-
-    if (attributes?.length) {
-      bindProperties(directive, context, attributes);
-    }
-
-    collector.add(flag);
-
-    const dispose = effect(() => {
-      const current = ++evaluation;
-      const result = directive.shouldRender();
-      typeof result === 'boolean'
-        ? flag.set(result)
-        : result.then(value => current === evaluation && flag.set(value));
-    });
-
-    addCleanup(context, () => {
-      evaluation++;
-      dispose();
-      collector.remove(flag);
-    });
+function bindStructuralDirectives(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[], element: StructuralElement, from: number): void {
+  for (let i = from; i < structuralDirectives.length; i++) {
+    const run: StructuralDirectiveRun = { element, directive: createStructuralDirective(context, structuralDirectives[i]), effect: null, evaluation: 0, outcome: undefined, dispose: disposeStructuralRun };
+    element.others = element.others ? element.others.concat(run) : [run];
+    // A directive without an outcome yet neither renders nor destroys the element, which is told all the same
+    queueStructuralUpdate(element);
+    run.effect = createEffect(evaluateStructural, undefined, run, element);
+    addCleanup(context, run);
   }
+}
+
+/**
+ * Evaluates a structural directive, keeping its outcome: the callback of its effect (see
+ * {@link renderStructuralElement}).
+ *
+ * A synchronous outcome is kept as soon as it is evaluated, an asynchronous one once it settles, unless the directive
+ * was evaluated again, or its context destroyed, in the meantime: until then the directive keeps its previous outcome,
+ * which is `undefined` before the first one. A rejected outcome leaves it as it is.
+ *
+ * @param run - The evaluation of the directive.
+ * @param element - The element the directive is applied to.
+ */
+function evaluateStructural(run: StructuralEvaluation, element: StructuralElement): void {
+  const current = ++run.evaluation;
+  const result = (run.directive as StructuralDirective).shouldRender();
+  typeof result === 'boolean'
+    ? setStructuralOutcome(run, element, result)
+    : result.then(value => current === run.evaluation && setStructuralOutcome(run, element, value));
+}
+
+/**
+ * Keeps the outcome of a structural directive, queueing the update of its element when it changes.
+ *
+ * @param run - The evaluation of the directive.
+ * @param element - The element the directive is applied to.
+ * @param outcome - The outcome.
+ */
+function setStructuralOutcome(run: StructuralEvaluation, element: StructuralElement, outcome: boolean): void {
+  if (run.outcome !== outcome) {
+    run.outcome = outcome;
+    queueStructuralUpdate(element);
+  }
+}
+
+/**
+ * Stops a structural directive when the context applying it is cleared (see `StructuralDirectiveRun.dispose`): an
+ * outcome still pending no longer counts, and the directive leaves the ones of its element, which is updated.
+ *
+ * @param this - The structural directive.
+ */
+function disposeStructuralRun(this: StructuralDirectiveRun): void {
+  const { element } = this;
+  const others = element.others as readonly StructuralDirectiveRun[];
+  this.evaluation++;
+  (this.effect as Effect).dispose();
+  element.others = others.length === 1 ? null : others.filter(other => other !== this);
+  queueStructuralUpdate(element);
 }
 
 /**

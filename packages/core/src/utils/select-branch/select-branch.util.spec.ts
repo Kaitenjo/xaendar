@@ -65,6 +65,18 @@ describe('_selectBranch', () => {
     expect(selected?.name).toBe('two');
   });
 
+  it('reads the values of a @case written with names from their function, called with the component and the context, only when reached', () => {
+    const values = vi.fn(function (this: Component, _context: _Context) {
+      return [this.limit];
+    });
+    const after = vi.fn(() => [0]);
+
+    expect(_selectBranch<Branch>({ expression: () => component.limit, branches: [{ name: 'limit', condition: values }, { name: 'after', condition: after }] }, context)?.name).toBe('limit');
+    expect(values).toHaveBeenCalledExactlyOnceWith(context);
+    expect(values.mock.contexts).toEqual([component]);
+    expect(after).not.toHaveBeenCalled();
+  });
+
   it('calls the expression of a @switch with the component of the context as this and the context', () => {
     const expression = vi.fn(function (this: Component, _context: _Context) {
       return this.limit;

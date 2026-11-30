@@ -5,6 +5,7 @@ import { GeneratorTransitionFunctionReturnType } from '../../types/generator-tra
 import { allocateBlockSlot, appendBlockPosition, appendContainer, getContentAnchor } from '../../utils/block-position/block-position.utils';
 import { getBlockIdentifier } from '../../utils/generator/generator.utils';
 import { toObjectLiteral } from '../../utils/module-code/module-code.utils';
+import { readsName } from '../../utils/template-reads/template-reads.utils';
 import { getTriggerProperties } from '../../utils/trigger-properties/trigger-properties.utils';
 
 /**
@@ -14,7 +15,7 @@ import { getTriggerProperties } from '../../utils/trigger-properties/trigger-pro
  * `getTriggerProperties`), the functions rendering its content and the blocks following it, each one a scope of its
  * own rendered before the anchor it receives, and the times the `@placeholder` and the `@loading` declare, in
  * milliseconds. The function of the `@error` takes the error too, declared in its scope as a value under the name the
- * `@error` gives it, if any.
+ * `@error` gives it, if any, when its content reads it.
  *
  * @param node - The defer node.
  * @param parentNode - Variable name of the parent DOM node.
@@ -54,11 +55,14 @@ export async function generateDefer(node: DeferNode, parentNode: string, index: 
   if (node.error) {
     const { name } = node.error;
     const errorContext = new GeneratorContext(generatorContext);
-    if (name) {
+    // An error its content does not read is neither declared nor kept (see `readsName`)
+    let precode: string | undefined;
+    if (readsName(node.error.children, name)) {
       errorContext.addIdentifier(name, 'value');
+      precode = `context[${errorContext.addressOf(name)!.slot}] = error;`;
     }
 
-    addBlock(properties, functionsToProcess, 'error', getBlockIdentifier('error', parentNode, index), node.error, errorContext, contentAnchor, name ? `context[${errorContext.addressOf(name)!.slot}] = error;` : undefined);
+    addBlock(properties, functionsToProcess, 'error', getBlockIdentifier('error', parentNode, index), node.error, errorContext, contentAnchor, precode);
   }
 
   appendBlockPosition(properties, last, allocateBlockSlot(generatorContext, last));

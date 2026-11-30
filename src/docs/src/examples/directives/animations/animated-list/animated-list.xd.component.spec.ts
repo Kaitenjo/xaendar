@@ -42,9 +42,15 @@ const rowsOf = (element: AnimatedListComponent) => Array.from(element.shadowRoot
 const textsOf = (element: AnimatedListComponent) => rowsOf(element).map(row => row.querySelector('span')?.textContent ?? row.textContent);
 
 /**
- * Ends the CSS animation of a row, as the browser does.
+ * The time `Date.now()` gives, moved by the ends of the animations.
+ */
+let clock = 0;
+
+/**
+ * Ends the CSS animation of a row, as the browser does, once its time has passed.
  */
 function endAnimation(row: Element): void {
+  clock += 250;
   const event = new Event('animationend');
   Object.defineProperty(event, 'elapsedTime', { value: 0.25 });
   row.dispatchEvent(event);
@@ -55,6 +61,8 @@ describe('AnimatedListComponent', () => {
     // happy-dom computes no animation: every element runs one of 0.25s, as the stylesheet gives the rows
     vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'fade', animationDuration: '0.25s' } as CSSStyleDeclaration);
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    clock = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
   });
 
   afterEach(() => {

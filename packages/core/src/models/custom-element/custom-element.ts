@@ -1,9 +1,10 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, CONNECTED_HOOKS, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DISCONNECTED_HOOKS, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
+import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
@@ -12,7 +13,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, removeCleanup } from '../../utils/context/context.util';
+import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
@@ -26,6 +27,46 @@ import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.ut
 import { _parseState } from '../../utils/state-serialization/state-serialization.util';
 import { runConnection } from '../../utils/try-scope/try-scope.util';
 import type { CustomDirective } from '../custom-directive/custom-directive';
+
+/**
+ * The options of the shadow root of a component declaring none, shared by all of them.
+ */
+const OPEN_SHADOW_ROOT: ShadowRootInit = Object.freeze({ mode: 'open' });
+
+/**
+ * Starts a host directive of a component in the context the component gives its host directives, which the function is
+ * called on (see `HostDirectives.forEach`): a function of the module, so that starting them allocates neither a closure
+ * nor an iterator.
+ *
+ * @param this - The context of the host directives.
+ * @param directive - The directive.
+ */
+function connectHostDirective(this: _Context, directive: CustomDirective): void {
+  directive[DIRECTIVE_CONNECT](this);
+}
+
+/**
+ * Tells a host directive of a component the component rendered.
+ *
+ * @param directive - The directive.
+ */
+function renderedHostDirective(directive: CustomDirective): void {
+  directive[DIRECTIVE_AFTER_RENDER]();
+}
+
+/**
+ * Stops a host directive of a component being destroyed, its error reported in a microtask so that the other ones stop
+ * too.
+ *
+ * @param directive - The directive.
+ */
+function disconnectHostDirective(directive: CustomDirective): void {
+  try {
+    directive[DIRECTIVE_DISCONNECT]();
+  } catch (error) {
+    reportError(error);
+  }
+}
 
 /**
  * Base class for all custom elements registered via `@WebComponent`.
@@ -43,15 +84,15 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- merged with the interface typing its listeners, at the end of the module
 export class CustomElement extends HTMLElement {
   /**
-   * Internal callbacks invoked by the runtime each time the element is inserted into the DOM,
-   * right after the render. They are never cleared, so they survive the reconnections.
+   * The queries of the element (see `createQuerySignal`), started each time it is inserted into the DOM, right after
+   * the render, and stopped each time it is removed from it, after the context is cleared. They are never cleared, so
+   * they survive the reconnections.
+   *
+   * N.B. Deliberate, to save memory: `null` for none, a lone query as it is, an array of the exact length from the
+   * second, and the queries themselves instead of two lists of functions starting and stopping them. Do not go back to
+   * lists of callbacks.
    */
-  public declare [CONNECTED_HOOKS]: Array<NoArgsVoidFunction> | null;
-  /**
-   * Internal callbacks invoked by the runtime each time the element is removed from the DOM,
-   * after the context is cleared. They are never cleared, so they survive the reconnections.
-   */
-  public declare [DISCONNECTED_HOOKS]: Array<NoArgsVoidFunction> | null;
+  public declare [QUERIES]: ElementQuery | ElementQuery[] | null;
   /**
    * The custom directives declared by `hostDirectives` of `@WebComponent`, applied to this element, keyed by the class
    * of the directive: their properties and methods can be used by the component and by its template.
@@ -74,8 +115,7 @@ export class CustomElement extends HTMLElement {
    *   declarative shadow root holds the HTML of the server, or the component renders only in the browser (see
    *   {@link _CLIENT_ATTRIBUTE});
    * - `idle`: any other element not rendered yet;
-   * - `rendering`: from the start of its render to the end of its connected hooks, the ones of the query signals created
-   *   so far;
+   * - `rendering`: from the start of its render to the start of its queries, the ones created so far;
    * - `rendered`: from then to its removal from the DOM, a query signal created meanwhile starting at once (see
    *   {@link IS_RENDERED});
    * - `destroyed`: removed from the DOM, its effects and listeners disposed, its shadow root holding what it rendered
@@ -126,13 +166,11 @@ export class CustomElement extends HTMLElement {
    *   already disposed: when it is called a second time, or after the disconnection.
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
-    const stop = _getComponentRuntime().effect(fn, options);
-    addCleanup(this._context, stop);
+    // The effect itself is the cleanup: no function is created only to dispose it
+    const effect = _getComponentRuntime().effect(fn, options);
+    addCleanup(this._context, effect);
 
-    return () => {
-      removeCleanup(this._context, stop);
-      stop();
-    };
+    return () => releaseCleanup(this._context, effect);
   }
 
   /**
@@ -194,13 +232,14 @@ export class CustomElement extends HTMLElement {
    * @throws When a host directive is declared twice or exposes an input or an event it does not declare.
    */
   public [INITIALIZE](): void {
-    this[CONNECTED_HOOKS] = null;
-    this[DISCONNECTED_HOOKS] = null;
+    this[QUERIES] = null;
     this._context = _scope(null, EMPTY_LAYOUT);
     this._hostDirectivesContext = null;
     this._state = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
     const metadata = getWebComponentMetadata(this.constructor);
-    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _getRender(this.constructor) ? this.attachShadow({ ...metadata?.[INTERNAL_SHADOW_ROOT], mode: 'open' }) : null);
+    const options = metadata?.[INTERNAL_SHADOW_ROOT];
+    // Almost no component declares options: the others share the ones of a plain open root instead of an object each
+    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _getRender(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = _createHostDirectives(this);
     this.hostDirectives = hostDirectives;
@@ -232,10 +271,10 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Tells whether the element is rendered and has run its connected hooks, so that a query signal created from now on,
-   * lazily, starts at once instead of waiting for the hooks of the next connection.
+   * Tells whether the element is rendered and has started its queries, so that a query signal created from now on,
+   * lazily, starts at once instead of waiting for the next connection.
    *
-   * @returns `true` from the end of the connected hooks to the removal of the element.
+   * @returns `true` from the start of the queries to the removal of the element.
    */
   public [IS_RENDERED](): boolean {
     return this._state === 'rendered';
@@ -255,9 +294,8 @@ export class CustomElement extends HTMLElement {
    * adopts the stylesheet registered for this component class (see `_defineRender`), if any,
    * and invokes `onInit`, if declared. Then triggers the render by invoking the compiler-generated render
    * function registered for it, which builds the Shadow DOM tree, or adopts the one the server rendered, and sets up
-   * reactive signal subscriptions (a customized built-in element without a template renders nothing), then invokes the
-   * internal connected hooks
-   * (e.g. the ones of the query signals), binds the attributes, the classes and the events declared by `@HostAttribute`
+   * reactive signal subscriptions (a customized built-in element without a template renders nothing), then starts the
+   * query signals, binds the attributes, the classes and the events declared by `@HostAttribute`
    * and `@HostListener`, and finally invokes `afterRender`, if declared.
    *
    * Mounted by a template inside a `@try`, its error is thrown by the template, which the `@try` catches (see
@@ -282,7 +320,7 @@ export class CustomElement extends HTMLElement {
    *
    * Invokes `onDestroy`, if declared, then invokes `context.clear()` to dispose the effects
    * created via {@link effect} and all the other active signal subscriptions and detach event listeners,
-   * and finally invokes the internal disconnected hooks.
+   * and finally stops the query signals.
    *
    * The nodes of the template are not removed: a component removed from the DOM is destroyed, and its shadow root goes
    * with it. When code outside Xaendar inserts it again, as a library moving it with `insertBefore` does, it renders
@@ -315,27 +353,23 @@ export class CustomElement extends HTMLElement {
   /**
    * Disposes the component being destroyed, after its `onDestroy` (see {@link disconnectedCallback}): clears its context,
    * stops its host directives, a throwing one reported in a microtask so that the others stop too, clears their
-   * context, and invokes the internal disconnected hooks.
+   * context, and stops the query signals.
    */
   private _dispose(): void {
     clear(this._context, false);
 
     // The host directives are stopped after the component, then their effects are disposed
-    for (const directive of this.hostDirectives.values()) {
-      try {
-        directive[DIRECTIVE_DISCONNECT]();
-      } catch (error) {
-        reportError(error);
-      }
-    }
+    this.hostDirectives.forEach(disconnectHostDirective);
 
     this._clearHostDirectivesContext();
 
-    const disconnectedHooks = this[DISCONNECTED_HOOKS];
-    if (disconnectedHooks) {
-      for (let i = 0; i < disconnectedHooks.length; i++) {
-        disconnectedHooks[i]();
+    const queries = this[QUERIES];
+    if (Array.isArray(queries)) {
+      for (let i = 0; i < queries.length; i++) {
+        queries[i].disconnect();
       }
+    } else if (queries) {
+      queries.disconnect();
     }
   }
 
@@ -391,11 +425,14 @@ export class CustomElement extends HTMLElement {
     }
 
     root && definition ? this._render(root, definition, state, serverRoot) : this._start();
-    const connectedHooks = this[CONNECTED_HOOKS];
-    if (connectedHooks) {
-      for (let i = 0; i < connectedHooks.length; i++) {
-        connectedHooks[i]();
+    // No code of the application runs while the queries start, so none is created meanwhile
+    const queries = this[QUERIES];
+    if (Array.isArray(queries)) {
+      for (let i = 0; i < queries.length; i++) {
+        queries[i].connect();
       }
+    } else if (queries) {
+      queries.connect();
     }
 
     // The query signals created from now on start at once (see `IS_RENDERED`)
@@ -403,9 +440,7 @@ export class CustomElement extends HTMLElement {
     // Bound once the queries are up to date, so a `@HostAttribute` can read them
     _bindHost(this, this, this._context);
     // The host directives, started before the component, see it rendered before it does
-    for (const directive of this.hostDirectives.values()) {
-      directive[DIRECTIVE_AFTER_RENDER]();
-    }
+    this.hostDirectives.forEach(renderedHostDirective);
 
     this.afterRender?.();
     // Hydrated: nothing keeps the marks of its adoption any longer
@@ -459,13 +494,8 @@ export class CustomElement extends HTMLElement {
    */
   private _start(): void {
     this._state = 'rendering';
-    /*
-      The host directives are started before the component, so its `onInit` finds them ready
-      ! is a safe assertion because if hostDirective has at least 1 value the context has been initialized
-    */
-    for (const directive of this.hostDirectives.values()) {
-      directive[DIRECTIVE_CONNECT](this._hostDirectivesContext!);
-    }
+    // The host directives are started before the component, so its `onInit` finds them ready, in the context they have
+    this.hostDirectives.forEach(connectHostDirective, this._hostDirectivesContext);
 
     this.onInit?.();
   }

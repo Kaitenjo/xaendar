@@ -35,7 +35,7 @@
   },
   "addToSmallSet": {
     "summary": "Adds an item to a <code>SmallSet</code>, after the others, and returns the value to store.",
-    "description": "<p>An item the set holds already is ignored. On an empty set it returns the item itself; on an item alone it returns a new array of exactly the two items; on an array it pushes the item, in place, and on the 33rd item it returns a new <code>Set</code> holding all of them, in the same order.</p>"
+    "description": "<p>An item the set holds already is ignored. On an empty set it returns the item itself; on an item alone it returns a new array of exactly the two items; on an array of fewer than eight items it returns a new array of exactly the items, which reserves no room for more; on a longer one it pushes the item, in place, and on the 33rd item it returns a new <code>Set</code> holding all of them, in the same order.</p>"
   },
   "deleteFromSmallSet": {
     "summary": "Removes an item from a <code>SmallSet</code>, keeping the order of the others, and returns the value to store.",

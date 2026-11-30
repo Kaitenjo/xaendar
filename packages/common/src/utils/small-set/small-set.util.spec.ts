@@ -55,12 +55,31 @@ describe('SmallSet', () => {
       expect(empty).toEqual([]);
     });
 
-    it('makes an array of exactly the two items with the second one, then pushes the next ones into it, in insertion order', () => {
+    it('makes an array of exactly the two items with the second one, then a new array of their exact number for each item up to the eighth, in insertion order', () => {
       const pair = addToSmallSet(items[3], items[1]) as Item[];
       expect(pair).toEqual([items[3], items[1]]);
 
-      expect(addToSmallSet(pair, items[2])).toBe(pair);
-      expect(idsOf(pair)).toEqual([3, 1, 2]);
+      const three = addToSmallSet(pair, items[2]) as Item[];
+      expect(three).not.toBe(pair);
+      expect(idsOf(pair)).toEqual([3, 1]);
+      expect(idsOf(three)).toEqual([3, 1, 2]);
+
+      let set: Item[] = three;
+      for (let i = 4; i <= 8; i++) {
+        const next = addToSmallSet(set, items[i + 10]) as Item[];
+        expect(next).not.toBe(set);
+        expect(next).toHaveLength(i);
+        set = next;
+      }
+    });
+
+    it('pushes into the array the items after the eighth, in insertion order', () => {
+      const eight = fill(range(8)) as Item[];
+      expect(eight).toHaveLength(8);
+
+      expect(addToSmallSet(eight, items[20])).toBe(eight);
+      expect(addToSmallSet(eight, items[21])).toBe(eight);
+      expect(idsOf(eight)).toEqual([...range(8), 20, 21]);
     });
 
     it('ignores an item it holds already, alone, in an array and in a Set', () => {

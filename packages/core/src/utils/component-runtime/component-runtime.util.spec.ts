@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { effect } from '../../signals/effect/effect';
+import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { _createComponent } from '../create-component/create-component.util';
 import { registerLeave } from '../leave/leave.util';
@@ -42,7 +42,7 @@ describe('component runtime', () => {
   it('is the one of the browser by default', () => {
     const runtime = _getComponentRuntime();
 
-    expect(runtime.effect).toBe(effect);
+    expect(runtime.effect).toBe(createEffect);
     expect(runtime.createComponent).toBe(_createComponent);
     expect(runtime.getTransferState).toBe(_readPageTransferState);
     expect(runtime.onLeave).toBe(registerLeave);

@@ -98,15 +98,18 @@ describe('generateServerFor', () => {
     expect(context.constantDeclarations).toEqual(['const for0Variables = { used: [\'$index\'], ids: [0] };']);
   });
 
-  it('names the context of the track __context when the item or an alias is named context', () => {
+  it('writes the track as the client does: an item or an alias named context read through a parameter of another name, an item without alias named apart from the aliases', () => {
     const context = new GeneratorContext(cache);
+    context.addIdentifier('prefix');
 
-    generateServerFor(parseTemplate('@for (context of items(); track context.id) { x }')[0] as ForNode, { id: 'root' }, '0', context);
+    generateServerFor(parseTemplate('@for (context of items(); track prefix + context.id) { x }')[0] as ForNode, { id: 'root' }, '0', context);
     generateServerFor(parseTemplate('@for (item of items(); track context; context = $index) { x }')[0] as ForNode, { id: 'root' }, '1', context);
+    generateServerFor(parseTemplate('@for (items(); track _; _ = $index) { x }')[0] as ForNode, { id: 'root' }, '2', context);
 
     expect(context.functionDeclarations).toEqual([
-      'function for0$track(__context, context, $index, $first, $last, $even, $odd, $count) {\n  return context.id;\n}',
-      'function for1$track(__context, item, context, $first, $last, $even, $odd, $count) {\n  return context;\n}'
+      'function for0$track(context, __context, $index, $first, $last, $even, $odd, $count) {\n  return _read(context, 0, 5) + __context.id;\n}',
+      'function for1$track(context, item, __context, $first, $last, $even, $odd, $count) {\n  return __context;\n}',
+      'function for2$track(context, __, _, $first, $last, $even, $odd, $count) {\n  return _;\n}'
     ]);
   });
 });

@@ -35,7 +35,7 @@
   },
   "addToSmallSet": {
     "summary": "Aggiunge un elemento a uno <code>SmallSet</code>, dopo gli altri, e restituisce il valore da salvare.",
-    "description": "<p>Un elemento che l’insieme contiene già viene ignorato. Su un insieme vuoto restituisce l’elemento stesso; su un elemento da solo restituisce un nuovo array di esattamente i due elementi; su un array aggiunge l’elemento sul posto, e al 33° elemento restituisce un nuovo <code>Set</code> che li contiene tutti, nello stesso ordine.</p>"
+    "description": "<p>Un elemento che l’insieme contiene già viene ignorato. Su un insieme vuoto restituisce l’elemento stesso; su un elemento da solo restituisce un nuovo array di esattamente i due elementi; su un array di meno di otto elementi restituisce un nuovo array di esattamente quegli elementi, che non riserva spazio per altri; su uno più lungo aggiunge l’elemento sul posto, e al 33° elemento restituisce un nuovo <code>Set</code> che li contiene tutti, nello stesso ordine.</p>"
   },
   "deleteFromSmallSet": {
     "summary": "Toglie un elemento da uno <code>SmallSet</code>, mantenendo l’ordine degli altri, e restituisce il valore da salvare.",

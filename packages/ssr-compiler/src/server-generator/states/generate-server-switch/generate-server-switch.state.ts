@@ -1,5 +1,5 @@
 import { indent } from '@xaendar/common';
-import { getBlockIdentifier, resolveExpression, toStringLiteral, type GeneratorContext, type SwitchNode } from '@xaendar/compiler';
+import { getBlockIdentifier, resolveCaseValues, resolveExpression, toStringLiteral, type GeneratorContext, type SwitchNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../../costants/ssr-markers.constants';
 import type { ServerFunctionToProcess } from '../../types/server-function-to-process.type';
 import type { ServerParent } from '../../types/server-parent.type';
@@ -9,8 +9,9 @@ import { SERVER_RESOLVE_OPTIONS, toBlockFunction } from '../../utils/server-code
 /**
  * Generates the code of a `@switch`, selecting the block as the client does: the one of the first `@case` one of whose
  * values is strictly equal to the value of the expression, evaluated once, or else the one of the `@default`, wherever
- * it is declared. The values of a `@case`, literals written as declared, are a constant of the module (`case0_1$values`),
- * compared strictly with the value, as the client compares them, without allocating anything.
+ * it is declared. The values of a `@case` of literals are a constant of the module (`case0_1$values`), compared strictly
+ * with the value, as the client compares them, without allocating anything; values reading names (an import, a member,
+ * a variable of the template) are an array written in the function, resolved as the client resolves them.
  *
  * The block is written between the markers of the browser: `<!--xd-switch:i-->`, `i` the position of the block among the
  * `@case`s and the `@default` as they are declared, the index the client gives it, or `<!--xd-switch-->` when no block
@@ -52,8 +53,12 @@ export function generateServerSwitch(node: SwitchNode, parent: ServerParent, ind
     functionsToProcess.set(key, toBlockFunction(caseNode, key, parent, generatorContext, last));
     const render = [`out.push(${toStringLiteral(`<!--${SSR_MARKERS.switch}:${i}-->`)});`, `${key}.call(this, out, context);`];
     if (condition) {
-      // The values, literals, are a constant of the module: indexOf compares them strictly, as the client does
-      const values = generatorContext.declareConstant(`${key}$values`, `[${condition.join(', ')}]`);
+      /*
+        Literals are a constant of the module, values reading names an array read here, once, as every value on the
+        server: indexOf compares them strictly, as the client does
+      */
+      const resolved = resolveCaseValues(condition, caseNode.conditionSpans, generatorContext, SERVER_RESOLVE_OPTIONS);
+      const values = resolved.constant ? generatorContext.declareConstant(`${key}$values`, resolved.values) : resolved.values;
       body.push(`${opening} (${values}.indexOf(__value) !== -1) {`, ...indent(render));
       opening = '} else if';
     } else {

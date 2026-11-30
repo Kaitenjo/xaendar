@@ -104,16 +104,13 @@ export const LEAVE_HANDLER = Symbol('LeaveHandler');
  */
 export const INITIALIZE = Symbol('Initialize');
 /**
- * Key of the internal list of callbacks a `CustomElement` invokes each time it is connected, right after the render.
+ * Key of the queries of a `CustomElement`, which it starts each time it is connected, right after the render, and stops
+ * each time it is disconnected (see `createQuerySignal`).
  */
-export const CONNECTED_HOOKS = Symbol('ConnectedHooks');
+export const QUERIES = Symbol('Queries');
 /**
- * Key of the internal list of callbacks a `CustomElement` invokes each time it is disconnected.
- */
-export const DISCONNECTED_HOOKS = Symbol('DisconnectedHooks');
-/**
- * Key of the method of a `CustomElement` telling whether it is rendered and has run its connected hooks: a query signal
- * created from then on, lazily, starts at once instead of waiting for the hooks of the next connection.
+ * Key of the method of a `CustomElement` telling whether it is rendered and has started its queries: a query signal
+ * created from then on, lazily, starts at once instead of waiting for the next connection.
  */
 export const IS_RENDERED = Symbol('IsRendered');
 /**

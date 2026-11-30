@@ -5,18 +5,24 @@ import type { EventHost } from '../event/event-host.type';
 import type { ModelChange } from './model-change.type';
 
 /**
- * The getter of a model, with what it keeps: its state and its host on itself, what the models of its accessor share
- * on its prototype.
+ * The getter of a model, with what it keeps: its state and its host in its closure, given when it is called with their
+ * keys, what the models of its accessor share on its prototype.
  */
 export type ModelGetter = ModelSignal & {
   /**
-   * The underlying state.
+   * Gives the underlying state.
+   *
+   * @param key - The key of the state.
+   * @returns The state.
    */
-  readonly [NODE]: Signal.State<unknown>;
+  (key: typeof NODE): Signal.State<unknown>;
   /**
-   * The component or the directive declaring the model.
+   * Gives the component or the directive declaring the model.
+   *
+   * @param key - The key of the host.
+   * @returns The host.
    */
-  readonly [MODEL_HOST]: EventHost;
+  (key: typeof MODEL_HOST): EventHost;
   /**
    * The event of change and the equality of the values, from the prototype of the models of the accessor.
    */

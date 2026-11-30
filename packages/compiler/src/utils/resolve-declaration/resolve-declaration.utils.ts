@@ -417,13 +417,18 @@ function resolveExported<D extends Declaration>(sourceFile: SourceFile, exported
  * @returns `true` if the declaration is exported under that name.
  */
 export function isExportedAs(declaration: ClassDeclaration | FunctionDeclaration, exportedName: string): boolean {
+  const isDefault = !!declaration.modifiers?.some(modifier => modifier.kind === SyntaxKind.DefaultKeyword);
   // export default class X {}, export default function x() {}
   if (exportedName === 'default') {
-    return !!declaration.modifiers?.some(modifier => modifier.kind === SyntaxKind.DefaultKeyword);
+    return isDefault;
   }
 
-  // export class X {}
-  return declaration.name?.text === exportedName;
+  /*
+    export class X {}: a class declared without export, or exported as default, is not exported by its name (the
+    `export { X }` naming it is followed apart); a declaration file exports its declarations without the keyword
+  */
+  const exported = declaration.getSourceFile().isDeclarationFile || !!declaration.modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword);
+  return exported && !isDefault && declaration.name?.text === exportedName;
 }
 
 /**

@@ -1,17 +1,20 @@
 import { DIRECTIVE_ORDER, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_LISTENERS } from '../../costants';
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
+import { HostListenerRun } from '../../models/host-listener-run/host-listener-run';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
+import { SharedHostListener } from '../../models/shared-host-listener/shared-host-listener';
+import { SharedHostListenerRun } from '../../models/shared-host-listener-run/shared-host-listener-run';
 import { _bindEffect } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';
 import type { HostAttributeGroups } from '../../types/host/host-attribute-groups.type';
+import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import type { StylingAttribute } from '../../types/styling/styling-attribute.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { addCleanup } from '../context/context.util';
 import { applyHostAttribute, registerHostAttributes } from '../host-attributes/host-attributes.util';
 import { applyHostStyling, registerHostStyling } from '../host-styling/host-styling.util';
-import { _isKey } from '../key-event/key-event.util';
 import { toRank } from '../source-rank/source-rank.util';
 
 /**
@@ -43,8 +46,9 @@ export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | t
  * declare: each attribute is written inside an effect, so it is written again only when it reads a signal, as one source
  * of the attribute (see `HostAttributeRun`), merged with the other sources writing it, the properties of `class` and of
  * `style` are bound as one source of each attribute (see `HostStylingRun`), merged key by key with the other sources
- * writing it, and each listener is added to the element, or to the window or the document it names, the one of a key
- * event calling the method only for its key. When the context is cleared the effects are disposed, the opinions of the
+ * writing it, and each listener is added to the element, or joins the listener the owners of the window or of the
+ * document it names share (see {@link listen}), the one of a key event calling the method only for its key. When the
+ * context is cleared the effects are disposed, the opinions of the
  * owner on the attributes and on the keys of `class` and `style` taken away, giving back the value of the sources below,
  * and the listeners removed.
  *
@@ -77,16 +81,32 @@ export function _bindHost(owner: EventHost, element: Element, context: _Context)
   const listeners = metadata?.[INTERNAL_HOST_LISTENERS];
   if (listeners?.length) {
     for (let i = 0; i < listeners.length; i++) {
-      const { name, target, options, read, key } = listeners[i];
-      const eventTarget: EventTarget = target ? globalThis[target] : element;
-      // A key event calls the method only for its key (see `_isKey`)
-      const listener = key
-        ? (event: Event) => _isKey(event as KeyboardEvent, key.key, key.modifiers, key.code) && read(owner).call(owner, event)
-        : (event: Event) => read(owner).call(owner, event);
-      eventTarget.addEventListener(name, listener, options);
-      addCleanup(context, () => eventTarget.removeEventListener(name, listener, options));
+      addCleanup(context, listen(owner, element, listeners[i]));
     }
   }
+}
+
+/**
+ * Starts a `@HostListener` of a web component or of a custom directive: on its host element, with a listener of its own,
+ * or on the window or the document, through the listener every owner listening to the same event shares (see
+ * `SharedHostListener`).
+ *
+ * @param owner - The web component or the custom directive.
+ * @param element - Its host element.
+ * @param binding - The listener, an entry of the metadata of the class of the owner.
+ * @returns What stops the listener, disposed when the context of the owner is cleared.
+ */
+function listen(owner: EventHost, element: Element, binding: HostListenerBinding): HostListenerRun | SharedHostListenerRun {
+  if (binding.target) {
+    const shared = SharedHostListener.of(binding);
+    const run = new SharedHostListenerRun(owner, binding, shared);
+    shared.add(run);
+    return run;
+  }
+
+  const listener = new HostListenerRun(owner, element, binding);
+  element.addEventListener(binding.name, listener, binding.options);
+  return listener;
 }
 
 /**

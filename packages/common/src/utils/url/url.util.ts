@@ -5,7 +5,9 @@
  * A URL starting with slashes or backslashes is a path, whose first segment is never read as a host: `//about` is
  * `/about`. Any other URL is parsed as the browser parses it, so the origin and the fragment are dropped, the tabs and
  * the line feeds removed, the backslashes read as slashes and the dot segments resolved. A path that would still start
- * with `//`, which would be read as a URL of another origin, keeps a single slash. A URL that cannot be parsed gives `/`.
+ * with `//`, which would be read as a URL of another origin, keeps a single slash. A URL of a scheme other than http,
+ * whose path may keep its backslashes or start without a slash (`x:/\evil.com`, `mailto:someone@example.com`), gives
+ * its path read again as a path. A URL that cannot be parsed gives `/`.
  *
  * @param url - The URL, absolute or relative, or the target of an HTTP request, as `request.url` of Node gives it.
  * @returns The path, with the query string.
@@ -25,7 +27,12 @@ export function toSameOriginPath(url: string): string {
     return '/';
   }
 
-  const { pathname, search } = new URL(path, base);
+  const { protocol, pathname, search } = new URL(path, base);
+  if (protocol !== 'http:') {
+    // Only a path of the http scheme reads its backslashes as slashes and starts with one: any other is read again
+    return toSameOriginPath(`/${pathname}${search}`);
+  }
+
   // The dot segments can still give a path starting with //, as /..//evil.com does
   return `${pathname.replace(/^\/+/, '/')}${search}`;
 }

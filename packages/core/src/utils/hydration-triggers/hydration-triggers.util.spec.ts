@@ -2,99 +2,191 @@
 import { KEY_MODIFIERS } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _EVENT_CONTRACT_KEY, WAITS_FOR_HYDRATION } from '../../costants';
+import type { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { armTriggers, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
 
 /**
- * The IntersectionObserver standing for the one of the browser: `intersect` calls the callback of the last one created.
+ * The IntersectionObserver standing for the one of the browser: `intersect` calls its callback with the elements whose
+ * intersection changed.
  */
 class FakeIntersectionObserver {
-  public static last: FakeIntersectionObserver;
+  public static created = new Array<FakeIntersectionObserver>();
   public readonly observed = new Array<Element>();
   public disconnected = false;
 
-  constructor(private readonly _callback: (entries: Array<Pick<IntersectionObserverEntry, 'isIntersecting'>>) => void, public readonly options?: IntersectionObserverInit) {
-    FakeIntersectionObserver.last = this;
+  constructor(private readonly _callback: IntersectionObserverCallback, public readonly options?: IntersectionObserverInit) {
+    FakeIntersectionObserver.created.push(this);
+  }
+
+  public static get last(): FakeIntersectionObserver {
+    return FakeIntersectionObserver.created[FakeIntersectionObserver.created.length - 1];
   }
 
   public observe(element: Element): void {
     this.observed.push(element);
   }
 
+  public unobserve(element: Element): void {
+    this.observed.splice(this.observed.indexOf(element), 1);
+  }
+
   public disconnect(): void {
     this.disconnected = true;
   }
 
-  public intersect(...isIntersecting: boolean[]): void {
-    this._callback(isIntersecting.map(value => ({ isIntersecting: value })));
+  public intersect(...entries: Array<[target: Element, isIntersecting: boolean]>): void {
+    this._callback(entries.map(([target, isIntersecting]) => ({ target, isIntersecting })) as IntersectionObserverEntry[], this as unknown as IntersectionObserver);
   }
+}
+
+/**
+ * The lists each test arms, disarmed once it is done, so that the next one starts with no list waiting.
+ */
+const armedLists = new Array<ArmedTriggers<string>>();
+
+/**
+ * Arms some triggers, whose function receives `'block'`.
+ */
+function arm(triggers: Parameters<typeof armTriggers>[0], elements: readonly Element[], fire: (argument: string) => void = vi.fn(), context?: _Context): ArmedTriggers<string> {
+  const armed = armTriggers<string>(triggers, elements, fire, 'block', context);
+  armedLists.push(armed);
+  return armed;
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
+  FakeIntersectionObserver.created = [];
   vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
 });
 
 afterEach(() => {
+  for (let i = 0; i < armedLists.length; i++) {
+    armedLists[i].disarm();
+  }
+
+  armedLists.length = 0;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
 
 describe('armTriggers', () => {
-  it('fires load once the code running now is done, once', () => {
+  it('fires load once the code running now is done, once, with its argument', () => {
     const fire = vi.fn();
 
-    armTriggers(['load'], [], fire);
+    arm(['load'], [], fire);
     expect(fire).not.toHaveBeenCalled();
     vi.runAllTimers();
 
-    expect(fire).toHaveBeenCalledOnce();
+    expect(fire).toHaveBeenCalledExactlyOnceWith('block');
   });
 
-  it('fires idle when the browser is idle, after a timeout where requestIdleCallback is missing', () => {
+  it('fires the lists waiting for the browser to be idle with a single callback, in order, while it stays idle', () => {
+    const idle = vi.fn((_callback: IdleRequestCallback) => idle.mock.calls.length);
+    vi.stubGlobal('requestIdleCallback', idle);
+    vi.stubGlobal('cancelIdleCallback', vi.fn());
+    const order = new Array<string>();
+    let remaining = 1;
+    const deadline = { timeRemaining: () => remaining } as IdleDeadline;
+
+    arm(['idle'], [], () => order.push('first'));
+    arm(['idle'], [], () => {
+      order.push('second');
+      remaining = 0;
+    });
+    arm(['idle'], [], () => order.push('third'));
+    expect(idle).toHaveBeenCalledOnce();
+
+    idle.mock.calls[0][0](deadline);
+    expect(order).toEqual(['first', 'second']);
+    expect(idle).toHaveBeenCalledTimes(2);
+
+    remaining = 1;
+    idle.mock.calls[1][0](deadline);
+    expect(order).toEqual(['first', 'second', 'third']);
+    expect(idle).toHaveBeenCalledTimes(2);
+  });
+
+  it('no longer waits for the browser to be idle once disarmed, canceling the callback with the last list', () => {
     const idle = vi.fn((_callback: IdleRequestCallback) => 7);
     const cancel = vi.fn();
     vi.stubGlobal('requestIdleCallback', idle);
     vi.stubGlobal('cancelIdleCallback', cancel);
     const fire = vi.fn();
 
-    armTriggers(['idle'], [], fire);
-    idle.mock.calls[0][0]({} as IdleDeadline);
-    expect(fire).toHaveBeenCalledOnce();
+    const first = arm(['idle'], [], fire);
+    const second = arm(['idle'], [], fire);
+    first.disarm();
+    expect(cancel).not.toHaveBeenCalled();
+    second.disarm();
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(7);
 
-    cancel.mockClear();
-    armTriggers(['idle'], [], fire)();
-    expect(cancel).toHaveBeenCalledWith(7);
+    idle.mock.calls[0][0]({ timeRemaining: () => 1 } as IdleDeadline);
+    expect(fire).not.toHaveBeenCalled();
 
-    vi.stubGlobal('requestIdleCallback', undefined);
-    armTriggers(['idle'], [], fire);
-    vi.runAllTimers();
-    expect(fire).toHaveBeenCalledTimes(2);
+    arm(['idle'], [], fire);
+    expect(idle).toHaveBeenCalledTimes(2);
   });
 
-  it('fires idle at the latest once the time it declares has passed', () => {
-    const idle = vi.fn((_callback: IdleRequestCallback, _options?: IdleRequestOptions) => 7);
+  it('leaves the other lists waiting for the browser to be idle when one throws', () => {
+    const idle = vi.fn((_callback: IdleRequestCallback) => 7);
     vi.stubGlobal('requestIdleCallback', idle);
     vi.stubGlobal('cancelIdleCallback', vi.fn());
+    const fire = vi.fn();
+    arm(['idle'], [], () => {
+      throw new Error('fire');
+    });
+    arm(['idle'], [], fire);
 
-    armTriggers([{ kind: 'idle', timeout: 500 }], [], vi.fn());
+    expect(() => idle.mock.calls[0][0]({ timeRemaining: () => 1 } as IdleDeadline)).toThrow('fire');
+    expect(idle).toHaveBeenCalledTimes(2);
 
-    expect(idle.mock.calls[0][1]).toEqual({ timeout: 500 });
+    idle.mock.calls[1][0]({ timeRemaining: () => 1 } as IdleDeadline);
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it('fires idle once the code running now is done where requestIdleCallback is missing', () => {
+    vi.stubGlobal('requestIdleCallback', undefined);
+    const fire = vi.fn();
+
+    arm(['idle'], [], fire);
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it('fires idle at the latest once the time it declares has passed, and no later once the browser was idle', () => {
+    const idle = vi.fn((_callback: IdleRequestCallback) => 7);
+    vi.stubGlobal('requestIdleCallback', idle);
+    vi.stubGlobal('cancelIdleCallback', vi.fn());
+    const late = vi.fn();
+    const early = vi.fn();
+
+    arm([{ kind: 'idle', timeout: 500 }], [], late);
+    vi.advanceTimersByTime(499);
+    expect(late).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(late).toHaveBeenCalledOnce();
+
+    arm([{ kind: 'idle', timeout: 500 }], [], early);
+    idle.mock.calls[1][0]({ timeRemaining: () => 1 } as IdleDeadline);
+    vi.runAllTimers();
+    expect(early).toHaveBeenCalledOnce();
   });
 
   it('fires timer once its time has passed', () => {
     const fire = vi.fn();
 
-    armTriggers([{ kind: 'timer', delay: 500 }], [], fire);
+    arm([{ kind: 'timer', delay: 500 }], [], fire);
     vi.advanceTimersByTime(499);
     expect(fire).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(fire).toHaveBeenCalledOnce();
 
-    armTriggers([{ kind: 'timer', delay: 500 }], [], fire)();
+    arm([{ kind: 'timer', delay: 500 }], [], fire).disarm();
     vi.runAllTimers();
     expect(fire).toHaveBeenCalledOnce();
   });
@@ -106,11 +198,11 @@ describe('armTriggers', () => {
     button.addEventListener('mouseover', () => order.push('handler'));
     const fire = vi.fn(() => order.push('fire'));
 
-    armTriggers(['hover'], [element], fire);
+    arm(['hover'], [element], fire);
     button.dispatchEvent(new Event('mouseover', { bubbles: true }));
     expect(order).toEqual(['fire', 'handler']);
 
-    armTriggers(['hover'], [element], fire);
+    arm(['hover'], [element], fire);
     button.dispatchEvent(new Event('focusin', { bubbles: true }));
     button.dispatchEvent(new Event('focusin', { bubbles: true }));
     expect(fire).toHaveBeenCalledTimes(2);
@@ -121,15 +213,15 @@ describe('armTriggers', () => {
     const named = document.body.appendChild(document.createElement('button'));
     const fire = vi.fn();
 
-    armTriggers([{ kind: 'visible', target: () => named, options: { rootMargin: '10px' } }], elements, fire);
+    arm([{ kind: 'visible', target: () => named, options: { rootMargin: '10px' } }], elements, fire);
     expect(FakeIntersectionObserver.last.observed).toEqual([named]);
     expect(FakeIntersectionObserver.last.options).toEqual({ rootMargin: '10px' });
 
-    armTriggers([{ kind: 'visible', options: { threshold: 1 } }], elements, fire);
+    arm([{ kind: 'visible', options: { threshold: 1 } }], elements, fire);
     expect(FakeIntersectionObserver.last.observed).toEqual(elements);
     expect(FakeIntersectionObserver.last.options).toEqual({ threshold: 1 });
 
-    armTriggers([{ kind: 'interaction', target: () => named }], elements, fire);
+    arm([{ kind: 'interaction', target: () => named }], elements, fire);
     elements[0].click();
     expect(fire).not.toHaveBeenCalled();
     named.click();
@@ -147,7 +239,7 @@ describe('armTriggers', () => {
       return { rootMargin: this.margin };
     });
 
-    armTriggers([{ kind: 'visible', target, options }], [], vi.fn(), context);
+    arm([{ kind: 'visible', target, options }], [], vi.fn(), context);
 
     expect(FakeIntersectionObserver.last.observed).toEqual([named]);
     expect(FakeIntersectionObserver.last.options).toEqual({ rootMargin: '20px' });
@@ -160,31 +252,104 @@ describe('armTriggers', () => {
   it('observes with the options of visible given as an object, with the context of the block', () => {
     const elements = [document.createElement('p')];
 
-    armTriggers([{ kind: 'visible', options: { threshold: 0.5 } }], elements, vi.fn(), { component: {} } as unknown as _Context);
+    arm([{ kind: 'visible', options: { threshold: 0.5 } }], elements, vi.fn(), { component: {} } as unknown as _Context);
 
     expect(FakeIntersectionObserver.last.observed).toEqual(elements);
     expect(FakeIntersectionObserver.last.options).toEqual({ threshold: 0.5 });
   });
 
-  it('fires visible when one of the elements enters the viewport', () => {
+  it('fires visible when one of the elements enters the viewport, then stops observing them', () => {
     const elements = [document.createElement('p'), document.createElement('b')];
+    const other = document.createElement('i');
+    const fire = vi.fn();
+    const otherFire = vi.fn();
+
+    arm(['visible'], elements, fire);
+    arm(['visible'], [other], otherFire);
+    const observer = FakeIntersectionObserver.last;
+    expect(FakeIntersectionObserver.created).toHaveLength(1);
+    expect(observer.observed).toEqual([elements[0], elements[1], other]);
+
+    observer.intersect([elements[0], false], [elements[1], false]);
+    expect(fire).not.toHaveBeenCalled();
+    observer.intersect([elements[0], false], [elements[1], true]);
+    expect(fire).toHaveBeenCalledOnce();
+    expect(otherFire).not.toHaveBeenCalled();
+    expect(observer.observed).toEqual([other]);
+    expect(observer.disconnected).toBe(false);
+  });
+
+  it('shares an observer among the triggers observing with the same options object, dropped once it watches nothing', () => {
+    const options = { rootMargin: '10px' };
+    const [first, second, third] = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
+
+    const armedFirst = arm([{ kind: 'visible', options }], [first]);
+    const armedSecond = arm([{ kind: 'visible', options }], [second]);
+    arm([{ kind: 'visible', options: { rootMargin: '10px' } }], [third]);
+    expect(FakeIntersectionObserver.created).toHaveLength(2);
+    const shared = FakeIntersectionObserver.created[0];
+    expect(shared.observed).toEqual([first, second]);
+
+    armedFirst.disarm();
+    expect(shared.disconnected).toBe(false);
+    armedSecond.disarm();
+    expect(shared.disconnected).toBe(true);
+
+    arm([{ kind: 'visible', options }], [first]);
+    expect(FakeIntersectionObserver.created).toHaveLength(3);
+  });
+
+  it('drops the observer of the triggers declaring no options once it watches nothing, creating another for the next one', () => {
+    const element = document.createElement('p');
     const fire = vi.fn();
 
-    armTriggers(['visible'], elements, fire);
+    const armed = arm(['visible'], [element], fire);
     const observer = FakeIntersectionObserver.last;
-    expect(observer.observed).toEqual(elements);
-    observer.intersect(false, false);
-    expect(fire).not.toHaveBeenCalled();
-    observer.intersect(false, true);
-    expect(fire).toHaveBeenCalledOnce();
+    armed.disarm();
     expect(observer.disconnected).toBe(true);
+
+    observer.intersect([element, true]);
+    expect(fire).not.toHaveBeenCalled();
+
+    arm(['visible'], [element], fire);
+    expect(FakeIntersectionObserver.created).toHaveLength(2);
+  });
+
+  it('fires every list watching an element, observed again for each one so that the browser tells it of the element', () => {
+    const element = document.createElement('p');
+    const fires = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const armed = fires.map(fire => arm(['visible'], [element], fire));
+    const observer = FakeIntersectionObserver.last;
+    expect(observer.observed).toEqual([element]);
+
+    armed[1].disarm();
+    armed[3].disarm();
+    armed[3] = arm(['visible'], [element], fires[3]);
+    armed[0].disarm();
+    observer.intersect([element, true]);
+
+    expect(fires.map(fire => fire.mock.calls.length)).toEqual([0, 0, 1, 1]);
+    expect(observer.disconnected).toBe(true);
+  });
+
+  it('leaves an observer already dropped alone when a trigger watching no element is disarmed', () => {
+    const first = arm(['visible'], []);
+    const second = arm(['visible'], []);
+    const observer = FakeIntersectionObserver.last;
+
+    first.disarm();
+    expect(observer.disconnected).toBe(true);
+    observer.disconnected = false;
+    second.disarm();
+
+    expect(observer.disconnected).toBe(false);
   });
 
   it('fires interaction at the first event on one of the elements, then stops listening', () => {
     const element = document.body.appendChild(document.createElement('button'));
     const fire = vi.fn();
 
-    armTriggers(['interaction'], [element], fire);
+    arm(['interaction'], [element], fire);
     element.dispatchEvent(new Event('focusin'));
     element.dispatchEvent(new Event('click'));
 
@@ -197,7 +362,7 @@ describe('armTriggers', () => {
     const order = new Array<string>();
     button.addEventListener('click', () => order.push('handler'));
 
-    armTriggers(['interaction'], [element], () => order.push('fire'));
+    arm(['interaction'], [element], () => order.push('fire'));
     button.dispatchEvent(new Event('click', { bubbles: true }));
 
     expect(order).toEqual(['handler', 'fire']);
@@ -207,12 +372,12 @@ describe('armTriggers', () => {
     const element = document.body.appendChild(document.createElement('button'));
     const fire = vi.fn();
 
-    armTriggers(['interaction', 'load'], [element], fire);
+    arm(['interaction', 'load'], [element], fire);
     element.click();
     vi.runAllTimers();
     expect(fire).toHaveBeenCalledOnce();
 
-    armTriggers(['interaction', 'load'], [element], fire)();
+    arm(['interaction', 'load'], [element], fire).disarm();
     element.click();
     vi.runAllTimers();
     expect(fire).toHaveBeenCalledOnce();

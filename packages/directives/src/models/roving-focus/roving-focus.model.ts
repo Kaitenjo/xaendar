@@ -97,12 +97,7 @@ export class RovingFocus implements EventListenerObject {
       this._active = items.find(isCurrent) ?? items[0] ?? null;
     }
 
-    for (let i = 0; i < items.length; i++) {
-      const tabIndex = items[i] === this._active ? 0 : -1;
-      if (items[i].tabIndex !== tabIndex) {
-        items[i].tabIndex = tabIndex;
-      }
-    }
+    this._writeTabIndexes();
   }
 
   /**
@@ -146,8 +141,20 @@ export class RovingFocus implements EventListenerObject {
    */
   private _activate(items: HTMLElement[], index: number): void {
     this._active = items[index];
-    for (let i = 0; i < items.length; i++) {
-      items[i].tabIndex = i === index ? 0 : -1;
+    this._writeTabIndexes();
+  }
+
+  /**
+   * Gives the active item `tabindex="0"` and every other element matching the selector `-1`, the ones left out of the
+   * items included: an `aria-disabled` one stays focusable, and would be another Tab stop.
+   */
+  private _writeTabIndexes(): void {
+    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    for (let i = 0; i < found.length; i++) {
+      const tabIndex = found[i] === this._active ? 0 : -1;
+      if (found[i].tabIndex !== tabIndex) {
+        found[i].tabIndex = tabIndex;
+      }
     }
   }
 

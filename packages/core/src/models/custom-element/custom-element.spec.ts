@@ -4,10 +4,11 @@ import { EffectOptions } from '@xaendar/core/signals';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { CLEANUP, CONNECTED_HOOKS, DISCONNECTED_HOOKS, HEADER, HYDRATE, IS_RENDERED } from '../../costants';
+import { CLEANUP, HEADER, HYDRATE, IS_RENDERED, QUERIES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect, effect } from '../../signals/effect/effect';
 import { input } from '../../signals/input/input';
+import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
 import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { ElementProperties } from '../../types/element-types/element-properties.type';
@@ -55,6 +56,13 @@ type TestElement = HTMLElement & {
 /**
  * Builds a context running `onClear` first when it is cleared, before disposing the effects registered on it.
  */
+/**
+ * A query of an element recording when the element starts it and stops it.
+ */
+function fakeQuery(connect: NoArgsVoidFunction = () => undefined, disconnect: NoArgsVoidFunction = () => undefined): ElementQuery {
+  return { connect, disconnect } as unknown as ElementQuery;
+}
+
 function createContext(onClear: NoArgsVoidFunction = () => undefined): _Context {
   const context = _scope(null, EMPTY_LAYOUT);
   addCleanup(context, onClear);
@@ -326,7 +334,7 @@ describe('CustomElement', () => {
 
         constructor() {
           super();
-          this[DISCONNECTED_HOOKS] = [disconnected];
+          this[QUERIES] = fakeQuery(undefined, disconnected);
         }
       };
       _defineRender(klass, () => _scope(null, EMPTY_LAYOUT));
@@ -639,34 +647,48 @@ describe('CustomElement', () => {
     });
   });
 
-  describe('internal hooks', () => {
-    it('invokes the connected hooks right after the render, before afterRender', () => {
+  describe('queries', () => {
+    it('starts its query right after the render, before afterRender', () => {
       const calls = new Array<string>();
       const { element, render } = createWithHooks({ afterRender: () => { calls.push('afterRender'); } });
       render.mockImplementation(() => {
         calls.push('render');
         return createContext();
       });
-      (element as unknown as CustomElement)[CONNECTED_HOOKS] = [() => calls.push('hook')];
+      (element as unknown as CustomElement)[QUERIES] = fakeQuery(() => calls.push('query'));
 
       document.body.appendChild(element);
 
-      expect(calls).toEqual(['render', 'hook', 'afterRender']);
+      expect(calls).toEqual(['render', 'query', 'afterRender']);
       element.remove();
     });
 
-    it('invokes the disconnected hooks after onDestroy and the clearing of the context', () => {
+    it('stops its query after onDestroy and the clearing of the context', () => {
       const calls = new Array<string>();
       const { element } = createWithHooks({ onDestroy: () => calls.push('onDestroy'), onClear: () => calls.push('clear') });
-      (element as unknown as CustomElement)[DISCONNECTED_HOOKS] = [() => calls.push('hook')];
+      (element as unknown as CustomElement)[QUERIES] = fakeQuery(undefined, () => calls.push('query'));
 
       document.body.appendChild(element);
       element.remove();
 
-      expect(calls).toEqual(['onDestroy', 'clear', 'hook']);
+      expect(calls).toEqual(['onDestroy', 'clear', 'query']);
     });
 
-    it('tells it is rendered from the end of the connected hooks to its removal', () => {
+    it('starts and stops each of its queries, in order, when it holds several', () => {
+      const calls = new Array<string>();
+      const { element } = createWithHooks({});
+      (element as unknown as CustomElement)[QUERIES] = [
+        fakeQuery(() => calls.push('start first'), () => calls.push('stop first')),
+        fakeQuery(() => calls.push('start second'), () => calls.push('stop second'))
+      ];
+
+      document.body.appendChild(element);
+      element.remove();
+
+      expect(calls).toEqual(['start first', 'start second', 'stop first', 'stop second']);
+    });
+
+    it('tells it is rendered from the start of its queries to its removal', () => {
       const states = new Array<string>();
       const { element, render } = createWithHooks({
         onInit: element => states.push(`onInit ${(element as unknown as CustomElement)[IS_RENDERED]()}`),
@@ -677,11 +699,11 @@ describe('CustomElement', () => {
         states.push(`render ${custom[IS_RENDERED]()}`);
         return createContext();
       });
-      custom[CONNECTED_HOOKS] = [() => states.push(`hook ${custom[IS_RENDERED]()}`)];
+      custom[QUERIES] = fakeQuery(() => states.push(`query ${custom[IS_RENDERED]()}`));
       expect(custom[IS_RENDERED]()).toBe(false);
 
       document.body.appendChild(element);
-      expect(states).toEqual(['onInit false', 'render false', 'hook false', 'afterRender true']);
+      expect(states).toEqual(['onInit false', 'render false', 'query false', 'afterRender true']);
       expect(custom[IS_RENDERED]()).toBe(true);
 
       element.remove();
@@ -690,14 +712,14 @@ describe('CustomElement', () => {
   });
 
   describe('host bindings', () => {
-    it('binds the host element after the connected hooks, before afterRender, and unbinds it on disconnection', () => {
+    it('binds the host element after starting its queries, before afterRender, and unbinds it on disconnection', () => {
       const calls = new Array<string>();
       const { element, render } = createWithHooks({ afterRender: () => { calls.push('afterRender'); } });
       render.mockImplementation(() => {
         calls.push('render');
         return createContext();
       });
-      (element as unknown as CustomElement)[CONNECTED_HOOKS] = [() => calls.push('hook')];
+      (element as unknown as CustomElement)[QUERIES] = fakeQuery(() => calls.push('query'));
       const metadata: DecoratorMetadataObject = {};
       const read = () => {
         calls.push('binding');
@@ -707,7 +729,7 @@ describe('CustomElement', () => {
       Object.defineProperty(element.constructor, Symbol.for('Symbol.metadata'), { value: metadata });
 
       document.body.appendChild(element);
-      expect(calls).toEqual(['render', 'hook', 'binding', 'afterRender']);
+      expect(calls).toEqual(['render', 'query', 'binding', 'afterRender']);
       expect(element.getAttribute('role')).toBe('switch');
 
       element.remove();

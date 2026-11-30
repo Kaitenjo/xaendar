@@ -148,7 +148,8 @@ export function findProjectLibrary(project: XaendarProject, dir: string, name?: 
  */
 export function addLibraryExport(entry: string, componentFile: string): void {
   const path = relative(dirname(entry), componentFile).replaceAll('\\', '/').replace(/\.ts$/, '');
-  const line = `export * from '${path.startsWith('.') ? path : `./${path}`}';`;
+  // A name can start with a dot (`.internal/`): only `../` makes the path relative already
+  const line = `export * from '${path.startsWith('../') ? path : `./${path}`}';`;
   const text = existsSync(entry) ? readFileSync(entry, 'utf-8') : '';
   if (!text.includes(line)) {
     writeFileSync(entry, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`, 'utf-8');

@@ -1,14 +1,14 @@
 import type { Expression, Identifier } from 'typescript';
 import type { ResolveExpressionOptions } from '../../../generator/types/resolve-expresion-options.type';
-import { resolveExpression } from '../../../generator/utils/generator/generator.utils';
+import { isConstantExpression, resolveExpression } from '../../../generator/utils/generator/generator.utils';
 import type { InterpolationNode } from '../../../parser/types/nodes/interpolation-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import type { Span } from '../../../types/span.type';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { LineMapping } from '../../types/line-mapping.type';
 import type { LinePart } from '../../types/line-part.type';
 import { castExpression } from '../cast/cast.utils';
-import { mappedSegments } from '../line-builder/line-builder.utils';
+import { mapped, mappedSegments } from '../line-builder/line-builder.utils';
 
 /**
  * The options resolving an expression of the template by default: the members of the component are read through `root`.
@@ -74,4 +74,19 @@ function recordCall(context: TypeCheckContext, callee: Identifier): void {
   if (span) {
     context.recordVariableCall({ name: callee.text, span });
   }
+}
+
+/**
+ * Resolves a value of a `@case` into a fragment of a type-check line, as the generators resolve it (see
+ * `resolveCaseValues`): a literal is written as it is, mapped onto its span; a value reading names is resolved as any
+ * other expression (see {@link mappedExpression}).
+ *
+ * @param value - The value, as the template writes it.
+ * @param span - Its span in the template.
+ * @param context - Current type-check scope.
+ * @returns The mapped fragment.
+ */
+export function mappedCaseValue(value: string, span: Span, context: TypeCheckContext): LinePart {
+  const { node } = validateExpression(value, span.start);
+  return isConstantExpression(node) ? mapped(value, span) : mappedExpression(node, context, span);
 }

@@ -27,7 +27,7 @@ describe('generateDefer', () => {
   });
 
   it('passes the function of when, the one loading the modules of the content and the functions of the blocks following it, the @error taking the error', async () => {
-    const node = parse('@defer (interaction, when ready()) { <b></b> } @error (failure) { <s></s> } @placeholder { <i></i> } @loading { <u></u> }');
+    const node = parse('@defer (interaction, when ready()) { <b></b> } @error (failure) { <s>{ failure }</s> } @placeholder { <i></i> } @loading { <u></u> }');
     const context = new GeneratorContext(cache);
     context.deferredModules = new Map([[node, ['/src/a.ts']]]);
     const { code, functionsToProcess } = await generateDefer(node, 'div0', '1', context, 'anchor');
@@ -90,9 +90,18 @@ describe('generateDefer', () => {
     expect(functionsToProcess!.get('error0')!.fn.precode).toBeUndefined();
   });
 
+  it('neither declares nor keeps an error the content of the @error does not read', async () => {
+    const { functionsToProcess } = await generateDefer(parse('@defer (idle) { a } @error (failure) { <p>failure</p> }'), 'root', '0', new GeneratorContext(cache), null);
+    const { fn, args } = functionsToProcess!.get('error0')!;
+
+    expect(fn.context.hasIdentifier('failure')).toBe(false);
+    expect(fn.precode).toBeUndefined();
+    expect(args).toEqual(['error0', 'parentContext', 'anchor', 'nodeStrategy', 'error']);
+  });
+
   it('declares the last node of its parent last, its content and the blocks following it forwarding no anchor', async () => {
     const context = new GeneratorContext(cache);
-    const node = parse('@defer (idle) { a } @placeholder { p } @loading { l } @error (failure) { e }');
+    const node = parse('@defer (idle) { a } @placeholder { p } @loading { l } @error (failure) { { failure } }');
     const { code, functionsToProcess } = await generateDefer(node, 'td0', '0', context, null, false, true);
 
     expect(code).toEqual(['_defer(td0, context, null, td0__defer0$defer);']);

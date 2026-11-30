@@ -141,9 +141,12 @@ function addDeclaration(declarations: string[] | undefined, text: string, start:
     return [name, value];
   }
 
-  const index = declarations.indexOf(name);
-  if (index !== -1 && index % 2 === 0) {
-    declarations.splice(index, 2);
+  // The name is looked up at the even indexes only: a value can be written as a name (`will-change: transform`)
+  for (let i = 0; i < declarations.length; i += 2) {
+    if (declarations[i] === name) {
+      declarations.splice(i, 2);
+      break;
+    }
   }
 
   declarations.push(name, value);

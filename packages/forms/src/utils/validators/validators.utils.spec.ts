@@ -87,6 +87,16 @@ describe('validators', () => {
       expect(pattern('a|ab')('ab')).toBeUndefined();
     });
 
+    it('reads a text pattern as the pattern of a field does, with the v flag', () => {
+      expect(pattern('\\p{Lu}+')('ABC')).toBeUndefined();
+      expect(pattern('\\p{Lu}+')('abc')).toEqual({ patternMismatch: 'The value does not match the expected format.' });
+      expect(pattern('[\\p{L}--[a-z]]+')('ÀB')).toBeUndefined();
+    });
+
+    it('lets any value pass a text pattern the v flag rejects, as a field ignores such a pattern', () => {
+      expect(pattern('[(]')('x')).toBeUndefined();
+    });
+
     it('uses a regular expression as it is, a global one giving the same answer each time', () => {
       const validator = pattern(/\d/g, 'Digits.');
 

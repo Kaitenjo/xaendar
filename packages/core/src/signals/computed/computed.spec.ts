@@ -10,10 +10,19 @@ const { computed } = await import('./computed');
 const { signal } = await import('../signal/signal');
 
 describe('computed', () => {
-  it('keeps the underlying Signal.Computed under NODE', () => {
-    const value = computed(() => 7) as unknown as Record<typeof NODE, Signal.Computed<number>>;
-    expect(value[NODE]).toBeInstanceOf(Signal.Computed);
-    expect(value[NODE].get()).toBe(7);
+  it('gives the underlying Signal.Computed when called with NODE, keeping no property of its own', () => {
+    const value = computed(() => 7) as unknown as (key: typeof NODE) => Signal.Computed<number>;
+    expect(value(NODE)).toBeInstanceOf(Signal.Computed);
+    expect(value(NODE).get()).toBe(7);
+    expect(Reflect.ownKeys(value).filter(key => typeof key === 'symbol')).toEqual([]);
+  });
+
+  it('reads its value when called with any other argument, as a function ignoring its arguments', () => {
+    const value = computed(() => 7) as unknown as (...args: unknown[]) => number;
+    const writable = computed(() => 8, { writable: true }) as unknown as (...args: unknown[]) => number;
+    expect([1, 2].map(value)).toEqual([7, 7]);
+    expect([1, 2].map(writable)).toEqual([8, 8]);
+    expect(Reflect.ownKeys(writable).filter(key => typeof key === 'symbol')).toEqual([]);
   });
 
   it('is a function inheriting get() from a prototype shared by every computed signal', () => {
@@ -110,7 +119,7 @@ describe('computed writable', () => {
       return 1;
     });
     const watcher = new Signal.subtle.Watcher(() => undefined);
-    watcher.watch((check as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE]);
+    watcher.watch((check as unknown as (key: typeof NODE) => Signal.Computed<number>)(NODE));
     const value = computed(() => check(), { writable: true });
     value.set(3);
 
@@ -175,7 +184,7 @@ describe('computed writable', () => {
     const value = computed(() => source(), { writable: true, equals: (previous, next) => previous % 2 === next % 2 });
     const reader = computed(() => value());
     const watcher = new Signal.subtle.Watcher(() => undefined);
-    watcher.watch((reader as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE]);
+    watcher.watch((reader as unknown as (key: typeof NODE) => Signal.Computed<number>)(NODE));
     expect(reader()).toBe(1);
 
     value.set(3);
@@ -190,7 +199,7 @@ describe('computed writable', () => {
 
   it('notifies a watcher of a value set', () => {
     const value = computed(() => 1, { writable: true });
-    const node = (value as unknown as Record<typeof NODE, Signal.Computed<number>>)[NODE];
+    const node = (value as unknown as (key: typeof NODE) => Signal.Computed<number>)(NODE);
     const notify = vi.fn();
     const watcher = new Signal.subtle.Watcher(notify);
     watcher.watch(node);

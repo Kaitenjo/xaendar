@@ -11,6 +11,27 @@ import { Lexer } from './lexer';
 type ReadToken = { type: TokenType, parts?: readonly (string | undefined)[], span?: Span };
 
 describe('Lexer', () => {
+  it.each([
+    ['a "<" followed by a space and a word', 'a < b', 2],
+    ['an opening tag cut at its name', '<p>x</p><div', 8],
+    ['an interpolation never closed', '<p>x</p>{ a', 8],
+    ['an interpolation opened at the end', '<p>x</p>{ a }{', 13],
+    ['a closing tag never closed', '<p>x</p></p', 8]
+  ])('throws for the end of the template inside %s, instead of dropping it', (_description, template, start) => {
+    expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({ detail: 'Unexpected end of the template: a tag or an interpolation is not closed', span: { start, end: template.length } }));
+  });
+
+  it.each(['<p>x</p>', 'text', '<p>{ a }</p>', '@render row()', '@if (a) { x }', '@let x = 1;', '@import { A } from \'./a\'', '<br />'])('tokenizes "%s", ending outside of any construct', template => {
+    expect(() => new Lexer(template).tokenize()).not.toThrow();
+  });
+
+  it('keeps reading the tokens of a template ending inside a construct while tolerant', () => {
+    const { tokens, error } = new Lexer('<p>x</p>{ a').tokenizeTolerant();
+
+    expect(error).toBeUndefined();
+    expect(tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
+  });
+
   it('tokenizes a simple element with text content', () => {
     const tokens: ReadToken[] = new Lexer('<div>Hello</div>').tokenize();
     expect(tokens.map(t => t.type)).toEqual([

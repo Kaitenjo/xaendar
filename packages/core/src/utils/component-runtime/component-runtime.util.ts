@@ -1,4 +1,4 @@
-import { effect } from '../../signals/effect/effect';
+import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { _createComponent } from '../create-component/create-component.util';
 import { registerLeave } from '../leave/leave.util';
@@ -17,7 +17,7 @@ let runtime: _ComponentRuntime | undefined;
  */
 export function _getComponentRuntime(): _ComponentRuntime {
   return runtime ??= {
-    effect,
+    effect: createEffect,
     createComponent: _createComponent,
     getTransferState: _readPageTransferState,
     onLeave: registerLeave

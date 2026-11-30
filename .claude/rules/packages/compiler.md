@@ -11,7 +11,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 `lexer` → `parser` → `type-checker` (metadata of `@import`s via a caller-supplied `ContextCache`) → `generator`, each a subfolder with the same layout. `compile()` is overloaded on `CompileOptions`: `baseDir` → only `TypeCheckResult` (editor); `signals` → only JS; both → `{ javascript, typescript }`.
 
-`public-api.ts` exports the generator internals `ssr-compiler` builds on and the helpers both generators must apply alike (`getTextSeparators`, `isLastRenderedChild`, `getReadForVariables`, `mapContentTemplates`, the styling utils, the URL checks): change them with both generators in mind and run the `ssr-compiler` specs.
+`public-api.ts` exports the generator internals `ssr-compiler` builds on and the helpers both generators must apply alike (`getTextSeparators`, `isLastRenderedChild`, `getReadForVariables`, `readsName`, `resolveCaseValues`, `mapContentTemplates`, the styling utils, the URL checks): change them with both generators in mind and run the `ssr-compiler` specs.
 
 ## Names, strings, limits
 
@@ -26,7 +26,8 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 - A cast `as Type` closes a whole interpolation or event parameter (CAST token), or sits on a call argument. Only the type-check reads it; the JS drops it like `!`.
 - Template variables are values, read as `_read(context, depth, slot)`, never called; calling one is reported (`describeVariableCall`, TS 2349) unless it holds a function.
 - A binding reading variables gets their template-unique ids as a module constant (`const _reads0 = [0];`) so a scope refresh reruns it. An expression reading no name is constant (`isConstantExpression`: `_setExpression*`); others use `_setReactive*`, the runtime deciding whether they are effects.
-- A `@for` body declares only the variables it reads (`getReadForVariables`). The analysis (`walkTemplate`, `collectReads`) may be wider than needed, never narrower: a new construct holding an expression or code must be visited by `walkTemplate`.
+- A `@for` body declares only the variables it reads (`getReadForVariables`), and a `@catch (error)` or an `@error (error)` declares its error, and writes it into its slot, only when its content reads it (`readsName`, in both generators): an `Error` kept by a scope holds the stack of the call that threw, and what it was running. The analysis (`collectReadNames`: `walkTemplate`, `collectReads`) may be wider than needed, never narrower: a new construct holding an expression or code must be visited by `walkTemplate`.
+- `@case` values are expressions: the parser splits a `@case` on its top-level commas and validates each value (`readCaseValues`), and both generators resolve them with `resolveCaseValues`: literals stay a constant array, values reading names (members, imports, variables) a module function (`case0_0$values`, `div0$case`) whose variables join the reads of the `@switch`; core's `_selectBranchIndex` calls it when the case is reached. The type-check resolves them alike (`mappedCaseValue`).
 
 ## Generated code
 

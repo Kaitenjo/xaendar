@@ -318,6 +318,6 @@ describe('walkTemplate', () => {
       expression: expression => visits.push(`expression ${expression.getText()}`)
     });
 
-    expect(visits).toEqual(['expression mode', 'case 1, limit', 'expression a', 'case default', 'expression b']);
+    expect(visits).toEqual(['expression mode', 'case 1,limit', 'expression a', 'case default', 'expression b']);
   });
 });

@@ -4,6 +4,7 @@ import { Token } from '../../../lexer/types/token.type';
 import type { ConditionToken } from '../../../lexer/types/tokens/condition-token.type';
 import { EOFToken } from '../../../lexer/types/tokens/eof-token.type';
 import { Cursor } from '../../../models/cursor/cursor';
+import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
 import { findSpan } from '../../../utils/span/span.utils';
 import { CurrentToken } from '../../types/current-token.type';
@@ -21,7 +22,10 @@ import { CurrentToken } from '../../types/current-token.type';
  * manages position and access to the token stream.
  */
 export class ParserCursor extends Cursor {
-
+  /**
+   * The namespace the nodes being parsed are created in: set by the element parsing its children, for their time.
+   */
+  public namespace: ElementNamespace = 'html';
   /**
    * Representation of the current token.
    *

@@ -32,17 +32,24 @@ function createPrototype(initialValue: unknown, change: Partial<ModelChange> = {
 }
 
 describe('model', () => {
-  it('keeps the state and the host on the getter, the initial value and the change on the prototype of the accessor', () => {
+  it('gives the state and the host when called with their keys, the initial value and the change on the prototype of the accessor', () => {
     const host = createHost();
     const prototype = createPrototype(5);
-    const value = model<number>(prototype, host, undefined) as unknown as Record<symbol, unknown>;
+    const value = model<number>(prototype, host, undefined) as unknown as Record<symbol, unknown> & ((key: symbol) => unknown);
 
-    expect(value[NODE]).toBeInstanceOf(Signal.State);
-    expect(value[MODEL_HOST]).toBe(host);
-    expect(Object.getOwnPropertySymbols(value)).toEqual([NODE, MODEL_HOST]);
+    expect(value(NODE)).toBeInstanceOf(Signal.State);
+    expect(value(MODEL_HOST)).toBe(host);
+    expect(Object.getOwnPropertySymbols(value)).toEqual([]);
     expect(Object.getPrototypeOf(value)).toBe(prototype);
     expect(value[INITIAL_VALUE]).toBe(5);
     expect((value[MODEL_CHANGE] as ModelChange).name).toBe('valueChange');
+  });
+
+  it('reads its value when called with any other argument, as a function ignoring its arguments', () => {
+    const value = model<number>(createPrototype(5), createHost(), undefined) as unknown as (...args: unknown[]) => number;
+
+    expect([1, 2].map(value)).toEqual([5, 5]);
+    expect(value(Symbol('other'))).toBe(5);
   });
 
   it('shares its methods with every model, the ones of the accessor sharing their prototype', () => {
@@ -119,7 +126,7 @@ describe('model', () => {
     value.set({ id: 1 });
     value.set({ id: 2 });
 
-    expect(equals.mock.contexts[0]).toBe((value as unknown as Record<symbol, unknown>)[NODE]);
+    expect(equals.mock.contexts[0]).toBe((value as unknown as (key: symbol) => unknown)(NODE));
     expect(host.events.map(event => event.detail)).toEqual([{ id: 2 }]);
   });
 

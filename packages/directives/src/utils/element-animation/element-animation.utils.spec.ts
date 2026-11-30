@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enterElement, leaveElement } from './element-animation.utils';
 
 /**
@@ -19,9 +19,26 @@ function reduceMotion(reduce: boolean): void {
 }
 
 /**
- * Dispatches on a target the end of an animation or a transition, which bubbles, as the browsers do.
+ * What tells whether an element ignores the reduced motion, as the directive does.
+ */
+const motion = (ignore: boolean) => ({ ignoreReducedMotion: vi.fn(() => ignore) });
+
+/**
+ * The time `Date.now()` gives, moved by the ends of the animations.
+ */
+let clock = 0;
+
+beforeEach(() => {
+  clock = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => clock);
+});
+
+/**
+ * Dispatches on a target the end of an animation or a transition, which bubbles, as the browsers do, once its time has
+ * passed.
  */
 function end(target: Element, type: string, elapsedTime: number): void {
+  clock = Math.max(clock, elapsedTime * 1000);
   const event = new Event(type, { bubbles: true });
   Object.defineProperty(event, 'elapsedTime', { value: elapsedTime });
   target.dispatchEvent(event);
@@ -43,7 +60,7 @@ describe('enterElement', () => {
     runFor('0.2s');
     const element = document.createElement('div');
 
-    enterElement(element, 'fade-in', false);
+    enterElement(element, 'fade-in', motion(false));
     expect(element.classList.contains('fade-in')).toBe(true);
     end(element, 'animationend', 0.2);
     await flush();
@@ -56,9 +73,24 @@ describe('enterElement', () => {
     runFor();
     const element = document.createElement('div');
 
-    enterElement(element, 'fade-in', false);
+    enterElement(element, 'fade-in', motion(false));
 
     expect(element.className).toBe('');
+  });
+
+  it('reads whether the reduced motion is ignored only when the system asks to reduce it', () => {
+    runFor('0.2s');
+    const [free, reduced] = [motion(false), motion(true)];
+
+    reduceMotion(false);
+    enterElement(document.createElement('div'), 'fade-in', free);
+    leaveElement(document.createElement('div'), 'fade-out', free);
+    expect(free.ignoreReducedMotion).not.toHaveBeenCalled();
+
+    reduceMotion(true);
+    enterElement(document.createElement('div'), 'fade-in', reduced);
+    leaveElement(document.createElement('div'), 'fade-out', reduced);
+    expect(reduced.ignoreReducedMotion).toHaveBeenCalledTimes(2);
   });
 
   it('gives the element to the function', () => {
@@ -66,7 +98,7 @@ describe('enterElement', () => {
     const animation = vi.fn();
     const element = document.createElement('div');
 
-    enterElement(element, animation, false);
+    enterElement(element, animation, motion(false));
 
     expect(animation).toHaveBeenCalledExactlyOnceWith(element);
   });
@@ -77,11 +109,11 @@ describe('enterElement', () => {
     const [empty, reduced, ignored] = [document.createElement('div'), document.createElement('div'), document.createElement('div')];
 
     reduceMotion(false);
-    enterElement(empty, '', false);
+    enterElement(empty, '', motion(false));
     reduceMotion(true);
-    enterElement(reduced, animation, false);
-    enterElement(reduced, 'fade-in', false);
-    enterElement(ignored, animation, true);
+    enterElement(reduced, animation, motion(false));
+    enterElement(reduced, 'fade-in', motion(false));
+    enterElement(ignored, animation, motion(true));
 
     expect(empty.className).toBe('');
     expect(reduced.className).toBe('');
@@ -93,8 +125,8 @@ describe('enterElement', () => {
     const animation = vi.fn();
     const element = document.createElement('div');
 
-    enterElement(element, animation, false);
-    enterElement(element, 'fade-in', false);
+    enterElement(element, animation, motion(false));
+    enterElement(element, 'fade-in', motion(false));
 
     expect(animation).not.toHaveBeenCalled();
     expect(element.className).toBe('fade-in');
@@ -107,7 +139,7 @@ describe('enterElement', () => {
     element.className = 'fade-in';
     const add = vi.spyOn(element.classList, 'add');
 
-    enterElement(element, 'fade-in', false);
+    enterElement(element, 'fade-in', motion(false));
     await flush();
     expect(element.className).toBe('fade-in');
     end(element, 'animationend', 0.2);
@@ -123,7 +155,7 @@ describe('enterElement', () => {
     const element = document.createElement('div');
     element.className = 'fade-in other';
 
-    enterElement(element, 'fade-in', false);
+    enterElement(element, 'fade-in', motion(false));
 
     expect(element.className).toBe('other');
   });
@@ -137,7 +169,7 @@ describe('leaveElement', () => {
     const child = element.appendChild(document.createElement('span'));
     const settled = vi.fn();
 
-    leaveElement(element, 'fade-out', false)!.then(settled);
+    leaveElement(element, 'fade-out', motion(false))!.then(settled);
     expect(element.hasAttribute('inert')).toBe(true);
     expect(element.classList.contains('fade-out')).toBe(true);
     end(child, 'transitionend', 0.3);
@@ -155,9 +187,9 @@ describe('leaveElement', () => {
     const element = document.createElement('div');
     const empty = document.createElement('div');
 
-    expect(leaveElement(element, 'fade-out', false)).toBeUndefined();
+    expect(leaveElement(element, 'fade-out', motion(false))).toBeUndefined();
     expect(element.hasAttribute('inert')).toBe(true);
-    expect(leaveElement(empty, '', false)).toBeUndefined();
+    expect(leaveElement(empty, '', motion(false))).toBeUndefined();
     expect(empty.hasAttribute('inert')).toBe(true);
   });
 
@@ -168,13 +200,13 @@ describe('leaveElement', () => {
     const element = document.createElement('div');
     const settled = vi.fn();
 
-    leaveElement(element, animation, false)!.then(settled);
+    leaveElement(element, animation, motion(false))!.then(settled);
     expect(animation).toHaveBeenCalledExactlyOnceWith(element);
     finish('done');
     await flush();
 
     expect(settled).toHaveBeenCalledExactlyOnceWith(undefined);
-    expect(leaveElement(element, vi.fn<() => void>(), false)).toBeUndefined();
+    expect(leaveElement(element, vi.fn<() => void>(), motion(false))).toBeUndefined();
   });
 
   it('settles at once, inert, with the motion reduced, unless told to ignore it', () => {
@@ -183,9 +215,9 @@ describe('leaveElement', () => {
     const reduced = document.createElement('div');
     const ignored = document.createElement('div');
 
-    expect(leaveElement(reduced, 'fade-out', false)).toBeUndefined();
+    expect(leaveElement(reduced, 'fade-out', motion(false))).toBeUndefined();
     expect(reduced.hasAttribute('inert')).toBe(true);
     expect(reduced.className).toBe('');
-    expect(leaveElement(ignored, 'fade-out', true)).toBeInstanceOf(Promise);
+    expect(leaveElement(ignored, 'fade-out', motion(true))).toBeInstanceOf(Promise);
   });
 });

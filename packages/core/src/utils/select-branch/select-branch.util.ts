@@ -43,7 +43,9 @@ export function _selectBranchIndex<Bindings>(conditionalBinding: RenderCondition
     const cases = conditionalBinding.branches;
     let fallback = -1;
     for (let i = 0; i < cases.length; i++) {
-      const values = cases[i].condition;
+      const condition = cases[i].condition;
+      // Values written with names (an import, a variable of the template) are read by a function, when reached
+      const values = typeof condition === 'function' ? condition.call(component, context) : condition;
       if (values ? includes(values, value) : !defaultLast) {
         return i;
       }

@@ -42,6 +42,21 @@ describe('lexImportPath', () => {
     expect(cursor.peek()).toBe('\n'.charCodeAt(0));
   });
 
+  it.each([
+    ['an escaped quote', 'from \'./o\\\'brien\';', './o\'brien'],
+    ['an escaped double quote', 'from "./a\\"b"', './a"b'],
+    ['an escaped backslash before the closing quote', 'from \'./a\\\\\'', './a\\']
+  ])('reads a path holding %s as JavaScript reads the string, ending at the quote not escaped', (_description, input, path) => {
+    expect(lexImportPath(new LexerCursor(input), context)).toEqual({
+      state: LexerState.TEXT,
+      tokens: [{ type: TokenType.IMPORT_PATH, parts: [path] }]
+    });
+  });
+
+  it('throws for a path broken by a line break, which a string of JavaScript cannot hold', () => {
+    expect(() => lexImportPath(new LexerCursor('from \'./a\n<p>x</p>'), context)).toThrow('The path of an @import ends on its line: close its quote before the line break');
+  });
+
   it('throws when the from keyword is missing', () => {
     const cursor = new LexerCursor(' nofrom');
     expect(() => lexImportPath(cursor, context)).toThrow('Expected \'from\' keyword after import list');

@@ -148,6 +148,13 @@ describe('TypeChecker', () => {
     await expect(new TypeChecker(template, parse(template)).generate([], [], [], [], [], ssr)).resolves.toBeDefined();
   });
 
+  it.each([
+    ['the MathML <annotation-xml>', '<math><semantics><mi>x</mi><annotation-xml encoding="text/html"><b>x</b></annotation-xml></semantics></math>'],
+    ['the SVG <font-face>', '<svg><defs><font-face font-family="x"></font-face></defs></svg>']
+  ])('checks %s, a reserved name with a hyphen, as a native element and not as a custom element', async (_description, template) => {
+    await expect(new TypeChecker(template, parse(template)).generate([])).resolves.toBeDefined();
+  });
+
   it('collects the blocks of the rendering on the server, still checking their content, while the errors are being collected', async () => {
     const template = '@client { <x-unknown></x-unknown> }';
     const { errors } = await new TypeChecker(template, parse(template)).generateTolerant([], [], [], [], [], false);

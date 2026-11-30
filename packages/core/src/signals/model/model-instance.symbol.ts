@@ -7,8 +7,8 @@ import type { ModelSignal } from '../types/model-signal.type';
 export const MODEL_SIGNAL_INSTANCE_SYMBOL = Symbol('ModelSignalInstance');
 
 /**
- * The key under which the getter of a model keeps the component or the directive declaring it, which dispatches its
- * events of change.
+ * The key the getter of a model is called with to give the component or the directive declaring it, which dispatches
+ * its events of change (see `signal`).
  */
 export const MODEL_HOST = Symbol('modelHost');
 

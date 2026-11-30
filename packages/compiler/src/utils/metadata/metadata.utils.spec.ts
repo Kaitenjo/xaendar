@@ -10,6 +10,7 @@ const sourceFileOf = (code: string): SourceFile => createSourceFile('component.t
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
 const component = (body = '', decorator = '@WebComponent({ selector: \'my-el\', templateUrl: \'./t.xaendar\' })') => `${decorator}\nclass MyEl {\n${body}\n}`;
 const propertyType = (className: string, member: string, module = 'component') => `ReturnType<import('${module}').${className}['${member}']>`;
+const incomingType = (className: string, member: string, module = 'component') => `(import('${module}').${className}['${member}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
 const eventType = (className: string, member: string) => `(import('component').${className}['${member}'] extends import('@xaendar/core').Output<infer Value> ? Value : never)`;
 
 describe('extractComponentsMetadataFromSourceFile', () => {
@@ -196,6 +197,9 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           @Property(0, { transform: (value: Kind.A | Alias | Klass | Mode | Other) => 1 }) accessor declared!: InputSignal<number>;
           @Property(0, { transform: Number }) accessor reference!: InputSignal<number>;
           @Property.required({ transform: (value: string) => Number(value) }) accessor required!: InputSignal<number>;
+          @Property(0, { alias: 'size', transform: (value: string) => Number(value) }) accessor width!: Aliased<InputSignal<number, string>, 'size'>;
+          @Property(0, { transform: (value: Local) => 1 }) accessor localArgument!: InputSignal<number, Local>;
+          @Property(0, { alias: 'plain', transform: (value: string) => Number(value) }) accessor aliasedOnly!: s.Aliased<InputSignal<number>, 'plain'>;
         `)}
       `, ScriptTarget.Latest, true);
       const properties = async () => (await extractComponentsMetadataFromSourceFile(sourceFile))?.get('MyEl')?.properties;
@@ -207,9 +211,26 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         expect((await properties())?.get('untyped')?.type).toBe('string');
       });
 
-      it('prefers the second type argument of the type of the accessor', async () => {
-        expect((await properties())?.get('generic')?.type).toBe('boolean');
-        expect((await properties())?.get('declaredOnly')?.type).toBe('string');
+      it('prefers the second type argument of the type of the accessor, read through the accessor, so that a type local to the file or a parameter of the class resolves', async () => {
+        expect((await properties())?.get('generic')?.type).toBe(incomingType('MyEl', 'generic', module));
+        expect((await properties())?.get('declaredOnly')?.type).toBe(incomingType('MyEl', 'declaredOnly', module));
+        expect((await properties())?.get('localArgument')?.type).toBe(incomingType('MyEl', 'localArgument', module));
+      });
+
+      it('reads the second type argument of the input signal an aliased input wraps, never the alias', async () => {
+        expect((await properties())?.get('size')?.type).toBe(incomingType('MyEl', 'width', module));
+        expect((await properties())?.get('plain')?.type).toBe('string');
+      });
+
+      it('references the type parameters of a generic component through the accessor, which its parent instantiates', async () => {
+        const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile('C:/src/my-list.xd.component.ts', `
+          @WebComponent({ selector: 'my-list', templateUrl: './t' })
+          export class MyList<T> {
+            @Property([], { transform: (value: T[] | null) => value ?? [] }) accessor items!: InputSignal<T[], T[] | null>;
+          }
+        `, ScriptTarget.Latest, true)))!.get('MyList')!;
+
+        expect(metadata.properties.get('items')!.type).toBe(incomingType('MyList<T>', 'items', 'C:/src/my-list.xd.component'));
       });
 
       it('falls back on the type of the signal when no type is declared', async () => {

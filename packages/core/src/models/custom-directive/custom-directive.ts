@@ -5,7 +5,7 @@ import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addCleanup, EMPTY_LAYOUT, moveTo, removeCleanup } from '../../utils/context/context.util';
+import { _scope, addCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
@@ -158,13 +158,11 @@ export abstract class CustomDirective<T extends Element = Element> {
    *   already disposed: when it is called a second time, or after the disconnection.
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
-    const stop = _getComponentRuntime().effect(fn, options);
-    addCleanup(this._context, stop);
+    // The effect itself is the cleanup: no function is created only to dispose it
+    const effect = _getComponentRuntime().effect(fn, options);
+    addCleanup(this._context, effect);
 
-    return () => {
-      removeCleanup(this._context, stop);
-      stop();
-    };
+    return () => releaseCleanup(this._context, effect);
   }
 
   /**

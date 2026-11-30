@@ -28,5 +28,8 @@ describe('isCustomElementSelector', () => {
     expect(isCustomElementSelector('legacy:acme-button')).toBe(true);
     expect(isCustomElementSelector('acme-button')).toBe(true);
     expect(isCustomElementSelector('div')).toBe(false);
+    expect(isCustomElementSelector('My-el')).toBe(false);
+    expect(isCustomElementSelector('-el')).toBe(false);
+    expect(isCustomElementSelector('annotation-xml')).toBe(false);
   });
 });

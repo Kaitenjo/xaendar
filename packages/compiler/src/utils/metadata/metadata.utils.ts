@@ -1255,9 +1255,9 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
 
   if (args.length) {
     const options = required ? args[0] : args[1];
-    const incomingType = options && isObjectLiteralExpression(options) ? findTransformIncomingType(property, options) : undefined;
+    const incomingType = options && isObjectLiteralExpression(options) ? findTransformIncomingType(property, name, accessorOwner, options, sourceFile) : undefined;
     if (incomingType) {
-      metadata.type = qualifyType(incomingType, sourceFile);
+      metadata.type = incomingType;
     }
 
     const initializer = findAliasLiteral(decorator, required);
@@ -1281,27 +1281,51 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
 /**
  * Finds the type a property with a `transform` accepts from outside: the one the template must bind.
  *
- * It is, in order, the second type argument of the type of the accessor (`InputSignal<number, string>`), which `@Property`
- * requires when the `transform` takes another type, the annotation of the parameter of the `transform`, or nothing, so
- * that the type of the value of the signal is used.
+ * It is, in order, the second type argument of the input signal of the accessor (`InputSignal<number, string>`, also
+ * wrapped by `Aliased`), which `@Property` requires when the `transform` takes another type, the annotation of the
+ * parameter of the `transform`, or nothing, so that the type of the value of the signal is used. The type argument is
+ * read through the accessor, as the type of the value is (see {@link extractBindingType}), so that its names, local to
+ * the file or parameters of the class, resolve in the file declaring it; the annotation is copied, its names written as
+ * `import()` types (see {@link qualifyType}).
  *
  * @param property - The accessor decorated with `@Property`.
+ * @param name - The name of the accessor.
+ * @param accessorOwner - The type of the class the metadata are extracted for, as referenced from any file.
  * @param options - The options object literal of the decorator.
- * @returns The type node of the incoming value, `undefined` if the property has no `transform` or no type is declared for it.
+ * @param sourceFile - The source file declaring the accessor.
+ * @returns The type of the incoming value, `undefined` if the property has no `transform` or no type is declared for it.
  */
-function findTransformIncomingType(property: PropertyDeclaration, options: ObjectLiteralExpression): TypeNode | undefined {
+function findTransformIncomingType(property: PropertyDeclaration, name: string, accessorOwner: string, options: ObjectLiteralExpression, sourceFile: SourceFile): string | undefined {
   const transform = options.properties.find(property => (isPropertyAssignment(property) || isMethodDeclaration(property)) && isIdentifier(property.name) && property.name.text === 'transform');
   if (!transform) {
     return undefined;
   }
 
-  const typeArgument = property.type && isTypeReferenceNode(property.type) ? property.type.typeArguments?.[1] : undefined;
-  if (typeArgument) {
-    return typeArgument;
+  if (declaresIncomingType(property.type)) {
+    return `(${accessorOwner}['${name}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
   }
 
   const callback = isPropertyAssignment(transform) ? transform.initializer : transform;
-  return isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback) ? callback.parameters[0]?.type : undefined;
+  const parameterType = isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback) ? callback.parameters[0]?.type : undefined;
+  return parameterType && qualifyType(parameterType, sourceFile);
+}
+
+/**
+ * Tells whether the type of an accessor declares the type its input accepts from outside: a second type argument of its
+ * input signal, `Aliased` unwrapped (`Aliased<InputSignal<number, string>, 'size'>`), whose own second type argument is
+ * the alias.
+ *
+ * @param type - The type of the accessor.
+ * @returns `true` when it declares one.
+ */
+function declaresIncomingType(type: TypeNode | undefined): boolean {
+  if (!type || !isTypeReferenceNode(type)) {
+    return false;
+  }
+
+  const typeName = isIdentifier(type.typeName) ? type.typeName.text : type.typeName.right.text;
+  const signal = typeName === 'Aliased' ? type.typeArguments?.[0] : type;
+  return !!signal && isTypeReferenceNode(signal) && !!signal.typeArguments?.[1];
 }
 
 /**

@@ -1,7 +1,7 @@
 import { toSameOriginPath } from '@xaendar/common';
 import { Command } from 'commander';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
@@ -27,11 +27,13 @@ export function prerenderCommand(): Command {
  * entry of the server returns in place of `<!--xd-ssr-->`, written as the `index.html` of the folder of the route, so
  * that a static server serves the pages already rendered. The page of `/` replaces the `index.html` of the build. Each
  * route goes through `toSameOriginPath` of `@xaendar/common`, as the request of a server does: `about` and `//about`
- * are `/about`. With `csp` in the `ssr` of `xaendar.json`, each page gets that policy with the hashes of its inline
- * `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no `'unsafe-inline'`.
+ * are `/about`. Its folder is named by its decoded path without the query string, which is what a static server reads
+ * (`/caf%C3%A9?x=1` is written into `café/`). With `csp` in the `ssr` of `xaendar.json`, each page gets that policy
+ * with the hashes of its inline `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no
+ * `'unsafe-inline'`.
  *
- * Exits the process with code `1` when the project does not render on the server, or its entry does not export
- * `render`.
+ * Exits the process with code `1` when the project does not render on the server, a route leads outside of the build
+ * of the browser, or its entry does not export `render`.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -54,11 +56,18 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  const routes = ssr.prerender ?? ['/'];
+  // The entry gets the path the servers give it, starting with a single slash
+  const routes = (ssr.prerender ?? ['/']).map(route => toSameOriginPath(route));
+  const files = routes.map(route => resolve(clientDir, `.${toFilePath(route)}`, 'index.html'));
+  const escaping = routes.find((_route, index) => !isInside(clientDir, files[index]));
+  if (escaping) {
+    console.error(`✖  The route ${escaping} leads outside of the build of the browser: write the path of a page of the application.`);
+    process.exit(1);
+  }
+
   for (let i = 0; i < routes.length; i++) {
-    // The entry gets the path the servers give it, starting with a single slash
-    const route = toSameOriginPath(routes[i]);
-    const file = resolve(clientDir, `.${route}`, 'index.html');
+    const route = routes[i];
+    const file = files[i];
     await mkdir(dirname(file), { recursive: true });
     const rendered = await render(route);
     // A function, because a `$` in a replacement string is a pattern: the text of a page would change the page
@@ -66,4 +75,34 @@ async function prerender(): Promise<void> {
     await writeFile(file, ssr.csp ? writeContentSecurityPolicy(page, ssr.csp) : page);
     console.log(`✔  ${route} → ${file}`);
   }
+}
+
+/**
+ * Gives the path of the folder a static server reads for a route: its path decoded, as the servers decode the path of a
+ * request before looking for its file, without the query string, which names no file. A path that cannot be decoded
+ * stays as it is written.
+ *
+ * @param route - The route, as {@link toSameOriginPath} gives it.
+ * @returns The path of its folder, starting with a slash.
+ */
+function toFilePath(route: string): string {
+  const { pathname } = new URL(route, 'http://localhost');
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
+/**
+ * Tells whether a file is inside a folder: a decoded path (`/..%2F..%2Fx`) could lead outside of it.
+ *
+ * @param folder - The folder.
+ * @param file - The file.
+ * @returns `true` when the file is inside the folder.
+ */
+function isInside(folder: string, file: string): boolean {
+  const path = relative(folder, file);
+  // A folder of the build can be named `..x`: only `..` followed by a separator leads out
+  return !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }

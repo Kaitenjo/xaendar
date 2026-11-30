@@ -37,6 +37,12 @@ import type { LexerTransitionFunctionContext } from '../types/transition-functio
 import { LexerTransitionFunction } from '../types/transition-function/transition-function.type';
 
 /**
+ * The states reading a construct that emit its first token only once it is read whole: the input ending while one of
+ * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}).
+ */
+const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION]);
+
+/**
  * Utility class that emulates a cursor navigating through a template string.
  *
  * The cursor keeps track of the current character, its absolute position
@@ -63,6 +69,11 @@ export class Lexer {
    * Accumulated list of tokens emitted during tokenization.
    */
   private readonly _tokens = new Array<Token>;
+  /**
+   * The offset the state reading a construct the input ends inside of started at, `undefined` when the input ends in
+   * the text: {@link tokenize} reports it, {@link tokenizeTolerant} keeps the tokens read before it.
+   */
+  private _unclosedStart: number | undefined;
   /**
    * Maps each lexer state to its corresponding transition function.
    */
@@ -137,6 +148,12 @@ export class Lexer {
       throw error;
     }
 
+    // The input ends inside a construct (`<div`, `{ a`, `a < b`): what was read of it would be dropped with no token
+    if (this._unclosedStart !== undefined) {
+      const detail = 'Unexpected end of the template: a tag or an interpolation is not closed';
+      throw new TemplateError(`[Lexer] ${this._cursor.getPositionFromCharacterIndex(this._unclosedStart)} - ${detail}`, { start: this._unclosedStart, end: this._input.length }, detail);
+    }
+
     return this._tokens;
   }
 
@@ -202,6 +219,14 @@ export class Lexer {
         const isError = err instanceof Error;
         if (isError && err.cause === endOfFile) {
           eof = true;
+          /*
+            A tag name, a closing tag or an interpolation the input ends inside of has emitted no token yet: the parser
+            would never know of it. The other constructs have emitted their opening token, and the parser reports
+            what they miss
+          */
+          if (UNANNOUNCED_STATES.has(this._state)) {
+            this._unclosedStart = stateStartIndex;
+          }
         } else {
           const neighbourhood = 15;
           // The start of the input when no line break or space comes first

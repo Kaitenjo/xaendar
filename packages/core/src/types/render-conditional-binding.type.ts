@@ -33,9 +33,11 @@ export type RenderConditionalBinding<Bindings> = BindingSite & ({
   readonly branches: ReadonlyArray<Bindings & {
     /**
      * The values the branch is selected with, one per `@case` sharing it: the branch is selected when one of them
-     * is strictly equal to the value of the expression. A `@default` branch has none, so it is selected whenever it is reached.
+     * is strictly equal to the value of the expression. Literals are written as they are; values reading names (an
+     * import, a member, a variable of the template) are given by a function of the module, called when the branch is
+     * reached. A `@default` branch has none, so it is selected whenever it is reached.
      */
-    readonly condition: readonly unknown[] | null;
+    readonly condition: readonly unknown[] | TemplateExpression<readonly unknown[]> | null;
   }>;
   /**
    * The expression whose value selects the branch.

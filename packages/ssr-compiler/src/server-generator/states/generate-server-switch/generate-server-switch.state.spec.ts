@@ -46,6 +46,17 @@ describe('generateServerSwitch', () => {
     expect([...functionsToProcess!.keys()]).toEqual(['default0', 'case0_1', 'case0_2']);
   });
 
+  it('reads the values of a @case written with names in the function, once, as the client resolves them', () => {
+    const context = new GeneratorContext(cache);
+    context.addSignalClassField('kind');
+    context.addIdentifier('item', 'variable');
+    context.addImportedIdentifier('Status', '__import_Status');
+    const { pieces } = generateServerSwitch(parseTemplate('@switch (kind()) { @case (Status.Done, item) { x } }')[0] as SwitchNode, { id: 'root' }, '0', context);
+
+    expect((pieces[0] as { statement: string }).statement).toContain('  if ([__import_Status.Done, _read(context, 0, 5)].indexOf(__value) !== -1) {');
+    expect(context.constantDeclarations).toEqual([]);
+  });
+
   it('always renders a @default declared alone', () => {
     expect(generate('@switch (kind()) { @default { d } }').pieces).toEqual([
       { statement: '{\n  const __value = this.kind();\n  out.push(\'<!--xd-switch:0-->\');\n  default0.call(this, out, context);\n}' },

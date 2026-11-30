@@ -262,6 +262,77 @@ describe('cleanups', () => {
     expect(seen).toEqual(['first', 'second', 'third']);
   });
 
+  it('keeps the cleanups in an array of their exact number, replaced as they are added, growing by itself past sixteen', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const cleanups = Array.from({ length: 18 }, () => vi.fn<() => void>());
+    addCleanup(scope, cleanups[0]);
+    addCleanup(scope, cleanups[1]);
+    const pair = scope[CLEANUP];
+    addCleanup(scope, cleanups[2]);
+    expect(pair).toEqual([cleanups[0], cleanups[1]]);
+    expect(scope[CLEANUP]).toEqual(cleanups.slice(0, 3));
+
+    for (let i = 3; i < 16; i++) {
+      addCleanup(scope, cleanups[i]);
+    }
+
+    const sixteen = scope[CLEANUP];
+    addCleanup(scope, cleanups[16]);
+    addCleanup(scope, cleanups[17]);
+    expect(scope[CLEANUP]).toBe(sixteen);
+    expect(scope[CLEANUP]).toEqual(cleanups);
+
+    clear(scope);
+    for (let i = 0; i < cleanups.length; i++) {
+      expect(cleanups[i]).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('runs the cleanups a cleanup registers while they run, when the scope held several', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const seen = new Array<string>();
+    addCleanup(scope, () => {
+      seen.push('first');
+      addCleanup(scope, () => {
+        seen.push('added by the first');
+        addCleanup(scope, () => seen.push('added by the added'));
+      });
+    });
+    addCleanup(scope, () => seen.push('second'));
+
+    clear(scope);
+
+    expect(seen).toEqual(['first', 'second', 'added by the first', 'added by the added']);
+    expect(scope[CLEANUP]).toBeNull();
+  });
+
+  it('runs the cleanups left when one removes itself or the ones after it while they run', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const seen = new Array<string>();
+    const first = (): void => {
+      seen.push('first');
+      removeCleanup(scope, first);
+    };
+    const second = (): number => seen.push('second');
+    addCleanup(scope, first);
+    addCleanup(scope, second);
+    clear(scope);
+    expect(seen).toEqual(['first', 'second']);
+
+    const [third, fourth] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    const remover = (): void => {
+      removeCleanup(scope, third);
+      removeCleanup(scope, fourth);
+    };
+    addCleanup(scope, vi.fn<() => void>());
+    addCleanup(scope, remover);
+    addCleanup(scope, third);
+    addCleanup(scope, fourth);
+    clear(scope);
+    expect(third).not.toHaveBeenCalled();
+    expect(fourth).not.toHaveBeenCalled();
+  });
+
   it('runs the other cleanups when one throws, reporting its error in a microtask', () => {
     const scope = _scope(null, EMPTY_LAYOUT);
     const seen = new Array<string>();

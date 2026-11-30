@@ -1,4 +1,5 @@
-import { DOUBLE_QUOTE, SINGLE_QUOTE } from '../../../costants/chars.constant';
+import { BACKSLASH, CR, DOUBLE_QUOTE, LF, SINGLE_QUOTE } from '../../../costants/chars.constant';
+import { fromStringLiteral } from '../../../generator/utils/generator/generator.utils';
 import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
@@ -76,7 +77,18 @@ export function lexImportPath(cursor: LexerCursor, _context: LexerTransitionFunc
         }
         break;
       
-      default: 
+      // A string of JavaScript holds no line break: the path is never closed
+      case LF:
+      case CR:
+        throw 'The path of an @import ends on its line: close its quote before the line break';
+
+      // An escaped character, the delimiter included, is read as JavaScript reads it
+      case BACKSLASH:
+        cursor.advance(2);
+        path = `${path}${fromStringLiteral(`\\${cursor.currentChar.value}`)}`;
+        break;
+
+      default:
         cursor.advance();
         path = `${path}${cursor.currentChar.value}`;
     }

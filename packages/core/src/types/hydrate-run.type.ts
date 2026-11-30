@@ -1,11 +1,13 @@
-import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { ArmedTriggers } from '../models/armed-triggers/armed-triggers';
+import type { Cleanup } from './cleanup.type';
 import type { _Context } from './context.type';
 import type { HydrateBlock } from './hydrate-block.type';
 import type { NodeBlock } from './node-block.type';
 import type { RecordedEvents } from './recorded-events.type';
 
 /**
- * A `@hydrate` block while it is rendered (see `_hydrate`): where it is, and how far it got.
+ * A `@hydrate` block while it waits (see `_hydrate`): where it is, and how far it got. It is what the context owning
+ * it disposes (see `dispose`), released once its content is rendered or hydrated.
  */
 export type HydrateRun = {
   /**
@@ -31,9 +33,22 @@ export type HydrateRun = {
    */
   readonly block: HydrateBlock;
   /**
-   * Disarm the triggers armed, and dispose the effects of the `when` expressions.
+   * The triggers armed to hydrate the content, `null` before they are armed and once they are disarmed.
    */
-  readonly disarms: NoArgsVoidFunction[];
+  armed: ArmedTriggers<HydrateRun> | null;
+  /**
+   * The triggers armed to load the modules of the content, `null` without any and once they are disarmed.
+   */
+  prefetchArmed: ArmedTriggers<HydrateRun> | null;
+  /**
+   * What the context owning the block holds for the binding of its `when` expression, `null` without one, when the
+   * expression reads neither a signal nor a variable, and once the block has fired.
+   */
+  when: Cleanup | null;
+  /**
+   * What the context owning the block holds for the binding of the `when` expression following `prefetch` (see `when`).
+   */
+  prefetchWhen: Cleanup | null;
   /**
    * The nodes the server rendered, owned by the context until the content adopts them.
    */
@@ -59,11 +74,16 @@ export type HydrateRun = {
    */
   prefetchInteraction: boolean;
   /**
-   * The events recorded on the content until it is hydrated, if any are.
+   * The events recorded on the content until it is hydrated, `undefined` when none is.
    */
-  recorded?: RecordedEvents;
+  recorded: RecordedEvents | undefined;
   /**
-   * The load of the modules of the content, once started.
+   * The load of the modules of the content, `undefined` until it starts.
    */
-  loaded?: Promise<unknown>;
+  loaded: Promise<unknown> | undefined;
+  /**
+   * Stops the block when the context owning it is cleared, disarming its triggers: a function of the module of
+   * `_hydrate`, called with the block as `this`.
+   */
+  readonly dispose: (this: HydrateRun) => void;
 };

@@ -9,10 +9,17 @@ await vi.hoisted(async () => {
 const { signal } = await import('./signal');
 
 describe('signal', () => {
-  it('keeps the underlying Signal.State under NODE', () => {
-    const state = signal(1) as unknown as Record<typeof NODE, Signal.State<number>>;
-    expect(state[NODE]).toBeInstanceOf(Signal.State);
-    expect(state[NODE].get()).toBe(1);
+  it('gives the underlying Signal.State when called with NODE, keeping no property of its own', () => {
+    const state = signal(1) as unknown as (key: typeof NODE) => Signal.State<number>;
+    expect(state(NODE)).toBeInstanceOf(Signal.State);
+    expect(state(NODE).get()).toBe(1);
+    expect(Reflect.ownKeys(state).filter(key => typeof key === 'symbol')).toEqual([]);
+  });
+
+  it('reads its value when called with any other argument, as a function ignoring its arguments', () => {
+    const state = signal(1) as unknown as (...args: unknown[]) => number;
+    expect([10, 20].map(state)).toEqual([1, 1]);
+    expect(state(Symbol('other'))).toBe(1);
   });
 
   it('is a function inheriting its methods from a prototype shared by every signal', () => {

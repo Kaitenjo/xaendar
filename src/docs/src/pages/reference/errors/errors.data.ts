@@ -40,6 +40,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
+    message: '[Lexer] Unexpected end of the template: a tag or an interpolation is not closed',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Lexer',
     message: "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag",
     page: 'templates/overview'
   },
@@ -81,6 +86,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Lexer',
     message: '[Lexer] Expected { after @import',
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] The path of an @import ends on its line: close its quote before the line break',
     page: 'templates/imports'
   },
   {
@@ -187,6 +197,26 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Parser',
     message: "[Parser] 'user(); as u' must be a single expression, got '; as u' after 'user()'.",
     page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] Expected an expression.',
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'row(, item)' misses an expression.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }",
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.",
+    page: 'templates/for'
   },
   {
     phase: 'Parser',
@@ -579,6 +609,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'directives/inner-html'
   },
   {
+    phase: 'Runtime',
+    message: '@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />',
+    page: 'directives/inner-html'
+  },
+  {
     phase: 'TypeChecker',
     message: '[TypeChecker] Unknown property "shade" on @@exTint (TintDirective has no @Property with this name).',
     page: 'directives/custom'
@@ -632,11 +667,6 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'TypeChecker',
     message: "'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values",
     page: 'templates/for'
-  },
-  {
-    phase: 'TypeChecker',
-    message: "Cannot find name 'first'.",
-    page: 'templates/switch'
   },
   {
     phase: 'TypeChecker',

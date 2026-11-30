@@ -82,6 +82,7 @@ export class ServerHTMLElement extends ServerElement {
    *
    * @param name - The name of the attribute.
    * @param value - The value.
+   * @throws A `DOMException` `InvalidCharacterError` for a name the browser rejects (see `ServerElement.setAttribute`).
    */
   public override setAttribute(name: string, value: string): void {
     const oldValue = this.getAttribute(name);

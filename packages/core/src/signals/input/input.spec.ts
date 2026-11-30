@@ -11,18 +11,24 @@ const { input } = await import('./input');
 const { INPUT_SIGNAL_SET_SYMBOL } = await import('./input-set.symbol');
 
 describe('input', () => {
-  it('keeps the underlying Signal.State, the transform and the initial value on the getter', () => {
+  it('gives the underlying Signal.State, the transform and the initial value when called with their keys', () => {
     const transform = (value: string): number => Number(value);
-    const state = input<number, string>(5, { transform });
-    expect((state as unknown as Record<typeof NODE, Signal.State<number>>)[NODE]).toBeInstanceOf(Signal.State);
-    expect(state[TRANSFORM]).toBe(transform);
-    expect(state[INITIAL_VALUE]).toBe(5);
+    const state = input<number, string>(5, { transform }) as unknown as (key: symbol) => unknown;
+    expect(state(NODE)).toBeInstanceOf(Signal.State);
+    expect(state(TRANSFORM)).toBe(transform);
+    expect(state(INITIAL_VALUE)).toBe(5);
+    expect(Reflect.ownKeys(state).filter(key => typeof key === 'symbol')).toEqual([]);
   });
 
-  it('keeps no transform without options', () => {
-    const state = input(1);
-    expect(TRANSFORM in state).toBe(true);
-    expect(state[TRANSFORM]).toBeUndefined();
+  it('gives no transform without options', () => {
+    const state = input(1) as unknown as (key: symbol) => unknown;
+    expect(state(TRANSFORM)).toBeUndefined();
+  });
+
+  it('reads its value when called with any other argument, as a function ignoring its arguments', () => {
+    const state = input(1) as unknown as (...args: unknown[]) => number;
+    expect([10, 20].map(state)).toEqual([1, 1]);
+    expect(state(Symbol('other'))).toBe(1);
   });
 
   it('is a function inheriting its methods and its mark from a prototype shared by every input', () => {

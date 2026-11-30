@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HEADER } from '../../costants';
+import { CONTAINER_SLOTS, HEADER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fixture.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
@@ -23,13 +23,14 @@ const { effect, signal } = await import('../../signals');
 type Context = _Context;
 
 /**
- * The IntersectionObserver standing for the one of the browser, recording the elements it observes.
+ * The IntersectionObserver standing for the one of the browser, recording the elements it observes: `intersect` tells
+ * its callback that some of them entered the viewport.
  */
 class FakeIntersectionObserver {
   public static last: FakeIntersectionObserver;
   public readonly observed = new Array<Element>();
 
-  constructor(private readonly _callback: (entries: Array<Pick<IntersectionObserverEntry, 'isIntersecting'>>) => void, public readonly options?: IntersectionObserverInit) {
+  constructor(private readonly _callback: IntersectionObserverCallback, public readonly options?: IntersectionObserverInit) {
     FakeIntersectionObserver.last = this;
   }
 
@@ -37,14 +38,24 @@ class FakeIntersectionObserver {
     this.observed.push(element);
   }
 
+  public unobserve(element: Element): void {
+    this.observed.splice(this.observed.indexOf(element), 1);
+  }
+
   public disconnect(): void {
     // Nothing to stop
   }
 
-  public intersect(): void {
-    this._callback([{ isIntersecting: true }]);
+  public intersect(...targets: Element[]): void {
+    this._callback(targets.map(target => ({ target, isIntersecting: true })) as IntersectionObserverEntry[], this as unknown as IntersectionObserver);
   }
 }
+
+/**
+ * The scopes the tests render their blocks in, cleared once each test is done: a block left waiting would keep watching
+ * for the tests after it.
+ */
+const roots = new Array<Context>();
 
 /**
  * Waits for the triggers of the blocks rendered to be armed, once the code rendering them is done.
@@ -59,7 +70,11 @@ const flush = async () => {
   await new Promise<void>(resolve => setTimeout(resolve));
 };
 
-const createRoot = (nodeStrategy?: NodeStrategy) => _scope(null, STRUCTURAL_LAYOUT, nodeStrategy);
+const createRoot = (nodeStrategy?: NodeStrategy) => {
+  const root = _scope(null, STRUCTURAL_LAYOUT, nodeStrategy);
+  roots.push(root);
+  return root;
+};
 
 /**
  * A part rendering an element, with its listeners, through the strategy it receives.
@@ -95,6 +110,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (let i = 0; i < roots.length; i++) {
+    clear(roots[i], false);
+  }
+
+  roots.length = 0;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -159,7 +179,7 @@ describe('_defer', () => {
       await armed();
       const observer = FakeIntersectionObserver.last;
       expect(observer.observed.map(({ localName }) => localName)).toEqual(['i', 'u']);
-      observer.intersect();
+      observer.intersect(element.querySelector('u')!);
 
       expect(element.innerHTML).toBe('<b></b><!--defer-->');
     });
@@ -178,6 +198,44 @@ describe('_defer', () => {
       expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['u']);
     });
 
+    it('watches the elements of a branch the @placeholder renders inline', async () => {
+      const element = parent();
+      const placeholder = (parentNode: HTMLElement, parentContext: Context, _anchor: Node | null, nodeStrategy: NodeStrategy) => {
+        // A scope holding no node of its own, whose only block shows a branch rendered inline into its slots
+        const context = _scope(parentContext, { size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, containers: HEADER + 1 }, nodeStrategy);
+        context[HEADER] = parentNode.insertBefore(document.createElement('u'), parentNode.lastChild);
+        context[containerSlot(context)] = { base: HEADER, size: 1, nodes: [0] };
+        return context;
+      };
+
+      _defer(element, createRoot(), null, { triggers: ['visible'], content: part('b'), placeholder });
+      await armed();
+
+      expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['u']);
+    });
+
+    it('collects no element for the triggers watching none, as a timer and the time the browser is idle at the latest', async () => {
+      const element = parent();
+      const placeholder = part('i');
+
+      _defer(element, createRoot(), null, { triggers: [{ kind: 'timer', delay: 5 }, { kind: 'idle', timeout: 1000 }, { kind: 'hover', target: () => element }], content: part('b'), placeholder });
+      await armed();
+      expect(element.innerHTML).toBe('<i></i><!--defer-->');
+      await new Promise(resolve => setTimeout(resolve, 20));
+
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('waits for the browser to be idle in place of visible without a @placeholder', async () => {
+      const element = parent();
+
+      _defer(element, createRoot(), null, { triggers: ['visible'], content: part('b') });
+      expect(element.innerHTML).toBe('<!--defer-->');
+      await flush();
+
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('waits for the browser to be idle in place of visible, interaction and hover when the @placeholder renders no element', async () => {
       const element = parent();
 
@@ -191,7 +249,8 @@ describe('_defer', () => {
     it('watches the element a trigger names, read once the code rendering the block is done, in place of the @placeholder', async () => {
       const element = parent();
       // The element ref of the trigger, declared in the scope holding the block as the compiled code does
-      const root = _scope(null, { size: HEADER + 1, nodes: HEADER + 1, variables: ['more'] });
+      const root = _scope(null, { size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER + 1, containers: HEADER + 1, variables: ['more'] });
+      roots.push(root);
       const content = part('b');
       _declare(root, HEADER);
 
@@ -384,6 +443,21 @@ describe('_defer', () => {
   });
 
   describe('prefetching the modules of the content', () => {
+    it('loads them at a trigger following prefetch watching no element, as the triggers rendering the content', async () => {
+      const element = parent();
+      const load = vi.fn(() => Promise.resolve());
+      const content = part('b');
+
+      _defer(element, createRoot(), null, { triggers: [{ kind: 'timer', delay: 30 }], prefetch: ['load'], load, content, placeholder: part('i') });
+      await flush();
+      expect(load).toHaveBeenCalledOnce();
+      expect(content).not.toHaveBeenCalled();
+      await new Promise(resolve => setTimeout(resolve, 40));
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('loads them when a trigger following prefetch fires, without rendering the content, which loads them once', async () => {
       const element = parent();
       const load = vi.fn(() => Promise.resolve());

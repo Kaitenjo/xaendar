@@ -170,8 +170,8 @@ describe('_hydrate', () => {
       expect(clicks).toHaveLength(1);
       expect(parent.innerHTML).toBe('<p></p><button>x</button><!--/xd-h--><i></i>');
       expect(console.warn).not.toHaveBeenCalled();
-      // Hydrated, the block keeps only the cleanup disarming its triggers, not the one stopping the recording
-      expect(typeof root[CLEANUP]).toBe('function');
+      // Hydrated, the scope holds neither the block nor what stops the recording
+      expect(root[CLEANUP]).toBeNull();
     });
 
     it('gets the nodes of the content as the component holding it does, once it adopted them', async () => {

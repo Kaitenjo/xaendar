@@ -79,6 +79,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** Options of @@innerHtml/sanitizeHtml keeping what always runs code: on*/srcdoc in allowAttributes (also `The allowElements of the sanitizer list script…` for script, base, meta, and `The urlSchemes of the sanitizer list javascript…`).
 - **Fix:** Render trusted HTML with trustHtml(), or pass a sanitizer such as DOMPurify.
 
+### `@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />`
+
+- **Cause:** In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.
+- **Fix:** Write the element empty, and put a fallback in the HTML itself.
+
 ### `'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set "strictEvents": false in xaendar.json to turn this warning off.`
 
 - **Cause:** A warning, not an error: a listener for an event that is neither an output of the component nor an event of its element: a different case, a misspelled name, or an event bubbling up from the content of the element.
@@ -158,11 +163,6 @@ Messages prefixed `[TypeChecker]`.
 
 - **Cause:** A variable of @for, a @let or a parameter of a template called as a function, here in the track expression: they hold values, not signals.
 - **Fix:** Remove the parentheses: track task.id. A variable whose value is a function is called as usual.
-
-### `Cannot find name 'first'.`
-
-- **Cause:** A member of the component as the value of an @case, which only accepts literals.
-- **Fix:** Write the literal, or use @if.
 
 ### `@switch is not exhaustive: no @case covers "delivered". Add the missing @case, or replace @default never; with a @default branch.`
 

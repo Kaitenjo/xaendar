@@ -44,8 +44,8 @@ describe('server styles', () => {
     });
 
     it('keeps the values staying inside their declaration, with their strings, functions, brackets and escapes', () => {
-      expect(blockOf('background: url(a;b) no-repeat; content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x')).toBe(
-        'background: url(a;b) no-repeat; content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x;'
+      expect(blockOf('background: url(a;b) no-repeat; --f: f(a;b); content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x')).toBe(
+        'background: url(a;b) no-repeat; --f: f(a;b); content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x;'
       );
     });
 
@@ -77,6 +77,41 @@ describe('server styles', () => {
       }
 
       expect(blockOf('color: red}; width: 1px')).toBe('width: 1px;');
+    });
+
+    it('leaves out a URL without quotes holding what makes CSS end it at its first parenthesis, which opens no string there', () => {
+      const values = [
+        'url(a\'b);}*{color:red}x{y:\'z)',
+        'url(a"b);}*{color:red}x{y:"z)',
+        'URL(a\'b);}*{color:red}x{y:\'z)',
+        '\\75 rl(a\'b);}*{color:red}x{y:\'z)',
+        '\\000075rl(a\'b);}*{color:red}x{y:\'z)',
+        '\\75\r\nrl(a\'b);}*{color:red}x{y:\'z)',
+        'u\\72l(a\'b);}*{color:red}x{y:\'z)',
+        'u\\rl(a\'b);}*{color:red}x{y:\'z)',
+        'url(a(b))',
+        'url(a b)',
+        'url(a\u0001b)',
+        'url(a\\\nb)',
+        'url(a',
+        'url(   '
+      ];
+      for (let i = 0; i < values.length; i++) {
+        expect(blockOf(`background: ${values[i]}`), values[i]).toBeUndefined();
+      }
+    });
+
+    it('keeps the URLs CSS reads as written, with or without quotes, and the functions whose name is not url', () => {
+      expect(blockOf('background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\')')).toBe(
+        'background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\');'
+      );
+    });
+
+    it('reads a name ending with url after an escape of the code of no character as another function, as CSS does', () => {
+      const values = ['\\0 url(a \'b\')', '\\110000 url(a \'b\')', '\\d800 url(a \'b\')'];
+      for (let i = 0; i < values.length; i++) {
+        expect(blockOf(`background: ${values[i]}`), values[i]).toBe(`background: ${values[i]};`);
+      }
     });
 
     it('keeps a slash that opens no comment', () => {

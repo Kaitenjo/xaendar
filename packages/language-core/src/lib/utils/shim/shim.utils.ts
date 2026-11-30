@@ -1,6 +1,7 @@
 import type { TypeCheckResult } from '@xaendar/compiler';
-import { basename, extname } from 'node:path';
+import { dirname } from 'node:path';
 import { type ProjectLanguageService, upsertVirtualFile } from '../../language-service/language-service';
+import { toModulePath } from '../module-path/module-path.utils';
 
 /**
  * Builds the type-check shim source for a component and upserts it into the
@@ -29,10 +30,11 @@ export function createShim(componentData: ReadonlyMap<string, readonly string[]>
  * real component class and the `declare const root` binding, so the shim
  * type-checks the DSL expressions against the actual class members.
  *
- * The shim is generated as a sibling of the real component file (same
- * directory, `.__typecheck__.ts` suffix) so that the relative import below
- * resolves correctly via the LanguageServiceHost's standard module
- * resolution against the real filesystem.
+ * The shim is generated as a sibling of the first component file (same
+ * directory, `.__typecheck__.ts` suffix) and imports each component by its
+ * path relative to it, so that the imports resolve via the
+ * LanguageServiceHost's standard module resolution against the real
+ * filesystem, also for components of other folders sharing the template.
  *
  * @param classNames - Name of the exported component class, as extracted
  *   from the transpiled source.
@@ -49,7 +51,8 @@ function buildTypecheckShim(componentData: [string, readonly string[]][], shimPa
   for (let i = 0; i < componentData.length; i++) {
     const [path, classes] = componentData[i];
     classNames.push(...classes);
-    prefixLines[i] = `import { ${classes.join(', ')} } from './${basename(path, extname(path))}';`
+    // A template can be shared by components of other folders: each is imported by its path relative to the shim
+    prefixLines[i] = `import { ${classes.join(', ')} } from '${toModulePath(dirname(shimPath), path)}';`
   }
   /*
     A generic class cannot be named without its type arguments: its instance type is read from its constructor, where

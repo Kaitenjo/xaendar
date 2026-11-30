@@ -23,7 +23,7 @@ import { ComponentMetadata } from '../../../types/component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-directive-metadata.type';
 import type { Span } from '../../../types/span.type';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
-import { getElementSelector } from '../../../utils/element-selector/element-selector.utils';
+import { getElementSelector, isCustomElementSelector } from '../../../utils/element-selector/element-selector.utils';
 import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { getOwnerType } from '../../../utils/metadata/metadata.utils';
 import { ComponentPropertyMetadata } from '../../models/component-property-metadata/component-property-metadata.model';
@@ -36,7 +36,7 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
@@ -80,7 +80,8 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
     throw new Error(`<${tagName}> is not an HTML element: is="${node.is}" names a customized built-in element, which extends an HTML element, e.g. <button is="copy-button">`, { cause: node.isSpan });
   }
 
-  if (isCustomElementTag(selector)) {
+  // The same rule as the generators: a reserved name with a hyphen (`annotation-xml`, `font-face`) is a native element
+  if (isCustomElementSelector(selector)) {
     const metadata = context.getImportBySelector(selector);
     const isForeign = context.isForeignElement(selector);
     if (metadata && isForeign) {
@@ -1078,9 +1079,12 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
   const eventContext = new TypeCheckContext(context);
   eventContext.addUnresolvableIdentifier('$event');
   for (let i = 0; i < parameters.length; i++) {
-    // The beginning of `$event` is left as written, not read from the component, so that TypeScript proposes `$event`
+    /*
+      The beginning of `$event` is left as written, not read from the component, so that TypeScript proposes `$event`;
+      declared once, at its first argument
+    */
     const parameter = parameters[i];
-    if (isEventBeginning(parameter) && parameter.text !== '$event') {
+    if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => isIdentifier(other) && other.text === parameter.text) === i) {
       eventContext.addUnresolvableIdentifier(parameter.text);
     }
   }
@@ -1256,7 +1260,7 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
   const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
   for (let i = 0; i < branches.length; i++) {
     const branch = branches[i];
-    const labels = branch.condition?.map((condition, index) => line('case ', mapped(condition, branch.conditionSpans[index]), ':')) ?? [plain('default:')];
+    const labels = branch.condition?.map((condition, index) => line('case ', mappedCaseValue(condition, branch.conditionSpans[index], context), ':')) ?? [plain('default:')];
 
     lines.push(...indentLines([
       ...labels,
@@ -1286,17 +1290,6 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
  */
 function getNativeEventType({ eventMap, foreign }: NativeEvents, name: string): string {
   return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? 'any' : 'Event'})`;
-}
-
-/**
- * Tells whether a tag name identifies a custom element, i.e. it starts with
- * a lowercase letter and contains at least one dash, after the scope it may name (`legacy:acme-button`).
- *
- * @param tagName - The tag name to classify.
- * @returns `true` if the tag name is a custom element name, `false` otherwise.
- */
-export function isCustomElementTag(tagName: string): boolean {
-  return /^(?:[A-Za-z][\w-]*:)?[a-z][a-z0-9._\-]*-[a-z0-9._\-]*$/.test(tagName);
 }
 
 /**

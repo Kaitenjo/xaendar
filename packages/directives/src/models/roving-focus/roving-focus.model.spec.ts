@@ -62,6 +62,21 @@ describe('RovingFocus', () => {
     expect(container.querySelector<HTMLElement>('#e')!.tabIndex).toBe(0);
   });
 
+  it('leaves a single Tab stop, taking an aria-disabled item out of the Tab order, also once the active item becomes one', async () => {
+    const { container, roving } = create('<button role="tab" id="a">a</button><button role="tab" id="b" aria-disabled="true">b</button><button role="tab" id="c">c</button>');
+    const stops = () => [...container.querySelectorAll<HTMLElement>('button')].filter(button => button.tabIndex >= 0).map(button => button.id);
+    expect(stops()).toEqual(['a']);
+
+    container.querySelector('#a')!.setAttribute('aria-disabled', 'true');
+    await flush();
+    expect(roving.active?.id).toBe('c');
+    expect(stops()).toEqual(['c']);
+
+    container.querySelector<HTMLElement>('#c')!.focus();
+    roving.handleEvent(Object.defineProperty(new FocusEvent('focusin'), 'target', { value: container.querySelector('#c') }));
+    expect(stops()).toEqual(['c']);
+  });
+
   it('has no active item without items', () => {
     expect(create('<p></p>').roving.active).toBeNull();
   });

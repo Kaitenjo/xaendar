@@ -150,6 +150,22 @@ describe('validateExpression', () => {
     it('accepts an incomplete expression recovered by the parser', () => {
       expect(validateExpression('a.').node.getText()).toBe('a.');
     });
+
+    it.each(['', '  ', '/* nothing */', '// nothing'])('rejects an empty expression "%s"', source => {
+      expect(() => validateExpression(source, 10)).toThrow(expect.objectContaining({ message: 'Expected an expression.', cause: { start: 10, end: 10 + source.length } }));
+    });
+
+    it.each([
+      ['row(, item)', { start: 14, end: 15 }],
+      ['f(a, , b)', { start: 15, end: 16 }],
+      ['a + ', { start: 13, end: 13 }]
+    ])('rejects "%s", missing an expression the parser recovers by dropping it', (source, cause) => {
+      expect(() => validateExpression(source, 10)).toThrow(expect.objectContaining({ message: `'${source.trim()}' misses an expression.`, cause }));
+    });
+
+    it('accepts a trailing comma after the last argument', () => {
+      expect(() => validateExpression('[a, b].map(x, )')).not.toThrow();
+    });
   });
 
   describe('template positions', () => {

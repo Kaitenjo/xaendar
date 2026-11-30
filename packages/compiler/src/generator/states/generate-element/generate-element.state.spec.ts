@@ -896,6 +896,19 @@ describe('generateElement', () => {
       expectValidJavascript(result);
     });
 
+    it('reads the values of a @case written with names from a function of the module, passing the variables they read', async () => {
+      const context = new GeneratorContext(cache);
+      context.addIdentifier('item', 'variable');
+      context.addImportedIdentifier('Status', '__import_Status');
+      const { constants, functions, reads } = await run('<div @switch (kind) { @case (Status.B, item) { id="y" } @case (2) { id="z" } }></div>', context);
+
+      expect(constants.join('\n')).toContain('condition: div0$case');
+      expect(constants.join('\n')).toContain('condition: [2]');
+      expect(constants.join('\n')).toContain('reads: _reads0');
+      expect(reads).toEqual(['const _reads0 = [0];']);
+      expect(functions).toContain('function div0$case(context) {\n  return [__import_Status.B, _read(context, 1, 5)];\n}');
+    });
+
     it('resolves the conditions and the expressions against the current scope, passing the variables they read', async () => {
       const context = new GeneratorContext(cache);
       context.addIdentifier('item', 'variable');

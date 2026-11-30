@@ -1,13 +1,18 @@
-import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { CONNECTED_HOOKS, DISCONNECTED_HOOKS, IS_RENDERED } from '../../costants';
+import type { SignalOptions } from '@xaendar/signals';
+import type { Constructor } from '@xaendar/types';
+import { IS_RENDERED, QUERIES } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
-import { withoutLeaving } from '../../utils/context/context.util';
-import { _getElementRef } from '../../utils/element-refs/element-refs.util';
+import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
+import { _getElementRef, _queryElementRef } from '../../utils/element-refs/element-refs.util';
 import { getExtendedTagName, getSelector } from '../../utils/get-selector/get-selector.util';
+import { reportError } from '../../utils/report-error/report-error.util';
+import type { ElementQuery } from '../types/element-query.type';
+import type { QueryDefinition } from '../types/query-definition.type';
 import type { QueryMatcher } from '../types/query-matcher.type';
 import type { QueryRead } from '../types/query-read.type';
+import type { QueryScope } from '../types/query-scope.type';
 import type { QuerySignal } from '../types/query-signal.type';
 import type { QueryTarget } from '../types/query-target.type';
 
@@ -44,7 +49,8 @@ export function toMatcher(target: QueryTarget, read?: QueryRead): QueryMatcher {
 
 /**
  * Resolves how a query finds the elements an element ref names, and what it holds for each of them: the ref names
- * one element, or one in each row of a `@for`.
+ * one element, or one in each row of a `@for`. The elements the ref names from now on are registered for it (see
+ * `_queryElementRef`).
  *
  * @param name - The name of the ref, without the `#`.
  * @param read - What the query holds for each element: the element itself (`'element'`, the default), or the
@@ -52,6 +58,7 @@ export function toMatcher(target: QueryTarget, read?: QueryRead): QueryMatcher {
  * @returns The matcher of the elements named by the ref, mapped to what is read from them.
  */
 export function toRefMatcher(name: string, read?: QueryRead): QueryMatcher {
+  _queryElementRef(name);
   return withRead({
     selector: '*',
     description: describe(`#${name}`, read),
@@ -121,114 +128,393 @@ function getDirectives(elements: Element[], Directive: Constructor<CustomDirecti
 }
 
 /**
- * Starts observing the Shadow DOM of the element, invoking `update` each time its tree changes.
+ * The prototype shared by the getters of the queries: it extends `Function.prototype`, so that the getter stays a
+ * function, and holds their `get`, declared once instead of once per query.
  *
- * @param element - The component whose Shadow DOM is observed.
- * @param update - Invoked on each change.
- * @returns A function that stops the observation.
+ * N.B. Deliberate, to save memory: `get` is an accessor giving the getter itself, which reads the query whatever it is
+ * called on, so that `get` keeps working taken off its query (`const { get } = this.items`), as the function bound to
+ * the signal each query held in a property of its own did. Do not make it a method reading `this`, nor a property of
+ * each query.
  */
-function observeShadowRoot(element: CustomElement, update: NoArgsVoidFunction): NoArgsVoidFunction {
-  const mutationObserver = new MutationObserver(update);
-  mutationObserver.observe(element.shadowRoot!, { childList: true, subtree: true });
-  return () => mutationObserver.disconnect();
+const QUERY_PROTOTYPE = Object.create(Function.prototype, {
+  get: {
+    /**
+     * Gives the function reading the current result of the query: the query itself.
+     *
+     * @returns The query.
+     */
+    get(): unknown {
+      return this;
+    }
+  }
+});
+
+/**
+ * The options a node is observed with for the changes of its children and of their descendants.
+ */
+const SUBTREE_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: true });
+
+/**
+ * The options a node is observed with for the changes of its children alone.
+ */
+const CHILDREN_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: false });
+
+/**
+ * The options of the signal of a query holding every value found: it notifies only when the values change.
+ */
+const MANY_OPTIONS = Object.freeze({ equals: sameElements });
+
+/**
+ * The observer of the Shadow DOM of the components holding a query looking into it, created by the first of them.
+ *
+ * N.B. Deliberate, to save memory: one observer for every shadow root, and one for each way the content of an element
+ * is observed (see {@link childrenObserver}, {@link descendantsObserver}), instead of an observer per query with the
+ * function stopping it, which every query of every instance paid, in the browser too. A node cannot be taken out of an
+ * observer alone, so it stays observed while its component is out of the DOM, when its queries are passed over (see
+ * `ElementQuery.active`): an observer holds its nodes weakly, and keeps no component alive. Do not go back to an
+ * observer per query.
+ */
+let rootObserver: MutationObserver | undefined;
+
+/**
+ * The observer of the children of the elements holding a query looking into them alone, created by the first of them.
+ */
+let childrenObserver: MutationObserver | undefined;
+
+/**
+ * The observer of the content of the elements holding a query looking into their children and their descendants,
+ * created by the first of them.
+ */
+let descendantsObserver: MutationObserver | undefined;
+
+/**
+ * The elements what an observer tells changed, while their queries are read again: emptied once they are.
+ */
+const changed = new Set<Element>();
+
+/**
+ * The class of the queries, defined by the first query created (see {@link defineQueryClass}).
+ */
+let QueryClass: ReturnType<typeof defineQueryClass> | undefined;
+
+/**
+ * Tells whether two lists hold the same elements, or directives, in the same order.
+ *
+ * @param a - The first list.
+ * @param b - The second list.
+ * @returns `true` when the lists are equal.
+ */
+function sameElements(a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 /**
- * Creates a signal holding the result of `read`, kept up to date while the element is connected:
- * it is read again each time the element is inserted into the DOM, right after the render,
- * and recomputed each time `observe` reports a change. The observation is stopped each time
- * the element is removed from the DOM. Created on an element already rendered (the decorators create it lazily, the first
- * time the accessor is read), it starts at once instead of waiting for the next connection.
+ * Defines the class of the queries, a subclass of `Signal.State`, once: the query of an instance of a component is the
+ * signal holding its value, with the component and what it looks for.
+ *
+ * The class is defined by the first query instead of at module level, since `Signal` is installed by `loadSignals()`:
+ * the modules of `@xaendar/core` do not need it until they create a signal.
+ *
+ * N.B. Deliberate, to save memory: a query is one object, the signal itself, with its methods on the prototype, which
+ * its element keeps to start it and stop it. It replaces, for every query of every instance, the functions reading the
+ * value, starting and stopping the query, their context, and the lists of the element holding them. Do not go back to
+ * closures, nor keep the data of a query in an object next to its signal.
+ *
+ * @returns The class.
+ */
+function defineQueryClass() {
+  return class QueryNode<Value> extends Signal.State<Value> implements ElementQuery<Value> {
+    /**
+     * The component whose DOM is queried.
+     */
+    public readonly element: CustomElement;
+    /**
+     * What the query looks for, shared by every instance of the component.
+     */
+    public readonly definition: QueryDefinition;
+    /**
+     * Whether the query is started.
+     */
+    public active: boolean;
+
+    /**
+     * Creates the query, holding nothing: `null`, or an empty list when it holds every value found.
+     *
+     * @param element - The component.
+     * @param definition - What the query looks for.
+     */
+    constructor(element: CustomElement, definition: QueryDefinition) {
+      // The list is created per query: the one a component reads is its own, whatever it does with it
+      super((definition.many ? [] : null) as Value, definition.many ? MANY_OPTIONS as unknown as SignalOptions<Value> : undefined);
+      this.element = element;
+      this.definition = definition;
+      this.active = false;
+    }
+
+    /**
+     * Starts the query: what it looks into is observed, and its value read.
+     */
+    public connect(): void {
+      this.active = true;
+      observe(this.element, this.definition.scope);
+      this.update();
+    }
+
+    /**
+     * Stops the query, which keeps its value: what it looks into stays observed, the query being passed over.
+     */
+    public disconnect(): void {
+      this.active = false;
+    }
+
+    /**
+     * Reads the value of the query again.
+     */
+    public update(): void {
+      this.set(readQuery(this.element, this.definition) as Value);
+    }
+  };
+}
+
+/**
+ * Creates a signal holding what a query finds in the DOM of an element, kept up to date while the element is
+ * connected: it is read again each time the element is inserted into the DOM, right after the render, and each time
+ * what the query looks into changes, until the element is removed from the DOM. Created on an element already rendered
+ * (the decorators create it lazily, the first time the accessor is read), it starts at once instead of waiting for the
+ * next connection.
+ *
+ * A query looking into the Shadow DOM follows every change of its tree; one looking into the content passed to the
+ * element, its light DOM, follows the nodes added to it or removed from it, whether the Shadow DOM renders the content
+ * or not, the `slot` attribute being an attribute like any other.
+ *
+ * N.B. Deliberate, to save memory: the getter keeps the query in its closure, and its `get` is the one of a prototype
+ * shared by every query (see {@link QUERY_PROTOTYPE}), instead of a function bound to the signal kept in a property of
+ * the getter. A query that has to find something is the same query with another getter, not a second signal wrapping
+ * the first. Do not give the getter properties of its own.
  *
  * @template Value - The type of the queried value.
  * @param element - The component whose DOM is queried.
- * @param read - Reads the current value, receiving the Shadow DOM of the element.
- * @param initialValue - The value held until the element is connected for the first time.
- * @param equals - Tells whether two values are equal, to avoid notifying when the result didn't change.
- * @param observe - Starts observing the changes that may alter the value, and returns a function that stops it.
- *   Defaults to observing the Shadow DOM tree.
+ * @param definition - What the query looks for, shared by every instance of the component.
  * @returns A {@link QuerySignal} instance.
  */
-export function createQuerySignal<Value>(
-  element: CustomElement,
-  read: (shadowRoot: ShadowRoot) => Value,
-  initialValue: Value,
-  equals?: (a: Value, b: Value) => boolean,
-  observe: (element: CustomElement, update: NoArgsVoidFunction) => NoArgsVoidFunction = observeShadowRoot
-): QuerySignal<Value> {
-  const signal = new Signal.State<Value>(initialValue, { equals });
-  const shadowRoot = element.shadowRoot!;
-  const getter = function () { return signal.get(); }
-  const update = () => signal.set(read(shadowRoot));
-
-  let stop: NoArgsVoidFunction;
-
-  /*
-     By default these array are empty to optimize memory
-     The amount of memory used is worth a ?? operation
-  */
-  const connectedHook = () => {
-    stop = observe(element, update);
-    update();
-  };
-  const disconnectedHook = () => stop();
-
-  element[CONNECTED_HOOKS] ? element[CONNECTED_HOOKS].push(connectedHook) : element[CONNECTED_HOOKS] = [connectedHook];
-  element[DISCONNECTED_HOOKS] ? element[DISCONNECTED_HOOKS].push(disconnectedHook) : element[DISCONNECTED_HOOKS] = [disconnectedHook];
-  // Created lazily once the element has run the connected hooks of this connection: it starts at once
+export function createQuerySignal<Value>(element: CustomElement, definition: QueryDefinition): QuerySignal<Value> {
+  QueryClass ??= defineQueryClass();
+  const query = new QueryClass<Value>(element, definition);
+  addQuery(element, query);
+  // Created lazily once the element has started the queries of this connection: it starts at once
   if (element[IS_RENDERED]()) {
-    connectedHook();
+    query.connect();
   }
 
-  return Object.assign(getter, {
-    get: signal.get.bind(signal)
-  });
+  return asQuerySignal(definition.required ? () => requireValue(query) : () => query.get());
 }
 
 /**
- * Creates a signal holding a value computed from what a matcher finds in the content passed to the element, its light
- * DOM, kept up to date while the element is connected. The content counts whether the Shadow DOM renders it or not,
- * and the `slot` attribute is an attribute like any other.
+ * Makes a function reading the result of a query the signal of the query: its `get` is the one every query shares.
  *
- * @template Item - The type of what the matcher finds: the matching elements, or the instances of a directive.
  * @template Value - The type of the queried value.
- * @param element - The component whose content is queried.
- * @param matcher - How the query finds what it looks for, see {@link toMatcher}.
- * @param descendants - Whether the descendants of the children of the element are queried too, or only its children.
- * @param map - Computes the value from what the matcher finds, in order.
- * @param initialValue - The value held until the element is connected for the first time.
- * @param equals - Tells whether two values are equal, to avoid notifying when the result didn't change.
- * @returns A {@link QuerySignal} instance.
+ * @param read - The function, created for the query.
+ * @returns The function, as a {@link QuerySignal}.
  */
-export function createContentQuerySignal<Item, Value>(
-  element: CustomElement,
-  matcher: QueryMatcher,
-  descendants: boolean,
-  map: (items: Item[]) => Value,
-  initialValue: Value,
-  equals?: (a: Value, b: Value) => boolean
-): QuerySignal<Value> {
-  return createQuerySignal(
-    element,
-    () => readMatches(getContentElements(element, matcher.selector, descendants), matcher, map),
-    initialValue,
-    equals,
-    (observed, update) => observeLightDom(observed, update, descendants)
-  );
+export function asQuerySignal<Value>(read: () => Value): QuerySignal<Value> {
+  return Object.setPrototypeOf(read, QUERY_PROTOTYPE);
 }
 
 /**
- * Starts observing the light DOM of the element, invoking `update` each time a node is added to it or removed from it.
+ * Adds a query to the ones of its element.
  *
- * @param element - The component whose light DOM is observed.
- * @param update - Invoked on each change.
- * @param descendants - Whether the changes at any depth are observed, or only the ones of the children of the element.
- * @returns A function that stops the observation.
+ * N.B. Deliberate, to save memory: the element keeps a lone query as it is, and an array of the exact length from the
+ * second one, replaced when a query is added. Do not create the array for one query, nor `push` into it.
+ *
+ * @param element - The element.
+ * @param query - The query.
  */
-function observeLightDom(element: CustomElement, update: NoArgsVoidFunction, descendants: boolean): NoArgsVoidFunction {
-  const mutationObserver = new MutationObserver(update);
-  mutationObserver.observe(element, { childList: true, subtree: descendants });
-  return () => mutationObserver.disconnect();
+function addQuery(element: CustomElement, query: ElementQuery): void {
+  const queries = element[QUERIES];
+  if (queries === null) {
+    element[QUERIES] = query;
+  } else {
+    element[QUERIES] = Array.isArray(queries) ? queries.concat(query) : [queries, query];
+  }
+}
+
+/**
+ * Reads the value of a query that has to find something.
+ *
+ * @template Value - The type of the queried value.
+ * @param query - The query.
+ * @returns The value.
+ * @throws When the query finds nothing, also before its element is connected for the first time.
+ */
+function requireValue<Value>(query: ElementQuery<Value>): Value {
+  const value = query.get();
+  if (value === null) {
+    const { definition } = query;
+    throw new Error(`${definition.required} '${definition.matcher.description}' of <${query.element.localName}>`);
+  }
+
+  return value;
+}
+
+/**
+ * Observes what a query of an element looks into, with the observer every query looking there shares. An element, or
+ * a shadow root, already observed stays observed once.
+ *
+ * @param element - The element.
+ * @param scope - Where the query looks.
+ */
+function observe(element: CustomElement, scope: QueryScope): void {
+  switch (scope) {
+    case 'root':
+      (rootObserver ??= new MutationObserver(updateRootQueries)).observe(element.shadowRoot!, SUBTREE_OPTIONS);
+      break;
+
+    case 'children':
+      (childrenObserver ??= new MutationObserver(updateChildrenQueries)).observe(element, CHILDREN_OPTIONS);
+      break;
+
+    default:
+      (descendantsObserver ??= new MutationObserver(updateDescendantsQueries)).observe(element, SUBTREE_OPTIONS);
+  }
+}
+
+/**
+ * Reads again the queries looking into the shadow roots that changed: the callback of {@link rootObserver}.
+ *
+ * @param records - The changes.
+ */
+function updateRootQueries(records: MutationRecord[]): void {
+  let last: Node | undefined;
+  for (let i = 0; i < records.length; i++) {
+    const { target } = records[i];
+    // The changes of a node come one after the other, as the rows a `@for` adds to it
+    if (target !== last) {
+      last = target;
+      // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own
+      const { host } = target.getRootNode() as ShadowRoot;
+      if (host) {
+        changed.add(host);
+      }
+    }
+  }
+
+  updateChanged('root');
+}
+
+/**
+ * Reads again the queries looking into the children of the elements whose children changed: the callback of
+ * {@link childrenObserver}.
+ *
+ * @param records - The changes.
+ */
+function updateChildrenQueries(records: MutationRecord[]): void {
+  for (let i = 0; i < records.length; i++) {
+    changed.add(records[i].target as Element);
+  }
+
+  updateChanged('children');
+}
+
+/**
+ * Reads again the queries looking into the content of the elements whose content changed, at any depth: the callback
+ * of {@link descendantsObserver}. A node changed is in the content of each of its ancestors, and of itself.
+ *
+ * @param records - The changes.
+ */
+function updateDescendantsQueries(records: MutationRecord[]): void {
+  let last: Node | undefined;
+  for (let i = 0; i < records.length; i++) {
+    const { target } = records[i];
+    if (target !== last) {
+      last = target;
+      for (let node: Node | null = target; node; node = node.parentNode) {
+        if ((node as CustomElement)[QUERIES]) {
+          changed.add(node as Element);
+        }
+      }
+    }
+  }
+
+  updateChanged('descendants');
+}
+
+/**
+ * Reads again the queries of the elements that changed looking where the change is, in the order the elements changed
+ * and the queries were created, then forgets the elements.
+ *
+ * @param scope - Where the queries look.
+ */
+function updateChanged(scope: QueryScope): void {
+  for (const element of changed) {
+    // Only an element holding a query is observed, and told changed
+    const queries = (element as CustomElement)[QUERIES] as ElementQuery | ElementQuery[];
+    if (Array.isArray(queries)) {
+      for (let i = 0; i < queries.length; i++) {
+        updateQuery(queries[i], scope);
+      }
+    } else {
+      updateQuery(queries, scope);
+    }
+  }
+
+  changed.clear();
+}
+
+/**
+ * Reads a query again when it is started and looks where a change is. Its error is reported without stopping the
+ * queries after it, as when each query had an observer of its own.
+ *
+ * @param query - The query.
+ * @param scope - Where the change is.
+ */
+function updateQuery(query: ElementQuery, scope: QueryScope): void {
+  if (query.active && query.definition.scope === scope) {
+    try {
+      query.update();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+}
+
+/**
+ * Reads what a query finds in the DOM of its element: every value its matcher finds where the query looks, in
+ * document order, or the first one, `null` when there is none.
+ *
+ * @param element - The component whose DOM is queried.
+ * @param definition - What the query looks for.
+ * @returns The value of the query.
+ */
+function readQuery(element: CustomElement, { matcher: { selector, pick }, many, scope }: QueryDefinition): unknown {
+  if (scope === 'root') {
+    const shadowRoot = element.shadowRoot!;
+    // Only a query holding the elements themselves can stop at the first one
+    if (!many && !pick) {
+      return readFirst(shadowRoot, selector);
+    }
+
+    // The elements leaving the DOM are no longer part of the template (see `onLeave`)
+    const elements = withoutLeaving(Array.from(shadowRoot.querySelectorAll(selector)));
+    const values = pick ? pick(elements) : elements;
+    return many ? values : values[0] ?? null;
+  }
+
+  const elements = getContentElements(element, selector, scope === 'descendants');
+  const values = pick ? pick(elements) : elements;
+  return many ? values : values[0] ?? null;
+}
+
+/**
+ * Reads the first element of a Shadow DOM matching a selector, passing over the elements leaving the DOM (see
+ * `onLeave`), which are no longer part of the template.
+ *
+ * @param shadowRoot - The Shadow DOM.
+ * @param selector - The selector.
+ * @returns The element, `null` when there is none.
+ */
+function readFirst(shadowRoot: ShadowRoot, selector: string): Element | null {
+  const found = shadowRoot.querySelector(selector);
+  return found && goesWithLeaving(found) ? withoutLeaving(Array.from(shadowRoot.querySelectorAll(selector)))[0] ?? null : found;
 }
 
 /**
@@ -244,18 +530,4 @@ function getContentElements(element: CustomElement, selector: string, descendant
   return withoutLeaving(descendants
     ? Array.from(element.querySelectorAll(selector))
     : Array.from(element.children).filter(child => child.matches(selector)));
-}
-
-/**
- * Computes the value of a query on the content of an element from the elements its selector matches.
- *
- * @template Item - The type of what the matcher finds.
- * @template Value - The type of the queried value.
- * @param elements - The elements the selector matches, in order.
- * @param matcher - How the query finds what it looks for.
- * @param map - Computes the value from what the matcher finds.
- * @returns The value.
- */
-function readMatches<Item, Value>(elements: Element[], { pick }: QueryMatcher, map: (items: Item[]) => Value): Value {
-  return map((pick ? pick(elements) : elements) as Item[]);
 }
