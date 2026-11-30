@@ -6,7 +6,7 @@ const cache = {} as ContextCache;
 
 describe('generateServerTry', () => {
   it('renders the content and the @catch through functions of their own, the one of the @catch declaring the error as a value', () => {
-    const node = parseTemplate('@try { <b></b> } @catch (failure) { <i></i> }')[0] as TryNode;
+    const node = parseTemplate('@try { <b></b> } @catch (failure) { <i>{ failure }</i> }')[0] as TryNode;
 
     const { pieces, functionsToProcess } = generateServerTry(node, { id: 'ul0', tag: 'ul' }, '2', new GeneratorContext(cache));
 
@@ -17,6 +17,17 @@ describe('generateServerTry', () => {
     const fallback = functionsToProcess!.get('ul0__catch2')!;
     expect(fallback).toMatchObject({ fn: { node: node.catch, parent: { id: 'ul0__catch2', tag: 'ul' }, precode: 'context[5] = error;' }, args: ['out', 'parentContext', 'error'] });
     expect(fallback.fn.context.getIdentifierKind('failure')).toBe('value');
+  });
+
+  it('neither declares nor keeps an error the content of the @catch does not read, as the client does', () => {
+    const node = parseTemplate('@try { a } @catch (failure) { <i>failure</i> }')[0] as TryNode;
+
+    const { functionsToProcess } = generateServerTry(node, { id: 'root', tag: undefined }, '0', new GeneratorContext(cache));
+    const { fn, args } = functionsToProcess!.get('catch0')!;
+
+    expect(fn.context.hasIdentifier('failure')).toBe(false);
+    expect(fn.precode).toBeUndefined();
+    expect(args).toEqual(['out', 'parentContext', 'error']);
   });
 
   it('declares no error for a @catch without a name', () => {

@@ -22,6 +22,7 @@ export * from './generator/utils/module-code/module-code.utils';
 export * from './generator/utils/scope-generation/scope-generation.utils';
 export * from './generator/utils/scope-reference/scope-reference.utils';
 export * from './generator/utils/styling/styling.utils';
+export * from './generator/utils/template-reads/template-reads.utils';
 export * from './generator/utils/text-separators/text-separators.utils';
 export * from './generator/utils/track/track.utils';
 export * from './generator/utils/url-check/url-check.utils';

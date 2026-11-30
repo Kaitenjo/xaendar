@@ -1,4 +1,4 @@
-import { GeneratorContext, getBlockIdentifier, type TryNode } from '@xaendar/compiler';
+import { GeneratorContext, getBlockIdentifier, readsName, type TryNode } from '@xaendar/compiler';
 import type { ServerParent } from '../../types/server-parent.type';
 import type { ServerTransitionResult } from '../../types/server-transition-result.type';
 import { toBlockFunction } from '../../utils/server-code/server-code.utils';
@@ -6,7 +6,8 @@ import { toBlockFunction } from '../../utils/server-code/server-code.utils';
 /**
  * Generates the code rendering a `@try` block on the server: `_ssrTry` renders its content, or its `@catch` when the
  * content throws, between the markers the browser finds the block by. The functions follow the ones of the client: the
- * one of the `@catch` takes the error too, declared in its scope as a value under the name the `@catch` gives it.
+ * one of the `@catch` takes the error too, declared in its scope as a value under the name the `@catch` gives it, when
+ * its content reads it.
  *
  * @param node - The try node.
  * @param parent - Where the block is rendered.
@@ -23,8 +24,11 @@ export function generateServerTry(node: TryNode, parent: ServerParent, index: st
 
   const { name } = node.catch;
   const catchContext = new GeneratorContext(generatorContext);
-  if (name) {
+  // As on the client, an error its content does not read is neither declared nor kept
+  let precode: string | undefined;
+  if (readsName(node.catch.children, name)) {
     catchContext.addIdentifier(name, 'value');
+    precode = `context[${catchContext.addressOf(name)!.slot}] = error;`;
   }
 
   return {
@@ -32,7 +36,7 @@ export function generateServerTry(node: TryNode, parent: ServerParent, index: st
     functionsToProcess: new Map([
       [contentKey, toBlockFunction(node, contentKey, parent, generatorContext, last)],
       [catchKey, {
-        fn: { node: node.catch, context: catchContext, parent: { id: catchKey, tag: parent.tag, end: last }, precode: name ? `context[${catchContext.addressOf(name)!.slot}] = error;` : undefined },
+        fn: { node: node.catch, context: catchContext, parent: { id: catchKey, tag: parent.tag, end: last }, precode },
         args: ['out', 'parentContext', 'error']
       }]
     ])
