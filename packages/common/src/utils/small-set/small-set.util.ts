@@ -8,6 +8,12 @@ import type { SmallSet } from '../../types/small-set.type';
 const ARRAY_LIMIT = 32;
 
 /**
+ * The number of items up to which a `SmallSet` keeps them in an array of their exact number, replaced by a longer one
+ * when an item is added (see {@link addToSmallSet}): past it the array grows by itself.
+ */
+const EXACT_LIMIT = 8;
+
+/**
  * The `SmallSet` holding no item, shared by every empty one: frozen, since the functions never change an empty array.
  */
 const EMPTY: never[] = Object.freeze([]) as never[];
@@ -58,12 +64,17 @@ export function smallSetSize<T extends SmallSetItem>(set: SmallSet<T>): number {
 
 /**
  * Adds an item to a `SmallSet`, after the ones it holds, unless it holds it already. The first item is kept as it is,
- * the second one makes an array of exactly two items (`[first, second]`: a push into an array of one would reserve room
- * for many more), the next ones are pushed into it, and the one beyond the limit of the array moves the items to a `Set`,
- * in the same order: a `Set` is kept even when the items decrease.
+ * the second one makes an array of exactly two items, each of the next ones, up to the eighth, a new array of their
+ * exact number, the ones after them are pushed into the array, and the one beyond the limit of the array moves the
+ * items to a `Set`, in the same order: a `Set` is kept even when the items decrease.
+ *
+ * N.B. Deliberate, to save memory: a push into an array of the exact length reserves room for sixteen more items, so
+ * the third source of an effect, or the third reader of a signal, cost its node 64 bytes it never used. The arrays of
+ * up to eight items are replaced instead, by `concat`, which reserves nothing: past them the array grows by itself,
+ * since copying it for each item would cost more than the room. Do not push into the small arrays.
  *
  * @template T - The type of the items.
- * @param set - The `SmallSet`, changed in place when it is an array or a `Set` it stays.
+ * @param set - The `SmallSet`, changed in place when it is an array of eight items or more, or a `Set` it stays.
  * @param item - The item to add.
  * @returns The `SmallSet` to store in place of the one given.
  */
@@ -83,6 +94,10 @@ export function addToSmallSet<T extends SmallSetItem>(set: SmallSet<T>, item: T)
 
   if (set.includes(item)) {
     return set;
+  }
+
+  if (set.length < EXACT_LIMIT) {
+    return set.concat(item);
   }
 
   if (set.length < ARRAY_LIMIT) {
