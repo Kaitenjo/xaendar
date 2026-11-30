@@ -4,6 +4,7 @@ import { CLEANUP } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { HostListener } from '../../decorators/host-listener/host-listener.decorator';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
+import { HostListenerRun } from '../../models/host-listener-run/host-listener-run';
 import { EMPTY_LAYOUT, _scope, clear } from '../context/context.util';
 import { _hasStylingState } from '../styling-state/styling-state.util';
 import { _applyHostAttributes, _bindHost } from './host-bindings.util';
@@ -186,7 +187,7 @@ describe('_bindHost', () => {
     const remove = vi.spyOn(element, 'removeEventListener');
     const { context } = bind(createOwner({ handle: () => undefined }, {}, { handle: ['click', { capture: true, passive: true }] }), element);
 
-    expect(add).toHaveBeenCalledWith('click', expect.any(Function), { capture: true, passive: true });
+    expect(add).toHaveBeenCalledWith('click', expect.any(HostListenerRun), { capture: true, passive: true });
 
     clear(context);
     expect(remove).toHaveBeenCalledWith('click', add.mock.calls[0][1], { capture: true, passive: true });
@@ -211,6 +212,42 @@ describe('_bindHost', () => {
     window.dispatchEvent(new Event('resize'));
     document.dispatchEvent(new Event('keydown'));
     expect(calls).toHaveLength(2);
+  });
+
+  it('registers one listener on the window for every owner listening to the same event', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const calls = new Array<number>();
+    const metadata: DecoratorMetadataObject = {};
+    (HostListener('window:scroll') as unknown as (value: unknown, context: unknown) => void)(undefined, { kind: 'method', name: 'onScroll', static: false, metadata, access: { get: (owner: { onScroll: () => void }) => owner.onScroll } });
+    const Klass = class extends Owner {
+      constructor(private readonly _id: number) {
+        super();
+      }
+
+      public onScroll(): void {
+        calls.push(this._id);
+      }
+    };
+    Object.defineProperty(Klass, Symbol.for('Symbol.metadata'), { value: metadata });
+    const contexts = [bind(new Klass(1)).context, bind(new Klass(2)).context, bind(new Klass(3)).context];
+
+    expect(add.mock.calls.filter(([name]) => name === 'scroll')).toHaveLength(1);
+    window.dispatchEvent(new Event('scroll'));
+    expect(calls).toEqual([1, 2, 3]);
+
+    clear(contexts[1]);
+    window.dispatchEvent(new Event('scroll'));
+    expect(calls).toEqual([1, 2, 3, 1, 3]);
+    expect(remove.mock.calls.filter(([name]) => name === 'scroll')).toHaveLength(0);
+
+    clear(contexts[0]);
+    clear(contexts[2]);
+    expect(remove.mock.calls.filter(([name]) => name === 'scroll')).toHaveLength(1);
+    window.dispatchEvent(new Event('scroll'));
+    expect(calls).toHaveLength(5);
+    add.mockRestore();
+    remove.mockRestore();
   });
 
   it('calls the method of a key event only for its key, with exactly its modifiers', () => {
