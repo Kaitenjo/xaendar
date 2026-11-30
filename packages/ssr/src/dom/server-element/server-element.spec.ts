@@ -22,6 +22,23 @@ describe('ServerElement', () => {
     expect(element.getAttribute('lang')).toBeNull();
   });
 
+  it.each(['', 'x onmouseover', 'x\tonmouseover', 'x\nonmouseover', 'x\fy', 'x\ry', 'x/y', 'x=y', 'x>y', 'x\0y'])('throws an InvalidCharacterError for the name %j, as Element.setAttribute does, instead of writing it into the start tag', name => {
+    const element = new ServerElement();
+
+    expect(() => element.setAttribute(name, 'v')).toThrow(expect.objectContaining({ name: 'InvalidCharacterError' }));
+    expect(() => element.toggleAttribute(name)).toThrow(expect.objectContaining({ name: 'InvalidCharacterError' }));
+    expect(element.getAttributeNames()).toEqual([]);
+  });
+
+  it('writes an attribute whose name holds characters the HTML parser keeps in a name', () => {
+    const element = new ServerElement();
+    element.setAttribute('x"y', 'v');
+    element.setAttribute('x<y', 'w');
+    element.setAttribute('@click.x:y', '');
+
+    expect(element.getAttributeNames()).toEqual(['x"y', 'x<y', '@click.x:y']);
+  });
+
   it('removes an attribute', () => {
     const element = new ServerElement();
     element.setAttribute('title', 'a');

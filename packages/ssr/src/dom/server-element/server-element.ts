@@ -2,6 +2,12 @@ import { ServerStyleDeclaration } from '../server-style-declaration/server-style
 import { ServerTokenList } from '../server-token-list/server-token-list';
 
 /**
+ * The characters a name of an attribute cannot hold, as `Element.setAttribute` checks it (a valid attribute local name
+ * of the DOM standard): the ASCII white spaces, `NULL`, `/`, `=` and `>`, which would end the name in the start tag.
+ */
+const INVALID_ATTRIBUTE_NAME_CHARACTER = /[\t\n\f\r \0/=>]/;
+
+/**
  * An element of the server DOM: the attributes of an element, in the order they are written, its classes, its inline
  * style, and the content a custom directive assigns to its `innerHTML`. What the runtime writes the bindings and the
  * directives of an element into, before writing its start tag. Its events are never listened to.
@@ -74,10 +80,20 @@ export class ServerElement {
    * Writes an attribute, converting its value to a string: a new attribute follows the others, an existing one keeps
    * its place.
    *
+   * N.B. The name is checked as the browser checks it, since the start tag writes it as it is: a name built from the data
+   * of the application (`data-${key}`) holding a space would add attributes of its own to the HTML of the page
+   * (`x onmouseover=…`), where the browser throws. Do not remove the check.
+   *
    * @param name - The name of the attribute.
    * @param value - The value.
+   * @throws A `DOMException` `InvalidCharacterError` for a name the browser rejects: empty, or holding a white space,
+   *   `NULL`, `/`, `=` or `>`.
    */
   public setAttribute(name: string, value: string): void {
+    if (!name || INVALID_ATTRIBUTE_NAME_CHARACTER.test(name)) {
+      throw new DOMException(`"${name}" is not a valid attribute name.`, 'InvalidCharacterError');
+    }
+
     this._attributes.set(name, String(value));
   }
 
