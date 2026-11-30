@@ -145,6 +145,22 @@ type ContentTemplate<Params extends unknown[] = []> = { readonly template: Templ
 
 A template read by `@Query.contentTemplateAll`, with the static attributes of its `<template>`; both frozen.
 
+### ElementEventMap (type)
+
+```ts
+ElementEventMap<Element> = HTMLElementEventMap & { [output]: CustomEvent<detail> } & { [`${model}Change`]: CustomEvent<value> }
+```
+
+The events of a component's element by name. Every class extending `CustomElement` types `addEventListener`/`removeEventListener` with it (an interface merged with the class): `card.addEventListener('closed', event => event.detail.reason)` needs no cast; the generic overloads of `HTMLElement` stay.
+
+### ElementProperties (type)
+
+```ts
+ElementProperties<Element> = { [input property]?: value it accepts (before transform) }
+```
+
+The inputs by property name (never alias), models included, as code outside the templates or React 19 assigns them. The accessor is typed `InputSignal`, so `card.size = 3` works at runtime but is a type error: type the values with this.
+
 ### TemplateRef (type)
 
 ```ts
@@ -782,7 +798,7 @@ It compiles the `*.xd.component.ts` files (template, stylesheet, selector), type
 buildLibrary({ name: string; root: string; entry?: string; outDir: string; ssr?: boolean; customElements?: readonly string[]; strictEvents?: boolean; plugins?: readonly PluginOption[]; xaendarVersion: string; dependencies?: Record<string, string> }): Promise<void>
 ```
 
-What `xd build` runs for each library of a workspace: it compiles the library ahead of time into `outDir` (emptied first), a package ready for `npm publish`. It writes an ES module for the entry (`public-api.js`) and one for each module declaring a component or a directive, the shared code in `chunks/`, not minified, with `@xaendar/*` and the dependencies of the library left as imports; the declarations, emitted by TypeScript with the `tsconfig.json` of `root`, their paths relative with `.js`; `xaendar-manifest.json` (the components and directives, their selectors, inputs and events); the `package.json` (`exports` of the entry and of each module the entry exports, `sideEffects`, `@xaendar/core` `^xaendarVersion` as a peer dependency); the README and the license. With `ssr: true`, it also writes the code of the server into `server/` (the condition `xaendar-server` of `exports`), with `@xaendar/ssr` as an optional peer dependency. `plugins` run before the Xaendar plugin (the Babel transform of the decorators). A library has no `security`: its templates are type-checked with the defaults, and the URLs they bind are checked at runtime with the `security` of the application using it. `dependencies` maps the libraries of the workspace it depends on to the folders of their builds, written before: it reads them from their declarations and manifests, as an application does, and imports them by name. It fails before writing on a component or a directive outside the folder of `entry`, a selector declared twice, or the type of an input or of an event reading a name its module does not export.
+What `xd build` runs for each library of a workspace: it compiles the library ahead of time into `outDir` (emptied first), a package ready for `npm publish`. It writes an ES module for the entry (`public-api.js`) and one for each module declaring a component or a directive, the shared code in `chunks/`, not minified, with `@xaendar/*` and the dependencies of the library left as imports; the declarations, emitted by TypeScript with the `tsconfig.json` of `root`, their paths relative with `.js`; `xaendar-manifest.json` (the components and directives, their selectors, inputs and events); the `package.json` (`exports` of the entry and of each module the entry exports, `sideEffects`, `@xaendar/core` `^xaendarVersion` as a peer dependency); `xaendar-elements.d.ts` (the tags in `HTMLElementTagNameMap`, referenced by the entry's declarations) and, exported as `./jsx` and `./vue`, `xaendar-jsx.d.ts` (React 19 intrinsic elements: input props, `on` + exact event name) and `xaendar-vue.d.ts` (Vue `GlobalComponents`: input props, `@name` for lowercase event names only), none without components; the README and the license. With `ssr: true`, it also writes the code of the server into `server/` (the condition `xaendar-server` of `exports`), with `@xaendar/ssr` as an optional peer dependency. `plugins` run before the Xaendar plugin (the Babel transform of the decorators). A library has no `security`: its templates are type-checked with the defaults, and the URLs they bind are checked at runtime with the `security` of the application using it. `dependencies` maps the libraries of the workspace it depends on to the folders of their builds, written before: it reads them from their declarations and manifests, as an application does, and imports them by name. It fails before writing on a component or a directive outside the folder of `entry`, a selector declared twice, or the type of an input or of an event reading a name its module does not export.
 
 ## `@xaendar/ssr`
 

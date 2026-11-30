@@ -142,6 +142,7 @@ In every class you write or edit, unless the project states otherwise:
 
 - **Member order**: public fields (decorated accessors included) → protected → private → getters and setters (public, protected, private) → `constructor` → `onInit` → `afterRender` → public methods → protected → private → `onDestroy`. Static members go with their kind and visibility. Fields run in declaration order: a public field needing a private one eagerly is declared without initializer and assigned in the constructor.
 - **Decorator options**: `selector` first, the rest alphabetical (`selector`, `hostDirectives`, `styleUrl`, `templateUrl`).
+- **Component elements in TypeScript**: declare the tags of the project's components in `HTMLElementTagNameMap` (one `.d.ts`) instead of casting `querySelector`/`createElement` results; never type a component event listener by hand, `addEventListener` reads the `detail` from the class (`ElementEventMap`).
 - **Private members** start with `_` (`private readonly _labels`, `private _write()`).
 - **Computed fields** never inline their callback, one-liners included: a private `_compute<FieldName>()` with an explicit return type, called by the field (module-level store computeds stay inline):
   ```ts
