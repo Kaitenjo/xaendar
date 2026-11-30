@@ -1,0 +1,170 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
+import { ROVING_FOCUS_ITEMS, RovingFocus } from './roving-focus.model';
+
+const OPTIONS: RovingFocusOptions = { items: ROVING_FOCUS_ITEMS, orientation: 'vertical', wrap: true };
+
+/**
+ * Creates a container in the body holding the HTML given, and the roving tabindex of it.
+ */
+function create(html: string, options: Partial<RovingFocusOptions> = {}) {
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = html;
+  const roving = new RovingFocus(container, { ...OPTIONS, ...options });
+  return { container, roving };
+}
+
+/**
+ * Gives the tabindex of the elements of a container matching a selector.
+ */
+const tabIndexes = (container: HTMLElement, selector = '[role]') => [...container.querySelectorAll<HTMLElement>(selector)].map(element => element.tabIndex);
+
+/**
+ * Dispatches a keydown on an element, giving the event to the roving tabindex as the directive does.
+ */
+function press(roving: RovingFocus, target: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  Object.defineProperty(event, 'target', { value: target });
+  roving.handleEvent(event);
+  return event;
+}
+
+/**
+ * Lets the mutation observers run.
+ */
+const flush = () => new Promise<void>(resolve => setTimeout(resolve));
+
+const THREE = '<button role="tab" id="a">a</button><button role="tab" id="b">b</button><button role="tab" id="c">c</button>';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('RovingFocus', () => {
+  it('makes the first item the only one the Tab key reaches', () => {
+    const { container, roving } = create(THREE);
+
+    expect(tabIndexes(container)).toEqual([0, -1, -1]);
+    expect(roving.active?.id).toBe('a');
+  });
+
+  it('makes the selected, checked or current item active at first', () => {
+    expect(create('<i role="option"></i><i role="option" aria-selected="true" id="s"></i>').roving.active?.id).toBe('s');
+    expect(create('<i role="radio" aria-checked="false"></i><i role="radio" aria-checked="true" id="c"></i>').roving.active?.id).toBe('c');
+    expect(create('<i role="tab" aria-current="false"></i><i role="tab" aria-current="page" id="p"></i>').roving.active?.id).toBe('p');
+  });
+
+  it('leaves out the disabled, hidden and inert items', () => {
+    const { container, roving } = create('<button role="tab" disabled>a</button><i role="tab" aria-disabled="true"></i><div hidden><i role="tab"></i></div><i role="tab" inert></i><i role="tab" id="e"></i>');
+
+    expect(roving.items().map(item => item.id)).toEqual(['e']);
+    expect(container.querySelector<HTMLElement>('#e')!.tabIndex).toBe(0);
+  });
+
+  it('has no active item without items', () => {
+    expect(create('<p></p>').roving.active).toBeNull();
+  });
+
+  it('moves the focus with the arrow keys of its orientation, Home and End, preventing only them', () => {
+    const { container, roving } = create(THREE);
+    const [first, second, third] = container.children as unknown as HTMLElement[];
+    first.focus();
+
+    expect(press(roving, first, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(second);
+    expect(tabIndexes(container)).toEqual([-1, 0, -1]);
+
+    press(roving, second, 'End');
+    expect(document.activeElement).toBe(third);
+    press(roving, third, 'Home');
+    expect(document.activeElement).toBe(first);
+    press(roving, first, 'ArrowUp');
+    expect(document.activeElement).toBe(third);
+
+    expect(press(roving, third, 'ArrowRight').defaultPrevented).toBe(false);
+    expect(press(roving, third, 'ArrowLeft').defaultPrevented).toBe(false);
+    expect(press(roving, third, 'a').defaultPrevented).toBe(false);
+    expect(press(roving, third, 'ArrowDown', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(press(roving, third, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(false);
+    expect(press(roving, third, 'ArrowDown', { metaKey: true }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(third);
+  });
+
+  it('moves left and right horizontally, swapped in a right-to-left text, and with every arrow for both', () => {
+    const { container, roving } = create(THREE, { orientation: 'horizontal' });
+    const [first, second] = container.children as unknown as HTMLElement[];
+
+    expect(press(roving, first, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(press(roving, first, 'ArrowUp').defaultPrevented).toBe(false);
+    press(roving, first, 'ArrowRight');
+    expect(document.activeElement).toBe(second);
+    press(roving, second, 'ArrowLeft');
+    expect(document.activeElement).toBe(first);
+
+    container.style.direction = 'rtl';
+    press(roving, first, 'ArrowLeft');
+    expect(document.activeElement).toBe(second);
+
+    container.style.direction = '';
+    roving.setOptions({ ...OPTIONS, orientation: 'both' });
+    press(roving, second, 'ArrowDown');
+    press(roving, container.children[2] as HTMLElement, 'ArrowLeft');
+    expect(document.activeElement).toBe(second);
+  });
+
+  it('stops at the ends without wrap', () => {
+    const { container, roving } = create(THREE, { wrap: false });
+    const [first, , third] = container.children as unknown as HTMLElement[];
+
+    press(roving, first, 'ArrowUp');
+    expect(document.activeElement).toBe(first);
+    press(roving, third, 'ArrowDown');
+    expect(document.activeElement).toBe(third);
+  });
+
+  it('ignores the events of an element that is not an item', () => {
+    const { container, roving } = create(`${THREE}<input id="field" />`);
+    const field = container.querySelector<HTMLElement>('#field')!;
+
+    expect(press(roving, field, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(roving.active?.id).toBe('a');
+  });
+
+  it('makes active an item focused by the mouse or by code', () => {
+    const { container, roving } = create(THREE);
+    const event = new FocusEvent('focusin');
+    Object.defineProperty(event, 'target', { value: container.children[2] });
+    roving.handleEvent(event);
+
+    expect(roving.active?.id).toBe('c');
+    expect(tabIndexes(container)).toEqual([-1, -1, 0]);
+  });
+
+  it('follows the items entering and leaving, making another one active when the active one leaves or is disabled', async () => {
+    const { container, roving } = create(THREE);
+    container.insertAdjacentHTML('beforeend', '<button role="tab" id="d">d</button>');
+    await flush();
+    expect(tabIndexes(container)).toEqual([0, -1, -1, -1]);
+
+    container.querySelector('#a')!.remove();
+    await flush();
+    expect(roving.active?.id).toBe('b');
+
+    container.querySelector('#b')!.setAttribute('aria-disabled', 'true');
+    await flush();
+    expect(roving.active?.id).toBe('c');
+
+    roving.destroy();
+    container.querySelector('#c')!.remove();
+    await flush();
+    expect(roving.active?.id).toBe('c');
+  });
+
+  it('reads the items with the selector of its options', () => {
+    const { container, roving } = create('<li id="x"></li><li id="y"></li>', { items: 'li' });
+
+    expect(roving.items().map(item => item.id)).toEqual(['x', 'y']);
+    expect(tabIndexes(container, 'li')).toEqual([0, -1]);
+  });
+});

@@ -9,7 +9,7 @@
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/directives"
   },
-  "description": "The built-in directives of Xaendar: the animations of the elements entering and leaving, the rendering of HTML sanitized, and the classes and the styles of an expression",
+  "description": "The built-in directives of Xaendar: the animations of the elements entering and leaving, the rendering of HTML sanitized, the classes and the styles of an expression, and the focus of the keyboard in composite widgets and dialogs",
   "xaendar": {
     "target": "browser",
     "library": true
