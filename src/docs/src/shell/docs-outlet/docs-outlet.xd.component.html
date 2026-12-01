@@ -34,6 +34,7 @@
 @import lazy { NotFoundPage } from '../../pages/not-found/not-found.xd.component.ts'
 @import lazy { OverviewPage } from '../../pages/overview/overview.xd.component.ts'
 @import lazy { PatternsAsyncDataPage } from '../../pages/patterns/async-data/async-data.xd.component.ts'
+@import lazy { PatternsDependencyInjectionPage } from '../../pages/patterns/dependency-injection/dependency-injection.xd.component.ts'
 @import lazy { PatternsFormsPage } from '../../pages/patterns/forms/forms.xd.component.ts'
 @import lazy { PatternsListsPage } from '../../pages/patterns/lists/lists.xd.component.ts'
 @import lazy { PatternsRoutingPage } from '../../pages/patterns/routing/routing.xd.component.ts'
@@ -191,6 +192,9 @@
   }
   @case ('patterns/lists') {
     <page-patterns-lists />
+  }
+  @case ('patterns/dependency-injection') {
+    <page-patterns-dependency-injection />
   }
   @case ('patterns/routing') {
     <page-patterns-routing />

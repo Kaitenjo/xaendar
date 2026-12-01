@@ -153,6 +153,7 @@
       "patterns/routing": "Routing",
       "patterns/theming": "Theming",
       "patterns/lists": "Lists and CRUD",
+      "patterns/dependency-injection": "Dependency injection",
       "tools/cli": "CLI",
       "tools/build": "Build and Vite plugin",
       "tools/ssr/overview": "Overview",
@@ -2177,6 +2178,67 @@
           "td5": "Filter, sort, total",
           "td6": "<code>computed</code> over <code>items</code>",
           "td7": "Render"
+        }
+      },
+      "dependencyInjection": {
+        "eyebrow": "Patterns",
+        "title": "Dependency injection",
+        "lead": "A module of signals is shared by the whole page. When a state belongs to a part of the page, a cart for each shop, a form with its validators, a level for each node of a tree, an element gives it to the elements below it with <code>@xaendar/di</code>: they find it by looking up the tree, through the shadow roots, as in Angular, but on any custom element, written with Xaendar or not.",
+        "twoShops": {
+          "title": "Two shops, two carts",
+          "example1": "Each shop provides its own cart",
+          "p1": "<code>ex-shop</code> declares <a href=\"#/en/reference/api/di/Provide\"><code>@Provide([CartService])</code></a>: each shop creates its own cart, the first time a component below it injects one. The products and the badge of its template inject it with <a href=\"#/en/reference/api/di/Inject\"><code>@Inject(CartService)</code></a>, and find the closest shop: add a product to North, the badge of South does not move.",
+          "p2": "The catalog is the same for both: <code>CatalogService</code> is declared <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>, so the root of the page creates it once when nobody else provides it. The state of the cart is in signals: the service itself never changes, and the bindings reading <code>cart.count()</code> follow it."
+        },
+        "providers": {
+          "title": "Providers and tokens",
+          "p1": "A provider is a class, which is its own token and is created without arguments, or an object naming its <code>token</code> and one way to have the value: <code>value</code>, <code>class</code>, <code>factory</code> or <code>existing</code>. Each one is checked against the type of its token, and the provider given last wins for the same token. The providers belong to the class: an element keeps nothing until a value is injected below it.",
+          "p2": "A value that is not an instance of a class of its own, a configuration or a signal, is injected by a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>. With a <code>factory</code>, the root creates it when nobody provides it.",
+          "p3": "A service injects its own dependencies with <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> in its fields, while a provider creates it: the lookup starts from the node providing the service."
+        },
+        "injecting": {
+          "title": "Injecting",
+          "p1": "In a component, <a href=\"#/en/reference/api/di/Inject\"><code>@Inject</code></a> on an accessor looks the value up at the first read and keeps it in the storage of the accessor: read it once the element is connected, in <code>onInit</code>, in the template or in <code>connectedCallback</code>. The search goes from the element up through its parents and from a shadow root to its host, then to the root of the document; <code>optional</code>, <code>self</code> and <code>skipSelf</code> change where it starts and stops.",
+          "p2": "In a service or in a factory, <a href=\"#/en/reference/api/di/inject\"><code>inject(token)</code></a> works while a provider creates the value. Anywhere else it throws: a component never calls it in a field initializer.",
+          "p3": "A custom element written without decorators calls <code>inject(this, token)</code> once connected, and gives values by calling the decorator on its class."
+        },
+        "multiple": {
+          "title": "Multiple tokens and merges",
+          "p1": "A multiple token has an array type: each provider gives one element, and the injection gives the array of the elements the closest node gives. A token of an array type that is not multiple takes the whole array, or one element at a time with <code>multi: true</code> on the provider.",
+          "p2": "With <code>merge: true</code> (see <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>) the injection collects the value of every level up to the root, the farthest first, into one array: always an array, empty when nobody gives the token."
+        },
+        "root": {
+          "title": "The root, the server and the tests",
+          "p1": "<a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> gives providers to the root of every document, before the factories of the tokens and the classes declared <code>@ProvideIn('root')</code>. Call it as the application starts.",
+          "p2": "On the server each page has a document of its own, and so its own root: a value of the root, the user or the cart of a request, is never shared by the pages rendered at the same time. The components the server renders find the providers of the components around them as in the browser.",
+          "p3": "A test gives the root the values it needs, a fake service included, and calls <a href=\"#/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over."
+        },
+        "disposing": {
+          "title": "Disposing of the values",
+          "p1": "Nothing is disposed of by itself, since an element disconnected may be moved and connected again. A component holding sockets or timers in its services calls <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> in its <code>onDestroy</code>: the values its classes and factories created get their <code>[Symbol.dispose]()</code> called."
+        },
+        "memory": {
+          "title": "What it costs",
+          "p1": "An element declaring providers costs nothing until a value of its providers is injected: then it keeps one array, the providers and the values they created. An <code>@Inject</code> accessor costs the slot holding its value, as a field would; the injector creates no function and no object per element or per injection, and pushes nothing: the values that change are signals."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "Reading before the connection",
+            "body": "An element created by <code>document.createElement</code> is not in the tree yet: reading an <code>@Inject</code> accessor, or calling <code>inject(this, token)</code>, before it is connected throws, instead of keeping a value of the root."
+          },
+          "callout2": {
+            "heading": "Projected content",
+            "body": "An element written in the light DOM of a component and shown by one of its slots finds the providers of the component, not the ones of the elements around the slot: what counts is where it is written."
+          },
+          "callout3": {
+            "heading": "An element moved",
+            "body": "The value is looked up once and kept: an element moved under other providers keeps the old one, unless it assigns the accessor again, <code>this.cart = inject(this, CartService)</code>."
+          },
+          "callout4": {
+            "heading": "An ancestor defined later",
+            "body": "An element connected before the class of the ancestor providing its value is defined does not find it, and the error names the ancestor: inject once the class is defined."
+          }
         }
       },
       "routing": {

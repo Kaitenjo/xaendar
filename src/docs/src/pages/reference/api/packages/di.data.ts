@@ -23,7 +23,7 @@ export const DI_API: ApiPackage = {
         { key: 'element', snippets: [PRODUCT_CARD] },
         { key: 'withoutDecorators', snippets: [PLAIN_ELEMENT] }
       ],
-      guides: ['signals/shared-state']
+      guides: ['patterns/dependency-injection', 'signals/shared-state']
     },
     {
       name: 'Inject',
@@ -50,7 +50,7 @@ export const DI_API: ApiPackage = {
         { key: 'options', snippets: [INJECT_OPTIONS] },
         { key: 'merge', snippets: [MERGE_ACTIONS] }
       ],
-      guides: ['signals/shared-state']
+      guides: ['patterns/dependency-injection', 'signals/shared-state']
     },
     {
       name: 'ProvideIn',
@@ -66,7 +66,7 @@ export const DI_API: ApiPackage = {
       usage: [
         { key: 'root', snippets: [CART_SERVICE] }
       ],
-      guides: ['signals/shared-state']
+      guides: ['patterns/dependency-injection', 'signals/shared-state']
     },
     {
       name: 'DIToken',
@@ -132,7 +132,7 @@ export const DI_API: ApiPackage = {
         { key: 'node', snippets: [PLAIN_ELEMENT] },
         { key: 'lateAncestor', snippets: [LATE_ANCESTOR] }
       ],
-      guides: ['signals/shared-state']
+      guides: ['patterns/dependency-injection', 'signals/shared-state']
     },
     {
       name: 'provide',
@@ -169,7 +169,7 @@ export const DI_API: ApiPackage = {
         { key: 'startup', snippets: [MAIN] },
         { key: 'server' }
       ],
-      guides: ['tools/ssr/overview']
+      guides: ['patterns/dependency-injection', 'tools/ssr/overview']
     },
     {
       name: 'resetRoot',
