@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ServerDocument } from '../server-document/server-document';
 import { ServerElement } from './server-element';
 
 describe('ServerElement', () => {
@@ -8,6 +9,19 @@ describe('ServerElement', () => {
 
     expect(element.localName).toBe('my-card');
     expect(element.tagName).toBe('MY-CARD');
+  });
+
+  it('is an element, connected once its parents, from a shadow root to its host, reach the document of a page', () => {
+    const element = new ServerElement();
+    const host = new ServerElement();
+    const root = { nodeType: 11, parentNode: null, host } as never;
+
+    expect(element.nodeType).toBe(1);
+    expect(element.isConnected).toBe(false);
+    element.parentNode = root;
+    expect(element.isConnected).toBe(false);
+    host.parentNode = new ServerDocument();
+    expect(element.isConnected).toBe(true);
   });
 
   it('writes the attributes as strings, a new one after the others, an existing one in its place', () => {

@@ -57,6 +57,33 @@ export class ServerElement {
   }
 
   /**
+   * The type of the node, the one of an element, as `Node.nodeType` in a browser.
+   *
+   * @returns `1`.
+   */
+  public get nodeType(): 1 {
+    return 1;
+  }
+
+  /**
+   * Whether the element is in the tree of a page, as `Node.isConnected` tells in a browser: its parents, from a shadow
+   * root to its host, reach the document of the page. A component the server is constructing has no parent yet (see
+   * `parentNode`): the code of its constructor and of its field initializers finds it not connected, as in a browser
+   * creating it with `document.createElement`.
+   *
+   * @returns `true` when it is in the tree of a page.
+   */
+  public get isConnected(): boolean {
+    for (let node: ServerParentNode | null = this.parentNode; node; node = node.nodeType === 11 ? node.host : node.parentNode) {
+      if (node.nodeType === 9) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Reads an attribute.
    *
    * @param name - The name of the attribute.

@@ -366,13 +366,21 @@ describe('renderToString', () => {
     customElements.define('themed-panel', ThemedPanel);
     customElements.define('themed-page', ThemedPage);
     _defineServerRender(ThemedLabel, await compile('<i>{ theme } { page }</i>'));
-    _defineServerRender(ThemedPanel, await compile('<slot></slot><themed-label></themed-label>'));
     _defineServerRender(ThemedPage, await compile('<themed-label></themed-label><themed-panel><themed-label></themed-label></themed-panel>'));
     const labels = (html: string) => html.match(/<i>.*?<\/i>/g)!.map(label => label.replace(/<[^>]*>/g, ''));
+
+    class EagerLabel extends CustomElement {
+      public readonly theme: string = inject(this, THEME);
+    }
+    customElements.define('eager-label', EagerLabel);
+    _defineServerRender(EagerLabel, await compile('<i>{ theme }</i>'));
+    _defineServerRender(ThemedPanel, await compile('<slot></slot><themed-label></themed-label>'));
 
     try {
       expect(labels(await renderToString(ThemedPage))).toEqual(['light 1', 'dark 1', 'dark 1']);
       expect(labels(await renderToString(ThemedPage))).toEqual(['light 2', 'dark 2', 'dark 2']);
+      // As in a browser, a field initializer runs before the component is in the tree
+      await expect(renderToString(EagerLabel)).rejects.toThrow('<eager-label> injects DIToken(THEME) before being connected');
     } finally {
       resetRoot();
     }
