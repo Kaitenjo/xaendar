@@ -5,4 +5,4 @@ import type { DIToken } from '../models/di-token/di-token.model';
  *
  * @template Value - The type of the value.
  */
-export type SingleToken<Value> = DIToken<Value, false> | (abstract new (...args: never[]) => Value);
+export type SingleToken<Value> = DIToken<Value, false> | (new (...args: never[]) => Value);

@@ -731,7 +731,7 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
     return token.factory ? token : null;
   }
 
-  return ROOT_CLASSES.has(token) ? token as new () => unknown : null;
+  return ROOT_CLASSES.has(token) ? token : null;
 }
 
 /**
