@@ -15,6 +15,12 @@ const HYDRATION_CODE = ['ClaimNodes', 'claimShadowRoot', 'deferElementHydration'
 const HOST_STYLING_AND_LISTENERS_CODE = ['_bindHostStyling', 'HostStylingRun', '_bindHostListeners', 'HostListenerRun', 'SharedHostListener'];
 
 /**
+ * What the runtime keeps only for the elements of a template applying structural directives, or holding a ref, content
+ * templates, shared attributes or the static content of a `<template>`.
+ */
+const BOUND_ELEMENT_CODE = ['_renderStructuralElement', 'prepareElement', '_setContentTemplates', '_prepareAttributes', 'toTrustedHtml'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -52,5 +58,11 @@ describe('the bundle of @xaendar/core', () => {
   it('leaves the host styling and the host listeners out of an application not declaring them', async () => {
     expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property']), HOST_STYLING_AND_LISTENERS_CODE)).toEqual([]);
     expect(found(await bundle(['CustomElement', 'WebComponent', 'HostAttribute', 'HostListener']), HOST_STYLING_AND_LISTENERS_CODE)).toEqual(HOST_STYLING_AND_LISTENERS_CODE);
+  });
+
+  it('leaves the structural directives, the refs, the content templates, the shared attributes and the static content out of an application whose templates hold none', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
+    expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_renderBoundElement', '_renderStructuralElement')), BOUND_ELEMENT_CODE)).toEqual(BOUND_ELEMENT_CODE);
   });
 });

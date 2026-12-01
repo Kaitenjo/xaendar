@@ -39,7 +39,8 @@ import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.uti
  * and recursively processes children.
  *
  * The element is described by a constant of the module (`td0$element`, see `RenderElement` of the runtime), which
- * `_renderElement` receives: its tag, its attributes, its listeners, its conditional bindings, its directives, the
+ * the function of the runtime chosen from what it holds receives (see `getRenderFunction`): its tag, its attributes, its
+ * listeners, its conditional bindings, its directives, the
  * function rendering its children and its element ref. Every expression it holds is a function of the module, named
  * after the element and the role of the expression (`tr0$class`, `td0$on_click`), which the runtime calls with the
  * component and the context: nothing of it is created at each render. The lists the element does not declare are left
@@ -47,7 +48,7 @@ import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.uti
  * template, names its namespace, so that the runtime creates it there wherever it is rendered, in a block, in a template
  * declared in an `<svg>` and rendered elsewhere, or in the HTML of a `<foreignObject>`.
  *
- * The children are rendered by `_renderElement` through the function the constant names, since an element applying
+ * The children are rendered by the runtime through the function the constant names, since an element applying
  * structural directives is created, and created again, by the runtime only while they allow it: it receives the context
  * the children are rendered in, whose strategy gets their nodes, created or adopted from the HTML rendered on the server.
  * A standard `<template>` element has no function of the children: its constant holds the HTML of its static content
@@ -141,8 +142,9 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
     members.push(`content: ${toStringLiteral(node.content)}`);
   }
 
-  if (isCustomElement) {
-    appendList(members, 'templates', mapContentTemplates(node, generatorContext));
+  const templates = isCustomElement ? mapContentTemplates(node, generatorContext) : undefined;
+  if (templates) {
+    appendList(members, 'templates', templates);
   }
 
   /*
@@ -160,7 +162,8 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   const element = generatorContext.declareConstant(`${nodeName}$element`, toObjectLiteral(members));
-  retVal.code.push(`_renderElement(${parentNode}, context, ${anchor}, ${element});`);
+  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length), !!(directives.length || conditionalBindings.length));
+  retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
   if (hasChildren) {
     const childrenNamespace = getChildrenNamespace(tagName, namespace);
@@ -183,6 +186,27 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   return retVal;
+}
+
+/**
+ * Chooses the function of the runtime rendering an element from what it holds, so that the code rendering what no
+ * element of the application holds stays out of its bundle (see `_renderPlainElement` of the runtime).
+ *
+ * @param structural - Whether structural directives are applied to the element.
+ * @param bound - Whether it holds a ref, content templates, shared attributes or the static content of a `<template>`.
+ * @param directed - Whether it applies directives or conditional bindings.
+ * @returns The name of the function.
+ */
+function getRenderFunction(structural: boolean, bound: boolean, directed: boolean): string {
+  if (structural) {
+    return '_renderStructuralElement';
+  }
+
+  if (bound) {
+    return '_renderBoundElement';
+  }
+
+  return directed ? '_renderDirectiveElement' : '_renderPlainElement';
 }
 
 /**
