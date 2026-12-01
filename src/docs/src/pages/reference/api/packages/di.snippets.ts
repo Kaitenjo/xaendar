@@ -335,3 +335,64 @@ export class TradingDeskComponent extends CustomElement {
   }
 }`
 };
+
+/**
+ * The snippet `signup-form.xd.component.ts`, shown by the API reference of di.
+ */
+export const MULTIPLE: SourceFile = {
+  name: 'signup-form.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { DIToken, Inject, Provide } from '@xaendar/di';
+import { EmailValidator, required, type Validator } from './validators';
+
+/**
+ * Multiple: each provider gives one Validator, the injection gives the array.
+ */
+export const VALIDATORS = new DIToken<readonly Validator[], true>('VALIDATORS', { multi: true });
+/**
+ * Not multiple: a provider gives the whole array, or one element with multi: true.
+ */
+export const HINTS = new DIToken<readonly string[]>('HINTS');
+
+@WebComponent({
+  selector: 'ex-signup-form',
+  templateUrl: './signup-form.xd.component.html'
+})
+@Provide([
+  { token: VALIDATORS, value: required },
+  { token: VALIDATORS, class: EmailValidator },
+  { token: HINTS, value: 'Use your work email', multi: true }
+])
+export class SignupFormComponent extends CustomElement {
+  /**
+   * [required, an EmailValidator]: the elements the closest element giving the token gives.
+   */
+  @Inject(VALIDATORS)
+  public accessor validators!: readonly Validator[];
+}`
+};
+
+/**
+ * The snippet `toolbar.xd.component.ts`, shown by the API reference of di.
+ */
+export const MERGE_ACTIONS: SourceFile = {
+  name: 'toolbar.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { type Action, ACTIONS } from './actions';
+
+@WebComponent({
+  selector: 'ex-toolbar',
+  templateUrl: './toolbar.xd.component.html'
+})
+export class ToolbarComponent extends CustomElement {
+  /**
+   * The actions of the root, then of the application shell, then of the page around the toolbar: an empty array
+   * when nobody gives any.
+   */
+  @Inject(ACTIONS, { merge: true })
+  public accessor actions!: readonly Action[];
+}`
+};

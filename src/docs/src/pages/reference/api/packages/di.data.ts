@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -29,8 +29,9 @@ export const DI_API: ApiPackage = {
       name: 'Inject',
       kind: 'decorator',
       signature: [
+        'function Inject<Value extends readonly unknown[], Class extends Node = Node>(token: Token<Value>, options: MergeInjectOptions): AccessorDecorator<Class, Value>',
         'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>',
-        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value>'
+        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): AccessorDecorator<Class, Value>'
       ].join('\n'),
       members: [
         {
@@ -46,7 +47,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'injecting', snippets: [CART_BADGE, CART_BADGE_TEMPLATE] },
-        { key: 'options', snippets: [INJECT_OPTIONS] }
+        { key: 'options', snippets: [INJECT_OPTIONS] },
+        { key: 'merge', snippets: [MERGE_ACTIONS] }
       ],
       guides: ['signals/shared-state']
     },
@@ -69,7 +71,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'DIToken',
       kind: 'class',
-      signature: 'class DIToken<Value> {\n  constructor(description: string, options?: DITokenOptions<Value>);\n  readonly description: string;\n  readonly factory: ((document: Node) => Value) | undefined;\n  toString(): string;\n}',
+      signature: 'class DIToken<Value, Multi extends boolean = false> {\n  constructor(description: string, ...options: Multi extends true ? [options: DITokenOptions<Value, true>] : [options?: DITokenOptions<Value, false>]);\n  readonly description: string;\n  readonly factory: ((document: Node) => Value) | undefined;\n  readonly multi: Multi;\n  toString(): string;\n}',
       members: [
         {
           name: 'description',
@@ -82,23 +84,31 @@ export const DI_API: ApiPackage = {
           signature: 'readonly factory: ((document: Node) => Value) | undefined'
         },
         {
+          name: 'multi',
+          group: 'properties',
+          signature: 'readonly multi: Multi'
+        },
+        {
           name: 'toString',
           group: 'methods',
           signature: 'toString(): string'
         }
       ],
       usage: [
-        { key: 'declaring', snippets: [TOKENS] }
+        { key: 'declaring', snippets: [TOKENS] },
+        { key: 'multiple', snippets: [MULTIPLE] }
       ]
     },
     {
       name: 'inject',
       kind: 'function',
       signature: [
+        'function inject<Value extends readonly unknown[]>(token: Token<Value>, options: MergeInjectOptions): Value',
         'function inject<Value>(token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
-        'function inject<Value>(token: Token<Value>, options?: InjectOptions): Value',
+        'function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value',
+        'function inject<Value extends readonly unknown[]>(node: Node, token: Token<Value>, options: MergeInjectOptions): Value',
         'function inject<Value>(node: Node, token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
-        'function inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions): Value'
+        'function inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value'
       ].join('\n'),
       members: [
         {
@@ -187,7 +197,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'Token',
       kind: 'type',
-      signature: 'type Token<Value> = DIToken<Value> | (abstract new (...args: never[]) => Value);'
+      signature: 'type Token<Value> = DIToken<Value, boolean> | (abstract new (...args: never[]) => Value);'
     },
     {
       name: 'Provider',
@@ -202,7 +212,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'ValueProvider',
       kind: 'type',
-      signature: 'type ValueProvider<Value> = {\n  readonly token: Token<Value>;\n  readonly value: NoInfer<Value>;\n};',
+      signature: 'type ValueProvider<Value> =\n  | { readonly token: DIToken<Value, false> | (abstract new (...args: never[]) => Value); readonly multi?: false; readonly value: NoInfer<Value> }\n  | { readonly token: DIToken<Value, true>; readonly multi?: true; readonly value: NoInfer<ItemOf<Value>> }\n  | { readonly token: Token<Value>; readonly multi: true; readonly value: NoInfer<ItemOf<Value>> };',
       members: [
         {
           name: 'token',
@@ -212,14 +222,19 @@ export const DI_API: ApiPackage = {
         {
           name: 'value',
           group: 'properties',
-          signature: 'readonly value: NoInfer<Value>'
+          signature: 'readonly value: NoInfer<Value> | NoInfer<ItemOf<Value>>'
+        },
+        {
+          name: 'multi',
+          group: 'properties',
+          signature: 'readonly multi?: boolean'
         }
       ]
     },
     {
       name: 'ClassProvider',
       kind: 'type',
-      signature: 'type ClassProvider<Value> = {\n  readonly token: Token<Value>;\n  readonly class: new () => NoInfer<Value>;\n};',
+      signature: 'type ClassProvider<Value> =\n  | { readonly token: DIToken<Value, false> | (abstract new (...args: never[]) => Value); readonly multi?: false; readonly class: new () => NoInfer<Value> }\n  | { readonly token: DIToken<Value, true>; readonly multi?: true; readonly class: new () => NoInfer<ItemOf<Value>> }\n  | { readonly token: Token<Value>; readonly multi: true; readonly class: new () => NoInfer<ItemOf<Value>> };',
       members: [
         {
           name: 'token',
@@ -229,14 +244,19 @@ export const DI_API: ApiPackage = {
         {
           name: 'class',
           group: 'properties',
-          signature: 'readonly class: new () => NoInfer<Value>'
+          signature: 'readonly class: new () => NoInfer<Value> | new () => NoInfer<ItemOf<Value>>'
+        },
+        {
+          name: 'multi',
+          group: 'properties',
+          signature: 'readonly multi?: boolean'
         }
       ]
     },
     {
       name: 'FactoryProvider',
       kind: 'type',
-      signature: 'type FactoryProvider<Value> = {\n  readonly token: Token<Value>;\n  readonly factory: (owner: Node) => NoInfer<Value>;\n};',
+      signature: 'type FactoryProvider<Value> =\n  | { readonly token: DIToken<Value, false> | (abstract new (...args: never[]) => Value); readonly multi?: false; readonly factory: (owner: Node) => NoInfer<Value> }\n  | { readonly token: DIToken<Value, true>; readonly multi?: true; readonly factory: (owner: Node) => NoInfer<ItemOf<Value>> }\n  | { readonly token: Token<Value>; readonly multi: true; readonly factory: (owner: Node) => NoInfer<ItemOf<Value>> };',
       members: [
         {
           name: 'token',
@@ -246,14 +266,19 @@ export const DI_API: ApiPackage = {
         {
           name: 'factory',
           group: 'properties',
-          signature: 'readonly factory: (owner: Node) => NoInfer<Value>'
+          signature: 'readonly factory: (owner: Node) => NoInfer<Value> | (owner: Node) => NoInfer<ItemOf<Value>>'
+        },
+        {
+          name: 'multi',
+          group: 'properties',
+          signature: 'readonly multi?: boolean'
         }
       ]
     },
     {
       name: 'ExistingProvider',
       kind: 'type',
-      signature: 'type ExistingProvider<Value> = {\n  readonly token: Token<Value>;\n  readonly existing: Token<NoInfer<Value>>;\n};',
+      signature: 'type ExistingProvider<Value> =\n  | { readonly token: DIToken<Value, false> | (abstract new (...args: never[]) => Value); readonly multi?: false; readonly existing: Token<NoInfer<Value>> }\n  | { readonly token: DIToken<Value, true>; readonly multi?: true; readonly existing: Token<NoInfer<ItemOf<Value>>> }\n  | { readonly token: Token<Value>; readonly multi: true; readonly existing: Token<NoInfer<ItemOf<Value>>> };',
       members: [
         {
           name: 'token',
@@ -263,14 +288,19 @@ export const DI_API: ApiPackage = {
         {
           name: 'existing',
           group: 'properties',
-          signature: 'readonly existing: Token<NoInfer<Value>>'
+          signature: 'readonly existing: Token<NoInfer<Value>> | Token<NoInfer<ItemOf<Value>>>'
+        },
+        {
+          name: 'multi',
+          group: 'properties',
+          signature: 'readonly multi?: boolean'
         }
       ]
     },
     {
       name: 'InjectOptions',
       kind: 'type',
-      signature: 'type InjectOptions = {\n  readonly optional?: boolean;\n  readonly self?: boolean;\n  readonly skipSelf?: boolean;\n};',
+      signature: 'type InjectOptions = {\n  readonly optional?: boolean;\n  readonly self?: boolean;\n  readonly skipSelf?: boolean;\n  readonly merge?: boolean;\n};',
       members: [
         {
           name: 'optional',
@@ -286,6 +316,12 @@ export const DI_API: ApiPackage = {
           name: 'skipSelf',
           group: 'options',
           signature: 'readonly skipSelf?: boolean'
+        },
+        {
+          name: 'merge',
+          group: 'options',
+          signature: 'readonly merge?: boolean',
+          snippets: [MERGE_ACTIONS]
         }
       ],
       usage: [
@@ -295,17 +331,27 @@ export const DI_API: ApiPackage = {
     {
       name: 'OptionalInjectOptions',
       kind: 'type',
-      signature: 'type OptionalInjectOptions = InjectOptions & {\n  readonly optional: true;\n};'
+      signature: 'type OptionalInjectOptions = InjectOptions & {\n  readonly optional: true;\n  readonly merge?: false;\n};'
+    },
+    {
+      name: 'MergeInjectOptions',
+      kind: 'type',
+      signature: 'type MergeInjectOptions = InjectOptions & {\n  readonly merge: true;\n};'
     },
     {
       name: 'DITokenOptions',
       kind: 'type',
-      signature: 'type DITokenOptions<Value> = {\n  readonly factory?: (document: Node) => Value;\n};',
+      signature: 'type DITokenOptions<Value, Multi extends boolean = false> = {\n  readonly factory?: (document: Node) => Value;\n} & (Multi extends true ? Value extends readonly unknown[] ? { readonly multi: true } : never : { readonly multi?: false });',
       members: [
         {
           name: 'factory',
           group: 'options',
           signature: 'readonly factory?: (document: Node) => Value'
+        },
+        {
+          name: 'multi',
+          group: 'options',
+          signature: 'readonly multi: true'
         }
       ]
     }

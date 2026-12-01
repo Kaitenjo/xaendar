@@ -35,6 +35,10 @@
       "options": {
         "title": "Its own providers and the ones above",
         "body": "<p>A node of a tree gives a level to the nodes below it: with <code>self</code> it takes its own, with <code>skipSelf</code> the one of the node around it.</p>"
+      },
+      "merge": {
+        "title": "Merging the values of every level",
+        "body": "<p>The toolbar shows the actions every level gives, from the root down to the page around it.</p>"
       }
     }
   },
@@ -53,16 +57,21 @@
   },
   "DIToken": {
     "summary": "A token injecting a value that is not the instance of a class of its own: a configuration, a signal, an instance of an interface.",
-    "description": "<p>A class is its own token; any other value is injected by a token created once and exported, and compared by identity. Its type parameter is the type of the value, which the providers and the injections of the token are checked against.</p><p>With a <code>factory</code>, the root creates the value when no provider gives the token, once per document, the first time it is injected: a token with a sensible default needs no provider. Without it, injecting the token where nobody gives it throws, unless the injection is optional.</p>",
+    "description": "<p>A class is its own token; any other value is injected by a token created once and exported, and compared by identity. Its type parameter is the type of the value, which the providers and the injections of the token are checked against.</p><p>With a <code>factory</code>, the root creates the value when no provider gives the token, once per document, the first time it is injected: a token with a sensible default needs no provider. Without it, injecting the token where nobody gives it throws, unless the injection is optional.</p><p>A multiple token, <code>new DIToken&lt;readonly Validator[], true&gt;('VALIDATORS', { multi: true })</code>, has an array type: each provider gives one element, of the type of the elements, and the injection gives the array of the elements the closest node giving the token gives, in the order of its providers. A token of an array type that is not multiple can be given element by element too, with <code>multi: true</code> on each provider, or its whole array at once.</p>",
     "members": {
       "description": "<p>The name of the token, in the errors: <code>No provider of DIToken(API_URL) for &lt;ex-cart&gt;</code>.</p>",
       "factory": "<p>Creates the value at the root when no provider gives the token (see <a href=\"#/en/reference/api/di/DITokenOptions\"><code>DITokenOptions</code></a>), <code>undefined</code> when it must be provided.</p>",
-      "toString": "<p>Names the token as the errors do: <code>DIToken(&lt;description&gt;)</code>.</p>"
+      "toString": "<p>Names the token as the errors do: <code>DIToken(&lt;description&gt;)</code>.</p>",
+      "multi": "<p>Whether the token is multiple: each of its providers gives one element of the array the token injects. <code>Multi</code> and <code>multi: true</code> say it together: TypeScript has no partial inference, so the type parameter is written next to <code>Value</code>.</p>"
     },
     "usage": {
       "declaring": {
         "title": "Declaring tokens",
         "body": "<p>A token that must be given, and one with a default the root creates: a signal, since the theme changes while the page is open.</p>"
+      },
+      "multiple": {
+        "title": "Multiple tokens",
+        "body": "<p>Each provider of a multiple token gives one validator; a hint is added to a token that is not multiple with <code>multi: true</code> on its provider. The providers of a token at a node give all elements, or all the whole value.</p>"
       }
     }
   },
@@ -160,7 +169,8 @@
     "description": "<p>The value is given as it is, never created nor disposed of (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>): a configuration, an object created by other code, a fake in a test.</p>",
     "members": {
       "token": "<p>The token the value is injected by.</p>",
-      "value": "<p>The value, of the type of the token.</p>"
+      "value": "<p>The value, of the type of the token.</p>",
+      "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
     }
   },
   "ClassProvider": {
@@ -168,7 +178,8 @@
     "description": "<p>The class is created without arguments; its constructor and its field initializers can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>, which looks up from the node giving it. The instance is disposed of by <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
     "members": {
       "token": "<p>The token the instance is injected by: the class itself, or an abstract class it extends.</p>",
-      "class": "<p>The class, whose instances are of the type of the token.</p>"
+      "class": "<p>The class, whose instances are of the type of the token.</p>",
+      "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
     }
   },
   "FactoryProvider": {
@@ -176,7 +187,8 @@
     "description": "<p>The function receives the node giving the value: the element declaring the provider, so that a value is taken from it with no function created per element, or the document for a provider of the root. It can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>. The value is disposed of by <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
     "members": {
       "token": "<p>The token the value is injected by.</p>",
-      "factory": "<p>Creates the value, from the node giving it.</p>"
+      "factory": "<p>Creates the value, from the node giving it.</p>",
+      "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
     }
   },
   "ExistingProvider": {
@@ -184,7 +196,8 @@
     "description": "<p>The other token is looked up from the node declaring the provider, its own providers included: the same instance is injected under the token of its class and under the one of an interface it implements. The value belongs to the other provider and is not disposed of here (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Two tokens given as each other's value are a circular dependency, which throws.</p>",
     "members": {
       "token": "<p>The token the value is injected by.</p>",
-      "existing": "<p>The token whose value is given.</p>"
+      "existing": "<p>The token whose value is given.</p>",
+      "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
     }
   },
   "InjectOptions": {
@@ -193,7 +206,8 @@
     "members": {
       "optional": "<p>Whether a token no provider gives is injected as <code>undefined</code>, instead of throwing. Typed with <a href=\"#/en/reference/api/di/OptionalInjectOptions\"><code>OptionalInjectOptions</code></a>, the value is <code>Value | undefined</code>.</p>",
       "self": "<p>Whether only the providers of the node the search starts from are looked at: neither the ones above it nor the root.</p>",
-      "skipSelf": "<p>Whether the search starts from the parent of the node, passing over its own providers: an element finds the value of the elements around it, even when it gives the same token. With <code>self</code>, only the parent is looked at.</p>"
+      "skipSelf": "<p>Whether the search starts from the parent of the node, passing over its own providers: an element finds the value of the elements around it, even when it gives the same token. With <code>self</code>, only the parent is looked at.</p>",
+      "merge": "<p>Whether the values of the token at every level the search reaches, the nodes then the root, are merged into one array, the farthest first: an array element by element, any other value as one element. The result is always an array, empty when no level gives the token: a missing token never throws. For a token of an array type, multiple or not; with <code>self</code>, only the node the search starts from.</p>"
     },
     "usage": {
       "options": {
@@ -206,11 +220,16 @@
     "summary": "The options of an optional injection, whose value is undefined when no provider gives the token.",
     "description": "<p>The <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> with <code>optional: true</code>: the overloads of <a href=\"#/en/reference/api/di/Inject\"><code>@Inject</code></a> and <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> taking them type the value as <code>Value | undefined</code>.</p>"
   },
+  "MergeInjectOptions": {
+    "summary": "The options of an injection merging the values of every level into one array.",
+    "description": "<p>The <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> with <code>merge: true</code>: the overloads of <code>@Inject</code> and <code>inject()</code> taking them accept a token of an array type only, and give an array.</p>"
+  },
   "DITokenOptions": {
     "summary": "The options of a DIToken.",
     "description": "<p>Passed to the constructor of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>.</p>",
     "members": {
-      "factory": "<p>Creates the value at the root when no provider gives the token: once per document, the first time it is injected. It receives the document, and can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>.</p>"
+      "factory": "<p>Creates the value at the root when no provider gives the token: once per document, the first time it is injected. It receives the document, and can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>.</p>",
+      "multi": "<p>Required as <code>true</code> for a multiple token, whose type is an array; left out otherwise.</p>"
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { AccessorDecorator, ClassAccessorDecoratorValue } from '@xaendar/types';
 import type { InjectOptions } from '../../types/inject-options.type';
+import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { Token } from '../../types/token.type';
 import { injectInto, toFlags } from '../../utils/injector/injector.utils';
@@ -9,6 +10,26 @@ import { injectInto, toFlags } from '../../utils/injector/injector.utils';
  */
 const UNRESOLVED = Symbol('unresolved');
 
+/**
+ * Injects the value of a token into an accessor of an element, looked up the first time the accessor is read: from
+ * the element, its own providers included, then from its ancestors, through the shadow roots up to their hosts, then
+ * from the root of its document. Read it once the element is connected (`connectedCallback`, `onInit`, the template):
+ * before, its providers are not above it. The value is kept: assigning the accessor replaces it, as an element moved
+ * under other providers does with `inject(this, token)`.
+ *
+ * @template Value - The type of the value.
+ * @template Class - The class of the element.
+ * @param token - The token.
+ * @param options - `optional: true`, and how the value is looked up.
+ * @returns The accessor decorator, whose value is `undefined` when no provider gives the token.
+ *
+ * @example
+ * ```ts
+ * \@Inject(THEME, { optional: true })
+ * accessor theme!: Signal.State<Theme> | undefined;
+ * ```
+ */
+export function Inject<Value extends readonly unknown[], Class extends Node = Node>(token: Token<Value>, options: MergeInjectOptions): AccessorDecorator<Class, Value>;
 /**
  * Injects the value of a token into an accessor of an element, looked up the first time the accessor is read: from
  * the element, its own providers included, then from its ancestors, through the shadow roots up to their hosts, then
@@ -58,7 +79,7 @@ export function Inject<Value, Class extends Node = Node>(token: Token<Value>, op
  * }
  * ```
  */
-export function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value>;
+export function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): AccessorDecorator<Class, Value>;
 export function Inject<Value, Class extends Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value> {
   const flags = toFlags(options);
   return target => ({

@@ -10,6 +10,11 @@ describe('DIToken', () => {
     expect(new DIToken('THEME').factory).toBeUndefined();
   });
 
+  it('tells whether it is multiple', () => {
+    expect(new DIToken<readonly string[], true>('TAGS', { multi: true }).multi).toBe(true);
+    expect(new DIToken<string>('NAME').multi).toBe(false);
+  });
+
   it('is named by its description', () => {
     expect(String(new DIToken('API_URL'))).toBe('DIToken(API_URL)');
   });

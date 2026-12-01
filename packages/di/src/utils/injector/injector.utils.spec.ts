@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, OPTIONAL, provide, provideRoot, resetRoot, SELF, SKIP_SELF, toFlags } from './injector.utils';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provide, provideRoot, resetRoot, SELF, SKIP_SELF, toFlags } from './injector.utils';
 
 let tags = 0;
 
@@ -374,11 +374,128 @@ describe('disposeProviders', () => {
   });
 });
 
+describe('multiple tokens', () => {
+  const VALIDATORS = new DIToken<readonly string[], true>('VALIDATORS', { multi: true });
+
+  it('gives the array of the elements the closest node gives, in the order of its providers, the same for every injection', () => {
+    class Length {
+      public readonly name = 'length';
+    }
+
+    const outer = connect([{ token: VALIDATORS, value: 'outer' }]);
+    const inner = connect([{ token: VALIDATORS, value: 'required' }, { token: VALIDATORS, factory: () => 'email' }, { token: VALIDATORS, existing: API_URL }, { token: API_URL, value: 'url' }], outer);
+    const values = inject(child(inner), VALIDATORS);
+    expect(values).toEqual(['required', 'email', 'url']);
+    expect(Object.isFrozen(values)).toBe(true);
+    expect(inject(inner, VALIDATORS)).toBe(values);
+    expect(inject(child(outer), VALIDATORS)).toEqual(['outer']);
+    const LENGTHS = new DIToken<readonly Length[], true>('LENGTHS', { multi: true });
+    const lengths = connect([{ token: LENGTHS, class: Length }, { token: VALIDATORS, value: 'length' }]);
+    expect(inject(lengths, LENGTHS)[0]).toBeInstanceOf(Length);
+    expect(inject(lengths, VALIDATORS)).toEqual(['length']);
+  });
+
+  it('adds an element with multi: true on the provider of a token that is not multiple', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const page = connect([{ token: TAGS, value: 'news', multi: true }, { token: TAGS, value: 'sport', multi: true }]);
+    expect(inject(page, TAGS)).toEqual(['news', 'sport']);
+  });
+
+  it('gives the elements of the root, or the whole array of the factory of the token', () => {
+    const DEFAULTED = new DIToken<readonly string[], true>('DEFAULTED', { multi: true, factory: () => ['default'] });
+    expect(inject(document, DEFAULTED)).toEqual(['default']);
+    provideRoot([{ token: VALIDATORS, value: 'root' }, { token: VALIDATORS, value: 'other' }]);
+    const values = inject(child(document.body), VALIDATORS);
+    expect(values).toEqual(['root', 'other']);
+    expect(inject(document, VALIDATORS)).toBe(values);
+  });
+
+  it('keeps the elements created when a node gets new providers', () => {
+    const page = connect([{ token: VALIDATORS, factory: () => 'first' }, Counter]);
+    const counter = inject(page, Counter);
+    expect(inject(page, VALIDATORS)).toEqual(['first']);
+    provide(page, [{ token: VALIDATORS, value: 'second' }]);
+    expect(inject(page, VALIDATORS)).toEqual(['first', 'second']);
+    expect(inject(page, Counter)).toBe(counter);
+  });
+
+  it('names an element depending on its own token', () => {
+    const page = connect([{ token: VALIDATORS, factory: () => inject(VALIDATORS)[0] }]);
+    expect(() => inject(page, VALIDATORS)).toThrow('Circular dependency: DIToken(VALIDATORS) → DIToken(VALIDATORS)');
+  });
+
+  it('rejects the providers of a token giving both elements and the whole value', () => {
+    const TAGS = new DIToken<readonly string[]>('TAGS');
+    const message = 'The providers of DIToken(TAGS) give both elements of its array and its whole value: give multi: true to all of them, or to none';
+    expect(() => provideRoot([{ token: TAGS, value: ['a'] }, { token: TAGS, value: 'b', multi: true }])).toThrow(message);
+    expect(() => provideRoot([{ token: TAGS, value: 'b', multi: true }, Counter, { token: TAGS, value: ['a'] }])).toThrow(message);
+    const Parent = class extends HTMLElement {};
+    defineClassProviders(Parent, [{ token: TAGS, value: ['a'] }]);
+    expect(() => defineClassProviders(class extends Parent {}, [{ token: TAGS, value: 'b', multi: true } as Provider])).toThrow(message);
+    expect(() => provide(child(document.body), [{ token: TAGS, value: ['a'] }, { token: TAGS, value: 'b', multi: true }])).toThrow(message);
+  });
+
+  it('disposes of each element a class or a factory created, the ones of the root included', () => {
+    class Resource {
+      public disposed = 0;
+
+      public [Symbol.dispose](): void {
+        this.disposed++;
+      }
+    }
+
+    const RESOURCES = new DIToken<readonly Resource[], true>('RESOURCES', { multi: true });
+    const received = new Resource();
+    const page = connect([{ token: RESOURCES, class: Resource }, { token: RESOURCES, value: received }]);
+    const [created] = inject(page, RESOURCES);
+    disposeProviders(page);
+    expect([created.disposed, received.disposed]).toEqual([1, 0]);
+    expect(inject(page, RESOURCES)[0]).not.toBe(created);
+
+    provideRoot([{ token: RESOURCES, value: received }, { token: RESOURCES, factory: () => new Resource() }, Counter]);
+    const [, fromFactory] = inject(document, RESOURCES);
+    inject(document, Counter);
+    disposeProviders(document);
+    expect([fromFactory.disposed, received.disposed]).toEqual([1, 0]);
+  });
+});
+
+describe('merge', () => {
+  const TAGS = new DIToken<readonly string[]>('TAGS');
+  const PLUGINS = new DIToken<readonly string[], true>('PLUGINS', { multi: true });
+
+  it('merges the values of every level into one array, the farthest first, the root included', () => {
+    provideRoot([{ token: TAGS, value: ['root'] }, { token: PLUGINS, value: 'root' }]);
+    const outer = connect([{ token: TAGS, value: ['outer', 'page'] }, { token: PLUGINS, value: 'outer' }, { token: PLUGINS, value: 'page' }]);
+    const middle = connect(undefined, outer);
+    const inner = connect([{ token: TAGS, value: ['inner'] }, { token: PLUGINS, value: 'inner' }], middle);
+    expect(inject(child(inner), TAGS, { merge: true })).toEqual(['root', 'outer', 'page', 'inner']);
+    expect(inject(child(inner), PLUGINS, { merge: true })).toEqual(['root', 'outer', 'page', 'inner']);
+    expect(inject(inner, PLUGINS, { merge: true, skipSelf: true })).toEqual(['root', 'outer', 'page']);
+    expect(inject(inner, PLUGINS, { merge: true, self: true })).toEqual(['inner']);
+    expect(inject(middle, PLUGINS, { merge: true, self: true })).toEqual([]);
+  });
+
+  it('gives an empty array when no level gives the token, and a value that is not an array as one element', () => {
+    expect(inject(child(document.body), TAGS, { merge: true })).toEqual([]);
+    provideRoot([{ token: TAGS, value: ['root'] }]);
+    expect(inject(child(document.body), TAGS, { merge: true })).toEqual(['root']);
+    const NAME = new DIToken<string>('NAME');
+    const page = connect([{ token: NAME, value: 'page' }]);
+    expect(injectInto(child(page), NAME, MERGE)).toEqual(['page']);
+  });
+
+  it('merges while a provider creates a value', () => {
+    const page = connect([{ token: TAGS, value: ['page'] }, { token: API_URL, factory: () => inject(TAGS, { merge: true }).join() }]);
+    expect(inject(page, API_URL)).toBe('page');
+  });
+});
+
 describe('toFlags', () => {
   it('converts the options of an injection', () => {
     expect(toFlags(undefined)).toBe(0);
     expect(toFlags({})).toBe(0);
-    expect(toFlags({ optional: true, self: true, skipSelf: true })).toBe(OPTIONAL | SELF | SKIP_SELF);
+    expect(toFlags({ optional: true, self: true, skipSelf: true, merge: true })).toBe(OPTIONAL | SELF | SKIP_SELF | MERGE);
   });
 });
 

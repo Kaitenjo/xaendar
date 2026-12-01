@@ -1,19 +1,22 @@
-import type { Token } from './token.type';
+import type { ItemOf } from './item-of.type';
+import type { MultipleTarget } from './multiple-target.type';
+import type { SingleTarget } from './single-target.type';
 
 /**
  * A provider creating its value with a function the first time its token is injected: the function can call
- * `inject()`.
+ * `inject()`. For a multiple token (see `MultipleTarget`), the value is one element of the array the token injects.
  *
- * @template Value - The type of the value, inferred from the token only.
+ * @template Value - The type of the value of the token, inferred from the token only.
  */
-export type FactoryProvider<Value> = {
-  /**
-   * The token the value is injected by.
-   */
-  readonly token: Token<Value>;
+export type FactoryProvider<Value> = (SingleTarget<Value> & {
   /**
    * Creates the value. It receives the node providing it: the element declaring the provider, so that a value can be
    * taken from it, or the document for a provider of the root.
    */
   readonly factory: (owner: Node) => NoInfer<Value>;
-};
+}) | (MultipleTarget<Value> & {
+  /**
+   * Creates the element of the array, from the node providing it.
+   */
+  readonly factory: (owner: Node) => NoInfer<ItemOf<Value>>;
+});

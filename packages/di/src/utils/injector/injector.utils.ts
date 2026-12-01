@@ -1,6 +1,7 @@
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { FactoryProvider } from '../../types/factory-provider.type';
 import type { InjectOptions } from '../../types/inject-options.type';
+import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { Provider } from '../../types/provider.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
@@ -21,6 +22,11 @@ export const SELF = 2;
  * The flag of an injection starting from the parent of the node.
  */
 export const SKIP_SELF = 4;
+
+/**
+ * The flag of an injection merging the values of every level into one array.
+ */
+export const MERGE = 8;
 
 /**
  * The `nodeType` of a document.
@@ -59,6 +65,16 @@ const NOT_FOUND = Symbol('not found');
  * create it with the element, nor make it an object.
  */
 const STATES = new WeakMap<object, unknown[]>();
+
+/**
+ * The arrays of the multiple tokens a node gives, by token, for the state of the node (see {@link STATES}): every node
+ * below it injecting the token gets the same array.
+ *
+ * N.B. Deliberate, to save memory: a `Map` only for the nodes giving a multiple token, kept by their state, so that a
+ * new state (see {@link provide}) and a disposal (see {@link disposeProviders}) drop it, instead of a slot in every
+ * state or a new array for every injection. Do not create it for the other nodes.
+ */
+const MULTIPLE_VALUES = new WeakMap<unknown[], Map<Token<unknown>, readonly unknown[]>>();
 
 /**
  * The providers the elements of a class declare (see `@Provide`), the ones of its parent classes first, `null` for a
@@ -122,6 +138,26 @@ const creating = new Array<Token<unknown>>();
  * }
  * ```
  */
+export function inject<Value extends readonly unknown[]>(token: Token<Value>, options: MergeInjectOptions): Value;
+/**
+ * Injects the value of a token while a provider creates a value: in a factory, or in the constructor or a field
+ * initializer of a class a provider creates. The value is looked up from the node providing the one being created, its
+ * own providers included.
+ *
+ * @template Value - The type of the value.
+ * @param token - The token.
+ * @param options - `optional: true`.
+ * @returns The value, `undefined` when no provider gives the token.
+ * @throws When no provider is creating a value.
+ *
+ * @example
+ * ```ts
+ * class CartService {
+ *   private readonly _api = inject(ApiClient);
+ *   private readonly _currency = inject(CURRENCY, { optional: true });
+ * }
+ * ```
+ */
 export function inject<Value>(token: Token<Value>, options: OptionalInjectOptions): Value | undefined;
 /**
  * Injects the value of a token while a provider creates a value: in a factory, or in the constructor or a field
@@ -134,7 +170,26 @@ export function inject<Value>(token: Token<Value>, options: OptionalInjectOption
  * @returns The value.
  * @throws When no provider is creating a value, or no provider gives the token.
  */
-export function inject<Value>(token: Token<Value>, options?: InjectOptions): Value;
+export function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value;
+/**
+ * Injects the value of a token into a node, looking it up from the node: its own providers, then the ones of its
+ * ancestors, through the shadow roots up to their hosts, then the root of its document. An element that cannot use
+ * `@Inject` calls it once connected, and so does one whose providers are declared by an ancestor defined after it, once
+ * the ancestor is defined.
+ *
+ * @template Value - The type of the value.
+ * @param node - The node, connected.
+ * @param token - The token.
+ * @param options - `optional: true`, and how the value is looked up.
+ * @returns The value, `undefined` when no provider gives the token.
+ * @throws When the node is not connected.
+ *
+ * @example
+ * ```ts
+ * customElements.whenDefined('shop-page').then(() => this.cart = inject(this, CartService));
+ * ```
+ */
+export function inject<Value extends readonly unknown[]>(node: Node, token: Token<Value>, options: MergeInjectOptions): Value;
 /**
  * Injects the value of a token into a node, looking it up from the node: its own providers, then the ones of its
  * ancestors, through the shadow roots up to their hosts, then the root of its document. An element that cannot use
@@ -167,7 +222,7 @@ export function inject<Value>(node: Node, token: Token<Value>, options: Optional
  * @returns The value.
  * @throws When the node is not connected, or no provider gives the token.
  */
-export function inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions): Value;
+export function inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value;
 export function inject(first: Node | Token<unknown>, second?: Token<unknown> | InjectOptions, third?: InjectOptions): unknown {
   if (typeof first !== 'function' && !(first instanceof DIToken)) {
     return injectInto(first, second as Token<unknown>, toFlags(third));
@@ -200,7 +255,9 @@ export function provide<const Values extends readonly unknown[]>(node: Node, pro
   checkProviders(added);
   const state = STATES.get(node);
   const current = state ? state[0] as readonly Provider[] : classProvidersOf(node.constructor);
-  const extended = createState(current ? current.concat(added) : added);
+  const merged = current ? current.concat(added) : added;
+  checkMultiple(merged);
+  const extended = createState(merged);
   if (state) {
     for (let i = 1; i < state.length; i++) {
       extended[i] = state[i];
@@ -228,7 +285,9 @@ export function provide<const Values extends readonly unknown[]>(node: Node, pro
 export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void {
   const added = providers as readonly Provider[];
   checkProviders(added);
-  rootProviders = rootProviders ? rootProviders.concat(added) : added;
+  const merged = rootProviders ? rootProviders.concat(added) : added;
+  checkMultiple(merged);
+  rootProviders = merged;
 }
 
 /**
@@ -255,6 +314,7 @@ export function disposeProviders(node: Node): void {
   let errors: unknown[] | undefined;
   const state = STATES.get(node);
   if (state) {
+    MULTIPLE_VALUES.delete(state);
     const providers = state[0] as readonly Provider[];
     for (let i = state.length - 1; i > 0; i--) {
       const value = state[i];
@@ -269,10 +329,7 @@ export function disposeProviders(node: Node): void {
   if (values) {
     rootValues.delete(node);
     for (const [token, value] of values) {
-      // The provider of a value of the root is removed only by resetRoot, which forgets the values too
-      if (createsValue(rootProviderOf(token) as Provider)) {
-        errors = disposeValue(value, errors);
-      }
+      errors = disposeRootValue(token, value, errors);
     }
   }
 
@@ -292,7 +349,9 @@ export function disposeProviders(node: Node): void {
 export function defineClassProviders(target: object, providers: readonly Provider[]): void {
   checkProviders(providers);
   const inherited = classProvidersOf(Object.getPrototypeOf(target));
-  CLASS_PROVIDERS.set(target, inherited ? inherited.concat(providers) : providers);
+  const merged = inherited ? inherited.concat(providers) : providers;
+  checkMultiple(merged);
+  CLASS_PROVIDERS.set(target, merged);
 }
 
 /**
@@ -308,10 +367,10 @@ export function defineRootClass(target: object): void {
  * Converts the options of an injection into its flags.
  *
  * @param options - The options.
- * @returns The flags: {@link OPTIONAL}, {@link SELF} and {@link SKIP_SELF}.
+ * @returns The flags: {@link OPTIONAL}, {@link SELF}, {@link SKIP_SELF} and {@link MERGE}.
  */
 export function toFlags(options: InjectOptions | undefined): number {
-  return options ? (options.optional ? OPTIONAL : 0) | (options.self ? SELF : 0) | (options.skipSelf ? SKIP_SELF : 0) : 0;
+  return options ? (options.optional ? OPTIONAL : 0) | (options.self ? SELF : 0) | (options.skipSelf ? SKIP_SELF : 0) | (options.merge ? MERGE : 0) : 0;
 }
 
 /**
@@ -343,6 +402,10 @@ export function injectInto(node: object, token: Token<unknown>, flags: number): 
  * @throws When no provider gives a token that is not optional, or when its value depends on itself.
  */
 function lookup(node: object, token: Token<unknown>, flags: number): unknown {
+  if (flags & MERGE) {
+    return lookupMerged(node, token, flags);
+  }
+
   const start = flags & SKIP_SELF ? parentOf(node) : node;
   if (flags & SELF) {
     const value = start ? findIn(start, token) : NOT_FOUND;
@@ -388,6 +451,20 @@ function findIn(node: object, token: Token<unknown>): unknown {
     STATES.set(node, state);
   }
 
+  return isMultiple(providers[index], token) ? collectIn(node, state, token) : valueIn(node, state, index, token);
+}
+
+/**
+ * Gives the value of a provider of a node, creating it the first time.
+ *
+ * @param node - The node.
+ * @param state - The state of the node (see {@link STATES}).
+ * @param index - The index of the provider among the providers of the node.
+ * @param token - The token, which names a circular dependency.
+ * @returns The value.
+ * @throws When the value depends on itself, and what creating it throws.
+ */
+function valueIn(node: object, state: unknown[], index: number, token: Token<unknown>): unknown {
   const slot = index + 1;
   const value = state[slot];
   if (value === CREATING) {
@@ -400,13 +477,89 @@ function findIn(node: object, token: Token<unknown>): unknown {
 
   state[slot] = CREATING;
   try {
-    const created = create(node, providers[index], token);
+    const created = create(node, (state[0] as readonly Provider[])[index], token);
     state[slot] = created;
     return created;
   } catch (error) {
     state[slot] = NOT_CREATED;
     throw error;
   }
+}
+
+/**
+ * Gives the array of a multiple token a node gives: the value of each of its providers of the token, in their order,
+ * each created the first time.
+ *
+ * @param node - The node.
+ * @param state - The state of the node (see {@link STATES}).
+ * @param token - The token.
+ * @returns The array, frozen and the same for every injection, until the node gets new providers or disposes of them.
+ * @throws When a value depends on itself, and what creating one throws.
+ */
+function collectIn(node: object, state: unknown[], token: Token<unknown>): readonly unknown[] {
+  let arrays = MULTIPLE_VALUES.get(state);
+  const cached = arrays?.get(token);
+  if (cached) {
+    return cached;
+  }
+
+  const providers = state[0] as readonly Provider[];
+  const values = new Array<unknown>(countOfToken(providers, token));
+  let next = 0;
+  for (let i = 0; i < providers.length; i++) {
+    if (tokenOf(providers[i]) === token) {
+      values[next++] = valueIn(node, state, i, token);
+    }
+  }
+
+  Object.freeze(values);
+  if (!arrays) {
+    arrays = new Map();
+    MULTIPLE_VALUES.set(state, arrays);
+  }
+
+  arrays.set(token, values);
+  return values;
+}
+
+/**
+ * Merges the values of a token every level of a lookup gives, the nodes from the one the search starts from up, then
+ * the root, into one array, the farthest first: an array element by element, any other value as one element.
+ *
+ * @param node - The node.
+ * @param token - The token.
+ * @param flags - How the value is looked up (see {@link toFlags}): {@link SELF} looks at the node the search starts from
+ *   alone, without the root.
+ * @returns The array, empty when no level gives the token.
+ * @throws When a value depends on itself, and what creating one throws.
+ */
+function lookupMerged(node: object, token: Token<unknown>, flags: number): unknown[] {
+  let levels: unknown[] | null = null;
+  let top = node;
+  for (let current = flags & SKIP_SELF ? parentOf(node) : node; current; current = flags & SELF ? null : parentOf(current)) {
+    const value = findIn(current, token);
+    if (value !== NOT_FOUND) {
+      levels = levels ? levels.concat([value]) : [value];
+    }
+
+    top = current;
+  }
+
+  if (!(flags & SELF)) {
+    const value = findInRoot(rootOf(top), token);
+    if (value !== NOT_FOUND) {
+      levels = levels ? levels.concat([value]) : [value];
+    }
+  }
+
+  let merged: unknown[] = [];
+  if (levels) {
+    for (let i = levels.length - 1; i >= 0; i--) {
+      merged = merged.concat(levels[i]);
+    }
+  }
+
+  return merged;
 }
 
 /**
@@ -437,13 +590,81 @@ function findInRoot(root: object, token: Token<unknown>): unknown {
 
   values.set(token, CREATING);
   try {
-    const created = create(root, provider, token);
+    const created = isRootMultiple(token) ? collectAtRoot(root, rootProviders as readonly Provider[], token) : create(root, provider, token);
     values.set(token, created);
     return created;
   } catch (error) {
     values.delete(token);
     throw error;
   }
+}
+
+/**
+ * Creates the array of a multiple token the root gives: the value of each provider of the token given to the root, in
+ * their order.
+ *
+ * @param root - The document.
+ * @param providers - The providers of the root.
+ * @param token - The token.
+ * @returns The array, frozen.
+ * @throws What creating a value throws.
+ */
+function collectAtRoot(root: object, providers: readonly Provider[], token: Token<unknown>): readonly unknown[] {
+  const values = new Array<unknown>(countOfToken(providers, token));
+  let next = 0;
+  for (let i = 0; i < providers.length; i++) {
+    if (tokenOf(providers[i]) === token) {
+      values[next++] = create(root, providers[i], token);
+    }
+  }
+
+  return Object.freeze(values);
+}
+
+/**
+ * Tells whether the providers given to the root give the elements of a multiple token: the factory of a multiple
+ * `DIToken` gives the whole array instead.
+ *
+ * @param token - The token.
+ * @returns `true` when they do.
+ */
+function isRootMultiple(token: Token<unknown>): boolean {
+  const index = rootProviders ? indexOfToken(rootProviders, token) : -1;
+  return index !== -1 && isMultiple((rootProviders as readonly Provider[])[index], token);
+}
+
+/**
+ * Disposes of a value the root created (see {@link disposeProviders}): each element of a multiple token its provider
+ * created, or the value a class or a factory created.
+ *
+ * N.B. The provider of a value of the root is removed only by `resetRoot`, which forgets the values too: it is always
+ * found again.
+ *
+ * @param token - The token.
+ * @param value - The value.
+ * @param errors - The errors thrown so far, `undefined` while none is.
+ * @returns The errors thrown so far, with the ones thrown now.
+ */
+function disposeRootValue(token: Token<unknown>, value: unknown, errors: unknown[] | undefined): unknown[] | undefined {
+  if (!isRootMultiple(token)) {
+    return createsValue(rootProviderOf(token) as Provider) ? disposeValue(value, errors) : errors;
+  }
+
+  const providers = rootProviders as readonly Provider[];
+  const elements = value as readonly unknown[];
+  let next = 0;
+  for (let i = 0; i < providers.length; i++) {
+    const provider = providers[i];
+    if (tokenOf(provider) === token) {
+      if (createsValue(provider)) {
+        errors = disposeValue(elements[next], errors);
+      }
+
+      next++;
+    }
+  }
+
+  return errors;
 }
 
 /**
@@ -611,13 +832,70 @@ function classProvidersOf(target: unknown): readonly Provider[] | null {
  */
 function indexOfToken(providers: readonly Provider[], token: Token<unknown>): number {
   for (let i = providers.length - 1; i >= 0; i--) {
-    const provider = providers[i];
-    if ((typeof provider === 'function' ? provider : provider.token) === token) {
+    if (tokenOf(providers[i]) === token) {
       return i;
     }
   }
 
   return -1;
+}
+
+/**
+ * Counts the providers of a token in a list.
+ *
+ * @param providers - The providers.
+ * @param token - The token.
+ * @returns How many give it.
+ */
+function countOfToken(providers: readonly Provider[], token: Token<unknown>): number {
+  let count = 0;
+  for (let i = 0; i < providers.length; i++) {
+    if (tokenOf(providers[i]) === token) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+/**
+ * Gives the token of a provider: a class is its own.
+ *
+ * @param provider - The provider.
+ * @returns The token.
+ */
+function tokenOf(provider: Provider): Token<unknown> {
+  return typeof provider === 'function' ? provider : provider.token;
+}
+
+/**
+ * Tells whether a provider gives one element of the array its token injects: the token is a multiple `DIToken`, or
+ * the provider says `multi: true`.
+ *
+ * @param provider - The provider.
+ * @param token - Its token.
+ * @returns `true` when it gives an element.
+ */
+function isMultiple(provider: Provider, token: Token<unknown>): boolean {
+  return typeof provider !== 'function' && ((token instanceof DIToken && token.multi) || (provider as ProviderRecord).multi === true);
+}
+
+/**
+ * Checks that the providers of each token in a list all give an element of its array, or all give its whole value.
+ *
+ * @param providers - The providers, the ones a node or the root ends up with.
+ * @throws A `TypeError` for a token given both ways.
+ */
+function checkMultiple(providers: readonly Provider[]): void {
+  for (let i = 0; i < providers.length; i++) {
+    const token = tokenOf(providers[i]);
+    const multiple = isMultiple(providers[i], token);
+    for (let j = i + 1; j < providers.length; j++) {
+      if (tokenOf(providers[j]) === token && isMultiple(providers[j], token) !== multiple) {
+        throw new TypeError(`The providers of ${nameOf(token)} give both elements of its array and its whole value: give multi: true to all of them, or to none`);
+      }
+    }
+  }
 }
 
 /**
