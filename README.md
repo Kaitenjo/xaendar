@@ -90,7 +90,7 @@ npm start
 | --- | --- |
 | [`@xaendar/core`](packages/core) | Runtime: `CustomElement`, the decorators, directives, queries and the template runtime. The signals live in `@xaendar/core/signals` |
 | [`@xaendar/signals`](packages/signals) | Signal polyfill based on the TC39 proposal, installed with `loadSignals()` |
-| [`@xaendar/di`](packages/di) | Dependency injection for any web component: `DIToken`, `@Providers`, `@Inject`, `inject()`, values looked up the tree through the shadow roots, a root per document (and per page on the server) |
+| [`@xaendar/di`](packages/di) | Dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots, a root per document (and per page on the server) |
 | [`@xaendar/directives`](packages/directives) | Built-in directives: `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet` |
 | [`@xaendar/forms`](packages/forms) | `FormAssociatedDirective` (a component as a field of the native forms), `FormFieldDirective` (states, validators and errors, on native fields and components), the standard validators |
 | [`@xaendar/compiler`](packages/compiler) | Template lexer, parser, type-checker and code generator |

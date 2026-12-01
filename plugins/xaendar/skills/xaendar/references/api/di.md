@@ -6,17 +6,17 @@ Dependency injection for any custom element, Xaendar or not: providers declared 
 
 The lookup goes from the node up through `parentNode` and from a shadow root to its host, then to the root: an element written in the light DOM of a component finds the providers of the component, not the ones around the slot showing it. Values are created the first time their token is injected, once per providing element; an element keeps nothing until then. On the server, `renderToString` gives the components the same tree, and each page a root of its own.
 
-### Providers (decorator)
+### Provide (decorator)
 
 ```ts
-Providers<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void
+Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void
 ```
 
-Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Without decorators: `Providers([...])(MyElement)`. A `factory` receives the providing element: a per-element value without a closure per element.
+Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Without decorators: `Provide([...])(MyElement)`. A `factory` receives the providing element: a per-element value without a closure per element.
 
 ```ts
 @WebComponent({ selector: 'ex-shop-page', templateUrl: './shop-page.xd.component.html' })
-@Providers([
+@Provide([
   CartService,
   { token: API_URL, value: '/api/shop' },
   { token: Logger, class: ConsoleLogger },
@@ -43,13 +43,13 @@ public accessor cart!: CartService;
 public accessor theme!: Signal<Theme> | undefined;
 ```
 
-### Injectable (decorator)
+### ProvideIn (decorator)
 
 ```ts
-Injectable(options: InjectableOptions): (target: new () => unknown) => void
+ProvideIn(scope: 'root'): (target: new () => unknown) => void
 ```
 
-With `root: true`, the root creates the class (no arguments) where no provider gives it, once per document; a provider closer to the injecting node wins. Its constructor and field initializers can call `inject()`.
+With `'root'`, the root creates the class (no arguments) where no provider gives it, once per document; a provider closer to the injecting node wins. Its constructor and field initializers can call `inject()`.
 
 ### DIToken (class)
 
@@ -87,7 +87,7 @@ Gives providers to a node, after the ones of its class; the values it already cr
 provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void
 ```
 
-Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@Injectable({ root: true })` classes. Call it as the application starts, before injecting. On the server each page has its own root: root values are never shared by concurrent renders.
+Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Call it as the application starts, before injecting. On the server each page has its own root: root values are never shared by concurrent renders.
 
 ### resetRoot (function)
 
@@ -135,9 +135,8 @@ type OptionalInjectOptions = InjectOptions & { readonly optional: true };
 
 `self`: only the node the search starts from (no ancestors, no root). `skipSelf`: start from the parent, passing over the node's own providers; with `self`, only the parent.
 
-### DITokenOptions, InjectableOptions (types)
+### DITokenOptions (type)
 
 ```ts
 type DITokenOptions<Value> = { readonly factory?: (document: Node) => Value };
-type InjectableOptions = { readonly root: boolean };
 ```

@@ -46,7 +46,7 @@
 | a plain `<template>` cloned by code | `<template #tpl>` without `name(…)`: a real `HTMLTemplateElement` with static content |
 | `@let` | `@let name = value;`, read as `name`, as in Angular |
 | pipes | methods of the class and `computed` signals |
-| services, `inject()`, providers | modules exporting signals, `computed`s and functions (patterns.md, Shared state); per-subtree services with `@xaendar/di` (api/di.md): `@Injectable({ root: true })`, `@Providers([...])` on the element, `@Inject(Token)` accessors and `inject()` in services, `{ token, value \| class \| factory \| existing }` instead of `provide`/`useX` |
+| services, `inject()`, providers | modules exporting signals, `computed`s and functions (patterns.md, Shared state); per-subtree services with `@xaendar/di` (api/di.md): `@ProvideIn('root')`, `@Provide([...])` on the element, `@Inject(Token)` accessors and `inject()` in services, `{ token, value \| class \| factory \| existing }` instead of `provide`/`useX` |
 | `Router` | a module signal and an `@switch` (patterns.md, Routing) |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |
@@ -55,7 +55,7 @@
 
 1. Create the files with `xd generate component <selector> -p <folder>`, then move the class members: inputs, outputs and queries become decorated accessors, state stays in signals, `computed` callbacks move to `_computeX()` methods (SKILL.md, Code conventions).
 2. Rewrite the template: single braces, every attribute value in double quotes, self-closed empty elements, one method call per listener (key events such as `(keydown.enter)` stay as they are), no pipes, `@import` for every component, directive and module symbol it reads. Add `()` to every input, model, query, `computed` and `signal` it reads: Angular's `@Input()` is a plain value (`disabled`), a `@Property` is a signal (`disabled()`). Only `@let`, `@for` variables and `<template>` parameters stay without parentheses.
-3. Replace application-wide services with store modules (or `@Injectable({ root: true })` classes of `@xaendar/di`), component-level `providers` with `@Providers`, and `HttpClient` calls with `fetch`.
+3. Replace application-wide services with store modules (or `@ProvideIn('root')` classes of `@xaendar/di`), component-level `providers` with `@Provide`, and `HttpClient` calls with `fetch`.
 4. Replace `ng-content` with slots, and component styles that relied on view encapsulation emulation with `:host`, `::slotted()`, `::part()` and custom properties.
 5. Read every identifier of the template again and look up how the class declares it: a `@Property`, `@Model`, `@Query`, `computed` or `signal` needs `()` (the compiler checks it only in bindings to typed inputs, not in `@if` or text). Then run `/xaendar:check` and fix every `Xaendar:` error.
 

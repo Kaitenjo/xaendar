@@ -31,7 +31,7 @@ export function add(product: string): void {
 
 Module state outlives the components: reset it explicitly when needed (between specs, at logout).
 
-State belonging to a part of the page (a cart per shop, a level per tree node) is given by an element to the elements below it with `@xaendar/di` (api/di.md): the service holds signals, `@Providers` on the giving component creates one per element, `@Inject` accessors read it once connected, `disposeProviders(this)` in `onDestroy` releases what it opened. On the server each page has its own root, so root services never leak between requests.
+State belonging to a part of the page (a cart per shop, a level per tree node) is given by an element to the elements below it with `@xaendar/di` (api/di.md): the service holds signals, `@Provide` on the giving component creates one per element, `@Inject` accessors read it once connected, `disposeProviders(this)` in `onDestroy` releases what it opened. On the server each page has its own root, so root services never leak between requests.
 
 ## Async data
 
