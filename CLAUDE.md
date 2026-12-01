@@ -4,6 +4,10 @@ Xaendar builds Web Components from a template language extending HTML5. No virtu
 
 This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/ssr/dom`), reused by `vitest.config.ts`: define aliases nowhere else.
 
+## Roadmap
+
+`ROADMAP.md` lists the features still missing compared with other frameworks, by priority, with their steps: read it before designing a new feature, and tick or update its item in the branch implementing it.
+
 ## Rules
 
 `.claude/rules/` loads by path: `code-style.md`, `class-members.md`, `typescript.md`, `jsdoc.md` (every `.ts`), `runtime-memory.md` (the per-instance code of the runtime packages), `testing.md` (specs), `templates.md` (templates), `docs.md` (`src/docs`, public APIs), `release.md` (schematics, workflows, package builds), `claude-plugin.md` (what to update in the plugin), and `packages/`: one file per package plus `template-runtime.md`, the model `compiler`, `core`, `ssr-compiler` and `ssr` share.

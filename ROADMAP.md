@@ -1,0 +1,231 @@
+# Roadmap
+
+What Xaendar still lacks compared with React, Angular, Vue, FAST, Stencil and Lit, written as a plan to follow across
+sessions instead of a prompt passed from chat to chat. Read it at the start of any work on a new feature, and keep it
+true: tick an item, or update its notes, in the same branch that implements it.
+
+## How to work on this plan
+
+- One item = one branch named after it (`router`, `resource-signal`, …), started from the latest `origin/main`, as
+  `CLAUDE.md` says. Large items are split into the steps listed under them, one commit each.
+- A new package follows the conventions of the existing ones: an entry in the root `tsconfig.json` paths, a rules file
+  in `.claude/rules/packages/`, its row in the packages table of `CLAUDE.md`, a docs page in `src/docs`, the plugin
+  updated as `claude-plugin.md` says, 100% coverage.
+- Runtime code follows `runtime-memory.md` and the bundle-size rules of `core.md`: a feature not used costs nothing
+  (checked by `public-api.spec.ts`), and nothing is allocated per instance that can be shared.
+- Before designing an item, check the code again: this list was written on 2026-12-01, from `main` at `4133e25`.
+
+## What Xaendar already has
+
+So that no session proposes it again: components and directives (host directives, structural directives, scoped
+registries, customized built-ins), signals (TC39 polyfill, `computed` writable, models, queries), a compiled template
+language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusable templates, `@import lazy`), DI
+(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`,
+`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
+hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
+the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
+service and the VS Code extension, sanitization and Trusted Types, defer-block testing helpers.
+
+## Priorities
+
+| # | Item | Peers having it | Priority | Status |
+| --- | --- | --- | --- | --- |
+| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☐ |
+| 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
+| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☐ |
+| 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
+| 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
+| 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
+| 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☐ |
+| 8 | [Global error handling](#8-global-error-handling) | Angular (`ErrorHandler`), Vue (`app.config.errorHandler`), React (`onUncaughtError`) | P1 | ☐ |
+| 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
+| 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
+| 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
+| 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
+| 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
+| 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
+| 15 | [Migrations and `xd update`](#15-migrations-and-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☐ |
+| 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☐ |
+| 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
+| 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
+| 19 | [UI component library](#19-ui-component-library) | Angular Material, FAST (Fluent UI), Stencil (Ionic), Lit (Material Web, Shoelace/Web Awesome) | P3 | ☐ |
+
+P0: what an application meets at once and would otherwise rewrite by hand. P1: expected by teams choosing a framework.
+P2: quality of life and ecosystem. P3: large, optional, or better left to the ecosystem.
+
+---
+
+## 1. Router
+
+**Today.** No router: the docs page `patterns/routing` shows one in a few dozen lines (a signal of the path, a computed
+matching it, an `@switch`), and the docs site uses it.
+
+**Missing.** Nested routes and layouts, parameters typed from the path (`/users/:id`), query and hash as signals,
+lazy routes (`@import lazy` of the page module), guards and resolvers (sync and async, with redirects), link handling
+(`<a>` clicks intercepted, active class, `aria-current`), scroll restoration and focus management after navigation,
+the Navigation API when present (History API fallback), base href, SSR (the server renders the URL of the request,
+`xd prerender` discovers routes), hydration of the active route only.
+
+**Steps.**
+1. Design note: route table as data (`defineRoutes`) or as template (`<xd-route>`), and how a route's component gets
+   its parameters (inputs, as Angular's `withComponentInputBinding`, fit the signal model best).
+2. Package `@xaendar/router` (browser, peer `core`): matcher, `Router` provided through `@xaendar/di`, signals
+   `url`, `params`, `query`.
+3. Outlet: a structural directive or component rendering the matched route, nested outlets, lazy modules.
+4. Links: `@@routerLink` directive with active state.
+5. Guards, resolvers, redirects, not-found route.
+6. SSR and prerendering: `renderToString` with a URL, the CLI's `xd prerender` reading the route table.
+7. Migrate the docs site to it; docs pages; plugin skill updated.
+
+**Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
+
+## 2. Async data: `resource` and HTTP
+
+**Today.** `patterns/async-data`: "Signals hold values, not promises": three signals written by hand (state, data,
+error). `@defer` and `@try` exist; nothing waits for data.
+
+**Missing.** A `resource(params, loader)` signal: re-runs the loader when the signals of `params` change, aborts the
+previous request (`AbortSignal`), exposes `value`, `status`, `error`, `isLoading`, `reload()`, `set()` for optimistic
+updates. A template block waiting for pending resources (`@await`, or `@defer` with a `@loading` tied to resources),
+comparable to Suspense. On the server: `renderToString` awaiting the resources of the page and serializing them into
+the transfer state, so hydration does not fetch again. Optionally a thin fetch helper (`httpResource`) with
+interceptors provided through DI.
+
+**Steps.** `resource` in `core` (tree-shakable, `AbortController` per run), then the SSR wait and transfer state, then
+the template block in compiler and ssr-compiler, then the optional HTTP helper.
+
+## 3. Component testing utilities
+
+**Today.** `@xaendar/core/testing` exports only defer-block helpers; `xd test` runs Vitest.
+
+**Missing.** A fixture to mount a component with inputs, listen to its events, set inputs and wait for the effects to
+flush (`await fixture.whenStable()`), query inside shadow roots, override DI providers, and tear down; harness-like
+helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and forms; a recipe for Vitest browser mode and for
+Playwright component tests; testing of SSR output and of hydration mismatches.
+
+**Steps.** `createFixture` in `@xaendar/core/testing` (effect flushing through the effect queue), DI overrides in
+`@xaendar/di/testing`, CLI templates generating a spec with it, docs page `tools/testing`.
+
+## 4. Internationalization
+
+**Today.** Nothing in the packages (the docs site has its own `i18n/*.json`).
+
+**Missing.** Messages marked in templates (an `i18n` attribute or a `@t` block) and in code, ICU plurals and selects,
+extraction to XLIFF/JSON from the compiler, build-time locale bundles (one build per locale, zero runtime) and/or a
+runtime mode with a locale signal, formatting pipes for numbers, dates, currencies and lists over `Intl`, `dir`/`lang`
+handled with SSR, type-checking of the parameters of each message by the language service.
+
+**Steps.** Design note (build-time first, as Angular and Lit), compiler extraction, `xd extract-i18n`, the runtime of
+the locale signal, docs.
+
+## 5. Interop: Custom Elements Manifest and framework wrappers
+
+**Today.** `buildLibrary` writes its own manifest (`schemaVersion: 1`, read by the compiler) and JSX/Vue element types.
+
+**Missing.** The standard `custom-elements.json` (CEM schema) beside it, which Storybook, VS Code's custom data, IDEs,
+`web-component-analyzer` and design-system docs read; wrappers generated per framework as Stencil's output targets do
+(React components with typed props and events, Angular standalone components with `ngModel` support through
+`ControlValueAccessor`, Vue components with `v-model`), and a guide for SSR of Xaendar components inside Next/Nuxt/
+Angular SSR.
+
+**Steps.** CEM writer in `build-tools` from the library analysis, then one generator per framework behind options of
+`buildLibrary`, each with an example app in CI.
+
+## 6. Streaming SSR
+
+**Today.** `renderToString` returns the whole page once rendered.
+
+**Missing.** `renderToStream` (a `ReadableStream` for the web and Node), the shell flushed first, `@defer`/pending
+resource blocks streamed later with their placeholder replaced in place (out-of-order streaming), hydration of each
+chunk as it arrives, early hints and preload of the modules a page needs.
+
+**Depends on** item 2 for the data the blocks wait for.
+
+## 7. Devtools
+
+**Today.** Nothing beyond the browser's own tools.
+
+**Missing.** A browser extension (or an overlay in development) showing the component tree through shadow roots, the
+inputs, models and signals of a selected element with their values, the dependency graph of a signal, the effects
+that ran on an update and why, DI providers, hydration state and mismatches, and a profiler of render times. Needs a
+development-only hook in `core` (guarded by `DEV_MODE`, so production code holds none of it).
+
+## 8. Global error handling
+
+**Today.** `reportError` rethrows in a microtask; `@try` catches errors of its content.
+
+**Missing.** A configurable handler (`provideErrorHandler` or an option of the bootstrap) receiving every error of
+effects, event listeners, lifecycle hooks and hydration, with the component that threw; a server equivalent in
+`renderToString`; source of the template binding in the dev message.
+
+## 9. Signal utilities
+
+**Today.** `signal`, `computed` (writable too), `effect`, `untracked`, inputs, models, queries.
+
+**Missing, to evaluate one by one:** `linkedSignal` (a writable state reset when a source changes; `computed`
+writable may already cover it, document it if so), `watch`/`effect` with explicit sources and old value, debounced
+and throttled signals, conversions from and to `Promise`, `AsyncIterable`, `EventTarget` and Observables
+(`toSignal`, `fromEvent`), a small store pattern or helper for shared state with devtools support.
+
+## 10. Transitions: View Transitions and list animations
+
+**Today.** `@@animation` for elements entering and leaving.
+
+**Missing.** The View Transitions API wrapped for navigations of the router and for `@if`/`@switch` changes
+(`document.startViewTransition`, `view-transition-name` per element), FLIP animations of `@for` rows that move
+(`<TransitionGroup>` move class), cross-fade of shared elements.
+
+## 11. Component dev kit: overlay, virtual scroll, drag and drop
+
+**Today.** `@@portal`, `@@focusTrap`, `@@rovingFocus`.
+
+**Missing.** Overlay positioning on the Popover API and CSS anchor positioning (with fallback), a dialog service,
+virtual scrolling of `@for` (fixed and measured row heights, SSR of the first window), drag and drop with keyboard
+support, `@@clickOutside`, live announcer (`aria-live`), media-query and resize signals, a11y utilities. A
+`@xaendar/cdk` package, unstyled.
+
+## 12. Design tokens and theming
+
+**Today.** The `patterns/theming` page; styles through shadow DOM, `part`, CSS custom properties.
+
+**Missing.** A typed design-token API (tokens defined in TS, emitted as CSS custom properties, overridable per subtree
+and per color scheme), adoptable shared stylesheets for a design system, documentation of `::part` and `exportparts`
+conventions.
+
+## 13. Keep-alive of views
+
+**Missing.** Keeping the DOM and state of a branch of `@if`/`@switch` or of a route while hidden instead of destroying
+it, with `onActivate`/`onDeactivate` hooks and a cache limit.
+
+## 14. Server functions and full-stack meta-framework
+
+**Missing.** Functions written beside a component and called from the browser through a generated endpoint, file-based
+routing over the router of item 1, server middleware and API routes, adapters for deploy targets (Node, Cloudflare,
+Vercel, Netlify; the docs already run on Cloudflare with `wrangler.jsonc`). Large: decide first whether it belongs to
+Xaendar or to a separate project.
+
+## 15. Migrations and `xd update`
+
+**Missing.** `xd update` updating the `@xaendar/*` packages together and running code migrations written per release
+(TypeScript AST transforms over components and templates), so that breaking changes ship with their fix.
+
+## 16. Lint rules
+
+**Missing.** `@xaendar/eslint-plugin`: signals read outside reactive contexts, effects writing their own sources,
+`@for` without `track`, missing `untracked`, unsafe `innerHTML`, template rules the compiler does not already report.
+
+## 17. Storybook and documentation tooling
+
+**Missing.** A Storybook framework package (`@xaendar/storybook`) using the Vite plugin and the CEM of item 5 for
+controls and docs; an API documentation generator for libraries.
+
+## 18. PWA and service worker
+
+**Missing.** `xd add pwa`: web app manifest, service worker with precaching of the build's modules (the lazy chunks
+included), update prompt signal.
+
+## 19. UI component library
+
+**Missing.** A set of accessible, themable components (button, input, select, dialog, menu, tabs, table, toast) built
+on items 11 and 12, shipped as a Xaendar library through `buildLibrary`, also usable from other frameworks through
+item 5. Largest item: only after the CDK and tokens.
