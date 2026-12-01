@@ -342,7 +342,7 @@ describe('renderToString', () => {
   });
 
   it('lets the code walking the tree, such as the injections of @xaendar/di, find the providers of the components above, with a root per page', async () => {
-    const { DIToken, Providers, inject, provideRoot, resetRoot } = await import('@xaendar/di');
+    const { DIToken, Provide, inject, provideRoot, resetRoot } = await import('@xaendar/di');
     const THEME = new DIToken<string>('THEME');
     class PageCounter {
       public static created = 0;
@@ -359,8 +359,8 @@ describe('renderToString', () => {
     }
     class ThemedPanel extends CustomElement { }
     class ThemedPage extends CustomElement { }
-    Providers([{ token: THEME, value: 'dark' }])(ThemedPanel);
-    Providers([{ token: THEME, value: 'light' }])(ThemedPage);
+    Provide([{ token: THEME, value: 'dark' }])(ThemedPanel);
+    Provide([{ token: THEME, value: 'light' }])(ThemedPage);
     provideRoot([PageCounter]);
     customElements.define('themed-label', ThemedLabel);
     customElements.define('themed-panel', ThemedPanel);

@@ -61,7 +61,7 @@ const NOT_FOUND = Symbol('not found');
 const STATES = new WeakMap<object, unknown[]>();
 
 /**
- * The providers the elements of a class declare (see `@Providers`), the ones of its parent classes first, `null` for a
+ * The providers the elements of a class declare (see `@Provide`), the ones of its parent classes first, `null` for a
  * class declaring none: set by the decorator, and for any other class the first time an injection passes by one of its
  * elements, from its parent class.
  *
@@ -71,7 +71,7 @@ const STATES = new WeakMap<object, unknown[]>();
 const CLASS_PROVIDERS = new WeakMap<object, readonly Provider[] | null>();
 
 /**
- * The classes the root creates when no provider gives them (see `@Injectable`).
+ * The classes the root creates when no provider gives them (see `@ProvideIn`).
  */
 const ROOT_CLASSES = new WeakSet<object>();
 
@@ -181,7 +181,7 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
 }
 
 /**
- * Gives providers to a node, besides the ones its class declares (see `@Providers`): the values of the ones given last
+ * Gives providers to a node, besides the ones its class declares (see `@Provide`): the values of the ones given last
  * win for the same token. Its values already created are kept.
  *
  * @template Values - The types of the values, in the order of the providers.
@@ -282,7 +282,7 @@ export function disposeProviders(node: Node): void {
 }
 
 /**
- * Declares the providers of the elements of a class (see `@Providers`), after the ones of its parent classes.
+ * Declares the providers of the elements of a class (see `@Provide`), after the ones of its parent classes.
  *
  * @param target - The class.
  * @param providers - The providers.
@@ -296,7 +296,7 @@ export function defineClassProviders(target: object, providers: readonly Provide
 }
 
 /**
- * Declares a class the root creates when no provider gives it (see `@Injectable`).
+ * Declares a class the root creates when no provider gives it (see `@ProvideIn`).
  *
  * @param target - The class.
  */
@@ -411,7 +411,7 @@ function findIn(node: object, token: Token<unknown>): unknown {
 
 /**
  * Gives the value of a token at the root of a document, creating it the first time: the providers given to the root,
- * then the factory of a `DIToken`, then a class declared `@Injectable({ root: true })`.
+ * then the factory of a `DIToken`, then a class declared `@ProvideIn('root')`.
  *
  * @param root - The document.
  * @param token - The token.

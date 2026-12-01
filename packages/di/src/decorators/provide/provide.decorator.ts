@@ -9,7 +9,7 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  *
  * The providers belong to the class: an element holds nothing until a value of its providers is injected. A value
  * depending on the element is created by a `factory`, which receives it. Without decorators, call the decorator on the
- * class: `Providers([...])(MyElement)`, before its elements inject anything.
+ * class: `Provide([...])(MyElement)`, before its elements inject anything.
  *
  * @template Values - The types of the values, in the order of the providers, inferred from their tokens.
  * @param providers - The providers: classes, and objects naming a `token` with one of `value`, `class`, `factory` and
@@ -20,7 +20,7 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  *
  * @example
  * ```ts
- * \@Providers([
+ * \@Provide([
  *   CartService,
  *   { token: API_URL, value: '/api' },
  *   { token: Logger, class: ConsoleLogger },
@@ -30,6 +30,6 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * class ShopPage extends HTMLElement {}
  * ```
  */
-export function Providers<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void {
+export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void {
   return target => defineClassProviders(target, providers as readonly Provider[]);
 }

@@ -1,7 +1,7 @@
 {
-  "Providers": {
+  "Provide": {
     "summary": "Dichiara i provider degli elementi di una classe: ogni elemento dà i loro valori a sé stesso e ai nodi sotto di lui, il suo shadow root compreso.",
-    "description": "<p>I provider appartengono alla classe: un elemento non tiene nulla finché uno dei loro valori non viene iniettato sotto di lui, poi il valore viene creato una volta per quell’elemento e tenuto da lui. Ogni elemento della classe ha i propri valori, e i nodi sotto un elemento trovano quello più vicino, risalendo i genitori e da uno shadow root al suo host. Un elemento scritto nel light DOM di un componente, e mostrato da uno dei suoi slot, trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto.</p><p>Un provider è una classe, token di sé stessa, o un oggetto che nomina il suo <code>token</code> e uno fra <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code> (vedi <a href=\"#/it/reference/api/di/Provider\"><code>Provider</code></a>). Ogni valore è controllato rispetto al tipo del suo token. In una lista, per lo stesso token vince il provider dato per ultimo. Una sottoclasse ha i provider delle classi da cui deriva, poi i propri.</p><p>Il decorator funziona su qualsiasi custom element, scritto con Xaendar o no. Senza decorator, chiamalo sulla classe: <code>Providers([...])(MyElement)</code>, prima che i suoi elementi iniettino qualcosa. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code> quando il decorator viene applicato.</p>",
+    "description": "<p>I provider appartengono alla classe: un elemento non tiene nulla finché uno dei loro valori non viene iniettato sotto di lui, poi il valore viene creato una volta per quell’elemento e tenuto da lui. Ogni elemento della classe ha i propri valori, e i nodi sotto un elemento trovano quello più vicino, risalendo i genitori e da uno shadow root al suo host. Un elemento scritto nel light DOM di un componente, e mostrato da uno dei suoi slot, trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto.</p><p>Un provider è una classe, token di sé stessa, o un oggetto che nomina il suo <code>token</code> e uno fra <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code> (vedi <a href=\"#/it/reference/api/di/Provider\"><code>Provider</code></a>). Ogni valore è controllato rispetto al tipo del suo token. In una lista, per lo stesso token vince il provider dato per ultimo. Una sottoclasse ha i provider delle classi da cui deriva, poi i propri.</p><p>Il decorator funziona su qualsiasi custom element, scritto con Xaendar o no. Senza decorator, chiamalo sulla classe: <code>Provide([...])(MyElement)</code>, prima che i suoi elementi iniettino qualcosa. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code> quando il decorator viene applicato.</p>",
     "members": {
       "providers": "<p>I provider degli elementi della classe (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
     },
@@ -38,11 +38,11 @@
       }
     }
   },
-  "Injectable": {
-    "summary": "Dichiara una classe che la radice crea quando nessun provider la dà: una volta per documento, la prima volta che viene iniettata.",
-    "description": "<p>Con <code>root: true</code>, iniettare la classe dove né un elemento né la radice (vedi <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>) la danno crea un’istanza per documento, senza argomenti: i servizi condivisi da tutta la pagina non hanno bisogno di un provider. Un provider più vicino al nodo che la inietta vince comunque: un elemento può dare la propria istanza alla parte della pagina sotto di lui.</p><p>Il costruttore e gli inizializzatori dei campi della classe possono chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>, che cerca i valori a partire dalla radice. Senza decorator, chiamalo sulla classe: <code>Injectable({ root: true })(CartService)</code>.</p>",
+  "ProvideIn": {
+    "summary": "Dichiara una classe che la radice crea, con 'root', quando nessun provider la dà: una volta per documento, la prima volta che viene iniettata.",
+    "description": "<p>Con <code>'root'</code>, iniettare la classe dove né un elemento né la radice (vedi <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>) la danno crea un’istanza per documento, senza argomenti: i servizi condivisi da tutta la pagina non hanno bisogno di un provider. Un provider più vicino al nodo che la inietta vince comunque: un elemento può dare la propria istanza alla parte della pagina sotto di lui.</p><p>Il costruttore e gli inizializzatori dei campi della classe possono chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>, che cerca i valori a partire dalla radice. Senza decorator, chiamalo sulla classe: <code>ProvideIn('root')(CartService)</code>.</p>",
     "members": {
-      "root": "<p>Se la radice crea la classe quando nessun provider la dà. Senza, il decorator non fa nulla.</p>"
+      "scope": "<p>Dove la classe viene creata quando nessun provider la dà: <code>'root'</code>, la radice di ogni documento.</p>"
     },
     "usage": {
       "root": {
@@ -91,7 +91,7 @@
   },
   "provide": {
     "summary": "Dà a un nodo dei provider, oltre a quelli che dichiara la sua classe.",
-    "description": "<p>I provider vengono aggiunti dopo quelli della classe (vedi <a href=\"#/it/reference/api/di/Providers\"><code>@Providers</code></a>): per lo stesso token, vincono quelli dati per ultimi. I valori che il nodo ha già creato vengono tenuti. Dà valori a una parte di una pagina i cui elementi non sono custom element: una regione del documento, il body.</p><p>Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
+    "description": "<p>I provider vengono aggiunti dopo quelli della classe (vedi <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>): per lo stesso token, vincono quelli dati per ultimi. I valori che il nodo ha già creato vengono tenuti. Dà valori a una parte di una pagina i cui elementi non sono custom element: una regione del documento, il body.</p><p>Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
     "members": {
       "node": "<p>Il nodo che dà i valori a sé stesso e ai nodi sotto di lui.</p>",
       "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
@@ -105,7 +105,7 @@
   },
   "provideRoot": {
     "summary": "Dà dei provider alla radice di ogni documento, che dà i loro valori quando nessun nodo lo fa.",
-    "description": "<p>La radice è dove finisce ogni ricerca: dopo i provider dei nodi, un valore viene creato dai provider dati alla radice, poi dalla <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, poi da una classe dichiarata con <a href=\"#/it/reference/api/di/Injectable\"><code>@Injectable({ root: true })</code></a>. Per lo stesso token, vincono i provider dati per ultimi. Ogni valore viene creato una volta per documento, la prima volta che viene iniettato.</p><p>Chiamala all’avvio dell’applicazione, prima che venga iniettato qualsiasi valore: un valore che la radice di un documento ha già creato viene tenuto. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
+    "description": "<p>La radice è dove finisce ogni ricerca: dopo i provider dei nodi, un valore viene creato dai provider dati alla radice, poi dalla <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, poi da una classe dichiarata con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. Per lo stesso token, vincono i provider dati per ultimi. Ogni valore viene creato una volta per documento, la prima volta che viene iniettato.</p><p>Chiamala all’avvio dell’applicazione, prima che venga iniettato qualsiasi valore: un valore che la radice di un documento ha già creato viene tenuto. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
     "members": {
       "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
     },
@@ -122,7 +122,7 @@
   },
   "resetRoot": {
     "summary": "Rimuove i provider dati alla radice e dimentica i valori che le radici dei documenti hanno creato.",
-    "description": "<p>I valori vengono dimenticati, non rilasciati: rilasciali prima con <code>disposeProviders(document)</code> (vedi <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Le classi dichiarate con <a href=\"#/it/reference/api/di/Injectable\"><code>@Injectable</code></a> e le factory dei token non vengono rimosse, perché appartengono al codice: l’iniezione successiva crea di nuovo i loro valori.</p>",
+    "description": "<p>I valori vengono dimenticati, non rilasciati: rilasciali prima con <code>disposeProviders(document)</code> (vedi <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Le classi dichiarate con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn</code></a> e le factory dei token non vengono rimosse, perché appartengono al codice: l’iniezione successiva crea di nuovo i loro valori.</p>",
     "usage": {
       "tests": {
         "title": "Fra due test",
@@ -153,7 +153,7 @@
   },
   "ProvidersOf": {
     "summary": "Una lista di provider, ciascuno controllato rispetto al proprio token.",
-    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Providers\"><code>@Providers</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
+    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
   },
   "ValueProvider": {
     "summary": "Un provider che dà un valore creato altrove.",
@@ -211,13 +211,6 @@
     "description": "<p>Passate al costruttore di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>.</p>",
     "members": {
       "factory": "<p>Crea il valore alla radice quando nessun provider dà il token: una volta per documento, la prima volta che viene iniettato. Riceve il documento, e può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>.</p>"
-    }
-  },
-  "InjectableOptions": {
-    "summary": "Le opzioni di @Injectable.",
-    "description": "<p>Passate a <a href=\"#/it/reference/api/di/Injectable\"><code>@Injectable</code></a>.</p>",
-    "members": {
-      "root": "<p>Se la radice crea un’istanza della classe quando nessun provider la dà: una volta per documento, la prima volta che viene iniettata.</p>"
     }
   }
 }

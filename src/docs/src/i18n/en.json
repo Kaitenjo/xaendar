@@ -2050,7 +2050,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "What Xaendar does not do",
-        "p1": "Xaendar is deliberately small. There is no router and no pipes, and dependency injection is a package of its own, <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
+        "p1": "Xaendar is deliberately small. There is no router and no pipes, and dependency injection is a package of its own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
       }
     },
     "patterns": {
@@ -2280,7 +2280,7 @@
       "comingFromAngular": {
         "eyebrow": "Reference",
         "title": "Coming from Angular",
-        "lead": "Xaendar borrows much of its vocabulary from Angular: decorators, signals, a control flow with <code>@if</code> and <code>@for</code>, structural directives. Under the names, the model is different: every component is a real custom element with a shadow root, templates are compiled into direct updates of single nodes, and there is no framework around them: no modules and no zone, and an injector only where the application uses <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>.",
+        "lead": "Xaendar borrows much of its vocabulary from Angular: decorators, signals, a control flow with <code>@if</code> and <code>@for</code>, structural directives. Under the names, the model is different: every component is a real custom element with a shadow root, templates are compiled into direct updates of single nodes, and there is no framework around them: no modules and no zone, and an injector only where the application uses <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>.",
         "theSameComponent": {
           "title": "The same component"
         },
@@ -2321,7 +2321,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"#/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "A router, a forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection is in a package of its own, <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>."
+            "body": "A router, a forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection is in a package of its own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>."
           }
         }
       },

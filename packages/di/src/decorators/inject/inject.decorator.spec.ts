@@ -3,7 +3,7 @@ import type { AccessorDecorator } from '@xaendar/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIToken } from '../../models/di-token/di-token.model';
 import { provideRoot, resetRoot } from '../../utils/injector/injector.utils';
-import { Providers } from '../providers/providers.decorator';
+import { Provide } from '../provide/provide.decorator';
 import { Inject } from './inject.decorator';
 
 type Accessor<Value> = {
@@ -49,9 +49,9 @@ function decorate<Value>(decorator: AccessorDecorator<Node, Value>): Accessor<Va
 /**
  * Connects an element of a custom element declaring providers, with a child.
  */
-function connect(providers: Parameters<typeof Providers>[0]): { page: HTMLElement, badge: HTMLElement } {
+function connect(providers: Parameters<typeof Provide>[0]): { page: HTMLElement, badge: HTMLElement } {
   const Page = class extends HTMLElement {};
-  Providers(providers)(Page);
+  Provide(providers)(Page);
   customElements.define(`x-page-${tags++}`, Page);
   const page = new Page();
   const badge = document.createElement('div');

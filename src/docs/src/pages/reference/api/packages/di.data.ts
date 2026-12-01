@@ -8,9 +8,9 @@ export const DI_API: ApiPackage = {
   name: '@xaendar/di',
   symbols: [
     {
-      name: 'Providers',
+      name: 'Provide',
       kind: 'decorator',
-      signature: 'function Providers<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void',
+      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void',
       members: [
         {
           name: 'providers',
@@ -51,14 +51,14 @@ export const DI_API: ApiPackage = {
       guides: ['signals/shared-state']
     },
     {
-      name: 'Injectable',
+      name: 'ProvideIn',
       kind: 'decorator',
-      signature: 'function Injectable(options: InjectableOptions): (target: new () => unknown) => void',
+      signature: 'function ProvideIn(scope: \'root\'): (target: new () => unknown) => void',
       members: [
         {
-          name: 'root',
-          group: 'options',
-          signature: 'root: boolean'
+          name: 'scope',
+          group: 'parameters',
+          signature: 'scope: \'root\''
         }
       ],
       usage: [
@@ -306,18 +306,6 @@ export const DI_API: ApiPackage = {
           name: 'factory',
           group: 'options',
           signature: 'readonly factory?: (document: Node) => Value'
-        }
-      ]
-    },
-    {
-      name: 'InjectableOptions',
-      kind: 'type',
-      signature: 'type InjectableOptions = {\n  readonly root: boolean;\n};',
-      members: [
-        {
-          name: 'root',
-          group: 'options',
-          signature: 'readonly root: boolean'
         }
       ]
     }

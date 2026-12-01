@@ -27,14 +27,14 @@ export const CART_SERVICE: SourceFile = {
   name: 'cart.service.ts',
   lang: 'ts',
   code: `import { computed, signal } from '@xaendar/core/signals';
-import { inject, Injectable } from '@xaendar/di';
+import { inject, ProvideIn } from '@xaendar/di';
 import type { Item } from './item';
 import { API_URL } from './tokens';
 
 /**
  * Created by the root of the document the first time it is injected, unless an element above gives one.
  */
-@Injectable({ root: true })
+@ProvideIn('root')
 export class CartService {
   /**
    * The items: what changes is a signal, the service stays the same instance.
@@ -64,7 +64,7 @@ export const SHOP_PAGE: SourceFile = {
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
-import { Providers } from '@xaendar/di';
+import { Provide } from '@xaendar/di';
 import { CartService } from './cart.service';
 import { ConsoleLogger, Logger } from './logger';
 import { Store } from './store';
@@ -75,7 +75,7 @@ import { API_URL, THEME } from './tokens';
   selector: 'ex-shop-page',
   templateUrl: './shop-page.xd.component.html'
 })
-@Providers([
+@Provide([
   CartService,                                        // a cart per page, instead of the one of the root
   { token: API_URL, value: '/api/shop' },
   { token: Logger, class: ConsoleLogger },
@@ -104,7 +104,7 @@ export const PRODUCT_CARD: SourceFile = {
   lang: 'ts',
   code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
-import { DIToken, Providers } from '@xaendar/di';
+import { DIToken, Provide } from '@xaendar/di';
 
 export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
 
@@ -112,7 +112,7 @@ export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
   selector: 'ex-product-card',
   templateUrl: './product-card.xd.component.html'
 })
-@Providers([
+@Provide([
   // Declared once for the class: the factory receives the element giving the value
   { token: PRODUCT_ID, factory: owner => (owner as ProductCardComponent).productId }
 ])
@@ -173,7 +173,7 @@ export const INJECT_OPTIONS: SourceFile = {
   selector: 'ex-tree-node',
   templateUrl: './tree-node.xd.component.html'
 })
-@Providers([TreeLevel])
+@Provide([TreeLevel])
 export class TreeNodeComponent extends CustomElement {
   /**
    * The level this node gives to the nodes below it.
@@ -194,7 +194,7 @@ export class TreeNodeComponent extends CustomElement {
 export const PLAIN_ELEMENT: SourceFile = {
   name: 'cart-counter.ts',
   lang: 'ts',
-  code: `import { inject, Providers } from '@xaendar/di';
+  code: `import { inject, Provide } from '@xaendar/di';
 import { CartService } from './cart.service';
 
 /**
@@ -214,7 +214,7 @@ customElements.define('ex-cart-counter', CartCounter);
  * A plain element giving a cart to the elements below it: the decorator called on the class.
  */
 class CartScope extends HTMLElement {}
-Providers([CartService])(CartScope);
+Provide([CartService])(CartScope);
 customElements.define('ex-cart-scope', CartScope);`
 };
 
@@ -307,7 +307,7 @@ export const DISPOSE: SourceFile = {
   name: 'trading-desk.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { disposeProviders, inject, Providers } from '@xaendar/di';
+import { disposeProviders, inject, Provide } from '@xaendar/di';
 import { PRICES_URL } from './tokens';
 
 /**
@@ -325,7 +325,7 @@ export class LivePrices {
   selector: 'ex-trading-desk',
   templateUrl: './trading-desk.xd.component.html'
 })
-@Providers([LivePrices])
+@Provide([LivePrices])
 export class TradingDeskComponent extends CustomElement {
   /**
    * A component removed is destroyed: the values its providers created are disposed of.
