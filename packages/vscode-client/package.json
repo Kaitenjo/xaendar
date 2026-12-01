@@ -1,6 +1,6 @@
 {
   "name": "@xaendar/vscode-client",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "type": "module",
   "author": "Kaitenjo",
   "license": "MIT",
@@ -359,6 +359,6 @@
     ]
   },
   "dependencies": {
-    "vscode-languageclient": "^11.0.1"
+    "vscode-languageclient": "^12.0.0"
   }
 }

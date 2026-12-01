@@ -29,7 +29,9 @@ const CORE = 'import { createScope as scope } from \'@xaendar/core\';\nimport { 
 
 describe('readScopeExport', () => {
   it('reads the name of the scope and the imports of the classes of its elements and of its directives', () => {
-    const { scope, file } = read(`${CORE}class Local {}\nexport const legacy = scope('legacy', { elements: { 'acme-button': AcmeButton, 'acme-badge': Badge, Local }, directives: { tooltip: Tooltip } });`);
+    const { scope, file: nativeFile } = read(`${CORE}class Local {}\nexport const legacy = scope('legacy', { elements: { 'acme-button': AcmeButton, 'acme-badge': Badge, Local }, directives: { tooltip: Tooltip } });`);
+    // TypeScript names the files with slashes, also on Windows
+    const file = nativeFile.replaceAll('\\', '/');
     const baseDir = dirname(file);
 
     expect(scope()).toEqual({

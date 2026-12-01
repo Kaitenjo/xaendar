@@ -657,7 +657,7 @@ describe('createTransformHook()', () => {
     await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
 
     const folder = dirname(COMPONENT_PATH);
-    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, ['style:/project/src/base.css', `style:${resolvePosixPath(folder, './a.css')}`, `style:${resolvePosixPath(folder, './b.css')}`]);
+    expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, [`style:${resolvePosixPath('/project', 'src/base.css')}`, `style:${resolvePosixPath(folder, './a.css')}`, `style:${resolvePosixPath(folder, './b.css')}`]);
   });
 
   it('injects the modules compiled for the server with the strategy of the server, type-checking nothing', async () => {

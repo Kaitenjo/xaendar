@@ -1,6 +1,6 @@
 {
   "name": "@xaendar/directives",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "type": "module",
   "author": "Kaitenjo",
   "license": "MIT",
@@ -15,10 +15,10 @@
     "library": true
   },
   "dependencies": {
-    "@xaendar/types": "1.5.1"
+    "@xaendar/types": "1.5.2"
   },
   "peerDependencies": {
-    "@xaendar/core": "1.5.1",
-    "@xaendar/internals": "1.5.1"
+    "@xaendar/core": "1.5.2",
+    "@xaendar/internals": "1.5.2"
   }
 }
