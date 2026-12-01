@@ -1,0 +1,16 @@
+export * from './decorators/inject/inject.decorator';
+export * from './decorators/injectable/injectable.decorator';
+export * from './decorators/providers/providers.decorator';
+export * from './models/di-token/di-token.model';
+export type * from './types/class-provider.type';
+export type * from './types/di-token-options.type';
+export type * from './types/existing-provider.type';
+export type * from './types/factory-provider.type';
+export type * from './types/inject-options.type';
+export type * from './types/injectable-options.type';
+export type * from './types/optional-inject-options.type';
+export type * from './types/provider.type';
+export type * from './types/providers-of.type';
+export type * from './types/token.type';
+export type * from './types/value-provider.type';
+export { disposeProviders, inject, provide, provideRoot, resetRoot } from './utils/injector/injector.utils';

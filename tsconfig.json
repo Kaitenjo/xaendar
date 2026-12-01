@@ -22,6 +22,7 @@
       "@xaendar/core/signals": ["./packages/core/src/signals/index"],
       "@xaendar/core/testing": ["./packages/core/src/testing/index"],
       "@xaendar/compiler": ["./packages/compiler/src/public-api"],
+      "@xaendar/di": ["./packages/di/src/public-api"],
       "@xaendar/directives": ["./packages/directives/src/public-api"],
       "@xaendar/forms": ["./packages/forms/src/public-api"],
       "@xaendar/language-core": ["./packages/language-core/src/public-api"],

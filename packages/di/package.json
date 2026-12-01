@@ -1,0 +1,19 @@
+{
+  "name": "@xaendar/di",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/di"
+  },
+  "description": "Dependency injection for any web component: providers declared by the elements, values found up the tree, through the shadow roots",
+  "xaendar": {
+    "target": "browser"
+  },
+  "dependencies": {
+    "@xaendar/types": "1.5.2"
+  }
+}
