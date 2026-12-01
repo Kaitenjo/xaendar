@@ -2050,7 +2050,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "Cosa Xaendar non fa",
-        "p1": "Xaendar è volutamente piccolo. Non ci sono dependency injection, router né pipe: lo stato condiviso vive in semplici moduli di signal, la formattazione nei metodi, e i form si collegano con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive, non i campi nativi. La pagina <a href=\"#/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
+        "p1": "Xaendar è volutamente piccolo. Non ci sono router né pipe, e la dependency injection è un pacchetto a sé, <a href=\"#/it/reference/api/di/Providers\"><code>@xaendar/di</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i form si collegano con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive, non i campi nativi. La pagina <a href=\"#/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
       }
     },
     "patterns": {
@@ -2269,6 +2269,7 @@
           "@xaendar/core/signals": "I signal di componenti e direttive: signal, computed, effect e untracked, e i tipi di input e query.",
           "@xaendar/core/testing": "Gli strumenti degli spec: i blocchi @defer di un componente, trovati e pilotati a mano con getDeferBlocks e setDeferBlockBehavior.",
           "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/core/signals.",
+          "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",
           "@xaendar/build-tools": "Il plugin di Vite che compila template e fogli di stile, per il browser e per il server, e le sue opzioni.",
           "@xaendar/ssr": "Il rendering lato server: renderToString, che renderizza un componente in HTML con shadow root dichiarativi, e il tipo dei suoi input.",
           "@xaendar/ssr/dom": "Il DOM del server, installato da loadServerDom: l’HTMLElement e i customElements di cui i moduli dei componenti hanno bisogno in Node.",
@@ -2279,7 +2280,7 @@
       "comingFromAngular": {
         "eyebrow": "Riferimento",
         "title": "Arrivando da Angular",
-        "lead": "Xaendar prende in prestito gran parte del suo vocabolario da Angular: decoratori, signal, un control flow con <code>@if</code> e <code>@for</code>, direttive strutturali. Sotto i nomi, il modello è diverso: ogni componente è un vero custom element con una shadow root, i template vengono compilati in aggiornamenti diretti di singoli nodi, e intorno non c’è un framework: niente moduli, niente injector, niente zone.",
+        "lead": "Xaendar prende in prestito gran parte del suo vocabolario da Angular: decoratori, signal, un control flow con <code>@if</code> e <code>@for</code>, direttive strutturali. Sotto i nomi, il modello è diverso: ogni componente è un vero custom element con una shadow root, i template vengono compilati in aggiornamenti diretti di singoli nodi, e intorno non c’è un framework: niente moduli né zone, e un injector solo dove l’applicazione usa <a href=\"#/it/reference/api/di/Providers\"><code>@xaendar/di</code></a>.",
         "theSameComponent": {
           "title": "Lo stesso componente"
         },
@@ -2301,7 +2302,7 @@
           "td12": "<code>imports</code> del componente",
           "td13": "<code>@import</code> in cima al template",
           "td14": "Service e <code>inject()</code>",
-          "td15": "Moduli che esportano signal e funzioni",
+          "td15": "Moduli che esportano signal e funzioni, o i provider di @xaendar/di",
           "td16": "Pipe",
           "td17": "Metodi e computed",
           "td18": "<code>styleUrl</code>, <code>:host</code>, <code>::part</code> e custom property",
@@ -2320,7 +2321,7 @@
           "li4": "<strong>I template sono rigorosi.</strong> I listener chiamano un solo metodo, le espressioni non possono assegnare né creare oggetti, e alcuni caratteri vanno trattati con l’escape. Vedi <a href=\"#/it/reference/template-syntax\">il prontuario</a>.",
           "callout1": {
             "heading": "Non disponibile",
-            "body": "Dependency injection, un router, un modulo per i form, un client HTTP e <code>[(ngModel)]</code> sui campi nativi. La sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra come coprire i casi comuni con signal e direttive."
+            "body": "Un router, un modulo per i form, un client HTTP e <code>[(ngModel)]</code> sui campi nativi. La sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra come coprire i casi comuni con signal e direttive. La dependency injection sta in un pacchetto a sé, <a href=\"#/it/reference/api/di/Providers\"><code>@xaendar/di</code></a>."
           }
         }
       },
@@ -2728,7 +2729,7 @@
       "sharedState": {
         "eyebrow": "Signal",
         "title": "Stato condiviso",
-        "lead": "Xaendar non ha dependency injection. Lo stato condiviso tra più componenti vive in un semplice modulo ES: i moduli vengono valutati una sola volta per pagina, quindi ogni componente che ne importa uno vede gli stessi signal.",
+        "lead": "Lo stato condiviso da tutta la pagina vive in un semplice modulo ES: i moduli vengono valutati una sola volta per pagina, quindi ogni componente che ne importa uno vede gli stessi signal. Lo stato che appartiene a una parte della pagina, come un carrello per ogni negozio di un marketplace, lo dà un elemento agli elementi sotto di lui con @xaendar/di.",
         "aStoreIsA": {
           "title": "Uno store è un modulo",
           "p1": "Esporta signal, signal derivati e le funzioni che li modificano. I due componenti qui sotto non sanno nulla l’uno dell’altro: importano solo lo stesso store.",

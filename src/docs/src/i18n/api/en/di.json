@@ -1,0 +1,223 @@
+{
+  "Providers": {
+    "summary": "Declares the providers of the elements of a class: each element gives their values to itself and to the nodes below it, its shadow root included.",
+    "description": "<p>The providers belong to the class: an element holds nothing until one of their values is injected below it, then the value is created once for that element and kept by it. Every element of the class has its own values, and the nodes below an element find the closest one, looking up through their parents and from a shadow root to its host. An element written into the light DOM of a component, and shown by one of its slots, finds the providers of the component, not the ones of the elements around the slot: what counts is where it is written.</p><p>A provider is a class, its own token, or an object naming its <code>token</code> and one of <code>value</code>, <code>class</code>, <code>factory</code> and <code>existing</code> (see <a href=\"#/en/reference/api/di/Provider\"><code>Provider</code></a>). Each value is checked against the type of its token. In a list, the provider given last wins for the same token. A subclass has the providers of its parent classes, then its own.</p><p>The decorator works on any custom element, written with Xaendar or not. Without decorators, call it on the class: <code>Providers([...])(MyElement)</code>, before its elements inject anything. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code> when the decorator is applied.</p>",
+    "members": {
+      "providers": "<p>The providers of the elements of the class (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Giving values to a part of the page",
+        "body": "<p>Each page has its own cart, its own API and its own theme: the components it renders, in its shadow root and in its light DOM, inject them from it.</p>"
+      },
+      "element": {
+        "title": "A value taken from the element",
+        "body": "<p>The providers are declared once for the class: a value depending on the element is created by a <code>factory</code>, which receives the element giving it. No function is created for each element.</p>"
+      },
+      "withoutDecorators": {
+        "title": "Without Xaendar and without decorators",
+        "body": "<p>A plain custom element gives values by calling the decorator on its class, and injects them with <code>inject(this, token)</code> once connected.</p>"
+      }
+    }
+  },
+  "Inject": {
+    "summary": "Injects the value of a token into an accessor of an element, looked up the first time the accessor is read.",
+    "description": "<p>The first read looks the value up from the element: its own providers, then the ones of its ancestors, up through the shadow roots to their hosts, then the root of its document (see <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>). The value is kept in the storage of the accessor, the only cost per element: the next reads return it, and the element never follows a provider that changes. A value that changes is a signal the provider gives, read where it is needed.</p><p>Read the accessor once the element is connected, in <code>connectedCallback</code>, in <code>onInit</code> or in the template: before, the element is not in the tree its providers are in, and reading it throws. Without a provider of the token the read throws too, unless the injection is <code>optional</code>: the value is then <code>undefined</code>, kept as well.</p><p>Assigning the accessor replaces the value: an element moved under other providers, which the injector does not follow, gets the new one with <code>this.cart = inject(this, CartService)</code>. The type of the accessor is checked against the one of the token: <code>Value | undefined</code> for an optional injection.</p>",
+    "members": {
+      "token": "<p>The token of the value: a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a> or a class (see <a href=\"#/en/reference/api/di/Token\"><code>Token</code></a>).</p>",
+      "options": "<p>Whether the value is optional, and where the search starts and stops (see <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
+    },
+    "usage": {
+      "injecting": {
+        "title": "Injecting into a component",
+        "body": "<p>The badge takes the cart of the page rendering it. Its template reads the accessor, and the binding follows the signal of the cart.</p>"
+      },
+      "options": {
+        "title": "Its own providers and the ones above",
+        "body": "<p>A node of a tree gives a level to the nodes below it: with <code>self</code> it takes its own, with <code>skipSelf</code> the one of the node around it.</p>"
+      }
+    }
+  },
+  "Injectable": {
+    "summary": "Declares a class the root creates when no provider gives it: once per document, the first time it is injected.",
+    "description": "<p>With <code>root: true</code>, injecting the class where neither an element nor the root (see <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>) gives it creates one instance per document, without arguments: the services shared by the whole page need no provider. A provider closer to the node injecting it still wins: an element can give its own instance to the part of the page below it.</p><p>The constructor and the field initializers of the class can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>, which looks the values up from the root. Without decorators, call it on the class: <code>Injectable({ root: true })(CartService)</code>.</p>",
+    "members": {
+      "root": "<p>Whether the root creates the class when no provider gives it. Without it the decorator does nothing.</p>"
+    },
+    "usage": {
+      "root": {
+        "title": "A service of the whole page",
+        "body": "<p>The cart is created by the root the first time a component injects it, unless an element above gives one: its state is in signals, and its dependencies are injected in its field initializers.</p>"
+      }
+    }
+  },
+  "DIToken": {
+    "summary": "A token injecting a value that is not the instance of a class of its own: a configuration, a signal, an instance of an interface.",
+    "description": "<p>A class is its own token; any other value is injected by a token created once and exported, and compared by identity. Its type parameter is the type of the value, which the providers and the injections of the token are checked against.</p><p>With a <code>factory</code>, the root creates the value when no provider gives the token, once per document, the first time it is injected: a token with a sensible default needs no provider. Without it, injecting the token where nobody gives it throws, unless the injection is optional.</p>",
+    "members": {
+      "description": "<p>The name of the token, in the errors: <code>No provider of DIToken(API_URL) for &lt;ex-cart&gt;</code>.</p>",
+      "factory": "<p>Creates the value at the root when no provider gives the token (see <a href=\"#/en/reference/api/di/DITokenOptions\"><code>DITokenOptions</code></a>), <code>undefined</code> when it must be provided.</p>",
+      "toString": "<p>Names the token as the errors do: <code>DIToken(&lt;description&gt;)</code>.</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Declaring tokens",
+        "body": "<p>A token that must be given, and one with a default the root creates: a signal, since the theme changes while the page is open.</p>"
+      }
+    }
+  },
+  "inject": {
+    "summary": "Injects the value of a token: from the node given, or, without a node, from the one whose provider is creating a value.",
+    "description": "<p>Called with a token alone, it works only while a provider creates a value: in a <code>factory</code>, or in the constructor or a field initializer of a class a provider creates. The value is looked up from the node giving the one being created, its own providers included, then from its ancestors and the root: a service given by an element injects the values the element or the elements above give. Called elsewhere, it throws.</p><p>Called with a node, it looks the value up from that node, as <a href=\"#/en/reference/api/di/Inject\"><code>@Inject</code></a> does: a custom element written without decorators uses it, once connected. It is also how an element gets a value given by an ancestor defined after it: the ancestor, not upgraded yet, gives nothing, and the injection succeeds once its class is defined. A node not connected throws, since its tree is not the one its providers are in.</p><p>Without a provider of the token it throws, naming the token, the node and the first ancestor not defined yet, if any, unless the injection is <code>optional</code>.</p>",
+    "members": {
+      "node": "<p>The node the value is looked up from, connected. Left out, the node whose provider is creating a value.</p>",
+      "token": "<p>The token of the value: a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a> or a class (see <a href=\"#/en/reference/api/di/Token\"><code>Token</code></a>).</p>",
+      "options": "<p>Whether the value is optional, and where the search starts and stops (see <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
+    },
+    "usage": {
+      "provider": {
+        "title": "In a service",
+        "body": "<p>The fields of a service inject its dependencies while a provider creates it, Angular style.</p>"
+      },
+      "node": {
+        "title": "From an element",
+        "body": "<p>An element without decorators injects once connected, and keeps the value.</p>"
+      },
+      "lateAncestor": {
+        "title": "An ancestor defined later",
+        "body": "<p>An element of the page connected before the class of the ancestor giving its value is defined does not find it: it injects once the class is defined.</p>"
+      }
+    }
+  },
+  "provide": {
+    "summary": "Gives providers to a node, besides the ones its class declares.",
+    "description": "<p>The providers are added after the ones of the class (see <a href=\"#/en/reference/api/di/Providers\"><code>@Providers</code></a>): for the same token, the ones given last win. The values the node already created are kept. It gives values to a part of a page whose elements are not custom elements: a region of the document, the body.</p><p>A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
+    "members": {
+      "node": "<p>The node giving the values to itself and to the nodes below it.</p>",
+      "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "node": {
+        "title": "A region of the page",
+        "body": "<p>The elements of the main region inject another API than the rest of the page.</p>"
+      }
+    }
+  },
+  "provideRoot": {
+    "summary": "Gives providers to the root of every document, which gives their values when no node does.",
+    "description": "<p>The root is where every lookup ends: after the providers of the nodes, a value is created by the providers given to the root, then by the <code>factory</code> of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>, then by a class declared with <a href=\"#/en/reference/api/di/Injectable\"><code>@Injectable({ root: true })</code></a>. For the same token, the providers given last win. Each value is created once per document, the first time it is injected.</p><p>Call it as the application starts, before any value is injected: a value the root of a document already created is kept. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
+    "members": {
+      "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "startup": {
+        "title": "As the application starts",
+        "body": "<p>The entry of the application gives the configuration of the environment, then loads the components.</p>"
+      },
+      "server": {
+        "title": "On the server",
+        "body": "<p>Each page <code>renderToString</code> renders has a document of its own, and so a root of its own: the values of the root, a cart or the user of the request, are never shared by the pages rendered at the same time. The components the server renders find the providers of the components around them as in the browser, the ones of their light DOM included.</p>"
+      }
+    }
+  },
+  "resetRoot": {
+    "summary": "Removes the providers given to the root and forgets the values the roots of the documents created.",
+    "description": "<p>The values are forgotten, not disposed of: dispose of them first with <code>disposeProviders(document)</code> (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). The classes declared with <a href=\"#/en/reference/api/di/Injectable\"><code>@Injectable</code></a> and the factories of the tokens are not removed, since they belong to the code: the next injection creates their values again.</p>",
+    "usage": {
+      "tests": {
+        "title": "Between two tests",
+        "body": "<p>Each test gives the root the values it needs, and the next one starts from an empty root.</p>"
+      }
+    }
+  },
+  "disposeProviders": {
+    "summary": "Disposes of the values the providers of a node created, which the next injection creates again.",
+    "description": "<p>Every value a class or a factory created is disposed of by calling its <code>[Symbol.dispose]()</code>, if it has one; a value a provider received, with <code>value</code>, or took from another token, with <code>existing</code>, belongs to someone else and is left alone. For a document, the values its root created are disposed of too.</p><p>The injector does not dispose of anything by itself: an element disconnected may be moved and connected again. A Xaendar component, destroyed once removed, calls it in its <code>onDestroy</code>; any other element when it knows it will not be used again. What a <code>[Symbol.dispose]()</code> throws is thrown once every value is disposed of: an <code>AggregateError</code> when several throw.</p>",
+    "members": {
+      "node": "<p>The node whose providers created the values, or a document for the ones of its root.</p>"
+    },
+    "usage": {
+      "disposing": {
+        "title": "Closing what a component opened",
+        "body": "<p>Each desk has its own connection to the prices, closed when the desk is destroyed.</p>"
+      }
+    }
+  },
+  "Token": {
+    "summary": "What a value is injected by: a DIToken, or a class, abstract ones included.",
+    "description": "<p>A class is its own token, and its instances are the values: <code>@Inject(CartService)</code> injects a <code>CartService</code>. An abstract class is a token as well, the type of the values a provider gives with <code>class</code> or <code>existing</code>. Any other value, a string or a signal, is injected by a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>. Tokens are compared by identity.</p>"
+  },
+  "Provider": {
+    "summary": "What gives the value of a token: a class, which is its own token, or an object naming the token and how the value is had.",
+    "description": "<p>A class given alone, <code>CartService</code>, is the same as <code>{ token: CartService, class: CartService }</code>: it is created without arguments. The objects give a value created elsewhere (<a href=\"#/en/reference/api/di/ValueProvider\"><code>ValueProvider</code></a>), create an instance of a class (<a href=\"#/en/reference/api/di/ClassProvider\"><code>ClassProvider</code></a>) or a value with a function (<a href=\"#/en/reference/api/di/FactoryProvider\"><code>FactoryProvider</code></a>), or give the value of another token (<a href=\"#/en/reference/api/di/ExistingProvider\"><code>ExistingProvider</code></a>). Each value is created the first time its token is injected, once for the node giving it.</p>"
+  },
+  "ProvidersOf": {
+    "summary": "A list of providers, each one checked against its own token.",
+    "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"#/en/reference/api/di/Providers\"><code>@Providers</code></a>, <a href=\"#/en/reference/api/di/provide\"><code>provide</code></a> and <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
+  },
+  "ValueProvider": {
+    "summary": "A provider giving a value created elsewhere.",
+    "description": "<p>The value is given as it is, never created nor disposed of (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>): a configuration, an object created by other code, a fake in a test.</p>",
+    "members": {
+      "token": "<p>The token the value is injected by.</p>",
+      "value": "<p>The value, of the type of the token.</p>"
+    }
+  },
+  "ClassProvider": {
+    "summary": "A provider creating an instance of a class the first time its token is injected.",
+    "description": "<p>The class is created without arguments; its constructor and its field initializers can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>, which looks up from the node giving it. The instance is disposed of by <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
+    "members": {
+      "token": "<p>The token the instance is injected by: the class itself, or an abstract class it extends.</p>",
+      "class": "<p>The class, whose instances are of the type of the token.</p>"
+    }
+  },
+  "FactoryProvider": {
+    "summary": "A provider creating its value with a function the first time its token is injected.",
+    "description": "<p>The function receives the node giving the value: the element declaring the provider, so that a value is taken from it with no function created per element, or the document for a provider of the root. It can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>. The value is disposed of by <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
+    "members": {
+      "token": "<p>The token the value is injected by.</p>",
+      "factory": "<p>Creates the value, from the node giving it.</p>"
+    }
+  },
+  "ExistingProvider": {
+    "summary": "A provider giving, under another token, the value another token injects from the same node.",
+    "description": "<p>The other token is looked up from the node declaring the provider, its own providers included: the same instance is injected under the token of its class and under the one of an interface it implements. The value belongs to the other provider and is not disposed of here (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Two tokens given as each other's value are a circular dependency, which throws.</p>",
+    "members": {
+      "token": "<p>The token the value is injected by.</p>",
+      "existing": "<p>The token whose value is given.</p>"
+    }
+  },
+  "InjectOptions": {
+    "summary": "How a value is looked up: optional or not, and the nodes looked at.",
+    "description": "<p>Taken by <a href=\"#/en/reference/api/di/Inject\"><code>@Inject</code></a> and <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>. By default the search starts from the node itself, goes up through its ancestors and ends at the root, and a token no provider gives throws.</p>",
+    "members": {
+      "optional": "<p>Whether a token no provider gives is injected as <code>undefined</code>, instead of throwing. Typed with <a href=\"#/en/reference/api/di/OptionalInjectOptions\"><code>OptionalInjectOptions</code></a>, the value is <code>Value | undefined</code>.</p>",
+      "self": "<p>Whether only the providers of the node the search starts from are looked at: neither the ones above it nor the root.</p>",
+      "skipSelf": "<p>Whether the search starts from the parent of the node, passing over its own providers: an element finds the value of the elements around it, even when it gives the same token. With <code>self</code>, only the parent is looked at.</p>"
+    },
+    "usage": {
+      "options": {
+        "title": "Its own providers and the ones above",
+        "body": "<p>A node of a tree takes its own level and the one of the node around it.</p>"
+      }
+    }
+  },
+  "OptionalInjectOptions": {
+    "summary": "The options of an optional injection, whose value is undefined when no provider gives the token.",
+    "description": "<p>The <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> with <code>optional: true</code>: the overloads of <a href=\"#/en/reference/api/di/Inject\"><code>@Inject</code></a> and <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> taking them type the value as <code>Value | undefined</code>.</p>"
+  },
+  "DITokenOptions": {
+    "summary": "The options of a DIToken.",
+    "description": "<p>Passed to the constructor of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>.</p>",
+    "members": {
+      "factory": "<p>Creates the value at the root when no provider gives the token: once per document, the first time it is injected. It receives the document, and can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a>.</p>"
+    }
+  },
+  "InjectableOptions": {
+    "summary": "The options of @Injectable.",
+    "description": "<p>Passed to <a href=\"#/en/reference/api/di/Injectable\"><code>@Injectable</code></a>.</p>",
+    "members": {
+      "root": "<p>Whether the root creates an instance of the class when no provider gives it: once per document, the first time it is injected.</p>"
+    }
+  }
+}

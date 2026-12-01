@@ -1,0 +1,337 @@
+import type { SourceFile } from '../../../../core/sources/source-files.utils';
+
+/**
+ * The snippet `tokens.ts`, shown by the API reference of di.
+ */
+export const TOKENS: SourceFile = {
+  name: 'tokens.ts',
+  lang: 'ts',
+  code: `import { signal, type Signal } from '@xaendar/core/signals';
+import { DIToken } from '@xaendar/di';
+import type { Theme } from './theme';
+
+/**
+ * Given by an element or by the root: injected where nobody gives it, it throws.
+ */
+export const API_URL = new DIToken<string>('API_URL');
+/**
+ * Created by the root, once per document, where nobody gives it: a signal, since the theme changes.
+ */
+export const THEME = new DIToken<Signal<Theme>>('THEME', { factory: () => signal<Theme>('light') });`
+};
+
+/**
+ * The snippet `cart.service.ts`, shown by the API reference of di.
+ */
+export const CART_SERVICE: SourceFile = {
+  name: 'cart.service.ts',
+  lang: 'ts',
+  code: `import { computed, signal } from '@xaendar/core/signals';
+import { inject, Injectable } from '@xaendar/di';
+import type { Item } from './item';
+import { API_URL } from './tokens';
+
+/**
+ * Created by the root of the document the first time it is injected, unless an element above gives one.
+ */
+@Injectable({ root: true })
+export class CartService {
+  /**
+   * The items: what changes is a signal, the service stays the same instance.
+   */
+  public readonly items = signal<Item[]>([]);
+  /**
+   * How many items the cart holds.
+   */
+  public readonly count = computed(() => this.items().length);
+  /**
+   * Looked up from the node giving the service: an element above, or the root.
+   */
+  private readonly _url = inject(API_URL);
+
+  public async add(item: Item): Promise<void> {
+    await fetch(\`\${this._url}/cart\`, { method: 'POST', body: JSON.stringify(item) });
+    this.items.update(items => [...items, item]);
+  }
+}`
+};
+
+/**
+ * The snippet `shop-page.xd.component.ts`, shown by the API reference of di.
+ */
+export const SHOP_PAGE: SourceFile = {
+  name: 'shop-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { signal } from '@xaendar/core/signals';
+import { Providers } from '@xaendar/di';
+import { CartService } from './cart.service';
+import { ConsoleLogger, Logger } from './logger';
+import { Store } from './store';
+import type { Theme } from './theme';
+import { API_URL, THEME } from './tokens';
+
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
+@Providers([
+  CartService,                                        // a cart per page, instead of the one of the root
+  { token: API_URL, value: '/api/shop' },
+  { token: Logger, class: ConsoleLogger },
+  { token: THEME, factory: () => signal<Theme>('dark') },
+  { token: Store, existing: CartService }             // the cart, under the token of the interface it implements
+])
+export class ShopPageComponent extends CustomElement {}`
+};
+
+/**
+ * The snippet `shop-page.xd.component.html`, shown by the API reference of di.
+ */
+export const SHOP_PAGE_TEMPLATE: SourceFile = {
+  name: 'shop-page.xd.component.html',
+  lang: 'html',
+  code: `<!-- Both find the providers of ex-shop-page: in its shadow root, and in its light DOM -->
+<header><ex-cart-badge></ex-cart-badge></header>
+<slot></slot>`
+};
+
+/**
+ * The snippet `product-card.xd.component.ts`, shown by the API reference of di.
+ */
+export const PRODUCT_CARD: SourceFile = {
+  name: 'product-card.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
+import type { InputSignal } from '@xaendar/core/signals';
+import { DIToken, Providers } from '@xaendar/di';
+
+export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
+
+@WebComponent({
+  selector: 'ex-product-card',
+  templateUrl: './product-card.xd.component.html'
+})
+@Providers([
+  // Declared once for the class: the factory receives the element giving the value
+  { token: PRODUCT_ID, factory: owner => (owner as ProductCardComponent).productId }
+])
+export class ProductCardComponent extends CustomElement {
+  @Property('')
+  public accessor productId!: InputSignal<string>;
+}`
+};
+
+/**
+ * The snippet `cart-badge.xd.component.ts`, shown by the API reference of di.
+ */
+export const CART_BADGE: SourceFile = {
+  name: 'cart-badge.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import type { Signal } from '@xaendar/core/signals';
+import { Inject } from '@xaendar/di';
+import { CartService } from './cart.service';
+import type { Theme } from './theme';
+import { THEME } from './tokens';
+
+@WebComponent({
+  selector: 'ex-cart-badge',
+  templateUrl: './cart-badge.xd.component.html'
+})
+export class CartBadgeComponent extends CustomElement {
+  /**
+   * The cart of the closest element giving one, else the one of the root: looked up at the first read.
+   */
+  @Inject(CartService)
+  public accessor cart!: CartService;
+  /**
+   * The theme, when an element above or the root gives one.
+   */
+  @Inject(THEME, { optional: true })
+  public accessor theme!: Signal<Theme> | undefined;
+}`
+};
+
+/**
+ * The snippet `cart-badge.xd.component.html`, shown by the API reference of di.
+ */
+export const CART_BADGE_TEMPLATE: SourceFile = {
+  name: 'cart-badge.xd.component.html',
+  lang: 'html',
+  code: `<!-- The template reads the accessor once the element is connected: the binding follows the signal count -->
+<span class="badge">{ cart.count() }</span>`
+};
+
+/**
+ * The snippet `inject-options.ts`, shown by the API reference of di.
+ */
+export const INJECT_OPTIONS: SourceFile = {
+  name: 'inject-options.ts',
+  lang: 'ts',
+  code: `@WebComponent({
+  selector: 'ex-tree-node',
+  templateUrl: './tree-node.xd.component.html'
+})
+@Providers([TreeLevel])
+export class TreeNodeComponent extends CustomElement {
+  /**
+   * The level this node gives to the nodes below it.
+   */
+  @Inject(TreeLevel, { self: true })
+  public accessor level!: TreeLevel;
+  /**
+   * The level of the node around this one, passing over its own: undefined for a root node.
+   */
+  @Inject(TreeLevel, { skipSelf: true, optional: true })
+  public accessor parentLevel!: TreeLevel | undefined;
+}`
+};
+
+/**
+ * The snippet `cart-counter.ts`, shown by the API reference of di.
+ */
+export const PLAIN_ELEMENT: SourceFile = {
+  name: 'cart-counter.ts',
+  lang: 'ts',
+  code: `import { inject, Providers } from '@xaendar/di';
+import { CartService } from './cart.service';
+
+/**
+ * A custom element written without Xaendar and without decorators: it injects once connected.
+ */
+class CartCounter extends HTMLElement {
+  private _cart: CartService | undefined;
+
+  public connectedCallback(): void {
+    this._cart ??= inject(this, CartService);
+    this.textContent = String(this._cart.count());
+  }
+}
+customElements.define('ex-cart-counter', CartCounter);
+
+/**
+ * A plain element giving a cart to the elements below it: the decorator called on the class.
+ */
+class CartScope extends HTMLElement {}
+Providers([CartService])(CartScope);
+customElements.define('ex-cart-scope', CartScope);`
+};
+
+/**
+ * The snippet `late-ancestor.ts`, shown by the API reference of di.
+ */
+export const LATE_ANCESTOR: SourceFile = {
+  name: 'late-ancestor.ts',
+  lang: 'ts',
+  code: `export class CartCounter extends HTMLElement {
+  private _cart: CartService | undefined;
+
+  public connectedCallback(): void {
+    /*
+      <ex-shop-page>, which gives the cart, is in the page but its module loads later:
+      the value is injected once its class is defined
+    */
+    customElements.whenDefined('ex-shop-page').then(() => {
+      this._cart = inject(this, CartService);
+    });
+  }
+}`
+};
+
+/**
+ * The snippet `main.ts`, shown by the API reference of di.
+ */
+export const MAIN: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { ConsoleLogger, Logger } from './app/logger';
+import { API_URL } from './app/tokens';
+
+loadSignals();
+// Before any value is injected: a value the root already created keeps its provider
+provideRoot([
+  { token: API_URL, value: 'https://api.example.com' },
+  { token: Logger, class: ConsoleLogger }
+]);
+
+await import('./app/app.xd.component');`
+};
+
+/**
+ * The snippet `provide-node.ts`, shown by the API reference of di.
+ */
+export const PROVIDE_NODE: SourceFile = {
+  name: 'provide-node.ts',
+  lang: 'ts',
+  code: `import { provide } from '@xaendar/di';
+import { API_URL } from './tokens';
+
+// The elements of the main region of the page use the API of the admin
+provide(document.querySelector('main')!, [{ token: API_URL, value: '/api/admin' }]);`
+};
+
+/**
+ * The snippet `cart-badge.xd.component.spec.ts`, shown by the API reference of di.
+ */
+export const TEST_ROOT: SourceFile = {
+  name: 'cart-badge.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { signal } from '@xaendar/core/signals';
+import { provideRoot, resetRoot } from '@xaendar/di';
+import { afterEach, expect, it } from 'vitest';
+import { CartService } from './cart.service';
+import './cart-badge.xd.component';
+
+afterEach(() => {
+  resetRoot();
+  document.body.replaceChildren();
+});
+
+it('shows how many items the cart holds', async () => {
+  const items = signal([{ id: 1 }, { id: 2 }]);
+  provideRoot([{ token: CartService, value: { items, count: () => items().length } as unknown as CartService }]);
+  const badge = document.createElement('ex-cart-badge');
+  document.body.append(badge);
+
+  expect(badge.shadowRoot!.textContent).toContain('2');
+});`
+};
+
+/**
+ * The snippet `trading-desk.xd.component.ts`, shown by the API reference of di.
+ */
+export const DISPOSE: SourceFile = {
+  name: 'trading-desk.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { disposeProviders, inject, Providers } from '@xaendar/di';
+import { PRICES_URL } from './tokens';
+
+/**
+ * Created for each desk: it closes its socket once disposed of.
+ */
+export class LivePrices {
+  private readonly _socket = new WebSocket(inject(PRICES_URL));
+
+  public [Symbol.dispose](): void {
+    this._socket.close();
+  }
+}
+
+@WebComponent({
+  selector: 'ex-trading-desk',
+  templateUrl: './trading-desk.xd.component.html'
+})
+@Providers([LivePrices])
+export class TradingDeskComponent extends CustomElement {
+  /**
+   * A component removed is destroyed: the values its providers created are disposed of.
+   */
+  public onDestroy(): void {
+    disposeProviders(this);
+  }
+}`
+};

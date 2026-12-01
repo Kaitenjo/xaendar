@@ -2050,7 +2050,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "What Xaendar does not do",
-        "p1": "Xaendar is deliberately small. There is no dependency injection, no router and no pipes: shared state lives in plain modules of signals, formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
+        "p1": "Xaendar is deliberately small. There is no router and no pipes, and dependency injection is a package of its own, <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
       }
     },
     "patterns": {
@@ -2269,6 +2269,7 @@
           "@xaendar/core/signals": "The signals of components and directives: signal, computed, effect and untracked, and the types of inputs and queries.",
           "@xaendar/core/testing": "The helpers of the specs: the @defer blocks of a component, found and driven by hand with getDeferBlocks and setDeferBlockBehavior.",
           "@xaendar/signals": "The global Signal of the TC39 proposal, installed by loadSignals, which the signals of @xaendar/core/signals are built on.",
+          "@xaendar/di": "Dependency injection for any web component: tokens, providers declared by the elements or by the root, values injected with @Inject or inject() and looked up the tree, through the shadow roots.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderToString, which renders a component to HTML with declarative shadow roots, and the type of its inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
@@ -2279,7 +2280,7 @@
       "comingFromAngular": {
         "eyebrow": "Reference",
         "title": "Coming from Angular",
-        "lead": "Xaendar borrows much of its vocabulary from Angular: decorators, signals, a control flow with <code>@if</code> and <code>@for</code>, structural directives. Under the names, the model is different: every component is a real custom element with a shadow root, templates are compiled into direct updates of single nodes, and there is no framework around them: no modules, no injector, no zone.",
+        "lead": "Xaendar borrows much of its vocabulary from Angular: decorators, signals, a control flow with <code>@if</code> and <code>@for</code>, structural directives. Under the names, the model is different: every component is a real custom element with a shadow root, templates are compiled into direct updates of single nodes, and there is no framework around them: no modules and no zone, and an injector only where the application uses <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>.",
         "theSameComponent": {
           "title": "The same component"
         },
@@ -2301,7 +2302,7 @@
           "td12": "Component <code>imports</code>",
           "td13": "<code>@import</code> at the top of the template",
           "td14": "Services and <code>inject()</code>",
-          "td15": "Modules exporting signals and functions",
+          "td15": "Modules exporting signals and functions, or the providers of @xaendar/di",
           "td16": "Pipes",
           "td17": "Methods and computed signals",
           "td18": "<code>styleUrl</code>, <code>:host</code>, <code>::part</code> and custom properties",
@@ -2320,7 +2321,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"#/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "Dependency injection, a router, a forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives."
+            "body": "A router, a forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection is in a package of its own, <a href=\"#/en/reference/api/di/Providers\"><code>@xaendar/di</code></a>."
           }
         }
       },
@@ -2728,7 +2729,7 @@
       "sharedState": {
         "eyebrow": "Signals",
         "title": "Sharing state",
-        "lead": "Xaendar has no dependency injection. State shared by several components lives in a plain ES module: modules are evaluated once per page, so every component importing one sees the same signals.",
+        "lead": "State shared by the whole page lives in a plain ES module: modules are evaluated once per page, so every component importing one sees the same signals. State belonging to a part of the page, such as a cart for each shop of a marketplace, is given by an element to the elements below it with @xaendar/di.",
         "aStoreIsA": {
           "title": "A store is a module",
           "p1": "Export signals, computed signals and the functions that change them. The two components below know nothing about each other: they only import the same store.",
