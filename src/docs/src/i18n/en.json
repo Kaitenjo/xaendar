@@ -2219,7 +2219,7 @@
         },
         "memory": {
           "title": "What it costs",
-          "p1": "An element declaring providers costs nothing until a value of its providers is injected: then it keeps one array, the providers and the values they created. An <code>@Inject</code> accessor costs the slot holding its value, as a field would; the injector creates no function and no object per element or per injection, and pushes nothing: the values that change are signals."
+          "p1": "An element declaring providers costs nothing until a value of its providers is injected. Then an element with a single provider keeps the value in one property, as a field would, about 9 bytes in Node; one with several keeps an array of their values. An <code>@Inject</code> accessor costs the slot holding its value. The injector creates no function, no object and no collection per element or per injection, and pushes nothing: the values that change are signals."
         },
         "edgeCases": {
           "title": "Edge cases",

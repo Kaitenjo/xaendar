@@ -2219,7 +2219,7 @@
         },
         "memory": {
           "title": "Quanto costa",
-          "p1": "Un elemento che dichiara provider non costa nulla finché non viene iniettato un valore dei suoi provider: allora tiene un array, i provider e i valori che hanno creato. Un accessor <code>@Inject</code> costa lo slot che tiene il suo valore, come un campo; l’injector non crea funzioni né oggetti per elemento o per iniezione, e non spinge nulla: i valori che cambiano sono signal."
+          "p1": "Un elemento che dichiara provider non costa nulla finché non viene iniettato un valore dei suoi provider. Allora un elemento con un solo provider tiene il valore in una proprietà, come farebbe un campo, circa 9 byte in Node; uno con più provider tiene un array dei loro valori. Un accessor <code>@Inject</code> costa lo slot che tiene il suo valore. L’injector non crea funzioni, oggetti né collezioni per elemento o per iniezione, e non spinge nulla: i valori che cambiano sono signal."
         },
         "edgeCases": {
           "title": "Casi limite",

@@ -6,6 +6,7 @@ import type { OptionalInjectOptions } from '../../types/optional-inject-options.
 import type { Provider } from '../../types/provider.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
+import type { Stateful } from '../../types/stateful.type';
 import type { Token } from '../../types/token.type';
 
 /**
@@ -39,7 +40,7 @@ const DOCUMENT_NODE = 9;
 const DOCUMENT_FRAGMENT_NODE = 11;
 
 /**
- * The value of a provider not created yet, in the state of a node (see {@link STATES}).
+ * The value of a provider not created yet, in the state of a node (see {@link STATE}).
  */
 const NOT_CREATED = Symbol('not created');
 
@@ -55,26 +56,31 @@ const CREATING = Symbol('creating');
 const NOT_FOUND = Symbol('not found');
 
 /**
- * The state of the nodes whose providers gave a value, or which received providers of their own (see {@link provide}):
- * the providers, then the value each one created, in the same order, {@link NOT_CREATED} until the first injection of
- * its token.
+ * The key of the values the providers of a node created, kept in a property of the node: the value itself for a node
+ * with a single provider, of a token that is not multiple, else an array of the exact length holding the value of each
+ * provider, in their order, {@link NOT_CREATED} until the first injection of its token, then the array of each
+ * multiple token the providers give, in the order the tokens first appear (see {@link multipleSlotOf}). `undefined`
+ * while nothing was created.
  *
- * N.B. Deliberate, to save memory: one array of the exact length per node, the providers in its first slot, instead of
- * an object holding the list and an array or a `Map` of the values; created only once an injection reaches a provider of
- * the node, since most of the nodes, the elements whose class declares providers included, never give a value. Do not
- * create it with the element, nor make it an object.
+ * N.B. Deliberate, to save memory: a property of the node, set only once an injection reaches a provider of the node,
+ * since most of the nodes, the elements whose class declares providers included, never give a value; the value alone,
+ * without an array, for the many nodes with a single provider; the providers read from the class, not kept per node.
+ * Measured with 100 000 nodes: a `WeakMap` from the nodes to their states cost about 70 bytes more per node, an array
+ * for a single value about 50, a `Map` of the arrays of the multiple tokens about 250. Do not move the values to a
+ * `WeakMap`, nor wrap a single value, nor create them with the element.
  */
-const STATES = new WeakMap<object, unknown[]>();
+const STATE = Symbol('state');
 
 /**
- * The arrays of the multiple tokens a node gives, by token, for the state of the node (see {@link STATES}): every node
- * below it injecting the token gets the same array.
- *
- * N.B. Deliberate, to save memory: a `Map` only for the nodes giving a multiple token, kept by their state, so that a
- * new state (see {@link provide}) and a disposal (see {@link disposeProviders}) drop it, instead of a slot in every
- * state or a new array for every injection. Do not create it for the other nodes.
+ * The key of the providers a node received one by one (see {@link provide}), after the ones of its class: only the
+ * nodes that received some hold it.
  */
-const MULTIPLE_VALUES = new WeakMap<unknown[], Map<Token<unknown>, readonly unknown[]>>();
+const PROVIDERS = Symbol('providers');
+
+/**
+ * The value of a provider that created `undefined`, kept so that it is told from a value not created yet.
+ */
+const UNDEFINED = Symbol('undefined');
 
 /**
  * The providers the elements of a class declare (see `@Provide`), the ones of its parent classes first, `null` for a
@@ -82,7 +88,7 @@ const MULTIPLE_VALUES = new WeakMap<unknown[], Map<Token<unknown>, readonly unkn
  * elements, from its parent class.
  *
  * N.B. Deliberate: the providers belong to the class, shared by its elements, and an element holds nothing until a
- * value of its providers is injected (see {@link STATES}). Do not register the elements in their constructor.
+ * value of its providers is injected (see {@link STATE}). Do not register the elements in their constructor.
  */
 const CLASS_PROVIDERS = new WeakMap<object, readonly Provider[] | null>();
 
@@ -113,6 +119,16 @@ let rootValues = new WeakMap<object, Map<Token<unknown>, unknown>>();
  * The node whose providers are creating a value, which {@link inject} looks from; `null` while none is.
  */
 let creator: object | null = null;
+
+/**
+ * The values of the levels the merges running collected (see {@link lookupMerged}), the ones of the outermost merge
+ * first: a value created meanwhile can merge too, above them.
+ *
+ * N.B. Deliberate, to save memory: one array of the module, emptied down to where each merge started, instead of an
+ * array per merge holding its levels, which every injection with `merge` allocated and dropped, then copied into the
+ * result. The result has the exact length. Do not allocate one per merge.
+ */
+const mergedLevels = new Array<unknown>();
 
 /**
  * The tokens whose values are being created, the outermost first, which name a circular dependency.
@@ -253,18 +269,27 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
 export function provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void {
   const added = providers as readonly Provider[];
   checkProviders(added);
-  const state = STATES.get(node);
-  const current = state ? state[0] as readonly Provider[] : classProvidersOf(node.constructor);
+  const current = providersOf(node);
   const merged = current ? current.concat(added) : added;
   checkMultiple(merged);
-  const extended = createState(merged);
-  if (state) {
-    for (let i = 1; i < state.length; i++) {
-      extended[i] = state[i];
+  const stateful = node as unknown as Stateful;
+  stateful[PROVIDERS] = merged;
+  const previous = stateful[STATE];
+  if (!current || previous === undefined || merged.length === current.length) {
+    return;
+  }
+
+  // The values created keep their places; the arrays of the multiple tokens are collected again
+  const state = createState(merged);
+  if (holdsOne(current)) {
+    state[0] = previous;
+  } else {
+    for (let i = 0; i < current.length; i++) {
+      state[i] = (previous as unknown[])[i];
     }
   }
 
-  STATES.set(node, extended);
+  stateful[STATE] = state;
 }
 
 /**
@@ -312,15 +337,25 @@ export function resetRoot(): void {
  */
 export function disposeProviders(node: Node): void {
   let errors: unknown[] | undefined;
-  const state = STATES.get(node);
-  if (state) {
-    MULTIPLE_VALUES.delete(state);
-    const providers = state[0] as readonly Provider[];
-    for (let i = state.length - 1; i > 0; i--) {
-      const value = state[i];
-      state[i] = NOT_CREATED;
-      if (createsValue(providers[i - 1])) {
-        errors = disposeValue(value, errors);
+  const stateful = node as unknown as Stateful;
+  const state = stateful[STATE];
+  if (state !== undefined) {
+    // A node holding values holds providers
+    const providers = providersOf(node) as readonly Provider[];
+    if (holdsOne(providers)) {
+      stateful[STATE] = undefined;
+      if (createsValue(providers[0])) {
+        errors = disposeValue(state, errors);
+      }
+    } else {
+      const values = state as unknown[];
+      for (let i = values.length - 1; i >= 0; i--) {
+        const value = values[i];
+        values[i] = NOT_CREATED;
+        // The arrays of the multiple tokens follow the values: their elements are disposed of in their own slots
+        if (i < providers.length && createsValue(providers[i])) {
+          errors = disposeValue(value, errors);
+        }
       }
     }
   }
@@ -435,8 +470,7 @@ function lookup(node: object, token: Token<unknown>, flags: number): unknown {
  * @throws When its value depends on itself, and what creating it throws.
  */
 function findIn(node: object, token: Token<unknown>): unknown {
-  let state = STATES.get(node);
-  const providers = state ? state[0] as readonly Provider[] : classProvidersOf(node.constructor);
+  const providers = providersOf(node);
   if (!providers) {
     return NOT_FOUND;
   }
@@ -446,42 +480,37 @@ function findIn(node: object, token: Token<unknown>): unknown {
     return NOT_FOUND;
   }
 
-  if (!state) {
-    state = createState(providers);
-    STATES.set(node, state);
-  }
-
-  return isMultiple(providers[index], token) ? collectIn(node, state, token) : valueIn(node, state, index, token);
+  return isMultiple(providers[index], token) ? collectIn(node, providers, token) : valueIn(node, providers, index, token);
 }
 
 /**
  * Gives the value of a provider of a node, creating it the first time.
  *
  * @param node - The node.
- * @param state - The state of the node (see {@link STATES}).
+ * @param providers - The providers of the node.
  * @param index - The index of the provider among the providers of the node.
  * @param token - The token, which names a circular dependency.
  * @returns The value.
  * @throws When the value depends on itself, and what creating it throws.
  */
-function valueIn(node: object, state: unknown[], index: number, token: Token<unknown>): unknown {
-  const slot = index + 1;
-  const value = state[slot];
+function valueIn(node: object, providers: readonly Provider[], index: number, token: Token<unknown>): unknown {
+  const state = holdsOne(providers) ? undefined : stateIn(node, providers);
+  const value = state ? state[index] : (node as Stateful)[STATE];
   if (value === CREATING) {
     return throwCircular(token);
   }
 
-  if (value !== NOT_CREATED) {
-    return value;
+  if (value !== NOT_CREATED && value !== undefined) {
+    return value === UNDEFINED ? undefined : value;
   }
 
-  state[slot] = CREATING;
+  writeValue(node, state, index, CREATING);
   try {
-    const created = create(node, (state[0] as readonly Provider[])[index], token);
-    state[slot] = created;
+    const created = create(node, providers[index], token);
+    writeValue(node, state, index, created === undefined ? UNDEFINED : created);
     return created;
   } catch (error) {
-    state[slot] = NOT_CREATED;
+    writeValue(node, state, index, NOT_CREATED);
     throw error;
   }
 }
@@ -491,34 +520,29 @@ function valueIn(node: object, state: unknown[], index: number, token: Token<unk
  * each created the first time.
  *
  * @param node - The node.
- * @param state - The state of the node (see {@link STATES}).
+ * @param providers - The providers of the node.
  * @param token - The token.
- * @returns The array, frozen and the same for every injection, until the node gets new providers or disposes of them.
+ * @returns The array, frozen and kept in the state, the same for every injection, until the node gets new providers or
+ *   disposes of them.
  * @throws When a value depends on itself, and what creating one throws.
  */
-function collectIn(node: object, state: unknown[], token: Token<unknown>): readonly unknown[] {
-  let arrays = MULTIPLE_VALUES.get(state);
-  const cached = arrays?.get(token);
-  if (cached) {
-    return cached;
+function collectIn(node: object, providers: readonly Provider[], token: Token<unknown>): readonly unknown[] {
+  const state = stateIn(node, providers);
+  const slot = multipleSlotOf(providers, token);
+  const collected = state[slot];
+  if (collected !== NOT_CREATED) {
+    return collected as readonly unknown[];
   }
 
-  const providers = state[0] as readonly Provider[];
   const values = new Array<unknown>(countOfToken(providers, token));
   let next = 0;
   for (let i = 0; i < providers.length; i++) {
     if (tokenOf(providers[i]) === token) {
-      values[next++] = valueIn(node, state, i, token);
+      values[next++] = valueIn(node, providers, i, token);
     }
   }
 
-  Object.freeze(values);
-  if (!arrays) {
-    arrays = new Map();
-    MULTIPLE_VALUES.set(state, arrays);
-  }
-
-  arrays.set(token, values);
+  state[slot] = Object.freeze(values);
   return values;
 }
 
@@ -534,32 +558,45 @@ function collectIn(node: object, state: unknown[], token: Token<unknown>): reado
  * @throws When a value depends on itself, and what creating one throws.
  */
 function lookupMerged(node: object, token: Token<unknown>, flags: number): unknown[] {
-  let levels: unknown[] | null = null;
+  const base = mergedLevels.length;
+  let length = 0;
   let top = node;
-  for (let current = flags & SKIP_SELF ? parentOf(node) : node; current; current = flags & SELF ? null : parentOf(current)) {
-    const value = findIn(current, token);
-    if (value !== NOT_FOUND) {
-      levels = levels ? levels.concat([value]) : [value];
+  try {
+    for (let current = flags & SKIP_SELF ? parentOf(node) : node; current; current = flags & SELF ? null : parentOf(current)) {
+      const value = findIn(current, token);
+      if (value !== NOT_FOUND) {
+        mergedLevels.push(value);
+        length += Array.isArray(value) ? value.length : 1;
+      }
+
+      top = current;
     }
 
-    top = current;
-  }
-
-  if (!(flags & SELF)) {
-    const value = findInRoot(rootOf(top), token);
-    if (value !== NOT_FOUND) {
-      levels = levels ? levels.concat([value]) : [value];
+    if (!(flags & SELF)) {
+      const value = findInRoot(rootOf(top), token);
+      if (value !== NOT_FOUND) {
+        mergedLevels.push(value);
+        length += Array.isArray(value) ? value.length : 1;
+      }
     }
-  }
 
-  let merged: unknown[] = [];
-  if (levels) {
-    for (let i = levels.length - 1; i >= 0; i--) {
-      merged = merged.concat(levels[i]);
+    const merged = new Array<unknown>(length);
+    let next = 0;
+    for (let i = mergedLevels.length - 1; i >= base; i--) {
+      const level = mergedLevels[i];
+      if (Array.isArray(level)) {
+        for (let j = 0; j < level.length; j++) {
+          merged[next++] = level[j];
+        }
+      } else {
+        merged[next++] = level;
+      }
     }
-  }
 
-  return merged;
+    return merged;
+  } finally {
+    mergedLevels.length = base;
+  }
 }
 
 /**
@@ -841,6 +878,119 @@ function indexOfToken(providers: readonly Provider[], token: Token<unknown>): nu
 }
 
 /**
+ * Gives the providers of a node: the ones it received one by one (see {@link provide}), else the ones of its class.
+ *
+ * @param node - The node.
+ * @returns The providers, `null` when it has none.
+ */
+function providersOf(node: object): readonly Provider[] | null {
+  return ((node as Stateful)[PROVIDERS] as readonly Provider[] | undefined) ?? classProvidersOf(node.constructor);
+}
+
+/**
+ * Tells whether a node with these providers keeps its value without an array (see {@link STATE}): a single provider,
+ * of a token that is not multiple.
+ *
+ * @param providers - The providers of the node.
+ * @returns `true` when it does.
+ */
+function holdsOne(providers: readonly Provider[]): boolean {
+  return providers.length === 1 && !isMultiple(providers[0], tokenOf(providers[0]));
+}
+
+/**
+ * Gives the array of the values of a node with several providers (see {@link STATE}), creating it the first time.
+ *
+ * @param node - The node.
+ * @param providers - The providers of the node.
+ * @returns The array.
+ */
+function stateIn(node: object, providers: readonly Provider[]): unknown[] {
+  const stateful = node as Stateful;
+  let state = stateful[STATE] as unknown[] | undefined;
+  if (!state) {
+    state = createState(providers);
+    stateful[STATE] = state;
+  }
+
+  return state;
+}
+
+/**
+ * Writes the value of a provider of a node: into the array of its values, or into the node for a single provider.
+ *
+ * @param node - The node.
+ * @param state - The array of the values of the node, `undefined` for a single provider.
+ * @param index - The index of the provider.
+ * @param value - The value.
+ */
+function writeValue(node: object, state: unknown[] | undefined, index: number, value: unknown): void {
+  if (state) {
+    state[index] = value;
+  } else {
+    (node as Stateful)[STATE] = value;
+  }
+}
+
+/**
+ * Gives the slot of the state of a node holding the array of a multiple token: after the values, in the order the
+ * multiple tokens first appear among the providers.
+ *
+ * @param providers - The providers of the node.
+ * @param token - The multiple token, which one of the providers gives.
+ * @returns The index of the slot.
+ */
+function multipleSlotOf(providers: readonly Provider[], token: Token<unknown>): number {
+  let slot = providers.length;
+  for (let i = 0; tokenOf(providers[i]) !== token; i++) {
+    if (firstOfMultiple(providers, i)) {
+      slot++;
+    }
+  }
+
+  return slot;
+}
+
+/**
+ * Counts the multiple tokens the providers of a list give, each once.
+ *
+ * @param providers - The providers.
+ * @returns How many there are.
+ */
+function countMultipleTokens(providers: readonly Provider[]): number {
+  let count = 0;
+  for (let i = 0; i < providers.length; i++) {
+    if (firstOfMultiple(providers, i)) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+/**
+ * Tells whether a provider gives an element of a multiple token, and is the first of the list giving that token.
+ *
+ * @param providers - The providers.
+ * @param index - The index of the provider.
+ * @returns `true` when it is.
+ */
+function firstOfMultiple(providers: readonly Provider[], index: number): boolean {
+  const token = tokenOf(providers[index]);
+  if (!isMultiple(providers[index], token)) {
+    return false;
+  }
+
+  for (let i = 0; i < index; i++) {
+    if (tokenOf(providers[i]) === token) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Counts the providers of a token in a list.
  *
  * @param providers - The providers.
@@ -899,15 +1049,13 @@ function checkMultiple(providers: readonly Provider[]): void {
 }
 
 /**
- * Creates the state of a node (see {@link STATES}).
+ * Creates the array of the values of a node with several providers (see {@link STATE}).
  *
  * @param providers - The providers of the node.
  * @returns The state, of the exact length, no value created.
  */
 function createState(providers: readonly Provider[]): unknown[] {
-  const state = new Array<unknown>(providers.length + 1).fill(NOT_CREATED);
-  state[0] = providers;
-  return state;
+  return new Array<unknown>(providers.length + countMultipleTokens(providers)).fill(NOT_CREATED);
 }
 
 /**

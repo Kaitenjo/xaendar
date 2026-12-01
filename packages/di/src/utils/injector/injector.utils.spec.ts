@@ -374,6 +374,50 @@ describe('disposeProviders', () => {
   });
 });
 
+describe('a node with a single provider', () => {
+  class Resource {
+    public disposed = 0;
+
+    public [Symbol.dispose](): void {
+      this.disposed++;
+    }
+  }
+
+  it('keeps the value without an array, an undefined one included, created once', () => {
+    const factory = vi.fn(() => undefined);
+    const NOTHING = new DIToken<undefined>('NOTHING');
+    const page = connect([{ token: NOTHING, factory }]);
+    expect(inject(page, NOTHING)).toBeUndefined();
+    expect(inject(child(page), NOTHING)).toBeUndefined();
+    expect(factory).toHaveBeenCalledOnce();
+    const state = Object.getOwnPropertySymbols(page).find(key => key.description === 'state')!;
+    expect(typeof (page as unknown as Record<symbol, unknown>)[state]).toBe('symbol');
+  });
+
+  it('keeps its value when the node gets more providers', () => {
+    const page = connect([Counter]);
+    const counter = inject(page, Counter);
+    provide(page, [{ token: API_URL, value: '/api' }]);
+    expect(inject(page, Counter)).toBe(counter);
+    expect(inject(page, API_URL)).toBe('/api');
+  });
+
+  it('disposes of the value a class created, not one received', () => {
+    const created = connect([Resource]);
+    const resource = inject(created, Resource);
+    disposeProviders(created);
+    expect(resource.disposed).toBe(1);
+    expect(inject(created, Resource)).not.toBe(resource);
+
+    const received = new Resource();
+    const RECEIVED = new DIToken<Resource>('RECEIVED');
+    const given = connect([{ token: RECEIVED, value: received }]);
+    inject(given, RECEIVED);
+    disposeProviders(given);
+    expect(received.disposed).toBe(0);
+  });
+});
+
 describe('multiple tokens', () => {
   const VALIDATORS = new DIToken<readonly string[], true>('VALIDATORS', { multi: true });
 
@@ -483,6 +527,8 @@ describe('merge', () => {
     const NAME = new DIToken<string>('NAME');
     const page = connect([{ token: NAME, value: 'page' }]);
     expect(injectInto(child(page), NAME, MERGE)).toEqual(['page']);
+    provideRoot([{ token: NAME, value: 'root' }]);
+    expect(injectInto(child(page), NAME, MERGE)).toEqual(['root', 'page']);
   });
 
   it('merges while a provider creates a value', () => {
