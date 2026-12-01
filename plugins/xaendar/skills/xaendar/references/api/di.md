@@ -54,15 +54,18 @@ With `'root'`, the root creates the class (no arguments) where no provider gives
 ### DIToken (class)
 
 ```ts
-class DIToken<Value> {
-  constructor(description: string, options?: DITokenOptions<Value>);
+class DIToken<Value, Multi extends boolean = false> {
+  constructor(description: string, options?: DITokenOptions<Value, Multi>); // { multi: true } required when Multi is true
   readonly description: string;
   readonly factory: ((document: Node) => Value) | undefined;
+  readonly multi: Multi;
   toString(): string; // DIToken(<description>)
 }
 ```
 
 The token of a value that is not an instance of its own class: a configuration, a signal, an interface. Compared by identity. With `factory`, the root creates the value where nobody gives the token.
+
+Multiple tokens have an array type and say it twice (no partial type inference): `new DIToken<readonly Validator[], true>('VALIDATORS', { multi: true })`. Each provider gives one element (typed as the element), the injection gives the frozen array of the elements of the closest node giving the token, in provider order. A non-multiple array token can also be given element by element with `multi: true` on each provider (`{ token: TAGS, value: 'news', multi: true }`), or whole (`value: ['news']`). At one node (or the root) the providers of a token give all elements or all the whole value: mixing throws a `TypeError`.
 
 ### inject (function)
 
@@ -126,17 +129,18 @@ type ExistingProvider<Value> = { readonly token: Token<Value>; readonly existing
 
 `existing` looks the other token up from the providing node: the same instance under two tokens; two tokens existing on each other throw a circular dependency.
 
-### InjectOptions, OptionalInjectOptions (types)
+### InjectOptions, OptionalInjectOptions, MergeInjectOptions (types)
 
 ```ts
-type InjectOptions = { readonly optional?: boolean; readonly self?: boolean; readonly skipSelf?: boolean };
-type OptionalInjectOptions = InjectOptions & { readonly optional: true };
+type InjectOptions = { readonly optional?: boolean; readonly self?: boolean; readonly skipSelf?: boolean; readonly merge?: boolean };
+type OptionalInjectOptions = InjectOptions & { readonly optional: true; readonly merge?: false };
+type MergeInjectOptions = InjectOptions & { readonly merge: true };
 ```
 
-`self`: only the node the search starts from (no ancestors, no root). `skipSelf`: start from the parent, passing over the node's own providers; with `self`, only the parent.
+`self`: only the node the search starts from (no ancestors, no root). `skipSelf`: start from the parent, passing over the node's own providers; with `self`, only the parent. `merge: true` (array tokens only, typed by `MergeInjectOptions`): concatenates the value of every level (nodes, then root; farthest first, arrays element by element), always an array, `[]` when nobody gives the token, never throwing: `@Inject(ACTIONS, { merge: true }) accessor actions!: readonly Action[]`.
 
 ### DITokenOptions (type)
 
 ```ts
-type DITokenOptions<Value> = { readonly factory?: (document: Node) => Value };
+type DITokenOptions<Value, Multi extends boolean = false> = { readonly factory?: (document: Node) => Value } & (Multi extends true ? { readonly multi: true } : { readonly multi?: false });
 ```
