@@ -1,4 +1,4 @@
-import { DIRECTIVE_ORDER, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_LISTENERS } from '../../costants';
+import { DIRECTIVE_ORDER, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LISTENERS, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_LISTENERS } from '../../costants';
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { HostListenerRun } from '../../models/host-listener-run/host-listener-run';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
@@ -43,14 +43,14 @@ export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | t
 
 /**
  * Binds the host element of a web component or of a custom directive as its `@HostAttribute` and `@HostListener`
- * declare: each attribute is written inside an effect, so it is written again only when it reads a signal, as one source
- * of the attribute (see `HostAttributeRun`), merged with the other sources writing it, the properties of `class` and of
- * `style` are bound as one source of each attribute (see `HostStylingRun`), merged key by key with the other sources
- * writing it, and each listener is added to the element, or joins the listener the owners of the window or of the
- * document it names share (see {@link listen}), the one of a key event calling the method only for its key. When the
- * context is cleared the effects are disposed, the opinions of the
- * owner on the attributes and on the keys of `class` and `style` taken away, giving back the value of the sources below,
- * and the listeners removed.
+ * declare, through the functions these decorators keep in the metadata of the class: the attributes
+ * ({@link _bindHostAttributes}), then the classes, the style and the parts ({@link _bindHostStyling}), then the listeners
+ * ({@link _bindHostListeners}). A class declaring none binds nothing.
+ *
+ * N.B. Deliberate, to keep the bundle small: the decorators give the functions, instead of this one calling them, so that
+ * the code merging the attributes and the styling of the host, and the listeners shared on the window and the document,
+ * reaches only the bundle of an application declaring them, whereas every component and directive calls this function.
+ * Do not call them from here.
  *
  * @param owner - The web component or the custom directive.
  * @param element - Its host element: the component itself, or the element the directive is applied to.
@@ -58,31 +58,71 @@ export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | t
  */
 export function _bindHost(owner: EventHost, element: Element, context: _Context): void {
   const metadata = (owner.constructor as unknown as Record<symbol, WebComponentMetadata | undefined>)[Symbol.for('Symbol.metadata')];
-
-  const groups = getGroups(metadata);
-  if (groups) {
-    if (groups.attributes?.length) {
-      bindAttributes(owner, element, context, groups.attributes);
-    }
-
-    if (groups.class?.length) {
-      bindStyling(owner, element, context, 'class', groups.class);
-    }
-
-    if (groups.style?.length) {
-      bindStyling(owner, element, context, 'style', groups.style);
-    }
-
-    if (groups.part?.length) {
-      bindStyling(owner, element, context, 'part', groups.part);
-    }
+  if (!metadata) {
+    return;
   }
 
-  const listeners = metadata?.[INTERNAL_HOST_LISTENERS];
-  if (listeners?.length) {
-    for (let i = 0; i < listeners.length; i++) {
-      addCleanup(context, listen(owner, element, listeners[i]));
-    }
+  metadata[INTERNAL_BIND_HOST_ATTRIBUTES]?.(owner, element, context, metadata);
+  metadata[INTERNAL_BIND_HOST_STYLING]?.(owner, element, context, metadata);
+  metadata[INTERNAL_BIND_HOST_LISTENERS]?.(owner, element, context, metadata);
+}
+
+/**
+ * Binds the attributes a class declares with `@HostAttribute`, kept by the decorator in its metadata (see
+ * {@link _bindHost}): each one is written inside an effect, so it is written again only when it reads a signal, as one
+ * source of the attribute (see `HostAttributeRun`), merged with the other sources writing it. When the context is cleared
+ * the effects are disposed and the opinions of the owner taken away, giving back the value of the sources below.
+ *
+ * @param owner - The web component or the custom directive.
+ * @param element - Its host element.
+ * @param context - The context the bindings live in.
+ * @param metadata - The metadata of the class of the owner, which declares one attribute at least.
+ */
+export function _bindHostAttributes(owner: EventHost, element: Element, context: _Context, metadata: WebComponentMetadata): void {
+  bindAttributes(owner, element, context, getGroups(metadata)!.attributes!);
+}
+
+/**
+ * Binds the classes, the style and the parts a class declares with `@HostAttribute`, kept by the decorator in its
+ * metadata (see {@link _bindHost}): the properties of each attribute are bound as one source of it (see
+ * `HostStylingRun`), merged key by key with the other sources writing it. When the context is cleared the opinions of the
+ * owner on its keys are taken away, giving back the value of the sources below.
+ *
+ * @param owner - The web component or the custom directive.
+ * @param element - Its host element.
+ * @param context - The context the bindings live in.
+ * @param metadata - The metadata of the class of the owner, which binds `class`, `style` or `part` at least once.
+ */
+export function _bindHostStyling(owner: EventHost, element: Element, context: _Context, metadata: WebComponentMetadata): void {
+  const groups = getGroups(metadata)!;
+  if (groups.class?.length) {
+    bindStyling(owner, element, context, 'class', groups.class);
+  }
+
+  if (groups.style?.length) {
+    bindStyling(owner, element, context, 'style', groups.style);
+  }
+
+  if (groups.part?.length) {
+    bindStyling(owner, element, context, 'part', groups.part);
+  }
+}
+
+/**
+ * Adds the listeners a class declares with `@HostListener`, kept by the decorator in its metadata (see
+ * {@link _bindHost}): each one is added to the element, or joins the listener the owners of the window or of the document
+ * it names share (see {@link listen}), the one of a key event calling the method only for its key. They are removed when
+ * the context is cleared.
+ *
+ * @param owner - The web component or the custom directive.
+ * @param element - Its host element.
+ * @param context - The context the listeners live in.
+ * @param metadata - The metadata of the class of the owner, which declares one listener at least.
+ */
+export function _bindHostListeners(owner: EventHost, element: Element, context: _Context, metadata: WebComponentMetadata): void {
+  const listeners = metadata[INTERNAL_HOST_LISTENERS]!;
+  for (let i = 0; i < listeners.length; i++) {
+    addCleanup(context, listen(owner, element, listeners[i]));
   }
 }
 

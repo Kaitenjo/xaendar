@@ -53,9 +53,14 @@ Runtime primitives for authoring components, plus the runtime of compiled templa
 
 ## Build flags and security
 
-- `HYDRATION` guards every hydration path in always-bundled code: `typeof __XAENDAR_HYDRATION__ !== 'boolean' || __XAENDAR_HYDRATION__` (build-tools: whether the project has `ssr`; `true` in tests and on the server). Read the constant directly in conditions (`HYDRATION && …`): through a function the bundler no longer folds it. `DEV_MODE` likewise with `__XAENDAR_DEV__`, falling back on `process.env.NODE_ENV`; it is exported as `_DEV_MODE` for the checks of `@xaendar/directives`.
+- `HYDRATION` guards every hydration path in always-bundled code: `typeof __XAENDAR_HYDRATION__ !== 'boolean' || __XAENDAR_HYDRATION__` (build-tools: whether the project has `ssr`; `true` in tests and on the server). Read the constant directly in conditions (`HYDRATION && …`): through a function the bundler no longer folds it, nor into a parameter (`HYDRATION && serverRoot` in `_render`), and a method is never left out, so hydration-only code is a module function (`restoreServerInputs`). `DEV_MODE` likewise with `__XAENDAR_DEV__`, falling back on `process.env.NODE_ENV`; it is exported as `_DEV_MODE` for the checks of `@xaendar/directives`.
 - `SECURITY` reads `__XAENDAR_SECURITY__` (the `xaendar.json` defaults where undefined): the project's, whoever compiled the component. `@HostAttribute` throws for `describeUnsafeAttribute` at declaration, `registerHostAttributes` for `describeUnsafeElementAttribute`, `applyHostAttribute` checks URLs. `TrustedUrl` is a class (`instanceof`). `sanitizeUrl`/`sanitizeResourceUrl` apply the checks always, whatever `urls`/`resourceUrls` say.
 - Every `innerHTML` the runtime writes goes through `toTrustedHtml` (`utils/trusted-html`, policy `xaendar#template`), never exported: a pass-through policy reachable by any code would turn unsanitized HTML into `TrustedHTML`.
+
+## Bundle size
+
+- Code every application bundles (`CustomElement`, `CustomDirective`, the decorators, `_renderElement` and the component runtime) never references an optional feature directly: what uses the feature links it, so the bundler leaves it out of the others. `@HostAttribute`/`@HostListener` put their binder in the metadata (`bindHostAttributes`, `bindHostStyling`, `bindHostListeners`) and `_bindHost` only calls what it finds; `reflect` of `@Property` calls `_reflectAttribute`, never `HostAttribute`. The compiler renders each element through the function of what it holds (`_renderPlainElement`, `_renderDirectiveElement`, `_renderBoundElement`, `_renderStructuralElement`); `_renderElement` stays for templates compiled before.
+- `public-api.spec.ts` bundles the public API with Vite and checks what an application not using a feature leaves out: add a case with every feature made optional.
 
 ## Contract with `@xaendar/ssr`
 

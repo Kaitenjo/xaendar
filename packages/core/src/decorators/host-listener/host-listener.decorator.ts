@@ -1,13 +1,13 @@
 import { parseKeyEvent, type KeyEventFilter } from '@xaendar/internals';
 import type { DecoratorMetadataContext } from '@xaendar/types';
-import { INTERNAL_HOST_LISTENERS } from '../../costants';
+import { INTERNAL_BIND_HOST_LISTENERS, INTERNAL_HOST_LISTENERS } from '../../costants';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import type { HostListenerDecorator } from '../../types/host/host-listener-decorator.type';
 import type { HostListenerEvent } from '../../types/host/host-listener-event.type';
 import type { HostListenerHandler } from '../../types/host/host-listener-handler.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _addHostMetadata } from '../../utils/host-bindings/host-bindings.util';
+import { _addHostMetadata, _bindHostListeners } from '../../utils/host-bindings/host-bindings.util';
 
 /**
  * The prefixes naming the target of a listener other than the host element: `window:resize`, `document:keydown`.
@@ -70,6 +70,7 @@ export function HostListener<const Name extends string, This extends EventHost =
     }
 
     _addHostMetadata(context.metadata, INTERNAL_HOST_LISTENERS, Object.assign({ read: context.access.get }, binding));
+    context.metadata[INTERNAL_BIND_HOST_LISTENERS] = _bindHostListeners;
   };
 }
 

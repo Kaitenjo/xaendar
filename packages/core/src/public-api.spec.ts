@@ -1,0 +1,68 @@
+import { resolve } from 'node:path';
+import { build, type Rolldown } from 'vite';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * What the runtime keeps only to hydrate: the adoption of the nodes of the server, the triggers of the hydration and the
+ * parsing of the state the server transferred.
+ */
+const HYDRATION_CODE = ['ClaimNodes', 'claimShadowRoot', 'deferElementHydration', '_parseState'];
+
+/**
+ * What the runtime keeps only for the classes, the style and the parts a class binds on its host with `@HostAttribute`,
+ * and for the listeners of `@HostListener`.
+ */
+const HOST_STYLING_AND_LISTENERS_CODE = ['_bindHostStyling', 'HostStylingRun', '_bindHostListeners', 'HostListenerRun', 'SharedHostListener'];
+
+/**
+ * What the runtime keeps only for the elements of a template applying structural directives, or holding a ref, content
+ * templates, shared attributes or the static content of a `<template>`.
+ */
+const BOUND_ELEMENT_CODE = ['_renderStructuralElement', 'prepareElement', '_setContentTemplates', '_prepareAttributes', 'toTrustedHtml'];
+
+/**
+ * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
+ * the hydration defined as given, without comments, which may name what the code left out.
+ */
+async function bundle(exports: string[], hydration = false): Promise<string> {
+  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const output = await build({
+    configFile: false,
+    logLevel: 'silent',
+    define: { __XAENDAR_HYDRATION__: String(hydration) },
+    resolve: { tsconfigPaths: true },
+    plugins: [{
+      name: 'entry',
+      resolveId: id => id === 'entry' ? '\0entry' : null,
+      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '${entry}';` : null
+    }],
+    build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false } } }
+  }) as Rolldown.RolldownOutput;
+  return output.output.map(chunk => chunk.type === 'chunk' ? chunk.code : '').join('');
+}
+
+/**
+ * Tells which of the given names a bundle holds.
+ */
+function found(code: string, names: string[]): string[] {
+  return names.filter(name => code.includes(name));
+}
+
+describe('the bundle of @xaendar/core', () => {
+  it('leaves the hydration out of an application not rendered on the server', async () => {
+    const exports = ['CustomElement', 'WebComponent'];
+    expect(found(await bundle(exports, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
+    expect(found(await bundle(exports), HYDRATION_CODE)).toEqual([]);
+  });
+
+  it('leaves the host styling and the host listeners out of an application not declaring them', async () => {
+    expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property']), HOST_STYLING_AND_LISTENERS_CODE)).toEqual([]);
+    expect(found(await bundle(['CustomElement', 'WebComponent', 'HostAttribute', 'HostListener']), HOST_STYLING_AND_LISTENERS_CODE)).toEqual(HOST_STYLING_AND_LISTENERS_CODE);
+  });
+
+  it('leaves the structural directives, the refs, the content templates, the shared attributes and the static content out of an application whose templates hold none', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
+    expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_renderBoundElement', '_renderStructuralElement')), BOUND_ELEMENT_CODE)).toEqual(BOUND_ELEMENT_CODE);
+  });
+});

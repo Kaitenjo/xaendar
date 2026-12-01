@@ -1185,7 +1185,7 @@ var require_cancellation = __commonJS({
       cancel() {
         if (!this._token) {
           this._token = CancellationToken.Cancelled;
-        } else {
+        } else if (this._token instanceof MutableToken) {
           this._token.cancel();
         }
       }
@@ -1327,22 +1327,15 @@ var require_semaphore = __commonJS({
           throw new Error(`Too many thunks active`);
         }
         try {
-          const result = next.thunk();
-          if (result instanceof Promise) {
-            result.then((value) => {
-              this._active--;
-              next.resolve(value);
-              this.runNext();
-            }, (err) => {
-              this._active--;
-              next.reject(err);
-              this.runNext();
-            });
-          } else {
+          Promise.resolve(next.thunk()).then((value) => {
             this._active--;
-            next.resolve(result);
+            next.resolve(value);
             this.runNext();
-          }
+          }, (err) => {
+            this._active--;
+            next.reject(err);
+            this.runNext();
+          });
         } catch (err) {
           this._active--;
           next.reject(err);

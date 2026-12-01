@@ -16,6 +16,7 @@ import type { ConditionalBindingRun } from '../../types/conditional-binding-run.
 import type { _Context } from '../../types/context.type';
 import type { Effect } from '../../types/effect.type';
 import type { ElementBinding } from '../../types/element-binding.type';
+import type { ElementDirectives } from '../../types/element-directives.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderChildren } from '../../types/render-children.type';
@@ -80,8 +81,60 @@ import { connectChild } from '../try-scope/try-scope.util';
  */
 export function _renderElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
   element.structuralDirectives?.length || element.structuralConditionalBindings?.length
-    ? renderStructuralElement(parentNode, context, anchor, element)
-    : renderElement(parentNode, context, anchor, element);
+    ? _renderStructuralElement(parentNode, context, anchor, element)
+    : renderElement(parentNode, context, anchor, element, element.slot, prepareElement, ELEMENT_DIRECTIVES);
+}
+
+/**
+ * Renders an element holding only attributes, listeners, styling and children, see {@link _renderElement}: the compiler
+ * calls it for an element applying no directive, conditional binding, ref, content template, shared attribute or static
+ * content.
+ *
+ * N.B. Deliberate, to keep the bundle small: the compiler calls the function rendering what the element holds
+ * ({@link _renderPlainElement}, {@link _renderDirectiveElement}, {@link _renderBoundElement},
+ * {@link _renderStructuralElement}), so that the code of the directives, the conditional bindings, the refs, the content
+ * templates, the shared attributes and the structural directives reaches only the bundle of an application whose
+ * templates use them, which one function reading the constant would always keep. {@link _renderElement} stays for the
+ * templates compiled before. Do not call {@link _renderElement} from generated code.
+ *
+ * @param parentNode - The parent HTML element to append the new element to.
+ * @param context - The current template execution scope.
+ * @param anchor - The node to insert the element before, or `null` to append it.
+ * @param element - The element to render, a constant of the module of the template.
+ * @throws In the content of a `@try`, the error of the component the element is.
+ */
+export function _renderPlainElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
+  renderElement(parentNode, context, anchor, element, element.slot, null, null);
+}
+
+/**
+ * Renders an element applying directives or conditional bindings, but no ref, content template, shared attribute or
+ * static content, see {@link _renderPlainElement}: the elements `createComponent` creates too.
+ *
+ * @param parentNode - The parent HTML element to append the new element to.
+ * @param context - The current template execution scope.
+ * @param anchor - The node to insert the element before, or `null` to append it.
+ * @param element - The element to render, a constant of the module of the template.
+ * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
+ *   error of the component the element is.
+ */
+export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
+  renderElement(parentNode, context, anchor, element, element.slot, null, ELEMENT_DIRECTIVES);
+}
+
+/**
+ * Renders an element applying no structural directive, holding a ref, content templates, shared attributes or static
+ * content, see {@link _renderPlainElement}.
+ *
+ * @param parentNode - The parent HTML element to append the new element to.
+ * @param context - The current template execution scope.
+ * @param anchor - The node to insert the element before, or `null` to append it.
+ * @param element - The element to render, a constant of the module of the template.
+ * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
+ *   error of the component the element is.
+ */
+export function _renderBoundElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
+  renderElement(parentNode, context, anchor, element, element.slot, prepareElement, ELEMENT_DIRECTIVES);
 }
 
 /**
@@ -91,32 +144,25 @@ export function _renderElement(parentNode: Element, context: _Context, anchor: C
  * @param context - The current template execution scope.
  * @param anchor - The node to insert the element before, or `null` to append it.
  * @param config - The element to render.
+ * @param slot - The slot of the element in the context, if it is a top node of it.
+ * @param prepare - Applies the ref, the static content, the shared attributes and the content templates, when the element
+ *   may hold them.
+ * @param directives - Applies the conditional bindings and the directives, when the element may apply them.
  * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
  *   error of the component the element is.
  */
-function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot = config.slot): void {
-  const { attributes, events, conditionalBindings, directives, children, ref } = config;
+function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot: number | undefined, prepare: typeof prepareElement | null, directives: ElementDirectives | null): void {
+  const { attributes, events, children } = config;
   const nodeStrategy = getNodeStrategy(context);
   const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
-  if (ref) {
-    context[config.refSlot!] = element;
-    _setElementRef(element, ref);
-  }
-
   trackNode(element, parentNode, context, slot);
-  // A standard <template> the server wrote already holds its content: the parser of the browser put it there
-  if (config.content && !(element as HTMLTemplateElement).content.firstChild) {
-    element.innerHTML = toTrustedHtml(config.content, TEMPLATE_CONTENT_POLICY);
+  if (prepare) {
+    prepare(element, context, config);
   }
 
   // The bindings of `class` and `style` a host attribute may write keep themselves in the sources of the element
   if (config.styling) {
     _prepareStyling(element, config, context);
-  }
-
-  // The states of the other attributes the component or the directives write exist before the template writes them
-  if (config.shared) {
-    _prepareAttributes(element, config, context);
   }
 
   if (attributes?.length) {
@@ -127,18 +173,8 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
     bindEvents(element, context, events);
   }
 
-  // Passed like the inputs, before the component is connected: its first render reads them
-  if (config.templates) {
-    _setContentTemplates(element, context, config.templates);
-  }
-
   // The directives of the branches selected before the element is mounted are applied once it is
-  let binding: ElementBinding | undefined;
-  if (conditionalBindings?.length) {
-    binding = { element, mounted: false, pending: null };
-    bindConditionalBindings(context, conditionalBindings, binding, bindElementBranch);
-  }
-
+  const binding = directives ? directives.bind(element, context, config) : undefined;
   /*
     Element is inserted in the DOM after the bindings because it triggers:
     connected callback -> onInit -> registered effects that could read
@@ -149,18 +185,93 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
     component it is, at the same point. Inside a @try, the error of the component is thrown here
   */
   connectChild(nodeStrategy, element, parentNode, anchor);
-  if (binding) {
-    applyPendingDirectives(binding);
-  }
-
-  if (directives?.length) {
-    bindDirectives(element, context, directives);
+  if (directives) {
+    directives.apply(element, context, config, binding);
   }
 
   if (children) {
     renderElementChildren(element, context, nodeStrategy, children);
   }
 }
+
+/**
+ * Applies what only some elements hold, before their bindings: the ref naming the element, the static content of a
+ * standard `<template>`, the states of the attributes the component or the directives write too and the content
+ * templates, passed like the inputs, before the component is connected, since its first render reads them.
+ *
+ * @param element - The element created.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ */
+function prepareElement(element: Element, context: _Context, config: RenderElement): void {
+  const { ref } = config;
+  if (ref) {
+    context[config.refSlot!] = element;
+    _setElementRef(element, ref);
+  }
+
+  // A standard <template> the server wrote already holds its content: the parser of the browser put it there
+  if (config.content && !(element as HTMLTemplateElement).content.firstChild) {
+    element.innerHTML = toTrustedHtml(config.content, TEMPLATE_CONTENT_POLICY);
+  }
+
+  // The states of the other attributes the component or the directives write exist before the template writes them
+  if (config.shared) {
+    _prepareAttributes(element, config, context);
+  }
+
+  if (config.templates) {
+    _setContentTemplates(element, context, config.templates);
+  }
+}
+
+/**
+ * Binds the conditional bindings of an element before it is mounted.
+ *
+ * @param element - The element created.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ * @returns What applies the directives of the branches selected meanwhile once the element is mounted, if it has
+ *   conditional bindings.
+ * @throws When no custom directive is registered for the selector of a directive.
+ */
+function bindElementBranches(element: Element, context: _Context, config: RenderElement): ElementBinding | undefined {
+  const { conditionalBindings } = config;
+  if (!conditionalBindings?.length) {
+    return undefined;
+  }
+
+  const binding: ElementBinding = { element, mounted: false, pending: null };
+  bindConditionalBindings(context, conditionalBindings, binding, bindElementBranch);
+  return binding;
+}
+
+/**
+ * Applies the directives of an element once it is mounted: the ones of the branches of its conditional bindings selected
+ * meanwhile, then its own.
+ *
+ * @param element - The element mounted.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ * @param binding - What {@link bindElementBranches} returned.
+ * @throws When no custom directive is registered for the selector of a directive.
+ */
+function applyElementDirectives(element: Element, context: _Context, config: RenderElement, binding: ElementBinding | undefined): void {
+  if (binding) {
+    applyPendingDirectives(binding);
+  }
+
+  const { directives } = config;
+  if (directives?.length) {
+    bindDirectives(element, context, directives);
+  }
+}
+
+/**
+ * The steps applying the conditional bindings and the directives of an element, given to {@link renderElement} by the
+ * functions rendering elements that may apply them.
+ */
+const ELEMENT_DIRECTIVES: ElementDirectives = { bind: bindElementBranches, apply: applyElementDirectives };
 
 /**
  * Marks an element as mounted, then applies the directives of the branches of its conditional bindings selected before:
@@ -470,7 +581,7 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
  * @param config - The element, applying structural directives.
  * @throws When no structural directive is registered for a selector.
  */
-function renderStructuralElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement): void {
+export function _renderStructuralElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement): void {
   const { structuralDirectives, structuralConditionalBindings } = config;
   const block = getNodeStrategy(context).block(context, parentNode, anchor, 'structural', _SSR_MARKERS.structural, config.last, config.slot);
   const slot = containerSlot(context, config.container);
@@ -511,7 +622,7 @@ function adoptStructuralElement(element: StructuralElement, parentNode: Element,
   const elementContext = context[containerSlot(context, config.container) + CONTENT] as _Context;
   const rendered = element.rendered = checkRender(element) ?? block.marker === '1';
   swapNodeStrategy(elementContext, nodeStrategy.adopt(parentNode, block, rendered ? '1' : '0'));
-  rendered && renderElement(parentNode, elementContext, block.anchor, config, HEADER);
+  rendered && renderElement(parentNode, elementContext, block.anchor, config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
   nodeStrategy.close(parentNode, block);
 }
 
@@ -555,7 +666,7 @@ function updateStructuralElement(element: StructuralElement): void {
   const position = context[slot + POSITION] as Node;
   // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
   clear(elementContext, true, context);
-  shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER);
+  shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
 }
 
 /**
@@ -655,7 +766,7 @@ function bindStructuralDirectives(context: _Context, structuralDirectives: reado
 
 /**
  * Evaluates a structural directive, keeping its outcome: the callback of its effect (see
- * {@link renderStructuralElement}).
+ * {@link _renderStructuralElement}).
  *
  * A synchronous outcome is kept as soon as it is evaluated, an asynchronous one once it settles, unless the directive
  * was evaluated again, or its context destroyed, in the meantime: until then the directive keeps its previous outcome,

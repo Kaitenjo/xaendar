@@ -45,7 +45,7 @@ describe('generateElement', () => {
   it('generates a bare element as a constant of the module holding only its tag, without a function rendering its children', async () => {
     const { code, constants, functions, functionsToProcess } = await run('<div></div>');
 
-    expect(code).toEqual(['_renderElement(root, context, null, div0$element);']);
+    expect(code).toEqual(['_renderPlainElement(root, context, null, div0$element);']);
     expect(constants).toEqual(['const div0$element = { tagName: \'div\' };']);
     expect(functions).toEqual([]);
     expect(functionsToProcess?.size).toBe(0);
@@ -119,7 +119,7 @@ describe('generateElement', () => {
 
   it('forwards the anchor', async () => {
     const { code } = await run('<div></div>', new GeneratorContext(cache), 'anchor');
-    expect(code).toEqual(['_renderElement(root, context, anchor, div0$element);']);
+    expect(code).toEqual(['_renderPlainElement(root, context, anchor, div0$element);']);
   });
 
   it('generates literal attributes, written once, the ones of an expression reading no name, evaluated once, and the bindings of any other expression, as functions of the module', async () => {
@@ -199,7 +199,7 @@ describe('generateElement', () => {
       context.addSignalClassField('count');
       const result = await run('<my-el user-id="u" title="{\'heading\'}" count="{count()}" tone="dark" id="main"></my-el>', context);
 
-      expect(result.code).toEqual(['_renderElement(root, context, null, my_el0$element);']);
+      expect(result.code).toEqual(['_renderBoundElement(root, context, null, my_el0$element);']);
       expect(result.constants).toEqual([[
         'const my_el0$count$binding = {',
         '  name: \'count\',',
@@ -485,7 +485,7 @@ describe('generateElement', () => {
   it('names the function rendering the children in the constant of the element, and queues it', async () => {
     const { code, constants, functionsToProcess } = await run('<div><span></span></div>');
 
-    expect(code).toEqual(['_renderElement(root, context, null, div0$element);']);
+    expect(code).toEqual(['_renderPlainElement(root, context, null, div0$element);']);
     expect(constants).toEqual(['const div0$element = { tagName: \'div\', children: div0Children };']);
     expect(functionsToProcess?.get('div0Children')).toMatchObject({
       fn: { parentNode: 'div0' },
@@ -553,7 +553,7 @@ describe('generateElement', () => {
     ['math', 2]
   ])('names the namespace %s opens in its constant, with no code changing how the elements are created', async (tag, namespace) => {
     const { code, functionsToProcess, constants } = await run(`<${tag}><b></b></${tag}>`);
-    expect(code).toEqual([`_renderElement(root, context, null, ${tag}0$element);`]);
+    expect(code).toEqual([`_renderPlainElement(root, context, null, ${tag}0$element);`]);
     expect(constants).toEqual([`const ${tag}0$element = { tagName: '${tag}', namespace: ${namespace}, children: ${tag}0Children };`]);
     expect(functionsToProcess?.get(`${tag}0Children`)?.fn.precode).toBeUndefined();
   });
@@ -569,7 +569,7 @@ describe('generateElement', () => {
 
   it('creates the children of a foreignObject as HTML elements, keeping the foreignObject in the namespace of its parent', async () => {
     const { code, functionsToProcess, constants } = await run('<foreignObject><div></div></foreignObject>', new GeneratorContext(cache, 'svg'));
-    expect(code).toEqual(['_renderElement(root, context, null, foreignObject0$element);']);
+    expect(code).toEqual(['_renderPlainElement(root, context, null, foreignObject0$element);']);
     expect(constants).toEqual(['const foreignObject0$element = { tagName: \'foreignObject\', namespace: 1, children: foreignObject0Children };']);
     expect(functionsToProcess?.get('foreignObject0Children')?.fn.precode).toBeUndefined();
     expect(functionsToProcess?.get('foreignObject0Children')?.fn.context.namespace).toBe('html');
@@ -1227,7 +1227,7 @@ describe('generateElement', () => {
       const context = new GeneratorContext(cache);
       const { code } = await generateElement(parse('<div *first></div>'), 'td0', '0', context, null, false, true);
 
-      expect(code).toEqual(['_renderElement(td0, context, null, td0__div0$element);']);
+      expect(code).toEqual(['_renderStructuralElement(td0, context, null, td0__div0$element);']);
       expect(context.constantDeclarations).toEqual(['const td0__div0$element = { tagName: \'div\', structuralDirectives: [{ selector: \'first\' }], last: true };']);
     });
 
@@ -1342,7 +1342,7 @@ describe('generateElement', () => {
     it('names the namespace of an svg applying structural directives, which the runtime creates again in it', async () => {
       const { code, constants } = await run('<svg *first><g></g></svg>');
 
-      expect(code).toEqual(['_renderElement(root, context, null, svg0$element);']);
+      expect(code).toEqual(['_renderStructuralElement(root, context, null, svg0$element);']);
       expect(constants[0]).toContain('namespace: 1');
     });
   });

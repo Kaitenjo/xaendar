@@ -1,7 +1,8 @@
 import type { Constructor, Dictionary } from '@xaendar/types';
-import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EVENTS, INTERNAL_EXTENDS,INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_DIRECTIVES, INTERNAL_HOST_LISTENERS, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_REQUIRED_INPUTS, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LISTENERS, INTERNAL_BIND_HOST_STYLING, INTERNAL_EVENTS, INTERNAL_EXTENDS, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_DIRECTIVES, INTERNAL_HOST_LISTENERS, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_REQUIRED_INPUTS, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { HostAttributeBinding } from '../host/host-attribute-binding.type';
+import type { HostBinder } from '../host/host-binder.type';
 import type { HostListenerBinding } from '../host/host-listener-binding.type';
 import type { HydrateTrigger } from '../hydrate-trigger.type';
 import type { AttributeInput } from '../property/attribute-input.type';
@@ -57,6 +58,18 @@ export type WebComponentMetadata = {
    * The events the class listens to on its host element.
    */
   [INTERNAL_HOST_LISTENERS]?: HostListenerBinding[],
+  /**
+   * Binds the attributes of {@link INTERNAL_HOST_ATTRIBUTES}: set by `@HostAttribute` for an attribute.
+   */
+  [INTERNAL_BIND_HOST_ATTRIBUTES]?: HostBinder,
+  /**
+   * Binds the classes, the style and the parts of {@link INTERNAL_HOST_ATTRIBUTES}: set by `@HostAttribute` for one of them.
+   */
+  [INTERNAL_BIND_HOST_STYLING]?: HostBinder,
+  /**
+   * Adds the listeners of {@link INTERNAL_HOST_LISTENERS}: set by `@HostListener`.
+   */
+  [INTERNAL_BIND_HOST_LISTENERS]?: HostBinder,
   /**
    * The trigger hydrating the elements of the component rendered on the server, declared by `ssr.hydrate` of
    * `@WebComponent`.

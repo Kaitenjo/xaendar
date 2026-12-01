@@ -1,12 +1,10 @@
 import { CSS_UNITS, describeUnsafeAttribute, toCssPropertyName } from '@xaendar/internals';
-import type { DecoratorMetadataContext } from '@xaendar/types';
-import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
-import type { EventHost } from '../../types/event/event-host.type';
+import { INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
+import type { HostAttributeMemberContext } from '../../types/host/host-attribute-member-context.type';
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
-import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _addHostMetadata } from '../../utils/host-bindings/host-bindings.util';
+import { _addHostMetadata, _bindHostAttributes, _bindHostStyling } from '../../utils/host-bindings/host-bindings.util';
 import { SECURITY } from '../../utils/security/security.util';
 
 /**
@@ -101,17 +99,66 @@ const STYLE_PROPERTY_RE = /^([a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
  */
 export function HostAttribute<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
   const binding = toBinding(name);
-  return (_value: unknown, context: DecoratorMetadataContext<ClassFieldDecoratorContext<EventHost> | ClassGetterDecoratorContext<EventHost> | ClassAccessorDecoratorContext<EventHost>, WebComponentMetadata>): void => {
-    if (context.static) {
-      throw new Error(`@HostAttribute('${name}') cannot decorate the static member ${String(context.name)}`);
+  return (_value: unknown, context: HostAttributeMemberContext): void => {
+    if (binding.kind === 'attribute') {
+      addAttribute(name, context, binding);
+      return;
     }
 
-    if (binding.kind !== 'attribute' && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(({ kind, name: bound }) => kind === binding.kind && bound === binding.name)) {
+    checkMember(name, context);
+    if (context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(({ kind, name: bound }) => kind === binding.kind && bound === binding.name)) {
       throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
     }
 
     _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+    context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
   };
+}
+
+/**
+ * Declares the attribute an input of `@Property` reflects, as `@HostAttribute` does for an attribute: the classes, the
+ * style and the parts, which `reflect` cannot name, are left out.
+ *
+ * N.B. Deliberate, to keep the bundle small: every application bundles `@Property`, which calls this function instead of
+ * `@HostAttribute`, so that the parsing of the names of the styling and the code binding the styling of the host
+ * (`_bindHostStyling`) reach only the bundle of an application declaring them. Do not call `HostAttribute` from
+ * `@Property`.
+ *
+ * @param name - The name of the attribute.
+ * @param context - The context of the accessor of the input.
+ * @throws If the name is empty or names an attribute the browser runs while the `rejectUnsafeBindings` of the `security`
+ *   of `xaendar.json` is on, or the accessor is static.
+ */
+export function _reflectAttribute(name: string, context: HostAttributeMemberContext): void {
+  addAttribute(name, context, toAttributeBinding(name));
+}
+
+/**
+ * Adds the binding of an attribute to the metadata of the class, with the function binding the attributes of its host
+ * (see `_bindHost`).
+ *
+ * @param name - The name given to `@HostAttribute`.
+ * @param context - The context of the member decorated.
+ * @param binding - The binding of the attribute, without the member reading it.
+ * @throws If the member is static.
+ */
+function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'read'>): void {
+  checkMember(name, context);
+  _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+  context.metadata[INTERNAL_BIND_HOST_ATTRIBUTES] = _bindHostAttributes;
+}
+
+/**
+ * Checks that the member decorated by `@HostAttribute` belongs to the instances.
+ *
+ * @param name - The name given to `@HostAttribute`.
+ * @param context - The context of the member decorated.
+ * @throws If the member is static.
+ */
+function checkMember(name: string, context: HostAttributeMemberContext): void {
+  if (context.static) {
+    throw new Error(`@HostAttribute('${name}') cannot decorate the static member ${String(context.name)}`);
+  }
 }
 
 /**
@@ -130,9 +177,6 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
     case 'style':
     case 'part':
       return { name: '', kind: name };
-
-    case '':
-      throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
 
   if (name.startsWith(CLASS_PREFIX)) {
@@ -159,6 +203,22 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
     }
 
     return { name: part, kind: 'part' };
+  }
+
+  return toAttributeBinding(name);
+}
+
+/**
+ * Reads the binding of an attribute given to `@HostAttribute`.
+ *
+ * @param name - The name of the attribute.
+ * @returns The binding, without the member reading it.
+ * @throws If the name is empty, or names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
+ *   `xaendar.json` asks.
+ */
+function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'read'> {
+  if (!name) {
+    throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
 
   const unsafe = SECURITY.rejectUnsafeBindings ? describeUnsafeAttribute(name) : undefined;

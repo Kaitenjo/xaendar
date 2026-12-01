@@ -96,7 +96,7 @@ describe('Generator', () => {
       'function for0(for0, parentContext, items0, i0, anchor, nodeStrategy) {',
       '  const context = _scope(parentContext, _layout1, nodeStrategy);',
       '  _iterationVariables(context, items0, i0, for0Variables);',
-      '  _renderElement(for0, context, anchor, for0__p0$element);',
+      '  _renderPlainElement(for0, context, anchor, for0__p0$element);',
       '  return context;',
       '}',
       '',
@@ -129,13 +129,13 @@ describe('Generator', () => {
       expect(code).toContain([
         '  const context = _scope(null, _layout0, nodeStrategy, this);',
         '  _declare(context, 5);',
-        '  _renderElement(root, context, null, button0$element);'
+        '  _renderPlainElement(root, context, null, button0$element);'
       ].join('\n'));
       expect(code).toContain('const _layout0 = { size: 6, nodes: 6, variables: [\'name\'] };');
       expect(code).toContain('function button0$on_click(context) {\n  this.highlight(_read(context, 0, 5));\n}');
       // The root of a render tracks no node: no element gets a slot there
       expect(code).toContain('const label1__input1$element = { tagName: \'input\', ref: \'name\', refSlot: 5 };');
-      expect(code).toContain('_renderElement(label1, context, null, label1__input1$element);');
+      expect(code).toContain('_renderBoundElement(label1, context, null, label1__input1$element);');
     });
 
     it('declares the variables of a block in the function rendering it', async () => {
@@ -205,7 +205,7 @@ describe('Generator', () => {
         '  const context = _scope(parentContext, _layout1);',
         '  _declare(context, 5);'
       ].join('\n'));
-      expect(code).toContain('_renderElement(div0, context, null, div0__input0$element);\n  return context;\n}');
+      expect(code).toContain('_renderBoundElement(div0, context, null, div0__input0$element);\n  return context;\n}');
       // Outside of its scope the name reads the component
       expect(code).toContain('function p1$text0(context) {\n  return this.inner;\n}');
     });
@@ -213,7 +213,7 @@ describe('Generator', () => {
     it('renders the children of an element without structural directives in the context of the element, declaring nothing', async () => {
       const code = await generate('<div><input #field /></div>');
 
-      expect(code).toContain('function div0Children(div0, context) {\n  _renderElement(div0, context, null, div0__input0$element);\n}');
+      expect(code).toContain('function div0Children(div0, context) {\n  _renderBoundElement(div0, context, null, div0__input0$element);\n}');
     });
 
     it('declares the @let and the templates of the children of an element without structural directives in the scope holding the element, creating no context for them', async () => {
@@ -237,7 +237,7 @@ describe('Generator', () => {
     it('renders the children of an element a structural directive is applied to in the context of the element when they declare nothing', async () => {
       const code = await generate('<div *visible><p>{ name }</p></div>');
 
-      expect(code).toContain('function div0Children(div0, context) {\n  _renderElement(div0, context, null, div0__p0$element);\n}');
+      expect(code).toContain('function div0Children(div0, context) {\n  _renderPlainElement(div0, context, null, div0__p0$element);\n}');
       expect(code).not.toContain('return context;\n}\n\nfunction div0__p0Children');
     });
 
@@ -290,7 +290,7 @@ describe('Generator', () => {
         '  const context = _scope(parentContext, _layout1, nodeStrategy);',
         '  context[5] = params[0];',
         '  context[6] = params[1];',
-        `  _renderElement(template_row_${start}, context, anchor, template_row_${start}__p0$element);`
+        `  _renderPlainElement(template_row_${start}, context, anchor, template_row_${start}__p0$element);`
       ].join('\n'));
       expect(code).toContain(`_renderText(template_row_${start}__p0, context, template_row_${start}__p0$text0$binding, null, true);`);
       expect(code).toContain('function render0$args(context) {\n  return [this.name(), 1];\n}');
@@ -317,7 +317,7 @@ describe('Generator', () => {
     it('declares the element refs and the templates of the content of a template in its scope', async () => {
       const code = await generate('<template row()><input #field /><template inner() /></template>');
 
-      expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5\);\n {2}_renderElement\(/);
+      expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5\);\n {2}_renderBoundElement\(/);
       expect(code).toContain('const _layout1 = { size: 7, nodes: 6, variables: [\'field\'] };');
       expect(code).toMatch(/const template_inner_(\d+)\$template = \{ render: template_inner_\1, parameters: \[\] \};/);
     });
@@ -325,7 +325,7 @@ describe('Generator', () => {
     it('creates the content of a template in the namespace of its declaration, and renders it there', async () => {
       const code = await generate('<svg><template dot(x: number)><circle /></template><g>@render dot(1)</g></svg><div>@render other()</div><svg><foreignObject><template other()><p /></template></foreignObject></svg>');
 
-      expect(code).toMatch(/function template_dot_\d+\(template_dot_\d+, parentContext, anchor, params, nodeStrategy\) \{\n {2}const context = _scope\(parentContext, _layout1, nodeStrategy\);\n {2}context\[5\] = params\[0\];\n {2}_renderElement\(/);
+      expect(code).toMatch(/function template_dot_\d+\(template_dot_\d+, parentContext, anchor, params, nodeStrategy\) \{\n {2}const context = _scope\(parentContext, _layout1, nodeStrategy\);\n {2}context\[5\] = params\[0\];\n {2}_renderPlainElement\(/);
       expect(code).toMatch(/const template_dot_\d+__circle0\$element = \{ tagName: 'circle', namespace: 1, slot: 6 \};/);
       // A template declared in a <foreignObject> creates HTML elements, wherever it is rendered
       expect(code).toMatch(/const template_other_\d+__p0\$element = \{ tagName: 'p', slot: 5 \};/);
@@ -444,12 +444,12 @@ describe('Generator', () => {
   it('renders the content of every flow-control block before the anchor of the block', async () => {
     const code = await generate('@if (a) { <i></i> }@switch (m) { @case (1) { <b></b> } @default { <u></u>@if (n) { <s></s> } } }@for (i of items; track i) { <li></li> }<p></p>');
 
-    expect(code).toContain('_renderElement(if0, context, anchor, if0__i0$element);');
-    expect(code).toContain('_renderElement(case1_0, context, anchor, case1_0__b0$element);');
-    expect(code).toContain('_renderElement(default1, context, anchor, default1__u0$element);');
+    expect(code).toContain('_renderPlainElement(if0, context, anchor, if0__i0$element);');
+    expect(code).toContain('_renderPlainElement(case1_0, context, anchor, case1_0__b0$element);');
+    expect(code).toContain('_renderPlainElement(default1, context, anchor, default1__u0$element);');
     expect(code).toContain('_if(default1, context, anchor, default1__if1$if);');
-    expect(code).toContain('_renderElement(for2, context, anchor, for2__li0$element);');
-    expect(code).toContain('_renderElement(root, context, null, p3$element);');
+    expect(code).toContain('_renderPlainElement(for2, context, anchor, for2__li0$element);');
+    expect(code).toContain('_renderPlainElement(root, context, null, p3$element);');
   });
 
   it('names the branches of an @if nested directly in an @else after the outer branch', async () => {
@@ -469,15 +469,15 @@ describe('Generator', () => {
     ].join('\n'));
     expect(code.match(/function if0\(/g)).toHaveLength(1);
     expect(code.match(/function else0\(/g)).toHaveLength(1);
-    expect(code).toContain('_renderElement(else0__if0, context, anchor, else0__if0__i0$element);');
-    expect(code).toContain('_renderElement(else0__else0, context, anchor, else0__else0__u0$element);');
+    expect(code).toContain('_renderPlainElement(else0__if0, context, anchor, else0__if0__i0$element);');
+    expect(code).toContain('_renderPlainElement(else0__else0, context, anchor, else0__else0__u0$element);');
   });
 
   it('names the content of the @else if and @else branches after their own branch', async () => {
     const code = await generate('<p></p>@if (a) { <b>x</b> } @else if (c) { <b>y</b> } @else { <b>z</b> }<p></p>');
 
-    expect(code).toContain('_renderElement(elseIf1_0, context, anchor, elseIf1_0__b0$element);');
-    expect(code).toContain('_renderElement(else1, context, anchor, else1__b0$element);');
+    expect(code).toContain('_renderPlainElement(elseIf1_0, context, anchor, elseIf1_0__b0$element);');
+    expect(code).toContain('_renderPlainElement(else1, context, anchor, else1__b0$element);');
     expect(code).toContain('_renderLiteralText(if1__b0, context, \'x\', null);');
     expect(code).toContain('_renderLiteralText(elseIf1_0__b0, context, \'y\', null);');
     expect(code).toContain('_renderLiteralText(else1__b0, context, \'z\', null);');
@@ -497,7 +497,7 @@ describe('Generator', () => {
         '};'
       ].join('\n'));
       expect(code).toContain('_if(td0, context, null, td0__if0$if);');
-      expect(code).toContain('_renderElement(td0__if0, context, null, td0__if0__b0$element);');
+      expect(code).toContain('_renderPlainElement(td0__if0, context, null, td0__if0__b0$element);');
       expect(code).toContain([
         'const switch1$switch = {',
         '  expression: switch1$expression,',
@@ -507,7 +507,7 @@ describe('Generator', () => {
         '  branches: [{ condition: null, block: default1, base: 7, size: 1, nodes: [0] }]',
         '};'
       ].join('\n'));
-      expect(code).toContain('_renderElement(default1, context, null, default1__i0$element);');
+      expect(code).toContain('_renderPlainElement(default1, context, null, default1__i0$element);');
     });
 
     it('makes the last block of the content of a last block last too, at any depth', async () => {
@@ -526,10 +526,10 @@ describe('Generator', () => {
       expect(code).toContain('  block: if0__case1_0__for0,\n  last: true,\n  update: _runFor,\n  effect: 0\n};');
       expect(code).toContain('_for(if0__case1_0, context, null, if0__case1_0__for0$for);');
       // The body of the @for keeps its anchor
-      expect(code).toContain('_renderElement(if0__case1_0__for0, context, anchor, if0__case1_0__for0__li0$element);');
+      expect(code).toContain('_renderPlainElement(if0__case1_0__for0, context, anchor, if0__case1_0__for0__li0$element);');
       expect(code).toContain('const else0__try0$try = { content: else0__try0, catch: else0__catch0, last: true };');
-      expect(code).toContain('_renderElement(else0__try0, context, null, else0__try0__u0$element);');
-      expect(code).toContain('_renderElement(else0__catch0, context, null, else0__catch0__s0$element);');
+      expect(code).toContain('_renderPlainElement(else0__try0, context, null, else0__try0__u0$element);');
+      expect(code).toContain('_renderPlainElement(else0__catch0, context, null, else0__catch0__s0$element);');
     });
 
     it('is not last when a rendered sibling follows it, and is when only @let and <template> do', async () => {

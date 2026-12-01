@@ -48,7 +48,10 @@ function childrenOf(context: Context): Context[] {
 }
 const {
   _removeAttribute,
+  _renderBoundElement,
+  _renderDirectiveElement,
   _renderElement,
+  _renderPlainElement,
   _resetProperty,
   _setExpressionInput,
   _setExpressionProperty,
@@ -68,6 +71,7 @@ const { _removeStyling, _setExpressionStyling, _setStyling } = await import('../
 const { _getAppliedDirectives } = await import('../applied-directives/applied-directives.util');
 const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
+const { _bindHostAttributes } = await import('../host-bindings/host-bindings.util');
 
 type Context = _Context;
 
@@ -506,6 +510,54 @@ describe('property setters', () => {
   });
 });
 
+describe('the render functions the compiler chooses', () => {
+  const content = '<li>x</li>';
+
+  it('renders with _renderPlainElement the attributes and the children, leaving out what the other elements hold', () => {
+    const parent = document.createElement('div');
+    const context = createRoot();
+    _renderPlainElement(parent, context, null, {
+      tagName: 'template',
+      attributes: [{ name: 'title', value: 'plain', setter: _setProperty }],
+      content,
+      ref: 'panel',
+      refSlot: HEADER,
+      directives: [{ selector: 'label' }],
+      children: (element: Element) => {
+        element.setAttribute('data-children', '');
+        return undefined;
+      }
+    });
+
+    const template = parent.firstChild as HTMLTemplateElement;
+    expect(template.getAttribute('title')).toBe('plain');
+    expect(template.hasAttribute('data-children')).toBe(true);
+    expect(template.innerHTML).toBe('');
+    expect(context[HEADER]).not.toBe(template);
+    expect(LabelDirective.instances.some(instance => instance.element === template)).toBe(false);
+  });
+
+  it('renders with _renderDirectiveElement the directives, leaving out the ref, the content, the shared attributes and the templates', () => {
+    const parent = document.createElement('div');
+    _renderDirectiveElement(parent, createRoot(), null, { tagName: 'template', content, directives: [{ selector: 'label' }] });
+
+    const template = parent.firstChild as HTMLTemplateElement;
+    expect(template.innerHTML).toBe('');
+    expect(LabelDirective.instances.at(-1)!.element).toBe(template);
+  });
+
+  it('renders with _renderBoundElement the ref, the content and the directives', () => {
+    const parent = document.createElement('div');
+    const context = createRoot();
+    _renderBoundElement(parent, context, null, { tagName: 'template', content, ref: 'panel', refSlot: HEADER, directives: [{ selector: 'label' }] });
+
+    const template = parent.firstChild as HTMLTemplateElement;
+    expect(template.innerHTML).toBe(content);
+    expect(context[HEADER]).toBe(template);
+    expect(LabelDirective.instances.at(-1)!.element).toBe(template);
+  });
+});
+
 describe('_renderElement', () => {
   it('creates and mounts the element', () => {
     const parent = document.createElement('div');
@@ -911,7 +963,7 @@ describe('_renderElement', () => {
 
     it('merges an attribute of a branch with the one a directive of the element writes, giving the value of the directive back when the branch is no longer selected', async () => {
       const TitledDirective = class extends CustomDirective { };
-      Object.defineProperty(TitledDirective, Symbol.for('Symbol.metadata'), { value: { hostAttributes: [{ name: 'title', kind: 'attribute', read: () => 'directive' }] } });
+      Object.defineProperty(TitledDirective, Symbol.for('Symbol.metadata'), { value: { hostAttributes: [{ name: 'title', kind: 'attribute', read: () => 'directive' }], bindHostAttributes: _bindHostAttributes } });
       _defineDirective('titled', TitledDirective);
       const enabled = signal(true);
       const element = render(document.createElement('div'), createRoot(), {

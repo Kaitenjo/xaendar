@@ -69,6 +69,44 @@ function disconnectHostDirective(directive: CustomDirective): void {
 }
 
 /**
+ * Sets the inputs the server rendered the element with, when it is the root of a page rendered on the server, or a
+ * component a static one renders: no template sets them in the browser, so `renderToString` writes them into the
+ * `data-xd-inputs` attribute of the element, by the names of their properties. Read only while the element hydrates,
+ * they are set into the input signals, the ones its host directives expose included, as `renderToString` set them, and
+ * the attribute is removed, so that the element is the one the browser would render.
+ *
+ * N.B. The attribute is part of the HTML, which may not come from the server: a name that is not an input throws,
+ * never assigned to the element, or HTML injected with it (`data-xd-inputs='{"innerHTML": …}'`) would write any property
+ * of the element, its `innerHTML` or its prototype (`__proto__`) included. Do not assign the values to the properties.
+ *
+ * N.B. A function of the module, not a method: the bundler never leaves out a method, even one nothing calls, so a method
+ * would keep the parsing of the transferred state in an application not rendered on the server, where the call under
+ * `HYDRATION` is dropped. Do not turn it into a method of `CustomElement`.
+ *
+ * @param element - The element hydrating.
+ * @throws When a name written into the attribute is not an input of the component.
+ */
+function restoreServerInputs(element: CustomElement): void {
+  if (!element.hasAttribute(_SERVER_INPUTS_ATTRIBUTE)) {
+    return;
+  }
+
+  const serialized = element.getAttribute(_SERVER_INPUTS_ATTRIBUTE)!;
+  element.removeAttribute(_SERVER_INPUTS_ATTRIBUTE);
+  const inputs = _parseState<Record<string, unknown>>(serialized);
+  const names = keys(inputs);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    const input: unknown = element[name as keyof CustomElement];
+    if (!isInputSignal(input)) {
+      throw new Error(`${element.constructor.name} does not declare an input named "${name}", written into its ${_SERVER_INPUTS_ATTRIBUTE} attribute`);
+    }
+
+    input.set(inputs[name], INPUT_SIGNAL_SET_SYMBOL);
+  }
+}
+
+/**
  * Base class for all custom elements registered via `@WebComponent`.
  *
  * Extends `HTMLElement` with Shadow DOM support and the lifecycle hooks
@@ -290,7 +328,7 @@ export class CustomElement extends HTMLElement {
    * page before the runtime was there.
    *
    * Sets the inputs the server rendered the element with, when it is the root of a page rendered on the server (see
-   * {@link _restoreServerInputs}) and the inline style the server moved into a `<style>` (see `adoptHostServerStyle`),
+   * {@link restoreServerInputs}) and the inline style the server moved into a `<style>` (see `adoptHostServerStyle`),
    * adopts the stylesheet registered for this component class (see `_defineRender`), if any,
    * and invokes `onInit`, if declared. Then triggers the render by invoking the compiler-generated render
    * function registered for it, which builds the Shadow DOM tree, or adopts the one the server rendered, and sets up
@@ -409,7 +447,7 @@ export class CustomElement extends HTMLElement {
     }
 
     if (hydrating) {
-      this._restoreServerInputs();
+      restoreServerInputs(this);
       // The root of a page, or a component a static one renders: no component adopting it took its inline style
       adoptHostServerStyle(this);
     }
@@ -472,8 +510,13 @@ export class CustomElement extends HTMLElement {
       root.replaceChildren();
     }
 
-    // The first render of an element rendered on the server adopts its nodes, any other one creates them
-    const nodeStrategy = serverRoot ? claimShadowRoot(root) : CREATE_NODES;
+    /*
+      The first render of an element rendered on the server adopts its nodes, any other one creates them.
+      N.B. `HYDRATION` is read here although `serverRoot` is never `true` without it: the bundler does not carry the
+      `false` it folds into `_connect` over to a parameter, and would keep `claimShadowRoot`, the adoption of the nodes and
+      the triggers of the hydration in an application not rendered on the server. Do not drop it
+    */
+    const nodeStrategy = HYDRATION && serverRoot ? claimShadowRoot(root) : CREATE_NODES;
     this._start();
     /*
       The context of the render exists only once the render has ended: the effects and the components
@@ -520,39 +563,6 @@ export class CustomElement extends HTMLElement {
   private _clearHostDirectivesContext(): void {
     if (this._hostDirectivesContext) {
       clear(this._hostDirectivesContext, false);
-    }
-  }
-
-  /**
-   * Sets the inputs the server rendered the element with, when it is the root of a page rendered on the server, or a
-   * component a static one renders: no template sets them in the browser, so `renderToString` writes them into the
-   * `data-xd-inputs` attribute of the element, by the names of their properties. Read only while the element hydrates,
-   * they are set into the input signals, the ones its host directives expose included, as `renderToString` set them, and
-   * the attribute is removed, so that the element is the one the browser would render.
-   *
-   * N.B. The attribute is part of the HTML, which may not come from the server: a name that is not an input throws,
-   * never assigned to the element, or HTML injected with it (`data-xd-inputs='{"innerHTML": …}'`) would write any property
-   * of the element, its `innerHTML` or its prototype (`__proto__`) included. Do not assign the values to the properties.
-   *
-   * @throws When a name written into the attribute is not an input of the component.
-   */
-  private _restoreServerInputs(): void {
-    if (!this.hasAttribute(_SERVER_INPUTS_ATTRIBUTE)) {
-      return;
-    }
-
-    const serialized = this.getAttribute(_SERVER_INPUTS_ATTRIBUTE)!;
-    this.removeAttribute(_SERVER_INPUTS_ATTRIBUTE);
-    const inputs = _parseState<Record<string, unknown>>(serialized);
-    const names = keys(inputs);
-    for (let i = 0; i < names.length; i++) {
-      const name = names[i];
-      const input: unknown = this[name as keyof this];
-      if (!isInputSignal(input)) {
-        throw new Error(`${this.constructor.name} does not declare an input named "${name}", written into its ${_SERVER_INPUTS_ATTRIBUTE} attribute`);
-      }
-
-      input.set(inputs[name], INPUT_SIGNAL_SET_SYMBOL);
     }
   }
 

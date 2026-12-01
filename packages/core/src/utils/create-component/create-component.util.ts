@@ -19,7 +19,7 @@ import { _scope, addCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../con
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { _resolveHostDirectives } from '../host-directives/host-directives.util';
 import { _toPropertyName } from '../input-names/input-names.util';
-import { _renderElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput } from '../render-element/render-element.util';
+import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 
 /**
@@ -97,7 +97,7 @@ export function _createComponent<
 
   const { attributes, events, conditionalBindings, directives } = bindings;
   const element = untracked(() => {
-    _renderElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
+    _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
     // The element is the first node tracked by the context, the only one rendered in it
     const element = context[HEADER] as Component;
     // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element

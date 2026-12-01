@@ -32,6 +32,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 ## Generated code
 
 - Creating and adopting nodes use the same code. Layouts are written last (`LAYOUT_PLACEHOLDER`), since children are generated after their element.
+- An element is rendered by the runtime function of what it holds (`getRenderFunction`): structural directives, then a ref, content templates, shared attributes or static content, then directives or conditional bindings, else plain. Never emit `_renderElement`, which keeps all of them in the bundle.
 - Everything passed to the runtime is identical across instances, so it is declared once per module: one constant per element/block (`declareConstant`) and one module function per expression (`declareFunction`/`declareExpression`). Functions receive the context (handlers then `$event`; the track then item and implicit variables) and read members as `this`; block functions are never `.bind(this)`.
 - Names: element/block + `$` + role (`td0$on_click`, `div0__if0$if`), a number appended when taken. Lists a configuration does not declare are omitted.
 

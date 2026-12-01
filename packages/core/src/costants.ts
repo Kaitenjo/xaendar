@@ -44,6 +44,21 @@ export const INTERNAL_HOST_ATTRIBUTES = 'hostAttributes';
  */
 export const INTERNAL_HOST_LISTENERS = 'hostListeners';
 /**
+ * Internal metadata key holding the function binding the attributes a class declares with `@HostAttribute` on its host
+ * element, set by the decorator (see `_bindHost`).
+ */
+export const INTERNAL_BIND_HOST_ATTRIBUTES = 'bindHostAttributes';
+/**
+ * Internal metadata key holding the function binding the classes, the style and the parts a class declares with
+ * `@HostAttribute` on its host element, set by the decorator (see `_bindHost`).
+ */
+export const INTERNAL_BIND_HOST_STYLING = 'bindHostStyling';
+/**
+ * Internal metadata key holding the function adding the listeners a class declares with `@HostListener`, set by the
+ * decorator (see `_bindHost`).
+ */
+export const INTERNAL_BIND_HOST_LISTENERS = 'bindHostListeners';
+/**
  * Key of the trigger a `@WebComponent` declares in the metadata of its class (see `WebComponentOptions`).
  */
 export const INTERNAL_HYDRATE = 'hydrate';
