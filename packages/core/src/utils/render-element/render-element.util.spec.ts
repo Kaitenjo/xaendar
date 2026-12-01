@@ -68,6 +68,7 @@ const { _removeStyling, _setExpressionStyling, _setStyling } = await import('../
 const { _getAppliedDirectives } = await import('../applied-directives/applied-directives.util');
 const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
+const { _bindHostAttributes } = await import('../host-bindings/host-bindings.util');
 
 type Context = _Context;
 
@@ -911,7 +912,7 @@ describe('_renderElement', () => {
 
     it('merges an attribute of a branch with the one a directive of the element writes, giving the value of the directive back when the branch is no longer selected', async () => {
       const TitledDirective = class extends CustomDirective { };
-      Object.defineProperty(TitledDirective, Symbol.for('Symbol.metadata'), { value: { hostAttributes: [{ name: 'title', kind: 'attribute', read: () => 'directive' }] } });
+      Object.defineProperty(TitledDirective, Symbol.for('Symbol.metadata'), { value: { hostAttributes: [{ name: 'title', kind: 'attribute', read: () => 'directive' }], bindHostAttributes: _bindHostAttributes } });
       _defineDirective('titled', TitledDirective);
       const enabled = signal(true);
       const element = render(document.createElement('div'), createRoot(), {
