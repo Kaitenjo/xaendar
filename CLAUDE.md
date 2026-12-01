@@ -6,7 +6,7 @@ This monorepo holds the `@xaendar/*` packages. They import each other through th
 
 ## Rules
 
-`.claude/rules/` loads by path: `code-style.md`, `class-members.md`, `typescript.md`, `jsdoc.md` (every `.ts`), `runtime-memory.md` (the per-instance code of the runtime packages), `testing.md` (specs), `templates.md` (templates), `docs.md` (`src/docs`, public APIs), `release.md` (schematics, workflows, package builds), `claude-plugin.md` (what to update in the plugin), and `packages/`: one file per package plus `template-runtime.md`, the model `compiler`, `core`, `ssr-compiler` and `ssr` share.
+`.claude/rules/` loads by path: `typescript.md` (every `.ts`), `testing.md` (specs), `docs.md` (`src/docs`, public APIs), `release.md` (schematics, workflows, package builds), `claude-plugin.md` (what to update in the plugin), and `packages/`: one file per package plus `template-runtime.md`, the model `compiler`, `core`, `ssr-compiler` and `ssr` share.
 
 ## Commands
 

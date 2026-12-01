@@ -3,13 +3,13 @@ paths:
   - "packages/*/src/**"
   - "src/docs/src/i18n/**"
   - "src/docs/src/pages/**"
-  - ".claude/rules/{class-members,code-style,templates,typescript}.md"
+  - ".claude/rules/typescript.md"
   - "plugins/xaendar/**"
 ---
 
 # Claude Code plugin
 
-`plugins/xaendar` (listed by `.claude-plugin/marketplace.json`) teaches Claude to write applications with Xaendar. When a change alters what users see (a public API, a template construct, a message, a CLI command, the build, the styles, a built-in directive) or a convention of `class-members.md`, `code-style.md`, `templates.md`, `typescript.md`, update in the same task:
+`plugins/xaendar` (listed by `.claude-plugin/marketplace.json`) teaches Claude to write applications with Xaendar. When a change alters what users see (a public API, a template construct, a message, a CLI command, the build, the styles, a built-in directive) or a code convention, update in the same task:
 
 - `skills/xaendar/SKILL.md` and the reference involved (`references/api/<package>.md`, `errors/<stage>.md`, `template-syntax.md`, `patterns.md`, `ssr.md`, `angular.md`; their sources are listed in `plugins/xaendar/README.md`). `@xaendar/directives` and `@xaendar/forms` exports go in `api/directives.md` and `api/forms.md`: the site has no API pages for them. A new reference file or a renamed one is listed in the References of `SKILL.md`.
 - The skills relying on it (`skills/check`, `new-component`, `new-directive`, `test`). A new pitfall goes in `agents/xaendar-reviewer.md`; a new convention in the Code conventions of `SKILL.md`, which the reviewer checks.
