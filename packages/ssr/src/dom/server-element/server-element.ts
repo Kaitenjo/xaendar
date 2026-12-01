@@ -1,5 +1,6 @@
 import { ServerStyleDeclaration } from '../server-style-declaration/server-style-declaration';
 import { ServerTokenList } from '../server-token-list/server-token-list';
+import type { ServerParentNode } from '../types/server-parent-node.type';
 
 /**
  * The characters a name of an attribute cannot hold, as `Element.setAttribute` checks it (a valid attribute local name
@@ -33,6 +34,14 @@ export class ServerElement {
    * The tag name of the element, assigned by the code creating it right after constructing it.
    */
   public localName!: string;
+  /**
+   * The node the element is written into, for the code reading the tree of the server DOM as it reads the one of a
+   * browser, such as a dependency injection looking up the providers of its ancestors: the document of the page for its
+   * root, the shadow root of the component rendering it, or the component whose light DOM holds it. Assigned to the
+   * components only, before their `onInit` (see `_renderComponent`): `null` for the other elements, which the server
+   * writes without keeping them, and for a component constructed out of a page.
+   */
+  public parentNode: ServerParentNode | null = null;
   /**
    * The attributes of the element, by name, in the order they are written.
    */

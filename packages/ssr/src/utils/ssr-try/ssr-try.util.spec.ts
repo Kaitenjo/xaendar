@@ -10,6 +10,7 @@ await vi.hoisted(async () => {
 });
 
 const { _scope } = await import('@xaendar/core');
+const { _createServerRuntime, _runOnServer } = await import('../server-runtime/server-runtime.util');
 
 /**
  * The layout of a scope holding its header alone, whose 5 slots the runtime reserves.
@@ -20,6 +21,21 @@ const { _ssrTry } = await import('./ssr-try.util');
 const context = _scope(null, EMPTY_LAYOUT);
 
 describe('_ssrTry', () => {
+  it('writes the @catch into the node the content was written into, also when the content throws in the light DOM of a component', () => {
+    const runtime = _createServerRuntime(undefined);
+    const document = runtime.parent;
+    let parent: unknown;
+
+    _runOnServer(runtime, () => _ssrTry([], context, () => {
+      runtime.parent = { nodeType: 11, parentNode: null } as never;
+      throw new Error('broken');
+    }, () => {
+      parent = runtime.parent;
+    }));
+
+    expect(parent).toBe(document);
+  });
+
   it('writes the content between the markers of a content rendered', () => {
     const out: ServerOutput = ['<p>'];
     const pending = Promise.resolve<ServerOutput>(['later']);

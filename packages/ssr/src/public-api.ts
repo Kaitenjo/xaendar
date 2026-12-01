@@ -5,6 +5,7 @@ export { _escapeAttribute, _escapeRawText, _escapeText, _ssrAttribute } from './
 export { _defineServerRender } from './utils/server-render-registry/server-render-registry.util';
 export { _ssrClientComponent, _ssrComponent, _ssrIsland, _ssrStartTag } from './utils/ssr-element/ssr-element.util';
 export * from './utils/ssr-items/ssr-items.util';
+export * from './utils/ssr-light-dom/ssr-light-dom.util';
 export * from './utils/ssr-structural/ssr-structural.util';
 export { _ssrRenderTemplate, _ssrRenderTemplateRef } from './utils/ssr-template/ssr-template.util';
 export { _ssrTry } from './utils/ssr-try/ssr-try.util';

@@ -26,7 +26,7 @@ describe('ServerGenerator', () => {
   it('writes the imports of the runtime helpers, then render creating the root context and writing the template', () => {
     expect(generate('<p>{ title() }</p>', ['title'])).toBe([
       'import { _checkUrl, _declare, _forItems, _iterationVariables, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrIsland, _ssrItemMarker, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
+      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
       'const _layout0 = { size: 5, nodes: 5 };',
       'function render(out) {',
       '  const context = _scope(null, _layout0, undefined, this);',
@@ -149,6 +149,35 @@ describe('ServerGenerator', () => {
 
     expect(code).toContain('_ssrStartTag(');
     expect(code.match(/data-xd-submit/g)).toHaveLength(1);
+  });
+
+  it('makes a component the parent of the components its light DOM renders, the blocks included, not one rendering only in the browser', () => {
+    const source = '<x-tabs><x-tab></x-tab>@if (open) { <x-tab></x-tab> }</x-tabs><x-map><x-tab></x-tab></x-map><x-card>text { label }</x-card>';
+    const metadata = { type: 'component', selector: 'x-map', clientOnly: {}, properties: new Map() } as unknown as ComponentMetadata;
+    const code = new ServerGenerator(source, parseTemplate(source), cache).generate([], [], [], [], new Set(['x-tabs']), [metadata]);
+    const render = code.slice(code.indexOf('function render'), code.indexOf('\n}\n') + 2).split('\n');
+
+    expect(render).toEqual([
+      'function render(out) {',
+      '  const context = _scope(null, _layout0, undefined, this);',
+      '  const x_tabs0$parent = _ssrEnterLightDom(_ssrIsland(out, context, x_tabs0$element));',
+      '  _ssrComponent(out, context, x_tabs0__x_tab0$element);',
+      '  out.push(\'</x-tab>\');',
+      '  if (globalThis.open) {',
+      '    out.push(\'<!--xd-if:0-->\');',
+      '    x_tabs0__if1.call(this, out, context);',
+      '  } else {',
+      '    out.push(\'<!--xd-if-->\');',
+      '  }',
+      '  _ssrLeaveLightDom(x_tabs0$parent);',
+      '  out.push(\'</x-tabs>\');',
+      '  _ssrClientComponent(out, context, x_map1$element, x_map1$client);',
+      '  _ssrComponent(out, context, x_map1__x_tab0$element);',
+      '  out.push(\'</x-tab></x-map>\');',
+      '  _ssrComponent(out, context, x_card2$element);',
+      '  out.push(\'text <!---->\' + _escapeText(this.label) + \'</x-card>\');',
+      '}'
+    ]);
   });
 
   it('writes the interactive components a static template renders through _ssrIsland, in the blocks too', () => {

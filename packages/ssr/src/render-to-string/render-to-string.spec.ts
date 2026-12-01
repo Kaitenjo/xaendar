@@ -293,6 +293,91 @@ describe('renderToString', () => {
     expect(await renderToString(TryingParent)).toContain('<!--xd-t:1--><p><!---->Child failed</p></template>');
   });
 
+  it('gives each component it constructs its parent in the browser: the document of the page, the shadow root rendering it, the component whose light DOM holds it, in the parts rendered later and after a @try too', async () => {
+    const elements = new Map<string, InstanceType<typeof CustomElement>>();
+    class ChainLeaf extends CustomElement {
+      public onInit(): void {
+        elements.set(this.getAttribute('name') ?? 'page', this);
+      }
+    }
+    class ChainFrame extends ChainLeaf {
+      public get innerName(): string {
+        return `${this.getAttribute('name')}-inner`;
+      }
+    }
+    class ChainBroken extends CustomElement {
+      public onInit(): void {
+        throw new Error('broken');
+      }
+    }
+    class ChainPage extends ChainLeaf { }
+    customElements.define('chain-leaf', ChainLeaf);
+    customElements.define('chain-frame', ChainFrame);
+    customElements.define('chain-broken', ChainBroken);
+    customElements.define('chain-page', ChainPage);
+    _defineServerRender(ChainLeaf, await compile('<i></i>'));
+    _defineServerRender(ChainBroken, await compile('<i></i>'));
+    _defineServerRender(ChainFrame, await compile('<slot></slot><chain-leaf name="{ innerName }"></chain-leaf>'));
+    _defineServerRender(ChainPage, await compile([
+      '<chain-frame name="frame"><chain-leaf name="projected"></chain-leaf></chain-frame>',
+      '<div><chain-leaf name="nested"></chain-leaf></div>',
+      '<b *delay(allow="{ true }")><chain-leaf name="late"></chain-leaf></b>',
+      '@try {<chain-frame name="tried"><chain-broken></chain-broken></chain-frame>} @catch (error) {<chain-leaf name="caught"></chain-leaf>}',
+      '<chain-leaf name="after"></chain-leaf>',
+      '<undefined-frame><chain-leaf name="undefined-frame"></chain-leaf></undefined-frame>'
+    ].join(''), [], [], [imported('directive', 'delay', { allow: 'allow' })]));
+
+    await renderToString(ChainPage);
+    const page = elements.get('page')!;
+    const parentOf = (name: string) => elements.get(name)!.parentNode;
+
+    expect(page.parentNode).toEqual({ nodeType: 9, parentNode: null });
+    expect(page.shadowRoot).toMatchObject({ nodeType: 11, parentNode: null });
+    expect(page.shadowRoot!.host).toBe(page);
+    expect(parentOf('projected')).toBe(elements.get('frame'));
+    expect(parentOf('frame-inner')).toBe(elements.get('frame')!.shadowRoot);
+    expect(parentOf('tried-inner')).toBe(elements.get('tried')!.shadowRoot);
+    const names = ['frame', 'nested', 'late', 'tried', 'caught', 'after', 'undefined-frame'];
+    expect(names.filter(name => parentOf(name) !== page.shadowRoot)).toEqual([]);
+  });
+
+  it('lets the code walking the tree, such as the injections of @xaendar/di, find the providers of the components above, with a root per page', async () => {
+    const { DIToken, Providers, inject, provideRoot, resetRoot } = await import('@xaendar/di');
+    const THEME = new DIToken<string>('THEME');
+    class PageCounter {
+      public static created = 0;
+      public readonly id = ++PageCounter.created;
+    }
+    class ThemedLabel extends CustomElement {
+      public theme = '';
+      public page = 0;
+
+      public onInit(): void {
+        this.theme = inject(this, THEME);
+        this.page = inject(this, PageCounter).id;
+      }
+    }
+    class ThemedPanel extends CustomElement { }
+    class ThemedPage extends CustomElement { }
+    Providers([{ token: THEME, value: 'dark' }])(ThemedPanel);
+    Providers([{ token: THEME, value: 'light' }])(ThemedPage);
+    provideRoot([PageCounter]);
+    customElements.define('themed-label', ThemedLabel);
+    customElements.define('themed-panel', ThemedPanel);
+    customElements.define('themed-page', ThemedPage);
+    _defineServerRender(ThemedLabel, await compile('<i>{ theme } { page }</i>'));
+    _defineServerRender(ThemedPanel, await compile('<slot></slot><themed-label></themed-label>'));
+    _defineServerRender(ThemedPage, await compile('<themed-label></themed-label><themed-panel><themed-label></themed-label></themed-panel>'));
+    const labels = (html: string) => html.match(/<i>.*?<\/i>/g)!.map(label => label.replace(/<[^>]*>/g, ''));
+
+    try {
+      expect(labels(await renderToString(ThemedPage))).toEqual(['light 1', 'dark 1', 'dark 1']);
+      expect(labels(await renderToString(ThemedPage))).toEqual(['light 2', 'dark 2', 'dark 2']);
+    } finally {
+      resetRoot();
+    }
+  });
+
   it('renders the @case of a @switch one of whose values is strictly equal to the value, or else the @default', async () => {
     const render = await compile('<div>@switch (kind) { @case (\'a\') {<i>a</i>} @case (\'b\', \'c\') {<i>b or c</i>} @default {<i>other</i>} }</div><p></p>');
     const kinds: unknown[] = ['a', 'c', 'z', 'b, c'];
