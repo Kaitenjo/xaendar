@@ -59,7 +59,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "depcheck": "^1.4.7",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "less": "^4.9.1",
     "nodemon": "^3.1.14",
