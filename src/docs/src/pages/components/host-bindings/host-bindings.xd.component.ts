@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Host bindings" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './host-bindings.xd.component.html'
 })
-export class ComponentsHostBindingsPage extends CustomElement {}
+export class ComponentsHostBindingsPage extends PageElement {}

@@ -1,37 +1,36 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.components.security.eyebrow') }
+  { t(i18n.translations(), 'pages.components.security.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.components.security.title') }
+  { t(i18n.translations(), 'pages.components.security.title') }
 </h1>
 <p class="lead">
-  { t(translations(), 'pages.components.security.lead') }
+  { t(i18n.translations(), 'pages.components.security.lead') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.components.security.summary.title') }
+  { t(i18n.translations(), 'pages.components.security.summary.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.security.summary.p1") />
 <h3>
-  { t(translations(), 'pages.components.security.summary.templates.title') }
+  { t(i18n.translations(), 'pages.components.security.summary.templates.title') }
 </h3>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.security.summary.th1') }
+          { t(i18n.translations(), 'pages.components.security.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th2') }
+          { t(i18n.translations(), 'pages.components.security.summary.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th3') }
+          { t(i18n.translations(), 'pages.components.security.summary.th3') }
         </th>
       </tr>
     </thead>
@@ -90,20 +89,20 @@
   </table>
 </div>
 <h3>
-  { t(translations(), 'pages.components.security.summary.host.title') }
+  { t(i18n.translations(), 'pages.components.security.summary.host.title') }
 </h3>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.security.summary.th1') }
+          { t(i18n.translations(), 'pages.components.security.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th2') }
+          { t(i18n.translations(), 'pages.components.security.summary.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th3') }
+          { t(i18n.translations(), 'pages.components.security.summary.th3') }
         </th>
       </tr>
     </thead>
@@ -127,20 +126,20 @@
   </table>
 </div>
 <h3>
-  { t(translations(), 'pages.components.security.summary.html.title') }
+  { t(i18n.translations(), 'pages.components.security.summary.html.title') }
 </h3>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.security.summary.th1') }
+          { t(i18n.translations(), 'pages.components.security.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th2') }
+          { t(i18n.translations(), 'pages.components.security.summary.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th3') }
+          { t(i18n.translations(), 'pages.components.security.summary.th3') }
         </th>
       </tr>
     </thead>
@@ -164,20 +163,20 @@
   </table>
 </div>
 <h3>
-  { t(translations(), 'pages.components.security.summary.server.title') }
+  { t(i18n.translations(), 'pages.components.security.summary.server.title') }
 </h3>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.security.summary.th1') }
+          { t(i18n.translations(), 'pages.components.security.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th2') }
+          { t(i18n.translations(), 'pages.components.security.summary.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.summary.th3') }
+          { t(i18n.translations(), 'pages.components.security.summary.th3') }
         </th>
       </tr>
     </thead>
@@ -207,13 +206,13 @@
 </div>
 
 <h2>
-  { t(translations(), 'pages.components.security.options.title') }
+  { t(i18n.translations(), 'pages.components.security.options.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.security.options.p1") />
 <docs-code snippet="templates/security-config.json" />
 
 <h2>
-  { t(translations(), 'pages.components.security.csp.title') }
+  { t(i18n.translations(), 'pages.components.security.csp.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.security.csp.p1") />
 <div class="table-wrap">
@@ -221,10 +220,10 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.security.csp.th1') }
+          { t(i18n.translations(), 'pages.components.security.csp.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.security.csp.th2') }
+          { t(i18n.translations(), 'pages.components.security.csp.th2') }
         </th>
       </tr>
     </thead>

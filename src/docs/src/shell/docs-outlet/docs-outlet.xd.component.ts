@@ -1,7 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal, untracked } from '@xaendar/core/signals';
-import { loadPage, pageOf, preloadedPage } from '../../core/pages/pages';
-import { path } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { PagesService } from '../../core/pages/pages.service';
+import { RouterService } from '../../core/router/router.service';
 
 /**
  * Renders the page being read: a `@switch` on the page of the path picks its component. The module of a page is loaded
@@ -15,21 +16,33 @@ import { path } from '../../core/router/router';
 })
 export class DocsOutletComponent extends CustomElement {
   /**
-   * The path of the page whose module is loaded and which is displayed, from the first render when it was loaded
-   * before the outlet was created (see `loadInitialPage`).
+   * The modules of the pages, injected at the first read.
    */
-  public readonly ready = signal<string | undefined>(preloadedPage());
+  @Inject(PagesService)
+  public accessor pages!: PagesService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
+  /**
+   * The path of the page whose module is loaded and which is displayed, from the first render when it was loaded
+   * before the outlet was created (see `PagesService.loadInitialPage`): set in `onInit`, which runs once the outlet is
+   * connected, as the services are injected, and before its first render.
+   */
+  public readonly ready = signal<string | undefined>(undefined);
   /**
    * The page displaying the path whose module is loaded.
    */
   public readonly page = computed(() => this._computePage());
 
   /**
-   * Loads the page of the current path, and displays it.
+   * Displays the page loaded before the outlet was created, then loads the page of the current path, and displays it.
    */
   public onInit(): void {
+    this.ready.set(this.pages.preloadedPage());
     this.effect(() => {
-      const target = path();
+      const target = this.router.path();
       untracked(() => this._display(target));
     });
   }
@@ -40,8 +53,8 @@ export class DocsOutletComponent extends CustomElement {
    * @param target - The path of the page.
    */
   private async _display(target: string): Promise<void> {
-    await loadPage(target);
-    if (path() === target) {
+    await this.pages.loadPage(target);
+    if (this.router.path() === target) {
       this.ready.set(target);
     }
   }
@@ -53,6 +66,6 @@ export class DocsOutletComponent extends CustomElement {
    */
   private _computePage(): string | undefined {
     const ready = this.ready();
-    return ready === undefined ? undefined : pageOf(ready);
+    return ready === undefined ? undefined : this.pages.pageOf(ready);
   }
 }

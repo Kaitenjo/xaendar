@@ -1,10 +1,17 @@
 import { _scope, _setExpressionInput } from '@xaendar/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import en from '../../i18n/en.json';
+import { provideRoot, resetRoot } from '@xaendar/di';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { DocsDemoComponent } from './docs-demo.xd.component';
 
-// the texts are loaded at runtime, and reading them before that throws
-vi.mock('../../core/i18n/i18n', () => ({ translations: () => en }));
+// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
+beforeAll(async () => {
+  const i18n = new I18nService();
+  await i18n.load('en');
+  provideRoot([{ token: I18nService, value: i18n }]);
+});
+
+afterAll(() => resetRoot());
 
 /**
  * Mounts the component as the template of a page does, with its inputs bound.

@@ -1,4 +1,3 @@
-@import { translations } from '../../core/i18n/i18n.ts'
 @import { translate as t } from '../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../directives/html-translation.directive.ts'
 @import { CounterComponent } from '../../examples/home/counter/counter.xd.component.ts'
@@ -6,21 +5,21 @@
 
 <section class="hero">
   <span class="eyebrow">
-    { t(translations(), 'pages.home.eyebrow') }
+    { t(i18n.translations(), 'pages.home.eyebrow') }
   </span>
   <h1 @@htmlTranslation(key="pages.home.title") />
   <p class="lead">
-    { t(translations(), 'pages.home.lead') }
+    { t(i18n.translations(), 'pages.home.lead') }
   </p>
   <div @@htmlTranslation(key="pages.home.div1") class="actions" />
 </section>
 
-<docs-example name="home/counter" heading="{translations().pages.home.example1}">
+<docs-example name="home/counter" heading="{i18n.translations().pages.home.example1}">
   <ex-home-counter />
 </docs-example>
 
 <h2>
-  { t(translations(), 'pages.home.whyXaendar.title') }
+  { t(i18n.translations(), 'pages.home.whyXaendar.title') }
 </h2>
 <div class="cards">
   <div @@htmlTranslation(key="pages.home.whyXaendar.div1") class="card" />
@@ -32,6 +31,6 @@
 </div>
 
 <h2>
-  { t(translations(), 'pages.home.exploreTheDocumentation.title') }
+  { t(i18n.translations(), 'pages.home.exploreTheDocumentation.title') }
 </h2>
 <div @@htmlTranslation(key="pages.home.exploreTheDocumentation.div1") class="cards" />

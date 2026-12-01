@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../page-element';
 
 /**
  * The "Tutorial: a todo app" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../page.css',
   templateUrl: './tutorial.xd.component.html'
 })
-export class TutorialPage extends CustomElement {}
+export class TutorialPage extends PageElement {}

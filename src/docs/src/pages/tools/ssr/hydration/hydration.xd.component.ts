@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../../page-element';
 
 /**
  * The "Hydration" page of server-side rendering.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../../page.css',
   templateUrl: './hydration.xd.component.html'
 })
-export class ToolsSsrHydrationPage extends CustomElement {
+export class ToolsSsrHydrationPage extends PageElement {
 
 }

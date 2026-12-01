@@ -1,6 +1,6 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
 import { computed } from '@xaendar/core/signals';
-import { lang } from '../../../core/router/router';
+import { PageElement } from '../../page-element';
 import type { ComparisonPage } from './comparison-page.type';
 import type { ComparisonRate } from './comparison-rate.type';
 import type { ComparisonRow } from './comparison-row.type';
@@ -16,7 +16,7 @@ import results from './framework-comparison.results.json';
   styleUrl: '../../page.css',
   templateUrl: './framework-comparison.xd.component.html'
 })
-export class ReferenceFrameworkComparisonPage extends CustomElement {
+export class ReferenceFrameworkComparisonPage extends PageElement {
   /**
    * The pages of the comparison, in the order of the columns of the tables: the name of the framework, its figures,
    * and the page relative to the documentation site (its folder under `src/docs/comparison`, built into
@@ -65,7 +65,7 @@ export class ReferenceFrameworkComparisonPage extends CustomElement {
    * @returns The day of the measurement, in the current language.
    */
   private _computeDate(): string {
-    return new Intl.DateTimeFormat(lang(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(results.date));
+    return new Intl.DateTimeFormat(this.router.lang(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(results.date));
   }
 
   /**
@@ -143,6 +143,6 @@ export class ReferenceFrameworkComparisonPage extends CustomElement {
    * @returns The formatter.
    */
   private _formatter(fractionDigits: number): Intl.NumberFormat {
-    return new Intl.NumberFormat(lang(), { maximumFractionDigits: fractionDigits, minimumFractionDigits: fractionDigits, useGrouping: 'always' });
+    return new Intl.NumberFormat(this.router.lang(), { maximumFractionDigits: fractionDigits, minimumFractionDigits: fractionDigits, useGrouping: 'always' });
   }
 }

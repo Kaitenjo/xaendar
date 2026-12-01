@@ -1,17 +1,16 @@
-@import { translations } from '../../core/i18n/i18n.ts'
 @import { DocsCodeComponent } from '../docs-code/docs-code.xd.component.ts'
 
 <figure class="example" class.example--edge="{kind() === 'edge'}">
   <figcaption class="head">
     @if (kind() === 'edge') {
-      <span class="badge">{ translations().example.edge }</span>
+      <span class="badge">{ i18n.translations().example.edge }</span>
     }
     <span class="heading">{ heading() }</span>
     <button class="toggle" type="button" (click)="toggleCode()">
       @if (open()) {
-        { translations().example.hideCode }
+        { i18n.translations().example.hideCode }
       } @else {
-        { translations().example.showCode }
+        { i18n.translations().example.showCode }
       }
     </button>
   </figcaption>
@@ -20,7 +19,7 @@
   </div>
   @if (open()) {
     <div class="source">
-      <div class="tabs" role="tablist" aria-label="{translations().example.files}">
+      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}">
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
             (click)="select(file.name)">

@@ -1,13 +1,12 @@
-@import { translations } from '../../core/i18n/i18n.ts'
 @import { DocsApiKindComponent } from '../docs-api-kind/docs-api-kind.xd.component.ts'
 
 <div class="toolbar">
-  <input type="search" placeholder="{translations().reference.filter}" aria-label="{translations().reference.filter}"
+  <input type="search" placeholder="{i18n.translations().reference.filter}" aria-label="{i18n.translations().reference.filter}"
     (input)="search($event)" />
-  <select aria-label="{translations().reference.kind}" (change)="pickKind($event)">
-    <option value="">{ translations().reference.all }</option>
+  <select aria-label="{i18n.translations().reference.kind}" (change)="pickKind($event)">
+    <option value="">{ i18n.translations().reference.all }</option>
     @for (option of kinds; track option) {
-      <option value="{option}">{ translations().reference.kinds[option] }</option>
+      <option value="{option}">{ i18n.translations().reference.kinds[option] }</option>
     }
   </select>
 </div>
@@ -22,7 +21,7 @@
   @for (apiPackage of packages(); track apiPackage.name) {
     <section class="package">
       <h2 class="package-name">{ apiPackage.name }</h2>
-      <p class="package-text">{ translations().pages.reference.api.packages[apiPackage.name] }</p>
+      <p class="package-text">{ i18n.translations().pages.reference.api.packages[apiPackage.name] }</p>
       <ul class="symbols">
         @for (symbol of apiPackage.symbols; track symbol.name) {
           <li>
@@ -36,5 +35,5 @@
     </section>
   }
 } @else {
-  <p class="empty">{ translations().reference.noResults }</p>
+  <p class="empty">{ i18n.translations().reference.noResults }</p>
 }

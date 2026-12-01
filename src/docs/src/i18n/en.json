@@ -2210,7 +2210,7 @@
         "root": {
           "title": "The root, the server and the tests",
           "p1": "<a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> gives providers to the root of every document, before the factories of the tokens and the classes declared <code>@ProvideIn('root')</code>. Call it as the application starts.",
-          "p2": "On the server each page has a document of its own, and so its own root: a value of the root, the user or the cart of a request, is never shared by the pages rendered at the same time. The components the server renders find the providers of the components around them as in the browser.",
+          "p2": "On the server each page has a document of its own, and so its own root: a value of the root, the user or the cart of a request, is never shared by the pages rendered at the same time. The components the server renders, and the directives it applies, with <code>inject(this.element, token)</code> in <code>onInit</code>, find the providers of the components around them as in the browser.",
           "p3": "A test gives the root the values it needs, a fake service included, and calls <a href=\"#/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over."
         },
         "disposing": {

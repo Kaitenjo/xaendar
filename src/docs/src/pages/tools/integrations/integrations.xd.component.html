@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
@@ -7,15 +6,15 @@
 @import { INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_TAG_NAME_MAP } from './integrations.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.tools.integrations.eyebrow') }
+  { t(i18n.translations(), 'pages.tools.integrations.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.tools.integrations.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.title') }
 </h1>
 <p @@htmlTranslation(key="pages.tools.integrations.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.boundary.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.boundary.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.boundary.p1") />
 <div class="table-wrap">
@@ -23,10 +22,10 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.tools.integrations.boundary.th1') }
+          { t(i18n.translations(), 'pages.tools.integrations.boundary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.integrations.boundary.th2') }
+          { t(i18n.translations(), 'pages.tools.integrations.boundary.th2') }
         </th>
       </tr>
     </thead>
@@ -57,7 +56,7 @@
 <p @@htmlTranslation(key="pages.tools.integrations.boundary.p2") />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.component.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.component.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.component.p1") />
 <docs-code snippet="{component}" />
@@ -65,102 +64,102 @@
 <p @@htmlTranslation(key="pages.tools.integrations.component.p2") />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.starting.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.starting.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.starting.p1") />
 <docs-code snippet="{entry}" />
 <docs-code snippet="{start}" />
 <p @@htmlTranslation(key="pages.tools.integrations.starting.p2") />
 <docs-callout @@htmlTranslation(key="pages.tools.integrations.starting.callout1.body") kind="unsupported"
-  heading="{translations().pages.tools.integrations.starting.callout1.heading}" />
+  heading="{i18n.translations().pages.tools.integrations.starting.callout1.heading}" />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.sameApp.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.sameApp.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.sameApp.p1") />
 <docs-code snippet="{INTEGRATIONS_HOST_VITE_CONFIG}" />
 <p @@htmlTranslation(key="pages.tools.integrations.sameApp.p2") />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.separateBundle.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.separateBundle.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p1") />
 <docs-code snippet="{config}" />
 <p @@htmlTranslation(key="pages.tools.integrations.separateBundle.p2") />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.frameworks.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.p1") />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.angular.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.angular.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.angular.p1") />
-<docs-demo name="angular" heading="{translations().pages.tools.integrations.frameworks.angular.example1}" />
+<docs-demo name="angular" heading="{i18n.translations().pages.tools.integrations.frameworks.angular.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.react.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.react.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.react.p1") />
-<docs-demo name="react" heading="{translations().pages.tools.integrations.frameworks.react.example1}" />
+<docs-demo name="react" heading="{i18n.translations().pages.tools.integrations.frameworks.react.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.vue.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.vue.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.vue.p1") />
-<docs-demo name="vue" heading="{translations().pages.tools.integrations.frameworks.vue.example1}" />
+<docs-demo name="vue" heading="{i18n.translations().pages.tools.integrations.frameworks.vue.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.svelte.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.svelte.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.svelte.p1") />
-<docs-demo name="svelte" heading="{translations().pages.tools.integrations.frameworks.svelte.example1}" />
+<docs-demo name="svelte" heading="{i18n.translations().pages.tools.integrations.frameworks.svelte.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.lit.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.lit.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.lit.p1") />
-<docs-demo name="lit" heading="{translations().pages.tools.integrations.frameworks.lit.example1}" />
+<docs-demo name="lit" heading="{i18n.translations().pages.tools.integrations.frameworks.lit.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.solid.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.solid.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.solid.p1") />
-<docs-demo name="solid" heading="{translations().pages.tools.integrations.frameworks.solid.example1}" />
+<docs-demo name="solid" heading="{i18n.translations().pages.tools.integrations.frameworks.solid.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.fast.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.fast.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.fast.p1") />
-<docs-demo name="fast" heading="{translations().pages.tools.integrations.frameworks.fast.example1}" />
+<docs-demo name="fast" heading="{i18n.translations().pages.tools.integrations.frameworks.fast.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.preact.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.preact.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.preact.p1") />
-<docs-demo name="preact" heading="{translations().pages.tools.integrations.frameworks.preact.example1}" />
+<docs-demo name="preact" heading="{i18n.translations().pages.tools.integrations.frameworks.preact.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.qwik.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.qwik.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.qwik.p1") />
-<docs-demo name="qwik" heading="{translations().pages.tools.integrations.frameworks.qwik.example1}" />
+<docs-demo name="qwik" heading="{i18n.translations().pages.tools.integrations.frameworks.qwik.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.stencil.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.stencil.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.stencil.p1") />
-<docs-demo name="stencil" heading="{translations().pages.tools.integrations.frameworks.stencil.example1}" />
+<docs-demo name="stencil" heading="{i18n.translations().pages.tools.integrations.frameworks.stencil.example1}" />
 
 <h3>
-  { t(translations(), 'pages.tools.integrations.frameworks.next.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.frameworks.next.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.integrations.frameworks.next.p1") />
-<docs-demo name="next" heading="{translations().pages.tools.integrations.frameworks.next.example1}" />
+<docs-demo name="next" heading="{i18n.translations().pages.tools.integrations.frameworks.next.example1}" />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.types.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.types.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.integrations.types.p1") />
 <docs-code snippet="{INTEGRATIONS_TAG_NAME_MAP}" />
@@ -169,7 +168,7 @@
 <p @@htmlTranslation(key="pages.tools.integrations.types.p3") />
 
 <h2>
-  { t(translations(), 'pages.tools.integrations.checklist.title') }
+  { t(i18n.translations(), 'pages.tools.integrations.checklist.title') }
 </h2>
 <ol class="steps">
   <li @@htmlTranslation(key="pages.tools.integrations.checklist.li1") />

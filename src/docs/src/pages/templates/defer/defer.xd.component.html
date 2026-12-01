@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { CommentsComponent } from '../../../examples/templates/defer/comments/comments.xd.component.ts'
@@ -21,112 +20,112 @@
 @import { DEFER_TESTING } from './defer.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.templates.defer.eyebrow') }
+  { t(i18n.translations(), 'pages.templates.defer.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.templates.defer.title') }
+  { t(i18n.translations(), 'pages.templates.defer.title') }
 </h1>
 <p @@htmlTranslation(key="pages.templates.defer.lead") class="lead" />
 <p @@htmlTranslation(key="pages.templates.defer.when") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.syntax.title') }
+  { t(i18n.translations(), 'pages.templates.defer.syntax.title') }
 </h2>
 <docs-code snippet="templates/defer-syntax.html" />
 <p @@htmlTranslation(key="pages.templates.defer.syntax.p1") />
 <p @@htmlTranslation(key="pages.templates.defer.syntax.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.triggers.title') }
+  { t(i18n.translations(), 'pages.templates.defer.triggers.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.triggers.p1") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.p2") />
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.load.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.load.p1") />
-<docs-example name="templates/defer/defer-load" heading="{translations().pages.templates.defer.triggers.load.example}">
+<docs-example name="templates/defer/defer-load" heading="{i18n.translations().pages.templates.defer.triggers.load.example}">
   <ex-defer-load />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.idle.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.idle.p1") />
-<docs-example name="templates/defer/defer-idle" heading="{translations().pages.templates.defer.triggers.idle.example}">
+<docs-example name="templates/defer/defer-idle" heading="{i18n.translations().pages.templates.defer.triggers.idle.example}">
   <ex-defer-idle />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.timer.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.timer.p1") />
 <docs-example name="templates/defer/defer-timer"
-  heading="{translations().pages.templates.defer.triggers.timer.example}">
+  heading="{i18n.translations().pages.templates.defer.triggers.timer.example}">
   <ex-defer-timer />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.visible.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.visible.p1") />
 <docs-example name="templates/defer/defer-visible"
-  heading="{translations().pages.templates.defer.triggers.visible.example}">
+  heading="{i18n.translations().pages.templates.defer.triggers.visible.example}">
   <ex-defer-visible />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.interaction.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.interaction.p1") />
 <docs-example name="templates/defer/defer-interaction"
-  heading="{translations().pages.templates.defer.triggers.interaction.example}">
+  heading="{i18n.translations().pages.templates.defer.triggers.interaction.example}">
   <ex-defer-interaction />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.hover.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.hover.p1") />
 <docs-example name="templates/defer/defer-hover"
-  heading="{translations().pages.templates.defer.triggers.hover.example}">
+  heading="{i18n.translations().pages.templates.defer.triggers.hover.example}">
   <ex-defer-hover />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.when.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.when.p1") />
-<docs-example name="templates/defer/details" heading="{translations().pages.templates.defer.triggers.when.example}">
+<docs-example name="templates/defer/details" heading="{i18n.translations().pages.templates.defer.triggers.when.example}">
   <ex-details />
 </docs-example>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.triggers.several.title") />
 <p @@htmlTranslation(key="pages.templates.defer.triggers.several.p1") />
 <docs-example name="templates/defer/defer-several"
-  heading="{translations().pages.templates.defer.triggers.several.example}">
+  heading="{i18n.translations().pages.templates.defer.triggers.several.example}">
   <ex-defer-several />
 </docs-example>
 
 <h2>
-  { t(translations(), 'pages.templates.defer.targets.title') }
+  { t(i18n.translations(), 'pages.templates.defer.targets.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.targets.p1") />
-<docs-example name="templates/defer/defer-target" heading="{translations().pages.templates.defer.targets.example1}">
+<docs-example name="templates/defer/defer-target" heading="{i18n.translations().pages.templates.defer.targets.example1}">
   <ex-defer-target />
 </docs-example>
 <p @@htmlTranslation(key="pages.templates.defer.targets.p2") />
 <docs-example name="templates/defer/defer-visible-options"
-  heading="{translations().pages.templates.defer.targets.example2}">
+  heading="{i18n.translations().pages.templates.defer.targets.example2}">
   <ex-defer-visible-options />
 </docs-example>
 <p @@htmlTranslation(key="pages.templates.defer.targets.p3") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.prefetch.title') }
+  { t(i18n.translations(), 'pages.templates.defer.prefetch.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.prefetch.p1") />
-<docs-example name="templates/defer/comments" heading="{translations().pages.templates.defer.prefetch.example}">
+<docs-example name="templates/defer/comments" heading="{i18n.translations().pages.templates.defer.prefetch.example}">
   <ex-comments />
 </docs-example>
 <p @@htmlTranslation(key="pages.templates.defer.prefetch.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.blocks.title') }
+  { t(i18n.translations(), 'pages.templates.defer.blocks.title') }
 </h2>
 
 <h3 @@htmlTranslation(key="pages.templates.defer.blocks.placeholder.title") />
 <p @@htmlTranslation(key="pages.templates.defer.blocks.placeholder.p1") />
 <p @@htmlTranslation(key="pages.templates.defer.blocks.placeholder.p2") />
 <docs-example name="templates/defer/defer-placeholder"
-  heading="{translations().pages.templates.defer.blocks.placeholder.example}">
+  heading="{i18n.translations().pages.templates.defer.blocks.placeholder.example}">
   <ex-defer-placeholder />
 </docs-example>
 
@@ -134,7 +133,7 @@
 <p @@htmlTranslation(key="pages.templates.defer.blocks.loading.p1") />
 <p @@htmlTranslation(key="pages.templates.defer.blocks.loading.p2") />
 <docs-example name="templates/defer/defer-loading"
-  heading="{translations().pages.templates.defer.blocks.loading.example}">
+  heading="{i18n.translations().pages.templates.defer.blocks.loading.example}">
   <ex-defer-loading />
 </docs-example>
 
@@ -144,62 +143,62 @@
 <p @@htmlTranslation(key="pages.templates.defer.blocks.error.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.modules.title') }
+  { t(i18n.translations(), 'pages.templates.defer.modules.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.modules.p1") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.try.title') }
+  { t(i18n.translations(), 'pages.templates.defer.try.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.try.p1") />
 <docs-code snippet="templates/defer-try.html" />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.ssr.title') }
+  { t(i18n.translations(), 'pages.templates.defer.ssr.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.ssr.p1") />
 <p @@htmlTranslation(key="pages.templates.defer.ssr.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.testing.title') }
+  { t(i18n.translations(), 'pages.templates.defer.testing.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.defer.testing.p1") />
 <docs-code snippet="{DEFER_TESTING}" />
 <p @@htmlTranslation(key="pages.templates.defer.testing.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.defer.errors.title') }
+  { t(i18n.translations(), 'pages.templates.defer.errors.title') }
 </h2>
 <docs-code snippet="templates/defer-errors.txt" />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.templates.defer.edgeCases.title') }
+    { t(i18n.translations(), 'pages.templates.defer.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.templates.defer.edgeCases.callout1.body")
-      heading="{translations().pages.templates.defer.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.templates.defer.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.defer.edgeCases.callout2.body")
-      heading="{translations().pages.templates.defer.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.templates.defer.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.defer.edgeCases.callout3.body")
-      heading="{translations().pages.templates.defer.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.templates.defer.edgeCases.callout3.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.defer.edgeCases.callout4.body")
-      heading="{translations().pages.templates.defer.edgeCases.callout4.heading}" />
+      heading="{i18n.translations().pages.templates.defer.edgeCases.callout4.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.templates.defer.summary.title') }
+  { t(i18n.translations(), 'pages.templates.defer.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.defer.summary.th1') }
+          { t(i18n.translations(), 'pages.templates.defer.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.defer.summary.th2') }
+          { t(i18n.translations(), 'pages.templates.defer.summary.th2') }
         </th>
       </tr>
     </thead>

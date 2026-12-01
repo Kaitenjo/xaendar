@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Outputs with @Event" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './outputs.xd.component.html'
 })
-export class ComponentsOutputsPage extends CustomElement {}
+export class ComponentsOutputsPage extends PageElement {}

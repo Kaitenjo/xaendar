@@ -1,6 +1,7 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal, untracked } from '@xaendar/core/signals';
-import { path } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { RouterService } from '../../core/router/router.service';
 
 /**
  * The root of the documentation: top bar, navigation and the page being read.
@@ -12,6 +13,11 @@ import { path } from '../../core/router/router';
 })
 export class DocsAppComponent extends CustomElement {
   /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
+  /**
    * Whether the navigation drawer is open, on narrow screens.
    */
   public readonly navOpen = signal(false);
@@ -21,7 +27,7 @@ export class DocsAppComponent extends CustomElement {
    */
   public onInit(): void {
     this.effect(() => {
-      path();
+      this.router.path();
       untracked(() => this.navOpen.set(false));
     });
   }

@@ -1,4 +1,3 @@
-import type { Provider } from '../../types/provider.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import { defineClassProviders } from '../../utils/injector/injector.utils';
 
@@ -31,5 +30,5 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * ```
  */
 export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void {
-  return target => defineClassProviders(target, providers as readonly Provider[]);
+  return target => defineClassProviders(target, providers);
 }

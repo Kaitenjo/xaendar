@@ -2,6 +2,7 @@ import type { _ScopeLayout } from '@xaendar/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerAttribute } from '../../types/server-attribute.type';
 import type { ServerBindings } from '../../types/server-bindings.type';
+import type { ServerElementConfig } from '../../types/server-element-config.type';
 import type { ServerOutput } from '../../types/server-output.type';
 
 await vi.hoisted(async () => {
@@ -11,7 +12,7 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _scope, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
+const { _defineDirective, _scope, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomDirective, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
 
 /**
  * The layout of a scope holding its header alone, whose 5 slots the runtime reserves.
@@ -265,6 +266,30 @@ describe('_ssrComponent', () => {
     _ssrComponent(out, context, { tagName: 'ssr-load' });
 
     expect(out.filter(html => typeof html === 'string' && !html.startsWith('<template') && html !== '</template>')).toEqual(['<ssr-visible data-xd-hydrate="visible">', '<ssr-load>']);
+  });
+});
+
+describe('the parent of an element', () => {
+  const parents = new Array<ParentNode | null>();
+
+  /**
+   * A directive recording the parent of its element when it starts.
+   */
+  class ParentProbeDirective extends CustomDirective {
+    public onInit(): void {
+      parents.push(this.element.parentNode);
+    }
+  }
+  _defineDirective('parentProbe', ParentProbeDirective);
+
+  it('is the node of the page it is written into before its directives start, none outside of a page', () => {
+    const runtime = _createServerRuntime(undefined);
+    const config = { tagName: 'p', directives: [{ selector: 'parentProbe' }] } as unknown as ServerElementConfig;
+
+    _runOnServer(runtime, () => _ssrStartTag([], context, config));
+    _ssrStartTag([], context, config);
+
+    expect(parents).toEqual([runtime.parent, null]);
   });
 });
 

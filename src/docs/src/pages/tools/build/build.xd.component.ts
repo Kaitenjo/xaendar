@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Build and Vite plugin" page.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './build.xd.component.html'
 })
-export class ToolsBuildPage extends CustomElement {
+export class ToolsBuildPage extends PageElement {
 
 }

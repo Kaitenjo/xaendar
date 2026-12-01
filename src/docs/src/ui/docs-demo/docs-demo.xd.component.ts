@@ -1,6 +1,8 @@
 import { CustomElement, Property, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { computed, signal, untracked } from '@xaendar/core/signals';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
 import type { SourceFile } from '../../core/sources/source-files.utils';
 import { loadDemoFiles } from '../../core/sources/sources';
 
@@ -20,6 +22,11 @@ import { loadDemoFiles } from '../../core/sources/sources';
   templateUrl: './docs-demo.xd.component.html'
 })
 export class DocsDemoComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
   /**
    * The name of the application, i.e. its folder under `src/docs/demos`.
    */

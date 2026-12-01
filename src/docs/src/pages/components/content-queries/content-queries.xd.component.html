@@ -1,6 +1,4 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
-@import { lang as currentLang } from '../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ContentInspectorComponent } from '../../../examples/components/content-queries/content-inspector/content-inspector.xd.component.ts'
 @import { OptionalFooterComponent } from '../../../examples/components/content-queries/optional-footer/optional-footer.xd.component.ts'
@@ -10,34 +8,34 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.components.contentQueries.eyebrow') }
+  { t(i18n.translations(), 'pages.components.contentQueries.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.components.contentQueries.title') }
+  { t(i18n.translations(), 'pages.components.contentQueries.title') }
 </h1>
 <p class="lead">
-  { t(translations(), 'pages.components.contentQueries.lead') }
+  { t(i18n.translations(), 'pages.components.contentQueries.lead') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.components.contentQueries.queryingTheProjectedContent.title') }
+  { t(i18n.translations(), 'pages.components.contentQueries.queryingTheProjectedContent.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.contentQueries.queryingTheProjectedContent.p1") />
 <docs-example name="components/content-queries/tabs"
-  heading="{translations().pages.components.contentQueries.queryingTheProjectedContent.example1}">
+  heading="{i18n.translations().pages.components.contentQueries.queryingTheProjectedContent.example1}">
   <ex-tabs />
 </docs-example>
 <p>
-  { t(translations(), 'pages.components.contentQueries.queryingTheProjectedContent.p2') }
+  { t(i18n.translations(), 'pages.components.contentQueries.queryingTheProjectedContent.p2') }
 </p>
 <p @@htmlTranslation(key="pages.components.contentQueries.queryingTheProjectedContent.p3") />
 
 <h2>
-  { t(translations(), 'pages.components.contentQueries.whichSlotsWhichElements.title') }
+  { t(i18n.translations(), 'pages.components.contentQueries.whichSlotsWhichElements.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.contentQueries.whichSlotsWhichElements.p1") />
 <docs-example name="components/content-queries/content-inspector"
-  heading="{translations().pages.components.contentQueries.whichSlotsWhichElements.example1}">
+  heading="{i18n.translations().pages.components.contentQueries.whichSlotsWhichElements.example1}">
   <ex-content-inspector />
 </docs-example>
 <ul>
@@ -45,17 +43,17 @@
   <li @@htmlTranslation(key="pages.components.contentQueries.whichSlotsWhichElements.li2") />
   <li @@htmlTranslation(key="pages.components.contentQueries.whichSlotsWhichElements.li3") />
   <li>
-    { t(translations(), 'pages.components.contentQueries.whichSlotsWhichElements.li4') }
+    { t(i18n.translations(), 'pages.components.contentQueries.whichSlotsWhichElements.li4') }
   </li>
 </ul>
 
 <h2>
-  { t(translations(), 'pages.components.contentQueries.emptySlot.title') }
+  { t(i18n.translations(), 'pages.components.contentQueries.emptySlot.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p1") />
 <p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p2") />
 <docs-example name="components/content-queries/optional-footer"
-  heading="{translations().pages.components.contentQueries.emptySlot.example1}">
+  heading="{i18n.translations().pages.components.contentQueries.emptySlot.example1}">
   <ex-optional-footer />
 </docs-example>
 <p @@htmlTranslation(key="pages.components.contentQueries.emptySlot.p3") />
@@ -63,39 +61,39 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.components.contentQueries.edgeCases.title') }
+    { t(i18n.translations(), 'pages.components.contentQueries.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout1.body")
-      heading="{translations().pages.components.contentQueries.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.components.contentQueries.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout2.body")
-      heading="{translations().pages.components.contentQueries.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.components.contentQueries.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout3.body")
-      heading="{translations().pages.components.contentQueries.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.components.contentQueries.edgeCases.callout3.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.contentQueries.edgeCases.callout4.body")
-      heading="{translations().pages.components.contentQueries.edgeCases.callout4.heading}" />
+      heading="{i18n.translations().pages.components.contentQueries.edgeCases.callout4.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.components.contentQueries.summary.title') }
+  { t(i18n.translations(), 'pages.components.contentQueries.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.contentQueries.summary.th1') }
+          { t(i18n.translations(), 'pages.components.contentQueries.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.contentQueries.summary.th2') }
+          { t(i18n.translations(), 'pages.components.contentQueries.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/Query`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Query`}">
             <code>{ '@Query.content(target, options?)' }</code>
           </a>
         </td>
@@ -103,7 +101,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/Query`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Query`}">
             <code>{ '@Query.contentAll(target, options?)' }</code>
           </a>
         </td>
@@ -111,7 +109,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/Query`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Query`}">
             <code>{ '@Query.contentRequired(target, options?)' }</code>
           </a>
         </td>
@@ -119,7 +117,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/signals/QueryContentOptions`}">
+          <a href="{`#/${router.lang()}/reference/api/core/signals/QueryContentOptions`}">
             <code>{ '{ descendants: boolean }' }</code>
           </a>
         </td>

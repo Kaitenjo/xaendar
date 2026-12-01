@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../../page-element';
 
 /**
  * The "Transfer state" page of server-side rendering.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../../page.css',
   templateUrl: './transfer-state.xd.component.html'
 })
-export class ToolsSsrTransferStatePage extends CustomElement {
+export class ToolsSsrTransferStatePage extends PageElement {
 
 }

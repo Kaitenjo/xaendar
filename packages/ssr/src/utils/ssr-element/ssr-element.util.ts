@@ -28,6 +28,10 @@ import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.
  * line feed of an element whose first one the parser drops (`leadingNewline`): the children of the template follow it,
  * so an element whose content a directive assigns has none.
  *
+ * The element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), as a component does,
+ * so that the code of its directives finds its ancestors as in the browser, where the element is in the tree before its
+ * directives are applied.
+ *
  * @param out - The output.
  * @param context - The runtime context of the element.
  * @param config - The element, a constant of the module of the template: its tag name, its attributes and its classes,
@@ -37,6 +41,7 @@ import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.
 export function _ssrStartTag(out: ServerOutput, context: _Context, config: ServerElementConfig): void {
   const { tagName, directives } = config;
   const element = createServerElement(tagName, config.is);
+  element.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
   prepareStyling(element as unknown as Element);
   // The directives of the selected branches, applied once every binding of the element is, as the client does
   const branchDirectives = config.conditionalBindings?.length ? new Array<readonly ServerDirective[]>() : undefined;

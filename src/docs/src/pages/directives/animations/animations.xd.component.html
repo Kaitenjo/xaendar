@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { AnimatedListComponent } from '../../../examples/directives/animations/animated-list/animated-list.xd.component.ts'
@@ -10,19 +9,19 @@
 @import { LEAVE_HANDLER_DIRECTIVE } from './animations.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.directives.animations.eyebrow') }
+  { t(i18n.translations(), 'pages.directives.animations.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.directives.animations.title') }
+  { t(i18n.translations(), 'pages.directives.animations.title') }
 </h1>
 <p @@htmlTranslation(key="pages.directives.animations.lead") class="lead" />
 <docs-code snippet="directives/animations-install.sh" />
 
 <h2>
-  { t(translations(), 'pages.directives.animations.classes.title') }
+  { t(i18n.translations(), 'pages.directives.animations.classes.title') }
 </h2>
 <docs-example name="directives/animations/animated-list"
-  heading="{translations().pages.directives.animations.classes.example1}">
+  heading="{i18n.translations().pages.directives.animations.classes.example1}">
   <ex-animated-list />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.animations.classes.p1") />
@@ -31,17 +30,17 @@
 <p @@htmlTranslation(key="pages.directives.animations.classes.p3") />
 
 <h2>
-  { t(translations(), 'pages.directives.animations.functions.title') }
+  { t(i18n.translations(), 'pages.directives.animations.functions.title') }
 </h2>
 <docs-example name="directives/animations/animated-panel"
-  heading="{translations().pages.directives.animations.functions.example1}">
+  heading="{i18n.translations().pages.directives.animations.functions.example1}">
   <ex-animated-panel />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.animations.functions.p1") />
 <p @@htmlTranslation(key="pages.directives.animations.functions.p2") />
 
 <h2>
-  { t(translations(), 'pages.directives.animations.leaving.title') }
+  { t(i18n.translations(), 'pages.directives.animations.leaving.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.animations.leaving.p1") />
 <ul>
@@ -55,20 +54,20 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.directives.animations.edgeCases.title') }
+    { t(i18n.translations(), 'pages.directives.animations.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
-    <docs-callout-item heading="{translations().pages.directives.animations.edgeCases.callout1.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.animations.edgeCases.callout1.heading}">
       <p @@htmlTranslation(key="pages.directives.animations.edgeCases.callout1.p1") />
       <docs-code snippet="directives/animations-layout.css" />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.directives.animations.edgeCases.callout2.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.animations.edgeCases.callout2.heading}">
       <p @@htmlTranslation(key="pages.directives.animations.edgeCases.callout2.p1") />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.directives.animations.edgeCases.callout3.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.animations.edgeCases.callout3.heading}">
       <p @@htmlTranslation(key="pages.directives.animations.edgeCases.callout3.p1") />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.directives.animations.edgeCases.callout4.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.animations.edgeCases.callout4.heading}">
       <p @@htmlTranslation(key="pages.directives.animations.edgeCases.callout4.p1") />
     </docs-callout-item>
   </docs-callout>

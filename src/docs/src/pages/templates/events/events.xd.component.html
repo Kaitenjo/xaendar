@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { EventArgumentsComponent } from '../../../examples/templates/events/event-arguments/event-arguments.xd.component.ts'
@@ -9,23 +8,23 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.templates.events.eyebrow') }
+  { t(i18n.translations(), 'pages.templates.events.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.templates.events.title') }
+  { t(i18n.translations(), 'pages.templates.events.title') }
 </h1>
 <p @@htmlTranslation(key="pages.templates.events.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.templates.events.callingAMethod.title') }
+  { t(i18n.translations(), 'pages.templates.events.callingAMethod.title') }
 </h2>
 <docs-code snippet="templates/event-forms.html" />
 <docs-example name="templates/events/event-arguments"
-  heading="{translations().pages.templates.events.callingAMethod.example1}">
+  heading="{i18n.translations().pages.templates.events.callingAMethod.example1}">
   <ex-event-arguments />
 </docs-example>
 <p>
-  { t(translations(), 'pages.templates.events.callingAMethod.p1') }
+  { t(i18n.translations(), 'pages.templates.events.callingAMethod.p1') }
 </p>
 <ul>
   <li @@htmlTranslation(key="pages.templates.events.callingAMethod.li1") />
@@ -37,15 +36,15 @@
 <p @@htmlTranslation(key="pages.templates.events.callingAMethod.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.events.keyEvents.title') }
+  { t(i18n.translations(), 'pages.templates.events.keyEvents.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.events.keyEvents.p1") />
 <docs-code snippet="templates/key-events.html" />
-<docs-example name="templates/events/key-filter" heading="{translations().pages.templates.events.keyEvents.example1}">
+<docs-example name="templates/events/key-filter" heading="{i18n.translations().pages.templates.events.keyEvents.example1}">
   <ex-key-filter />
 </docs-example>
 <p>
-  { t(translations(), 'pages.templates.events.keyEvents.p2') }
+  { t(i18n.translations(), 'pages.templates.events.keyEvents.p2') }
 </p>
 <ul>
   <li @@htmlTranslation(key="pages.templates.events.keyEvents.li1") />
@@ -60,42 +59,42 @@
 <p @@htmlTranslation(key="pages.templates.events.keyEvents.p6") />
 
 <h2>
-  { t(translations(), 'pages.templates.events.whatAHandlerCannot.title') }
+  { t(i18n.translations(), 'pages.templates.events.whatAHandlerCannot.title') }
 </h2>
 <p>
-  { t(translations(), 'pages.templates.events.whatAHandlerCannot.p1') }
+  { t(i18n.translations(), 'pages.templates.events.whatAHandlerCannot.p1') }
 </p>
 <docs-code snippet="templates/event-argument-errors.txt" />
 <p>
-  { t(translations(), 'pages.templates.events.whatAHandlerCannot.p2') }
+  { t(i18n.translations(), 'pages.templates.events.whatAHandlerCannot.p2') }
 </p>
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.templates.events.edgeCases.title') }
+    { t(i18n.translations(), 'pages.templates.events.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.templates.events.edgeCases.callout1.body")
-      heading="{translations().pages.templates.events.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.templates.events.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.events.edgeCases.callout3.body")
-      heading="{translations().pages.templates.events.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.templates.events.edgeCases.callout3.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.templates.events.edgeCases.callout2.body")
-      heading="{translations().pages.templates.events.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.templates.events.edgeCases.callout2.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.templates.events.summary.title') }
+  { t(i18n.translations(), 'pages.templates.events.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.events.summary.th1') }
+          { t(i18n.translations(), 'pages.templates.events.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.events.summary.th2') }
+          { t(i18n.translations(), 'pages.templates.events.summary.th2') }
         </th>
       </tr>
     </thead>
@@ -105,7 +104,7 @@
           <code>(event)="method()"</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.events.summary.td1') }
+          { t(i18n.translations(), 'pages.templates.events.summary.td1') }
         </td>
       </tr>
       <tr>
@@ -113,7 +112,7 @@
           <code>(event)="method($event, $event.key)"</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.events.summary.td2') }
+          { t(i18n.translations(), 'pages.templates.events.summary.td2') }
         </td>
       </tr>
       <tr>
@@ -121,7 +120,7 @@
           <code>(event)="method('a', item.id, aSignal, count() + 1, format(name()))"</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.events.summary.td3') }
+          { t(i18n.translations(), 'pages.templates.events.summary.td3') }
         </td>
       </tr>
       <tr>

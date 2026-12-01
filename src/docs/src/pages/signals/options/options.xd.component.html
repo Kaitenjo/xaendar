@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { SignalFrozenComponent } from '../../../examples/signals/options/frozen/frozen.xd.component.ts'
@@ -9,38 +8,38 @@
 @import { TYPES } from './options.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.signals.options.eyebrow') }
+  { t(i18n.translations(), 'pages.signals.options.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.signals.options.title') }
+  { t(i18n.translations(), 'pages.signals.options.title') }
 </h1>
 <p @@htmlTranslation(key="pages.signals.options.lead") class="lead" />
 <docs-code snippet="{TYPES}" />
 
 <h2>
-  { t(translations(), 'pages.signals.options.equals.title') }
+  { t(i18n.translations(), 'pages.signals.options.equals.title') }
 </h2>
 <p @@htmlTranslation(key="pages.signals.options.equals.p1") />
 
 <h2>
-  { t(translations(), 'pages.signals.options.watchedAndUnwatched.title') }
+  { t(i18n.translations(), 'pages.signals.options.watchedAndUnwatched.title') }
 </h2>
 <p @@htmlTranslation(key="pages.signals.options.watchedAndUnwatched.p1") />
 <docs-example name="signals/options/watched"
-  heading="{translations().pages.signals.options.watchedAndUnwatched.example1}">
+  heading="{i18n.translations().pages.signals.options.watchedAndUnwatched.example1}">
   <ex-signal-watched />
 </docs-example>
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.signals.options.edgeCases.title') }
+    { t(i18n.translations(), 'pages.signals.options.edgeCases.title') }
   </h2>
   <docs-example name="signals/options/frozen" kind="edge"
-    heading="{translations().pages.signals.options.edgeCases.example1}">
+    heading="{i18n.translations().pages.signals.options.edgeCases.example1}">
     <ex-signal-frozen />
   </docs-example>
   <docs-callout @@htmlTranslation(key="pages.signals.options.edgeCases.callout2.body") kind="edge"
-    heading="{translations().pages.signals.options.edgeCases.callout2.heading}" />
+    heading="{i18n.translations().pages.signals.options.edgeCases.callout2.heading}" />
   <docs-callout @@htmlTranslation(key="pages.signals.options.edgeCases.callout4.body") kind="note"
-    heading="{translations().pages.signals.options.edgeCases.callout4.heading}" />
+    heading="{i18n.translations().pages.signals.options.edgeCases.callout4.heading}" />
 </section>

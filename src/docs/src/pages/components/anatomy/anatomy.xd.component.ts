@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Anatomy of a component" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './anatomy.xd.component.html'
 })
-export class ComponentsAnatomyPage extends CustomElement {}
+export class ComponentsAnatomyPage extends PageElement {}

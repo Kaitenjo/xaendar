@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ShoppingListComponent } from '../../../examples/essentials/templates/shopping-list/shopping-list.xd.component.ts'
@@ -6,27 +5,27 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.essentials.templates.eyebrow') }
+  { t(i18n.translations(), 'pages.essentials.templates.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.essentials.templates.title') }
+  { t(i18n.translations(), 'pages.essentials.templates.title') }
 </h1>
 <p class="lead">
-  { t(translations(), 'pages.essentials.templates.lead') }
+  { t(i18n.translations(), 'pages.essentials.templates.lead') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.essentials.templates.theSyntaxAtA.title') }
+  { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.title') }
 </h2>
 <div class="table-wrap">
   <table>
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.th1') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.th2') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.th2') }
         </th>
       </tr>
     </thead>
@@ -36,13 +35,13 @@
           <code>{ '{ count() }' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td1') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td1') }
         </td>
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.essentials.templates.theSyntaxAtA.td2") />
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td3') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td3') }
         </td>
       </tr>
       <tr>
@@ -50,7 +49,7 @@
           <code>{ 'title="{ label() }"' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td4') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td4') }
         </td>
       </tr>
       <tr>
@@ -64,7 +63,7 @@
           <code>{ '@if (cond) { … } @else { … }' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td6') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td6') }
         </td>
       </tr>
       <tr>
@@ -72,13 +71,13 @@
           <code>{ '@for (item of items(); track item.id) { … }' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td7') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td7') }
         </td>
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.essentials.templates.theSyntaxAtA.td8") />
         <td>
-          { t(translations(), 'pages.essentials.templates.theSyntaxAtA.td9') }
+          { t(i18n.translations(), 'pages.essentials.templates.theSyntaxAtA.td9') }
         </td>
       </tr>
     </tbody>
@@ -86,22 +85,22 @@
 </div>
 
 <docs-example name="essentials/templates/shopping-list"
-  heading="{translations().pages.essentials.templates.theSyntaxAtA.example1}">
+  heading="{i18n.translations().pages.essentials.templates.theSyntaxAtA.example1}">
   <ex-shopping-list />
 </docs-example>
 
 <h2>
-  { t(translations(), 'pages.essentials.templates.expressions.title') }
+  { t(i18n.translations(), 'pages.essentials.templates.expressions.title') }
 </h2>
 <p @@htmlTranslation(key="pages.essentials.templates.expressions.p1") />
 <docs-callout @@htmlTranslation(key="pages.essentials.templates.expressions.callout1.body") kind="warning" />
 
 <h2>
-  { t(translations(), 'pages.essentials.templates.specialCharacters.title') }
+  { t(i18n.translations(), 'pages.essentials.templates.specialCharacters.title') }
 </h2>
 <p @@htmlTranslation(key="pages.essentials.templates.specialCharacters.p1") />
 
 <h2>
-  { t(translations(), 'pages.essentials.templates.next.title') }
+  { t(i18n.translations(), 'pages.essentials.templates.next.title') }
 </h2>
 <p @@htmlTranslation(key="pages.essentials.templates.next.p1") />

@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Two-way binding with @Model" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './two-way-binding.xd.component.html'
 })
-export class ComponentsTwoWayBindingPage extends CustomElement {}
+export class ComponentsTwoWayBindingPage extends PageElement {}

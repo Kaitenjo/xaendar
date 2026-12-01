@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { InterpolationBasicsComponent } from '../../../examples/templates/text-interpolation/interpolation-basics/interpolation-basics.xd.component.ts'
@@ -7,50 +6,50 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.templates.textInterpolation.eyebrow') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.templates.textInterpolation.title') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.title') }
 </h1>
 <p class="lead">
-  { t(translations(), 'pages.templates.textInterpolation.lead') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.lead') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.templates.textInterpolation.interpolatingValues.title') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.interpolatingValues.title') }
 </h2>
 <docs-code snippet="templates/interpolation-forms.html" />
 <docs-example name="templates/text-interpolation/interpolation-basics"
-  heading="{translations().pages.templates.textInterpolation.interpolatingValues.example1}">
+  heading="{i18n.translations().pages.templates.textInterpolation.interpolatingValues.example1}">
   <ex-interpolation-basics />
 </docs-example>
 <p @@htmlTranslation(key="pages.templates.textInterpolation.interpolatingValues.p1") />
 <p @@htmlTranslation(key="pages.templates.textInterpolation.interpolatingValues.p2") />
 
 <h2>
-  { t(translations(), 'pages.templates.textInterpolation.whatAValueBecomes.title') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.whatAValueBecomes.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.textInterpolation.whatAValueBecomes.p1") />
 <docs-example name="templates/text-interpolation/value-rendering"
-  heading="{translations().pages.templates.textInterpolation.whatAValueBecomes.example1}">
+  heading="{i18n.translations().pages.templates.textInterpolation.whatAValueBecomes.example1}">
   <ex-value-rendering />
 </docs-example>
 <p>
-  { t(translations(), 'pages.templates.textInterpolation.whatAValueBecomes.p2') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.whatAValueBecomes.p2') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.templates.textInterpolation.summary.title') }
+  { t(i18n.translations(), 'pages.templates.textInterpolation.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.textInterpolation.summary.th1') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.textInterpolation.summary.th2') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.th2') }
         </th>
       </tr>
     </thead>
@@ -61,26 +60,26 @@
           <code>undefined</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td1') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td1') }
         </td>
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td2') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td2') }
         </td>
         <td @@htmlTranslation(key="pages.templates.textInterpolation.summary.td3") />
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td4') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td4') }
         </td>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td5') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td5') }
         </td>
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td6') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td6') }
         </td>
         <td>
           <code>[object Object]</code>
@@ -88,10 +87,10 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td7') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td7') }
         </td>
         <td>
-          { t(translations(), 'pages.templates.textInterpolation.summary.td8') }
+          { t(i18n.translations(), 'pages.templates.textInterpolation.summary.td8') }
         </td>
       </tr>
     </tbody>

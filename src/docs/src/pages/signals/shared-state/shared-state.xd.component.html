@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { CartProductsComponent } from '../../../examples/signals/shared-state/cart/cart-products.xd.component.ts'
@@ -11,38 +10,38 @@
 @import { MEMBERS, STORE } from './shared-state.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.signals.sharedState.eyebrow') }
+  { t(i18n.translations(), 'pages.signals.sharedState.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.signals.sharedState.title') }
+  { t(i18n.translations(), 'pages.signals.sharedState.title') }
 </h1>
 <p class="lead">
-  { t(translations(), 'pages.signals.sharedState.lead') }
+  { t(i18n.translations(), 'pages.signals.sharedState.lead') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.signals.sharedState.aStoreIsA.title') }
+  { t(i18n.translations(), 'pages.signals.sharedState.aStoreIsA.title') }
 </h2>
 <p>
-  { t(translations(), 'pages.signals.sharedState.aStoreIsA.p1') }
+  { t(i18n.translations(), 'pages.signals.sharedState.aStoreIsA.p1') }
 </p>
-<docs-example name="signals/shared-state/cart" heading="{translations().pages.signals.sharedState.aStoreIsA.example1}">
+<docs-example name="signals/shared-state/cart" heading="{i18n.translations().pages.signals.sharedState.aStoreIsA.example1}">
   <ex-cart-products />
   <ex-cart-summary />
 </docs-example>
 
 <h3>
-  { t(translations(), 'pages.signals.sharedState.aStoreIsA.subtitle1') }
+  { t(i18n.translations(), 'pages.signals.sharedState.aStoreIsA.subtitle1') }
 </h3>
 <p @@htmlTranslation(key="pages.signals.sharedState.aStoreIsA.p2") />
 <docs-code snippet="{STORE}" />
 
 <h2>
-  { t(translations(), 'pages.signals.sharedState.exposingSharedSignalsTo.title') }
+  { t(i18n.translations(), 'pages.signals.sharedState.exposingSharedSignalsTo.title') }
 </h2>
 <p @@htmlTranslation(key="pages.signals.sharedState.exposingSharedSignalsTo.p1") />
 <docs-example name="signals/shared-state/signal-members" kind="edge"
-  heading="{translations().pages.signals.sharedState.exposingSharedSignalsTo.example1}">
+  heading="{i18n.translations().pages.signals.sharedState.exposingSharedSignalsTo.example1}">
   <ex-signal-members />
 </docs-example>
 <p @@htmlTranslation(key="pages.signals.sharedState.exposingSharedSignalsTo.p2") />
@@ -50,15 +49,15 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.signals.sharedState.edgeCases.title') }
+    { t(i18n.translations(), 'pages.signals.sharedState.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.signals.sharedState.edgeCases.callout1.body")
-      heading="{translations().pages.signals.sharedState.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.signals.sharedState.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.signals.sharedState.edgeCases.callout2.body")
-      heading="{translations().pages.signals.sharedState.edgeCases.callout2.heading}" />
-    <docs-callout-item heading="{translations().pages.signals.sharedState.edgeCases.callout3.heading}">
-      { t(translations(), 'pages.signals.sharedState.edgeCases.callout3.body') }
+      heading="{i18n.translations().pages.signals.sharedState.edgeCases.callout2.heading}" />
+    <docs-callout-item heading="{i18n.translations().pages.signals.sharedState.edgeCases.callout3.heading}">
+      { t(i18n.translations(), 'pages.signals.sharedState.edgeCases.callout3.body') }
     </docs-callout-item>
   </docs-callout>
 </section>

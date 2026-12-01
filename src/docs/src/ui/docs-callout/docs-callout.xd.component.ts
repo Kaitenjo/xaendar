@@ -1,8 +1,9 @@
 import { CustomElement, Property, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
-import type { Messages } from '../../core/i18n/i18n';
-import { translations } from '../../core/i18n/i18n';
+import { Inject } from '@xaendar/di';
+import type { Messages } from '../../core/i18n/i18n.service';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 /**
  * Kinds of callout.
@@ -19,6 +20,11 @@ export type CalloutKind = keyof Messages['callout'];
   templateUrl: './docs-callout.xd.component.html'
 })
 export class DocsCalloutComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
   /**
    * The kind of callout, one of {@link CalloutKind}. Typed as a string so that it can be bound
    * statically (`kind="tip"`): static values are type-checked as strings.
@@ -42,7 +48,7 @@ export class DocsCalloutComponent extends CustomElement {
    */
   private _computeLabel(): string {
     const kind = this.kind();
-    const callout = translations().callout;
+    const callout = this.i18n.translations().callout;
     const isValidKind = (kind: string): kind is keyof typeof callout => kind in callout
     return isValidKind(kind) ? callout[kind] : '';
   }

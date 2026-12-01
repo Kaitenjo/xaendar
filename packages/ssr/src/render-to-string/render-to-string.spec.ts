@@ -374,10 +374,23 @@ describe('renderToString', () => {
     }
     customElements.define('eager-label', EagerLabel);
     _defineServerRender(EagerLabel, await compile('<i>{ theme }</i>'));
-    _defineServerRender(ThemedPanel, await compile('<slot></slot><themed-label></themed-label>'));
+
+    /**
+     * A directive writing the theme its element injects, as an element of the template of a component.
+     */
+    class ThemeMarkDirective extends CustomDirective {
+      public onInit(): void {
+        this.element.setAttribute('data-theme', inject(this.element, THEME));
+      }
+    }
+    _defineDirective('themeMark', ThemeMarkDirective);
+    _defineServerRender(ThemedPanel, await compile('<slot></slot><themed-label></themed-label><b @@themeMark></b>'));
 
     try {
-      expect(labels(await renderToString(ThemedPage))).toEqual(['light 1', 'dark 1', 'dark 1']);
+      const html = await renderToString(ThemedPage);
+      expect(labels(html)).toEqual(['light 1', 'dark 1', 'dark 1']);
+      // The element of the directive is in the shadow root of the panel, as in a browser
+      expect(html).toContain('<b data-theme="dark"></b>');
       expect(labels(await renderToString(ThemedPage))).toEqual(['light 2', 'dark 2', 'dark 2']);
       // As in a browser, a field initializer runs before the component is in the tree
       await expect(renderToString(EagerLabel)).rejects.toThrow('<eager-label> injects DIToken(THEME) before being connected');

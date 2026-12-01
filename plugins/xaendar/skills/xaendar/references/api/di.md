@@ -4,7 +4,7 @@
 
 Dependency injection for any custom element, Xaendar or not: providers declared by an element give their values to the element and to the nodes below it, its shadow root included; the root gives the values no element gives, once per document. A value that changes is a signal the provider gives: the injector never pushes values. No dependency on `@xaendar/core`.
 
-The lookup goes from the node up through `parentNode` and from a shadow root to its host, then to the root: an element written in the light DOM of a component finds the providers of the component, not the ones around the slot showing it. Values are created the first time their token is injected, once per providing element; an element keeps nothing until then. On the server, `renderToString` gives the components the same tree, and each page a root of its own.
+The lookup goes from the node up through `parentNode` and from a shadow root to its host, then to the root: an element written in the light DOM of a component finds the providers of the component, not the ones around the slot showing it. Values are created the first time their token is injected, once per providing element; an element keeps nothing until then. On the server, `renderToString` gives the components the same tree, and the native elements whose directives it applies (a directive injects with `inject(this.element, token)` in `onInit`), and each page a root of its own.
 
 ### Provide (decorator)
 

@@ -1,9 +1,8 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
 import { computed, signal, untracked } from '@xaendar/core/signals';
-import { translations } from '../../../core/i18n/i18n';
-import { href, lang, path } from '../../../core/router/router';
 import type { PagePath } from '../../../core/routes/routes';
 import { API_REFERENCE_PATH } from '../../../core/routes/routes';
+import { PageElement } from '../../page-element';
 import type { ApiKind, ApiMember, ApiMemberGroup, ApiPackageTexts, ApiSymbolEntry, ApiSymbolTexts, ApiUsage } from '../api/api.data';
 import { findApiSymbol, packageFile } from '../api/api.data';
 
@@ -90,7 +89,7 @@ type SymbolView = {
   styleUrl: '../../page.css',
   templateUrl: './api-symbol.xd.component.html'
 })
-export class ReferenceApiSymbolPage extends CustomElement {
+export class ReferenceApiSymbolPage extends PageElement {
   /**
    * The link back to the API reference.
    */
@@ -146,7 +145,7 @@ export class ReferenceApiSymbolPage extends CustomElement {
    * @returns The symbol of the path with its package, `undefined` if no symbol has the path.
    */
   private _computeEntry(): ApiSymbolEntry | undefined {
-    return findApiSymbol(path());
+    return findApiSymbol(this.router.path());
   }
 
   /**
@@ -155,7 +154,7 @@ export class ReferenceApiSymbolPage extends CustomElement {
    * @returns The link back to the API reference.
    */
   private _computeReferenceHref(): string {
-    return href(API_REFERENCE_PATH);
+    return this.router.href(API_REFERENCE_PATH);
   }
 
   /**
@@ -165,7 +164,7 @@ export class ReferenceApiSymbolPage extends CustomElement {
    */
   private _computeTextsKey(): string | undefined {
     const entry = this._entry();
-    return entry && `../../../i18n/api/${lang()}/${packageFile(entry.apiPackage.name)}.json`;
+    return entry && `../../../i18n/api/${this.router.lang()}/${packageFile(entry.apiPackage.name)}.json`;
   }
 
   /**
@@ -239,7 +238,7 @@ export class ReferenceApiSymbolPage extends CustomElement {
     }
 
     const groups: GroupView[] = [];
-    const titles = translations().reference.symbol.groups;
+    const titles = this.i18n.translations().reference.symbol.groups;
     for (let i = 0; i < this._groups.length; i++) {
       const key = this._groups[i];
       const grouped = members.filter(member => member.group === key);
@@ -279,7 +278,7 @@ export class ReferenceApiSymbolPage extends CustomElement {
       return [];
     }
 
-    const titles = translations().nav.pages;
-    return guides.map(guide => ({ title: titles[guide], href: href(guide) }));
+    const titles = this.i18n.translations().nav.pages;
+    return guides.map(guide => ({ title: titles[guide], href: this.router.href(guide) }));
   }
 }

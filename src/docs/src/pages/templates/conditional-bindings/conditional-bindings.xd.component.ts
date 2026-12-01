@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Conditional bindings" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './conditional-bindings.xd.component.html'
 })
-export class TemplatesConditionalBindingsPage extends CustomElement {}
+export class TemplatesConditionalBindingsPage extends PageElement {}

@@ -1,20 +1,19 @@
-@import { translations } from '../../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../../directives/html-translation.directive.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { HYDRATE_COMPONENT, PLACEHOLDER_ERROR } from './progressive-hydration.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.eyebrow') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.title') }
 </h1>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.lead") class="lead" />
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.when") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.triggers.p1") />
 <div class="table-wrap">
@@ -22,13 +21,13 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.th1') }
+          { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.th2') }
+          { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.th3') }
+          { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.th3') }
         </th>
       </tr>
     </thead>
@@ -142,19 +141,19 @@
 <docs-code snippet="tools/ssr-hydrate-never.html" />
 
 <h3>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.combined.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.combined.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.triggers.combined.p1") />
 <docs-code snippet="tools/ssr-hydrate.html" />
 
 <h3>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.triggers.prefetch.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.triggers.prefetch.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.triggers.prefetch.p1") />
 <docs-code snippet="tools/ssr-hydrate-prefetch.html" />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.placeholder.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.placeholder.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.placeholder.p1") />
 <docs-code snippet="tools/ssr-hydrate-placeholder-missing.html" error="{PLACEHOLDER_ERROR}" verdict="bad" />
@@ -163,7 +162,7 @@
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.placeholder.p3") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.component.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.component.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.component.p1") />
 <docs-code snippet="{HYDRATE_COMPONENT}" />
@@ -171,7 +170,7 @@
 <docs-code snippet="tools/ssr-hydrate-override.html" />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.progressiveHydration.meanwhile.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.progressiveHydration.meanwhile.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.meanwhile.p1") />
 <p @@htmlTranslation(key="pages.tools.ssr.progressiveHydration.meanwhile.p2") />

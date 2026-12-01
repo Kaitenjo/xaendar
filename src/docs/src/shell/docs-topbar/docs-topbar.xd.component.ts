@@ -1,9 +1,12 @@
 import type { Output } from '@xaendar/core';
 import { CustomElement, Event, WebComponent } from '@xaendar/core';
 import { computed } from '@xaendar/core/signals';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
 import type { Lang } from '../../core/router/route-hash.utils';
 import { LANGS } from '../../core/router/route-hash.utils';
-import { href, lang, switchLang } from '../../core/router/router';
+import { RouterService } from '../../core/router/router.service';
+import { ThemeService } from '../../core/theme/theme.service';
 
 /**
  * The top bar: logo, search, language and theme switches, the link to the GitHub repository, and the menu
@@ -15,6 +18,21 @@ import { href, lang, switchLang } from '../../core/router/router';
   templateUrl: './docs-topbar.xd.component.html'
 })
 export class DocsTopbarComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
+  /**
+   * The color theme of the documentation, injected at the first read.
+   */
+  @Inject(ThemeService)
+  public accessor theme!: ThemeService;
   /**
    * Emitted when the menu button is pressed.
    */
@@ -48,7 +66,7 @@ export class DocsTopbarComponent extends CustomElement {
    * @param target - The language to switch to.
    */
   public switchTo(target: CustomEvent<typeof this.langs[number]>): void {
-    switchLang(target.detail.value);
+    this.router.switchLang(target.detail.value);
   }
 
   /**
@@ -57,6 +75,6 @@ export class DocsTopbarComponent extends CustomElement {
    * @returns The link to the home page.
    */
   private _computeHome(): string {
-    return href('', lang());
+    return this.router.href('', this.router.lang());
   }
 }

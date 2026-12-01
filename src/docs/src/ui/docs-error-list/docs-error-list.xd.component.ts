@@ -1,7 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal } from '@xaendar/core/signals';
-import { translations } from '../../core/i18n/i18n';
-import { lang } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RouterService } from '../../core/router/router.service';
 import type { ErrorEntry } from '../../pages/reference/errors/errors.data';
 import { ERRORS } from '../../pages/reference/errors/errors.data';
 
@@ -14,6 +15,16 @@ import { ERRORS } from '../../pages/reference/errors/errors.data';
   templateUrl: './docs-error-list.xd.component.html'
 })
 export class DocsErrorListComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
   /**
    * The phases offered by the filter, in pipeline order.
    */
@@ -57,8 +68,8 @@ export class DocsErrorListComponent extends CustomElement {
   private _computeEntries(): Array<ErrorEntry & { causeText: string; fixText: string; href: string }> {
     const query = this.query().trim().toLowerCase();
     const phase = this.phase();
-    const current = lang();
-    const texts = translations().errors;
+    const current = this.router.lang();
+    const texts = this.i18n.translations().errors;
     return ERRORS
       .filter(entry => !phase || entry.phase === phase)
       .map(entry => ({ ...entry, causeText: texts[entry.message].cause, fixText: texts[entry.message].fix, href: `#/${current}/${entry.page}` }))

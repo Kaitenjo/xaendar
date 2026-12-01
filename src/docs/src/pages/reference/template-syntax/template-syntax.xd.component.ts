@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Template syntax cheat sheet" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './template-syntax.xd.component.html'
 })
-export class ReferenceTemplateSyntaxPage extends CustomElement {}
+export class ReferenceTemplateSyntaxPage extends PageElement {}

@@ -1,21 +1,20 @@
-@import { translations } from '../../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../../directives/html-translation.directive.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { STATIC_OPT_OUT } from './static-components.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.tools.ssr.staticComponents.eyebrow') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.tools.ssr.staticComponents.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.title') }
 </h1>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.lead") class="lead" />
 <docs-code snippet="tools/ssr-static-components.json" />
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.when") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.staticComponents.example.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.example.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.example.p1") />
 <docs-code snippet="tools/ssr-static-island.html" />
@@ -24,7 +23,7 @@
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.example.p3") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.staticComponents.rules.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.rules.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.p3") />
 <ul>
@@ -35,20 +34,20 @@
 </ul>
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.staticComponents.optOut.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.optOut.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.p5") />
 <docs-code snippet="{STATIC_OPT_OUT}" />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.staticComponents.report.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.report.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.p6") />
 <docs-code snippet="tools/ssr-static-report.txt" />
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.p7") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.staticComponents.choosing.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.staticComponents.choosing.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.staticComponents.choosing.p1") />
 <div class="table-wrap">
@@ -56,13 +55,13 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.tools.ssr.staticComponents.choosing.th1') }
+          { t(i18n.translations(), 'pages.tools.ssr.staticComponents.choosing.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.staticComponents.choosing.th2') }
+          { t(i18n.translations(), 'pages.tools.ssr.staticComponents.choosing.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.staticComponents.choosing.th3') }
+          { t(i18n.translations(), 'pages.tools.ssr.staticComponents.choosing.th3') }
         </th>
       </tr>
     </thead>

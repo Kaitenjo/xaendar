@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../../page-element';
 
 /**
  * The "Build and deployment" page of server-side rendering.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../../page.css',
   templateUrl: './deployment.xd.component.html'
 })
-export class ToolsSsrDeploymentPage extends CustomElement {
+export class ToolsSsrDeploymentPage extends PageElement {
 
 }

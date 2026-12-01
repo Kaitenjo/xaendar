@@ -1,6 +1,4 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
-@import { lang as currentLang } from '../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DropdownMenuComponent } from '../../../examples/directives/custom/click-outside/dropdown-menu.xd.component.ts'
 @import { DirectiveTimingComponent } from '../../../examples/directives/custom/directive-timing/directive-timing.xd.component.ts'
@@ -15,58 +13,58 @@
 @import { CONSTRUCTOR_ACCESS, GENERIC_DIRECTIVE, HOST_DIRECTIVE } from './custom.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.directives.custom.eyebrow') }
+  { t(i18n.translations(), 'pages.directives.custom.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.directives.custom.title') }
+  { t(i18n.translations(), 'pages.directives.custom.title') }
 </h1>
 <p @@htmlTranslation(key="pages.directives.custom.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.directives.custom.theElementTheInputs.title') }
+  { t(i18n.translations(), 'pages.directives.custom.theElementTheInputs.title') }
 </h2>
 <docs-example name="directives/custom/tooltip"
-  heading="{translations().pages.directives.custom.theElementTheInputs.example1}">
+  heading="{i18n.translations().pages.directives.custom.theElementTheInputs.example1}">
   <ex-tooltip-demo />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.custom.theElementTheInputs.p1") />
 <p @@htmlTranslation(key="pages.directives.custom.theElementTheInputs.p2") />
 
 <h2>
-  { t(translations(), 'pages.directives.custom.outputs.title') }
+  { t(i18n.translations(), 'pages.directives.custom.outputs.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p1") />
 <docs-example name="directives/custom/click-outside"
-  heading="{translations().pages.directives.custom.outputs.example1}">
+  heading="{i18n.translations().pages.directives.custom.outputs.example1}">
   <ex-dropdown-menu />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p2") />
-<docs-example name="directives/custom/resize" heading="{translations().pages.directives.custom.outputs.example2}">
+<docs-example name="directives/custom/resize" heading="{i18n.translations().pages.directives.custom.outputs.example2}">
   <ex-resizable-box />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p3") />
 <docs-code snippet="directives/native-event-in-directive.html" />
 <p>
-  { t(translations(), 'pages.directives.custom.outputs.p4') }
+  { t(i18n.translations(), 'pages.directives.custom.outputs.p4') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.directives.custom.hostBindings.title') }
+  { t(i18n.translations(), 'pages.directives.custom.hostBindings.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.hostBindings.p1") />
 <docs-code snippet="{HOST_BINDINGS_DIRECTIVE}" />
 <p @@htmlTranslation(key="pages.directives.custom.hostBindings.p2") />
 
 <h2>
-  { t(translations(), 'pages.directives.custom.svgElements.title') }
+  { t(i18n.translations(), 'pages.directives.custom.svgElements.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.svgElements.p1") />
-<docs-example name="directives/custom/svg-grow" heading="{translations().pages.directives.custom.svgElements.example1}">
+<docs-example name="directives/custom/svg-grow" heading="{i18n.translations().pages.directives.custom.svgElements.example1}">
   <ex-bubbles />
 </docs-example>
 
 <h2>
-  { t(translations(), 'pages.directives.custom.generics.title') }
+  { t(i18n.translations(), 'pages.directives.custom.generics.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.generics.p1") />
 <docs-code snippet="{GENERIC_DIRECTIVE}" />
@@ -74,7 +72,7 @@
 <p @@htmlTranslation(key="pages.directives.custom.generics.p2") />
 
 <h2>
-  { t(translations(), 'pages.directives.custom.hostDirectives.title') }
+  { t(i18n.translations(), 'pages.directives.custom.hostDirectives.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.hostDirectives.p1") />
 <docs-code snippet="{HOST_DIRECTIVE}" />
@@ -85,22 +83,22 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.directives.custom.edgeCases.title') }
+    { t(i18n.translations(), 'pages.directives.custom.edgeCases.title') }
   </h2>
   <docs-example name="directives/custom/directive-timing"
-    heading="{translations().pages.directives.custom.edgeCases.example1}" kind="edge">
+    heading="{i18n.translations().pages.directives.custom.edgeCases.example1}" kind="edge">
     <ex-directive-timing />
   </docs-example>
   <p @@htmlTranslation(key="pages.directives.custom.edgeCases.p1") />
   <p @@htmlTranslation(key="pages.directives.custom.edgeCases.p2") />
   <docs-callout kind="edge">
-    <docs-callout-item heading="{translations().pages.directives.custom.edgeCases.callout1.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.custom.edgeCases.callout1.heading}">
       <p @@htmlTranslation(key="pages.directives.custom.edgeCases.callout1.p1") />
       <docs-code snippet="{CONSTRUCTOR_ACCESS}" />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.directives.custom.edgeCases.callout2.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.directives.custom.edgeCases.callout2.heading}">
       <p>
-        { t(translations(), 'pages.directives.custom.edgeCases.callout2.p1') }
+        { t(i18n.translations(), 'pages.directives.custom.edgeCases.callout2.p1') }
       </p>
       <docs-code snippet="directives/custom-errors.txt" />
     </docs-callout-item>
@@ -108,24 +106,24 @@
 </section>
 
 <h2>
-  { t(translations(), 'pages.directives.custom.summary.title') }
+  { t(i18n.translations(), 'pages.directives.custom.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.directives.custom.summary.th1') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.directives.custom.summary.th2') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/CustomDirective`}">
+          <a href="{`#/${router.lang()}/reference/api/core/CustomDirective`}">
             <code>element</code>
           </a>
         </td>
@@ -133,63 +131,63 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/CustomDirective`}">
+          <a href="{`#/${router.lang()}/reference/api/core/CustomDirective`}">
             <code>onInit()</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.directives.custom.summary.td2') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.td2') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/CustomDirective`}">
+          <a href="{`#/${router.lang()}/reference/api/core/CustomDirective`}">
             <code>onDestroy()</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.directives.custom.summary.td3') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.td3') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/CustomDirective`}">
+          <a href="{`#/${router.lang()}/reference/api/core/CustomDirective`}">
             <code>effect(fn, options?)</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.directives.custom.summary.td4') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.td4') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/CustomDirective`}">
+          <a href="{`#/${router.lang()}/reference/api/core/CustomDirective`}">
             <code>dispatchEvent(event)</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.directives.custom.summary.td5') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.td5') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/Property`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Property`}">
             <code>{ '@Property' }</code>
           </a>,
-          <a href="{`#/${currentLang()}/reference/api/core/Event`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Event`}">
             <code>{ '@Event' }</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.directives.custom.summary.td6') }
+          { t(i18n.translations(), 'pages.directives.custom.summary.td6') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/HostAttribute`}">
+          <a href="{`#/${router.lang()}/reference/api/core/HostAttribute`}">
             <code>{ '@HostAttribute' }</code>
           </a>,
-          <a href="{`#/${currentLang()}/reference/api/core/HostListener`}">
+          <a href="{`#/${router.lang()}/reference/api/core/HostListener`}">
             <code>{ '@HostListener' }</code>
           </a>
         </td>
