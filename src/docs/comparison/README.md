@@ -47,7 +47,7 @@ node comparison/build.mjs --check         # report which ones are missing (what 
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium   # once: Playwright is not a dependency
-node comparison/measure.mjs --runs=10 --json=src/pages/reference/framework-comparison/framework-comparison.results.json
+node comparison/measure.mjs --runs=100 --json=src/pages/reference/framework-comparison/framework-comparison.results.json
 ```
 
 Measure again after changing a page or a framework version, on a machine doing nothing else.

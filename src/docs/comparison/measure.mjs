@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
   same number of times, keeping the median of every figure. Requires Playwright, not a dependency of the site
   (`npm install --no-save playwright` in src/docs), and its Chromium (`npx playwright install chromium`).
 
-  Usage: node comparison/measure.mjs [--runs=10] [--json=<file>]
+  Usage: node comparison/measure.mjs [--runs=100] [--json=<file>]
 
   The documentation page shows src/pages/reference/framework-comparison/framework-comparison.results.json: write it
   with --json=src/pages/reference/framework-comparison/framework-comparison.results.json (from src/docs).
@@ -44,7 +44,7 @@ const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 
 const DEPARTMENT = 'Engineering';
 
 const args = Object.fromEntries(process.argv.slice(2).map(arg => arg.replace(/^--/, '').split('=')));
-const runs = Number(args.runs ?? 10);
+const runs = Number(args.runs ?? 100);
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 /**
@@ -229,6 +229,7 @@ try {
     for (let i = 0; i < runs; i++) {
       for (const framework of FRAMEWORKS) {
         measured[framework].push(await measureRun(browser, `http://localhost:${server.address().port}/${framework}/index.html`, rate));
+        console.log(framework, i)
       }
     }
 
