@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { BindValueDemoComponent } from '../../../examples/patterns/forms/bind-value/bind-value-demo.xd.component.ts'
@@ -10,43 +9,43 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.patterns.forms.eyebrow') }
+  { t(i18n.translations(), 'pages.patterns.forms.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.patterns.forms.title') }
+  { t(i18n.translations(), 'pages.patterns.forms.title') }
 </h1>
 <p @@htmlTranslation(key="pages.patterns.forms.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.patterns.forms.readingTheFields.title') }
+  { t(i18n.translations(), 'pages.patterns.forms.readingTheFields.title') }
 </h2>
 <docs-example name="patterns/forms/signup-form"
-  heading="{translations().pages.patterns.forms.readingTheFields.example1}">
+  heading="{i18n.translations().pages.patterns.forms.readingTheFields.example1}">
   <ex-signup-form />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.forms.readingTheFields.p1") />
 <p @@htmlTranslation(key="pages.patterns.forms.readingTheFields.p2") />
 
 <h2>
-  { t(translations(), 'pages.patterns.forms.writingTheFields.title') }
+  { t(i18n.translations(), 'pages.patterns.forms.writingTheFields.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p1") />
 <docs-example name="patterns/forms/bind-value"
-  heading="{translations().pages.patterns.forms.writingTheFields.example1}">
+  heading="{i18n.translations().pages.patterns.forms.writingTheFields.example1}">
   <ex-bind-value-demo />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.forms.writingTheFields.p2") />
 <p>
-  { t(translations(), 'pages.patterns.forms.writingTheFields.p3') }
+  { t(i18n.translations(), 'pages.patterns.forms.writingTheFields.p3') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.patterns.forms.formAssociated.title') }
+  { t(i18n.translations(), 'pages.patterns.forms.formAssociated.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.forms.formAssociated.p1") />
 <docs-code snippet="patterns/forms-install.sh" />
 <docs-example name="patterns/forms/rating-form"
-  heading="{translations().pages.patterns.forms.formAssociated.example1}">
+  heading="{i18n.translations().pages.patterns.forms.formAssociated.example1}">
   <ex-rating-form />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.forms.formAssociated.p2") />
@@ -58,12 +57,12 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.patterns.forms.edgeCases.title') }
+    { t(i18n.translations(), 'pages.patterns.forms.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.patterns.forms.edgeCases.callout1.body")
-      heading="{translations().pages.patterns.forms.edgeCases.callout1.heading}" />
-    <docs-callout-item heading="{translations().pages.patterns.forms.edgeCases.callout2.heading}">
+      heading="{i18n.translations().pages.patterns.forms.edgeCases.callout1.heading}" />
+    <docs-callout-item heading="{i18n.translations().pages.patterns.forms.edgeCases.callout2.heading}">
       <p @@htmlTranslation(key="pages.patterns.forms.edgeCases.callout2.p1") />
       <docs-code snippet="patterns/checkbox-attribute.html" />
     </docs-callout-item>
@@ -71,45 +70,45 @@
 </section>
 
 <h2>
-  { t(translations(), 'pages.patterns.forms.summary.title') }
+  { t(i18n.translations(), 'pages.patterns.forms.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.patterns.forms.summary.th1') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.patterns.forms.summary.th2') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          { t(translations(), 'pages.patterns.forms.summary.td1') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td1') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.forms.summary.td2") />
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.patterns.forms.summary.td3') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td3') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.forms.summary.td4") />
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.patterns.forms.summary.td5') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td5') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.forms.summary.td6") />
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.patterns.forms.summary.td7') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td7') }
         </td>
         <td>
-          { t(translations(), 'pages.patterns.forms.summary.td8') }
+          { t(i18n.translations(), 'pages.patterns.forms.summary.td8') }
         </td>
       </tr>
     </tbody>

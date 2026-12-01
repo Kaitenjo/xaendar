@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../../page-element';
 
 /**
  * The "Static components" page of server-side rendering.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../../page.css',
   templateUrl: './static-components.xd.component.html'
 })
-export class ToolsSsrStaticComponentsPage extends CustomElement {
+export class ToolsSsrStaticComponentsPage extends PageElement {
 
 }

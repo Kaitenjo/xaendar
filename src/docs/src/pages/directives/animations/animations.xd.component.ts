@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Animations" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './animations.xd.component.html'
 })
-export class DirectivesAnimationsPage extends CustomElement {}
+export class DirectivesAnimationsPage extends PageElement {}

@@ -1,4 +1,3 @@
-@import { translations } from '../../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
@@ -6,21 +5,21 @@
 @import { TRANSFER_STATE_COMPONENT, TRANSFER_STATE_ENTRY } from './transfer-state.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.tools.ssr.transferState.eyebrow') }
+  { t(i18n.translations(), 'pages.tools.ssr.transferState.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.tools.ssr.transferState.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.transferState.title') }
 </h1>
 <p @@htmlTranslation(key="pages.tools.ssr.transferState.lead") class="lead" />
 <p @@htmlTranslation(key="pages.tools.ssr.transferState.when") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.transferState.inputs.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.transferState.inputs.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.transferState.inputs.p1") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.transferState.state.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.transferState.state.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.transferState.state.p1") />
 <docs-code snippet="{TRANSFER_STATE_ENTRY}" />
@@ -30,14 +29,14 @@
 <docs-code snippet="{TRANSFER_STATE_COMPONENT}" />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.transferState.values.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.transferState.values.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.transferState.values.p1") />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.tools.ssr.transferState.edgeCases.title') }
+    { t(i18n.translations(), 'pages.tools.ssr.transferState.edgeCases.title') }
   </h2>
   <docs-callout @@htmlTranslation(key="pages.tools.ssr.transferState.edgeCases.callout1.body") kind="note"
-    heading="{translations().pages.tools.ssr.transferState.edgeCases.callout1.heading}" />
+    heading="{i18n.translations().pages.tools.ssr.transferState.edgeCases.callout1.heading}" />
 </section>

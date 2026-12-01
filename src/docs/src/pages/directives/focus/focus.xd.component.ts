@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Focus management" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './focus.xd.component.html'
 })
-export class DirectivesFocusPage extends CustomElement {}
+export class DirectivesFocusPage extends PageElement {}

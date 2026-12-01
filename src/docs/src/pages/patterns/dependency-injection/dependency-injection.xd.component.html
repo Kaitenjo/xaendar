@@ -1,32 +1,31 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ShopsComponent } from '../../../examples/patterns/dependency-injection/shops/shops.xd.component.ts'
-@import { CART_SERVICE, DISPOSE, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, SHOP_PAGE, TEST_ROOT, TOKENS } from '../../reference/api/packages/di.snippets.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+@import { CART_SERVICE, DISPOSE, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, SHOP_PAGE, TEST_ROOT, TOKENS } from '../../reference/api/packages/di.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.patterns.dependencyInjection.eyebrow') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.patterns.dependencyInjection.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.title') }
 </h1>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.twoShops.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.twoShops.title') }
 </h2>
-<docs-example name="patterns/dependency-injection/shops" heading="{translations().pages.patterns.dependencyInjection.twoShops.example1}">
+<docs-example name="patterns/dependency-injection/shops" heading="{i18n.translations().pages.patterns.dependencyInjection.twoShops.example1}">
   <ex-shops />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.twoShops.p1") />
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.twoShops.p2") />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.providers.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.providers.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.providers.p1") />
 <docs-code snippet="{SHOP_PAGE}" />
@@ -36,7 +35,7 @@
 <docs-code snippet="{CART_SERVICE}" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.injecting.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.injecting.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.injecting.p1") />
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.injecting.p2") />
@@ -44,7 +43,7 @@
 <docs-code snippet="{PLAIN_ELEMENT}" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.multiple.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.multiple.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.multiple.p1") />
 <docs-code snippet="{MULTIPLE}" />
@@ -52,7 +51,7 @@
 <docs-code snippet="{MERGE_ACTIONS}" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.root.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.root.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.root.p1") />
 <docs-code snippet="{MAIN}" />
@@ -61,29 +60,29 @@
 <docs-code snippet="{TEST_ROOT}" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.disposing.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.disposing.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.disposing.p1") />
 <docs-code snippet="{DISPOSE}" />
 
 <h2>
-  { t(translations(), 'pages.patterns.dependencyInjection.memory.title') }
+  { t(i18n.translations(), 'pages.patterns.dependencyInjection.memory.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.memory.p1") />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.patterns.dependencyInjection.edgeCases.title') }
+    { t(i18n.translations(), 'pages.patterns.dependencyInjection.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.patterns.dependencyInjection.edgeCases.callout1.body")
-      heading="{translations().pages.patterns.dependencyInjection.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.patterns.dependencyInjection.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.patterns.dependencyInjection.edgeCases.callout2.body")
-      heading="{translations().pages.patterns.dependencyInjection.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.patterns.dependencyInjection.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.patterns.dependencyInjection.edgeCases.callout3.body")
-      heading="{translations().pages.patterns.dependencyInjection.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.patterns.dependencyInjection.edgeCases.callout3.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.patterns.dependencyInjection.edgeCases.callout4.body")
-      heading="{translations().pages.patterns.dependencyInjection.edgeCases.callout4.heading}" />
+      heading="{i18n.translations().pages.patterns.dependencyInjection.edgeCases.callout4.heading}" />
   </docs-callout>
   <docs-code snippet="{LATE_ANCESTOR}" />
 </section>

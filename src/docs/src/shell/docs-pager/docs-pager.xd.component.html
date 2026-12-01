@@ -1,19 +1,17 @@
-@import { translations } from '../../core/i18n/i18n.ts'
-@import { lang as currentLang } from '../../core/router/router.ts'
 
 @if (previous() || next()) {
   <nav class="pager">
     @if (previous()) {
-      <a class="card card--previous" href="{`#/${currentLang()}/${previous()?.path}`}">
-        <span class="card__label">← { translations().pager.previous }</span>
+      <a class="card card--previous" href="{`#/${router.lang()}/${previous()?.path}`}">
+        <span class="card__label">← { i18n.translations().pager.previous }</span>
         <span class="card__title">{ titleOf(previous()) }</span>
       </a>
     } @else {
       <span />
     }
     @if (next()) {
-      <a class="card card--next" href="{`#/${currentLang()}/${next()?.path}`}">
-        <span class="card__label">{ translations().pager.next } →</span>
+      <a class="card card--next" href="{`#/${router.lang()}/${next()?.path}`}">
+        <span class="card__label">{ i18n.translations().pager.next } →</span>
         <span class="card__title">{ titleOf(next()) }</span>
       </a>
     }

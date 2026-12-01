@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Selectors and registration" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './registration.xd.component.html'
 })
-export class ComponentsRegistrationPage extends CustomElement {}
+export class ComponentsRegistrationPage extends PageElement {}

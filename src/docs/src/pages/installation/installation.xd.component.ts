@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../page-element';
 
 /**
  * The "Installation" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../page.css',
   templateUrl: './installation.xd.component.html'
 })
-export class InstallationPage extends CustomElement {}
+export class InstallationPage extends PageElement {}

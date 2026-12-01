@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Content queries" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './content-queries.xd.component.html'
 })
-export class ComponentsContentQueriesPage extends CustomElement {}
+export class ComponentsContentQueriesPage extends PageElement {}

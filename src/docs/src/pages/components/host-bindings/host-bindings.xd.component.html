@@ -1,6 +1,4 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
-@import { lang as currentLang } from '../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ToggleSwitchComponent } from '../../../examples/components/host-bindings/toggle-switch/toggle-switch.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
@@ -10,19 +8,19 @@
 @import { HOST_ATTRIBUTE_VALUES, HOST_BINDINGS_DIRECTIVE, HOST_LISTENER, HOST_LISTENER_TARGETS } from '../../reference/api/packages/core.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.components.hostBindings.eyebrow') }
+  { t(i18n.translations(), 'pages.components.hostBindings.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.components.hostBindings.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.title') }
 </h1>
 <p @@htmlTranslation(key="pages.components.hostBindings.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.attributesAndClasses.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.attributesAndClasses.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.hostBindings.attributesAndClasses.p1") />
 <docs-example name="components/host-bindings/toggle-switch"
-  heading="{translations().pages.components.hostBindings.attributesAndClasses.example1}">
+  heading="{i18n.translations().pages.components.hostBindings.attributesAndClasses.example1}">
   <ex-toggle-switch />
 </docs-example>
 <p @@htmlTranslation(key="pages.components.hostBindings.attributesAndClasses.p2") />
@@ -31,7 +29,7 @@
 <p @@htmlTranslation(key="pages.components.hostBindings.attributesAndClasses.p5") />
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.events.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.events.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.hostBindings.events.p1") />
 <docs-code snippet="{HOST_LISTENER}" />
@@ -40,40 +38,40 @@
 <docs-code snippet="{HOST_LISTENER_TARGETS}" />
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.values.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.values.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.hostBindings.values.p1") />
 <docs-code snippet="{HOST_ATTRIBUTE_VALUES}" />
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.timing.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.timing.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.hostBindings.timing.p1") />
 <p>
-  { t(translations(), 'pages.components.hostBindings.timing.p2') }
+  { t(i18n.translations(), 'pages.components.hostBindings.timing.p2') }
 </p>
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.directives.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.directives.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.hostBindings.directives.p1") />
 <docs-code snippet="{HOST_BINDINGS_DIRECTIVE}" />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.components.hostBindings.edgeCases.title') }
+    { t(i18n.translations(), 'pages.components.hostBindings.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
-    <docs-callout-item heading="{translations().pages.components.hostBindings.edgeCases.callout1.heading}">
-      { t(translations(), 'pages.components.hostBindings.edgeCases.callout1.p1') }
+    <docs-callout-item heading="{i18n.translations().pages.components.hostBindings.edgeCases.callout1.heading}">
+      { t(i18n.translations(), 'pages.components.hostBindings.edgeCases.callout1.p1') }
     </docs-callout-item>
     <docs-callout-item @@htmlTranslation(key="pages.components.hostBindings.edgeCases.callout2.p1")
-      heading="{translations().pages.components.hostBindings.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.components.hostBindings.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.hostBindings.edgeCases.callout3.p1")
-      heading="{translations().pages.components.hostBindings.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.components.hostBindings.edgeCases.callout3.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.components.hostBindings.edgeCases.callout4.p1")
-      heading="{translations().pages.components.hostBindings.edgeCases.callout4.heading}" />
-    <docs-callout-item heading="{translations().pages.components.hostBindings.edgeCases.callout5.heading}">
+      heading="{i18n.translations().pages.components.hostBindings.edgeCases.callout4.heading}" />
+    <docs-callout-item heading="{i18n.translations().pages.components.hostBindings.edgeCases.callout5.heading}">
       <p @@htmlTranslation(key="pages.components.hostBindings.edgeCases.callout5.p1") />
       <docs-code snippet="api/core/host-bindings-structural-error.txt" />
       <docs-code snippet="api/core/host-bindings-errors.txt" />
@@ -82,24 +80,24 @@
 </section>
 
 <h2>
-  { t(translations(), 'pages.components.hostBindings.summary.title') }
+  { t(i18n.translations(), 'pages.components.hostBindings.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.hostBindings.summary.th1') }
+          { t(i18n.translations(), 'pages.components.hostBindings.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.hostBindings.summary.th2') }
+          { t(i18n.translations(), 'pages.components.hostBindings.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/HostAttribute`}">
+          <a href="{`#/${router.lang()}/reference/api/core/HostAttribute`}">
             <code>{ "@HostAttribute('name')" }</code>
           </a>
         </td>
@@ -107,22 +105,22 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/HostAttribute`}">
+          <a href="{`#/${router.lang()}/reference/api/core/HostAttribute`}">
             <code>{ "@HostAttribute('class.name')" }</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.components.hostBindings.summary.td2') }
+          { t(i18n.translations(), 'pages.components.hostBindings.summary.td2') }
         </td>
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/HostListener`}">
+          <a href="{`#/${router.lang()}/reference/api/core/HostListener`}">
             <code>{ "@HostListener('[window:|document:]name', options?)" }</code>
           </a>
         </td>
         <td>
-          { t(translations(), 'pages.components.hostBindings.summary.td3') }
+          { t(i18n.translations(), 'pages.components.hostBindings.summary.td3') }
         </td>
       </tr>
     </tbody>

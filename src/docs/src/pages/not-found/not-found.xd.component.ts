@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../page-element';
 
 /**
  * The page shown for unknown paths.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../page.css',
   templateUrl: './not-found.xd.component.html'
 })
-export class NotFoundPage extends CustomElement {}
+export class NotFoundPage extends PageElement {}

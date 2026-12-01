@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../page-element';
 
 /**
  * The "What is Xaendar?" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../page.css',
   templateUrl: './overview.xd.component.html'
 })
-export class OverviewPage extends CustomElement {}
+export class OverviewPage extends PageElement {}

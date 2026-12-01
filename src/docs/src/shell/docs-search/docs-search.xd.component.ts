@@ -1,8 +1,9 @@
 import { CustomElement, HostListener, Query, WebComponent } from '@xaendar/core';
 import type { QuerySignal } from '@xaendar/core/signals';
 import { computed, signal } from '@xaendar/core/signals';
-import { translations } from '../../core/i18n/i18n';
-import { navigate } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RouterService } from '../../core/router/router.service';
 import { pageTitle, searchPages } from '../../core/routes/routes';
 import type * as ApiData from '../../pages/reference/api/api.data';
 
@@ -34,6 +35,16 @@ type SearchResult = {
   templateUrl: './docs-search.xd.component.html'
 })
 export class DocsSearchComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
   /**
    * The search field.
    */
@@ -136,7 +147,7 @@ export class DocsSearchComponent extends CustomElement {
    * @param target - The path of the page.
    */
   public go(target: string): void {
-    navigate(target);
+    this.router.navigate(target);
     this._reset();
   }
 
@@ -156,7 +167,7 @@ export class DocsSearchComponent extends CustomElement {
    */
   private _computeResults(): SearchResult[] {
     const query = this.query();
-    const messages = translations();
+    const messages = this.i18n.translations();
     const results: SearchResult[] = searchPages(query, messages).map(page => ({ path: page.path, title: pageTitle(page, messages), detail: page.path }));
     const apiData = this._apiData();
     const symbols = apiData?.searchSymbols(query);

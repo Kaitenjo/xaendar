@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { PopoverMenuComponent } from '../../../examples/directives/portal/popover-menu/popover-menu.xd.component.ts'
@@ -9,32 +8,32 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.directives.portal.eyebrow') }
+  { t(i18n.translations(), 'pages.directives.portal.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.directives.portal.title') }
+  { t(i18n.translations(), 'pages.directives.portal.title') }
 </h1>
 <p @@htmlTranslation(key="pages.directives.portal.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.directives.portal.topLayer.title') }
+  { t(i18n.translations(), 'pages.directives.portal.topLayer.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.portal.topLayer.p1") />
 <docs-example name="directives/portal/popover-menu"
-  heading="{translations().pages.directives.portal.topLayer.example1}">
+  heading="{i18n.translations().pages.directives.portal.topLayer.example1}">
   <ex-popover-menu />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.portal.topLayer.p2") />
 <p @@htmlTranslation(key="pages.directives.portal.topLayer.p3") />
 
 <h2>
-  { t(translations(), 'pages.directives.portal.portal.title') }
+  { t(i18n.translations(), 'pages.directives.portal.portal.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.portal.portal.p1") />
 <docs-code snippet="directives/animations-install.sh" />
 <docs-code snippet="directives/portal-usage.html" />
 <docs-example name="directives/portal/portal-drawer"
-  heading="{translations().pages.directives.portal.portal.example1}">
+  heading="{i18n.translations().pages.directives.portal.portal.example1}">
   <ex-portal-drawer />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.portal.portal.p2") />
@@ -44,30 +43,30 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.directives.portal.edgeCases.title') }
+    { t(i18n.translations(), 'pages.directives.portal.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.directives.portal.edgeCases.callout1.body")
-      heading="{translations().pages.directives.portal.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.directives.portal.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.directives.portal.edgeCases.callout2.body")
-      heading="{translations().pages.directives.portal.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.directives.portal.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.directives.portal.edgeCases.callout3.body")
-      heading="{translations().pages.directives.portal.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.directives.portal.edgeCases.callout3.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.directives.portal.summary.title') }
+  { t(i18n.translations(), 'pages.directives.portal.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.directives.portal.summary.th1') }
+          { t(i18n.translations(), 'pages.directives.portal.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.directives.portal.summary.th2') }
+          { t(i18n.translations(), 'pages.directives.portal.summary.th2') }
         </th>
       </tr>
     </thead>

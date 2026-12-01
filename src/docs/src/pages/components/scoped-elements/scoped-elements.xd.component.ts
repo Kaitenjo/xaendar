@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Scoped elements" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './scoped-elements.xd.component.html'
 })
-export class ComponentsScopedElementsPage extends CustomElement {}
+export class ComponentsScopedElementsPage extends PageElement {}

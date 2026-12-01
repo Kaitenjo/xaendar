@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { WidgetPanelComponent } from '../../../examples/directives/component-outlet/widget-panel/widget-panel.xd.component.ts'
@@ -8,19 +7,19 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.directives.componentOutlet.eyebrow') }
+  { t(i18n.translations(), 'pages.directives.componentOutlet.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.directives.componentOutlet.title') }
+  { t(i18n.translations(), 'pages.directives.componentOutlet.title') }
 </h1>
 <p @@htmlTranslation(key="pages.directives.componentOutlet.lead") class="lead" />
 <docs-code snippet="directives/animations-install.sh" />
 
 <h2>
-  { t(translations(), 'pages.directives.componentOutlet.creating.title') }
+  { t(i18n.translations(), 'pages.directives.componentOutlet.creating.title') }
 </h2>
 <docs-example name="directives/component-outlet/widget-panel"
-  heading="{translations().pages.directives.componentOutlet.creating.example1}">
+  heading="{i18n.translations().pages.directives.componentOutlet.creating.example1}">
   <ex-widget-panel />
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.componentOutlet.creating.p1") />
@@ -28,7 +27,7 @@
 <p @@htmlTranslation(key="pages.directives.componentOutlet.creating.p2") />
 
 <h2>
-  { t(translations(), 'pages.directives.componentOutlet.options.title') }
+  { t(i18n.translations(), 'pages.directives.componentOutlet.options.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.componentOutlet.options.p1") />
 <docs-code snippet="directives/component-outlet-options.html" />
@@ -36,30 +35,30 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.directives.componentOutlet.edgeCases.title') }
+    { t(i18n.translations(), 'pages.directives.componentOutlet.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
     <docs-callout-item @@htmlTranslation(key="pages.directives.componentOutlet.edgeCases.callout1.body")
-      heading="{translations().pages.directives.componentOutlet.edgeCases.callout1.heading}" />
+      heading="{i18n.translations().pages.directives.componentOutlet.edgeCases.callout1.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.directives.componentOutlet.edgeCases.callout2.body")
-      heading="{translations().pages.directives.componentOutlet.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.directives.componentOutlet.edgeCases.callout2.heading}" />
     <docs-callout-item @@htmlTranslation(key="pages.directives.componentOutlet.edgeCases.callout3.body")
-      heading="{translations().pages.directives.componentOutlet.edgeCases.callout3.heading}" />
+      heading="{i18n.translations().pages.directives.componentOutlet.edgeCases.callout3.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.directives.componentOutlet.summary.title') }
+  { t(i18n.translations(), 'pages.directives.componentOutlet.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.directives.componentOutlet.summary.th1') }
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.directives.componentOutlet.summary.th2') }
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.th2') }
         </th>
       </tr>
     </thead>
@@ -69,7 +68,7 @@
           <code>{ '@@componentOutlet(component="{ Card }")' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.directives.componentOutlet.summary.td1') }
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.td1') }
         </td>
       </tr>
       <tr>
@@ -77,7 +76,7 @@
           <code>{ '@@componentOutlet(component="{ card() }" options="{ options }")' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.directives.componentOutlet.summary.td2') }
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.td2') }
         </td>
       </tr>
       <tr>
@@ -85,7 +84,7 @@
           <code>{ 'options="{ withTarget }"' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.directives.componentOutlet.summary.td3') }
+          { t(i18n.translations(), 'pages.directives.componentOutlet.summary.td3') }
         </td>
       </tr>
     </tbody>

@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
@@ -6,30 +5,30 @@
 @import { ANGULAR_COMPONENT } from './coming-from-angular.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.reference.comingFromAngular.eyebrow') }
+  { t(i18n.translations(), 'pages.reference.comingFromAngular.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.reference.comingFromAngular.title') }
+  { t(i18n.translations(), 'pages.reference.comingFromAngular.title') }
 </h1>
 <p @@htmlTranslation(key="pages.reference.comingFromAngular.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.reference.comingFromAngular.theSameComponent.title') }
+  { t(i18n.translations(), 'pages.reference.comingFromAngular.theSameComponent.title') }
 </h2>
 <docs-code snippet="{ANGULAR_COMPONENT}" />
 
 <h2>
-  { t(translations(), 'pages.reference.comingFromAngular.correspondences.title') }
+  { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.th1') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.th2') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.th2') }
         </th>
       </tr>
     </thead>
@@ -137,13 +136,13 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.td7') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.td7') }
         </td>
         <td @@htmlTranslation(key="pages.reference.comingFromAngular.correspondences.td8") />
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.td9') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.td9') }
         </td>
         <td @@htmlTranslation(key="pages.reference.comingFromAngular.correspondences.td10") />
       </tr>
@@ -195,15 +194,15 @@
       <tr>
         <td @@htmlTranslation(key="pages.reference.comingFromAngular.correspondences.td14") />
         <td>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.td15') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.td15') }
         </td>
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.td16') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.td16') }
         </td>
         <td>
-          { t(translations(), 'pages.reference.comingFromAngular.correspondences.td17') }
+          { t(i18n.translations(), 'pages.reference.comingFromAngular.correspondences.td17') }
         </td>
       </tr>
       <tr>
@@ -232,7 +231,7 @@
 </div>
 
 <h2>
-  { t(translations(), 'pages.reference.comingFromAngular.whatWorksDifferently.title') }
+  { t(i18n.translations(), 'pages.reference.comingFromAngular.whatWorksDifferently.title') }
 </h2>
 <ul>
   <li @@htmlTranslation(key="pages.reference.comingFromAngular.whatWorksDifferently.li2") />
@@ -241,4 +240,4 @@
 </ul>
 
 <docs-callout @@htmlTranslation(key="pages.reference.comingFromAngular.whatWorksDifferently.callout1.body") kind="unsupported"
-  heading="{translations().pages.reference.comingFromAngular.whatWorksDifferently.callout1.heading}" />
+  heading="{i18n.translations().pages.reference.comingFromAngular.whatWorksDifferently.callout1.heading}" />

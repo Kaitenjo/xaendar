@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Dynamic templates" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './templates.xd.component.html'
 })
-export class EssentialsTemplatesPage extends CustomElement {}
+export class EssentialsTemplatesPage extends PageElement {}

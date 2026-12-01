@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Lifecycle" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './lifecycle.xd.component.html'
 })
-export class ComponentsLifecyclePage extends CustomElement {}
+export class ComponentsLifecyclePage extends PageElement {}

@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Using DOM APIs" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './dom-apis.xd.component.html'
 })
-export class ComponentsDomApisPage extends CustomElement {}
+export class ComponentsDomApisPage extends PageElement {}

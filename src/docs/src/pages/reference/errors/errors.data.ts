@@ -1,4 +1,4 @@
-import type { Messages } from '../../../core/i18n/i18n';
+import type { Messages } from '../../../core/i18n/i18n.service';
 
 /**
  * Where an error comes from.

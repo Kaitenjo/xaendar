@@ -1,6 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal } from '@xaendar/core/signals';
-import { href } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RouterService } from '../../core/router/router.service';
 import type { ApiKind, ApiPackage, ApiSymbol } from '../../pages/reference/api/api.data';
 import { API, symbolPath } from '../../pages/reference/api/api.data';
 
@@ -14,6 +16,16 @@ import { API, symbolPath } from '../../pages/reference/api/api.data';
   templateUrl: './docs-api-index.xd.component.html'
 })
 export class DocsApiIndexComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
   /**
    * The kinds offered by the filter.
    */
@@ -63,7 +75,7 @@ export class DocsApiIndexComponent extends CustomElement {
         symbols: apiPackage.symbols
           .filter(symbol => (!kind || symbol.kind === kind) && (!query || symbol.name.toLowerCase().includes(query)))
           .sort((left, right) => left.name.localeCompare(right.name, 'en', { sensitivity: 'base' }))
-          .map(symbol => ({ ...symbol, href: href(symbolPath(apiPackage.name, symbol.name)) }))
+          .map(symbol => ({ ...symbol, href: this.router.href(symbolPath(apiPackage.name, symbol.name)) }))
       }))
       .filter(apiPackage => apiPackage.symbols.length);
   }

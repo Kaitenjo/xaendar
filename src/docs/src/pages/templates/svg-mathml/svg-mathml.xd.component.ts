@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "SVG and MathML" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './svg-mathml.xd.component.html'
 })
-export class TemplatesSvgMathmlPage extends CustomElement {}
+export class TemplatesSvgMathmlPage extends PageElement {}

@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { HtmlDirective } from '../../../directives/html.directive.ts'
 @import { DocsApiKindComponent } from '../../../ui/docs-api-kind/docs-api-kind.xd.component.ts'
 @import { DocsApiMemberComponent } from '../../../ui/docs-api-member/docs-api-member.xd.component.ts'
@@ -14,9 +13,9 @@
   @if (view().importStatement) {
     <docs-code code="{view().importStatement}" />
   }
-  <h2>{ translations().reference.symbol.api }</h2>
+  <h2>{ i18n.translations().reference.symbol.api }</h2>
   <docs-code code="{view().signature}" />
-  <h2>{ translations().reference.symbol.description }</h2>
+  <h2>{ i18n.translations().reference.symbol.description }</h2>
   <div @@html(content="{view().description}") />
   @for (group of view().groups; track group.key) {
     <h2>{ group.title }</h2>
@@ -30,7 +29,7 @@
     }
   }
   @if (view().usage.length) {
-    <h2>{ translations().reference.symbol.usage }</h2>
+    <h2>{ i18n.translations().reference.symbol.usage }</h2>
     @for (note of view().usage; track note.key) {
       <h3>{ note.title }</h3>
       <div @@html(content="{note.body}") />
@@ -40,7 +39,7 @@
     }
   }
   @if (view().guides.length) {
-    <h2>{ translations().reference.symbol.guides }</h2>
+    <h2>{ i18n.translations().reference.symbol.guides }</h2>
     <ul>
       @for (guide of view().guides; track guide.href) {
         <li>
@@ -51,8 +50,8 @@
   }
 } @else {
   <span class="eyebrow">404</span>
-  <h1>{ translations().reference.symbol.notFound }</h1>
+  <h1>{ i18n.translations().reference.symbol.notFound }</h1>
   <p>
-    <a href="{referenceHref()}">← { translations().nav.pages['reference/api'] }</a>
+    <a href="{referenceHref()}">← { i18n.translations().nav.pages['reference/api'] }</a>
   </p>
 }

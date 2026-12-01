@@ -1,18 +1,17 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.reference.frameworkComparison.eyebrow') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.reference.frameworkComparison.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.title') }
 </h1>
 <p @@htmlTranslation(key="pages.reference.frameworkComparison.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.reference.frameworkComparison.samePage.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.samePage.title') }
 </h2>
 <p @@htmlTranslation(key="pages.reference.frameworkComparison.samePage.p1") />
 <ul>
@@ -23,7 +22,7 @@
   <li @@htmlTranslation(key="pages.reference.frameworkComparison.samePage.li5") />
 </ul>
 <p>
-  { t(translations(), 'pages.reference.frameworkComparison.samePage.open') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.samePage.open') }
 </p>
 <ul>
   @for (framework of frameworks; track framework.src) {
@@ -34,7 +33,7 @@
 </ul>
 
 <h2>
-  { t(translations(), 'pages.reference.frameworkComparison.method.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.method.title') }
 </h2>
 <p @@htmlTranslation(key="pages.reference.frameworkComparison.method.p1") />
 <ol>
@@ -49,32 +48,32 @@
 </ol>
 
 <h2>
-  { t(translations(), 'pages.reference.frameworkComparison.results.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.results.title') }
 </h2>
 <ul>
   <li>
-    <strong>{ t(translations(), 'pages.reference.frameworkComparison.results.date') }</strong>: { date() }
+    <strong>{ t(i18n.translations(), 'pages.reference.frameworkComparison.results.date') }</strong>: { date() }
   </li>
   <li>
-    <strong>{ t(translations(), 'pages.reference.frameworkComparison.results.browser') }</strong>: { browser }
+    <strong>{ t(i18n.translations(), 'pages.reference.frameworkComparison.results.browser') }</strong>: { browser }
   </li>
   <li>
-    <strong>{ t(translations(), 'pages.reference.frameworkComparison.results.machine') }</strong>: { machine }
+    <strong>{ t(i18n.translations(), 'pages.reference.frameworkComparison.results.machine') }</strong>: { machine }
   </li>
   <li>
-    <strong>{ t(translations(), 'pages.reference.frameworkComparison.results.runs') }</strong>: { runs }
+    <strong>{ t(i18n.translations(), 'pages.reference.frameworkComparison.results.runs') }</strong>: { runs }
   </li>
 </ul>
 @for (table of tables(); track table.title) {
   <h3>
-    { t(translations(), table.title) }
+    { t(i18n.translations(), table.title) }
   </h3>
   <div class="table-wrap">
     <table class="comparison-table">
       <thead>
         <tr>
           <th>
-            { t(translations(), 'pages.reference.frameworkComparison.results.measure') }
+            { t(i18n.translations(), 'pages.reference.frameworkComparison.results.measure') }
           </th>
           @for (framework of frameworks; track framework.src) {
             <th>
@@ -87,7 +86,7 @@
         @for (row of table.rows; track row.label) {
           <tr>
             <td>
-              { t(translations(), row.label) }
+              { t(i18n.translations(), row.label) }
             </td>
             @for (value of row.values; track $index) {
               <td>
@@ -102,7 +101,7 @@
 }
 
 <h2>
-  { t(translations(), 'pages.reference.frameworkComparison.reading.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.reading.title') }
 </h2>
 <ul>
   <li @@htmlTranslation(key="pages.reference.frameworkComparison.reading.li1") />
@@ -114,7 +113,7 @@
 </ul>
 
 <h2>
-  { t(translations(), 'pages.reference.frameworkComparison.reproduce.title') }
+  { t(i18n.translations(), 'pages.reference.frameworkComparison.reproduce.title') }
 </h2>
 <p @@htmlTranslation(key="pages.reference.frameworkComparison.reproduce.p1") />
 <docs-code snippet="reference/framework-comparison.sh" />

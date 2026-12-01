@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../../page-element';
 
 /**
  * The "Browser-only rendering" page of server-side rendering.
@@ -8,6 +9,6 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../../page.css',
   templateUrl: './client-only.xd.component.html'
 })
-export class ToolsSsrClientOnlyPage extends CustomElement {
+export class ToolsSsrClientOnlyPage extends PageElement {
 
 }

@@ -1,6 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal, untracked } from '@xaendar/core/signals';
-import { navPath } from '../../core/router/router';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { RouterService } from '../../core/router/router.service';
 import type { NavGroup, NavSection } from '../../core/routes/routes';
 import { NAV } from '../../core/routes/routes';
 
@@ -15,6 +17,16 @@ import { NAV } from '../../core/routes/routes';
   templateUrl: './docs-sidenav.xd.component.html'
 })
 export class DocsSidenavComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
+  /**
+   * The router of the documentation, injected at the first read.
+   */
+  @Inject(RouterService)
+  public accessor router!: RouterService;
   /**
    * The section whose entries are shown, `null` to show the sections.
    */
@@ -37,7 +49,7 @@ export class DocsSidenavComponent extends CustomElement {
    */
   public onInit(): void {
     this.effect(() => {
-      navPath();
+      this.router.navPath();
       const section = this.currentSection();
       const group = this.currentGroup();
       untracked(() => {
@@ -87,7 +99,7 @@ export class DocsSidenavComponent extends CustomElement {
    * @returns The section listing the page being read.
    */
   private _computeCurrentSection(): NavSection | undefined {
-    const current = navPath();
+    const current = this.router.navPath();
     return NAV.find(section => section.items.some(item => item.page?.path === current || item.pages?.some(page => page.path === current)));
   }
 
@@ -97,7 +109,7 @@ export class DocsSidenavComponent extends CustomElement {
    * @returns The group listing the page being read.
    */
   private _computeCurrentGroup(): NavGroup | undefined {
-    const current = navPath();
+    const current = this.router.navPath();
     return this.currentSection()?.items.find((item): item is NavGroup => !!item.pages?.some(page => page.path === current));
   }
 }

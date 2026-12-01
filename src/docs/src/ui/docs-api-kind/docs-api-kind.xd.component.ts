@@ -1,7 +1,8 @@
 import { CustomElement, Property, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
-import { translations } from '../../core/i18n/i18n';
+import { Inject } from '@xaendar/di';
+import { I18nService } from '../../core/i18n/i18n.service';
 import type { ApiKind } from '../../pages/reference/api/api.data';
 
 /**
@@ -17,6 +18,11 @@ import type { ApiKind } from '../../pages/reference/api/api.data';
   templateUrl: './docs-api-kind.xd.component.html'
 })
 export class DocsApiKindComponent extends CustomElement {
+  /**
+   * The texts of the documentation, injected at the first read.
+   */
+  @Inject(I18nService)
+  public accessor i18n!: I18nService;
   /**
    * The kind of the symbol.
    */
@@ -49,6 +55,6 @@ export class DocsApiKindComponent extends CustomElement {
    * @returns The name of the kind, in the current language.
    */
   private _computeLabel(): string {
-    return translations().reference.kinds[this.kind()];
+    return this.i18n.translations().reference.kinds[this.kind()];
   }
 }

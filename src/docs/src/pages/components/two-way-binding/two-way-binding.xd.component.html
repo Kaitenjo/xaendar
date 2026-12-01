@@ -1,6 +1,4 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
-@import { lang as currentLang } from '../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { TwoWayBindingComponent } from '../../../examples/components/two-way-binding/two-way-binding.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
@@ -10,25 +8,25 @@
 @import { MODEL_DECLARATION } from './two-way-binding.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.components.twoWayBinding.eyebrow') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.components.twoWayBinding.title') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.title') }
 </h1>
 <p @@htmlTranslation(key="pages.components.twoWayBinding.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.components.twoWayBinding.declaringAModel.title') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.declaringAModel.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.twoWayBinding.declaringAModel.p1") />
 <docs-code snippet="{MODEL_DECLARATION}" />
 
 <h2>
-  { t(translations(), 'pages.components.twoWayBinding.bindingInTheParent.title') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.bindingInTheParent.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.twoWayBinding.bindingInTheParent.p1") />
 <docs-example name="components/two-way-binding"
-  heading="{translations().pages.components.twoWayBinding.bindingInTheParent.example1}">
+  heading="{i18n.translations().pages.components.twoWayBinding.bindingInTheParent.example1}">
   <ex-two-way-binding />
 </docs-example>
 <p @@htmlTranslation(key="pages.components.twoWayBinding.bindingInTheParent.p2") />
@@ -36,44 +34,44 @@
 <docs-code snippet="components/two-way-binding.html" />
 
 <h2>
-  { t(translations(), 'pages.components.twoWayBinding.otherWays.title') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.otherWays.title') }
 </h2>
 <p @@htmlTranslation(key="pages.components.twoWayBinding.otherWays.p1") />
 <p @@htmlTranslation(key="pages.components.twoWayBinding.otherWays.p2") />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.components.twoWayBinding.edgeCases.title') }
+    { t(i18n.translations(), 'pages.components.twoWayBinding.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
-    <docs-callout-item heading="{translations().pages.components.twoWayBinding.edgeCases.callout1.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.components.twoWayBinding.edgeCases.callout1.heading}">
       <p @@htmlTranslation(key="pages.components.twoWayBinding.edgeCases.callout1.p1") />
       <docs-code snippet="components/two-way-binding-errors.txt" />
     </docs-callout-item>
     <docs-callout-item @@htmlTranslation(key="pages.components.twoWayBinding.edgeCases.callout2.p1")
-      heading="{translations().pages.components.twoWayBinding.edgeCases.callout2.heading}" />
+      heading="{i18n.translations().pages.components.twoWayBinding.edgeCases.callout2.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.components.twoWayBinding.summary.title') }
+  { t(i18n.translations(), 'pages.components.twoWayBinding.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.components.twoWayBinding.summary.th1') }
+          { t(i18n.translations(), 'pages.components.twoWayBinding.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.components.twoWayBinding.summary.th2') }
+          { t(i18n.translations(), 'pages.components.twoWayBinding.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/Model`}">
+          <a href="{`#/${router.lang()}/reference/api/core/Model`}">
             <code>{ '@Model(value?, options?)' }</code>
           </a>
         </td>
@@ -81,7 +79,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/signals/ModelSignal`}">
+          <a href="{`#/${router.lang()}/reference/api/core/signals/ModelSignal`}">
             <code>{ 'ModelSignal<T>' }</code>
           </a>
         </td>

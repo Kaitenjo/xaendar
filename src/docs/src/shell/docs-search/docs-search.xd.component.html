@@ -1,5 +1,3 @@
-@import { translations } from '../../core/i18n/i18n.ts'
-@import { lang as currentLang } from '../../core/router/router.ts'
 
 <div class="search">
   <svg class="glass" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -7,7 +5,7 @@
     <path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
   </svg>
   <input class="field" type="search" autocomplete="off" spellcheck="false"
-    placeholder="{translations().search.placeholder}" aria-label="{translations().search.label}"
+    placeholder="{i18n.translations().search.placeholder}" aria-label="{i18n.translations().search.label}"
     (input)="onInput($event)" (keydown.arrowdown)="onKeydownArrowDown($event)" (keydown.arrowup)="onKeydownArrowUp($event)" 
     (keydown.enter)="onKeydownEnter()" (keydown.escape)="onKeydownEscape()" (focus)="open()" (blur)="close()" />
   <kbd class="kbd">/</kbd>
@@ -16,14 +14,14 @@
       @for (result of results(); track result.path) {
         <li>
           <a class="result" class.result--active="{$index === active()}"
-            href="{`#/${currentLang()}/${result.path}`}" (mousedown)="go(result.path)">
+            href="{`#/${router.lang()}/${result.path}`}" (mousedown)="go(result.path)">
             <span class="result__title">{ result.title }</span>
             <span class="result__path">{ result.detail }</span>
           </a>
         </li>
       }
       @if (!results().length) {
-        <li class="empty">{ translations().search.noResults }</li>
+        <li class="empty">{ i18n.translations().search.noResults }</li>
       }
     </ul>
   }

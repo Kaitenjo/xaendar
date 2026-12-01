@@ -1,4 +1,3 @@
-@import { translations } from '../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { WhitespaceComponent } from '../../../examples/templates/overview/whitespace/whitespace.xd.component.ts'
@@ -8,15 +7,15 @@
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.templates.overview.eyebrow') }
+  { t(i18n.translations(), 'pages.templates.overview.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.templates.overview.title') }
+  { t(i18n.translations(), 'pages.templates.overview.title') }
 </h1>
 <p @@htmlTranslation(key="pages.templates.overview.lead") class="lead" />
 
 <h2>
-  { t(translations(), 'pages.templates.overview.everythingAtAGlance.title') }
+  { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.title') }
 </h2>
 <docs-code snippet="templates/template-anatomy.html" />
 <div class="table-wrap">
@@ -24,13 +23,13 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.th1') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.th2') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.th3') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.th3') }
         </th>
       </tr>
     </thead>
@@ -40,7 +39,7 @@
           <code>{ "{ expression }" }</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td1') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td1') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td2") />
       </tr>
@@ -49,7 +48,7 @@
           <code>{ 'name="{ expression }"' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td3') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td3') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td4") />
       </tr>
@@ -58,7 +57,7 @@
           <code>(event)="method(…)"</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td5') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td5') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td6") />
       </tr>
@@ -69,14 +68,14 @@
           <code>{ '@switch' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td7') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td7') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td8") />
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td9") />
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td10') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td10') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td11") />
       </tr>
@@ -85,7 +84,7 @@
           <code>{ '@import' }</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td12') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td12') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td13") />
       </tr>
@@ -95,7 +94,7 @@
           <code>*name</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.everythingAtAGlance.td14') }
+          { t(i18n.translations(), 'pages.templates.overview.everythingAtAGlance.td14') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.everythingAtAGlance.td15") />
       </tr>
@@ -104,18 +103,18 @@
 </div>
 
 <h2>
-  { t(translations(), 'pages.templates.overview.stricterThanHtml.title') }
+  { t(i18n.translations(), 'pages.templates.overview.stricterThanHtml.title') }
 </h2>
 <p>
-  { t(translations(), 'pages.templates.overview.stricterThanHtml.p1') }
+  { t(i18n.translations(), 'pages.templates.overview.stricterThanHtml.p1') }
 </p>
 <ul>
   <li @@htmlTranslation(key="pages.templates.overview.stricterThanHtml.li1") />
   <li>
-    { t(translations(), 'pages.templates.overview.stricterThanHtml.li2') }
+    { t(i18n.translations(), 'pages.templates.overview.stricterThanHtml.li2') }
   </li>
   <li>
-    { t(translations(), 'pages.templates.overview.stricterThanHtml.li3') }
+    { t(i18n.translations(), 'pages.templates.overview.stricterThanHtml.li3') }
   </li>
 </ul>
 <docs-code snippet="templates/void-element-error.txt" />
@@ -123,33 +122,33 @@
 <docs-code snippet="templates/quotes-error.txt" />
 
 <h2>
-  { t(translations(), 'pages.templates.overview.whitespace.title') }
+  { t(i18n.translations(), 'pages.templates.overview.whitespace.title') }
 </h2>
 <p>
-  { t(translations(), 'pages.templates.overview.whitespace.p1') }
+  { t(i18n.translations(), 'pages.templates.overview.whitespace.p1') }
 </p>
 <docs-example name="templates/overview/whitespace"
-  heading="{translations().pages.templates.overview.whitespace.example1}">
+  heading="{i18n.translations().pages.templates.overview.whitespace.example1}">
   <ex-whitespace />
 </docs-example>
 <ol>
   <li>
-    { t(translations(), 'pages.templates.overview.whitespace.li1') }
+    { t(i18n.translations(), 'pages.templates.overview.whitespace.li1') }
   </li>
   <li>
-    { t(translations(), 'pages.templates.overview.whitespace.li2') }
+    { t(i18n.translations(), 'pages.templates.overview.whitespace.li2') }
   </li>
   <li @@htmlTranslation(key="pages.templates.overview.whitespace.li3") />
   <li>
-    { t(translations(), 'pages.templates.overview.whitespace.li4') }
+    { t(i18n.translations(), 'pages.templates.overview.whitespace.li4') }
   </li>
   <li>
-    { t(translations(), 'pages.templates.overview.whitespace.li5') }
+    { t(i18n.translations(), 'pages.templates.overview.whitespace.li5') }
   </li>
 </ol>
 
 <h2>
-  { t(translations(), 'pages.templates.overview.specialCharacters.title') }
+  { t(i18n.translations(), 'pages.templates.overview.specialCharacters.title') }
 </h2>
 <p @@htmlTranslation(key="pages.templates.overview.specialCharacters.p1") />
 <div class="table-wrap">
@@ -157,13 +156,13 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.overview.specialCharacters.th1') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.overview.specialCharacters.th2') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.th2') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.overview.specialCharacters.th3') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.th3') }
         </th>
       </tr>
     </thead>
@@ -180,7 +179,7 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.specialCharacters.td1') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.td1') }
         </td>
         <td>
           <code>&amp;lbrace;</code>,
@@ -190,7 +189,7 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.specialCharacters.td2') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.td2') }
         </td>
         <td>
           <code>&amp;rbrace;</code>,
@@ -210,13 +209,13 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.specialCharacters.td4') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.td4') }
         </td>
         <td>
           <code>{ "{'{ count() }'}" }</code>
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.specialCharacters.td5') }
+          { t(i18n.translations(), 'pages.templates.overview.specialCharacters.td5') }
         </td>
       </tr>
     </tbody>
@@ -225,44 +224,44 @@
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.templates.overview.edgeCases.title') }
+    { t(i18n.translations(), 'pages.templates.overview.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
-    <docs-callout-item heading="{translations().pages.templates.overview.edgeCases.callout1.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.templates.overview.edgeCases.callout1.heading}">
       <p @@htmlTranslation(key="pages.templates.overview.edgeCases.callout1.p1") />
       <docs-code snippet="templates/at-sign-error.txt" />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.templates.overview.edgeCases.callout2.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.templates.overview.edgeCases.callout2.heading}">
       <p @@htmlTranslation(key="pages.templates.overview.edgeCases.callout2.p1") />
       <docs-code snippet="templates/less-than-error.txt" />
     </docs-callout-item>
-    <docs-callout-item heading="{translations().pages.templates.overview.edgeCases.callout3.heading}">
+    <docs-callout-item heading="{i18n.translations().pages.templates.overview.edgeCases.callout3.heading}">
       <p @@htmlTranslation(key="pages.templates.overview.edgeCases.callout3.p1") />
     </docs-callout-item>
     <docs-callout-item @@htmlTranslation(key="pages.templates.overview.edgeCases.callout4.body")
-      heading="{translations().pages.templates.overview.edgeCases.callout4.heading}" />
+      heading="{i18n.translations().pages.templates.overview.edgeCases.callout4.heading}" />
   </docs-callout>
 </section>
 
 <h2>
-  { t(translations(), 'pages.templates.overview.summary.title') }
+  { t(i18n.translations(), 'pages.templates.overview.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.templates.overview.summary.th1') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.templates.overview.summary.th2') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.summary.td1') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.td1') }
         </td>
         <td>
           <code>{ '<br />' }</code>,
@@ -272,15 +271,15 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.summary.td2') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.td2') }
         </td>
         <td>
-          { t(translations(), 'pages.templates.overview.summary.td3') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.td3') }
         </td>
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.summary.td4') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.td4') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.summary.td5") />
       </tr>
@@ -299,7 +298,7 @@
       </tr>
       <tr>
         <td>
-          { t(translations(), 'pages.templates.overview.summary.td7') }
+          { t(i18n.translations(), 'pages.templates.overview.summary.td7') }
         </td>
         <td @@htmlTranslation(key="pages.templates.overview.summary.td8") />
       </tr>

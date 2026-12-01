@@ -1,22 +1,20 @@
-@import { translations } from '../../../../core/i18n/i18n.ts'
 @import { translate as t } from '../../../../core/i18n/i18n.utils.ts'
-@import { lang as currentLang } from '../../../../core/router/router.ts'
 @import { HtmlTranslationDirective } from '../../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
 @import { BROWSER_GLOBALS, ENTRY_SERVER, RENDER_INPUTS, SERVER_DIRECTIVE } from './overview.snippets.ts'
 
 <span class="eyebrow">
-  { t(translations(), 'pages.tools.ssr.overview.eyebrow') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.eyebrow') }
 </span>
 <h1>
-  { t(translations(), 'pages.tools.ssr.overview.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.title') }
 </h1>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.lead") class="lead" />
 <p @@htmlTranslation(key="pages.tools.ssr.overview.when") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.overview.newProject.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.newProject.title') }
 </h2>
 <docs-code snippet="tools/ssr-new.sh" />
 <p @@htmlTranslation(key="pages.tools.ssr.overview.newProject.p1") />
@@ -27,10 +25,10 @@
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.tools.ssr.overview.newProject.th1') }
+          { t(i18n.translations(), 'pages.tools.ssr.overview.newProject.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.overview.newProject.th2') }
+          { t(i18n.translations(), 'pages.tools.ssr.overview.newProject.th2') }
         </th>
       </tr>
     </thead>
@@ -70,7 +68,7 @@
 </div>
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.overview.entry.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.entry.title') }
 </h2>
 <docs-code snippet="{ENTRY_SERVER}" />
 <p @@htmlTranslation(key="pages.tools.ssr.overview.entry.p1") />
@@ -78,7 +76,7 @@
 <docs-code snippet="{RENDER_INPUTS}" />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.overview.output.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.output.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.output.p1") />
 <docs-code snippet="tools/ssr-output.html" />
@@ -86,7 +84,7 @@
 <p @@htmlTranslation(key="pages.tools.ssr.overview.output.p3") />
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.overview.onTheServer.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.onTheServer.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.onTheServer.p1") />
 <ul>
@@ -104,53 +102,53 @@
 </ul>
 
 <h3>
-  { t(translations(), 'pages.tools.ssr.overview.onTheServer.directives.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.onTheServer.directives.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.onTheServer.directives.p1") />
 <docs-code snippet="{SERVER_DIRECTIVE}" />
 
 <h3>
-  { t(translations(), 'pages.tools.ssr.overview.onTheServer.globals.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.onTheServer.globals.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.onTheServer.globals.p1") />
 <docs-code snippet="{BROWSER_GLOBALS}" />
 
 <h3>
-  { t(translations(), 'pages.tools.ssr.overview.onTheServer.modules.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.onTheServer.modules.title') }
 </h3>
 <p @@htmlTranslation(key="pages.tools.ssr.overview.onTheServer.modules.p1") />
 
 <section class="edge-cases">
   <h2>
-    { t(translations(), 'pages.tools.ssr.overview.edgeCases.title') }
+    { t(i18n.translations(), 'pages.tools.ssr.overview.edgeCases.title') }
   </h2>
   <docs-callout @@htmlTranslation(key="pages.tools.ssr.overview.edgeCases.callout1.body") kind="edge"
-    heading="{translations().pages.tools.ssr.overview.edgeCases.callout1.heading}" />
+    heading="{i18n.translations().pages.tools.ssr.overview.edgeCases.callout1.heading}" />
   <docs-callout @@htmlTranslation(key="pages.tools.ssr.overview.edgeCases.callout2.body") kind="edge"
-    heading="{translations().pages.tools.ssr.overview.edgeCases.callout2.heading}" />
+    heading="{i18n.translations().pages.tools.ssr.overview.edgeCases.callout2.heading}" />
   <docs-callout @@htmlTranslation(key="pages.tools.ssr.overview.edgeCases.callout3.body") kind="edge"
-    heading="{translations().pages.tools.ssr.overview.edgeCases.callout3.heading}" />
+    heading="{i18n.translations().pages.tools.ssr.overview.edgeCases.callout3.heading}" />
 </section>
 
 <h2>
-  { t(translations(), 'pages.tools.ssr.overview.summary.title') }
+  { t(i18n.translations(), 'pages.tools.ssr.overview.summary.title') }
 </h2>
 <div class="table-wrap">
   <table class="summary">
     <thead>
       <tr>
         <th>
-          { t(translations(), 'pages.tools.ssr.overview.summary.th1') }
+          { t(i18n.translations(), 'pages.tools.ssr.overview.summary.th1') }
         </th>
         <th>
-          { t(translations(), 'pages.tools.ssr.overview.summary.th2') }
+          { t(i18n.translations(), 'pages.tools.ssr.overview.summary.th2') }
         </th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/ssr/renderToString`}">
+          <a href="{`#/${router.lang()}/reference/api/ssr/renderToString`}">
             <code>renderToString()</code>
           </a>
         </td>
@@ -158,7 +156,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/ssr/dom/loadServerDom`}">
+          <a href="{`#/${router.lang()}/reference/api/ssr/dom/loadServerDom`}">
             <code>loadServerDom()</code>
           </a>
         </td>
@@ -166,7 +164,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/getTransferState`}">
+          <a href="{`#/${router.lang()}/reference/api/core/getTransferState`}">
             <code>getTransferState()</code>
           </a>
         </td>
@@ -174,7 +172,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/WebComponentSsrOptions`}">
+          <a href="{`#/${router.lang()}/reference/api/core/WebComponentSsrOptions`}">
             <code>ssr.hydrate</code>
           </a>
         </td>
@@ -200,7 +198,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/WebComponentSsrOptions`}">
+          <a href="{`#/${router.lang()}/reference/api/core/WebComponentSsrOptions`}">
             <code>ssr.render</code>
           </a>
         </td>
@@ -208,7 +206,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/core/WebComponentSsrOptions`}">
+          <a href="{`#/${router.lang()}/reference/api/core/WebComponentSsrOptions`}">
             <code>ssr.static</code>
           </a>
         </td>
@@ -216,7 +214,7 @@
       </tr>
       <tr>
         <td>
-          <a href="{`#/${currentLang()}/reference/api/build-tools/xaendarPlugin`}">
+          <a href="{`#/${router.lang()}/reference/api/build-tools/xaendarPlugin`}">
             <code>xaendarPlugin()</code>
           </a>
         </td>

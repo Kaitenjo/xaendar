@@ -1,4 +1,5 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { WebComponent } from '@xaendar/core';
+import { PageElement } from '../../page-element';
 
 /**
  * The "Coming from Angular" page.
@@ -8,4 +9,4 @@ import { CustomElement, WebComponent } from '@xaendar/core';
   styleUrl: '../../page.css',
   templateUrl: './coming-from-angular.xd.component.html'
 })
-export class ReferenceComingFromAngularPage extends CustomElement {}
+export class ReferenceComingFromAngularPage extends PageElement {}
