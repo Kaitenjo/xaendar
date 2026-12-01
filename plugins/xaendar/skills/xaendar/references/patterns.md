@@ -1,6 +1,6 @@
 # Patterns
 
-Idiomatic ways to cover what Xaendar does not ship: there is no DI, router, forms module or HTTP client, and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
+Idiomatic ways to cover what Xaendar does not ship: there is no router, forms module or HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
 
 ## Shared state (a store)
 
@@ -30,6 +30,8 @@ export function add(product: string): void {
 ```
 
 Module state outlives the components: reset it explicitly when needed (between specs, at logout).
+
+State belonging to a part of the page (a cart per shop, a level per tree node) is given by an element to the elements below it with `@xaendar/di` (api/di.md): the service holds signals, `@Providers` on the giving component creates one per element, `@Inject` accessors read it once connected, `disposeProviders(this)` in `onDestroy` releases what it opened. On the server each page has its own root, so root services never leak between requests.
 
 ## Async data
 
