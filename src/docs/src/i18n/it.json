@@ -2210,7 +2210,7 @@
         "root": {
           "title": "La radice, il server e i test",
           "p1": "<a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> dà dei provider alla radice di ogni documento, prima delle factory dei token e delle classi dichiarate <code>@ProvideIn('root')</code>. Chiamala all’avvio dell’applicazione.",
-          "p2": "Sul server ogni pagina ha un documento proprio, e quindi una radice propria: un valore della radice, l’utente o il carrello di una richiesta, non è mai condiviso dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza trovano i provider dei componenti intorno a loro come nel browser.",
+          "p2": "Sul server ogni pagina ha un documento proprio, e quindi una radice propria: un valore della radice, l’utente o il carrello di una richiesta, non è mai condiviso dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza, e le direttive che applica, con <code>inject(this.element, token)</code> in <code>onInit</code>, trovano i provider dei componenti intorno a loro come nel browser.",
           "p3": "Un test dà alla radice i valori di cui ha bisogno, compreso un servizio finto, e chiama <a href=\"#/it/reference/api/di/resetRoot\"><code>resetRoot</code></a> alla fine."
         },
         "disposing": {
