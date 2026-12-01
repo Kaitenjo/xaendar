@@ -7,6 +7,8 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
+import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
+
 const { _getComponentRuntime, CustomElement } = await import('@xaendar/core');
 const { _createServerRuntime, _renderInTree, _runOnServer } = await import('./server-runtime.util');
 
@@ -47,28 +49,39 @@ describe('_createServerRuntime', () => {
     expect(_createServerRuntime(undefined, 'n')).toMatchObject({ nonce: 'n', styles: { blocks: null } });
     expect(_createServerRuntime(undefined).nonce).toBeUndefined();
   });
+
+  it('gives each page a document of its own, the parent of its root', () => {
+    const { parent } = _createServerRuntime(undefined);
+
+    expect(parent).toEqual({ nodeType: 9, parentNode: null });
+    expect(_createServerRuntime(undefined).parent).not.toBe(parent);
+  });
 });
 
 describe('_renderInTree', () => {
-  it('renders with the inline styles of the tree, putting the ones around back, also when the rendering throws', () => {
+  it('renders with the inline styles of the tree and the node its elements are written into, putting the ones around back, also when the rendering throws', () => {
     const runtime = _createServerRuntime(undefined);
     const page = runtime.styles;
+    const { parent } = runtime;
     const tree = { blocks: null };
+    const root = new ProbeElement().shadowRoot as unknown as ServerShadowRoot;
 
-    const seen = _runOnServer(runtime, () => _renderInTree(tree, () => runtime.styles));
-    _runOnServer(runtime, () => expect(() => _renderInTree(tree, () => {
+    const seen = _runOnServer(runtime, () => _renderInTree(tree, root, () => [runtime.styles, runtime.parent]));
+    _runOnServer(runtime, () => expect(() => _renderInTree(tree, root, () => {
       throw new Error('render failed');
     })).toThrow('render failed'));
 
-    expect(seen).toBe(tree);
+    expect(seen).toEqual([tree, root]);
     expect(runtime.styles).toBe(page);
+    expect(runtime.parent).toBe(parent);
   });
 
   it('only renders outside of a page, without styles', () => {
     const browser = _getComponentRuntime();
 
-    expect(_renderInTree(undefined, () => 'html')).toBe('html');
+    expect(_renderInTree(undefined, undefined as never, () => 'html')).toBe('html');
     expect(browser).not.toHaveProperty('styles');
+    expect(browser).not.toHaveProperty('parent');
   });
 });
 

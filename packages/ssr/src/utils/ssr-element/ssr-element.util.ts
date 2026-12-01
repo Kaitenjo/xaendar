@@ -3,6 +3,7 @@ import { escapeAttribute, escapeRawText } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
 import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
+import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
 import type { ClientComponentOptions } from '../../types/client-component-options.type';
 import type { ServerAttribute } from '../../types/server-attribute.type';
 import type { ServerBindings } from '../../types/server-bindings.type';
@@ -72,9 +73,11 @@ export function _ssrStartTag(out: ServerOutput, context: _Context, config: Serve
  * @param context - The runtime context of the element.
  * @param config - The element, a constant of the module of the template: its tag name, its attributes and its classes,
  *   and its conditional bindings.
+ * @returns The element of the component, `undefined` when it is written as an element without shadow root: the parent
+ *   of the components of its light DOM (see `_ssrEnterLightDom`).
  */
-export function _ssrComponent(out: ServerOutput, context: _Context, config: ServerElementConfig): void {
-  renderOrWriteComponent(out, context, config, element => {
+export function _ssrComponent(out: ServerOutput, context: _Context, config: ServerElementConfig): CustomElement | undefined {
+  return renderOrWriteComponent(out, context, config, element => {
     prepareStyling(element);
     applyBindings(element, context, config);
     // Passed like the inputs, before the component renders, as the client passes them before connecting it
@@ -95,15 +98,17 @@ export function _ssrComponent(out: ServerOutput, context: _Context, config: Serv
  * @param context - The runtime context of the element.
  * @param config - The element, a constant of the module of the template: its tag name, its attributes and its classes,
  *   and its conditional bindings.
+ * @returns The element of the component, `undefined` when it is written as an element without shadow root: the parent
+ *   of the components of its light DOM (see `_ssrEnterLightDom`).
  * @throws When a value of an input cannot be written into the HTML.
  */
-export function _ssrIsland(out: ServerOutput, context: _Context, config: ServerElementConfig): void {
+export function _ssrIsland(out: ServerOutput, context: _Context, config: ServerElementConfig): CustomElement | undefined {
   // The browser hydrates an island by itself, from its inputs: no template of the static one is there to render
   if (config.templates) {
     throw new Error(`<${config.tagName}> is an interactive component a static one renders, which hydrates by itself in the browser: it cannot receive templates as content`);
   }
 
-  renderOrWriteComponent(out, context, config, element => {
+  return renderOrWriteComponent(out, context, config, element => {
     const inputs: Dictionary<string, unknown> = {};
     prepareStyling(element);
     applyBindings(element, context, config, inputs);
@@ -230,8 +235,9 @@ function getSsrMetadata(Component: Constructor<CustomElement>): WebComponentOpti
  * @param context - The runtime context of the element.
  * @param config - The element: its tag name, the selector of a customized built-in element and its bindings.
  * @param bind - Binds the component (see {@link _renderComponent}).
+ * @returns The element of the component, `undefined` when it is written as an element without shadow root.
  */
-function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, bind: Function<[element: CustomElement], string | undefined>): void {
+function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, bind: Function<[element: CustomElement], string | undefined>): CustomElement | undefined {
   const { tagName, is } = config;
   // A component of a scope is found in its registry, as the browser creates it (see `_elementScope`)
   const scope = is === undefined ? _elementScope(context, tagName, config.scope) : undefined;
@@ -239,10 +245,10 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
   const definition = Component && _getServerRender(Component);
   if (!Component || (!definition && is === undefined)) {
     _ssrStartTag(out, context, config);
-    return;
+    return undefined;
   }
 
-  _renderComponent(out, tagName, is, Component, definition, bind, scope);
+  return _renderComponent(out, tagName, is, Component, definition, bind, scope);
 }
 
 /**
@@ -256,6 +262,9 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  * root: `data-xd-client` tells the browser to wait for its hydration all the same, as it waits for the one of a component
  * rendering only in the browser, so that its inputs are set before its `onInit` runs.
  *
+ * Constructed, the element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), so that its
+ * code finds its ancestors as in the browser; its template is rendered with its shadow root as the parent.
+ *
  * @param out - The output.
  * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
  * @param is - The selector of a customized built-in element, `undefined` for an autonomous one.
@@ -268,10 +277,20 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  *   template is rendered, the attribute is never read by the code of the component.
  * @param scope - The scope the component is created in, `undefined` for the global registry: its element holds the
  *   name of the scope (see `_SCOPE_ATTRIBUTE`), and its shadow root no registry.
+ * @returns The element of the component.
  */
-export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): void {
+export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
   collectEvents(Component, definition);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
+  /*
+    An element of the server DOM gets its place in the tree, none outside of a page; the one of a DOM a test emulates
+    keeps its own, read-only
+  */
+  const constructed: unknown = element;
+  if (constructed instanceof ServerElement) {
+    constructed.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
+  }
+
   if (is !== undefined) {
     element.setAttribute('is', is);
   }
@@ -297,6 +316,7 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   }
 
   out[startTag] = writeStartTag(tagName, element);
+  return element;
 }
 
 /**
@@ -331,7 +351,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   // Written in its place once the template is rendered, with the rules of its elements
   const styles: ServerStyles = { blocks: null };
   const slot = out.push('') - 1;
-  _renderInTree(styles, () => definition.render.call(element, out));
+  _renderInTree(styles, element.shadowRoot as unknown as ServerShadowRoot, () => definition.render.call(element, out));
   out[slot] = writeShadowStyles(out.slice(slot + 1), styles, nonce);
   out.push('</template>');
 }

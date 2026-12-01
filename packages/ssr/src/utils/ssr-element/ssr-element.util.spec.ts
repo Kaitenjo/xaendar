@@ -21,6 +21,7 @@ type RenderConditionalBinding = import('@xaendar/core').RenderConditionalBinding
 const { _defineServerRender } = await import('../server-render-registry/server-render-registry.util');
 const { _ssrClientComponent, _ssrComponent, _ssrIsland, _ssrStartTag } = await import('./ssr-element.util');
 const { _ssrRenderTemplateRef } = await import('../ssr-template/ssr-template.util');
+const { _createServerRuntime, _runOnServer } = await import('../server-runtime/server-runtime.util');
 
 const context = _scope(null, EMPTY_LAYOUT);
 
@@ -264,6 +265,44 @@ describe('_ssrComponent', () => {
     _ssrComponent(out, context, { tagName: 'ssr-load' });
 
     expect(out.filter(html => typeof html === 'string' && !html.startsWith('<template') && html !== '</template>')).toEqual(['<ssr-visible data-xd-hydrate="visible">', '<ssr-load>']);
+  });
+});
+
+describe('the parent of a component', () => {
+  const parents = new Map<string, ParentNode | null>();
+
+  class OuterProbeElement extends CustomElement {
+    public onInit(): void {
+      parents.set('outer', this.parentNode);
+    }
+  }
+  class InnerProbeElement extends CustomElement {
+    public onInit(): void {
+      parents.set('inner', this.parentNode);
+    }
+  }
+  customElements.define('outer-probe', OuterProbeElement);
+  customElements.define('inner-probe', InnerProbeElement);
+  _defineServerRender(InnerProbeElement, () => undefined);
+  _defineServerRender(OuterProbeElement, (out: ServerOutput) => {
+    _ssrComponent(out, context, { tagName: 'inner-probe' });
+  });
+
+  it('is the node of the page it is written into before its onInit, its template rendered with its shadow root as the parent, and its element is returned', () => {
+    const runtime = _createServerRuntime(undefined);
+
+    const outer = _runOnServer(runtime, () => _ssrComponent([], context, { tagName: 'outer-probe' }))!;
+
+    expect(outer).toBeInstanceOf(OuterProbeElement);
+    expect(parents.get('outer')).toBe(runtime.parent);
+    expect(parents.get('inner')).toBe(outer.shadowRoot);
+    expect(_runOnServer(runtime, () => _ssrIsland([], context, { tagName: 'inner-probe' }))).toBeInstanceOf(InnerProbeElement);
+  });
+
+  it('is none outside of a page, and no element is returned for a component written as an element without shadow root', () => {
+    expect(_ssrComponent([], context, { tagName: 'outer-probe' })!.parentNode).toBeNull();
+    expect(_ssrComponent([], context, { tagName: 'not-defined-probe' })).toBeUndefined();
+    expect(_ssrIsland([], context, { tagName: 'not-defined-probe' })).toBeUndefined();
   });
 });
 

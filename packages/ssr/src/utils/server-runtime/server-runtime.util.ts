@@ -1,5 +1,7 @@
 import { _getComponentRuntime, _setComponentRuntime, type _ComponentRuntime } from '@xaendar/core';
 import type { NoArgsFunction } from '@xaendar/types';
+import { ServerDocument } from '../../dom/server-document/server-document';
+import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { RenderOptions } from '../../types/render-options.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
@@ -17,7 +19,8 @@ function noop(): void {
  * does not run, a component created by `createComponent` is constructed without being rendered, since the server writes
  * HTML once and has no document to append it to, `onLeave` registers nothing, and `getTransferState` reads the transfer state of that page. The
  * events the components listen to are collected in it, for the event contract of the page, and the inline styles of the
- * elements written around the root of the page, for the `<style>` before it.
+ * elements written around the root of the page, for the `<style>` before it. The page has a document of its own, the
+ * parent of its root (see `ServerElement.parentNode`).
  *
  * @param state - The transfer state of the page, if any.
  * @param nonce - The nonce of the `Content-Security-Policy` of the response, if any.
@@ -28,6 +31,7 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
     events: new Set(),
     nonce,
     styles: { blocks: null },
+    parent: new ServerDocument(),
     effect: () => noop,
     createComponent: (_owner, component) => ({ element: new component(), destroy: noop }),
     getTransferState: key => state && Object.hasOwn(state, key) ? state[key] : undefined,
@@ -55,26 +59,30 @@ export function _runOnServer<Result>(runtime: _ComponentRuntime, fn: NoArgsFunct
 }
 
 /**
- * Renders the elements of a tree with its inline styles (see `ServerStyles`), putting the ones of the tree around back
- * afterwards: a declarative shadow root, or a part of one rendered later, once the structural directives deciding whether
- * it renders settle. Rendered outside of a page, by code calling the helpers by itself, there are no styles to move: the
- * elements keep their `style` attribute.
+ * Renders the elements of a tree with its inline styles (see `ServerStyles`) and the node they are written into (see
+ * `ServerRuntime.parent`), putting the ones of the tree around back afterwards: a declarative shadow root, or a part of
+ * one rendered later, once the structural directives deciding whether it renders settle. Rendered outside of a page, by
+ * code calling the helpers by itself, there are no styles to move: the elements keep their `style` attribute.
  *
  * @param styles - The inline styles of the tree, `undefined` outside of a page.
+ * @param parent - The node the elements are written into.
  * @param fn - The rendering.
  * @returns What the rendering returns.
  */
-export function _renderInTree<Result>(styles: ServerStyles | undefined, fn: NoArgsFunction<Result>): Result {
+export function _renderInTree<Result>(styles: ServerStyles | undefined, parent: ServerParentNode, fn: NoArgsFunction<Result>): Result {
   if (!styles) {
     return fn();
   }
 
   const runtime = _getComponentRuntime() as ServerRuntime;
-  const previous = runtime.styles;
+  const previousStyles = runtime.styles;
+  const previousParent = runtime.parent;
   runtime.styles = styles;
+  runtime.parent = parent;
   try {
     return fn();
   } finally {
-    runtime.styles = previous;
+    runtime.styles = previousStyles;
+    runtime.parent = previousParent;
   }
 }

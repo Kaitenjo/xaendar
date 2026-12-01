@@ -1,0 +1,235 @@
+{
+  "Provide": {
+    "summary": "Dichiara i provider degli elementi di una classe: ogni elemento dà i loro valori a sé stesso e ai nodi sotto di lui, il suo shadow root compreso.",
+    "description": "<p>I provider appartengono alla classe: un elemento non tiene nulla finché uno dei loro valori non viene iniettato sotto di lui, poi il valore viene creato una volta per quell’elemento e tenuto da lui. Ogni elemento della classe ha i propri valori, e i nodi sotto un elemento trovano quello più vicino, risalendo i genitori e da uno shadow root al suo host. Un elemento scritto nel light DOM di un componente, e mostrato da uno dei suoi slot, trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto.</p><p>Un provider è una classe, token di sé stessa, o un oggetto che nomina il suo <code>token</code> e uno fra <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code> (vedi <a href=\"#/it/reference/api/di/Provider\"><code>Provider</code></a>). Ogni valore è controllato rispetto al tipo del suo token. In una lista, per lo stesso token vince il provider dato per ultimo. Una sottoclasse ha i provider delle classi da cui deriva, poi i propri.</p><p>Il decorator funziona su qualsiasi custom element, scritto con Xaendar o no. Senza decorator, chiamalo sulla classe: <code>Provide([...])(MyElement)</code>, prima che i suoi elementi iniettino qualcosa. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code> quando il decorator viene applicato.</p>",
+    "members": {
+      "providers": "<p>I provider degli elementi della classe (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Dare valori a una parte della pagina",
+        "body": "<p>Ogni pagina ha il proprio carrello, la propria API e il proprio tema: i componenti che renderizza, nel suo shadow root e nel suo light DOM, li iniettano da lei.</p>"
+      },
+      "element": {
+        "title": "Un valore preso dall’elemento",
+        "body": "<p>I provider sono dichiarati una volta per la classe: un valore che dipende dall’elemento è creato da una <code>factory</code>, che riceve l’elemento che lo dà. Nessuna funzione viene creata per ogni elemento.</p>"
+      },
+      "withoutDecorators": {
+        "title": "Senza Xaendar e senza decorator",
+        "body": "<p>Un custom element semplice dà valori chiamando il decorator sulla sua classe, e li inietta con <code>inject(this, token)</code> una volta connesso.</p>"
+      }
+    }
+  },
+  "Inject": {
+    "summary": "Inietta il valore di un token in un accessor di un elemento, cercato la prima volta che l’accessor viene letto.",
+    "description": "<p>La prima lettura cerca il valore a partire dall’elemento: i suoi provider, poi quelli dei suoi antenati, risalendo gli shadow root fino ai loro host, poi la radice del suo documento (vedi <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>). Il valore viene tenuto nello storage dell’accessor, l’unico costo per elemento: le letture successive lo restituiscono, e l’elemento non segue mai un provider che cambia. Un valore che cambia è un signal che il provider dà, letto dove serve.</p><p>Leggi l’accessor una volta che l’elemento è connesso, in <code>connectedCallback</code>, in <code>onInit</code> o nel template: prima, l’elemento non è nell’albero in cui si trovano i suoi provider, e la lettura lancia un errore. Senza un provider del token anche la lettura lancia un errore, a meno che l’iniezione sia <code>optional</code>: allora il valore è <code>undefined</code>, tenuto anch’esso.</p><p>Assegnare l’accessor sostituisce il valore: un elemento spostato sotto altri provider, che l’injector non segue, riceve quello nuovo con <code>this.cart = inject(this, CartService)</code>. Il tipo dell’accessor è controllato rispetto a quello del token: <code>Value | undefined</code> per un’iniezione opzionale.</p>",
+    "members": {
+      "token": "<p>Il token del valore: un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a> o una classe (vedi <a href=\"#/it/reference/api/di/Token\"><code>Token</code></a>).</p>",
+      "options": "<p>Se il valore è opzionale, e dove la ricerca inizia e si ferma (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
+    },
+    "usage": {
+      "injecting": {
+        "title": "Iniettare in un componente",
+        "body": "<p>Il badge prende il carrello della pagina che lo renderizza. Il suo template legge l’accessor, e il binding segue il signal del carrello.</p>"
+      },
+      "options": {
+        "title": "I propri provider e quelli sopra",
+        "body": "<p>Un nodo di un albero dà un livello ai nodi sotto di lui: con <code>self</code> prende il proprio, con <code>skipSelf</code> quello del nodo che lo contiene.</p>"
+      },
+      "merge": {
+        "title": "Unire i valori di ogni livello",
+        "body": "<p>La toolbar mostra le azioni che dà ogni livello, dalla radice fino alla pagina che la contiene.</p>"
+      }
+    }
+  },
+  "ProvideIn": {
+    "summary": "Dichiara una classe che la radice crea, con 'root', quando nessun provider la dà: una volta per documento, la prima volta che viene iniettata.",
+    "description": "<p>Con <code>'root'</code>, iniettare la classe dove né un elemento né la radice (vedi <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>) la danno crea un’istanza per documento, senza argomenti: i servizi condivisi da tutta la pagina non hanno bisogno di un provider. Un provider più vicino al nodo che la inietta vince comunque: un elemento può dare la propria istanza alla parte della pagina sotto di lui.</p><p>Il costruttore e gli inizializzatori dei campi della classe possono chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>, che cerca i valori a partire dalla radice. Senza decorator, chiamalo sulla classe: <code>ProvideIn('root')(CartService)</code>.</p>",
+    "members": {
+      "scope": "<p>Dove la classe viene creata quando nessun provider la dà: <code>'root'</code>, la radice di ogni documento.</p>"
+    },
+    "usage": {
+      "root": {
+        "title": "Un servizio di tutta la pagina",
+        "body": "<p>Il carrello viene creato dalla radice la prima volta che un componente lo inietta, a meno che un elemento sopra ne dia uno: il suo stato sta in signal, e le sue dipendenze vengono iniettate negli inizializzatori dei suoi campi.</p>"
+      }
+    }
+  },
+  "DIToken": {
+    "summary": "Un token che inietta un valore che non è l’istanza di una classe propria: una configurazione, un signal, l’istanza di un’interfaccia.",
+    "description": "<p>Una classe è token di sé stessa; ogni altro valore viene iniettato da un token creato una volta ed esportato, e confrontato per identità. Il suo parametro di tipo è il tipo del valore, rispetto al quale vengono controllati i provider e le iniezioni del token.</p><p>Con una <code>factory</code>, la radice crea il valore quando nessun provider dà il token, una volta per documento, la prima volta che viene iniettato: un token con un default sensato non ha bisogno di un provider. Senza, iniettare il token dove nessuno lo dà lancia un errore, a meno che l’iniezione sia opzionale.</p><p>Un token multiplo, <code>new DIToken&lt;readonly Validator[], true&gt;('VALIDATORS', { multi: true })</code>, ha un tipo array: ogni provider dà un elemento, del tipo degli elementi, e l’iniezione dà l’array degli elementi che dà il nodo più vicino che fornisce il token, nell’ordine dei suoi provider. Anche un token di tipo array non multiplo può essere dato elemento per elemento, con <code>multi: true</code> su ogni provider, oppure con l’array intero in una volta.</p>",
+    "members": {
+      "description": "<p>Il nome del token, negli errori: <code>No provider of DIToken(API_URL) for &lt;ex-cart&gt;</code>.</p>",
+      "factory": "<p>Crea il valore alla radice quando nessun provider dà il token (vedi <a href=\"#/it/reference/api/di/DITokenOptions\"><code>DITokenOptions</code></a>), <code>undefined</code> quando deve essere dato.</p>",
+      "toString": "<p>Nomina il token come fanno gli errori: <code>DIToken(&lt;description&gt;)</code>.</p>",
+      "multi": "<p>Se il token è multiplo: ognuno dei suoi provider dà un elemento dell’array che il token inietta. <code>Multi</code> e <code>multi: true</code> lo dicono insieme: TypeScript non ha l’inferenza parziale, quindi il parametro di tipo va scritto accanto a <code>Value</code>.</p>"
+    },
+    "usage": {
+      "declaring": {
+        "title": "Dichiarare i token",
+        "body": "<p>Un token che deve essere dato, e uno con un default che crea la radice: un signal, perché il tema cambia mentre la pagina è aperta.</p>"
+      },
+      "multiple": {
+        "title": "Token multipli",
+        "body": "<p>Ogni provider di un token multiplo dà un validator; un suggerimento viene aggiunto a un token non multiplo con <code>multi: true</code> sul suo provider. I provider di un token in un nodo danno tutti elementi, o tutti il valore intero.</p>"
+      }
+    }
+  },
+  "inject": {
+    "summary": "Inietta il valore di un token: a partire dal nodo dato, o, senza nodo, da quello il cui provider sta creando un valore.",
+    "description": "<p>Chiamata con il solo token, funziona solo mentre un provider crea un valore: in una <code>factory</code>, o nel costruttore o in un inizializzatore di un campo di una classe che un provider crea. Il valore viene cercato a partire dal nodo che dà quello in creazione, i suoi provider compresi, poi dai suoi antenati e dalla radice: un servizio dato da un elemento inietta i valori che danno l’elemento o gli elementi sopra di lui. Chiamata altrove, lancia un errore.</p><p>Chiamata con un nodo, cerca il valore a partire da quel nodo, come fa <a href=\"#/it/reference/api/di/Inject\"><code>@Inject</code></a>: la usa un custom element scritto senza decorator, una volta connesso. È anche il modo in cui un elemento ottiene un valore dato da un antenato definito dopo di lui: l’antenato, non ancora aggiornato, non dà nulla, e l’iniezione riesce una volta definita la sua classe. Un nodo non connesso lancia un errore, perché il suo albero non è quello in cui si trovano i suoi provider.</p><p>Senza un provider del token lancia un errore, che nomina il token, il nodo e il primo antenato non ancora definito, se c’è, a meno che l’iniezione sia <code>optional</code>.</p>",
+    "members": {
+      "node": "<p>Il nodo da cui cercare il valore, connesso. Se manca, il nodo il cui provider sta creando un valore.</p>",
+      "token": "<p>Il token del valore: un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a> o una classe (vedi <a href=\"#/it/reference/api/di/Token\"><code>Token</code></a>).</p>",
+      "options": "<p>Se il valore è opzionale, e dove la ricerca inizia e si ferma (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
+    },
+    "usage": {
+      "provider": {
+        "title": "In un servizio",
+        "body": "<p>I campi di un servizio iniettano le sue dipendenze mentre un provider lo crea, come in Angular.</p>"
+      },
+      "node": {
+        "title": "Da un elemento",
+        "body": "<p>Un elemento senza decorator inietta una volta connesso, e tiene il valore.</p>"
+      },
+      "lateAncestor": {
+        "title": "Un antenato definito dopo",
+        "body": "<p>Un elemento della pagina connesso prima che sia definita la classe dell’antenato che dà il suo valore non lo trova: inietta una volta definita la classe.</p>"
+      }
+    }
+  },
+  "provide": {
+    "summary": "Dà a un nodo dei provider, oltre a quelli che dichiara la sua classe.",
+    "description": "<p>I provider vengono aggiunti dopo quelli della classe (vedi <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>): per lo stesso token, vincono quelli dati per ultimi. I valori che il nodo ha già creato vengono tenuti. Dà valori a una parte di una pagina i cui elementi non sono custom element: una regione del documento, il body.</p><p>Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
+    "members": {
+      "node": "<p>Il nodo che dà i valori a sé stesso e ai nodi sotto di lui.</p>",
+      "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "node": {
+        "title": "Una regione della pagina",
+        "body": "<p>Gli elementi della regione principale iniettano un’API diversa dal resto della pagina.</p>"
+      }
+    }
+  },
+  "provideRoot": {
+    "summary": "Dà dei provider alla radice di ogni documento, che dà i loro valori quando nessun nodo lo fa.",
+    "description": "<p>La radice è dove finisce ogni ricerca: dopo i provider dei nodi, un valore viene creato dai provider dati alla radice, poi dalla <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, poi da una classe dichiarata con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. Per lo stesso token, vincono i provider dati per ultimi. Ogni valore viene creato una volta per documento, la prima volta che viene iniettato.</p><p>Chiamala all’avvio dell’applicazione, prima che venga iniettato qualsiasi valore: un valore che la radice di un documento ha già creato viene tenuto. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
+    "members": {
+      "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+    },
+    "usage": {
+      "startup": {
+        "title": "All’avvio dell’applicazione",
+        "body": "<p>L’entry dell’applicazione dà la configurazione dell’ambiente, poi carica i componenti.</p>"
+      },
+      "server": {
+        "title": "Sul server",
+        "body": "<p>Ogni pagina che <code>renderToString</code> renderizza ha un documento proprio, e quindi una radice propria: i valori della radice, un carrello o l’utente della richiesta, non sono mai condivisi dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza trovano i provider dei componenti intorno a loro come nel browser, quelli del loro light DOM compresi.</p>"
+      }
+    }
+  },
+  "resetRoot": {
+    "summary": "Rimuove i provider dati alla radice e dimentica i valori che le radici dei documenti hanno creato.",
+    "description": "<p>I valori vengono dimenticati, non rilasciati: rilasciali prima con <code>disposeProviders(document)</code> (vedi <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Le classi dichiarate con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn</code></a> e le factory dei token non vengono rimosse, perché appartengono al codice: l’iniezione successiva crea di nuovo i loro valori.</p>",
+    "usage": {
+      "tests": {
+        "title": "Fra due test",
+        "body": "<p>Ogni test dà alla radice i valori di cui ha bisogno, e il successivo parte da una radice vuota.</p>"
+      }
+    }
+  },
+  "disposeProviders": {
+    "summary": "Rilascia i valori che i provider di un nodo hanno creato, che l’iniezione successiva crea di nuovo.",
+    "description": "<p>Ogni valore che una classe o una factory ha creato viene rilasciato chiamando il suo <code>[Symbol.dispose]()</code>, se ne ha uno; un valore che un provider ha ricevuto, con <code>value</code>, o preso da un altro token, con <code>existing</code>, appartiene ad altri e viene lasciato com’è. Per un documento, vengono rilasciati anche i valori creati dalla sua radice.</p><p>L’injector non rilascia nulla da solo: un elemento disconnesso può essere spostato e connesso di nuovo. Un componente Xaendar, distrutto una volta rimosso, la chiama nel suo <code>onDestroy</code>; ogni altro elemento quando sa che non verrà più usato. Ciò che lancia un <code>[Symbol.dispose]()</code> viene lanciato una volta rilasciati tutti i valori: un <code>AggregateError</code> quando ne lanciano più di uno.</p>",
+    "members": {
+      "node": "<p>Il nodo i cui provider hanno creato i valori, o un documento per quelli della sua radice.</p>"
+    },
+    "usage": {
+      "disposing": {
+        "title": "Chiudere ciò che un componente ha aperto",
+        "body": "<p>Ogni postazione ha la propria connessione ai prezzi, chiusa quando la postazione viene distrutta.</p>"
+      }
+    }
+  },
+  "Token": {
+    "summary": "Ciò con cui viene iniettato un valore: un DIToken, o una classe, comprese quelle astratte.",
+    "description": "<p>Una classe è token di sé stessa, e le sue istanze sono i valori: <code>@Inject(CartService)</code> inietta un <code>CartService</code>. Anche una classe astratta è un token, il tipo dei valori che un provider dà con <code>class</code> o <code>existing</code>. Ogni altro valore, una stringa o un signal, viene iniettato da un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>. I token vengono confrontati per identità.</p>"
+  },
+  "Provider": {
+    "summary": "Ciò che dà il valore di un token: una classe, token di sé stessa, o un oggetto che nomina il token e il modo di avere il valore.",
+    "description": "<p>Una classe data da sola, <code>CartService</code>, equivale a <code>{ token: CartService, class: CartService }</code>: viene creata senza argomenti. Gli oggetti danno un valore creato altrove (<a href=\"#/it/reference/api/di/ValueProvider\"><code>ValueProvider</code></a>), creano un’istanza di una classe (<a href=\"#/it/reference/api/di/ClassProvider\"><code>ClassProvider</code></a>) o un valore con una funzione (<a href=\"#/it/reference/api/di/FactoryProvider\"><code>FactoryProvider</code></a>), o danno il valore di un altro token (<a href=\"#/it/reference/api/di/ExistingProvider\"><code>ExistingProvider</code></a>). Ogni valore viene creato la prima volta che il suo token viene iniettato, una volta per il nodo che lo dà.</p>"
+  },
+  "ProvidersOf": {
+    "summary": "Una lista di provider, ciascuno controllato rispetto al proprio token.",
+    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
+  },
+  "ValueProvider": {
+    "summary": "Un provider che dà un valore creato altrove.",
+    "description": "<p>Il valore viene dato così com’è, mai creato né rilasciato (vedi <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>): una configurazione, un oggetto creato da altro codice, un sostituto in un test.</p>",
+    "members": {
+      "token": "<p>Il token con cui il valore viene iniettato.</p>",
+      "value": "<p>Il valore, del tipo del token.</p>",
+      "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "ClassProvider": {
+    "summary": "Un provider che crea un’istanza di una classe la prima volta che il suo token viene iniettato.",
+    "description": "<p>La classe viene creata senza argomenti; il suo costruttore e gli inizializzatori dei suoi campi possono chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>, che cerca a partire dal nodo che la dà. L’istanza viene rilasciata da <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
+    "members": {
+      "token": "<p>Il token con cui l’istanza viene iniettata: la classe stessa, o una classe astratta che estende.</p>",
+      "class": "<p>La classe, le cui istanze sono del tipo del token.</p>",
+      "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "FactoryProvider": {
+    "summary": "Un provider che crea il suo valore con una funzione la prima volta che il suo token viene iniettato.",
+    "description": "<p>La funzione riceve il nodo che dà il valore: l’elemento che dichiara il provider, così che un valore venga preso da lui senza creare una funzione per elemento, o il documento per un provider della radice. Può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>. Il valore viene rilasciato da <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>.</p>",
+    "members": {
+      "token": "<p>Il token con cui il valore viene iniettato.</p>",
+      "factory": "<p>Crea il valore, a partire dal nodo che lo dà.</p>",
+      "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "ExistingProvider": {
+    "summary": "Un provider che dà, con un altro token, il valore che un altro token inietta dallo stesso nodo.",
+    "description": "<p>L’altro token viene cercato a partire dal nodo che dichiara il provider, i suoi provider compresi: la stessa istanza viene iniettata con il token della sua classe e con quello di un’interfaccia che implementa. Il valore appartiene all’altro provider e non viene rilasciato qui (vedi <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). Due token dati l’uno come valore dell’altro sono una dipendenza circolare, che lancia un errore.</p>",
+    "members": {
+      "token": "<p>Il token con cui il valore viene iniettato.</p>",
+      "existing": "<p>Il token di cui viene dato il valore.</p>",
+      "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "InjectOptions": {
+    "summary": "Come viene cercato un valore: se è opzionale, e quali nodi guardare.",
+    "description": "<p>Le accettano <a href=\"#/it/reference/api/di/Inject\"><code>@Inject</code></a> e <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>. Di default la ricerca parte dal nodo stesso, risale i suoi antenati e finisce alla radice, e un token che nessun provider dà lancia un errore.</p>",
+    "members": {
+      "optional": "<p>Se un token che nessun provider dà viene iniettato come <code>undefined</code>, invece di lanciare un errore. Tipizzato con <a href=\"#/it/reference/api/di/OptionalInjectOptions\"><code>OptionalInjectOptions</code></a>, il valore è <code>Value | undefined</code>.</p>",
+      "self": "<p>Se vengono guardati solo i provider del nodo da cui parte la ricerca: né quelli sopra di lui né la radice.</p>",
+      "skipSelf": "<p>Se la ricerca parte dal genitore del nodo, saltando i suoi provider: un elemento trova il valore degli elementi intorno a lui, anche quando dà lo stesso token. Con <code>self</code>, viene guardato solo il genitore.</p>",
+      "merge": "<p>Se i valori del token a ogni livello che la ricerca raggiunge, i nodi poi la radice, vengono uniti in un solo array, il più lontano per primo: un array elemento per elemento, ogni altro valore come un elemento. Il risultato è sempre un array, vuoto quando nessun livello dà il token: un token mancante non lancia mai un errore. Per un token di tipo array, multiplo o no; con <code>self</code>, solo il nodo da cui parte la ricerca.</p>"
+    },
+    "usage": {
+      "options": {
+        "title": "I propri provider e quelli sopra",
+        "body": "<p>Un nodo di un albero prende il proprio livello e quello del nodo che lo contiene.</p>"
+      }
+    }
+  },
+  "OptionalInjectOptions": {
+    "summary": "Le opzioni di un’iniezione opzionale, il cui valore è undefined quando nessun provider dà il token.",
+    "description": "<p>Le <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> con <code>optional: true</code>: gli overload di <a href=\"#/it/reference/api/di/Inject\"><code>@Inject</code></a> e <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> che le ricevono tipizzano il valore come <code>Value | undefined</code>.</p>"
+  },
+  "MergeInjectOptions": {
+    "summary": "Le opzioni di un’iniezione che unisce i valori di ogni livello in un solo array.",
+    "description": "<p>Le <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> con <code>merge: true</code>: gli overload di <code>@Inject</code> e <code>inject()</code> che le ricevono accettano solo un token di tipo array, e danno un array.</p>"
+  },
+  "DITokenOptions": {
+    "summary": "Le opzioni di un DIToken.",
+    "description": "<p>Passate al costruttore di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>.</p>",
+    "members": {
+      "factory": "<p>Crea il valore alla radice quando nessun provider dà il token: una volta per documento, la prima volta che viene iniettato. Riceve il documento, e può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a>.</p>",
+      "multi": "<p>Obbligatorio, a <code>true</code>, per un token multiplo, il cui tipo è un array; altrimenti va omesso.</p>"
+    }
+  }
+}

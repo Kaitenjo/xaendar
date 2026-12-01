@@ -105,6 +105,27 @@ describe('_ssrStructural', () => {
     expect(effect).not.toHaveBeenCalled();
   });
 
+  it('renders an element whose outcome is asynchronous into the node it was written into', async () => {
+    const out: ServerOutput = [];
+    const runtime = _createServerRuntime(undefined);
+    const document = runtime.parent;
+    const lightDom = { nodeType: 11, parentNode: null } as never;
+    let parent: unknown;
+    render.mockImplementationOnce(() => {
+      parent = (_getComponentRuntime() as typeof runtime).parent;
+    });
+
+    _runOnServer(runtime, () => {
+      runtime.parent = lightDom;
+      _ssrStructural(out, context, { structuralDirectives: [guard(Promise.resolve(true))], render });
+      runtime.parent = document;
+    });
+    await out[0];
+
+    expect(parent).toBe(lightDom);
+    expect(runtime.parent).toBe(document);
+  });
+
   it('writes the markers of an element not rendered once an asynchronous outcome is false or rejected', async () => {
     const denied: ServerOutput = [];
     const failed: ServerOutput = [];

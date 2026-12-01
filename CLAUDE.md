@@ -53,6 +53,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `internals` | browser | — | logic several packages apply alike (styling and HTML rules, key events, models, custom element names, host directive checks); not a public API |
 | `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
 | `core` | browser | common, signals, types; peer internals | components, directives, decorators, template runtime |
+| `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
 | `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
 | `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |

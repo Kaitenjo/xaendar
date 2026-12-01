@@ -153,6 +153,7 @@
       "patterns/routing": "Routing",
       "patterns/theming": "Temi",
       "patterns/lists": "Liste e CRUD",
+      "patterns/dependency-injection": "Dependency injection",
       "tools/cli": "CLI",
       "tools/build": "Build e plugin Vite",
       "tools/ssr/overview": "Panoramica",
@@ -2050,7 +2051,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "Cosa Xaendar non fa",
-        "p1": "Xaendar è volutamente piccolo. Non ci sono dependency injection, router né pipe: lo stato condiviso vive in semplici moduli di signal, la formattazione nei metodi, e i form si collegano con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive, non i campi nativi. La pagina <a href=\"#/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
+        "p1": "Xaendar è volutamente piccolo. Non ci sono router né pipe, e la dependency injection è un pacchetto a sé, <a href=\"#/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i form si collegano con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive, non i campi nativi. La pagina <a href=\"#/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
       }
     },
     "patterns": {
@@ -2179,6 +2180,67 @@
           "td7": "Renderizzare"
         }
       },
+      "dependencyInjection": {
+        "eyebrow": "Pattern",
+        "title": "Dependency injection",
+        "lead": "Un modulo di signal è condiviso da tutta la pagina. Quando uno stato appartiene a una parte della pagina, un carrello per ogni negozio, una form con i suoi validator, un livello per ogni nodo di un albero, un elemento lo dà agli elementi sotto di lui con <code>@xaendar/di</code>: lo trovano risalendo l’albero, attraverso gli shadow root, come in Angular, ma su qualsiasi custom element, scritto con Xaendar o no.",
+        "twoShops": {
+          "title": "Due negozi, due carrelli",
+          "example1": "Ogni negozio fornisce il proprio carrello",
+          "p1": "<code>ex-shop</code> dichiara <a href=\"#/it/reference/api/di/Provide\"><code>@Provide([CartService])</code></a>: ogni negozio crea il proprio carrello, la prima volta che un componente sotto di lui ne inietta uno. I prodotti e il badge del suo template lo iniettano con <a href=\"#/it/reference/api/di/Inject\"><code>@Inject(CartService)</code></a>, e trovano il negozio più vicino: aggiungi un prodotto a North, il badge di South non si muove.",
+          "p2": "Il catalogo è lo stesso per entrambi: <code>CatalogService</code> è dichiarato <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>, quindi la radice della pagina lo crea una volta quando nessun altro lo fornisce. Lo stato del carrello sta in signal: il servizio non cambia mai, e i binding che leggono <code>cart.count()</code> lo seguono."
+        },
+        "providers": {
+          "title": "Provider e token",
+          "p1": "Un provider è una classe, token di sé stessa e creata senza argomenti, o un oggetto che nomina il suo <code>token</code> e un modo di avere il valore: <code>value</code>, <code>class</code>, <code>factory</code> o <code>existing</code>. Ognuno è controllato rispetto al tipo del suo token, e per lo stesso token vince il provider dato per ultimo. I provider appartengono alla classe: un elemento non tiene nulla finché un valore non viene iniettato sotto di lui.",
+          "p2": "Un valore che non è l’istanza di una classe propria, una configurazione o un signal, viene iniettato da un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>. Con una <code>factory</code>, la radice lo crea quando nessuno lo fornisce.",
+          "p3": "Un servizio inietta le proprie dipendenze con <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> nei suoi campi, mentre un provider lo crea: la ricerca parte dal nodo che fornisce il servizio."
+        },
+        "injecting": {
+          "title": "Iniettare",
+          "p1": "In un componente, <a href=\"#/it/reference/api/di/Inject\"><code>@Inject</code></a> su un accessor cerca il valore alla prima lettura e lo tiene nello storage dell’accessor: leggilo una volta che l’elemento è connesso, in <code>onInit</code>, nel template o in <code>connectedCallback</code>. La ricerca va dall’elemento in su attraverso i genitori e da uno shadow root al suo host, poi alla radice del documento; <code>optional</code>, <code>self</code> e <code>skipSelf</code> cambiano dove inizia e dove si ferma.",
+          "p2": "In un servizio o in una factory, <a href=\"#/it/reference/api/di/inject\"><code>inject(token)</code></a> funziona mentre un provider crea il valore. Altrove lancia un errore: un componente non la chiama mai in un inizializzatore di campo.",
+          "p3": "Un custom element scritto senza decorator chiama <code>inject(this, token)</code> una volta connesso, e dà valori chiamando il decorator sulla sua classe."
+        },
+        "multiple": {
+          "title": "Token multipli e merge",
+          "p1": "Un token multiplo ha un tipo array: ogni provider dà un elemento, e l’iniezione dà l’array degli elementi che dà il nodo più vicino. Un token di tipo array non multiplo prende l’array intero, o un elemento alla volta con <code>multi: true</code> sul provider.",
+          "p2": "Con <code>merge: true</code> (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>) l’iniezione raccoglie il valore di ogni livello fino alla radice, il più lontano per primo, in un solo array: sempre un array, vuoto quando nessuno dà il token."
+        },
+        "root": {
+          "title": "La radice, il server e i test",
+          "p1": "<a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> dà dei provider alla radice di ogni documento, prima delle factory dei token e delle classi dichiarate <code>@ProvideIn('root')</code>. Chiamala all’avvio dell’applicazione.",
+          "p2": "Sul server ogni pagina ha un documento proprio, e quindi una radice propria: un valore della radice, l’utente o il carrello di una richiesta, non è mai condiviso dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza trovano i provider dei componenti intorno a loro come nel browser.",
+          "p3": "Un test dà alla radice i valori di cui ha bisogno, compreso un servizio finto, e chiama <a href=\"#/it/reference/api/di/resetRoot\"><code>resetRoot</code></a> alla fine."
+        },
+        "disposing": {
+          "title": "Rilasciare i valori",
+          "p1": "Nulla viene rilasciato da solo, perché un elemento disconnesso può essere spostato e connesso di nuovo. Un componente i cui servizi tengono socket o timer chiama <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> nel suo <code>onDestroy</code>: i valori creati dalle sue classi e factory ricevono la chiamata al loro <code>[Symbol.dispose]()</code>."
+        },
+        "memory": {
+          "title": "Quanto costa",
+          "p1": "Un elemento che dichiara provider non costa nulla finché non viene iniettato un valore dei suoi provider. Allora un elemento con un solo provider tiene il valore in una proprietà, come farebbe un campo, circa 9 byte in Node; uno con più provider tiene un array dei loro valori. Un accessor <code>@Inject</code> costa lo slot che tiene il suo valore. L’injector non crea funzioni, oggetti né collezioni per elemento o per iniezione, e non spinge nulla: i valori che cambiano sono signal."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Leggere prima della connessione",
+            "body": "Un elemento creato con <code>document.createElement</code> non è ancora nell’albero: leggere un accessor <code>@Inject</code>, o chiamare <code>inject(this, token)</code>, prima che sia connesso lancia un errore, invece di tenere un valore della radice."
+          },
+          "callout2": {
+            "heading": "Contenuto proiettato",
+            "body": "Un elemento scritto nel light DOM di un componente e mostrato da uno dei suoi slot trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto."
+          },
+          "callout3": {
+            "heading": "Un elemento spostato",
+            "body": "Il valore viene cercato una volta e tenuto: un elemento spostato sotto altri provider tiene quello vecchio, a meno che assegni di nuovo l’accessor, <code>this.cart = inject(this, CartService)</code>."
+          },
+          "callout4": {
+            "heading": "Un antenato definito dopo",
+            "body": "Un elemento connesso prima che sia definita la classe dell’antenato che fornisce il suo valore non lo trova, e l’errore nomina l’antenato: inietta una volta definita la classe."
+          }
+        }
+      },
       "routing": {
         "eyebrow": "Pattern",
         "title": "Routing",
@@ -2269,6 +2331,7 @@
           "@xaendar/core/signals": "I signal di componenti e direttive: signal, computed, effect e untracked, e i tipi di input e query.",
           "@xaendar/core/testing": "Gli strumenti degli spec: i blocchi @defer di un componente, trovati e pilotati a mano con getDeferBlocks e setDeferBlockBehavior.",
           "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/core/signals.",
+          "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",
           "@xaendar/build-tools": "Il plugin di Vite che compila template e fogli di stile, per il browser e per il server, e le sue opzioni.",
           "@xaendar/ssr": "Il rendering lato server: renderToString, che renderizza un componente in HTML con shadow root dichiarativi, e il tipo dei suoi input.",
           "@xaendar/ssr/dom": "Il DOM del server, installato da loadServerDom: l’HTMLElement e i customElements di cui i moduli dei componenti hanno bisogno in Node.",
@@ -2279,7 +2342,7 @@
       "comingFromAngular": {
         "eyebrow": "Riferimento",
         "title": "Arrivando da Angular",
-        "lead": "Xaendar prende in prestito gran parte del suo vocabolario da Angular: decoratori, signal, un control flow con <code>@if</code> e <code>@for</code>, direttive strutturali. Sotto i nomi, il modello è diverso: ogni componente è un vero custom element con una shadow root, i template vengono compilati in aggiornamenti diretti di singoli nodi, e intorno non c’è un framework: niente moduli, niente injector, niente zone.",
+        "lead": "Xaendar prende in prestito gran parte del suo vocabolario da Angular: decoratori, signal, un control flow con <code>@if</code> e <code>@for</code>, direttive strutturali. Sotto i nomi, il modello è diverso: ogni componente è un vero custom element con una shadow root, i template vengono compilati in aggiornamenti diretti di singoli nodi, e intorno non c’è un framework: niente moduli né zone, e un injector solo dove l’applicazione usa <a href=\"#/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>.",
         "theSameComponent": {
           "title": "Lo stesso componente"
         },
@@ -2301,7 +2364,7 @@
           "td12": "<code>imports</code> del componente",
           "td13": "<code>@import</code> in cima al template",
           "td14": "Service e <code>inject()</code>",
-          "td15": "Moduli che esportano signal e funzioni",
+          "td15": "Moduli che esportano signal e funzioni, o i provider di @xaendar/di",
           "td16": "Pipe",
           "td17": "Metodi e computed",
           "td18": "<code>styleUrl</code>, <code>:host</code>, <code>::part</code> e custom property",
@@ -2320,7 +2383,7 @@
           "li4": "<strong>I template sono rigorosi.</strong> I listener chiamano un solo metodo, le espressioni non possono assegnare né creare oggetti, e alcuni caratteri vanno trattati con l’escape. Vedi <a href=\"#/it/reference/template-syntax\">il prontuario</a>.",
           "callout1": {
             "heading": "Non disponibile",
-            "body": "Dependency injection, un router, un modulo per i form, un client HTTP e <code>[(ngModel)]</code> sui campi nativi. La sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra come coprire i casi comuni con signal e direttive."
+            "body": "Un router, un modulo per i form, un client HTTP e <code>[(ngModel)]</code> sui campi nativi. La sezione <a href=\"#/it/patterns/forms\">Pattern</a> mostra come coprire i casi comuni con signal e direttive. La dependency injection sta in un pacchetto a sé, <a href=\"#/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>."
           }
         }
       },
@@ -2728,7 +2791,7 @@
       "sharedState": {
         "eyebrow": "Signal",
         "title": "Stato condiviso",
-        "lead": "Xaendar non ha dependency injection. Lo stato condiviso tra più componenti vive in un semplice modulo ES: i moduli vengono valutati una sola volta per pagina, quindi ogni componente che ne importa uno vede gli stessi signal.",
+        "lead": "Lo stato condiviso da tutta la pagina vive in un semplice modulo ES: i moduli vengono valutati una sola volta per pagina, quindi ogni componente che ne importa uno vede gli stessi signal. Lo stato che appartiene a una parte della pagina, come un carrello per ogni negozio di un marketplace, lo dà un elemento agli elementi sotto di lui con @xaendar/di.",
         "aStoreIsA": {
           "title": "Uno store è un modulo",
           "p1": "Esporta signal, signal derivati e le funzioni che li modificano. I due componenti qui sotto non sanno nulla l’uno dell’altro: importano solo lo stesso store.",

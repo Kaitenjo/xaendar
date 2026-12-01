@@ -6,6 +6,7 @@ paths:
   - "packages/ssr/src/**"
   - "packages/ssr-compiler/src/**"
   - "packages/directives/src/**"
+  - "packages/di/src/**"
 ---
 
 # Memory of small, numerous objects

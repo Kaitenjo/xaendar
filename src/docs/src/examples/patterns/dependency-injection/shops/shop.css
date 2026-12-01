@@ -1,0 +1,13 @@
+:host {
+  display: block;
+  flex: 1 1 12rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 0.5rem;
+}
+
+h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.5rem;
+}

@@ -1,5 +1,6 @@
-import { _COMPONENT, _SSR_MARKERS, type _Context } from '@xaendar/core';
+import { _COMPONENT, _getComponentRuntime, _SSR_MARKERS, type _Context } from '@xaendar/core';
 import type { ServerOutput } from '../../types/server-output.type';
+import type { ServerRuntime } from '../../types/server-runtime.type';
 
 /**
  * The detail of the marker of a `@try` whose content is rendered.
@@ -15,8 +16,9 @@ const CATCH = '1';
  * Renders a `@try` block on the server: its content, or, when it throws, its `@catch` with the error, as in JavaScript,
  * between the markers the browser finds the block by, `<!--xd-t:0-->…<!--/xd-t-->` for the content and
  * `<!--xd-t:1-->…<!--/xd-t-->` for the `@catch`, the closing one left out for the last node of its parent. The content is rendered into an output of its own, dropped when it
- * throws, the code of the components it renders included. The error of the `@catch` goes through; a promise of an
- * asynchronous structural directive rejecting later is not caught.
+ * throws, the code of the components it renders included, and the `@catch` is written into the node the content was
+ * (see `ServerRuntime.parent`), also when the content throws in the light DOM of a component. The error of the `@catch`
+ * goes through; a promise of an asynchronous structural directive rejecting later is not caught.
  *
  * The content and the `@catch` are functions of the module of the template, called with the component as `this`, the
  * output and the context of the scope holding the block, and, for the `@catch`, the error.
@@ -31,11 +33,18 @@ const CATCH = '1';
  */
 export function _ssrTry(out: ServerOutput, context: _Context, content: (this: unknown, output: ServerOutput, context: _Context) => void, fallback: (this: unknown, output: ServerOutput, context: _Context, error: unknown) => void, last = false): void {
   const component = context[_COMPONENT];
+  const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+  const { parent } = runtime;
   let output: ServerOutput = [];
   let detail = CONTENT;
   try {
     content.call(component, output, context);
   } catch (error) {
+    // Thrown in the light DOM of a component, the content left it as the parent
+    if (parent) {
+      runtime.parent = parent;
+    }
+
     output = [];
     detail = CATCH;
     fallback.call(component, output, context, error);

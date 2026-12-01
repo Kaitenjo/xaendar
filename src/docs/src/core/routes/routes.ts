@@ -226,7 +226,8 @@ export const NAV: readonly NavSection[] = [
         page('patterns/async-data', 'fetch loading error abort race'),
         page('patterns/routing', 'router hash navigation'),
         page('patterns/theming', 'theme dark light css variables'),
-        page('patterns/lists', 'table crud add remove')
+        page('patterns/lists', 'table crud add remove'),
+        page('patterns/dependency-injection', 'dependency injection di inject Inject Provide ProvideIn provide provideRoot DIToken token service injector providers multi merge root disposeProviders')
       ])
     ]
   },

@@ -1,5 +1,6 @@
 import { ServerStyleDeclaration } from '../server-style-declaration/server-style-declaration';
 import { ServerTokenList } from '../server-token-list/server-token-list';
+import type { ServerParentNode } from '../types/server-parent-node.type';
 
 /**
  * The characters a name of an attribute cannot hold, as `Element.setAttribute` checks it (a valid attribute local name
@@ -34,6 +35,14 @@ export class ServerElement {
    */
   public localName!: string;
   /**
+   * The node the element is written into, for the code reading the tree of the server DOM as it reads the one of a
+   * browser, such as a dependency injection looking up the providers of its ancestors: the document of the page for its
+   * root, the shadow root of the component rendering it, or the component whose light DOM holds it. Assigned to the
+   * components only, before their `onInit` (see `_renderComponent`): `null` for the other elements, which the server
+   * writes without keeping them, and for a component constructed out of a page.
+   */
+  public parentNode: ServerParentNode | null = null;
+  /**
    * The attributes of the element, by name, in the order they are written.
    */
   private readonly _attributes = new Map<string, string>();
@@ -45,6 +54,33 @@ export class ServerElement {
    */
   public get tagName(): string {
     return this.localName.toUpperCase();
+  }
+
+  /**
+   * The type of the node, the one of an element, as `Node.nodeType` in a browser.
+   *
+   * @returns `1`.
+   */
+  public get nodeType(): 1 {
+    return 1;
+  }
+
+  /**
+   * Whether the element is in the tree of a page, as `Node.isConnected` tells in a browser: its parents, from a shadow
+   * root to its host, reach the document of the page. A component the server is constructing has no parent yet (see
+   * `parentNode`): the code of its constructor and of its field initializers finds it not connected, as in a browser
+   * creating it with `document.createElement`.
+   *
+   * @returns `true` when it is in the tree of a page.
+   */
+  public get isConnected(): boolean {
+    for (let node: ServerParentNode | null = this.parentNode; node; node = node.nodeType === 11 ? node.host : node.parentNode) {
+      if (node.nodeType === 9) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

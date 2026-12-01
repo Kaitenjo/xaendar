@@ -61,6 +61,8 @@ export class ServerHTMLElement extends ServerElement {
 
     this._attached = true;
     const root: ServerShadowRoot = {
+      nodeType: 11,
+      parentNode: null,
       host: this,
       mode: init.mode,
       delegatesFocus: !!init.delegatesFocus,

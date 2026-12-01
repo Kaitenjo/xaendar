@@ -133,7 +133,7 @@ export class CounterComponent extends CustomElement {
 - `styleUrl`: `.css`, `.scss`, `.sass`, `.less` (`sass`/`less` in the devDependencies). Sass/Less `@use`/`@import` resolve at build time; an `@import` in a `.css` is dropped, and a relative `url()` resolves against the page: use absolute paths (`public` folder).
 - Page styles and resets do not enter shadow roots, and `:root` matches nothing in a component: use `:host` (custom elements are `display: inline` by default), `:host(.x)`, `::slotted()`, `::part()` and CSS custom properties.
 
-**Signals**: `signal`, `computed`, `effect`, `untracked` from `@xaendar/core/signals`. Read by calling (`count()`) or `get()`, in templates too; write with `.set(v)`/`.update(fn)`. Values compare with `Object.is`: write new arrays/objects, never mutate. A derived value the user can also change (a selection kept while the list holds it) is `computed(previous => …, { writable: true })`, never a signal written back by an effect. Effects rerun in a microtask. Shared state: modules exporting read-only `computed`s and functions; there is no DI.
+**Signals**: `signal`, `computed`, `effect`, `untracked` from `@xaendar/core/signals`. Read by calling (`count()`) or `get()`, in templates too; write with `.set(v)`/`.update(fn)`. Values compare with `Object.is`: write new arrays/objects, never mutate. A derived value the user can also change (a selection kept while the list holds it) is `computed(previous => …, { writable: true })`, never a signal written back by an effect. Effects rerun in a microtask. Shared state: modules exporting read-only `computed`s and functions; state belonging to a part of the page (one per page, panel or row) is given by an element with `@xaendar/di` ([references/api/di.md](references/api/di.md)): `@Provide` on the giving component, `@Inject` accessors read once connected, the values changing being signals.
 
 ## Code conventions
 
@@ -207,6 +207,7 @@ Read only the file a task needs; grep the large ones for the symbol or message i
   - [forms.md](references/api/forms.md): `@xaendar/forms` (`FormAssociatedDirective`, `FormFieldDirective`, validators)
   - [signals.md](references/api/signals.md): `@xaendar/core/signals` and the `@xaendar/signals` polyfill
   - [testing.md](references/api/testing.md): `@xaendar/core/testing` (`@defer` fixtures)
+  - [di.md](references/api/di.md): `@xaendar/di` (`DIToken`, `@Provide`, `@Inject`, `@ProvideIn`, `inject`, `provide`, `provideRoot`, `resetRoot`, `disposeProviders`)
   - [build-tools.md](references/api/build-tools.md): `xaendarPlugin`, `buildLibrary`
   - [ssr.md](references/api/ssr.md): `@xaendar/ssr` (`renderToString`), `@xaendar/ssr/dom`
 - `references/errors/`: [template.md](references/errors/template.md) (`[Lexer]`, `[Parser]`), [type-check.md](references/errors/type-check.md) (`[TypeChecker]`), [build.md](references/errors/build.md) (build, Vite plugin, CLI), [runtime.md](references/errors/runtime.md) (browser, server, signals)

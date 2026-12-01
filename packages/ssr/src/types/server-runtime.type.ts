@@ -1,4 +1,5 @@
 import type { _ComponentRuntime } from '@xaendar/core';
+import type { ServerParentNode } from '../dom/types/server-parent-node.type';
 import type { ServerStyles } from './server-styles.type';
 
 /**
@@ -20,4 +21,9 @@ export type ServerRuntime = _ComponentRuntime & {
    * or the ones of the page around its root.
    */
   styles: ServerStyles;
+  /**
+   * The node the components being written are the children of (see `ServerElement.parentNode`): the document of the
+   * page around its root, the shadow root rendering, or the component whose light DOM is being written.
+   */
+  parent: ServerParentNode;
 };

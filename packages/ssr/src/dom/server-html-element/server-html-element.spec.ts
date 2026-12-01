@@ -32,7 +32,7 @@ describe('ServerHTMLElement', () => {
     const root = open.attachShadow({ mode: 'open' });
     const closed = new PlainElement();
 
-    expect(root).toEqual({ host: open, mode: 'open', delegatesFocus: false, slotAssignment: 'named', serializable: false, clonable: false, adoptedStyleSheets: [] });
+    expect(root).toEqual({ nodeType: 11, parentNode: null, host: open, mode: 'open', delegatesFocus: false, slotAssignment: 'named', serializable: false, clonable: false, adoptedStyleSheets: [] });
     expect(open.shadowRoot).toBe(root);
     expect(closed.attachShadow({ mode: 'closed' }).mode).toBe('closed');
     expect(closed.shadowRoot).toBeNull();

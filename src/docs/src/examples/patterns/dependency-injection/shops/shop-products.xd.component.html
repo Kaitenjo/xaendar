@@ -1,0 +1,4 @@
+@for (product of catalog.products; track product) {
+  <button type="button" (click)="cart.add(product)">Add { product }</button>
+}
+<p>{ cart.items().join(', ') }</p>

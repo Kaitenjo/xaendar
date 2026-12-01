@@ -20,7 +20,9 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  * applies them, receiving a constant of the module describing the element (`div0$element`), whose expressions are
  * functions of the module named after the element and called with the component and the context, and a component through
  * `_ssrComponent`, which renders it, `_ssrIsland` for an interactive one a static template renders, or
- * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The children of the element are written in the same function, since they are not
+ * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The components the light DOM
+ * of a component renders have it as their parent, as in the browser: the code of the children is written between
+ * `_ssrEnterLightDom` and `_ssrLeaveLightDom` when it can construct one. The children of the element are written in the same function, since they are not
  * a scope of their own, except for the content of an element a structural directive is applied to: that element is
  * written by the function of the module `_ssrStructural` calls when every structural directive allows it (`div0$render`,
  * named by the constant `div0$structural` with the structural directives), and its content by a function of its own,
@@ -130,6 +132,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   // The line feed the parser drops after the start tag goes before the content of the element, its directives' included
   const leadingNewline = isHtml && dropsLeadingNewline(tagName);
   let runtimeStartTag = false;
+  let lightDom = false;
   if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
@@ -162,7 +165,10 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
 
     const element = generatorContext.declareConstant(`${id}$element`, toObjectLiteral(members));
     const options = clientComponent ? `, ${generatorContext.declareConstant(`${id}$client`, toClientOptions(clientComponent, generatorContext))}` : '';
-    pieces.push({ statement: `${getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options});` });
+    const call = `${getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options})`;
+    // A component the server constructs is the parent of the components its light DOM renders, as in the browser
+    lightDom = isComponent && !clientComponent && hasStatement(children);
+    pieces.push({ statement: lightDom ? `const ${id}$parent = _ssrEnterLightDom(${call});` : `${call};` });
   } else {
     pieces.push({ html: node.is ? `<${tagName} is="${escapeAttribute(node.is)}"` : `<${tagName}` });
     for (let i = 0; i < attributes.length; i++) {
@@ -194,11 +200,26 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     pieces.push(children[i]);
   }
 
+  if (lightDom) {
+    pieces.push({ statement: `_ssrLeaveLightDom(${id}$parent);` });
+  }
+
   if (!isHtml || !isVoidElement(tagName)) {
     pieces.push({ html: `</${tagName}>` });
   }
 
   return pieces;
+}
+
+/**
+ * Tells whether the code of the children of an element holds a statement: only a statement, the call of a runtime
+ * helper or of the function rendering a block, can construct a component, while HTML and expressions only write text.
+ *
+ * @param children - The code of the children.
+ * @returns `true` when one of the pieces is a statement.
+ */
+function hasStatement(children: readonly ServerCodePiece[]): boolean {
+  return children.some(piece => 'statement' in piece);
 }
 
 /**
