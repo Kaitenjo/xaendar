@@ -14,4 +14,4 @@ export type * from './types/provider.type';
 export type * from './types/providers-of.type';
 export type * from './types/token.type';
 export type * from './types/value-provider.type';
-export { disposeProviders, inject, provide, provideInitializer, provideRoot, resetRoot } from './utils/injector/injector.utils';
+export { disposeProviders, inject, provideInitializer, provideRoot, resetRoot } from './utils/injector/injector.utils';

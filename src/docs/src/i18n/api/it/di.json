@@ -98,23 +98,9 @@
       }
     }
   },
-  "provide": {
-    "summary": "Dà a un nodo dei provider, oltre a quelli che dichiara la sua classe.",
-    "description": "<p>I provider vengono aggiunti dopo quelli della classe (vedi <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>): per lo stesso token, vincono quelli dati per ultimi. I valori che il nodo ha già creato vengono tenuti. Dà valori a una parte di una pagina i cui elementi non sono custom element: una regione del documento, il body.</p><p>Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
-    "members": {
-      "node": "<p>Il nodo che dà i valori a sé stesso e ai nodi sotto di lui.</p>",
-      "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
-    },
-    "usage": {
-      "node": {
-        "title": "Una regione della pagina",
-        "body": "<p>Gli elementi della regione principale iniettano un’API diversa dal resto della pagina.</p>"
-      }
-    }
-  },
   "provideRoot": {
     "summary": "Dà dei provider alla radice di ogni documento, che dà i loro valori quando nessun nodo lo fa.",
-    "description": "<p>La radice è dove finisce ogni ricerca: dopo i provider dei nodi, un valore viene creato dai provider dati alla radice, poi dalla <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, poi da una classe dichiarata con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. Per lo stesso token, vincono i provider dati per ultimi. Ogni valore viene creato una volta per documento, la prima volta che viene iniettato.</p><p>Chiamala all’avvio dell’applicazione, prima che venga iniettato qualsiasi valore: un valore che la radice di un documento ha già creato viene tenuto. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
+    "description": "<p>La radice è dove finisce ogni ricerca: dopo i provider dei nodi, un valore viene creato dai provider dati alla radice, poi dalla <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, poi da una classe dichiarata con <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. Per lo stesso token, vincono i provider dati per ultimi. Ogni valore viene creato una volta per documento, la prima volta che viene iniettato.</p><p>Chiamala una volta, all’avvio dell’applicazione, prima che venga iniettato qualsiasi valore: un valore che la radice di un documento ha già creato viene tenuto. Chiamarla di nuovo lancia un errore: un test chiama <a href=\"#/it/reference/api/di/resetRoot\"><code>resetRoot</code></a> alla fine, così il successivo può dare i propri provider. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code>.</p>",
     "members": {
       "providers": "<p>I provider (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
     },
@@ -131,7 +117,7 @@
   },
   "provideInitializer": {
     "summary": "Crea un initializer: una callback eseguita una volta, tra i provider, che prepara quello che creano.",
-    "description": "<p>L’initializer va in qualsiasi lista di provider: di una classe con <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, di un nodo con <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a>, della radice con <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Non è un provider: non ha un token e non dà un valore (vedi <a href=\"#/it/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). La callback può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> come fa una factory, cercando dal nodo che la fornisce: un valore dello stesso nodo che inietta viene creato allora.</p><p>Gli initializer di un nodo vengono eseguiti la prima volta che una ricerca guarda i suoi provider, qualunque sia il token, prima di proseguire; quelli della radice una volta per documento, la prima volta che una ricerca la raggiunge. Ognuno viene eseguito una volta e mai più, uno dopo l’altro nell’ordine della lista, prima quelli delle classi padre: né le ricerche che fanno né <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> li eseguono di nuovo. Quelli dati dopo a un nodo o alla radice vengono eseguiti alla ricerca successiva. Quello che uno lancia arriva alla ricerca che l’ha eseguito, e quelli dopo di lui vengono eseguiti alla ricerca successiva.</p>",
+    "description": "<p>L’initializer va in qualsiasi lista di provider: di una classe con <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, o della radice con <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Non è un provider: non ha un token e non dà un valore (vedi <a href=\"#/it/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). La callback può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> come fa una factory, cercando dal nodo che la fornisce: un valore dello stesso nodo che inietta viene creato allora.</p><p>Gli initializer di un elemento vengono chiamati la prima volta che una ricerca guarda i suoi provider, qualunque sia il token, prima di proseguire; quelli della radice una volta per documento, la prima volta che una ricerca la raggiunge. Vengono chiamati uno dopo l’altro nell’ordine della lista, prima quelli delle classi padre, una volta e mai più: né le ricerche che fanno né <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> li chiamano di nuovo. Quello che uno lancia arriva alla ricerca che l’ha chiamato e ferma quelli dopo di lui, che non vengono mai chiamati.</p>",
     "members": {
       "initializer": "<p>La callback. Riceve il nodo che la fornisce: l’elemento che la dichiara, o il documento alla radice. Viene eseguita in modo sincrono: quello che restituisce viene ignorato, una promise non viene attesa, e <code>inject()</code> funziona solo prima del suo primo <code>await</code>.</p>"
     },
@@ -179,7 +165,7 @@
   },
   "ProvidersOf": {
     "summary": "Una lista di provider, ciascuno controllato rispetto al proprio token.",
-    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Gli initializer (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vanno tra loro, nell’ordine in cui vengono eseguiti.</p>"
+    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Gli initializer (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vanno tra loro, nell’ordine in cui vengono eseguiti.</p>"
   },
   "InitializerProvider": {
     "summary": "Un initializer, dato tra i provider.",

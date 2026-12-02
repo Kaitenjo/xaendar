@@ -76,21 +76,13 @@ inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions): Value
 
 With a token alone: only while a provider creates a value (a `factory`, the constructor or a field initializer of a class a provider creates), looking up from the providing node, its own providers included; anywhere else it throws. With a node: looks up from that connected node, as `@Inject` does; how a plain custom element injects, and how an element gets a value from an ancestor defined after it (`customElements.whenDefined(…).then(() => this.x = inject(this, X))`). The error of a missing token names the first ancestor not defined yet. `{ optional: true }` gives `Value | undefined`.
 
-### provide (function)
-
-```ts
-provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void
-```
-
-Gives providers to a node, after the ones of its class; the values it already created are kept. For a part of a page made of plain elements (`provide(document.body, [...])`).
-
 ### provideRoot (function)
 
 ```ts
 provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void
 ```
 
-Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Call it as the application starts, before injecting. On the server each page has its own root: root values are never shared by concurrent renders.
+Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Called once, as the application starts, before injecting: a second call throws until `resetRoot()` (a test resets after each test). On the server each page has its own root: root values are never shared by concurrent renders.
 
 ### provideInitializer (function)
 
@@ -98,7 +90,7 @@ Gives providers to the root of every document, which comes after the nodes and b
 provideInitializer(initializer: (owner: Node) => void): InitializerProvider // { readonly initializer: (owner: Node) => void }
 ```
 
-A callback set among the providers of a class (`@Provide`), a node (`provide`) or the root (`provideRoot`) to set up what they create. Not a provider: no token, no value, kept apart from the providers. It can call `inject()` as a factory does, only before its first `await`, and receives the providing node (the document at the root). The initializers of a node run the first time a lookup looks at its providers, whatever the token, before it goes on; the root's once per document, the first time a lookup reaches it. In list order (parent classes' first), each one once and never again: not from their own lookups, not after `disposeProviders`, not after throwing (the error goes to the lookup; the following ones run at the next lookup). Ones given later run at the next lookup. Synchronous: the return value is ignored (a promise is not awaited). Nothing runs while nobody injects.
+A callback set among the providers of a class (`@Provide`) or of the root (`provideRoot`) to set up what they create. Not a provider: no token, no value, kept apart from the providers. It can call `inject()` as a factory does, only before its first `await`, and receives the providing node (the document at the root). The initializers of an element are called the first time a lookup looks at its providers, whatever the token, before it goes on; the root's once per document, the first time a lookup reaches it. In list order (parent classes' first), once and never again: not from their own lookups, not after `disposeProviders`. One that throws gives the error to the lookup and stops the following ones, never called. Synchronous: the return value is ignored (a promise is not awaited). Nothing is called while nobody injects.
 
 ```ts
 provideRoot([

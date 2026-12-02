@@ -16,7 +16,7 @@ Mounts the component as a parent template would, through `createComponent`: `inp
 
 ```ts
 FixtureOptions<Component, Directives> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
-  target?: Element;                  // stays once destroyed: give it providers (provide of @xaendar/di) before mounting
+  target?: Element;                  // stays once destroyed (fakes of services: provideRoot of @xaendar/di, resetRoot after each test)
   inputs?: FixtureInputs<Component>; // by binding name (alias); only these can change later through setInputs
   events?: ExposableBindings<BindableEvents<Component>, ExposedEventListener>; // outputs, model change events, native events
 }

@@ -13,7 +13,7 @@
       },
       "providers": {
         "title": "Provider di un test",
-        "body": "<p>Un componente che inietta un servizio lo trova dove il test lo dà: sul <code>target</code>, prima che il componente sia montato, con <code>provide</code> di <code>@xaendar/di</code>. Il target resta nel documento una volta distrutta la fixture.</p>"
+        "body": "<p>Un componente che inietta un servizio lo trova dove il test lo dà: alla radice, con <code>provideRoot</code> di <code>@xaendar/di</code>, prima che il componente sia montato. La radice riceve i suoi provider una volta: <code>resetRoot</code> dopo ogni test permette al successivo di dare i propri.</p>"
       }
     }
   },
@@ -41,7 +41,7 @@
     "summary": "Le opzioni di <a href=\"#/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
     "description": "<p>Dove il componente è montato, i primi valori dei suoi input e i listener dei suoi eventi; le direttive, lo scope e il contenuto sono quelli di <a href=\"#/it/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
     "members": {
-      "target": "<p>L’elemento a cui il componente è aggiunto, che resta nel documento una volta distrutta la fixture: uno a cui il test ha dato dei provider prima di montare il componente. Se omesso, la fixture aggiunge un <code>&lt;div&gt;</code> a <code>document.body</code>, rimosso insieme al componente.</p>",
+      "target": "<p>L’elemento a cui il componente è aggiunto, che resta nel documento una volta distrutta la fixture: per esempio un elemento la cui classe dichiara i provider che il componente inietta. Se omesso, la fixture aggiunge un <code>&lt;div&gt;</code> a <code>document.body</code>, rimosso insieme al componente.</p>",
       "inputs": "<p>I primi valori degli input, per il nome con cui un template li lega (vedi <a href=\"#/it/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): solo questi si possono cambiare poi con <code>setInputs</code>. Un input obbligatorio va dato qui, altrimenti la creazione lancia un errore.</p>",
       "events": "<p>I listener degli output del componente, degli eventi di cambiamento dei suoi model e degli eventi nativi, ascoltati finché la fixture vive.</p>",
       "directives": "<p>Le direttive custom applicate al componente una volta montato, come per <code>createComponent</code>.</p>",

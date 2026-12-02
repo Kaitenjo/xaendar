@@ -1,5 +1,4 @@
-import type { INITIALIZED, PROVIDERS, STATE } from '../utils/injector/injector.utils';
-import type { GivenProvider } from './given-provider.type';
+import type { INITIALIZED, STATE } from '../utils/injector/injector.utils';
 
 /**
  * A node as the injector reads it: a node of the DOM, of the server DOM of `@xaendar/ssr`, or the root of the nodes no
@@ -23,11 +22,7 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   [STATE]?: unknown;
   /**
-   * The providers the node received one by one (see `PROVIDERS` of `injector.utils`).
+   * Whether the initializers of the node were called (see `INITIALIZED` of `injector.utils`).
    */
-  [PROVIDERS]?: readonly GivenProvider[];
-  /**
-   * How many of the initializers of the node ran (see `INITIALIZED` of `injector.utils`).
-   */
-  [INITIALIZED]?: number;
+  [INITIALIZED]?: boolean;
 };

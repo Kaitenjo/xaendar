@@ -306,19 +306,6 @@ export class ShopPageComponent extends CustomElement {}`
 };
 
 /**
- * The snippet `provide-node.ts`, shown by the API reference of di.
- */
-export const PROVIDE_NODE: SourceFile = {
-  name: 'provide-node.ts',
-  lang: 'ts',
-  code: `import { provide } from '@xaendar/di';
-import { API_URL } from './tokens';
-
-// The elements of the main region of the page use the API of the admin
-provide(document.querySelector('main')!, [{ token: API_URL, value: '/api/admin' }]);`
-};
-
-/**
  * The snippet `cart-badge.xd.component.spec.ts`, shown by the API reference of di.
  */
 export const TEST_ROOT: SourceFile = {

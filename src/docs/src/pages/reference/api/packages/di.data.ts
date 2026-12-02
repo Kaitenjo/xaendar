@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -133,26 +133,6 @@ export const DI_API: ApiPackage = {
         { key: 'lateAncestor', snippets: [LATE_ANCESTOR] }
       ],
       guides: ['patterns/dependency-injection', 'signals/shared-state']
-    },
-    {
-      name: 'provide',
-      kind: 'function',
-      signature: 'function provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void',
-      members: [
-        {
-          name: 'node',
-          group: 'parameters',
-          signature: 'node: Node'
-        },
-        {
-          name: 'providers',
-          group: 'parameters',
-          signature: 'providers: ProvidersOf<Values>'
-        }
-      ],
-      usage: [
-        { key: 'node', snippets: [PROVIDE_NODE] }
-      ]
     },
     {
       name: 'provideRoot',

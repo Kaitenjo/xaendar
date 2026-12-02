@@ -13,7 +13,7 @@
       },
       "providers": {
         "title": "Providers of a test",
-        "body": "<p>A component injecting a service finds it where the test gives it: on the <code>target</code>, before the component is mounted, with <code>provide</code> of <code>@xaendar/di</code>. The target stays in the document once the fixture is destroyed.</p>"
+        "body": "<p>A component injecting a service finds it where the test gives it: at the root, with <code>provideRoot</code> of <code>@xaendar/di</code>, before the component is mounted. The root takes its providers once: <code>resetRoot</code> after each test lets the next one give its own.</p>"
       }
     }
   },
@@ -41,7 +41,7 @@
     "summary": "The options of <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
     "description": "<p>Where the component is mounted, the first values of its inputs and the listeners of its events; the directives, the scope and the content are those of <a href=\"#/en/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
     "members": {
-      "target": "<p>The element the component is appended to, which stays in the document once the fixture is destroyed: one the test gave providers to before mounting the component. Left out, the fixture appends a <code>&lt;div&gt;</code> to <code>document.body</code>, removed along with the component.</p>",
+      "target": "<p>The element the component is appended to, which stays in the document once the fixture is destroyed: for instance an element whose class declares the providers the component injects. Left out, the fixture appends a <code>&lt;div&gt;</code> to <code>document.body</code>, removed along with the component.</p>",
       "inputs": "<p>The first values of the inputs, by the name a template binds them with (see <a href=\"#/en/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): only these can be changed later by <code>setInputs</code>. A required input is given here, else the creation throws.</p>",
       "events": "<p>The listeners of the outputs of the component, of the change events of its models and of the native events, listened to as long as the fixture lives.</p>",
       "directives": "<p>The custom directives applied to the component once it is mounted, as for <code>createComponent</code>.</p>",

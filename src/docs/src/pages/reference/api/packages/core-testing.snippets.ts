@@ -42,7 +42,7 @@ export const PROVIDERS_SPEC: SourceFile = {
   name: 'cart-page.xd.component.spec.ts',
   lang: 'ts',
   code: `import { createFixture, destroyFixtures } from '@xaendar/core/testing';
-import { provide } from '@xaendar/di';
+import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterEach, expect, it } from 'vitest';
 import { CartPageComponent } from './cart-page.xd.component';
 import { CartService } from './cart.service';
@@ -50,15 +50,15 @@ import { FakeCartService } from './testing/fake-cart.service';
 
 afterEach(() => {
   destroyFixtures();
-  document.body.replaceChildren();
+  // The root takes its providers once: each test gives its own
+  resetRoot();
 });
 
 it('lists the items of the cart', () => {
-  // The target gives the providers before the component is mounted, so that it injects the fake
-  const target = document.body.appendChild(document.createElement('div'));
-  provide(target, [{ token: CartService, class: FakeCartService }]);
+  // The root gives the fake before the component is mounted, so that it injects it
+  provideRoot([{ token: CartService, class: FakeCartService }]);
 
-  const fixture = createFixture(CartPageComponent, { target });
+  const fixture = createFixture(CartPageComponent);
 
   expect(fixture.queryAll('li')).toHaveLength(2);
 });`

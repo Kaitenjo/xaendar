@@ -98,23 +98,9 @@
       }
     }
   },
-  "provide": {
-    "summary": "Gives providers to a node, besides the ones its class declares.",
-    "description": "<p>The providers are added after the ones of the class (see <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>): for the same token, the ones given last win. The values the node already created are kept. It gives values to a part of a page whose elements are not custom elements: a region of the document, the body.</p><p>A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
-    "members": {
-      "node": "<p>The node giving the values to itself and to the nodes below it.</p>",
-      "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
-    },
-    "usage": {
-      "node": {
-        "title": "A region of the page",
-        "body": "<p>The elements of the main region inject another API than the rest of the page.</p>"
-      }
-    }
-  },
   "provideRoot": {
     "summary": "Gives providers to the root of every document, which gives their values when no node does.",
-    "description": "<p>The root is where every lookup ends: after the providers of the nodes, a value is created by the providers given to the root, then by the <code>factory</code> of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>, then by a class declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. For the same token, the providers given last win. Each value is created once per document, the first time it is injected.</p><p>Call it as the application starts, before any value is injected: a value the root of a document already created is kept. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
+    "description": "<p>The root is where every lookup ends: after the providers of the nodes, a value is created by the providers given to the root, then by the <code>factory</code> of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>, then by a class declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. For the same token, the providers given last win. Each value is created once per document, the first time it is injected.</p><p>Call it once, as the application starts, before any value is injected: a value the root of a document already created is kept. Calling it again throws: a test calls <a href=\"#/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over, which lets the next one give its own providers. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
     "members": {
       "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
     },
@@ -131,7 +117,7 @@
   },
   "provideInitializer": {
     "summary": "Creates an initializer: a callback run once, among the providers, which sets up what they create.",
-    "description": "<p>The initializer goes in any list of providers: of a class with <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>, of a node with <a href=\"#/en/reference/api/di/provide\"><code>provide</code></a>, of the root with <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. It is not a provider: it has no token and gives no value (see <a href=\"#/en/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). The callback can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> as a factory does, looking up from the node providing it: a value of the same node it injects is created then.</p><p>The initializers of a node run the first time a lookup looks at its providers, whatever the token, before it goes on; the ones of the root once per document, the first time a lookup reaches it. Each one runs once and never again, one after the other in the order of the list, the ones of the parent classes first: neither the lookups they make nor <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> run them again. The ones given afterwards to a node or to the root run at the next lookup. What one throws goes to the lookup that ran it, and the ones after it run at the next lookup.</p>",
+    "description": "<p>The initializer goes in any list of providers: of a class with <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>, or of the root with <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. It is not a provider: it has no token and gives no value (see <a href=\"#/en/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). The callback can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> as a factory does, looking up from the node providing it: a value of the same node it injects is created then.</p><p>The initializers of an element are called the first time a lookup looks at its providers, whatever the token, before it goes on; the ones of the root once per document, the first time a lookup reaches it. They are called one after the other in the order of the list, the ones of the parent classes first, once and never again: neither the lookups they make nor <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> call them again. What one throws goes to the lookup that called it, and stops the ones after it, which are never called.</p>",
     "members": {
       "initializer": "<p>The callback. It receives the node providing it: the element declaring it, or the document at the root. It runs synchronously: what it returns is ignored, a promise is not awaited, and <code>inject()</code> works only before its first <code>await</code>.</p>"
     },
@@ -179,7 +165,7 @@
   },
   "ProvidersOf": {
     "summary": "A list of providers, each one checked against its own token.",
-    "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/en/reference/api/di/provide\"><code>provide</code></a> and <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. The initializers (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) go among them, in the order they run.</p>"
+    "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a> and <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. The initializers (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) go among them, in the order they run.</p>"
   },
   "InitializerProvider": {
     "summary": "An initializer, given among the providers.",

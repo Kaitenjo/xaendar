@@ -72,14 +72,8 @@ const NOT_FOUND = Symbol('not found');
 export const STATE = Symbol('state');
 
 /**
- * The key of the providers a node received one by one (see {@link provide}), after the ones of its class: only the
- * nodes that received some hold it.
- */
-export const PROVIDERS = Symbol('providers');
-
-/**
- * The key of how many of the initializers of a node ran (see {@link provideInitializer}), in the order of their list:
- * set only on a node holding some, the first time a lookup looks at its providers.
+ * The key telling that the initializers of a node were called (see {@link provideInitializer}): set to `true` on a node
+ * holding some, the first time a lookup looks at its providers, before they are called.
  */
 export const INITIALIZED = Symbol('initialized');
 
@@ -99,13 +93,13 @@ const UNDEFINED = Symbol('undefined');
 const CLASS_PROVIDERS = new WeakMap<object, readonly GivenProvider[] | null>();
 
 /**
- * The initializers given with each list of providers of a class, of a node or of the root (see
- * {@link provideInitializer}), in their order, the ones of the parent classes or of the class of the node first: taken
- * out of the list when it is given, so that a lookup never meets them among the providers of the tokens.
+ * The initializers given with the list of providers of a class or of the root (see {@link provideInitializer}), in
+ * their order, the ones of the parent classes first: taken out of the list when it is given, so that a lookup never
+ * meets them among the providers of the tokens.
  *
  * N.B. Deliberate: keyed by the list of providers a lookup already holds, so that a node needs nothing more to find its
  * initializers, and a node without initializers costs a lookup in this map at most. An initializer is not a provider:
- * it has no token, gives no value, and runs once whatever happens next. Do not put it back among the providers.
+ * it has no token and gives no value; it is a callback, called once. Do not put it back among the providers.
  */
 const INITIALIZERS = new WeakMap<readonly GivenProvider[], readonly InitializerProvider[]>();
 
@@ -121,8 +115,8 @@ const ROOT_CLASSES = new WeakSet<object>();
 const DETACHED_ROOT: InjectionNode = { nodeType: DOCUMENT_NODE, parentNode: null };
 
 /**
- * The providers of the root of every document (see {@link provideRoot}), in the order they are given; `null` while
- * there is none.
+ * The providers of the root of every document (see {@link provideRoot}), in the order they are given; `null` until
+ * they are given.
  */
 let rootProviders: readonly GivenProvider[] | null = null;
 
@@ -133,9 +127,9 @@ let rootProviders: readonly GivenProvider[] | null = null;
 let rootValues = new WeakMap<InjectionNode, Map<Token<unknown>, unknown>>();
 
 /**
- * How many of the initializers of the root ran for each document (see {@link provideInitializer}).
+ * The documents whose root called its initializers (see {@link provideInitializer}).
  */
-let rootInitialized = new WeakMap<InjectionNode, number>();
+let rootInitialized = new WeakSet<InjectionNode>();
 
 /**
  * The node whose providers are creating a value, which {@link inject} looks from; `null` while none is.
@@ -274,52 +268,14 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
 }
 
 /**
- * Gives providers to a node, besides the ones its class declares (see `@Provide`): the values of the ones given last
- * win for the same token. Its values already created are kept.
- *
- * @template Values - The types of the values, in the order of the providers.
- * @param node - The node.
- * @param providers - The providers.
- * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer.
- *
- * @example
- * ```ts
- * provide(document.body, [{ token: API_URL, value: '/api' }]);
- * ```
- */
-export function provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void {
-  const target: InjectionNode = node;
-  const current = providersOf(target);
-  const merged = mergeProviders(current, providers);
-  target[PROVIDERS] = merged;
-  const previous = target[STATE];
-  if (!current || previous === undefined || merged.length === current.length) {
-    return;
-  }
-
-  // The values created keep their places; the arrays of the multiple tokens are collected again
-  const state = createState(merged);
-  if (holdsOne(current)) {
-    state[0] = previous;
-  } else {
-    for (let i = 0; i < current.length; i++) {
-      state[i] = (previous as unknown[])[i];
-    }
-  }
-
-  target[STATE] = state;
-}
-
-/**
  * Gives providers to the root of every document, which gives their values when no node does: the providers given last
- * win for the same token. Call it before the values are injected, as an application starts: a value the root of a
- * document already created is kept.
+ * win for the same token. Called once, as an application starts, before the values are injected: a value the root of
+ * a document already created is kept. A test calls {@link resetRoot} once over, which lets it be called again.
  *
  * @template Values - The types of the values, in the order of the providers.
- * @param providers - The providers.
- * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer.
+ * @param providers - The providers, and the initializers of the root (see {@link provideInitializer}).
+ * @throws An `Error` when the root already has its providers. A `TypeError` for a provider that is neither a class, an
+ *   object with a token and one of `value`, `class`, `factory` and `existing`, nor an initializer.
  *
  * @example
  * ```ts
@@ -327,22 +283,26 @@ export function provide<const Values extends readonly unknown[]>(node: Node, pro
  * ```
  */
 export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void {
-  rootProviders = mergeProviders(rootProviders, providers);
+  if (rootProviders) {
+    throw new Error('provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
+  }
+
+  rootProviders = mergeProviders(null, providers);
 }
 
 /**
- * Creates an initializer, given among the providers of a class (see `@Provide`), of a node (see {@link provide}) or of
- * the root (see {@link provideRoot}): a callback setting up what the providers create, which can call {@link inject}
- * as a factory does. It is not a provider: it has no token and gives no value.
+ * Creates an initializer, given among the providers of a class (see `@Provide`) or of the root (see
+ * {@link provideRoot}): a callback setting up what the providers create, which can call {@link inject} as a factory
+ * does. It is not a provider: it has no token and gives no value.
  *
- * The initializers of a node run the first time a lookup looks at its providers, for whatever token, before it goes
- * on; the ones of the root once per document, the first time a lookup reaches it. Each one runs once and never again,
- * one after the other in the order of the list, the ones of the parent classes first: neither the lookups they make nor
- * {@link disposeProviders} run them again. The ones given to a node or to the root afterwards run at the next lookup.
- * What one throws goes to the lookup that ran it, and the ones after it run at the next lookup.
+ * The initializers of an element are called the first time a lookup looks at its providers, for whatever token, before
+ * it goes on; the ones of the root once per document, the first time a lookup reaches it. They are called one after the
+ * other in the order of the list, the ones of the parent classes first, once and never again: neither the lookups they
+ * make nor {@link disposeProviders} call them again. What one throws goes to the lookup that called it, and stops the
+ * ones after it, which are never called.
  *
  * @param initializer - The callback. It receives the node providing it: the element declaring it, or the document at
- *   the root. It runs synchronously: what it returns is ignored.
+ *   the root. It is called synchronously: what it returns is ignored.
  * @returns The initializer.
  *
  * @example
@@ -360,20 +320,21 @@ export function provideInitializer(initializer: (owner: Node) => void): Initiali
 }
 
 /**
- * Removes the providers and the initializers given to the root (see {@link provideRoot}) and forgets the values the
- * roots of the documents created and the initializers they ran, without disposing of the values (see {@link disposeProviders}): what a test calls once it is over.
+ * Removes the providers and the initializers given to the root (see {@link provideRoot}), which can then be given
+ * again, and forgets the values the roots of the documents created, without disposing of them (see
+ * {@link disposeProviders}), and which of them called their initializers: what a test calls once it is over.
  */
 export function resetRoot(): void {
   rootProviders = null;
   rootValues = new WeakMap();
-  rootInitialized = new WeakMap();
+  rootInitialized = new WeakSet();
 }
 
 /**
  * Disposes of the values the providers of a node created, calling their `[Symbol.dispose]()`, and forgets them: the
- * next injection creates them again. For a document, the values its root created too. The initializers that ran do not
- * run again (see {@link provideInitializer}). The values a provider received
- * (`value`) or took from another token (`existing`) are not disposed of.
+ * next injection creates them again. For a document, the values its root created too. The initializers are not called
+ * again (see {@link provideInitializer}). The values a provider received (`value`) or took from another token
+ * (`existing`) are not disposed of.
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again.
@@ -595,58 +556,47 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
 }
 
 /**
- * Runs the initializers of a node that did not run yet (see {@link provideInitializer}), in their order.
+ * Calls the initializers of a node (see {@link provideInitializer}) the first time a lookup looks at its providers, in
+ * their order.
  *
  * @param node - The node.
  * @param initializers - The initializers of the node.
- * @throws What an initializer throws: the ones after it run at the next lookup.
+ * @throws What an initializer throws, which stops the ones after it.
  */
 function initializeNode(node: InjectionNode, initializers: readonly InitializerProvider[]): void {
-  let next = node[INITIALIZED] ?? 0;
-  if (next === initializers.length) {
+  if (node[INITIALIZED]) {
     return;
   }
 
-  // Counted before they run: none runs again, from the lookups they make nor once it threw
-  node[INITIALIZED] = initializers.length;
-  try {
-    for (; next < initializers.length; next++) {
-      runInitializer(node, initializers[next]);
-    }
-  } catch (error) {
-    node[INITIALIZED] = next + 1;
-    throw error;
+  // Set before they are called: none is called again, from the lookups they make nor once one threw
+  node[INITIALIZED] = true;
+  for (const initializer of initializers) {
+    runInitializer(node, initializer);
   }
 }
 
 /**
- * Runs the initializers of the root of a document that did not run yet for it (see {@link provideInitializer}), in
- * their order.
+ * Calls the initializers of the root (see {@link provideInitializer}) the first time a lookup reaches the root of a
+ * document, in their order.
  *
  * @param root - The document.
  * @param initializers - The initializers of the root.
- * @throws What an initializer throws: the ones after it run at the next lookup.
+ * @throws What an initializer throws, which stops the ones after it.
  */
 function initializeRoot(root: InjectionNode, initializers: readonly InitializerProvider[]): void {
-  let next = rootInitialized.get(root) ?? 0;
-  if (next === initializers.length) {
+  if (rootInitialized.has(root)) {
     return;
   }
 
-  // Counted before they run: none runs again, from the lookups they make nor once it threw
-  rootInitialized.set(root, initializers.length);
-  try {
-    for (; next < initializers.length; next++) {
-      runInitializer(root, initializers[next]);
-    }
-  } catch (error) {
-    rootInitialized.set(root, next + 1);
-    throw error;
+  // Added before they are called: none is called again, from the lookups they make nor once one threw
+  rootInitialized.add(root);
+  for (const initializer of initializers) {
+    runInitializer(root, initializer);
   }
 }
 
 /**
- * Runs an initializer with the node providing it as the one {@link inject} looks from.
+ * Calls an initializer with the node providing it as the one {@link inject} looks from.
  *
  * @param owner - The node, or the document for the root.
  * @param provider - The initializer.
@@ -971,10 +921,10 @@ function rootOf(top: InjectionNode): InjectionNode {
 }
 
 /**
- * Checks the providers given to a class, a node or the root, and adds them after the ones it has, the initializers
- * apart (see {@link INITIALIZERS}).
+ * Checks the providers given to a class or to the root, and adds them after the ones it has, the initializers apart
+ * (see {@link INITIALIZERS}).
  *
- * @param current - The providers it has, `null` when it has none.
+ * @param current - The providers it has, the ones of the parent classes for a class, `null` when it has none.
  * @param given - The providers given, and the initializers among them.
  * @returns The providers it ends up with, without the initializers: a new list.
  * @throws A `TypeError` for an entry that is neither a provider nor an initializer, or for a token given both as
@@ -1041,13 +991,13 @@ function indexOfToken(providers: readonly GivenProvider[], token: Token<unknown>
 }
 
 /**
- * Gives the providers of a node: the ones it received one by one (see {@link provide}), else the ones of its class.
+ * Gives the providers of a node: the ones of its class (see `@Provide`).
  *
  * @param node - The node.
  * @returns The providers, `null` when it has none.
  */
 function providersOf(node: InjectionNode): readonly GivenProvider[] | null {
-  return node[PROVIDERS] ?? classProvidersOf(node.constructor);
+  return classProvidersOf(node.constructor);
 }
 
 /**
