@@ -19,7 +19,7 @@ import { RouterService } from './core/router/router.service';
 */
 
 /**
- * What the initializers of the root load, awaited before the shell is imported: an initializer is not awaited.
+ * What the initializer of the root loads, awaited before the shell is imported: an initializer is not awaited.
  */
 const loading = new Array<Promise<unknown>>();
 provideRoot([
@@ -29,15 +29,12 @@ provideRoot([
   provideInitializer(() => {
     const router = inject(RouterService);
     const i18n = inject(I18nService);
-    loading.push(i18n.start(router), i18n.loadMessages(router.locationRoute().lang));
-  }),
-  provideInitializer(() => {
-    const router = inject(RouterService);
     const pages = inject(PagesService);
-    loading.push(pages.loadInitialPage(router.path()), pages.loadPage(router.locationRoute().path));
+    const { lang, path } = router.locationRoute();
+    loading.push(i18n.start(router), pages.loadInitialPage(router.path()), pages.loadPage(path), i18n.loadMessages(lang));
   })
 ]);
-// The first injection reaches the root, which runs its initializers
+// The first injection reaches the root, which runs its initializer
 const router = inject(document, RouterService);
 await Promise.all(loading);
 await import('./shell/docs-app/docs-app.xd.component');
