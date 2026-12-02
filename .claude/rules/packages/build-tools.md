@@ -21,6 +21,7 @@ The Vite plugin (`xaendarPlugin`) and `buildLibrary`.
   - event-name diagnostics and `findReflectedInputs` are `this.warn`, never failures; without `ssr`, `@hydrate`/`@client` fail;
   - dev server: `injectDevSource` gives each class its file path, so a re-evaluated module replaces its own class, never another file's class named alike.
 - `getExportPartsWarnings` is reported from the client strategy only; child templates are not watched, so a warning can stay stale in dev until the parent reloads.
+- A template is compiled from the metadata of what it imports, whose files its module imports statically: when one changes, the dev server only soft-invalidates the template module, reusing the old render function. `hotUpdate` hard-invalidates the template modules importing the changed file (and the components whose template imports it, for the type-check), and `watchChange` clears its metadata (`clearMetadataForFile`), since the template module is loaded again before the changed file is transformed.
 - A new runtime helper the compiler emits must be added to the import list of `generateTemplateModule`.
 - A template module imports for side effects the modules of `resolveTemplateModules` (not `@import lazy`), except the ones loaded dynamically (`@hydrate`, `@defer`), which become chunks; `getServerDependencies` leaves out what only a `@client` or the non-placeholder parts of a `@defer` need.
 

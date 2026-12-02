@@ -1,0 +1,108 @@
+import type { Constructor, NoArgsFunction } from '@xaendar/types';
+import { keys } from '@xaendar/common';
+import { ComponentFixture } from '../../models/component-fixture/component-fixture';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { CustomElement } from '../../models/custom-element/custom-element';
+import { signal } from '../../signals/signal/signal';
+import type { FixtureOptions } from '../../types/component-fixture/fixture-options.type';
+import type { ComponentRef } from '../../types/create-component/component-ref.type';
+import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
+import type { Signal } from '../../signals/types/signal.type';
+import { createComponent } from '../component-creation/component-creation.util';
+
+/**
+ * The fixtures not destroyed yet, which {@link destroyFixtures} destroys.
+ */
+const fixtures = new Set<ComponentFixture<CustomElement>>();
+
+/**
+ * Mounts a component for a test, as a parent template would: the inputs given are bound to signals, which `setInputs`
+ * of the fixture writes, and set before the element is mounted, so that its `onInit` reads them; the listeners given
+ * listen to its events. The component is appended to the target given, else to a `<div>` appended to `document.body`.
+ * The first render is synchronous: the DOM can be read at once; after a change, wait for `whenStable()`.
+ *
+ * Destroy the fixture once the test is over, or every fixture at once with {@link destroyFixtures} in an `afterEach`.
+ *
+ * @example
+ * ```ts
+ * const changed = vi.fn();
+ * const fixture = createFixture(CounterComponent, { inputs: { start: 5 }, events: { changed } });
+ *
+ * fixture.query('button')!.click();
+ * await fixture.whenStable();
+ * expect(fixture.query('output')!.textContent).toBe('6');
+ * expect(changed).toHaveBeenCalledOnce();
+ *
+ * fixture.setInputs({ start: 10 });
+ * await fixture.whenStable();
+ * ```
+ *
+ * @template Component - The component to mount.
+ * @template Directives - The custom directives applied to the component, one per item of `directives`.
+ * @param component - The class of the component, decorated with `@WebComponent`.
+ * @param options - The target, the first values of the inputs, the listeners of the events, the directives applied to
+ *   the component, its scope and its content.
+ * @returns The fixture of the component.
+ * @throws What `createComponent` throws: when the class is not a component, a required input is not given, or a name
+ *   is not an input of the component nor one its host directives expose.
+ */
+export function createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: FixtureOptions<Component, Directives> = {}): ComponentFixture<Component> {
+  const { target: givenTarget, inputs: values, events, directives, scope, content } = options;
+  const target = givenTarget ?? document.body.appendChild(document.createElement('div'));
+  const inputs = new Map<string, Signal<unknown>>();
+  // Each input is bound to its signal, whose getter is the getter of the binding
+  const properties: Record<string, NoArgsFunction<unknown>> = {};
+  if (values) {
+    const names = keys(values);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i] as string;
+      const input = signal<unknown>(values[name as keyof typeof values]);
+      inputs.set(name, input);
+      properties[name] = input;
+    }
+  }
+
+  let ref: ComponentRef<Component>;
+  try {
+    ref = createComponent(component, {
+      target,
+      properties: [properties],
+      events: events ? [events] : undefined,
+      directives,
+      scope,
+      content
+    } as CreateComponentOptions<Component, Directives>);
+  } catch (error) {
+    if (!givenTarget) {
+      target.remove();
+    }
+
+    throw error;
+  }
+
+  const fixture: ComponentFixture<Component> = new ComponentFixture(ref.element, inputs, () => {
+    fixtures.delete(fixture);
+    ref.destroy();
+    if (!givenTarget) {
+      target.remove();
+    }
+  });
+
+  fixtures.add(fixture);
+  return fixture;
+}
+
+/**
+ * Destroys every fixture `createFixture` created and no test destroyed yet: what an `afterEach` calls, so that no
+ * component of a test is left in the document, nor its effects running, when the next one starts.
+ *
+ * @example
+ * ```ts
+ * afterEach(() => destroyFixtures());
+ * ```
+ */
+export function destroyFixtures(): void {
+  for (const fixture of Array.from(fixtures)) {
+    fixture.destroy();
+  }
+}

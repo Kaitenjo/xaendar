@@ -152,7 +152,7 @@ describe('generateComponent()', () => {
     expect(cssContent).toBe('/* component styles */\n');
   });
 
-  it('generates a spec mounting the tag and checking the PascalCase class and the template', () => {
+  it('generates a spec mounting the component with a fixture and checking the PascalCase class and the template', () => {
     vi.mocked(existsSync).mockReturnValue(false);
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
@@ -161,7 +161,9 @@ describe('generateComponent()', () => {
     const specContent = vi.mocked(writeFileSync).mock.calls.find(([path]) => (path as string).endsWith('.xd.component.spec.ts'))?.[1] as string;
 
     expect(specContent).toContain("import { MyButtonComponent } from './my-button.xd.component';");
-    expect(specContent).toContain("document.createElement('my-button')");
+    expect(specContent).toContain("import { createFixture, destroyFixtures } from '@xaendar/core/testing';");
+    expect(specContent).toContain('createFixture(MyButtonComponent)');
+    expect(specContent).toContain('afterEach(() => destroyFixtures());');
     expect(specContent).toContain('toBeInstanceOf(MyButtonComponent)');
     expect(specContent).toContain("toContain('my-button works!')");
   });

@@ -4260,7 +4260,7 @@
         },
         "xdTest": {
           "title": "xd test",
-          "p1": "<code>xd test</code> (or <code>xd t</code>) runs Vitest with the same plugins, in the DOM environment of happy-dom, and installs the global <code>Signal</code> before the specs, as <code>main.ts</code> does. The spec generated with each component adds its tag to the document and checks that it renders its template. Vitest watches the files, and runs them once in CI."
+          "p1": "<code>xd test</code> (or <code>xd t</code>) runs Vitest with the same plugins, in the DOM environment of happy-dom, and installs the global <code>Signal</code> before the specs, as <code>main.ts</code> does. The spec generated with each component mounts it with <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> of <code>@xaendar/core/testing</code> and checks that it renders its template. Vitest watches the files, and runs them once in CI."
         },
         "xdComponent": {
           "title": "xd generate component",

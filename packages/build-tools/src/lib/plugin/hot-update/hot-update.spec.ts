@@ -4,6 +4,10 @@ vi.mock('../../registry/dependency-registry/dependency-registry', () => ({
   findComponentPathsForDependency: vi.fn()
 }));
 
+vi.mock('../../registry/import-registry/import-registry', () => ({
+  findComponentsForImport: vi.fn()
+}));
+
 vi.mock('../../registry/template-registry/template-registry', () => ({
   findComponentPathsForTemplate: vi.fn()
 }));
@@ -15,6 +19,7 @@ vi.mock('../../registry/style-registry/style-registry', () => ({
 import type { EnvironmentModuleNode, HookHandler, HotUpdateOptions, Plugin } from 'vite';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
+import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -164,6 +169,43 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     const result = await hook.call(createContext({ '/src/foo.xd.component.ts': [fooModule] }), createOptions([]));
 
     expect(result).toEqual([fooModule]);
+  });
+
+  it('hard-invalidates the templates importing the changed file, which a soft invalidation would leave compiled from its old metadata', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    const childPath = '/src/child.xd.component.ts';
+    const templateModule = { id: '\0virtual:xaendar-template:/src/parent.xd.component.html?signals=&lang.js' } as EnvironmentModuleNode;
+    const otherImporter = { id: '/src/main.ts' } as EnvironmentModuleNode;
+    const idlessImporter = {} as EnvironmentModuleNode;
+    const childModule = { id: childPath, importers: new Set([templateModule, otherImporter, idlessImporter]) } as unknown as EnvironmentModuleNode;
+    const hook = createHotUpdateHook(CLIENT_STATE);
+    const ctx = createContext({ [childPath]: [childModule] });
+
+    const result = await hook.call(ctx, createOptions([childModule], 'update', childPath));
+
+    expect(result).toEqual([childModule, templateModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledExactlyOnceWith(templateModule, new Set(), 42, true);
+  });
+
+  it('leaves the update untouched when the changed file is imported by no template', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    const childModule = { id: BASE_PATH, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;
+    const ctx = createContext({ [BASE_PATH]: [childModule] });
+
+    expect(await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([childModule]))).toBeUndefined();
+    expect(ctx.environment.moduleGraph.invalidateModule).not.toHaveBeenCalled();
+  });
+
+  it('hard-invalidates the components whose template imports the changed file, so that it is type-checked again', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    vi.mocked(findComponentsForImport).mockReturnValueOnce(new Set(['/src/foo.xd.component.ts']));
+    const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule] });
+
+    const result = await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([]));
+
+    expect(findComponentsForImport).toHaveBeenCalledWith(BASE_PATH);
+    expect(result).toEqual([fooModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
   });
 
   describe('rendering on the server', () => {
