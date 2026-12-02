@@ -1,8 +1,9 @@
 import { isApiSymbolPath } from '../routes/routes';
 
 /**
- * Loads the module of each page on demand. The bootstrap of the browser and the entry of the server create it, load
- * the page of the current path and give it to the root of the documents (`provideRoot`); the outlet injects it.
+ * Loads the module of each page on demand. In the browser the root of the document creates it and an initializer of
+ * the bootstrap loads the page of the current path (`provideInitializer`); the entry of the server creates it, loads
+ * the page and gives it to the root of every document (`provideRoot`). The outlet injects it.
  */
 export class PagesService {
   /**

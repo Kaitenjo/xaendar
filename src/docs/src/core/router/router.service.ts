@@ -5,8 +5,8 @@ import { formatHash, isLang, parseHash } from './route-hash.utils';
 
 /**
  * The router of the documentation: the route it displays derives from the hash of the location. The bootstrap of the
- * browser and the entry of the server create it and give it to the root of the documents (`provideRoot`); the
- * components inject it.
+ * browser gives the class to the root of the document, the entry of the server one instance to the root of every
+ * document (`provideRoot`); the components inject it.
  */
 export class RouterService {
   /**

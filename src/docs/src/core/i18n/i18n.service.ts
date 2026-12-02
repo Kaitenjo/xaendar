@@ -10,9 +10,10 @@ import type { RouterService } from '../router/router.service';
 export type Messages = typeof en;
 
 /**
- * The texts of the documentation, in the language of the route. The bootstrap of the browser and the entry of the
- * server create it, load its texts and give it to the root of the documents (`provideRoot`), so that every page the
- * server renders finds them loaded; the components inject it.
+ * The texts of the documentation, in the language of the route. In the browser the root of the document creates it and
+ * an initializer of the bootstrap loads its texts (`provideInitializer`); the entry of the server creates it, loads its
+ * texts and gives it to the root of every document (`provideRoot`), so that every page it renders finds them loaded.
+ * The components inject it.
  */
 export class I18nService {
   /**
