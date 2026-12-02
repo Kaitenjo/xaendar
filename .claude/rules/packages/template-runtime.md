@@ -8,7 +8,7 @@ paths:
 
 # Template runtime model
 
-Compiled templates are imperative JS mounting real DOM nodes through core's scopes (`core/src/utils/context/context.util.ts`). `ssr-compiler` output uses the same scopes, layouts and core functions but writes strings into `out` (promises for async parts), reads every signal once and binds no listener. Client and server must render the same HTML: change both generators together. N.B. Most choices below save memory per instance (`runtime-memory.md`): keep them.
+Compiled templates are imperative JS mounting real DOM nodes through core's scopes (`core/src/utils/context/context.util.ts`). `ssr-compiler` output uses the same scopes, layouts and core functions but writes strings into `out` (promises for async parts), reads every signal once and binds no listener. Client and server must render the same HTML: change both generators together. N.B. Most choices below save memory per instance: keep them.
 
 ## Scopes
 

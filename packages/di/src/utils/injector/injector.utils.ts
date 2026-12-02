@@ -731,7 +731,8 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
     return token.factory ? token : null;
   }
 
-  return ROOT_CLASSES.has(token) ? token : null;
+  // Safe assertion, if root class has the token it is an instance for sure
+  return ROOT_CLASSES.has(token) ? token as new () => unknown : null;
 }
 
 /**

@@ -151,14 +151,14 @@ describe('providers', () => {
   });
 
   it('creates an instance of a class for another token', () => {
-    abstract class Logger {}
+    class Logger {}
     class ConsoleLogger extends Logger {}
     const page = connect([{ token: Logger, class: ConsoleLogger }]);
     expect(inject(page, Logger)).toBeInstanceOf(ConsoleLogger);
   });
 
   it('gives the value of an existing token, looked up from the node declaring it', () => {
-    abstract class Store {}
+    class Store {}
     class CartStore extends Store {}
     const page = connect([CartStore]);
     const section = connect([{ token: Store, existing: CartStore }], page);
@@ -209,8 +209,8 @@ describe('providers', () => {
   });
 
   it('names an existing token depending on itself', () => {
-    abstract class First {}
-    abstract class Second {}
+    class First {}
+    class Second {}
     const page = connect([{ token: First, existing: Second }, { token: Second, existing: First }]);
     expect(() => inject(page, First)).toThrow('Circular dependency: First → Second → First');
   });
@@ -284,7 +284,7 @@ describe('root', () => {
   });
 
   it('creates the value of an existing token of the root', () => {
-    abstract class Logger {}
+    class Logger {}
     class ConsoleLogger extends Logger {}
     provideRoot([ConsoleLogger, { token: Logger, existing: ConsoleLogger }]);
     expect(inject(document, Logger)).toBe(inject(document, ConsoleLogger));

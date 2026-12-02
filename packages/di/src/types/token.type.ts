@@ -6,4 +6,4 @@ import type { DIToken } from '../models/di-token/di-token.model';
  *
  * @template Value - The type of the value.
  */
-export type Token<Value> = DIToken<Value, boolean> | (new (...args: never[]) => Value);
+export type Token<Value> = DIToken<Value, boolean> | (abstract new(...args: never[]) => Value) | (new (...args: never[]) => Value);
