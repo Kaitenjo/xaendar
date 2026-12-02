@@ -6,6 +6,7 @@ export type * from './types/class-provider.type';
 export type * from './types/di-token-options.type';
 export type * from './types/existing-provider.type';
 export type * from './types/factory-provider.type';
+export type * from './types/initializer-provider.type';
 export type * from './types/inject-options.type';
 export type * from './types/merge-inject-options.type';
 export type * from './types/optional-inject-options.type';

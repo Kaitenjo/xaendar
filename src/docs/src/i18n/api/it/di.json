@@ -130,10 +130,10 @@
     }
   },
   "provideInitializer": {
-    "summary": "Crea un initializer: una callback eseguita una volta tra i provider, che prepara quello che creano.",
-    "description": "<p>Il provider che restituisce va in qualsiasi lista di provider: di una classe con <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, di un nodo con <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a>, della radice con <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. La callback può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> come fa una factory, cercando dal nodo che la fornisce: un valore dello stesso nodo che inietta viene creato allora.</p><p>Gli initializer di un nodo vengono eseguiti la prima volta che una ricerca guarda i suoi provider, qualunque sia il token, prima di proseguire; quelli della radice una volta per documento, la prima volta che una ricerca la raggiunge. Vengono eseguiti una volta, uno dopo l’altro nell’ordine della lista, prima quelli delle classi padre. Quelli dati dopo a un nodo o alla radice vengono eseguiti alla ricerca successiva; dopo <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> vengono eseguiti tutti di nuovo, con i valori creati di nuovo. Uno che lancia viene eseguito di nuovo alla ricerca successiva, con quelli dopo di lui, non quelli prima.</p>",
+    "summary": "Crea un initializer: una callback eseguita una volta, tra i provider, che prepara quello che creano.",
+    "description": "<p>L’initializer va in qualsiasi lista di provider: di una classe con <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, di un nodo con <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a>, della radice con <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Non è un provider: non ha un token e non dà un valore (vedi <a href=\"#/it/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). La callback può chiamare <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> come fa una factory, cercando dal nodo che la fornisce: un valore dello stesso nodo che inietta viene creato allora.</p><p>Gli initializer di un nodo vengono eseguiti la prima volta che una ricerca guarda i suoi provider, qualunque sia il token, prima di proseguire; quelli della radice una volta per documento, la prima volta che una ricerca la raggiunge. Ognuno viene eseguito una volta e mai più, uno dopo l’altro nell’ordine della lista, prima quelli delle classi padre: né le ricerche che fanno né <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders</code></a> li eseguono di nuovo. Quelli dati dopo a un nodo o alla radice vengono eseguiti alla ricerca successiva. Quello che uno lancia arriva alla ricerca che l’ha eseguito, e quelli dopo di lui vengono eseguiti alla ricerca successiva.</p>",
     "members": {
-      "initializer": "<p>La callback. Riceve il nodo che la fornisce: l’elemento che la dichiara, o il documento alla radice. Quello che restituisce viene ignorato: una promise non viene attesa.</p>"
+      "initializer": "<p>La callback. Riceve il nodo che la fornisce: l’elemento che la dichiara, o il documento alla radice. Viene eseguita in modo sincrono: quello che restituisce viene ignorato, una promise non viene attesa, e <code>inject()</code> funziona solo prima del suo primo <code>await</code>.</p>"
     },
     "usage": {
       "root": {
@@ -179,7 +179,14 @@
   },
   "ProvidersOf": {
     "summary": "Una lista di provider, ciascuno controllato rispetto al proprio token.",
-    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
+    "description": "<p>Il parametro di tipo contiene il tipo del valore di ogni provider, dedotto solo dal suo token: un <code>value</code>, una <code>class</code>, una <code>factory</code> o un token <code>existing</code> di un altro tipo è un errore di tipo su quel provider. È il tipo dei provider di <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/it/reference/api/di/provide\"><code>provide</code></a> e <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>. Gli initializer (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vanno tra loro, nell’ordine in cui vengono eseguiti.</p>"
+  },
+  "InitializerProvider": {
+    "summary": "Un initializer, dato tra i provider.",
+    "description": "<p>Quello che <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> restituisce: un oggetto senza token, che le liste di provider tengono a parte dai provider. Viene eseguito una volta, la prima volta che una ricerca guarda quei provider.</p>",
+    "members": {
+      "initializer": "<p>La callback, che riceve il nodo che la fornisce.</p>"
+    }
   },
   "ValueProvider": {
     "summary": "Un provider che dà un valore creato altrove.",

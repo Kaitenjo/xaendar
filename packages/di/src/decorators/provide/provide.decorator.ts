@@ -11,11 +11,11 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * class: `Provide([...])(MyElement)`, before its elements inject anything.
  *
  * @template Values - The types of the values, in the order of the providers, inferred from their tokens.
- * @param providers - The providers: classes, and objects naming a `token` with one of `value`, `class`, `factory` and
- *   `existing`.
+ * @param providers - The providers: classes, objects naming a `token` with one of `value`, `class`, `factory` and
+ *   `existing`, and initializers (see `provideInitializer`).
  * @returns The class decorator.
- * @throws A `TypeError` for a provider that is neither a class nor an object with a token and one of `value`, `class`,
- *   `factory` and `existing`, once applied.
+ * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
+ *   `class`, `factory` and `existing`, nor an initializer, once applied.
  *
  * @example
  * ```ts

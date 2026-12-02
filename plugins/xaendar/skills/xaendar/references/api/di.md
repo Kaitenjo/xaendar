@@ -95,10 +95,10 @@ Gives providers to the root of every document, which comes after the nodes and b
 ### provideInitializer (function)
 
 ```ts
-provideInitializer(initializer: (owner: Node) => void): FactoryProvider<readonly void[]>
+provideInitializer(initializer: (owner: Node) => void): InitializerProvider // { readonly initializer: (owner: Node) => void }
 ```
 
-A callback set among the providers of a class (`@Provide`), a node (`provide`) or the root (`provideRoot`) to set up what they create; it can call `inject()` as a factory does and receives the providing node (the document at the root). The initializers of a node run the first time a lookup looks at its providers, whatever the token, before it goes on; the root's once per document, the first time a lookup reaches it. Once each, in list order (parent classes' first); ones given later run at the next lookup; after `disposeProviders` they all run again. One that throws runs again at the next lookup, with the ones after it. Its return value is ignored (a promise is not awaited). Nothing runs while nobody injects.
+A callback set among the providers of a class (`@Provide`), a node (`provide`) or the root (`provideRoot`) to set up what they create. Not a provider: no token, no value, kept apart from the providers. It can call `inject()` as a factory does, only before its first `await`, and receives the providing node (the document at the root). The initializers of a node run the first time a lookup looks at its providers, whatever the token, before it goes on; the root's once per document, the first time a lookup reaches it. In list order (parent classes' first), each one once and never again: not from their own lookups, not after `disposeProviders`, not after throwing (the error goes to the lookup; the following ones run at the next lookup). Ones given later run at the next lookup. Synchronous: the return value is ignored (a promise is not awaited). Nothing runs while nobody injects.
 
 ```ts
 provideRoot([
@@ -131,7 +131,7 @@ Calls `[Symbol.dispose]()` on what the node's classes and factories created (not
 ```ts
 type Token<Value> = DIToken<Value> | (abstract new (...args: never[]) => Value);
 type Provider<Value = unknown> = (new () => Value) | ValueProvider<Value> | ClassProvider<Value> | FactoryProvider<Value> | ExistingProvider<Value>;
-type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };
+type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };
 ```
 
 `ProvidersOf` infers each provider's value type from its token only (`NoInfer` elsewhere): a `value`, `class`, `factory` or `existing` of another type is a type error on that provider.

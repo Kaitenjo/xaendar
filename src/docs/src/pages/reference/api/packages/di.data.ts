@@ -174,7 +174,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'provideInitializer',
       kind: 'function',
-      signature: 'function provideInitializer(initializer: (owner: Node) => void): FactoryProvider<readonly void[]>',
+      signature: 'function provideInitializer(initializer: (owner: Node) => void): InitializerProvider',
       members: [
         {
           name: 'initializer',
@@ -224,7 +224,19 @@ export const DI_API: ApiPackage = {
     {
       name: 'ProvidersOf',
       kind: 'type',
-      signature: 'type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };'
+      signature: 'type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };'
+    },
+    {
+      name: 'InitializerProvider',
+      kind: 'type',
+      signature: 'type InitializerProvider = { readonly initializer: (owner: Node) => void };',
+      members: [
+        {
+          name: 'initializer',
+          group: 'properties',
+          signature: 'readonly initializer: (owner: Node) => void'
+        }
+      ]
     },
     {
       name: 'ValueProvider',

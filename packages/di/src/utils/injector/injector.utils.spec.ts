@@ -2,14 +2,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provide, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, toFlags } from './injector.utils';
+import type { InitializerProvider } from '../../types/initializer-provider.type';
+import type { InjectionNode } from '../../types/injection-node.type';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provide, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 let tags = 0;
 
 /**
  * Defines a custom element whose elements declare providers, and connects one to the document.
  */
-function connect(providers?: readonly Provider[], parent: ParentNode = document.body): HTMLElement {
+function connect(providers?: readonly (Provider | InitializerProvider)[], parent: ParentNode = document.body): HTMLElement {
   const Element = class extends HTMLElement {};
   if (providers) {
     defineClassProviders(Element, providers);
@@ -216,7 +218,7 @@ describe('providers', () => {
   });
 
   it('rejects a provider that is neither a class nor an object with a token and one way to have the value', () => {
-    const message = 'The provider at index 1 is neither a class nor an object with a token and one of value, class, factory and existing';
+    const message = 'The provider at index 1 is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer';
     expect(() => provideRoot([Counter, { value: 1 }] as unknown as readonly Provider[])).toThrow(message);
     expect(() => provideRoot([Counter, { token: API_URL, value: '', factory: () => '' }] as unknown as readonly Provider[])).toThrow(message);
     expect(() => provideRoot([Counter, null] as unknown as readonly Provider[])).toThrow(message);
@@ -558,7 +560,7 @@ describe('provideInitializer', () => {
     public readonly log = new Array<string>();
   }
 
-  it('runs the initializers of a node once, in their order among the providers, before its first value is given', () => {
+  it('runs the initializers of a node once, in their order, before the lookup goes on', () => {
     const owners = new Array<Node>();
     const page = connect([
       Store,
@@ -566,15 +568,15 @@ describe('provideInitializer', () => {
         owners.push(owner);
         inject(Store).log.push('first');
       }),
-      { token: API_URL, factory: () => inject(Store).log.join() },
+      { token: API_URL, value: '/api' },
       provideInitializer(() => inject(Store).log.push(inject(API_URL)))
     ]);
     const store = inject(child(page), Store);
-    expect(store.log).toEqual(['first', 'first']);
+    expect(store.log).toEqual(['first', '/api']);
     expect(owners).toEqual([page]);
     inject(page, API_URL);
     inject(child(page), Store);
-    expect(store.log).toEqual(['first', 'first']);
+    expect(store.log).toEqual(['first', '/api']);
   });
 
   it('runs them the first time a lookup looks at the providers of the node, for whatever token', () => {
@@ -585,6 +587,15 @@ describe('provideInitializer', () => {
     expect(inject(child(page), API_URL)).toBe('/api');
     expect(inject(page, Counter, { optional: true })).toBeUndefined();
     expect(initializer).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the initializers out of the providers: they give no value and take no slot', () => {
+    const page = connect([Counter, provideInitializer(() => inject(Counter))]);
+    const counter = inject(page, Counter);
+    expect((page as InjectionNode)[STATE]).toBe(counter);
+    const empty = connect([provideInitializer(vi.fn())]);
+    inject(empty, API_URL, { optional: true });
+    expect((empty as InjectionNode)[STATE]).toBeUndefined();
   });
 
   it('runs the ones of the parent classes first', () => {
@@ -600,7 +611,7 @@ describe('provideInitializer', () => {
     expect(order).toEqual(['parent', 'child']);
   });
 
-  it('runs the ones given to a node afterwards at the next lookup, and all of them again once disposed of', () => {
+  it('runs the ones given to a node afterwards at the next lookup, and never runs one again, not even once disposed of', () => {
     const order = new Array<string>();
     const page = connect([Counter, provideInitializer(() => order.push('class'))]);
     const counter = inject(page, Counter);
@@ -609,27 +620,21 @@ describe('provideInitializer', () => {
     expect(order).toEqual(['class', 'node']);
     disposeProviders(page);
     expect(inject(page, Counter)).not.toBe(counter);
-    expect(order).toEqual(['class', 'node', 'class', 'node']);
+    expect(order).toEqual(['class', 'node']);
   });
 
-  it('runs again the one that threw, with the ones after it', () => {
-    const order = new Array<string>();
-    let fail = true;
-    const page = connect([
-      provideInitializer(() => order.push('first')),
-      provideInitializer(() => {
-        if (fail) {
-          throw new Error('failed');
-        }
-
-        order.push('second');
-      }),
-      provideInitializer(() => order.push('third'))
-    ]);
+  it('gives what an initializer throws to the lookup, never runs it again, and runs the ones after it at the next lookup', () => {
+    const failing = vi.fn(() => {
+      throw new Error('failed');
+    });
+    const last = vi.fn();
+    const page = connect([provideInitializer(vi.fn()), provideInitializer(failing), provideInitializer(last)]);
     expect(() => inject(page, API_URL, { optional: true })).toThrow('failed');
-    fail = false;
+    expect(last).not.toHaveBeenCalled();
     inject(page, API_URL, { optional: true });
-    expect(order).toEqual(['first', 'second', 'third']);
+    inject(page, API_URL, { optional: true });
+    expect(failing).toHaveBeenCalledOnce();
+    expect(last).toHaveBeenCalledOnce();
   });
 
   it('runs the initializers of the root once per document, with the document, the first time a lookup reaches it', () => {
@@ -652,42 +657,36 @@ describe('provideInitializer', () => {
     expect(store.log).toEqual(['first', 'second']);
   });
 
-  it('runs the ones given to the root afterwards at the next lookup, and all of them again once the document is disposed of', () => {
+  it('runs the ones given to the root afterwards at the next lookup, never again once the document is disposed of, again once reset', () => {
     const order = new Array<string>();
     provideRoot([provideInitializer(() => order.push('first'))]);
     inject(document, API_URL, { optional: true });
     provideRoot([{ token: API_URL, value: '/api' }, provideInitializer(() => order.push('second'))]);
     expect(inject(document, API_URL)).toBe('/api');
-    expect(order).toEqual(['first', 'second']);
     disposeProviders(document);
     inject(document, API_URL);
-    expect(order).toEqual(['first', 'second', 'first', 'second']);
-  });
-
-  it('runs again the initializer of the root that threw, with the ones after it', () => {
-    const order = new Array<string>();
-    let fail = true;
-    provideRoot([
-      provideInitializer(() => order.push('first')),
-      provideInitializer(() => {
-        if (fail) {
-          throw new Error('failed');
-        }
-
-        order.push('second');
-      })
-    ]);
-    expect(() => inject(document, API_URL, { optional: true })).toThrow('failed');
-    fail = false;
-    inject(document, API_URL, { optional: true });
     expect(order).toEqual(['first', 'second']);
+    resetRoot();
+    provideRoot([provideInitializer(() => order.push('reset'))]);
+    inject(document, API_URL, { optional: true });
+    expect(order).toEqual(['first', 'second', 'reset']);
   });
 
-  it('ignores what an initializer returns', () => {
-    const dispose = vi.fn();
-    const page = connect([provideInitializer(() => ({ [Symbol.dispose]: dispose }))]);
-    inject(page, API_URL, { optional: true });
-    disposeProviders(page);
-    expect(dispose).not.toHaveBeenCalled();
+  it('gives what an initializer of the root throws to the lookup, and never runs it again', () => {
+    const failing = vi.fn(() => {
+      throw new Error('failed');
+    });
+    const last = vi.fn();
+    provideRoot([provideInitializer(failing), provideInitializer(last)]);
+    expect(() => inject(document, API_URL, { optional: true })).toThrow('failed');
+    inject(document, API_URL, { optional: true });
+    expect(failing).toHaveBeenCalledOnce();
+    expect(last).toHaveBeenCalledOnce();
+  });
+
+  it('rejects an entry that is neither a provider nor an initializer', () => {
+    const message = 'The provider at index 0 is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer';
+    expect(() => provideRoot([{ initializer: 'start' }] as never)).toThrow(message);
+    expect(() => provideRoot([null] as never)).toThrow(message);
   });
 });

@@ -1,4 +1,4 @@
-import type { PROVIDERS, STATE } from '../utils/injector/injector.utils';
+import type { INITIALIZED, PROVIDERS, STATE } from '../utils/injector/injector.utils';
 import type { GivenProvider } from './given-provider.type';
 
 /**
@@ -26,4 +26,8 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    * The providers the node received one by one (see `PROVIDERS` of `injector.utils`).
    */
   [PROVIDERS]?: readonly GivenProvider[];
+  /**
+   * How many of the initializers of the node ran (see `INITIALIZED` of `injector.utils`).
+   */
+  [INITIALIZED]?: number;
 };
