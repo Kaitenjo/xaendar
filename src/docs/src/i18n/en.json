@@ -2207,6 +2207,11 @@
           "p1": "A multiple token has an array type: each provider gives one element, and the injection gives the array of the elements the closest node gives. A token of an array type that is not multiple takes the whole array, or one element at a time with <code>multi: true</code> on the provider.",
           "p2": "With <code>merge: true</code> (see <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>) the injection collects the value of every level up to the root, the farthest first, into one array: always an array, empty when nobody gives the token."
         },
+        "initializers": {
+          "title": "Initializers",
+          "p1": "A service created by the injector is often set up once it exists: the router listens to the address, the translations of the language are loaded. <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> puts that callback among the providers, of the root or of any element, and it calls <code>inject()</code> as a factory does.",
+          "p2": "The initializers of an element run once, in the order of the list, the first time a lookup looks at its providers, before it goes on; the ones of the root once per document, the first time a lookup reaches it. Nothing runs while nobody injects: an element costs nothing more until then."
+        },
         "root": {
           "title": "The root, the server and the tests",
           "p1": "<a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> gives providers to the root of every document, before the factories of the tokens and the classes declared <code>@ProvideIn('root')</code>. Call it as the application starts.",

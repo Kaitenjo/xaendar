@@ -1,4 +1,5 @@
 import { DIToken } from '../../models/di-token/di-token.model';
+import type { FactoryProvider } from '../../types/factory-provider.type';
 import type { GivenProvider } from '../../types/given-provider.type';
 import type { InjectOptions } from '../../types/inject-options.type';
 import type { InjectionNode } from '../../types/injection-node.type';
@@ -80,6 +81,29 @@ export const PROVIDERS = Symbol('providers');
  * The value of a provider that created `undefined`, kept so that it is told from a value not created yet.
  */
 const UNDEFINED = Symbol('undefined');
+
+/**
+ * The value of the slot of {@link INITIALIZER} in the state of a node once its initializers ran (see
+ * {@link initializeNode}).
+ */
+const INITIALIZED = Symbol('initialized');
+
+/**
+ * The multiple token of the initializers (see {@link provideInitializer}): each one is a provider of an element of its
+ * array, whose factory runs the callback and creates `undefined`. Its slot among the values of a node tells whether the
+ * initializers ran; among the values of a root, how many of the providers of the root were looked at.
+ *
+ * N.B. Deliberate: an initializer is a provider like any other, kept in the lists of the classes, of the nodes and of
+ * the root, so that it runs in its place among them, once, from the slot that keeps its value, with nothing kept per
+ * node beyond the state. Not exported: no one injects it.
+ */
+const INITIALIZER = new DIToken<readonly void[], true>('INITIALIZER', { multi: true });
+
+/**
+ * The lists of providers holding an initializer, recorded when the list of a class, of a node or of the root is made,
+ * so that a lookup tells them without going through the list.
+ */
+const WITH_INITIALIZERS = new WeakSet<readonly GivenProvider[]>();
 
 /**
  * The providers the elements of a class declare (see `@Provide`), the ones of its parent classes first, `null` for a
@@ -272,7 +296,7 @@ export function provide<const Values extends readonly unknown[]>(node: Node, pro
   const current = providersOf(target);
   const merged = current ? current.concat(added) : added;
   checkMultiple(merged);
-  target[PROVIDERS] = merged;
+  target[PROVIDERS] = recordInitializers(merged);
   const previous = target[STATE];
   if (!current || previous === undefined || merged.length === current.length) {
     return;
@@ -311,7 +335,41 @@ export function provideRoot<const Values extends readonly unknown[]>(providers: 
   checkProviders(added);
   const merged = rootProviders ? rootProviders.concat(added) : added;
   checkMultiple(merged);
-  rootProviders = merged;
+  rootProviders = recordInitializers(merged);
+}
+
+/**
+ * Creates the provider of an initializer, given among the other providers of a class (see `@Provide`), of a node (see
+ * {@link provide}) or of the root (see {@link provideRoot}): a callback setting up what the providers create, which
+ * can call {@link inject} as a factory does.
+ *
+ * The initializers of a node run the first time a lookup looks at its providers, for whatever token, before it goes
+ * on: at the root, once per document, the first time a lookup reaches it. They run once, one after the other in the
+ * order of the list, the ones of the parent classes first; a value they inject from the same node is created then. The
+ * ones given to a node or to the root afterwards run at the next lookup; after {@link disposeProviders}, they all run
+ * again with the values created again. One that throws runs again at the next lookup, the ones before it do not.
+ *
+ * @param initializer - The callback. It receives the node providing it: the element declaring it, or the document at
+ *   the root. What it returns is ignored: a promise is not awaited.
+ * @returns The provider.
+ *
+ * @example
+ * ```ts
+ * provideRoot([
+ *   RouterService,
+ *   I18nService,
+ *   provideInitializer(() => inject(RouterService).listen()),
+ *   provideInitializer(() => inject(I18nService).use(navigator.language))
+ * ]);
+ * ```
+ */
+export function provideInitializer(initializer: (owner: Node) => void): FactoryProvider<readonly void[]> {
+  return {
+    token: INITIALIZER,
+    factory: owner => {
+      initializer(owner);
+    }
+  };
 }
 
 /**
@@ -363,7 +421,10 @@ export function disposeProviders(node: Node): void {
   if (values) {
     rootValues.delete(node);
     for (const [token, value] of values) {
-      errors = disposeRootValue(token, value, errors);
+      // The initializers created nothing: their entry counts the providers looked at
+      if (token !== INITIALIZER) {
+        errors = disposeRootValue(token, value, errors);
+      }
     }
   }
 
@@ -385,7 +446,7 @@ export function defineClassProviders(target: object, providers: readonly GivenPr
   const inherited = classProvidersOf(Object.getPrototypeOf(target));
   const merged = inherited ? inherited.concat(providers) : providers;
   checkMultiple(merged);
-  CLASS_PROVIDERS.set(target, merged);
+  CLASS_PROVIDERS.set(target, recordInitializers(merged));
 }
 
 /**
@@ -474,6 +535,10 @@ function findIn(node: InjectionNode, token: Token<unknown>): unknown {
     return NOT_FOUND;
   }
 
+  if (WITH_INITIALIZERS.has(providers)) {
+    initializeNode(node, providers);
+  }
+
   const index = indexOfToken(providers, token);
   if (index === -1) {
     return NOT_FOUND;
@@ -546,6 +611,70 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
 }
 
 /**
+ * Runs the initializers of a node not run yet (see {@link provideInitializer}), in their order, the first time a lookup
+ * looks at its providers, and again once they are disposed of or new ones are given. The slot of {@link INITIALIZER}
+ * is set first, so that the lookups of the initializers do not run them again; the slot of each one keeps its value,
+ * so that the ones that ran are not run again.
+ *
+ * @param node - The node.
+ * @param providers - The providers of the node, holding an initializer.
+ * @throws What an initializer throws: the ones after it run at the next lookup, with it.
+ */
+function initializeNode(node: InjectionNode, providers: readonly GivenProvider[]): void {
+  const state = stateIn(node, providers);
+  const slot = multipleSlotOf(providers, INITIALIZER);
+  if (state[slot] !== NOT_CREATED) {
+    return;
+  }
+
+  state[slot] = INITIALIZED;
+  try {
+    for (let i = 0; i < providers.length; i++) {
+      if (tokenOf(providers[i]) === INITIALIZER) {
+        valueIn(node, providers, i, INITIALIZER);
+      }
+    }
+  } catch (error) {
+    state[slot] = NOT_CREATED;
+    throw error;
+  }
+}
+
+/**
+ * Runs the initializers of the root of a document not run yet (see {@link provideInitializer}), in their order: its
+ * entry {@link INITIALIZER} counts the providers of the root looked at, set first so that the lookups of the
+ * initializers do not run them again.
+ *
+ * @param root - The document.
+ * @param providers - The providers of the root, holding an initializer.
+ * @throws What an initializer throws: it runs again at the next lookup, with the ones after it.
+ */
+function initializeRoot(root: InjectionNode, providers: readonly GivenProvider[]): void {
+  let values = rootValues.get(root);
+  if (!values) {
+    values = new Map();
+    rootValues.set(root, values);
+  }
+
+  let next = (values.get(INITIALIZER) ?? 0) as number;
+  if (next === providers.length) {
+    return;
+  }
+
+  values.set(INITIALIZER, providers.length);
+  try {
+    for (; next < providers.length; next++) {
+      if (tokenOf(providers[next]) === INITIALIZER) {
+        create(root, providers[next], INITIALIZER);
+      }
+    }
+  } catch (error) {
+    values.set(INITIALIZER, next);
+    throw error;
+  }
+}
+
+/**
  * Merges the values of a token every level of a lookup gives, the nodes from the one the search starts from up, then
  * the root, into one array, the farthest first: an array element by element, any other value as one element.
  *
@@ -608,6 +737,10 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
  * @throws When its value depends on itself, and what creating it throws.
  */
 function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
+  if (rootProviders && WITH_INITIALIZERS.has(rootProviders)) {
+    initializeRoot(root, rootProviders);
+  }
+
   let values = rootValues.get(root);
   if (values?.has(token)) {
     const value = values.get(token);
@@ -883,6 +1016,21 @@ function indexOfToken(providers: readonly GivenProvider[], token: Token<unknown>
   }
 
   return -1;
+}
+
+/**
+ * Records a list of providers of a class, of a node or of the root among the ones holding an initializer, when it
+ * holds one (see {@link WITH_INITIALIZERS}).
+ *
+ * @param providers - The providers.
+ * @returns The same providers.
+ */
+function recordInitializers(providers: readonly GivenProvider[]): readonly GivenProvider[] {
+  if (indexOfToken(providers, INITIALIZER) !== -1) {
+    WITH_INITIALIZERS.add(providers);
+  }
+
+  return providers;
 }
 
 /**

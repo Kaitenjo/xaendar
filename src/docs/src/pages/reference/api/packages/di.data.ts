@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -170,6 +170,23 @@ export const DI_API: ApiPackage = {
         { key: 'server' }
       ],
       guides: ['patterns/dependency-injection', 'tools/ssr/overview']
+    },
+    {
+      name: 'provideInitializer',
+      kind: 'function',
+      signature: 'function provideInitializer(initializer: (owner: Node) => void): FactoryProvider<readonly void[]>',
+      members: [
+        {
+          name: 'initializer',
+          group: 'parameters',
+          signature: 'initializer: (owner: Node) => void'
+        }
+      ],
+      usage: [
+        { key: 'root', snippets: [ROOT_INITIALIZERS] },
+        { key: 'element', snippets: [ELEMENT_INITIALIZER] }
+      ],
+      guides: ['patterns/dependency-injection']
     },
     {
       name: 'resetRoot',

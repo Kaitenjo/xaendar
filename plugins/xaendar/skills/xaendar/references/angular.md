@@ -47,7 +47,7 @@
 | a plain `<template>` cloned by code | `<template #tpl>` without `name(…)`: a real `HTMLTemplateElement` with static content |
 | `@let` | `@let name = value;`, read as `name`, as in Angular |
 | pipes | methods of the class and `computed` signals |
-| services, `inject()`, providers | modules exporting signals, `computed`s and functions (patterns.md, Shared state); per-subtree services with `@xaendar/di` (api/di.md): `@ProvideIn('root')`, `@Provide([...])` on the element, `@Inject(Token)` accessors and `inject()` in services, `{ token, value \| class \| factory \| existing }` instead of `provide`/`useX` |
+| services, `inject()`, providers | modules exporting signals, `computed`s and functions (patterns.md, Shared state); per-subtree services with `@xaendar/di` (api/di.md): `@ProvideIn('root')`, `@Provide([...])` on the element, `@Inject(Token)` accessors and `inject()` in services, `{ token, value \| class \| factory \| existing }` instead of `provide`/`useX`; `provideAppInitializer`/`provideEnvironmentInitializer` → `provideInitializer(() => …)` in the same lists, run lazily the first time a lookup reaches those providers (never awaited) |
 | `Router` | a module signal and an `@switch` (patterns.md, Routing) |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |

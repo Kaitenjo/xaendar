@@ -261,6 +261,51 @@ await import('./app/app.xd.component');`
 };
 
 /**
+ * The snippet `main.ts` with the initializers of the root, shown by the API reference of di.
+ */
+export const ROOT_INITIALIZERS: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { inject, provideInitializer, provideRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { I18nService } from './app/i18n.service';
+import { RouterService } from './app/router.service';
+
+loadSignals();
+provideRoot([
+  I18nService,
+  RouterService,
+  // Run once per document, in this order, before the root gives its first value
+  provideInitializer(() => inject(I18nService).use(navigator.language)),
+  provideInitializer(() => inject(RouterService).listen())
+]);
+
+await import('./app/app.xd.component');`
+};
+
+/**
+ * The snippet `shop-page.xd.component.ts` with an initializer, shown by the API reference of di.
+ */
+export const ELEMENT_INITIALIZER: SourceFile = {
+  name: 'shop-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { inject, Provide, provideInitializer } from '@xaendar/di';
+import { CartService } from './cart.service';
+
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
+@Provide([
+  CartService,
+  // Once per page, the first time a lookup reaches its providers: the cart is restored before anyone below reads it
+  provideInitializer(() => inject(CartService).restore())
+])
+export class ShopPageComponent extends CustomElement {}`
+};
+
+/**
  * The snippet `provide-node.ts`, shown by the API reference of di.
  */
 export const PROVIDE_NODE: SourceFile = {

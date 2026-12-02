@@ -92,6 +92,24 @@ provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Valu
 
 Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Call it as the application starts, before injecting. On the server each page has its own root: root values are never shared by concurrent renders.
 
+### provideInitializer (function)
+
+```ts
+provideInitializer(initializer: (owner: Node) => void): FactoryProvider<readonly void[]>
+```
+
+A callback set among the providers of a class (`@Provide`), a node (`provide`) or the root (`provideRoot`) to set up what they create; it can call `inject()` as a factory does and receives the providing node (the document at the root). The initializers of a node run the first time a lookup looks at its providers, whatever the token, before it goes on; the root's once per document, the first time a lookup reaches it. Once each, in list order (parent classes' first); ones given later run at the next lookup; after `disposeProviders` they all run again. One that throws runs again at the next lookup, with the ones after it. Its return value is ignored (a promise is not awaited). Nothing runs while nobody injects.
+
+```ts
+provideRoot([
+  RouterService,
+  provideInitializer(() => inject(RouterService).listen())
+]);
+
+@Provide([CartService, provideInitializer(() => inject(CartService).restore())])
+export class ShopPageComponent extends CustomElement {}
+```
+
 ### resetRoot (function)
 
 ```ts
