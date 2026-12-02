@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { createBabelPlugin } from './packages/cli/src/utils/babel-plugin/babel-plugin.utils';
+// for the plugins running in this process on a Node older than 26; the specs load it as a setup file
+import './vitest.polyfills';
 
 type Tsconfig = {
   compilerOptions: {
@@ -24,6 +26,7 @@ export default defineConfig({
     test: {
       environment: 'node',
       maxWorkers: '50%',
+      setupFiles: ['./vitest.polyfills.ts'],
       projects: [
         {
           extends: true,

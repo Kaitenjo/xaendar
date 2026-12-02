@@ -15,7 +15,7 @@
     "serve": "tsx --tsconfig ../../tsconfig.json server.ts",
     "pretest": "tsc --noEmit -p tsconfig.json",
     "test": "npm run xd test",
-    "xd": "tsx --tsconfig ../../tsconfig.json ../../packages/cli/src/index.ts"
+    "xd": "tsx --tsconfig ../../tsconfig.json --import ../../vitest.polyfills.ts ../../packages/cli/src/index.ts"
   },
   "devDependencies": {
     "@babel/plugin-proposal-decorators": "^8.0.2",
