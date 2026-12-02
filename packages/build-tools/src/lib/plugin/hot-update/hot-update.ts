@@ -1,11 +1,19 @@
 import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
+import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
+import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 /**
- * Fully invalidates the components depending on the changed file, and the ones whose template or style was just created.
+ * Fully invalidates the components depending on the changed file, and the ones whose template or style was just created,
+ * along with the templates importing the changed file and their components.
+ *
+ * A template is compiled from the metadata of the components and the directives it imports (their inputs, outputs,
+ * models and selectors decide how each binding is written): its module imports their files, statically, so the dev
+ * server only soft-invalidates it when one of them changes, reusing the render function compiled before. It is hard
+ * invalidated instead, so that the `load` hook compiles it again, and its components, so that it is type-checked again.
  *
  * A component depends on files the dev server does not relate to it (see the dependency registry): the
  * classes it inherits from, whose signal members are encoded in the template module specifier injected
@@ -30,6 +38,31 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
     }
 
     const componentPaths = new Set(findComponentPathsForDependency(file));
+    // The components whose template imports the file, type-checked against its declarations
+    const importers = findComponentsForImport(file);
+    if (importers?.size) {
+      for (const componentPath of importers) {
+        componentPaths.add(componentPath);
+      }
+    }
+
+    const moduleGraph = this.environment.moduleGraph;
+    const updatedModules = new Set<EnvironmentModuleNode>(modules);
+    let templatesInvalidated = false;
+    // The templates importing the file, compiled from the metadata it declares
+    const fileModules = moduleGraph.getModulesByFile(file);
+    if (fileModules?.size) {
+      for (const fileModule of fileModules) {
+        for (const importer of fileModule.importers) {
+          if (importer.id?.startsWith(RESOLVED_TEMPLATE_MODULE_PREFIX)) {
+            moduleGraph.invalidateModule(importer, new Set(), timestamp, true);
+            updatedModules.add(importer);
+            templatesInvalidated = true;
+          }
+        }
+      }
+    }
+
     if (type === 'create') {
       const componentsPathsForTemplate = findComponentPathsForTemplate(file)
       if (componentsPathsForTemplate?.size) {
@@ -46,12 +79,10 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
-    if (!componentPaths.size) {
+    if (!componentPaths.size && !templatesInvalidated) {
       return;
     }
 
-    const moduleGraph = this.environment.moduleGraph;
-    const updatedModules = new Set<EnvironmentModuleNode>(modules);
     for (const componentPath of componentPaths) {
       const componentModules = moduleGraph.getModulesByFile(componentPath);
       if (componentModules?.size) {

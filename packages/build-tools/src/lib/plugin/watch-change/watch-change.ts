@@ -11,7 +11,9 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 /**
  * Vite plugin `watchChange` hook: tells the type-check and the metadata that a file was created, changed or deleted, so
- * that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the `buildStart` hook), and
+ * that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the `buildStart` hook), forgets the
+ * metadata of the components and directives the file declares, so that the templates importing them, compiled again
+ * before the file is (they are loaded first), read its new inputs, outputs and selectors instead of the cached ones, and
  * dispatches deleted files to the handler tearing down the
  * registries for their kind (component TS file, template HTML file, or stylesheet).
  *
@@ -22,6 +24,7 @@ export function createWatchChangeHook(state: XaendarPluginState): NonNullable<Ho
   return function watchChange(path, change) {
     invalidateRealFiles();
     invalidateDeclarationFiles();
+    clearMetadataForFile(path);
     switch (change.event) {
       case 'delete':
         if (COMPONENT_TS_FILE_RE.test(path)) {

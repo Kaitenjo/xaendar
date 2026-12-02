@@ -161,6 +161,16 @@ describe('createWatchChangeHook()', () => {
     expect(invalidateDeclarationFiles).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['create', 'update', 'delete'] as const)('forgets the metadata the file declares after a %s, which the templates importing it read again', event => {
+    const hook = createWatchChangeHook(createState());
+    vi.mocked(findComponentsForImport).mockReturnValue(undefined);
+    vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(undefined);
+
+    hook.call({} as PluginContext, '/src/child.xd.component.ts', { event });
+
+    expect(clearMetadataForFile).toHaveBeenCalledWith('/src/child.xd.component.ts');
+  });
+
   it('ignores change events other than "delete"', () => {
     const state = createState();
     const hook = createWatchChangeHook(state);
