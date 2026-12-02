@@ -8,7 +8,7 @@ Helps Claude Code write applications with Xaendar.
 | `/xaendar:new-component <selector> [folder] [description]` | Scaffolds a component with `xd generate component`, and can implement it, test it and use it in a parent template. |
 | `/xaendar:new-directive <selector> [custom\|structural] [folder] [description]` | Creates a custom or structural directive, and can apply it in a template. |
 | `/xaendar:check [folder]` | Runs `xd build` and reports the template, stylesheet and type errors of the project. |
-| `/xaendar:test [target]` | Writes and runs the specs with `xd test`: mounting, host components for the inputs, outputs, flushing the effects. |
+| `/xaendar:test [target]` | Writes and runs the specs with `xd test`: mounting with `createFixture`, inputs, outputs, providers, waiting for the effects. |
 | `xaendar-reviewer` agent | Reviews components, templates, directives and stores for constructs that compile but misbehave, and for the code conventions. |
 | `xaendar` LSP server | Runs `@xaendar/language-server` on `.xd.component.html` files: diagnostics, completions, hover, go to definition, code actions on imports and formatting. |
 

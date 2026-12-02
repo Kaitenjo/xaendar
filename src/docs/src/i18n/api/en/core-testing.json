@@ -1,4 +1,58 @@
 {
+  "createFixture": {
+    "summary": "Mounts a component for a test, with its inputs bound to values the test changes and its events listened to.",
+    "description": "<p><code>createFixture(Component, options)</code> mounts the component as a parent template would: the <code>inputs</code> given are bound to signals and set before the element is mounted, so that its <code>onInit</code> reads them, and the listeners of <code>events</code> receive what it dispatches. It is the <a href=\"#/en/reference/api/core/createComponent\"><code>createComponent</code></a> of the tests: the inputs take values instead of getters, the component goes into a <code>&lt;div&gt;</code> of its own appended to <code>document.body</code> when no <code>target</code> is given, and the <a href=\"#/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> returned queries its shadow root, changes its inputs, waits for its updates and destroys it.</p><p>The first render is synchronous: the DOM can be read at once. After a change, a click or <code>setInputs</code>, wait for <code>whenStable()</code> before reading it. Destroy the fixtures once the test is over, all at once with <a href=\"#/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> in an <code>afterEach</code>.</p>",
+    "members": {
+      "component": "<p>The class of the component, decorated with <code>@WebComponent</code>: import it as a value, so that its module defines the element.</p>",
+      "options": "<p>The target, the first values of the inputs, the listeners of the events, and, as for <code>createComponent</code>, the directives, the scope and the content (see <a href=\"#/en/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>).</p>"
+    },
+    "usage": {
+      "inputsAndEvents": {
+        "title": "Inputs and events",
+        "body": "<p>A spy of the test runner records the events; <code>setInputs</code> changes an input given to <code>createFixture</code>, as a parent binding it to a signal would.</p>"
+      },
+      "providers": {
+        "title": "Providers of a test",
+        "body": "<p>A component injecting a service finds it where the test gives it: on the <code>target</code>, before the component is mounted, with <code>provide</code> of <code>@xaendar/di</code>. The target stays in the document once the fixture is destroyed.</p>"
+      }
+    }
+  },
+  "destroyFixtures": {
+    "summary": "Destroys every fixture no test destroyed yet.",
+    "description": "<p>What an <code>afterEach</code> calls, so that no component of a test is left in the document, nor its effects running, when the next one starts: each fixture is destroyed as by its <code>destroy</code>, once.</p>"
+  },
+  "whenStable": {
+    "summary": "Waits for the effects, the template updates and the queries the changes made so far scheduled.",
+    "description": "<p>The effects and the updates of the templates run in microtasks, as do the queries, updated by their <code>MutationObserver</code>s: <code>await whenStable()</code> resolves in a task of its own, once every one ran, so that the DOM, the queries and what the effects write can be read. It works with the fake timers of the test runner too.</p><p>It does not wait for what loads in the background, such as the modules of a <code>@defer</code> block: wait for those with the <code>waitFor</code> of the test runner. It needs no fixture: a component mounted by tag waits the same way.</p>"
+  },
+  "ComponentFixture": {
+    "summary": "A component mounted by <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> for a test.",
+    "description": "<p>It holds the element of the component, finds elements in its shadow root, changes its inputs, waits for its updates and destroys it. Declared with <code>using</code>, it destroys the component at the end of its block.</p>",
+    "members": {
+      "element": "<p>The element of the component: its signals, its methods and its queries are read from it.</p>",
+      "query": "<p>The first element matching the selector in the shadow root of the component, or among its children when it has no template, <code>null</code> when none does. A tag gives the type of its element; any other selector takes the type as a type argument. Nested shadow roots are not searched.</p>",
+      "queryAll": "<p>The elements matching the selector in the shadow root of the component, or among its children when it has no template, in the order of the document.</p>",
+      "setInputs": "<p>Changes inputs given to <code>createFixture</code>: the component sees them once its effects run, so wait for <code>whenStable()</code> before reading the DOM. It throws for an input not given to <code>createFixture</code>, which is not bound.</p>",
+      "whenStable": "<p>The same as <a href=\"#/en/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.</p>",
+      "destroy": "<p>Destroys the component: unbinds its inputs and its events, removes its element, and the <code>&lt;div&gt;</code> the fixture appended when no target was given. Calling it again does nothing.</p>"
+    }
+  },
+  "FixtureOptions": {
+    "summary": "The options of <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
+    "description": "<p>Where the component is mounted, the first values of its inputs and the listeners of its events; the directives, the scope and the content are those of <a href=\"#/en/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
+    "members": {
+      "target": "<p>The element the component is appended to, which stays in the document once the fixture is destroyed: one the test gave providers to before mounting the component. Left out, the fixture appends a <code>&lt;div&gt;</code> to <code>document.body</code>, removed along with the component.</p>",
+      "inputs": "<p>The first values of the inputs, by the name a template binds them with (see <a href=\"#/en/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): only these can be changed later by <code>setInputs</code>. A required input is given here, else the creation throws.</p>",
+      "events": "<p>The listeners of the outputs of the component, of the change events of its models and of the native events, listened to as long as the fixture lives.</p>",
+      "directives": "<p>The custom directives applied to the component once it is mounted, as for <code>createComponent</code>.</p>",
+      "scope": "<p>The scope the component is created in, under the name the scope gives it.</p>",
+      "content": "<p>The nodes appended to the component, which its template projects into its slots.</p>"
+    }
+  },
+  "FixtureInputs": {
+    "summary": "The values of the inputs given to <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> and to <code>setInputs</code>.",
+    "description": "<p>The inputs the component declares, by their alias when they have one, each with the type it accepts from outside, which its <code>transform</code> takes; the inputs its host directives expose take any value.</p>"
+  },
   "getDeferBlocks": {
     "summary": "Finds the <code>@defer</code> blocks a component renders in its shadow root, to drive them in a test.",
     "description": "<p><code>getDeferBlocks(host)</code> returns the <code>@defer</code> blocks the component of <code>host</code> renders in its shadow root, in the order they are rendered: the ones rendered by the content of another block are found once that content is rendered, and the ones destroyed, as by an <code>@if</code> becoming false, are left out. Each one is a <a href=\"#/en/reference/api/core/testing/DeferBlockFixture\"><code>DeferBlockFixture</code></a>, telling the part it shows and showing another one at once.</p><p>Only the blocks rendered once <code>@xaendar/core/testing</code> is imported are found: import it in the spec, before rendering the component. The blocks of the components the component renders are found from their own elements.</p>",

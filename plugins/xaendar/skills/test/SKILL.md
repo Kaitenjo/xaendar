@@ -14,94 +14,75 @@ Arguments: `$ARGUMENTS` (what to test or which spec to fix; every spec when empt
 ## Writing a spec
 
 - Put `<name>.xd.component.spec.ts` next to the component and import its class: the module defines the element, and its template defines the components it imports. Use the class as a value (`instanceof`, as below): an import used only as a type (`as CounterComponent`) is dropped, the element is never defined, and `shadowRoot` is `null`.
-- Mount by tag. The first render is synchronous; after a change, `await flush()` before reading the DOM, a query or what an effect writes:
+- Mount with `createFixture` of `@xaendar/core/testing`: it binds the inputs to values the spec changes, listens to the events, and finds elements in the shadow root. The first render is synchronous; after a change (a click, `setInputs`), `await fixture.whenStable()` before reading the DOM, a query or what an effect writes:
 
 ```ts
-import { afterEach, describe, expect, it } from 'vitest';
+import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CounterComponent } from './counter.xd.component';
 
-/**
- * Waits for the effects, the template updates and the queries, which run in microtasks.
- */
-const flush = () => new Promise<void>(resolve => setTimeout(resolve));
-
-/**
- * Mounts the component as a page does.
- */
-function mount(): CounterComponent {
-  const element = document.createElement('app-counter');
-  if (!(element instanceof CounterComponent)) {
-    throw new Error('app-counter is not defined');
-  }
-
-  document.body.append(element);
-  return element;
-}
-
 describe('CounterComponent', () => {
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => destroyFixtures());
 
-  it('counts the clicks', async () => {
-    const element = mount();
+  it('counts the clicks from its start', async () => {
+    const changed = vi.fn();
+    const fixture = createFixture(CounterComponent, { inputs: { start: 5, label: 'Clicks' }, events: { changed } });
 
-    element.shadowRoot!.querySelector('button')!.click();
-    await flush();
+    fixture.query('button')!.click();
+    await fixture.whenStable();
 
-    expect(element.count()).toBe(1);
-    expect(element.shadowRoot!.textContent).toContain('1');
+    expect(fixture.element.count()).toBe(6);
+    expect(fixture.query('output')!.textContent).toBe('6');
+    expect(changed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detail: 6 }));
+  });
+
+  it('starts again when its start changes', async () => {
+    const fixture = createFixture(CounterComponent, { inputs: { start: 5 } });
+
+    fixture.setInputs({ start: 10 });
+    await fixture.whenStable();
+
+    expect(fixture.element.count()).toBe(10);
   });
 });
 ```
 
-- Drive the component through its public members (signals, methods, queries) and the DOM of `element.shadowRoot`, with real events: `button.click()`, `element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))`.
-- Outputs: `element.addEventListener('changed', listener)`; the value is in `event.detail`.
-- Inputs: a tag mounted by the spec keeps its defaults (required inputs are `undefined`), since attributes never reach inputs. Test a component with inputs through a host: its real parent, or a host component written for the spec next to it, whose template binds the inputs to its signals and records the outputs:
-
-```html
-<!-- counter-host.xd.component.html -->
-@import { CounterComponent } from './counter.xd.component.ts'
-
-<app-counter start="{start()}" label="Clicks" (changed)="record($event)" />
-```
+- Inputs: `inputs` takes values by the name a template binds them with (the alias), typed; a required input left out throws. Only the inputs given to `createFixture` can be changed by `setInputs`: give every input the spec changes a first value.
+- Outputs and model change events: a spy in `events` (`{ changed }`, `{ valueChange }`); the value is in `event.detail`. Native events too (`{ click }`).
+- Drive the component through its public members (`fixture.element`: signals, methods, queries) and its DOM (`fixture.query`, `fixture.queryAll`, typed by tag or by type argument: `fixture.query<HTMLInputElement>('.name')`), with real events: `button.click()`, `element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))`. Nested shadow roots are not searched: query the child's own `shadowRoot`.
+- Services: give the providers on a `target` before mounting, so that the component injects the fake (the target stays after the fixture is destroyed):
 
 ```ts
-// counter-host.xd.component.ts
-@WebComponent({
-  selector: 'app-counter-host',
-  templateUrl: './counter-host.xd.component.html'
-})
-export class CounterHostComponent extends CustomElement {
-  public readonly start = signal(5);
-  public readonly totals = new Array<number>();
-
-  public record(event: CustomEvent<number>): void {
-    this.totals.push(event.detail);
-  }
-}
+const target = document.body.appendChild(document.createElement('div'));
+provide(target, [{ token: CartService, class: FakeCartService }]);
+const fixture = createFixture(CartPageComponent, { target });
 ```
 
-  Mount the host, read the child with `host.shadowRoot!.querySelector('app-counter')` (check it with `instanceof`), then `host.start.set(10); await flush();`.
-- A directive is tested through a host component applying it, in the same way.
-- A store is tested by calling its functions and reading its signals; effects that read it need `await flush()`. Its state survives between tests: reset it in `afterEach`.
+  `provideRoot([...])` with `resetRoot()` in `afterAll` gives them to the whole document instead.
+- Import the class as a value (`createFixture(CounterComponent)`): its module defines the element and its template the components it imports. An import used only as a type is dropped, and the element is never defined.
+- `afterEach(() => destroyFixtures())` destroys every fixture: `onDestroy` runs and the effects are disposed. `using fixture = createFixture(…)` destroys it at the end of the block instead.
+- A component mounted by tag (`document.body.append(document.createElement('app-counter'))`) keeps the defaults of its inputs, since attributes never reach inputs: use it only for components without inputs, and `await whenStable()` (exported by `@xaendar/core/testing`) after a change.
+- A directive is tested through a host component written for the spec next to it, whose template applies it (`createFixture(HostComponent)`), or applied by the `directives` option of `createFixture` to a component (`directives: [{ directive: TooltipDirective, properties: [{ text: () => 'Hi' }] }]`).
+- A store is tested by calling its functions and reading its signals; effects that read it need `await whenStable()`. Its state survives between tests: reset it in `afterEach`.
 - `afterEach(() => document.body.replaceChildren())` disconnects the components: `onDestroy` runs and the effects are disposed.
 - Never import the `_`-prefixed helpers of `@xaendar/core` (`_Context`, `_setExpressionProperty`): they are the API of the compiled templates.
 - happy-dom computes no layout (`offsetWidth`, `getBoundingClientRect` are 0: define them on the element with `Object.defineProperty`) and has no `ElementInternals` (stub `attachInternals` on `HTMLElement.prototype` in a `beforeAll`).
 - happy-dom calls no lifecycle callback of a customized built-in element (`<button is="copy-button">`, `extends` of `@WebComponent`) and upgrades none it parses from HTML: create it with `document.createElement('button', { is: 'copy-button' })`, insert it, then call its `connectedCallback()` (and `disconnectedCallback()` after removing it) through a cast, as a browser would.
-- `@defer` blocks: their triggers are armed once the template holding them is rendered, so `await flush()` after mounting before firing one (`click()`, `dispatchEvent(new Event('mouseover', { bubbles: true }))`); the content waits for its modules (`vi.waitFor`). To show each part without triggers, import `@xaendar/core/testing`:
+- `@defer` blocks: their triggers are armed once the template holding them is rendered, so `await fixture.whenStable()` after mounting before firing one (`click()`, `dispatchEvent(new Event('mouseover', { bubbles: true }))`); the content waits for its modules (`vi.waitFor`). To show each part without triggers, import `@xaendar/core/testing`:
 
 ```ts
-import { getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
+import { createFixture, getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
 
 afterEach(() => setDeferBlockBehavior('playthrough'));
 
 it('shows the comments', async () => {
   setDeferBlockBehavior('manual');           // before mounting: the triggers never fire
-  const element = mount();
-  const [comments] = getDeferBlocks(element);  // in render order; state is 'placeholder'
+  const fixture = createFixture(BlogPostComponent);
+  const [comments] = getDeferBlocks(fixture.element);  // in render order; state is 'placeholder'
 
   await comments.render('loading');
-  await comments.render('complete');          // waits for the modules of the content
-  expect(element.shadowRoot!.querySelector('app-comment-list')).not.toBeNull();
+  await comments.render('complete');                  // waits for the modules of the content
+  expect(fixture.query('app-comment-list')).not.toBeNull();
 });
 ```
 

@@ -206,7 +206,7 @@ Read only the file a task needs; grep the large ones for the symbol or message i
   - [directives.md](references/api/directives.md): `@xaendar/directives` (`@@animation`, `@@class`, `@@style`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`, `@@innerHtml`, `sanitizeHtml`)
   - [forms.md](references/api/forms.md): `@xaendar/forms` (`FormAssociatedDirective`, `FormFieldDirective`, validators)
   - [signals.md](references/api/signals.md): `@xaendar/core/signals` and the `@xaendar/signals` polyfill
-  - [testing.md](references/api/testing.md): `@xaendar/core/testing` (`@defer` fixtures)
+  - [testing.md](references/api/testing.md): `@xaendar/core/testing` (`createFixture`, `whenStable`, `@defer` fixtures)
   - [di.md](references/api/di.md): `@xaendar/di` (`DIToken`, `@Provide`, `@Inject`, `@ProvideIn`, `inject`, `provide`, `provideRoot`, `resetRoot`, `disposeProviders`)
   - [build-tools.md](references/api/build-tools.md): `xaendarPlugin`, `buildLibrary`
   - [ssr.md](references/api/ssr.md): `@xaendar/ssr` (`renderToString`), `@xaendar/ssr/dom`

@@ -1,4 +1,5 @@
 import { _scope, _setExpressionInput } from '@xaendar/core';
+import { createFixture, destroyFixtures } from '@xaendar/core/testing';
 import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -21,17 +22,7 @@ afterAll(() => resetRoot());
  * computed signal instead, which the template binds, and mount nothing.
  */
 function mount(name: string): DocsDemoComponent {
-  const element = document.createElement('docs-demo');
-  if (!(element instanceof DocsDemoComponent)) {
-    throw new Error('docs-demo is not defined');
-  }
-
-  const context = _scope(null, { size: 7, nodes: 7 });
-  _setExpressionInput(context, element, { name: 'name', value: () => name, setter: _setExpressionInput });
-  _setExpressionInput(context, element, { name: 'heading', value: () => 'A demo', setter: _setExpressionInput });
-  document.body.append(element);
-
-  return element;
+  return createFixture(DocsDemoComponent, { inputs: { name, heading: 'A demo' } }).element;
 }
 
 /**
@@ -48,7 +39,7 @@ function create(name: string): DocsDemoComponent {
 }
 
 describe('DocsDemoComponent', () => {
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => destroyFixtures());
 
   /*
     The page is named, and not only its folder: the dev server answers a request for a folder it has no page

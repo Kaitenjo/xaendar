@@ -108,8 +108,8 @@ function cssTemplate(_name: string): string {
 /**
  * Generates the Vitest spec file content for a component.
  *
- * The spec mounts the component as `index.html` does, by adding its tag to the document, and checks that
- * it renders the placeholder of its template.
+ * The spec mounts the component with `createFixture` of `@xaendar/core/testing`, destroying it after each test,
+ * and checks that it renders the placeholder of its template.
  *
  * @param name - The component name used to derive the class name, the selector and the import
  *   path.
@@ -117,17 +117,18 @@ function cssTemplate(_name: string): string {
  */
 function specTemplate(name: string): string {
   const className = toComponentClassName(name);
-  return `import { describe, expect, it } from 'vitest';
+  return `import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ${className} } from './${name}.xd.component';
 
 describe('${className}', () => {
-  it('renders its template', () => {
-    const element = document.createElement('${name}');
-    document.body.append(element);
+  afterEach(() => destroyFixtures());
 
-    expect(element).toBeInstanceOf(${className});
-    expect(element.shadowRoot?.textContent).toContain('${name} works!');
-    element.remove();
+  it('renders its template', () => {
+    const fixture = createFixture(${className});
+
+    expect(fixture.element).toBeInstanceOf(${className});
+    expect(fixture.query('p')?.textContent).toContain('${name} works!');
   });
 });
 `;

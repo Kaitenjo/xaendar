@@ -24,7 +24,7 @@ language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusa
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
 the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
-service and the VS Code extension, sanitization and Trusted Types, defer-block testing helpers.
+service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`).
 
 ## Priorities
 
@@ -32,7 +32,7 @@ service and the VS Code extension, sanitization and Trusted Types, defer-block t
 | --- | --- | --- | --- | --- |
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☐ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
-| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☐ |
+| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
@@ -96,15 +96,14 @@ the template block in compiler and ssr-compiler, then the optional HTTP helper.
 
 ## 3. Component testing utilities
 
-**Today.** `@xaendar/core/testing` exports only defer-block helpers; `xd test` runs Vitest.
+**Done.** `@xaendar/core/testing` exports `createFixture` (inputs bound to signals and changed by `setInputs`,
+events listened to, `target` for DI providers, `query`/`queryAll` in the shadow root, `destroy` and `using`),
+`destroyFixtures` for an `afterEach`, `whenStable` (immune to fake timers); `xd generate component` writes a spec
+using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it.
 
-**Missing.** A fixture to mount a component with inputs, listen to its events, set inputs and wait for the effects to
-flush (`await fixture.whenStable()`), query inside shadow roots, override DI providers, and tear down; harness-like
-helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and forms; a recipe for Vitest browser mode and for
-Playwright component tests; testing of SSR output and of hydration mismatches.
-
-**Steps.** `createFixture` in `@xaendar/core/testing` (effect flushing through the effect queue), DI overrides in
-`@xaendar/di/testing`, CLI templates generating a spec with it, docs page `tools/testing`.
+**Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; a recipe
+for Vitest browser mode and Playwright component tests; testing the SSR output and hydration mismatches; a
+`tools/testing` guide page on the site (today the API pages and the CLI page cover it).
 
 ## 4. Internationalization
 

@@ -1,9 +1,61 @@
 # `@xaendar/core/testing`
 
-Helpers for specs.
-
+Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), and driving its `@defer` blocks.
 
 Importing it makes the `@defer` blocks rendered from then on findable by the specs.
+
+### createFixture (function)
+
+```ts
+createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: FixtureOptions<Component, Directives>): ComponentFixture<Component>
+```
+
+Mounts the component as a parent template would, through `createComponent`: `inputs` (values, not getters) are bound to signals and set before the mount, so `onInit` reads them; `events` listeners (a `vi.fn()`) receive what it dispatches. Appended to `target`, else to a `<div>` of its own in `document.body`, removed with it. The first render is synchronous; after a change `await fixture.whenStable()`. A required input left out throws, as in `createComponent`.
+
+### FixtureOptions (type)
+
+```ts
+FixtureOptions<Component, Directives> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
+  target?: Element;                  // stays once destroyed: give it providers (provide of @xaendar/di) before mounting
+  inputs?: FixtureInputs<Component>; // by binding name (alias); only these can change later through setInputs
+  events?: ExposableBindings<BindableEvents<Component>, ExposedEventListener>; // outputs, model change events, native events
+}
+```
+
+### FixtureInputs (type)
+
+The values of the inputs by binding name, each with the type it accepts from outside (its `transform`'s); exposed inputs of host directives take any value.
+
+### ComponentFixture (class)
+
+```ts
+class ComponentFixture<Component extends CustomElement> {
+  readonly element: Component;
+  query<Found extends Element = Element>(selector: string): Found | null;  // tag selectors typed as querySelector
+  queryAll<Found extends Element = Element>(selector: string): Found[];
+  setInputs(values: FixtureInputs<Component>): void;  // throws for an input not given to createFixture
+  whenStable(): Promise<void>;
+  destroy(): void;                                     // idempotent; also [Symbol.dispose] for `using`
+}
+```
+
+`query`/`queryAll` search the shadow root (the children when the component has no template), not nested shadow roots.
+
+### destroyFixtures (function)
+
+```ts
+destroyFixtures(): void
+```
+
+Destroys every fixture not destroyed yet: call it in `afterEach`.
+
+### whenStable (function)
+
+```ts
+whenStable(): Promise<void>
+```
+
+Resolves in a task of its own, once the effects, template updates and queries (all microtasks) ran; works under fake timers. Does not wait for modules loading (`@defer` content): use `vi.waitFor`.
 
 ### getDeferBlocks (function)
 
