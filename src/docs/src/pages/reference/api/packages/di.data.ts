@@ -137,7 +137,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'provideRoot',
       kind: 'function',
-      signature: 'function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void',
+      signature: 'function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): Promise<void>',
       members: [
         {
           name: 'providers',
@@ -154,12 +154,12 @@ export const DI_API: ApiPackage = {
     {
       name: 'provideInitializer',
       kind: 'function',
-      signature: 'function provideInitializer(initializer: (owner: Node) => void): InitializerProvider',
+      signature: 'function provideInitializer(initializer: (owner: Node) => unknown): InitializerProvider',
       members: [
         {
           name: 'initializer',
           group: 'parameters',
-          signature: 'initializer: (owner: Node) => void'
+          signature: 'initializer: (owner: Node) => unknown'
         }
       ],
       usage: [
@@ -209,12 +209,12 @@ export const DI_API: ApiPackage = {
     {
       name: 'InitializerProvider',
       kind: 'type',
-      signature: 'type InitializerProvider = { readonly initializer: (owner: Node) => void };',
+      signature: 'type InitializerProvider = { readonly initializer: (owner: Node) => unknown };',
       members: [
         {
           name: 'initializer',
           group: 'properties',
-          signature: 'readonly initializer: (owner: Node) => void'
+          signature: 'readonly initializer: (owner: Node) => unknown'
         }
       ]
     },

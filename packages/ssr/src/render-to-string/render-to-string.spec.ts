@@ -293,6 +293,52 @@ describe('renderToString', () => {
     expect(await renderToString(TryingParent)).toContain('<!--xd-t:1--><p><!---->Child failed</p></template>');
   });
 
+  it('starts the root of the document of the page, awaited, then the injector of each component, bound, before its onInit', async () => {
+    const log = new Array<string>();
+    const loaded = Promise.withResolvers<void>();
+    class InjectedChild extends CustomElement {
+      public onInit(): void {
+        log.push('child onInit');
+      }
+    }
+    class InjectedPage extends CustomElement {
+      public declare heading: () => string;
+      public onInit(): void {
+        log.push('page onInit');
+      }
+    }
+    const pageMetadata: DecoratorMetadataObject = {};
+    declareInput(InjectedPage, 'heading', '', pageMetadata);
+    Object.defineProperty(InjectedPage, Symbol.for('Symbol.metadata'), { value: pageMetadata });
+    customElements.define('injected-child', InjectedChild);
+    customElements.define('injected-page', InjectedPage);
+    _defineServerRender(InjectedChild, await compile('<i></i>'));
+    _defineServerRender(InjectedPage, await compile('<injected-child></injected-child>'));
+    // What @xaendar/di installs once initializers are given to it
+    const key = Symbol.for('xaendar.connected');
+    const started = globalThis as Record<symbol, unknown>;
+    started[key] = (node: { nodeType: number, parentNode: { nodeType: number } | null, constructor: { name: string }, heading?: () => string }) => {
+      if (node.nodeType === 9) {
+        log.push('document');
+        return loaded.promise;
+      }
+
+      log.push(`${node.constructor.name} in ${node.parentNode?.nodeType}${node.heading ? `, ${node.heading()}` : ''}`);
+      return undefined;
+    };
+    try {
+      const html = renderToString(InjectedPage, { heading: 'Home' });
+      await Promise.resolve();
+      expect(log).toEqual(['document']);
+      loaded.resolve();
+      await html;
+    } finally {
+      delete started[key];
+    }
+
+    expect(log).toEqual(['document', 'InjectedPage in 9, Home', 'page onInit', 'InjectedChild in 11', 'child onInit']);
+  });
+
   it('gives each component it constructs its parent in the browser: the document of the page, the shadow root rendering it, the component whose light DOM holds it, in the parts rendered later and after a @try too', async () => {
     const elements = new Map<string, InstanceType<typeof CustomElement>>();
     class ChainLeaf extends CustomElement {

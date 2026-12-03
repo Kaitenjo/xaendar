@@ -251,7 +251,7 @@ import { ConsoleLogger, Logger } from './app/logger';
 import { API_URL } from './app/tokens';
 
 loadSignals();
-// Before any value is injected: a value the root already created keeps its provider
+// Once, before the components are defined
 provideRoot([
   { token: API_URL, value: 'https://api.example.com' },
   { token: Logger, class: ConsoleLogger }
@@ -272,14 +272,19 @@ import { I18nService } from './app/i18n.service';
 import { RouterService } from './app/router.service';
 
 loadSignals();
-provideRoot([
+// The root starts at once: its initializers are called in this order, the asynchronous one awaited
+await provideRoot([
   I18nService,
   RouterService,
-  // Run once per document, in this order, before the root gives its first value
-  provideInitializer(() => inject(I18nService).use(navigator.language)),
+  provideInitializer(async () => {
+    // inject() works before the first await
+    const i18n = inject(I18nService);
+    await i18n.load(navigator.language);
+  }),
   provideInitializer(() => inject(RouterService).listen())
 ]);
 
+// The texts are loaded: the components can read them from their first render
 await import('./app/app.xd.component');`
 };
 
@@ -299,7 +304,7 @@ import { CartService } from './cart.service';
 })
 @Provide([
   CartService,
-  // Once per page, the first time a lookup reaches its providers: the cart is restored before anyone below reads it
+  // As each page is connected, before its own code runs: the cart is restored before anyone below reads it
   provideInitializer(() => inject(CartService).restore())
 ])
 export class ShopPageComponent extends CustomElement {}`

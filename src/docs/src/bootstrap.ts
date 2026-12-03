@@ -4,7 +4,7 @@ import { PagesService } from './core/pages/pages.service';
 import { RouterService } from './core/router/router.service';
 
 /*
-  The root of the document creates the services the components inject, and its initializers prepare them, so that
+  The root of the document creates the services the components inject, and its initializer prepares them, so that
   the texts of the current language and the module of the first page are loaded before any component reads them.
 
   Only the shell is imported here: the template of each component imports the components and directives it
@@ -18,24 +18,18 @@ import { RouterService } from './core/router/router.service';
   texts of the location are loaded meanwhile, so that the outlet displays them at once.
 */
 
-/**
- * What the initializer of the root loads, awaited before the shell is imported: an initializer is not awaited.
- */
-const loading = new Array<Promise<unknown>>();
-provideRoot([
+// The root starts at once, calling its initializer: the shell is imported once it is over
+await provideRoot([
   RouterService,
   I18nService,
   PagesService,
-  provideInitializer(() => {
+  provideInitializer(async () => {
     const router = inject(RouterService);
     const i18n = inject(I18nService);
     const pages = inject(PagesService);
     const { lang, path } = router.locationRoute();
-    loading.push(i18n.start(router), pages.loadInitialPage(router.path()), pages.loadPage(path), i18n.loadMessages(lang));
+    await Promise.all([i18n.start(router), pages.loadInitialPage(router.path()), pages.loadPage(path), i18n.loadMessages(lang)]);
   })
 ]);
-// The first injection reaches the root, which runs its initializer
-const router = inject(document, RouterService);
-await Promise.all(loading);
 await import('./shell/docs-app/docs-app.xd.component');
-router.followLocation();
+inject(document, RouterService).followLocation();

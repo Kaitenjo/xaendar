@@ -22,7 +22,8 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   [STATE]?: unknown;
   /**
-   * Whether the initializers of the node were called (see `INITIALIZED` of `injector.utils`).
+   * Whether the injector of the node started, calling its initializers (see `INITIALIZED` of `injector.utils`): `true`,
+   * or the promise of its asynchronous initializers.
    */
-  [INITIALIZED]?: boolean;
+  [INITIALIZED]?: true | Promise<void>;
 };

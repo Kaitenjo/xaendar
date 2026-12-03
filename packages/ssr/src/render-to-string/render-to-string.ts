@@ -6,6 +6,7 @@ import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerOutput } from '../types/server-output.type';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
+import { startInjector } from '../utils/injector-start/injector-start.util';
 import { _getServerRender } from '../utils/server-render-registry/server-render-registry.util';
 import { _createServerRuntime, _runOnServer } from '../utils/server-runtime/server-runtime.util';
 import { writeStyleElement } from '../utils/server-styles/server-styles.util';
@@ -54,6 +55,10 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * The server DOM must be installed, with `loadServerDom()` of `@xaendar/ssr/dom`, before the modules of `@xaendar/core`
  * and of the components are evaluated.
  *
+ * With `@xaendar/di`, the page has a document of its own, whose root starts before the root component is rendered: its
+ * initializers are called, the asynchronous ones awaited; each component then starts its injector before its `onInit`,
+ * as a browser connecting it does.
+ *
  * @example
  * ```ts
  * const html = await renderToString(ProductPageComponent, { productId: '42' }, { state: { 'product:42': product } });
@@ -67,14 +72,16 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
- *   transfer state cannot be written into the HTML, such as a function, or
- *   when the code of the component throws while it is rendered.
+ *   transfer state cannot be written into the HTML, such as a function, when an initializer of the root of the page
+ *   throws or rejects, or when the code of the component throws while it is rendered.
  */
 export async function renderToString<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<string> {
   const out: ServerOutput = [];
   const state = options?.state;
   const nonce = options?.nonce;
   const runtime = _createServerRuntime(state, nonce);
+  // The root of the document of the page starts first, its asynchronous initializers awaited
+  await _runOnServer(runtime, () => startInjector(runtime.parent));
   let stateScript = '';
   _runOnServer(runtime, () => {
     const selector = customElements.getName(component);

@@ -7,15 +7,18 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * providers of its parent classes, then its own; the provider given last wins for the same token.
  *
  * The providers belong to the class: an element holds nothing until a value of its providers is injected. A value
- * depending on the element is created by a `factory`, which receives it. Without decorators, call the decorator on the
- * class: `Provide([...])(MyElement)`, before its elements inject anything.
+ * depending on the element is created by a `factory`, which receives it. The initializers among them (see
+ * `provideInitializer`) are called as each element is connected, before the `connectedCallback` of the class: a
+ * subclass overriding it calls `super.connectedCallback()`. Without decorators, call the decorator on the class before
+ * defining it: `Provide([...])(MyElement)`, then `customElements.define(...)`.
  *
  * @template Values - The types of the values, in the order of the providers, inferred from their tokens.
  * @param providers - The providers: classes, objects naming a `token` with one of `value`, `class`, `factory` and
  *   `existing`, and initializers (see `provideInitializer`).
  * @returns The class decorator.
  * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer, once applied.
+ *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers already defined as a
+ *   custom element, once applied.
  *
  * @example
  * ```ts

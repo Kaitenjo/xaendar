@@ -15,6 +15,7 @@ import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
 import { writeNonceAttribute } from '../escape/escape.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
+import { startInjector } from '../injector-start/injector-start.util';
 import { _renderInTree } from '../server-runtime/server-runtime.util';
 import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
 
@@ -258,8 +259,8 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
 
 /**
  * Renders a component as the client does when it connects it, writing its start tag and its declarative shadow root:
- * the component is constructed and bound, then `onInit` runs and the template is rendered into the shadow root, the
- * stylesheet first, and the attributes and the classes `@HostAttribute` declares are written once the template is
+ * the component is constructed and bound, its injector starts, then `onInit` runs and the template is rendered into the
+ * shadow root, the stylesheet first, and the attributes and the classes `@HostAttribute` declares are written once the template is
  * rendered, before the start tag is, with the trigger hydrating the element its `@WebComponent` declares, if other than
  * `load`, in `data-xd-hydrate`. `afterRender` does not run, since nothing is rendered into a document.
  *
@@ -268,7 +269,8 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  * rendering only in the browser, so that its inputs are set before its `onInit` runs.
  *
  * Constructed, the element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), so that its
- * code finds its ancestors as in the browser; its template is rendered with its shadow root as the parent.
+ * code finds its ancestors as in the browser, and starts its injector (see `startInjector`), calling the initializers its
+ * class holds; its template is rendered with its shadow root as the parent.
  *
  * @param out - The output.
  * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
@@ -305,6 +307,8 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   }
 
   const serializedInputs = bind(element);
+  // Bound in its tree, its injector starts as a browser connecting it starts it, before its onInit
+  startInjector(element);
   element.onInit?.();
 
   // The start tag is written in its place once the template is rendered, with the attributes of the host
