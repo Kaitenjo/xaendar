@@ -3653,7 +3653,7 @@
           "error": {
             "title": "<code>@error</code>",
             "p1": "The <code>@error</code> is shown when the modules fail to load, for instance offline or after a deploy removed the old chunks. It gives the error a name, as <code>@catch</code> does, typed <code>unknown</code>:",
-            "p2": "Without <code>@error</code>, the error goes to the console and the <code>@placeholder</code> comes back."
+            "p2": "Without <code>@error</code> nothing handles the error: it is thrown as an uncaught one, reaching the <code>error</code> event of <code>window</code>, and the <code>@placeholder</code> comes back."
           }
         },
         "modules": {

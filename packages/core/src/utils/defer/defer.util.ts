@@ -12,6 +12,7 @@ import { addCleanup, blockAnchor, blockParent, clear, containerSlot, forEachChil
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTriggers, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
 /**
@@ -22,8 +23,8 @@ const NO_ELEMENTS: readonly Element[] = Object.freeze([]);
 /**
  * Renders a `@defer` block: its `@placeholder`, if any, until the first of its triggers fires, then its content, once
  * the modules of the components only the content renders are loaded. Meanwhile the `@loading` is shown, if any; when the
- * modules fail to load, the `@error` is rendered with the error, or, without one, the error is logged and the
- * `@placeholder` rendered again. The content is rendered once: the triggers are disarmed when the first one fires, and the
+ * modules fail to load, the `@error` is rendered with the error, or, without one, the error is reported as an uncaught
+ * one (see `reportError`) and the `@placeholder` rendered again. The content is rendered once: the triggers are disarmed when the first one fires, and the
  * `when` expression, read by a binding (see `_bindEffect`), fires once it is truthy.
  *
  * The triggers following `prefetch`, and the expression of the `when` following it, load the modules without rendering
@@ -359,8 +360,9 @@ function settle(run: DeferRun, task: NoArgsVoidFunction): void {
 }
 
 /**
- * Shows the `@error` of a block whose modules failed to load, or, without one, logs the error and shows the
- * `@placeholder` again: either way the block is released, having nothing left to do.
+ * Shows the `@error` of a block whose modules failed to load, which handles the error as a `catch` does, or, without
+ * one, reports the error as an uncaught one, nothing having handled it, and shows the `@placeholder` again: either way
+ * the block is released, having nothing left to do.
  *
  * @param run - The block.
  * @param failure - The error the modules failed to load with.
@@ -370,7 +372,7 @@ function fail(run: DeferRun, failure: unknown): void {
   if (error) {
     show(run, 'error', error, failure);
   } else {
-    console.error(failure);
+    reportError(failure);
     show(run, 'placeholder', placeholder);
   }
 
