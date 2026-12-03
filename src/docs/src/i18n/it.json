@@ -4121,7 +4121,7 @@
           "meanwhile": {
             "title": "Mentre aspetta",
             "p1": "Gli eventi sul contenuto vengono registrati: <code>click</code>, <code>dblclick</code>, <code>input</code>, <code>change</code>, <code>submit</code>, <code>keydown</code>, <code>keyup</code>, <code>focusin</code> e <code>focusout</code>. Vengono fermati, e ripetuti in ordine quando il contenuto è idratato, con l’azione predefinita impedita; un <code>submit</code> viene trattenuto, perché lascerebbe la pagina.",
-            "p2": "Lo stato può cambiare nel frattempo: un <code>@if</code> o un testo del contenuto mostra l’HTML del server finché non si idrata, poi ciò che differisce viene renderizzato di nuovo, senza warning. Se i moduli non si caricano, l’errore va in console e il contenuto resta com’è.",
+            "p2": "Lo stato può cambiare nel frattempo: un <code>@if</code> o un testo del contenuto mostra l’HTML del server finché non si idrata, poi ciò che differisce viene renderizzato di nuovo, senza warning. Se i moduli non si caricano, nessuno gestisce l’errore: viene lanciato come errore non gestito, e raggiunge l’evento <code>error</code> di <code>window</code>, e il contenuto resta com’è.",
             "p3": "I moduli dei componenti che renderizza solo il contenuto vengono caricati quando un trigger scatta: la build ne fa chunk a parte. Un componente che il template renderizza anche altrove arriva con il template.",
             "p4": "In una pagina renderizzata nel browser, come quella che un router crea dopo una navigazione, i trigger non contano: il contenuto renderizza appena i moduli dei suoi componenti sono caricati, e l’opzione di un componente non fa nulla."
           }

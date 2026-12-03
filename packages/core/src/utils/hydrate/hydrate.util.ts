@@ -9,6 +9,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
 import { armTriggers, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
 /**
@@ -24,7 +25,8 @@ const NO_NODES: readonly Node[] = Object.freeze([]);
  * on it are recorded, unless only `when` triggers it. Once a trigger fires and the modules of the components only the
  * content renders are loaded, the content adopts its nodes, the components it holds hydrate whatever their
  * `@WebComponent` declares, and the events are replayed. What the state changed meanwhile is rendered again, without
- * warnings. When the modules fail to load, the error is logged and the content stays inert.
+ * warnings. When the modules fail to load, the error is reported as an uncaught one (see `reportError`), nothing handling
+ * it, and the content stays inert.
  *
  * `visible`, `interaction` and `hover` watch the elements of the content: content the server rendered without elements
  * waits for the browser to be idle in their place. The `when` expression is read by a binding (see `bindWhen`), and
@@ -209,7 +211,7 @@ function loadModules(run: HydrateRun): Promise<unknown> {
 
 /**
  * Loads the modules of the content of a block without hydrating it: a failed prefetch is not reported, the trigger
- * hydrating the content logs its error.
+ * hydrating the content reports its error.
  *
  * @param run - The block, whose `load` is defined.
  */
@@ -219,7 +221,7 @@ function prefetchModules(run: HydrateRun): void {
 
 /**
  * Runs a task once the modules of the content of a block are loaded, while the block is rendered: when they fail to load,
- * the error is logged and `onError` runs.
+ * the error is reported as an uncaught one and `onError` runs.
  *
  * @param run - The block.
  * @param onLoad - The task.
@@ -233,7 +235,7 @@ function load(run: HydrateRun, onLoad: NoArgsVoidFunction, onError?: NoArgsVoidF
 
   loadModules(run).then(() => run.active && onLoad(), (error: unknown) => {
     if (run.active) {
-      console.error(error);
+      reportError(error);
       onError?.();
     }
   });

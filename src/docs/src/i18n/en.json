@@ -4121,7 +4121,7 @@
           "meanwhile": {
             "title": "While it waits",
             "p1": "The events on the content are recorded: <code>click</code>, <code>dblclick</code>, <code>input</code>, <code>change</code>, <code>submit</code>, <code>keydown</code>, <code>keyup</code>, <code>focusin</code> and <code>focusout</code>. They are stopped, and replayed in order once the content is hydrated, with their default action prevented; a <code>submit</code> is held, since it would leave the page.",
-            "p2": "The state can change meanwhile: an <code>@if</code> or a text of the content shows the HTML of the server until it hydrates, then what differs is rendered again, without warnings. When the modules fail to load, the error is logged and the content stays as it is.",
+            "p2": "The state can change meanwhile: an <code>@if</code> or a text of the content shows the HTML of the server until it hydrates, then what differs is rendered again, without warnings. When the modules fail to load, nothing handles the error: it is thrown as an uncaught one, reaching the <code>error</code> event of <code>window</code>, and the content stays as it is.",
             "p3": "The modules of the components only the content renders are loaded when a trigger fires: the build makes them chunks of their own. A component the template renders anywhere else loads with the template.",
             "p4": "In a page rendered in the browser, such as one a router creates after a navigation, the triggers do not count: the content renders as soon as the modules of its components are loaded, and the option of a component does nothing."
           }

@@ -4,6 +4,9 @@ import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
+import { reportError } from '../report-error/report-error.util';
+
+vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -42,7 +45,7 @@ const parse = (html: string) => {
 };
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.mocked(reportError).mockClear();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
@@ -62,7 +65,7 @@ describe('_hydrate', () => {
       expect(parent.innerHTML).toBe('<b></b><!--hydrate-->');
     });
 
-    it('renders the content once its modules are loaded, or logs the error when they fail to load', async () => {
+    it('renders the content once its modules are loaded, or reports the error when they fail to load', async () => {
       const parent = document.createElement('div');
       let loaded!: () => void;
       const error = new Error('offline');
@@ -74,7 +77,7 @@ describe('_hydrate', () => {
       await flush();
 
       expect(parent.innerHTML).toBe('<b></b><!--hydrate-->');
-      expect(console.error).toHaveBeenCalledWith(error);
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
     });
 
     it('does nothing once its context is destroyed while its modules load', async () => {
@@ -92,7 +95,7 @@ describe('_hydrate', () => {
       await flush();
 
       expect(content).not.toHaveBeenCalled();
-      expect(console.error).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
     });
 
     it('removes the content with its context', () => {
@@ -282,17 +285,17 @@ describe('_hydrate', () => {
       expect(content).not.toHaveBeenCalled();
     });
 
-    it('reports nothing when the prefetch fails, the trigger hydrating the content logging the error', async () => {
+    it('reports nothing when the prefetch fails, the trigger hydrating the content reporting the error', async () => {
       const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
       const failure = new Error('offline');
 
       _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], prefetch: ['load'], load: () => Promise.reject(failure), content: block('button') });
       await flush();
-      expect(console.error).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
       parent.querySelector('button')!.click();
       await flush();
 
-      expect(console.error).toHaveBeenCalledWith(failure);
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
     });
 
     it('waits for the browser to be idle in place of visible and interaction when the server rendered no element, without warnings for what changed meanwhile', async () => {
@@ -370,7 +373,7 @@ describe('_hydrate', () => {
       expect(clicks).toHaveBeenCalledOnce();
     });
 
-    it('logs the error and leaves the content inert, its events no longer recorded, when the modules fail to load', async () => {
+    it('reports the error and leaves the content inert, its events no longer recorded, when the modules fail to load', async () => {
       const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
       const error = new Error('offline');
       const content = block('button');
@@ -382,7 +385,7 @@ describe('_hydrate', () => {
       await flush();
       parent.querySelector('button')!.click();
 
-      expect(console.error).toHaveBeenCalledWith(error);
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
       expect(content).not.toHaveBeenCalled();
       expect(clicks).toHaveBeenCalledOnce();
       expect(parent.innerHTML).toBe('<button>x</button><!--/xd-h-->');
