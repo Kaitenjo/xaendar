@@ -311,6 +311,29 @@ export class ShopPageComponent extends CustomElement {}`
 };
 
 /**
+ * The snippet `settings-page.xd.component.ts` connecting once its initializers are over, shown by the API reference of
+ * di.
+ */
+export const WAIT_FOR_CONNECTION: SourceFile = {
+  name: 'settings-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { inject, Provide, provideInitializer } from '@xaendar/di';
+import { SettingsService } from './settings.service';
+
+@WebComponent({
+  selector: 'ex-settings-page',
+  templateUrl: './settings-page.xd.component.html'
+})
+@Provide([
+  SettingsService,
+  provideInitializer(() => inject(SettingsService).load())
+], { waitForConnection: true })
+// onInit and the template run once the settings are loaded: they read them without waiting
+export class SettingsPageComponent extends CustomElement {}`
+};
+
+/**
  * The snippet `cart-badge.xd.component.spec.ts`, shown by the API reference of di.
  */
 export const TEST_ROOT: SourceFile = {

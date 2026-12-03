@@ -5,7 +5,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, ROOT_INITIALIZERS, SHOP_PAGE, TEST_ROOT, TOKENS } from '../../reference/api/packages/di.snippets.ts'
+@import { CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, ROOT_INITIALIZERS, SHOP_PAGE, TEST_ROOT, TOKENS, WAIT_FOR_CONNECTION } from '../../reference/api/packages/di.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.dependencyInjection.eyebrow') }
@@ -57,6 +57,8 @@
 <docs-code snippet="{ROOT_INITIALIZERS}" />
 <p @@htmlTranslation(key="pages.patterns.dependencyInjection.initializers.p2") />
 <docs-code snippet="{ELEMENT_INITIALIZER}" />
+<p @@htmlTranslation(key="pages.patterns.dependencyInjection.initializers.p3") />
+<docs-code snippet="{WAIT_FOR_CONNECTION}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.dependencyInjection.root.title') }

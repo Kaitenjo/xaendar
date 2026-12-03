@@ -625,7 +625,7 @@ describe('provideInitializer', () => {
     const Element = class extends HTMLElement {};
     customElements.define(`x-element-${tags++}`, Element);
     defineClassProviders(Element, [{ token: API_URL, value: '/api' }]);
-    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(`holds initializers and is already defined as <x-element-${tags - 1}>`);
+    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(`holds initializers or waits for them, and is already defined as <x-element-${tags - 1}>`);
   });
 
   it('calls them again at the next connection once the providers are disposed of', () => {
@@ -666,9 +666,9 @@ describe('provideInitializer', () => {
       provideInitializer(() => order.push('second')),
       provideInitializer(() => Promise.reject(new Error('failed'))),
       provideInitializer(() => order.push('last'))
-    ]);
+    ], { waitForConnection: true });
     customElements.define(`x-element-${tags++}`, Element);
-    // Started as the server does, which gives the promise a connection drops
+    // Started as the server does, which gives the promise of an element waiting for its injectors
     const pending = serverConnect(new Element());
     expect(order).toEqual(['first']);
     first.resolve();
@@ -683,7 +683,7 @@ describe('provideInitializer', () => {
       provideInitializer(() => {
         throw new Error('thrown');
       })
-    ]);
+    ], { waitForConnection: true });
     customElements.define(`x-element-${tags++}`, Element);
     await expect(serverConnect(new Element())).rejects.toThrow('thrown');
   });
@@ -728,7 +728,7 @@ describe('provideInitializer', () => {
     expect(() => document.body.append(failing)).toThrow('failed');
     connect([provideInitializer(below)], failing);
     const Rejecting = class extends HTMLElement {};
-    defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected')))]);
+    defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected')))], { waitForConnection: true });
     customElements.define(`x-element-${tags++}`, Rejecting);
     const rejecting = new Rejecting();
     const Below = class extends HTMLElement {};
@@ -737,9 +737,9 @@ describe('provideInitializer', () => {
     const element = new Below();
     rejecting.append(element);
     const pending = serverConnect(rejecting);
-    const waiting = serverConnect(element);
+    expect(serverConnect(element)).toBeUndefined();
     await expect(pending).rejects.toThrow('rejected');
-    await expect(waiting).resolves.toBeUndefined();
+    await flush();
     expect(below).not.toHaveBeenCalled();
   });
 
@@ -792,7 +792,7 @@ describe('provideInitializer', () => {
       public readonly nodeType = 1;
       public readonly parentNode = { nodeType: 11, parentNode: null, host };
     };
-    defineClassProviders(ServerElement as never, [provideInitializer(initializer)]);
+    defineClassProviders(ServerElement as never, [provideInitializer(initializer)], { waitForConnection: true });
     await expect(serverConnect(new ServerElement())).rejects.toThrow('root failed');
     expect(initializer).not.toHaveBeenCalled();
   });
@@ -924,6 +924,173 @@ describe('provideInitializer', () => {
     expect(serverConnect(element)).toBeUndefined();
     expect(serverConnect(new ServerElement())).toBeUndefined();
     expect(order).toEqual(['root 9', 'element', 'root 9', 'element']);
+  });
+
+  describe('waitForConnection', () => {
+    /**
+     * What the specs use of the process of Node, whose types they do not load.
+     */
+    type NodeProcess = {
+      listeners(event: string): Array<(reason: unknown) => void>;
+      removeAllListeners(event: string): void;
+      on(event: string, listener: (reason: unknown) => void): void;
+      off(event: string, listener: (reason: unknown) => void): void;
+    };
+
+    /**
+     * Collects the rejections left unhandled while code runs, which a browser reports: the ones of Vitest put back after.
+     */
+    async function unhandled(run: () => Promise<void>): Promise<unknown[]> {
+      const { process } = globalThis as unknown as { process: NodeProcess };
+      const reasons = new Array<unknown>();
+      const listeners = process.listeners('unhandledRejection');
+      const listener = (reason: unknown): void => {
+        reasons.push(reason);
+      };
+      process.removeAllListeners('unhandledRejection');
+      process.on('unhandledRejection', listener);
+      try {
+        await run();
+        await new Promise(resolve => setTimeout(resolve, 10));
+      } finally {
+        process.off('unhandledRejection', listener);
+        for (const previous of listeners) {
+          process.on('unhandledRejection', previous);
+        }
+      }
+
+      return reasons;
+    }
+
+    /**
+     * Defines a custom element logging its connections and disconnections, its own or inherited.
+     */
+    function defineLogged(log: string[], providers: readonly (Provider | InitializerProvider)[], inherited = false): new () => HTMLElement {
+      const Base = class extends HTMLElement {
+        public connectedCallback(): void {
+          log.push('connected');
+        }
+
+        public disconnectedCallback(): void {
+          log.push('disconnected');
+        }
+      };
+      const Element = inherited ? class extends Base {} : class extends HTMLElement {
+        public connectedCallback(): void {
+          log.push('connected');
+        }
+
+        public disconnectedCallback(): void {
+          log.push('disconnected');
+        }
+      };
+      defineClassProviders(Element, providers, { waitForConnection: true });
+      customElements.define(`x-element-${tags++}`, Element);
+      return Element;
+    }
+
+    it('connects an element once its initializers are over, at once when they are', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const Element = defineLogged(log, [provideInitializer(() => {
+        log.push('init');
+        return loaded.promise;
+      }), provideInitializer(() => log.push('init last'))]);
+      const element = new Element();
+      document.body.append(element);
+      expect(log).toEqual(['init']);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['init', 'init last', 'connected']);
+      element.remove();
+      document.body.append(element);
+      expect(log).toEqual(['init', 'init last', 'connected', 'disconnected', 'connected']);
+    });
+
+    it('neither connects nor disconnects an element removed while it waits, and connects it once if inserted again', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const Element = defineLogged(log, [provideInitializer(() => loaded.promise)], true);
+      const element = new Element();
+      document.body.append(element);
+      element.remove();
+      document.body.append(element);
+      document.body.append(element);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['connected']);
+      const removed = new Element();
+      document.body.append(removed);
+      removed.remove();
+      await flush();
+      expect(log).toEqual(['connected']);
+    });
+
+    it('waits for the injectors above an element without initializers of its own', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const page = connect([provideInitializer(() => loaded.promise)]);
+      const Element = defineLogged(log, []);
+      page.append(new Element());
+      expect(log).toEqual([]);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['connected']);
+      page.append(new Element());
+      expect(log).toEqual(['connected', 'connected']);
+    });
+
+    it('waits through a subclass declaring its own providers without the option', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const Parent = defineLogged(log, [provideInitializer(() => loaded.promise)]);
+      const Child = class extends Parent {};
+      defineClassProviders(Child, [provideInitializer(() => log.push('child init'))]);
+      customElements.define(`x-element-${tags++}`, Child);
+      document.body.append(new Child());
+      expect(log).toEqual([]);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['child init', 'connected']);
+    });
+
+    it('never connects an element whose initializers, or the ones above it, failed, reporting the error', async () => {
+      const log = new Array<string>();
+      const reasons = await unhandled(async () => {
+        const Failing = defineLogged(log, [provideInitializer(() => Promise.reject(new Error('rejected')))]);
+        const failing = new Failing();
+        document.body.append(failing);
+        await flush();
+        failing.append(new (defineLogged(log, []))());
+        failing.remove();
+        document.body.append(failing);
+      });
+      expect(log).toEqual([]);
+      // Connected again, each one reports it again
+      const failed = (tag: number) => `The initializers of <x-element-${tag}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`;
+      expect(reasons.map(reason => (reason as Error).message).sort()).toEqual(['rejected', failed(tags - 1), failed(tags - 1), failed(tags - 2)].sort());
+    });
+
+    it('gives the server the promise an element waiting for its injectors renders after', async () => {
+      const loaded = deferred();
+      const Plain = class {
+        public readonly nodeType = 1;
+        public readonly parentNode = { nodeType: 9, parentNode: null };
+      };
+      defineClassProviders(Plain as never, [provideInitializer(() => loaded.promise)]);
+      const plain = new Plain();
+      const Waiting = class {
+        public readonly nodeType = 1;
+        public readonly parentNode = plain;
+      };
+      defineClassProviders(Waiting as never, [], { waitForConnection: true });
+      expect(serverConnect(plain)).toBeUndefined();
+      const waiting = serverConnect(new Waiting());
+      expect(waiting).toBeInstanceOf(Promise);
+      loaded.resolve();
+      await expect(waiting).resolves.toBeUndefined();
+      expect(serverConnect(new Waiting())).toBeUndefined();
+    });
   });
 
   it('rejects an entry that is neither a provider nor an initializer', () => {

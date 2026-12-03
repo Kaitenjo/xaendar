@@ -10,6 +10,7 @@ export type * from './types/initializer-provider.type';
 export type * from './types/inject-options.type';
 export type * from './types/merge-inject-options.type';
 export type * from './types/optional-inject-options.type';
+export type * from './types/provide-options.type';
 export type * from './types/provider.type';
 export type * from './types/providers-of.type';
 export type * from './types/token.type';

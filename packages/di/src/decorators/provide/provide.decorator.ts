@@ -1,3 +1,4 @@
+import type { ProvideOptions } from '../../types/provide-options.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import { defineClassProviders } from '../../utils/injector/injector.utils';
 
@@ -12,13 +13,18 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * subclass overriding it calls `super.connectedCallback()`. Without decorators, call the decorator on the class before
  * defining it: `Provide([...])(MyElement)`, then `customElements.define(...)`.
  *
+ * With `waitForConnection`, an element connects once its initializers, and the ones of the injectors above it, are
+ * over: its `connectedCallback`, and for a Xaendar component its `onInit` and its render, run then, never when one
+ * failed; removed meanwhile, it is neither connected nor disconnected. On the server the component is rendered then.
+ *
  * @template Values - The types of the values, in the order of the providers, inferred from their tokens.
  * @param providers - The providers: classes, objects naming a `token` with one of `value`, `class`, `factory` and
  *   `existing`, and initializers (see `provideInitializer`).
+ * @param options - `waitForConnection: true` to connect the elements once their injectors are over.
  * @returns The class decorator.
  * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers already defined as a
- *   custom element, once applied.
+ *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers, or waiting for them,
+ *   already defined as a custom element, once applied.
  *
  * @example
  * ```ts
@@ -30,8 +36,12 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  *   { token: STORE, existing: CartService }
  * ])
  * class ShopPage extends HTMLElement {}
+ *
+ * // Rendered once the settings are loaded
+ * \@Provide([SettingsService, provideInitializer(() => inject(SettingsService).load())], { waitForConnection: true })
+ * class SettingsPage extends HTMLElement {}
  * ```
  */
-export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void {
-  return target => defineClassProviders(target, providers);
+export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void {
+  return target => defineClassProviders(target, providers, options);
 }

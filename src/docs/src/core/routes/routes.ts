@@ -227,7 +227,7 @@ export const NAV: readonly NavSection[] = [
         page('patterns/routing', 'router hash navigation'),
         page('patterns/theming', 'theme dark light css variables'),
         page('patterns/lists', 'table crud add remove'),
-        page('patterns/dependency-injection', 'dependency injection di inject Inject Provide ProvideIn provideRoot provideInitializer DIToken token service injector providers multi merge root disposeProviders')
+        page('patterns/dependency-injection', 'dependency injection di inject Inject Provide ProvideIn provideRoot provideInitializer waitForConnection DIToken token service injector providers multi merge root disposeProviders')
       ])
     ]
   },

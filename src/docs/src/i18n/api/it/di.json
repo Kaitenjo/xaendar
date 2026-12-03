@@ -1,9 +1,10 @@
 {
   "Provide": {
     "summary": "Dichiara i provider degli elementi di una classe: ogni elemento dà i loro valori a sé stesso e ai nodi sotto di lui, il suo shadow root compreso.",
-    "description": "<p>I provider appartengono alla classe: un elemento non tiene nulla finché uno dei loro valori non viene iniettato sotto di lui, poi il valore viene creato una volta per quell’elemento e tenuto da lui. Ogni elemento della classe ha i propri valori, e i nodi sotto un elemento trovano quello più vicino, risalendo i genitori e da uno shadow root al suo host. Un elemento scritto nel light DOM di un componente, e mostrato da uno dei suoi slot, trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto.</p><p>Un provider è una classe, token di sé stessa, o un oggetto che nomina il suo <code>token</code> e uno fra <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code> (vedi <a href=\"#/it/reference/api/di/Provider\"><code>Provider</code></a>). Ogni valore è controllato rispetto al tipo del suo token. In una lista, per lo stesso token vince il provider dato per ultimo. Una sottoclasse ha i provider delle classi da cui deriva, poi i propri.</p><p>Il decorator funziona su qualsiasi custom element, scritto con Xaendar o no. I suoi initializer (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vengono chiamati quando ogni elemento viene connesso, prima del <code>connectedCallback</code> della classe: una sottoclasse che lo ridefinisce chiama <code>super.connectedCallback()</code>. Senza decorator, chiamalo sulla classe prima di definirla: <code>Provide([...])(MyElement)</code>, poi <code>customElements.define</code>; una classe con degli initializer già definita lancia un <code>TypeError</code>. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code> quando il decorator viene applicato.</p>",
+    "description": "<p>I provider appartengono alla classe: un elemento non tiene nulla finché uno dei loro valori non viene iniettato sotto di lui, poi il valore viene creato una volta per quell’elemento e tenuto da lui. Ogni elemento della classe ha i propri valori, e i nodi sotto un elemento trovano quello più vicino, risalendo i genitori e da uno shadow root al suo host. Un elemento scritto nel light DOM di un componente, e mostrato da uno dei suoi slot, trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto.</p><p>Un provider è una classe, token di sé stessa, o un oggetto che nomina il suo <code>token</code> e uno fra <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code> (vedi <a href=\"#/it/reference/api/di/Provider\"><code>Provider</code></a>). Ogni valore è controllato rispetto al tipo del suo token. In una lista, per lo stesso token vince il provider dato per ultimo. Una sottoclasse ha i provider delle classi da cui deriva, poi i propri.</p><p>Il decorator funziona su qualsiasi custom element, scritto con Xaendar o no. I suoi initializer (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) vengono chiamati quando ogni elemento viene connesso, prima del <code>connectedCallback</code> della classe: una sottoclasse che lo ridefinisce chiama <code>super.connectedCallback()</code>. Senza decorator, chiamalo sulla classe prima di definirla: <code>Provide([...])(MyElement)</code>, poi <code>customElements.define</code>; una classe con degli initializer già definita lancia un <code>TypeError</code>. Un provider che non è né una classe né un oggetto con un token e un solo modo di avere il valore lancia un <code>TypeError</code> quando il decorator viene applicato.</p><p>Con <code>waitForConnection</code> (vedi <a href=\"#/it/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>), un elemento si connette quando i suoi initializer, e quelli degli injector sopra di lui, sono finiti: il suo <code>connectedCallback</code>, e per un componente Xaendar il suo <code>onInit</code> e il suo render, vengono eseguiti allora. Spenta di default: aspettano solo gli initializer.</p>",
     "members": {
-      "providers": "<p>I provider degli elementi della classe (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+      "providers": "<p>I provider degli elementi della classe (vedi <a href=\"#/it/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>",
+      "options": "<p>Se gli elementi si connettono quando i loro injector sono finiti (vedi <a href=\"#/it/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>).</p>"
     },
     "usage": {
       "declaring": {
@@ -17,6 +18,10 @@
       "withoutDecorators": {
         "title": "Senza Xaendar e senza decorator",
         "body": "<p>Un custom element semplice dà valori chiamando il decorator sulla sua classe, e li inietta con <code>inject(this, token)</code> una volta connesso.</p>"
+      },
+      "waiting": {
+        "title": "Renderizzare quando i servizi sono pronti",
+        "body": "<p>La pagina carica le sue impostazioni quando viene connessa, e renderizza una volta caricate: il suo codice e il suo template le leggono senza aspettare.</p>"
       }
     }
   },
@@ -208,6 +213,19 @@
       "token": "<p>Il token con cui il valore viene iniettato.</p>",
       "existing": "<p>Il token di cui viene dato il valore.</p>",
       "multi": "<p>Se il provider dà un elemento dell’array che il suo token inietta, invece del valore intero: implicito per un token multiplo, <code>true</code> per aggiungere un elemento a un token di tipo array non multiplo. I provider di un token in un nodo, o nella radice, danno tutti elementi, o tutti il valore intero: mescolarli lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "ProvideOptions": {
+    "summary": "Le opzioni di @Provide.",
+    "description": "<p>Prese da <a href=\"#/it/reference/api/di/Provide\"><code>@Provide</code></a>: di default i suoi elementi si connettono subito, e solo i loro initializer aspettano quelli sopra di loro (vedi <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>).</p>",
+    "members": {
+      "waitForConnection": "<p>Se gli elementi della classe, e delle sue sottoclassi, si connettono quando i loro injector sono finiti: i loro initializer, e quelli degli injector sopra di loro, radice compresa, quelli asincroni attesi. Il loro <code>connectedCallback</code> viene eseguito allora, e per un componente Xaendar il suo <code>onInit</code> e il suo render, così che anche i componenti del suo template vengono creati allora; i componenti del suo light DOM renderizzano da soli. Quando uno fallisce l’elemento non viene mai connesso, e l’errore viene segnalato. Rimosso nel frattempo, non viene né connesso né disconnesso. Sul server, il componente viene renderizzato quando sono finiti, e la pagina fallisce quando uno fallisce.</p>"
+    },
+    "usage": {
+      "waiting": {
+        "title": "Una pagina che aspetta le sue impostazioni",
+        "body": "<p>Le impostazioni vengono caricate prima che la pagina esegua qualsiasi codice: niente in lei ha bisogno di un flag che dica se lo sono.</p>"
+      }
     }
   },
   "InjectOptions": {

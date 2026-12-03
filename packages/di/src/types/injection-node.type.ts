@@ -1,4 +1,4 @@
-import type { INITIALIZED, STATE } from '../utils/injector/injector.utils';
+import type { DEFERRED, INITIALIZED, STATE } from '../utils/injector/injector.utils';
 
 /**
  * A node as the injector reads it: a node of the DOM, of the server DOM of `@xaendar/ssr`, or the root of the nodes no
@@ -26,4 +26,9 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    * `injector.utils`).
    */
   [INITIALIZED]?: boolean | Promise<boolean>;
+  /**
+   * The connection of an element waiting for its injectors, not forwarded yet to its class (see `DEFERRED` of
+   * `injector.utils`).
+   */
+  [DEFERRED]?: Promise<void>;
 };

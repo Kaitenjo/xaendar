@@ -9,10 +9,11 @@ The lookup goes from the node up through `parentNode` and from a shadow root to 
 ### Provide (decorator)
 
 ```ts
-Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void
+Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void
+type ProvideOptions = { readonly waitForConnection?: boolean }
 ```
 
-Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Initializers among them (`provideInitializer`) run as each element connects, before the class's `connectedCallback` (a subclass overriding it calls `super.connectedCallback()`). Without decorators: `Provide([...])(MyElement)` before `customElements.define` (a class holding initializers already defined throws a `TypeError`). A `factory` receives the providing element: a per-element value without a closure per element.
+Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Initializers among them (`provideInitializer`) run as each element connects, before the class's `connectedCallback` (a subclass overriding it calls `super.connectedCallback()`). Without decorators: `Provide([...])(MyElement)` before `customElements.define` (a class holding initializers or waiting, already defined, throws a `TypeError`). `{ waitForConnection: true }` (off by default; subclasses inherit it): the element connects once its initializers and the ones above it (root included) are over: its `connectedCallback`, so a Xaendar component's `onInit` and render (and the components its template creates), run then; never when one fails (error reported); removed meanwhile, neither connected nor disconnected; its light DOM components render on their own. On the server the component renders then (an async part of the output); a failure fails the page (no `@try` catches it). Use it when the component's code needs the services set up, instead of flags. A `factory` receives the providing element: a per-element value without a closure per element.
 
 ```ts
 @WebComponent({ selector: 'ex-shop-page', templateUrl: './shop-page.xd.component.html' })

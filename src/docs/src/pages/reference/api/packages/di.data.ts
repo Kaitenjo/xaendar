@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_CONNECTION } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -10,17 +10,23 @@ export const DI_API: ApiPackage = {
     {
       name: 'Provide',
       kind: 'decorator',
-      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void',
+      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void',
       members: [
         {
           name: 'providers',
           group: 'parameters',
           signature: 'providers: ProvidersOf<Values>'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: ProvideOptions'
         }
       ],
       usage: [
         { key: 'declaring', snippets: [SHOP_PAGE, SHOP_PAGE_TEMPLATE] },
         { key: 'element', snippets: [PRODUCT_CARD] },
+        { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] },
         { key: 'withoutDecorators', snippets: [PLAIN_ELEMENT] }
       ],
       guides: ['patterns/dependency-injection', 'signals/shared-state']
@@ -304,6 +310,21 @@ export const DI_API: ApiPackage = {
           group: 'properties',
           signature: 'readonly multi?: boolean'
         }
+      ]
+    },
+    {
+      name: 'ProvideOptions',
+      kind: 'type',
+      signature: 'type ProvideOptions = {\n  readonly waitForConnection?: boolean;\n};',
+      members: [
+        {
+          name: 'waitForConnection',
+          group: 'options',
+          signature: 'readonly waitForConnection?: boolean'
+        }
+      ],
+      usage: [
+        { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] }
       ]
     },
     {

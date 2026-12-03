@@ -13,8 +13,10 @@ const CONNECTED = Symbol.for('xaendar.connected');
  * are called before its `onInit`. Nothing without `@xaendar/di` or without initializers.
  *
  * @param node - The node.
- * @returns The promise of the asynchronous initializers, `undefined` when there is none.
- * @throws What an initializer throws.
+ * @returns What the node waits for before being rendered: for the document, the initializers of its root; for an
+ *   element waiting for its injectors (`waitForConnection` of `@Provide`), its own and the ones above it. Rejected when
+ *   one fails; `undefined` when there is nothing to wait for.
+ * @throws What an initializer called at once throws.
  */
 export function startInjector(node: object): PromiseLike<void> | undefined {
   const connected = (globalThis as Record<symbol, ((node: object) => PromiseLike<void> | undefined) | undefined>)[CONNECTED];
