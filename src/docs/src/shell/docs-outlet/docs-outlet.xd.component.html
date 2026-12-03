@@ -14,6 +14,11 @@
 @import lazy { ComponentsSecurityPage } from '../../pages/components/security/security.xd.component.ts'
 @import lazy { ComponentsStylingPage } from '../../pages/components/styling/styling.xd.component.ts'
 @import lazy { ComponentsTwoWayBindingPage } from '../../pages/components/two-way-binding/two-way-binding.xd.component.ts'
+@import lazy { DependencyInjectionInitializersPage } from '../../pages/dependency-injection/initializers/initializers.xd.component.ts'
+@import lazy { DependencyInjectionInjectingPage } from '../../pages/dependency-injection/injecting/injecting.xd.component.ts'
+@import lazy { DependencyInjectionOverviewPage } from '../../pages/dependency-injection/overview/overview.xd.component.ts'
+@import lazy { DependencyInjectionProvidersPage } from '../../pages/dependency-injection/providers/providers.xd.component.ts'
+@import lazy { DependencyInjectionTokensPage } from '../../pages/dependency-injection/tokens/tokens.xd.component.ts'
 @import lazy { DirectivesAnimationsPage } from '../../pages/directives/animations/animations.xd.component.ts'
 @import lazy { DirectivesClassPage } from '../../pages/directives/class/class.xd.component.ts'
 @import lazy { DirectivesComponentOutletPage } from '../../pages/directives/component-outlet/component-outlet.xd.component.ts'
@@ -34,7 +39,6 @@
 @import lazy { NotFoundPage } from '../../pages/not-found/not-found.xd.component.ts'
 @import lazy { OverviewPage } from '../../pages/overview/overview.xd.component.ts'
 @import lazy { PatternsAsyncDataPage } from '../../pages/patterns/async-data/async-data.xd.component.ts'
-@import lazy { PatternsDependencyInjectionPage } from '../../pages/patterns/dependency-injection/dependency-injection.xd.component.ts'
 @import lazy { PatternsFormsPage } from '../../pages/patterns/forms/forms.xd.component.ts'
 @import lazy { PatternsListsPage } from '../../pages/patterns/lists/lists.xd.component.ts'
 @import lazy { PatternsRoutingPage } from '../../pages/patterns/routing/routing.xd.component.ts'
@@ -148,6 +152,21 @@
   @case ('directives/portal') {
     <page-directives-portal />
   }
+  @case ('dependency-injection/initializers') {
+    <page-dependency-injection-initializers />
+  }
+  @case ('dependency-injection/injecting') {
+    <page-dependency-injection-injecting />
+  }
+  @case ('dependency-injection/overview') {
+    <page-dependency-injection-overview />
+  }
+  @case ('dependency-injection/providers') {
+    <page-dependency-injection-providers />
+  }
+  @case ('dependency-injection/tokens') {
+    <page-dependency-injection-tokens />
+  }
   @case ('directives/focus') {
     <page-directives-focus />
   }
@@ -192,9 +211,6 @@
   }
   @case ('patterns/lists') {
     <page-patterns-lists />
-  }
-  @case ('patterns/dependency-injection') {
-    <page-patterns-dependency-injection />
   }
   @case ('patterns/routing') {
     <page-patterns-routing />

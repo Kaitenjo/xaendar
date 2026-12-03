@@ -1,0 +1,120 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { ShopsComponent } from '../../../examples/dependency-injection/shops/shops.xd.component.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+@import { DISPOSE, LATE_ANCESTOR, MAIN, PLAIN_ELEMENT, TEST_ROOT } from '../../reference/api/packages/di.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.title') }
+</h1>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.twoShops.title') }
+</h2>
+<docs-example name="dependency-injection/shops" heading="{i18n.translations().pages.dependencyInjection.overview.twoShops.example1}">
+  <ex-shops />
+</docs-example>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.twoShops.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.twoShops.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.lookup.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.lookup.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.lookup.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.declaring.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.p1") />
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.overview.declaring.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.overview.declaring.th2') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.overview.declaring.th3') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r1c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r1c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r1c3") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r2c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r2c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r2c3") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r3c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r3c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r3c3") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r4c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r4c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.r4c3") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.p2") />
+<docs-code snippet="{MAIN}" />
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.declaring.p3") />
+<docs-code snippet="{PLAIN_ELEMENT}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.guides.title') }
+</h2>
+<ul>
+  <li @@htmlTranslation(key="pages.dependencyInjection.overview.guides.li1") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.overview.guides.li2") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.overview.guides.li3") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.overview.guides.li4") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.root.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.root.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.root.p2") />
+<docs-code snippet="{TEST_ROOT}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.disposing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.disposing.p1") />
+<docs-code snippet="{DISPOSE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.overview.memory.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.overview.memory.p1") />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.dependencyInjection.overview.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.overview.edgeCases.callout1.body")
+      heading="{i18n.translations().pages.dependencyInjection.overview.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.overview.edgeCases.callout2.body")
+      heading="{i18n.translations().pages.dependencyInjection.overview.edgeCases.callout2.heading}" />
+  </docs-callout>
+  <docs-code snippet="{LATE_ANCESTOR}" />
+</section>

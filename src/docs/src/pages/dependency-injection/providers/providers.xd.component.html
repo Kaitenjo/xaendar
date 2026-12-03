@@ -1,0 +1,110 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { CART_SERVICE, PRODUCT_CARD, SHOP_PAGE } from '../../reference/api/packages/di.snippets.ts'
+@import { EXISTING, VALUE_OR_FACTORY } from './providers.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.title') }
+</h1>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.title') }
+</h2>
+<docs-code snippet="{SHOP_PAGE}" />
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.p1") />
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.th1') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.th2') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.th3') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.th4') }
+        </th>
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.providers.kinds.th5') }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r1c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r1c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r1c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r1c4") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r1c5") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r2c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r2c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r2c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r2c4") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r2c5") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r3c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r3c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r3c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r3c4") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r3c5") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r4c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r4c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r4c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r4c4") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r4c5") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r5c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r5c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r5c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r5c4") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.providers.kinds.r5c5") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.valueOrFactory.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.valueOrFactory.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.valueOrFactory.p2") />
+<docs-code snippet="{VALUE_OR_FACTORY}" />
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.valueOrFactory.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.owner.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.owner.p1") />
+<docs-code snippet="{PRODUCT_CARD}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.existing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.existing.p1") />
+<docs-code snippet="{EXISTING}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.dependencies.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.dependencies.p1") />
+<docs-code snippet="{CART_SERVICE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.providers.inheritance.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.inheritance.p1") />

@@ -29,7 +29,7 @@ export const DI_API: ApiPackage = {
         { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] },
         { key: 'withoutDecorators', snippets: [PLAIN_ELEMENT] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/overview', 'dependency-injection/providers', 'signals/shared-state']
     },
     {
       name: 'Inject',
@@ -56,7 +56,7 @@ export const DI_API: ApiPackage = {
         { key: 'options', snippets: [INJECT_OPTIONS] },
         { key: 'merge', snippets: [MERGE_ACTIONS] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/injecting', 'signals/shared-state']
     },
     {
       name: 'ProvideIn',
@@ -72,7 +72,7 @@ export const DI_API: ApiPackage = {
       usage: [
         { key: 'root', snippets: [CART_SERVICE] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/overview', 'dependency-injection/tokens', 'signals/shared-state']
     },
     {
       name: 'DIToken',
@@ -103,7 +103,8 @@ export const DI_API: ApiPackage = {
       usage: [
         { key: 'declaring', snippets: [TOKENS] },
         { key: 'multiple', snippets: [MULTIPLE] }
-      ]
+      ],
+      guides: ['dependency-injection/tokens']
     },
     {
       name: 'inject',
@@ -138,7 +139,7 @@ export const DI_API: ApiPackage = {
         { key: 'node', snippets: [PLAIN_ELEMENT] },
         { key: 'lateAncestor', snippets: [LATE_ANCESTOR] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/injecting', 'dependency-injection/providers', 'signals/shared-state']
     },
     {
       name: 'provideRoot',
@@ -155,7 +156,7 @@ export const DI_API: ApiPackage = {
         { key: 'startup', snippets: [MAIN] },
         { key: 'server' }
       ],
-      guides: ['patterns/dependency-injection', 'tools/ssr/overview']
+      guides: ['dependency-injection/overview', 'dependency-injection/initializers', 'tools/ssr/overview']
     },
     {
       name: 'provideInitializer',
@@ -172,7 +173,7 @@ export const DI_API: ApiPackage = {
         { key: 'root', snippets: [ROOT_INITIALIZERS] },
         { key: 'element', snippets: [ELEMENT_INITIALIZER] }
       ],
-      guides: ['patterns/dependency-injection']
+      guides: ['dependency-injection/initializers']
     },
     {
       name: 'resetRoot',
@@ -180,7 +181,8 @@ export const DI_API: ApiPackage = {
       signature: 'function resetRoot(): void',
       usage: [
         { key: 'tests', snippets: [TEST_ROOT] }
-      ]
+      ],
+      guides: ['dependency-injection/overview']
     },
     {
       name: 'disposeProviders',
@@ -195,7 +197,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'disposing', snippets: [DISPOSE] }
-      ]
+      ],
+      guides: ['dependency-injection/overview']
     },
     {
       name: 'Token',
@@ -325,7 +328,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] }
-      ]
+      ],
+      guides: ['dependency-injection/initializers']
     },
     {
       name: 'InjectOptions',
@@ -356,7 +360,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'options', snippets: [INJECT_OPTIONS] }
-      ]
+      ],
+      guides: ['dependency-injection/injecting']
     },
     {
       name: 'OptionalInjectOptions',

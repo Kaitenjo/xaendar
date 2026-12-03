@@ -221,13 +221,19 @@ export const NAV: readonly NavSection[] = [
         page('directives/portal', 'portal PortalDirective teleport createPortal overlay popover dialog showModal top layer anchor positioning modal tooltip dropdown body'),
         page('directives/focus', 'focus keyboard accessibility a11y rovingFocus RovingFocusDirective roving tabindex arrow keys tabs menu listbox toolbar focusTrap FocusTrapDirective trap dialog modal drawer cdkTrapFocus FocusKeyManager')
       ]),
+      group('dependencyInjection', [
+        page('dependency-injection/overview', 'dependency injection di Provide ProvideIn provideRoot root injector lookup service server test resetRoot disposeProviders dispose memory'),
+        page('dependency-injection/providers', 'provider value class factory existing alias useValue useClass useFactory useExisting owner'),
+        page('dependency-injection/tokens', 'DIToken token abstract class interface multi multiple merge InjectionToken'),
+        page('dependency-injection/injecting', 'Inject inject this optional self skipSelf merge InjectOptions accessor directive'),
+        page('dependency-injection/initializers', 'provideInitializer initializer APP_INITIALIZER async waitForConnection ProvideOptions render delay ready')
+      ]),
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way'),
         page('patterns/async-data', 'fetch loading error abort race'),
         page('patterns/routing', 'router hash navigation'),
         page('patterns/theming', 'theme dark light css variables'),
-        page('patterns/lists', 'table crud add remove'),
-        page('patterns/dependency-injection', 'dependency injection di inject Inject Provide ProvideIn provideRoot provideInitializer waitForConnection DIToken token service injector providers multi merge root disposeProviders')
+        page('patterns/lists', 'table crud add remove')
       ])
     ]
   },

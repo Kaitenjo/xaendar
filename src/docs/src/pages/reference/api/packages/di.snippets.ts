@@ -75,7 +75,7 @@ import { API_URL, THEME } from './tokens';
   CartService,                                        // a cart per page, instead of the one of the root
   { token: API_URL, value: '/api/shop' },
   { token: Logger, class: ConsoleLogger },
-  { token: THEME, factory: () => signal<Theme>('dark') },
+  { token: THEME, factory: () => signal<Theme>('dark') },  // a signal per page: a value would be one signal for every page
   { token: Store, existing: CartService }             // the cart, under the token of the interface it implements
 ])
 @WebComponent({

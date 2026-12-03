@@ -87,6 +87,7 @@
       "components": "Componenti",
       "templates": "Template",
       "directives": "Direttive",
+      "dependencyInjection": "Dependency injection",
       "patterns": "Pattern",
       "ssr": "Rendering lato server"
     },
@@ -148,12 +149,16 @@
       "directives/component-outlet": "Component outlet",
       "directives/portal": "Portali e overlay",
       "directives/focus": "Gestione del focus",
+      "dependency-injection/overview": "Panoramica",
+      "dependency-injection/providers": "Provider",
+      "dependency-injection/tokens": "Token",
+      "dependency-injection/injecting": "Iniettare i valori",
+      "dependency-injection/initializers": "Initializer e rendering",
       "patterns/forms": "Form",
       "patterns/async-data": "Dati asincroni",
       "patterns/routing": "Routing",
       "patterns/theming": "Temi",
       "patterns/lists": "Liste e CRUD",
-      "patterns/dependency-injection": "Dependency injection",
       "tools/cli": "CLI",
       "tools/build": "Build e plugin Vite",
       "tools/ssr/overview": "Panoramica",
@@ -1792,6 +1797,302 @@
         }
       }
     },
+    "dependencyInjection": {
+      "overview": {
+        "eyebrow": "Dependency injection",
+        "title": "Dependency injection",
+        "lead": "Un modulo di signal è condiviso da tutta la pagina. Quando uno stato appartiene a una parte della pagina, un carrello per ogni negozio, una form con i suoi validator, un livello per ogni nodo di un albero, un elemento lo dà agli elementi sotto di lui con <code>@xaendar/di</code>: lo trovano risalendo l’albero, attraverso gli shadow root, come in Angular, ma su qualsiasi custom element, scritto con Xaendar o no.",
+        "twoShops": {
+          "title": "Due negozi, due carrelli",
+          "example1": "Ogni negozio fornisce il proprio carrello",
+          "p1": "<code>ex-shop</code> dichiara <a href=\"#/it/reference/api/di/Provide\"><code>@Provide([CartService])</code></a>: ogni negozio crea il proprio carrello, la prima volta che un componente sotto di lui ne inietta uno. I prodotti e il badge del suo template lo iniettano con <a href=\"#/it/reference/api/di/Inject\"><code>@Inject(CartService)</code></a>, e trovano il negozio più vicino: aggiungi un prodotto a North, il badge di South non si muove.",
+          "p2": "Il catalogo è lo stesso per entrambi: <code>CatalogService</code> è dichiarato <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>, quindi la radice della pagina lo crea una volta quando nessun altro lo fornisce. Lo stato del carrello sta in signal: il servizio non cambia mai, e i binding che leggono <code>cart.count()</code> lo seguono."
+        },
+        "lookup": {
+          "title": "Come viene trovato un valore",
+          "p1": "La ricerca parte dal nodo che inietta il valore e sale: al suo genitore, da uno shadow root al suo host, fino in cima all’albero, poi alla radice del suo documento. Il primo nodo la cui classe fornisce il token dà il valore: lo crea la prima volta che un elemento sotto di lui lo inietta, poi dà lo stesso a ogni elemento sotto di lui. Conta dove un elemento è scritto, non lo slot che lo mostra.",
+          "p2": "Quando nessun nodo dà il token lo dà la radice del documento, in quest’ordine: i provider dati a <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>, la <code>factory</code> di un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>, una classe dichiarata <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. Ogni valore della radice viene creato una volta per documento. Un token che nessuno dà lancia un errore che lo nomina, a meno che l’iniezione sia opzionale."
+        },
+        "declaring": {
+          "title": "Dove si dichiarano i provider",
+          "p1": "Nessuna funzione dà provider a un elemento: li dichiara la sua classe, una volta per tutti i suoi elementi, e un elemento non tiene nulla finché un valore non viene iniettato sotto di lui.",
+          "th1": "Dove",
+          "th2": "Chi trova il valore",
+          "th3": "Quanti valori",
+          "r1c1": "<code>@Provide([...])</code> su una classe",
+          "r1c2": "I suoi elementi e ogni nodo sotto di loro",
+          "r1c3": "Uno per elemento della classe",
+          "r2c1": "<code>provideRoot([...])</code>",
+          "r2c2": "Ogni nodo del documento, quando nessun nodo dà il token",
+          "r2c3": "Uno per documento",
+          "r3c1": "La <code>factory</code> di un <code>DIToken</code>",
+          "r3c2": "Ogni nodo, quando né un nodo né <code>provideRoot</code> danno il token",
+          "r3c3": "Uno per documento",
+          "r4c1": "<code>@ProvideIn('root')</code> su una classe",
+          "r4c2": "Ogni nodo, quando nessun altro dà la classe",
+          "r4c3": "Uno per documento",
+          "p2": "<a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> si chiama una volta, all’avvio dell’applicazione, prima che i componenti vengano definiti:",
+          "p3": "Un custom element scritto senza decorator dà valori chiamando il decorator sulla sua classe, e inietta con <code>inject(this, token)</code> una volta connesso:"
+        },
+        "guides": {
+          "title": "In questa sezione",
+          "li1": "<a href=\"#/it/dependency-injection/providers\">Provider</a>: <code>value</code>, <code>class</code>, <code>factory</code> ed <code>existing</code>, e quale scegliere.",
+          "li2": "<a href=\"#/it/dependency-injection/tokens\">Token</a>: classi e <code>DIToken</code>, token multipli e merge.",
+          "li3": "<a href=\"#/it/dependency-injection/injecting\">Iniettare i valori</a>: <code>@Inject</code>, <code>inject(token)</code> e <code>inject(this, token)</code>, e quando usare ciascuno.",
+          "li4": "<a href=\"#/it/dependency-injection/initializers\">Initializer e rendering</a>: preparare i servizi, e ritardare il rendering finché non sono pronti."
+        },
+        "root": {
+          "title": "Il server e i test",
+          "p1": "Sul server ogni pagina ha un documento proprio, e quindi una radice propria: un valore che la radice crea, l’utente o il carrello di una richiesta, non è mai condiviso dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza, e le direttive che applica, trovano i provider dei componenti intorno a loro come nel browser.",
+          "p2": "Un test dà alla radice i valori di cui ha bisogno, compreso un servizio finto, e chiama <a href=\"#/it/reference/api/di/resetRoot\"><code>resetRoot</code></a> alla fine."
+        },
+        "disposing": {
+          "title": "Rilasciare i valori",
+          "p1": "Nulla viene rilasciato da solo, perché un elemento disconnesso può essere spostato e connesso di nuovo. Un componente i cui servizi tengono socket o timer chiama <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> nel suo <code>onDestroy</code>: i valori creati dalle sue classi e factory ricevono la chiamata al loro <code>[Symbol.dispose]()</code>."
+        },
+        "memory": {
+          "title": "Quanto costa",
+          "p1": "Un elemento che dichiara provider non costa nulla finché non viene iniettato un valore dei suoi provider. Allora un elemento con un solo provider tiene il valore in una proprietà, come farebbe un campo, circa 9 byte in Node; uno con più provider tiene un array dei loro valori. Un accessor <code>@Inject</code> costa lo slot che tiene il suo valore. L’injector non crea funzioni, oggetti né collezioni per elemento o per iniezione, e non spinge nulla: i valori che cambiano sono signal."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Contenuto proiettato",
+            "body": "Un elemento scritto nel light DOM di un componente e mostrato da uno dei suoi slot trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto."
+          },
+          "callout2": {
+            "heading": "Un antenato definito dopo",
+            "body": "Un elemento connesso prima che sia definita la classe dell’antenato che fornisce il suo valore non lo trova, e l’errore nomina l’antenato: inietta una volta definita la classe."
+          }
+        }
+      },
+      "providers": {
+        "eyebrow": "Dependency injection",
+        "title": "Provider",
+        "lead": "Un provider dice a un injector come avere il valore di un token: una classe da sola, o un oggetto che nomina il suo <code>token</code> e un modo di avere il valore, <code>value</code>, <code>class</code>, <code>factory</code> o <code>existing</code>.",
+        "kinds": {
+          "title": "Cinque forme",
+          "p1": "Ogni provider è controllato rispetto al tipo del suo token, quando viene dato: un provider il cui valore non è un valore del token è un errore di tipo, un oggetto senza token o con due modi di avere il valore lancia un errore. In una lista, per lo stesso token vince il provider dato per ultimo.",
+          "th1": "Provider",
+          "th2": "Dà",
+          "th3": "Creato",
+          "th4": "Rilasciato",
+          "th5": "Usalo per",
+          "r1c1": "<code>CartService</code>",
+          "r1c2": "Un’istanza della classe, token di sé stessa",
+          "r1c3": "Una volta per elemento che lo dà, alla prima iniezione sotto di lui",
+          "r1c4": "Sì",
+          "r1c5": "Un servizio",
+          "r2c1": "<code>{ token, value }</code>",
+          "r2c2": "Il valore, così com’è",
+          "r2c3": "Mai: valutato una volta, quando la classe viene dichiarata, e condiviso da tutti i suoi elementi",
+          "r2c4": "No",
+          "r2c5": "Una costante, una configurazione, un valore che gli elementi condividono",
+          "r3c1": "<code>{ token, class }</code>",
+          "r3c2": "Un’istanza di un’altra classe",
+          "r3c3": "Una volta per elemento che lo dà, alla prima iniezione sotto di lui",
+          "r3c4": "Sì",
+          "r3c5": "Un’implementazione di una classe astratta, un finto in un test",
+          "r4c1": "<code>{ token, factory }</code>",
+          "r4c2": "Ciò che la funzione restituisce, dal nodo che lo dà",
+          "r4c3": "Una volta per elemento che lo dà, alla prima iniezione sotto di lui",
+          "r4c4": "Sì",
+          "r4c5": "Un valore per elemento che non è l’istanza di una classe: un signal, un valore letto dall’elemento",
+          "r5c1": "<code>{ token, existing }</code>",
+          "r5c2": "Il valore di un altro token, cercato dallo stesso nodo",
+          "r5c3": "Mai: è il valore dell’altro token",
+          "r5c4": "No",
+          "r5c5": "Un’istanza sotto due token"
+        },
+        "valueOrFactory": {
+          "title": "Un value o una factory?",
+          "p1": "I provider di <code>@Provide</code> appartengono alla classe, non a ciascun elemento: l’espressione di un <code>value</code> viene valutata una volta, quando la classe viene dichiarata, e ogni elemento della classe dà quello stesso valore. Una stringa o una configurazione congelata possono essere condivise; un signal o un oggetto che tiene uno stato no, o ogni elemento lo condividerebbe, il contrario di ciò a cui serve un provider per elemento.",
+          "p2": "Una <code>factory</code> viene chiamata una volta per elemento che dà il token, la prima volta che un elemento sotto di lui lo inietta: ogni elemento ha il proprio valore. Lo stesso fa una <code>class</code>, per un’istanza.",
+          "p3": "Lo stesso vale alla radice, sul server: i provider dati a <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> servono la radice di ogni pagina, quindi un <code>value</code> è condiviso da tutte le pagine, mentre una classe o una factory ne crea uno per pagina."
+        },
+        "owner": {
+          "title": "L’elemento che dà il valore",
+          "p1": "Una factory riceve il nodo che dà il valore: l’elemento che dichiara il provider, o il documento alla radice. Dichiarata una volta per la classe, prende il valore dall’elemento, un input ad esempio, che gli elementi sotto di lui poi iniettano."
+        },
+        "existing": {
+          "title": "Un’istanza sotto due token",
+          "p1": "<code>existing</code> dà il valore che un altro token inietta dallo stesso nodo: gli elementi che chiedono una classe astratta e quelli che chiedono la sua implementazione ricevono la stessa istanza. Una <code>class</code> ne creerebbe una seconda, con uno stato proprio."
+        },
+        "dependencies": {
+          "title": "Le dipendenze di un valore",
+          "p1": "Il costruttore e gli inizializzatori di campo di una classe creata da un provider, e una factory, chiamano <a href=\"#/it/reference/api/di/inject\"><code>inject(token)</code></a>: la ricerca parte dal nodo che dà il valore in creazione, compresi i suoi provider. Un servizio dato da un elemento non vede mai i provider degli elementi sotto di lui, nemmeno di quelli che lo iniettano."
+        },
+        "inheritance": {
+          "title": "Sottoclassi",
+          "p1": "Una classe eredita i provider delle sue classi padre: vengono prima, quindi una sottoclasse che dà lo stesso token vince. Una classe che non ne dichiara usa quelli della sua classe padre."
+        }
+      },
+      "tokens": {
+        "eyebrow": "Dependency injection",
+        "title": "Token",
+        "lead": "Un token è la chiave con cui un valore viene dato e iniettato: una classe, per le sue istanze, o un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a> per qualsiasi altro valore. Il token tipizza il valore: i suoi provider sono controllati rispetto a lui, e le iniezioni lo restituiscono.",
+        "classes": {
+          "title": "Classi",
+          "p1": "Una classe è token di sé stessa: <code>@Inject(CartService)</code> dà un <code>CartService</code>. Anche una classe astratta è un token, per le implementazioni di un’interfaccia: un’interfaccia di TypeScript non esiste a run time, quindi non può esserlo."
+        },
+        "diToken": {
+          "title": "DIToken",
+          "p1": "Un valore che non è l’istanza di una classe propria, una configurazione, una funzione, un signal, viene iniettato da un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>. Il suo parametro di tipo tipizza il valore; la sua descrizione lo nomina negli errori, <code>DIToken(API_URL)</code>. I token si distinguono per identità, non per descrizione: crea ognuno una volta, in un modulo che i provider e le iniezioni importano.",
+          "p2": "Con una <code>factory</code>, la radice crea il valore quando nessun nodo e nessun provider di <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> dà il token: una volta per documento, la prima volta che viene iniettato. La factory riceve il documento e può chiamare <code>inject()</code>. È ciò che <code>@ProvideIn('root')</code> è per una classe."
+        },
+        "multiple": {
+          "title": "Token multipli",
+          "p1": "Un token multiplo, <code>new DIToken&lt;V[], true&gt;(…, { multi: true })</code>, ha un tipo array: ogni provider dà un elemento, e l’iniezione dà l’array degli elementi che dà il nodo più vicino che dà il token, nell’ordine dei suoi provider. Un token di tipo array non multiplo prende l’array intero, o un elemento alla volta con <code>multi: true</code> sul provider. In un nodo, i provider di un token sono tutti multipli o nessuno."
+        },
+        "merge": {
+          "title": "Unire i livelli",
+          "p1": "Un’iniezione si ferma al nodo più vicino che dà il token. Con <code>merge: true</code> (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>) raccoglie il valore di ogni livello fino alla radice, il più lontano per primo, in un solo array: sempre un array, vuoto quando nessuno dà il token. Solo per un token di tipo array."
+        },
+        "choosing": {
+          "title": "Quale token",
+          "th1": "Il valore",
+          "th2": "Il token",
+          "r1c1": "Un’istanza di una tua classe",
+          "r1c2": "La classe",
+          "r2c1": "Un’implementazione di un’interfaccia",
+          "r2c2": "Una classe astratta, o un <code>DIToken</code> tipizzato dall’interfaccia",
+          "r3c1": "Una configurazione, un primitivo, una funzione, un signal",
+          "r3c2": "Un <code>DIToken</code>",
+          "r4c1": "Un valore che tutto il documento ha di default",
+          "r4c2": "Un <code>DIToken</code> con una <code>factory</code>, o una classe con <code>@ProvideIn('root')</code>",
+          "r5c1": "Una lista a cui ogni provider aggiunge",
+          "r5c2": "Un <code>DIToken</code> multiplo",
+          "r6c1": "Una lista a cui ogni livello aggiunge",
+          "r6c2": "Un <code>DIToken</code> di tipo array, iniettato con <code>merge: true</code>"
+        }
+      },
+      "injecting": {
+        "eyebrow": "Dependency injection",
+        "title": "Iniettare i valori",
+        "lead": "Tre modi leggono un valore, che differiscono per dove parte la ricerca e per quando possono essere eseguiti: l’accessor <code>@Inject</code> di un elemento, <code>inject(token)</code> mentre un provider crea un valore, <code>inject(node, token)</code> da qualsiasi nodo connesso.",
+        "accessor": {
+          "title": "@Inject",
+          "p1": "In un componente, <a href=\"#/it/reference/api/di/Inject\"><code>Inject</code></a> su un accessor cerca il valore dall’elemento la prima volta che l’accessor viene letto, poi lo tiene nello storage dell’accessor: leggilo una volta che l’elemento è connesso, in <code>onInit</code>, nel template o in <code>connectedCallback</code>. Assegnare l’accessor sostituisce il valore."
+        },
+        "options": {
+          "title": "Dove la ricerca parte e si ferma",
+          "p1": "I tre modi accettano le stesse opzioni (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>):",
+          "li1": "<code>optional: true</code>: <code>undefined</code> quando nessuno dà il token, invece di lanciare un errore;",
+          "li2": "<code>self: true</code>: solo i provider del nodo da cui parte la ricerca, né i suoi antenati né la radice;",
+          "li3": "<code>skipSelf: true</code>: dal genitore del nodo, saltando i suoi provider;",
+          "li4": "<code>merge: true</code>: i valori di ogni livello, in un solo array (vedi <a href=\"#/it/dependency-injection/tokens\">Token</a>)."
+        },
+        "withoutNode": {
+          "title": "inject(token)",
+          "p1": "<a href=\"#/it/reference/api/di/inject\"><code>inject(token)</code></a>, senza un nodo, funziona solo mentre un provider crea un valore: nel costruttore e negli inizializzatori di campo di una classe creata da un provider (una classe da sola, <code>class</code>, <code>@ProvideIn('root')</code>), in una factory, di un provider o di un <code>DIToken</code>, e in un initializer, prima del suo primo <code>await</code>. Altrove lancia un errore: nessun provider sta creando un valore.",
+          "p2": "La ricerca parte dal nodo che dà il valore in creazione, non dall’elemento che l’ha chiesto: un servizio dato da un negozio trova i provider del negozio e dei suoi antenati, mai quelli dell’elemento che lo inietta."
+        },
+        "withNode": {
+          "title": "inject(this, token)",
+          "p1": "<code>inject(node, token)</code> cerca dal nodo dato, che deve essere connesso: in un componente, <code>inject(this, token)</code> in <code>connectedCallback</code>, <code>onInit</code> o in un handler di evento. Non viene tenuto nulla: ogni chiamata cerca di nuovo, mentre il valore stesso viene creato una volta dal suo provider. Un custom element scritto senza decorator inietta così, e così fa un elemento spostato sotto altri provider per trovare quelli nuovi.",
+          "p2": "Una direttiva non è un nodo: inietta dal suo elemento, <code>inject(this.element, token)</code>, in <code>onInit</code>."
+        },
+        "comparison": {
+          "title": "Con this o senza",
+          "p1": "<code>inject(token)</code> e <code>inject(this, token)</code> non sono la stessa chiamata con un argomento in meno: la prima appartiene alla creazione di un valore, e cerca dal nodo che lo dà; la seconda appartiene a un elemento, e cerca da lui. In un componente, un inizializzatore di campo non può chiamare né l’una né l’altra: nessun provider sta creando l’elemento, e non è ancora connesso.",
+          "th2": "<code>@Inject(token)</code>",
+          "th3": "<code>inject(token)</code>",
+          "th4": "<code>inject(this, token)</code>",
+          "r1c1": "Dove",
+          "r1c2": "Un accessor della classe di un elemento",
+          "r1c3": "Una classe creata da un provider, una factory, un initializer prima del suo primo <code>await</code>",
+          "r1c4": "Qualsiasi codice che ha un nodo connesso: <code>connectedCallback</code>, <code>onInit</code>, un handler; <code>this.element</code> in una direttiva",
+          "r2c1": "La ricerca parte da",
+          "r2c2": "L’elemento",
+          "r2c3": "Il nodo che dà il valore in creazione",
+          "r2c4": "Il nodo dato",
+          "r3c1": "Cercato",
+          "r3c2": "Alla prima lettura, poi tenuto",
+          "r3c3": "Alla chiamata",
+          "r3c4": "A ogni chiamata",
+          "r4c1": "Lancia un errore",
+          "r4c2": "Letto prima della connessione",
+          "r4c3": "Chiamato mentre nessun provider crea un valore",
+          "r4c4": "Il nodo non è connesso",
+          "r5c1": "Usalo per",
+          "r5c2": "I valori di un componente: il modo abituale",
+          "r5c3": "Le dipendenze di un servizio, di una factory, di un initializer",
+          "r5c4": "Una direttiva, un elemento senza decorator, un valore cercato di nuovo dopo uno spostamento",
+          "p2": "Tutti e tre lanciano un errore che nomina il token quando nessuno lo dà, a meno che l’iniezione sia opzionale."
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Leggere prima della connessione",
+            "body": "Un elemento creato con <code>document.createElement</code> non è ancora nell’albero: leggere un accessor <code>@Inject</code>, o chiamare <code>inject(this, token)</code>, prima che sia connesso lancia un errore, invece di tenere un valore della radice."
+          },
+          "callout2": {
+            "heading": "Un elemento spostato",
+            "body": "Il valore di un accessor viene cercato una volta e tenuto: un elemento spostato sotto altri provider tiene quello vecchio, a meno che assegni di nuovo l’accessor, <code>this.cart = inject(this, CartService)</code>."
+          },
+          "callout3": {
+            "heading": "Dopo un await",
+            "body": "<code>inject(token)</code> funziona solo nella parte sincrona di una factory o di un initializer: dopo un <code>await</code> nessun provider sta più creando un valore. Prima inietta, poi attendi."
+          }
+        }
+      },
+      "initializers": {
+        "eyebrow": "Dependency injection",
+        "title": "Initializer e rendering",
+        "lead": "Un servizio creato dall’injector spesso va preparato una volta che esiste: il router ascolta l’indirizzo, le traduzioni della lingua vengono caricate. <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> mette quella callback tra i provider, della radice o di qualsiasi elemento; il rendering non la aspetta, a meno che un elemento lo chieda.",
+        "root": {
+          "title": "Alla radice",
+          "p1": "Un initializer è una semplice callback, non un provider: non ha token e non dà valori. Chiama <code>inject()</code> come fa una factory, prima del suo primo <code>await</code>. Quelli della radice vengono chiamati subito quando viene chiamata <a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>, nell’ordine della lista, uno asincrono atteso prima del successivo; la promise che <code>provideRoot</code> restituisce si risolve quando sono finiti, rifiutata con ciò che uno lancia o con cui rifiuta. L’applicazione la attende prima di caricare i suoi componenti."
+        },
+        "element": {
+          "title": "Su un elemento",
+          "p1": "Gli initializer di un elemento partono quando viene connesso, prima del <code>connectedCallback</code> della sua classe, che un valore venga iniettato o no; prima quelli delle sue classi padre. Vengono eseguiti una volta: un elemento spostato non riparte, mentre uno i cui provider sono stati rilasciati riparte alla sua connessione successiva.",
+          "p2": "Un injector parte quando quelli sopra di lui sono finiti, radice compresa: gli initializer di un elemento connesso mentre un antenato, o la radice, ne attende ancora uno vengono chiamati quando sono tutti finiti; sotto un componente renderizzato dal server il cui modulo non è ancora caricato, quando viene definito e i suoi sono finiti."
+        },
+        "errors": {
+          "title": "Quando uno fallisce",
+          "p1": "Ciò che un initializer lancia, o con cui rifiuta, ferma quelli dopo di lui, e gli injector sotto non partono mai. Un errore lanciato va a ciò che ha fatto partire l’injector, la connessione o il rendering della pagina; un rifiuto va alla promise di <code>provideRoot</code> per la radice, ed è segnalato come non gestito per un elemento."
+        },
+        "rendering": {
+          "title": "Aspettano solo gli initializer",
+          "p1": "Gli elementi renderizzano come al solito mentre gli initializer sopra di loro sono in esecuzione: ritardare ogni componente della pagina per un initializer asincrono sarebbe troppo. Un componente che ha bisogno di un servizio pronto legge un signal del servizio che lo indica, e nel frattempo mostra altro."
+        },
+        "waiting": {
+          "title": "Ritardare il rendering",
+          "p1": "Quando il codice di un elemento ha bisogno dei suoi servizi pronti, e riempirlo di flag o di signal <code>undefined</code> non varrebbe la pena, la sua classe chiede di aspettare con <code>waitForConnection</code> (vedi <a href=\"#/it/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>): il suo <code>connectedCallback</code> viene eseguito quando i suoi initializer e quelli sopra di lui sono finiti. Per un componente Xaendar sono <code>onInit</code> e il render, e con il render i componenti del suo template.",
+          "li1": "Spenta di default, ereditata dalle sottoclassi; può chiederla anche una classe senza initializer propri, per aspettare quelli sopra di lei.",
+          "li2": "Rimosso mentre aspetta, l’elemento non viene né connesso né disconnesso: un componente mai connesso non viene distrutto. Reinserito, viene connesso una volta.",
+          "li3": "Quando un initializer fallisce, l’elemento non viene mai connesso, e l’errore viene segnalato, a ogni connessione.",
+          "li4": "Gli elementi del suo light DOM, scritti dal template intorno a lui, renderizzano come al solito: aspettano solo se la loro classe lo chiede.",
+          "li5": "Sul server, il componente viene scritto dopo, al suo posto, quando i suoi initializer sono finiti, il resto della pagina nel frattempo; un fallimento fa fallire la pagina."
+        },
+        "choosing": {
+          "title": "Quale scegliere",
+          "th2": "Un signal del servizio",
+          "th3": "<code>waitForConnection</code>",
+          "r1c1": "L’elemento renderizza",
+          "r1c2": "Subito, con ciò che mostra nel frattempo",
+          "r1c3": "Quando gli initializer sono finiti: nulla del suo shadow root nel frattempo",
+          "r2c1": "Il suo codice legge",
+          "r2c2": "Un valore che potrebbe non esserci ancora",
+          "r2c3": "Servizi pronti",
+          "r3c1": "Usalo per",
+          "r3c2": "Una parte della pagina che può mostrare un placeholder: una lista che carica, un widget",
+          "r3c3": "Una pagina o una sezione che non ha nulla da mostrare senza i suoi servizi: una pagina di impostazioni, una shell che ha bisogno della sessione"
+        },
+        "edgeCases": {
+          "title": "Casi limite",
+          "callout1": {
+            "heading": "Un connectedCallback ridefinito",
+            "body": "Gli initializer partono dal <code>connectedCallback</code> che <code>@Provide</code> dà alla classe: una sottoclasse che lo ridefinisce chiama <code>super.connectedCallback()</code>."
+          },
+          "callout2": {
+            "heading": "Una classe già definita",
+            "body": "Il browser legge le callback di una classe quando viene definita: <code>Provide([...])(Class)</code> con initializer, o con <code>waitForConnection</code>, su una classe già passata a <code>customElements.define</code> lancia un errore. Applicalo prima."
+          }
+        }
+      }
+    },
     "essentials": {
       "components": {
         "eyebrow": "Fondamenti",
@@ -2178,73 +2479,6 @@
           "td5": "Filtrare, ordinare, sommare",
           "td6": "<code>computed</code> su <code>items</code>",
           "td7": "Renderizzare"
-        }
-      },
-      "dependencyInjection": {
-        "eyebrow": "Pattern",
-        "title": "Dependency injection",
-        "lead": "Un modulo di signal è condiviso da tutta la pagina. Quando uno stato appartiene a una parte della pagina, un carrello per ogni negozio, una form con i suoi validator, un livello per ogni nodo di un albero, un elemento lo dà agli elementi sotto di lui con <code>@xaendar/di</code>: lo trovano risalendo l’albero, attraverso gli shadow root, come in Angular, ma su qualsiasi custom element, scritto con Xaendar o no.",
-        "twoShops": {
-          "title": "Due negozi, due carrelli",
-          "example1": "Ogni negozio fornisce il proprio carrello",
-          "p1": "<code>ex-shop</code> dichiara <a href=\"#/it/reference/api/di/Provide\"><code>@Provide([CartService])</code></a>: ogni negozio crea il proprio carrello, la prima volta che un componente sotto di lui ne inietta uno. I prodotti e il badge del suo template lo iniettano con <a href=\"#/it/reference/api/di/Inject\"><code>@Inject(CartService)</code></a>, e trovano il negozio più vicino: aggiungi un prodotto a North, il badge di South non si muove.",
-          "p2": "Il catalogo è lo stesso per entrambi: <code>CatalogService</code> è dichiarato <a href=\"#/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>, quindi la radice della pagina lo crea una volta quando nessun altro lo fornisce. Lo stato del carrello sta in signal: il servizio non cambia mai, e i binding che leggono <code>cart.count()</code> lo seguono."
-        },
-        "providers": {
-          "title": "Provider e token",
-          "p1": "Un provider è una classe, token di sé stessa e creata senza argomenti, o un oggetto che nomina il suo <code>token</code> e un modo di avere il valore: <code>value</code>, <code>class</code>, <code>factory</code> o <code>existing</code>. Ognuno è controllato rispetto al tipo del suo token, e per lo stesso token vince il provider dato per ultimo. I provider appartengono alla classe: un elemento non tiene nulla finché un valore non viene iniettato sotto di lui.",
-          "p2": "Un valore che non è l’istanza di una classe propria, una configurazione o un signal, viene iniettato da un <a href=\"#/it/reference/api/di/DIToken\"><code>DIToken</code></a>. Con una <code>factory</code>, la radice lo crea quando nessuno lo fornisce.",
-          "p3": "Un servizio inietta le proprie dipendenze con <a href=\"#/it/reference/api/di/inject\"><code>inject()</code></a> nei suoi campi, mentre un provider lo crea: la ricerca parte dal nodo che fornisce il servizio."
-        },
-        "injecting": {
-          "title": "Iniettare",
-          "p1": "In un componente, <a href=\"#/it/reference/api/di/Inject\"><code>@Inject</code></a> su un accessor cerca il valore alla prima lettura e lo tiene nello storage dell’accessor: leggilo una volta che l’elemento è connesso, in <code>onInit</code>, nel template o in <code>connectedCallback</code>. La ricerca va dall’elemento in su attraverso i genitori e da uno shadow root al suo host, poi alla radice del documento; <code>optional</code>, <code>self</code> e <code>skipSelf</code> cambiano dove inizia e dove si ferma.",
-          "p2": "In un servizio o in una factory, <a href=\"#/it/reference/api/di/inject\"><code>inject(token)</code></a> funziona mentre un provider crea il valore. Altrove lancia un errore: un componente non la chiama mai in un inizializzatore di campo.",
-          "p3": "Un custom element scritto senza decorator chiama <code>inject(this, token)</code> una volta connesso, e dà valori chiamando il decorator sulla sua classe."
-        },
-        "multiple": {
-          "title": "Token multipli e merge",
-          "p1": "Un token multiplo ha un tipo array: ogni provider dà un elemento, e l’iniezione dà l’array degli elementi che dà il nodo più vicino. Un token di tipo array non multiplo prende l’array intero, o un elemento alla volta con <code>multi: true</code> sul provider.",
-          "p2": "Con <code>merge: true</code> (vedi <a href=\"#/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>) l’iniezione raccoglie il valore di ogni livello fino alla radice, il più lontano per primo, in un solo array: sempre un array, vuoto quando nessuno dà il token."
-        },
-        "initializers": {
-          "title": "Initializer",
-          "p1": "Un servizio creato dall’injector spesso va preparato una volta che esiste: il router ascolta l’indirizzo, le traduzioni della lingua vengono caricate. <a href=\"#/it/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> mette quella callback tra i provider, della radice o di qualsiasi elemento, e lei chiama <code>inject()</code> come fa una factory.",
-          "p2": "Gli initializer partono con il loro injector, che qualcosa venga iniettato o no: quelli della radice subito quando viene chiamata <code>provideRoot</code>, quelli di un elemento quando viene connesso, prima del suo <code>connectedCallback</code>, e sul server quando ogni pagina e ogni componente vengono renderizzati. Vengono eseguiti una volta, nell’ordine della lista, e uno asincrono viene atteso prima del successivo. Un injector parte quando quelli sopra di lui sono finiti, radice compresa; aspettano solo gli initializer, mai il rendering: un componente che ha bisogno di un servizio pronto legge un signal del servizio che lo indica. La promise che <code>provideRoot</code> restituisce si risolve quando quelli della radice sono finiti: l’applicazione la attende prima di caricare i suoi componenti.",
-          "p3": "Un elemento il cui codice ha bisogno dei servizi pronti chiede di aspettare con <code>waitForConnection</code> di <a href=\"#/it/reference/api/di/ProvideOptions\"><code>@Provide</code></a>: si connette, e un componente Xaendar renderizza, quando i suoi initializer e quelli sopra di lui sono finiti."
-        },
-        "root": {
-          "title": "La radice, il server e i test",
-          "p1": "<a href=\"#/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> dà dei provider alla radice di ogni documento, prima delle factory dei token e delle classi dichiarate <code>@ProvideIn('root')</code>. Chiamala una volta, all’avvio dell’applicazione.",
-          "p2": "Sul server ogni pagina ha un documento proprio, e quindi una radice propria: un valore della radice, l’utente o il carrello di una richiesta, non è mai condiviso dalle pagine renderizzate nello stesso momento. I componenti che il server renderizza, e le direttive che applica, con <code>inject(this.element, token)</code> in <code>onInit</code>, trovano i provider dei componenti intorno a loro come nel browser.",
-          "p3": "Un test dà alla radice i valori di cui ha bisogno, compreso un servizio finto, e chiama <a href=\"#/it/reference/api/di/resetRoot\"><code>resetRoot</code></a> alla fine."
-        },
-        "disposing": {
-          "title": "Rilasciare i valori",
-          "p1": "Nulla viene rilasciato da solo, perché un elemento disconnesso può essere spostato e connesso di nuovo. Un componente i cui servizi tengono socket o timer chiama <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> nel suo <code>onDestroy</code>: i valori creati dalle sue classi e factory ricevono la chiamata al loro <code>[Symbol.dispose]()</code>."
-        },
-        "memory": {
-          "title": "Quanto costa",
-          "p1": "Un elemento che dichiara provider non costa nulla finché non viene iniettato un valore dei suoi provider. Allora un elemento con un solo provider tiene il valore in una proprietà, come farebbe un campo, circa 9 byte in Node; uno con più provider tiene un array dei loro valori. Un accessor <code>@Inject</code> costa lo slot che tiene il suo valore. L’injector non crea funzioni, oggetti né collezioni per elemento o per iniezione, e non spinge nulla: i valori che cambiano sono signal."
-        },
-        "edgeCases": {
-          "title": "Casi limite",
-          "callout1": {
-            "heading": "Leggere prima della connessione",
-            "body": "Un elemento creato con <code>document.createElement</code> non è ancora nell’albero: leggere un accessor <code>@Inject</code>, o chiamare <code>inject(this, token)</code>, prima che sia connesso lancia un errore, invece di tenere un valore della radice."
-          },
-          "callout2": {
-            "heading": "Contenuto proiettato",
-            "body": "Un elemento scritto nel light DOM di un componente e mostrato da uno dei suoi slot trova i provider del componente, non quelli degli elementi intorno allo slot: conta dove è scritto."
-          },
-          "callout3": {
-            "heading": "Un elemento spostato",
-            "body": "Il valore viene cercato una volta e tenuto: un elemento spostato sotto altri provider tiene quello vecchio, a meno che assegni di nuovo l’accessor, <code>this.cart = inject(this, CartService)</code>."
-          },
-          "callout4": {
-            "heading": "Un antenato definito dopo",
-            "body": "Un elemento connesso prima che sia definita la classe dell’antenato che fornisce il suo valore non lo trova, e l’errore nomina l’antenato: inietta una volta definita la classe."
-          }
         }
       },
       "routing": {
