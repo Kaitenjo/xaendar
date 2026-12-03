@@ -4,7 +4,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { Provider } from '../../types/provider.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
-import { defineClassProviders, defineRootClass, disposeProviders, INITIALIZED, inject, injectInto, MERGE, OPTIONAL, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 let tags = 0;
 
@@ -657,7 +657,8 @@ describe('provideInitializer', () => {
   it('awaits an asynchronous initializer before calling the next one, which a rejection stops', async () => {
     const first = deferred();
     const order = new Array<string>();
-    const page = connect([
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, [
       provideInitializer(() => {
         order.push('first');
         return first.promise;
@@ -666,11 +667,134 @@ describe('provideInitializer', () => {
       provideInitializer(() => Promise.reject(new Error('failed'))),
       provideInitializer(() => order.push('last'))
     ]);
-    const pending = (page as InjectionNode)[INITIALIZED] as Promise<void>;
+    customElements.define(`x-element-${tags++}`, Element);
+    // Started as the server does, which gives the promise a connection drops
+    const pending = serverConnect(new Element());
     expect(order).toEqual(['first']);
     first.resolve();
     await expect(pending).rejects.toThrow('failed');
     expect(order).toEqual(['first', 'second']);
+  });
+
+  it('rejects with what an initializer called after a promise throws', async () => {
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, [
+      provideInitializer(() => Promise.resolve()),
+      provideInitializer(() => {
+        throw new Error('thrown');
+      })
+    ]);
+    customElements.define(`x-element-${tags++}`, Element);
+    await expect(serverConnect(new Element())).rejects.toThrow('thrown');
+  });
+
+  it('starts the injectors below once the asynchronous initializers above are over, the root included', async () => {
+    const root = deferred();
+    const parent = deferred();
+    const order = new Array<string>();
+    void provideRoot([provideInitializer(() => {
+      order.push('root');
+      return root.promise;
+    })]);
+    const page = connect([
+      provideInitializer(() => {
+        order.push('parent');
+        return parent.promise;
+      }),
+      provideInitializer(() => order.push('parent last'))
+    ]);
+    const shadowRoot = page.attachShadow({ mode: 'open' });
+    connect([provideInitializer(() => order.push('child'))], child(shadowRoot));
+    expect(order).toEqual(['root']);
+    root.resolve();
+    await flush();
+    expect(order).toEqual(['root', 'parent']);
+    parent.resolve();
+    await flush();
+    expect(order).toEqual(['root', 'parent', 'parent last', 'child']);
+    // Over, they let the ones connected later start at once
+    connect([provideInitializer(() => order.push('late'))], shadowRoot);
+    expect(order).toEqual(['root', 'parent', 'parent last', 'child', 'late']);
+  });
+
+  it('never starts the injectors below one that failed', async () => {
+    const below = vi.fn();
+    const Failing = class extends HTMLElement {};
+    defineClassProviders(Failing, [provideInitializer(() => {
+      throw new Error('failed');
+    })]);
+    customElements.define(`x-element-${tags++}`, Failing);
+    const failing = new Failing();
+    expect(() => document.body.append(failing)).toThrow('failed');
+    connect([provideInitializer(below)], failing);
+    const Rejecting = class extends HTMLElement {};
+    defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected')))]);
+    customElements.define(`x-element-${tags++}`, Rejecting);
+    const rejecting = new Rejecting();
+    const Below = class extends HTMLElement {};
+    defineClassProviders(Below, [provideInitializer(below)]);
+    customElements.define(`x-element-${tags++}`, Below);
+    const element = new Below();
+    rejecting.append(element);
+    const pending = serverConnect(rejecting);
+    const waiting = serverConnect(element);
+    await expect(pending).rejects.toThrow('rejected');
+    await expect(waiting).resolves.toBeUndefined();
+    expect(below).not.toHaveBeenCalled();
+  });
+
+  it('waits for a host of a shadow root not defined yet, a component the server rendered, not for any other element', async () => {
+    const order = new Array<string>();
+    const name = `x-element-${tags++}`;
+    const host = document.createElement(name);
+    const shadowRoot = host.attachShadow({ mode: 'open' });
+    document.body.append(host);
+    // A container never defined, a shadow root on a native element, a component without initializers
+    const container = child(shadowRoot);
+    const native = document.createElement(`x-container-${tags++}`);
+    container.append(native);
+    const plain = document.createElement('section');
+    native.append(plain);
+    const PlainComponent = class extends HTMLElement {};
+    customElements.define(`x-element-${tags++}`, PlainComponent);
+    const component = new PlainComponent();
+    plain.attachShadow({ mode: 'open' }).append(component);
+    connect([provideInitializer(() => order.push('child'))], component.attachShadow({ mode: 'open' }));
+    expect(order).toEqual([]);
+    const Host = class extends HTMLElement {};
+    defineClassProviders(Host, [provideInitializer(() => order.push('host'))]);
+    customElements.define(name, Host);
+    await flush();
+    expect(order).toEqual(['host', 'child']);
+    // Defined without initializers, the host lets the ones below start
+    const other = `x-element-${tags++}`;
+    const plainHost = document.createElement(other);
+    plainHost.attachShadow({ mode: 'open' });
+    document.body.append(plainHost);
+    connect([provideInitializer(() => order.push('below'))], plainHost.shadowRoot as ShadowRoot);
+    customElements.define(other, class extends HTMLElement {});
+    await flush();
+    expect(order).toEqual(['host', 'child', 'below']);
+  });
+
+  it('looks a host up in its own registry, and rejects with what the root it reaches once defined throws', async () => {
+    const page = { nodeType: 9, parentNode: null };
+    void provideRoot([provideInitializer(owner => {
+      if (owner === (page as unknown)) {
+        throw new Error('root failed');
+      }
+    })]);
+    let defined = false;
+    const registry = { get: () => defined ? class {} : undefined, whenDefined: () => Promise.resolve().then(() => defined = true) };
+    const host = { nodeType: 1, localName: 'x-server-host', shadowRoot: {}, customElementRegistry: registry, parentNode: page };
+    const initializer = vi.fn();
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public readonly parentNode = { nodeType: 11, parentNode: null, host };
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(initializer)]);
+    await expect(serverConnect(new ServerElement())).rejects.toThrow('root failed');
+    expect(initializer).not.toHaveBeenCalled();
   });
 
   it('calls no more initializers of an injector ended or started again while one is pending', async () => {

@@ -4,7 +4,7 @@ import type { INITIALIZED, STATE } from '../utils/injector/injector.utils';
  * A node as the injector reads it: a node of the DOM, of the server DOM of `@xaendar/ssr`, or the root of the nodes no
  * document holds, with what the injector keeps in it.
  */
-export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConnected'>> & Partial<Pick<Element, 'customElementRegistry' | 'localName'>> & {
+export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConnected'>> & Partial<Pick<Element, 'customElementRegistry' | 'localName' | 'shadowRoot'>> & {
   /**
    * The parent of the node, `null` at the top of a tree.
    */
@@ -22,8 +22,8 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   [STATE]?: unknown;
   /**
-   * Whether the injector of the node started, calling its initializers (see `INITIALIZED` of `injector.utils`): `true`,
-   * or the promise of its asynchronous initializers.
+   * Whether the injector of the node started, calling its initializers, and whether they are over (see `INITIALIZED` of
+   * `injector.utils`).
    */
-  [INITIALIZED]?: true | Promise<void>;
+  [INITIALIZED]?: boolean | Promise<boolean>;
 };
