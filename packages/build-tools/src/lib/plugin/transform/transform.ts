@@ -1,9 +1,9 @@
-import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
 import { createShim, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { createSourceFile, ScriptKind, ScriptTarget } from 'typescript';
+import { createSourceFile, ScriptKind, ScriptTarget, type SourceFile } from 'typescript';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
@@ -26,6 +26,9 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * file, resolves its template and style files, extracts its component members, type-checks the
  * template against the component class, and injects the render function/stylesheet imports and
  * registration into the transpiled output.
+ *
+ * In the dev server, the class of every component and directive is also given the path of its file (see
+ * `injectDevSource`), so that the class its file creates when evaluated again replaces the one registered before.
  *
  * A component that cannot be compiled is left without its render function: its errors are logged and,
  * in a build, the build fails. So is a component declared in a TypeScript file not following the convention,
@@ -71,7 +74,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     const componentFile = COMPONENT_TS_FILE_RE.test(componentPath);
     // The decorators are read from the source code: the code received here has already been transpiled by Babel
     if (!componentFile && !(TS_FILE_RE.test(componentPath) && code.includes('WebComponent'))) {
-      return code;
+      return markDirectives(state, code, componentPath);
     }
 
     const tsSource = createSourceFile(componentPath, await readFile(componentPath, 'utf8'), ScriptTarget.Latest, true);
@@ -95,7 +98,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     }
 
     if (!componentFile) {
-      return code;
+      return markDirectives(state, code, componentPath, tsSource);
     }
 
     // An input named like an attribute every element reflects is a warning, once, in the environment type-checking
@@ -112,7 +115,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
         The file match a xendar component file but no component metadata could be extracted.
         We can safely return the original code as no operation should be performed
       */
-      return code;
+      return markDirectives(state, code, componentPath, tsSource);
     }
 
     // clear stale keys from a prior edit (e.g. a renamed className/selector) before re-registering
@@ -305,6 +308,16 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
+    // The directives a component file declares too
+    if (!state.isBuild) {
+      try {
+        injectDirectiveDevSources(magicString, jsSourceFile, tsSource, componentPath);
+      } catch (err) {
+        state.logError(err, `Failed to mark the class of ${componentPath}`);
+        return fail();
+      }
+    }
+
     const renderedModules = strategy.server ? undefined : state.staticComponents?.modules.get(componentPath);
     if (renderedModules) {
       return { code: generateStaticModule(renderedModules), map: { mappings: '' } };
@@ -317,6 +330,59 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       map: magicString.generateMap({ source: componentPath, includeContent: true, hires: true })
     };
   };
+}
+
+/**
+ * Gives the classes of the directives a TypeScript file declares, in the code the dev server serves, the path of their
+ * file (see `injectDevSource`): the server rendering of the dev server evaluates the file again when it changes, and the
+ * class it creates then replaces the one registered with its selector, as the ones of the components do, instead of
+ * leaving the selector to the class of the module evaluated before, which reads the modules evaluated before. A build
+ * marks nothing.
+ *
+ * @param state - The shared plugin state.
+ * @param code - The code of the file, transpiled by Babel.
+ * @param path - The path of the file.
+ * @param tsSource - The source of the file, when already read.
+ * @returns The code, the classes of its directives marked; unchanged when it declares none, or when they cannot be
+ *   marked, which is logged.
+ */
+async function markDirectives(state: XaendarPluginState, code: string, path: string, tsSource?: SourceFile): Promise<string | { code: string, map: ReturnType<MagicString['generateMap']> }> {
+  if (state.isBuild || !TS_FILE_RE.test(path) || !code.includes('Directive')) {
+    return code;
+  }
+
+  try {
+    tsSource ??= createSourceFile(path, await readFile(path, 'utf8'), ScriptTarget.Latest, true);
+    if (!getDirectiveDeclarations(tsSource).length) {
+      return code;
+    }
+
+    const magicString = new MagicString(code);
+    injectDirectiveDevSources(magicString, createSourceFile(path, code, ScriptTarget.Latest, true, ScriptKind.JS), tsSource, path);
+    return {
+      code: magicString.toString(),
+      map: magicString.generateMap({ source: path, includeContent: true, hires: true })
+    };
+  } catch (err) {
+    state.logError(err, `Failed to mark the directives of ${path}`);
+    return code;
+  }
+}
+
+/**
+ * Gives the class of each directive a file declares the path of its file (see `injectDevSource`).
+ *
+ * @param magicString - The `MagicString` wrapping the code of the file, transpiled by Babel.
+ * @param jsSourceFile - The code of the file, transpiled by Babel.
+ * @param tsSource - The source of the file, declaring the directives.
+ * @param path - The path of the file.
+ * @throws When the class of a directive, or the static block applying its decorators, is not in the transpiled code.
+ */
+function injectDirectiveDevSources(magicString: MagicString, jsSourceFile: SourceFile, tsSource: SourceFile, path: string): void {
+  const declarations = getDirectiveDeclarations(tsSource);
+  for (let i = 0; i < declarations.length; i++) {
+    injectDevSource(magicString, jsSourceFile, declarations[i].klass.name.text, path);
+  }
 }
 
 /**

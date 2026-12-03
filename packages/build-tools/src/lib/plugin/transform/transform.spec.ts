@@ -223,6 +223,8 @@ function mockNoDiagnostics() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // clearAllMocks keeps the implementations: a test making the marking of a class throw must not leak into the next
+  vi.mocked(injectDevSource).mockReset();
   vi.mocked(findWebComponentErrors).mockReturnValue([]);
   vi.mocked(findHostDirectiveErrors).mockReturnValue([]);
   vi.mocked(claimSelectors).mockResolvedValue(undefined);
@@ -739,6 +741,82 @@ describe('createTransformHook()', () => {
 
     expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined)).toBeNull();
     expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the class of ${COMPONENT_PATH}`);
+  });
+
+  describe('directives', () => {
+    const DIRECTIVE_PATH = '/src/tip/tip.directive.ts';
+    const DIRECTIVE_SOURCE = '@Directive({ selector: \'tip\' })\nexport class TipDirective {}\n@Directive({ selector: \'hint\' })\nclass HintDirective {}';
+
+    it('marks the classes of the directives of a file with their file in the dev server, so that the file evaluated again replaces them', async () => {
+      vi.mocked(readFile).mockResolvedValue(DIRECTIVE_SOURCE);
+      vi.mocked(injectDevSource).mockImplementation(code => {
+        code.prepend('marked;');
+      });
+      const state = createState();
+
+      const result = await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, undefined);
+
+      expect(result).toEqual({ code: 'marked;marked;Directive code', map: expect.objectContaining({ sources: [DIRECTIVE_PATH] }) });
+      expect(readFile).toHaveBeenCalledWith(DIRECTIVE_PATH, 'utf8');
+      expect(injectDevSource).toHaveBeenNthCalledWith(1, expect.anything(), expect.objectContaining({ fileName: DIRECTIVE_PATH }), 'TipDirective', DIRECTIVE_PATH);
+      expect(injectDevSource).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), 'HintDirective', DIRECTIVE_PATH);
+      expect(state.logError).not.toHaveBeenCalled();
+    });
+
+    it('leaves unchanged, in the dev server, a file declaring no directive, and any file in a build', async () => {
+      vi.mocked(readFile).mockResolvedValue('import type { CustomDirective } from \'@xaendar/core\';');
+
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'CustomDirective', '/src/util.ts', undefined)).toBe('CustomDirective');
+      expect(readFile).toHaveBeenCalledOnce();
+
+      vi.mocked(readFile).mockClear();
+      expect(await createTransformHook(watchState()).call(createPluginContext('client', true), 'Directive code', DIRECTIVE_PATH, undefined)).toBe('Directive code');
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'Directive code', '/src/tip/tip.directive.js', undefined)).toBe('Directive code');
+      expect(readFile).not.toHaveBeenCalled();
+      expect(injectDevSource).not.toHaveBeenCalled();
+    });
+
+    it('logs an error and leaves the file unchanged when a directive cannot be marked', async () => {
+      vi.mocked(readFile).mockResolvedValue(DIRECTIVE_SOURCE);
+      vi.mocked(injectDevSource).mockImplementationOnce(() => {
+        throw 'no static block';
+      });
+      const state = createState();
+
+      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, undefined)).toBe('Directive code');
+      expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the directives of ${DIRECTIVE_PATH}`);
+    });
+
+    it('marks the directives of a file declaring components, whether they are compiled or not', async () => {
+      vi.mocked(readFile).mockResolvedValue(`${DIRECTIVE_SOURCE}\n@WebComponent({}) class FooComponent {}`);
+
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive WebComponent', '/src/tip/tip.ts', undefined);
+      expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'TipDirective', '/src/tip/tip.ts');
+
+      vi.mocked(injectDevSource).mockClear();
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(undefined);
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined);
+      expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'TipDirective', COMPONENT_PATH);
+
+      vi.mocked(injectDevSource).mockClear();
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined);
+      expect(vi.mocked(injectDevSource).mock.calls.map(call => call[2])).toEqual(['FooComponent', 'TipDirective', 'HintDirective']);
+    });
+
+    it('logs an error and returns null when a directive of a component file cannot be marked', async () => {
+      vi.mocked(readFile).mockResolvedValue(DIRECTIVE_SOURCE);
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      vi.mocked(injectDevSource).mockImplementation((_code, _source, className) => {
+        if (className === 'TipDirective') {
+          throw 'no static block';
+        }
+      });
+      const state = createState();
+
+      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined)).toBeNull();
+      expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the class of ${COMPONENT_PATH}`);
+    });
   });
 
   it('checks the template at once in the watch mode of a build, with the language service of the project', async () => {

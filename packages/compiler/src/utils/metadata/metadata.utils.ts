@@ -9,6 +9,7 @@ import type { ClassTypeParameter } from '../../types/class-type-parameter.type';
 import type { CollectedBindings } from '../../types/collected-bindings.type';
 import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
+import type { DirectiveDeclaration } from '../../types/directive-declaration.type';
 import type { ComponentEventMetadata } from '../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../types/component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
@@ -627,6 +628,16 @@ export function getWebComponentDeclarations(sourceFile: SourceFile): ComponentDe
 }
 
 /**
+ * Returns the directives declared in a source file, with their `@Directive` decorator.
+ *
+ * @param sourceFile - The source file.
+ * @returns The classes and their decorators, in the order they are declared.
+ */
+export function getDirectiveDeclarations(sourceFile: SourceFile): DirectiveDeclaration[] {
+  return getDecoratedClassDeclarations<DirectiveDecorator>(sourceFile, 'Directive');
+}
+
+/**
  * Describes a selector of a component or directive already used by another one: the same message for the build and for
  * the editor.
  *
@@ -680,7 +691,7 @@ function findSsrError(property: ObjectLiteralElementLike, className: string): st
 export async function extractDirectivesMetadataFromSourceFile(sourceFile: SourceFile, compilerOptions?: CompilerOptions): Promise<Map<string, DirectiveMetadata> | undefined> {
   const metadatas = new Map<string, DirectiveMetadata>();
 
-  const declarations = getDecoratedClassDeclarations<DirectiveDecorator>(sourceFile, 'Directive');
+  const declarations = getDirectiveDeclarations(sourceFile);
   for (let i = 0; i < declarations.length; i++) {
     const { klass, decorator } = declarations[i];
     const { selector } = extractMetadaFromDecorator(decorator);
