@@ -71,10 +71,6 @@ import { Store } from './store';
 import type { Theme } from './theme';
 import { API_URL, THEME } from './tokens';
 
-@WebComponent({
-  selector: 'ex-shop-page',
-  templateUrl: './shop-page.xd.component.html'
-})
 @Provide([
   CartService,                                        // a cart per page, instead of the one of the root
   { token: API_URL, value: '/api/shop' },
@@ -82,6 +78,10 @@ import { API_URL, THEME } from './tokens';
   { token: THEME, factory: () => signal<Theme>('dark') },
   { token: Store, existing: CartService }             // the cart, under the token of the interface it implements
 ])
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
 export class ShopPageComponent extends CustomElement {}`
 };
 
@@ -108,14 +108,14 @@ import { DIToken, Provide } from '@xaendar/di';
 
 export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
 
-@WebComponent({
-  selector: 'ex-product-card',
-  templateUrl: './product-card.xd.component.html'
-})
 @Provide([
   // Declared once for the class: the factory receives the element giving the value
   { token: PRODUCT_ID, factory: owner => (owner as ProductCardComponent).productId }
 ])
+@WebComponent({
+  selector: 'ex-product-card',
+  templateUrl: './product-card.xd.component.html'
+})
 export class ProductCardComponent extends CustomElement {
   @Property('')
   public accessor productId!: InputSignal<string>;
@@ -169,11 +169,11 @@ export const CART_BADGE_TEMPLATE: SourceFile = {
 export const INJECT_OPTIONS: SourceFile = {
   name: 'inject-options.ts',
   lang: 'ts',
-  code: `@WebComponent({
+  code: `@Provide([TreeLevel])
+@WebComponent({
   selector: 'ex-tree-node',
   templateUrl: './tree-node.xd.component.html'
 })
-@Provide([TreeLevel])
 export class TreeNodeComponent extends CustomElement {
   /**
    * The level this node gives to the nodes below it.
@@ -298,15 +298,15 @@ export const ELEMENT_INITIALIZER: SourceFile = {
 import { inject, Provide, provideInitializer } from '@xaendar/di';
 import { CartService } from './cart.service';
 
-@WebComponent({
-  selector: 'ex-shop-page',
-  templateUrl: './shop-page.xd.component.html'
-})
 @Provide([
   CartService,
   // As each page is connected, before its own code runs: the cart is restored before anyone below reads it
   provideInitializer(() => inject(CartService).restore())
 ])
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
 export class ShopPageComponent extends CustomElement {}`
 };
 
@@ -321,14 +321,14 @@ export const WAIT_FOR_CONNECTION: SourceFile = {
 import { inject, Provide, provideInitializer } from '@xaendar/di';
 import { SettingsService } from './settings.service';
 
-@WebComponent({
-  selector: 'ex-settings-page',
-  templateUrl: './settings-page.xd.component.html'
-})
 @Provide([
   SettingsService,
   provideInitializer(() => inject(SettingsService).load())
 ], { waitForConnection: true })
+@WebComponent({
+  selector: 'ex-settings-page',
+  templateUrl: './settings-page.xd.component.html'
+})
 // onInit and the template run once the settings are loaded: they read them without waiting
 export class SettingsPageComponent extends CustomElement {}`
 };
@@ -381,11 +381,11 @@ export class LivePrices {
   }
 }
 
+@Provide([LivePrices])
 @WebComponent({
   selector: 'ex-trading-desk',
   templateUrl: './trading-desk.xd.component.html'
 })
-@Provide([LivePrices])
 export class TradingDeskComponent extends CustomElement {
   /**
    * A component removed is destroyed: the values its providers created are disposed of.
@@ -415,15 +415,15 @@ export const VALIDATORS = new DIToken<readonly Validator[], true>('VALIDATORS', 
  */
 export const HINTS = new DIToken<readonly string[]>('HINTS');
 
-@WebComponent({
-  selector: 'ex-signup-form',
-  templateUrl: './signup-form.xd.component.html'
-})
 @Provide([
   { token: VALIDATORS, value: required },
   { token: VALIDATORS, class: EmailValidator },
   { token: HINTS, value: 'Use your work email', multi: true }
 ])
+@WebComponent({
+  selector: 'ex-signup-form',
+  templateUrl: './signup-form.xd.component.html'
+})
 export class SignupFormComponent extends CustomElement {
   /**
    * [required, an EmailValidator]: the elements the closest element giving the token gives.
