@@ -289,6 +289,26 @@ describe('root', () => {
     resetRoot();
     expect(inject(document, Counter, { optional: true })).toBeUndefined();
   });
+
+  it('is given its providers again on the development server, which evaluates the entry of the server again', async () => {
+    const dev = globalThis as Record<symbol, unknown>;
+    dev[Symbol.for('xaendar.devServer')] = true;
+    try {
+      const pending = Promise.withResolvers<void>();
+      const calls: string[] = [];
+      void provideRoot([Counter, provideInitializer(() => pending.promise), provideInitializer(() => { calls.push('first'); })]);
+      expect(inject(document, Counter)).toBeInstanceOf(Counter);
+      await provideRoot([{ token: API_URL, value: '/api' }, provideInitializer(() => { calls.push('second'); })]);
+      expect(inject(document, API_URL)).toBe('/api');
+      expect(inject(document, Counter, { optional: true })).toBeUndefined();
+      pending.resolve();
+      await pending.promise;
+      await Promise.resolve();
+      expect(calls).toEqual(['second']);
+    } finally {
+      delete dev[Symbol.for('xaendar.devServer')];
+    }
+  });
 });
 
 describe('disposeProviders', () => {

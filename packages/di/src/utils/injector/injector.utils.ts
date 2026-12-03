@@ -119,6 +119,17 @@ export const DEFERRED = Symbol('deferred');
 export const CONNECTED = Symbol.for('xaendar.connected');
 
 /**
+ * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
+ * sets as it renders its first page: it evaluates the entry of the server again once one of its modules changes, while
+ * this module, which did not change (or which Node loads, outside of the modules of Vite), keeps the providers of the
+ * root. {@link provideRoot} then replaces them, as the application starting again, instead of throwing.
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
+ * from the other.
+ */
+export const DEV_SERVER = Symbol.for('xaendar.devServer');
+
+/**
  * The value of a provider that created `undefined`, kept so that it is told from a value not created yet.
  */
 const UNDEFINED = Symbol('undefined');
@@ -338,7 +349,9 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
 /**
  * Gives providers to the root of every document, which gives their values when no node does: the providers given last
  * win for the same token. Called once, as an application starts, before its components are defined. A test calls
- * {@link resetRoot} once over, which lets it be called again.
+ * {@link resetRoot} once over, which lets it be called again. The server rendering of the development server evaluates
+ * the entry of the server again when one of its modules changes: called again there (see {@link DEV_SERVER}), it
+ * replaces the providers of the root, as {@link resetRoot} then a first call would.
  *
  * Then the root of the document of the browser starts: its initializers are called at once (see
  * {@link provideInitializer}). The root of any other document starts before the first of its elements holding
@@ -349,7 +362,7 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
  * @returns A promise settled once the initializers of the root of the document are over, the asynchronous ones
  *   included, rejected with what one throws or rejects with: await it before defining the components relying on them.
  *   Fulfilled at once without a document, on the server.
- * @throws An `Error` when the root already has its providers. A `TypeError` for a provider that is neither a class, an
+ * @throws An `Error` when the root already has its providers, out of the development server. A `TypeError` for a provider that is neither a class, an
  *   object with a token and one of `value`, `class`, `factory` and `existing`, nor an initializer.
  *
  * @example
@@ -363,7 +376,9 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
  * ```
  */
 export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): Promise<void> {
-  if (rootProviders) {
+  if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true) {
+    resetRoot();
+  } else if (rootProviders) {
     throw new Error('provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
   }
 
