@@ -14,6 +14,10 @@
   { t(i18n.translations(), 'pages.directives.overview.title') }
 </h1>
 <p @@htmlTranslation(key="pages.directives.overview.lead") class="lead" />
+<ul>
+  <li @@htmlTranslation(key="pages.directives.overview.leadLi1") />
+  <li @@htmlTranslation(key="pages.directives.overview.leadLi2") />
+</ul>
 
 <h2>
   { t(i18n.translations(), 'pages.directives.overview.twoKindsOfDirectives.title') }
@@ -118,6 +122,10 @@
   { t(i18n.translations(), 'pages.directives.overview.declaringAndRegistering.title') }
 </h2>
 <p @@htmlTranslation(key="pages.directives.overview.declaringAndRegistering.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.directives.overview.declaringAndRegistering.p1Li1") />
+  <li @@htmlTranslation(key="pages.directives.overview.declaringAndRegistering.p1Li2") />
+</ul>
 <docs-code snippet="{DIRECTIVE_REGISTRATION}" />
 <docs-callout @@htmlTranslation(key="pages.directives.overview.declaringAndRegistering.callout1.body") kind="tip"
   heading="{i18n.translations().pages.directives.overview.declaringAndRegistering.callout1.heading}" />
