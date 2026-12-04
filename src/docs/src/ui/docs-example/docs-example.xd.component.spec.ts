@@ -1,0 +1,96 @@
+import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { provideRoot, resetRoot } from '@xaendar/di';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { DocsExampleComponent } from './docs-example.xd.component';
+
+beforeAll(async () => {
+  const i18n = new I18nService();
+  await i18n.load('en');
+  provideRoot([{ token: I18nService, value: i18n }]);
+});
+
+afterAll(() => resetRoot());
+
+/**
+ * Mounts an example and waits for its source files.
+ */
+async function mount() {
+  const fixture = createFixture(DocsExampleComponent, { inputs: { name: 'signals/overview/counter' } });
+  const root = fixture.element.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector('.tab')).not.toBeNull());
+  const list = root.querySelector<HTMLElement>('.tabs')!;
+  const separator = root.querySelector<HTMLElement>('.splitter')!;
+  // happy-dom lays nothing out
+  Object.defineProperty(list, 'offsetWidth', { value: 200 });
+  Object.defineProperty(separator.parentElement, 'offsetWidth', { value: 800 });
+  separator.setPointerCapture = () => undefined;
+  return { fixture, root, list, separator };
+}
+
+/**
+ * Presses the separator at 200 pixels and drags it to a position.
+ */
+function drag(separator: HTMLElement, to: number): void {
+  separator.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 200, pointerId: 1 }));
+  separator.dispatchEvent(new PointerEvent('pointermove', { clientX: to, pointerId: 1 }));
+  separator.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1 }));
+}
+
+describe('DocsExampleComponent', () => {
+  afterEach(() => destroyFixtures());
+
+  it('gives each file an icon of its language', async () => {
+    const { root } = await mount();
+    const langs = [...root.querySelectorAll('.icon')].map(icon => icon.getAttribute('data-lang'));
+    expect(langs).toContain('ts');
+    expect(langs).toContain('html');
+  });
+
+  it('compacts the file list on a double click of the separator, and expands it on the next', async () => {
+    const { fixture, list, separator } = await mount();
+    separator.dispatchEvent(new MouseEvent('dblclick'));
+    await fixture.whenStable();
+    expect(list.classList.contains('tabs--compact')).toBe(true);
+    separator.dispatchEvent(new MouseEvent('dblclick'));
+    await fixture.whenStable();
+    expect(list.classList.contains('tabs--compact')).toBe(false);
+  });
+
+  it('resizes the file list as the separator is dragged, leaving room for the code', async () => {
+    const { fixture, list, separator } = await mount();
+    drag(separator, 300);
+    await fixture.whenStable();
+    expect(list.style.width).toBe('300px');
+    drag(separator, 2000);
+    await fixture.whenStable();
+    expect(list.style.width).toBe('640px');
+  });
+
+  it('compacts the file list dragged too narrow, and keeps the width it had', async () => {
+    const { fixture, list, separator } = await mount();
+    drag(separator, 300);
+    drag(separator, 0);
+    await fixture.whenStable();
+    expect(list.classList.contains('tabs--compact')).toBe(true);
+    expect(list.style.width).toBe('');
+    separator.dispatchEvent(new MouseEvent('dblclick'));
+    await fixture.whenStable();
+    expect(list.style.width).toBe('300px');
+  });
+
+  it('ignores the jitter of a click and the moves of a pointer that is not dragging', async () => {
+    const { fixture, list, separator } = await mount();
+    drag(separator, 202);
+    separator.dispatchEvent(new PointerEvent('pointermove', { clientX: 500 }));
+    await fixture.whenStable();
+    expect(list.style.width).toBe('');
+  });
+
+  it('resizes the file list with the arrows', async () => {
+    const { fixture, list, separator } = await mount();
+    separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await fixture.whenStable();
+    expect(list.style.width).toBe('216px');
+  });
+});

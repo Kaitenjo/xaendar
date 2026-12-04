@@ -19,14 +19,21 @@
   </div>
   @if (open()) {
     <div class="source">
-      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}">
+      <div class="tabs" class.tabs--compact="{compact()}" style.width.px="{compact() ? null : listWidth()}" role="tablist"
+        aria-label="{i18n.translations().example.files}" aria-orientation="vertical">
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
-            (click)="select(file.name)">
-            { file.name }
+            title="{file.name}" (click)="select(file.name)">
+            <span class="icon" attr.data-lang="{file.lang}" aria-hidden="true"></span>
+            <span class="label">{ file.name }</span>
           </button>
         }
       </div>
+      <div class="splitter" role="separator" tabindex="0" aria-orientation="vertical"
+        aria-label="{i18n.translations().example.resizeFiles}" title="{i18n.translations().example.resizeFiles}"
+        (pointerdown)="startResize($event)" (pointermove)="resize($event)" (lostpointercapture)="endResize()"
+        (dblclick)="toggleCompact()" (keydown.enter)="toggleCompact()" (keydown.arrowleft)="nudge($event, -1)"
+        (keydown.arrowright)="nudge($event, 1)"></div>
       <docs-code code="{current().code}" language="{current().lang}" bare="{true}" />
     </div>
   }

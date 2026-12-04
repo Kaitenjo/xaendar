@@ -7,10 +7,30 @@ import type { SourceFile } from '../../core/sources/source-files.utils';
 import { loadExampleFiles } from '../../core/sources/sources';
 
 /**
+ * The narrowest the file list can be resized to, in pixels: dragging further compacts it.
+ */
+const MIN_LIST_WIDTH = 96;
+/**
+ * The width the code keeps when the file list is widened, in pixels.
+ */
+const MIN_CODE_WIDTH = 160;
+/**
+ * How far the pointer moves before it resizes the file list, in pixels: less is the jitter of a double click.
+ */
+const DRAG_THRESHOLD = 3;
+/**
+ * How much an arrow key resizes the file list, in pixels.
+ */
+const KEY_STEP = 16;
+
+/**
  * A live example: the running component, projected in its default slot, next to its source files.
  *
  * The files are read from the example folder in `src/examples`, so the code shown is exactly
  * the code that runs.
+ *
+ * The separator between the list of the files and the code resizes them when dragged, or with the left and right
+ * arrows; a double click, or Enter, compacts the list to the icons of the files and expands it again.
  *
  * @example
  * <docs-example name="signals/overview/counter" heading="A counter">
@@ -68,6 +88,20 @@ export class DocsExampleComponent extends CustomElement {
    * The file being shown.
    */
   public readonly current = computed(() => this._computeCurrent());
+  /**
+   * The width of the file list chosen by the reader, in pixels, `undefined` until it is resized: the stylesheet
+   * decides it.
+   */
+  public readonly listWidth = signal<number | undefined>(undefined);
+  /**
+   * Whether the file list only shows the icons of the files.
+   */
+  public readonly compact = signal(false);
+  /**
+   * Where the pointer dragging the separator started, and the width the file list had, `undefined` when no pointer
+   * is dragging it.
+   */
+  private _drag: { readonly x: number; readonly width: number; moved: boolean } | undefined;
 
   /**
    * Loads the source files the first time they are shown, and again if the example changes: they are fetched
@@ -96,6 +130,98 @@ export class DocsExampleComponent extends CustomElement {
    */
   public select(name: string): void {
     this.selected.set(name);
+  }
+
+  /**
+   * Compacts the file list, or expands it to the width it had.
+   */
+  public toggleCompact(): void {
+    this.compact.set(!this.compact());
+  }
+
+  /**
+   * Starts dragging the separator, which keeps receiving the events of the pointer wherever it goes.
+   *
+   * @param event - The `pointerdown` on the separator.
+   */
+  public startResize(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const separator = event.currentTarget as HTMLElement;
+    // without it, dragging selects the text of the page
+    event.preventDefault();
+    separator.focus();
+    separator.setPointerCapture(event.pointerId);
+    this._drag = { x: event.clientX, width: this._listOf(separator).offsetWidth, moved: false };
+  }
+
+  /**
+   * Resizes the file list while the separator is dragged.
+   *
+   * @param event - A `pointermove` over the separator.
+   */
+  public resize(event: PointerEvent): void {
+    const drag = this._drag;
+    if (!drag) {
+      return;
+    }
+
+    const delta = event.clientX - drag.x;
+    if (drag.moved || Math.abs(delta) > DRAG_THRESHOLD) {
+      drag.moved = true;
+      this._setWidth(event.currentTarget as HTMLElement, drag.width + delta);
+    }
+  }
+
+  /**
+   * Stops dragging the separator.
+   */
+  public endResize(): void {
+    this._drag = undefined;
+  }
+
+  /**
+   * Resizes the file list by a step, from the keyboard.
+   *
+   * @param event - The `keydown` of an arrow on the separator.
+   * @param direction - `-1` to narrow the list, `1` to widen it.
+   */
+  public nudge(event: Event, direction: -1 | 1): void {
+    const separator = event.currentTarget as HTMLElement;
+    event.preventDefault();
+    if (!this.compact()) {
+      this._setWidth(separator, this._listOf(separator).offsetWidth + direction * KEY_STEP);
+    } else if (direction === 1) {
+      this.compact.set(false);
+    }
+  }
+
+  /**
+   * Finds the file list resized by the separator.
+   *
+   * @param separator - The separator.
+   * @returns The element before the separator.
+   */
+  private _listOf(separator: HTMLElement): HTMLElement {
+    return separator.previousElementSibling as HTMLElement;
+  }
+
+  /**
+   * Gives the file list a width, leaving room for the code: a width too narrow for the names compacts the list,
+   * which keeps the width it had.
+   *
+   * @param separator - The separator.
+   * @param width - The width asked for, in pixels.
+   */
+  private _setWidth(separator: HTMLElement, width: number): void {
+    const compact = width < MIN_LIST_WIDTH;
+    this.compact.set(compact);
+    if (!compact) {
+      const max = separator.parentElement!.offsetWidth - MIN_CODE_WIDTH;
+      this.listWidth.set(Math.max(MIN_LIST_WIDTH, Math.min(width, max)));
+    }
   }
 
   /**

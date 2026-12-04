@@ -19,7 +19,8 @@
     "hideCode": "Nascondi codice",
     "edge": "Caso limite",
     "files": "File sorgente",
-    "openInTab": "Apri in una scheda"
+    "openInTab": "Apri in una scheda",
+    "resizeFiles": "Ridimensiona l’elenco dei file: doppio clic per compattarlo o espanderlo"
   },
   "code": {
     "copy": "Copia",

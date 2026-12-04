@@ -68,7 +68,8 @@
 }
 
 .toggle:focus-visible,
-.tab:focus-visible {
+.tab:focus-visible,
+.splitter:focus-visible {
   outline: none;
   box-shadow: var(--xd-focus);
 }
@@ -83,24 +84,36 @@
 .source {
   border-top: 1px solid var(--xd-border);
   background: var(--xd-code-bg);
+  display: flex;
 }
 
 .tabs {
   display: flex;
+  flex: none;
+  flex-direction: column;
   gap: 0.25rem;
-  padding: 0.4rem 0.5rem 0;
-  border-bottom: 1px solid var(--xd-code-border);
-  overflow-x: auto;
+  width: 20%;
+  max-height: 28rem;
+  padding: 0.4rem 0.5rem;
+  overflow: hidden auto;
+}
+
+.tabs--compact {
+  width: auto;
 }
 
 .tab {
-  padding: 0.35rem 0.75rem;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--xd-radius-sm);
   background: none;
   color: var(--xd-text-muted);
   font: 500 0.76rem/1.4 var(--xd-font-mono);
-  white-space: nowrap;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -109,10 +122,112 @@
 }
 
 .tab--active {
-  border-bottom-color: var(--xd-accent);
+  background-color: var(--xd-bg-muted);
   color: var(--xd-accent);
 }
 
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* still read by assistive technologies: it names the button */
+.tabs--compact .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--icon-color, var(--xd-text-muted)) 16%, transparent);
+  color: var(--icon-color, var(--xd-text-muted));
+  font: 700 0.58rem/1 var(--xd-font-mono);
+}
+
+.icon::before {
+  content: '≡';
+}
+
+.icon[data-lang='ts'] {
+  --icon-color: var(--tok-type);
+}
+
+.icon[data-lang='ts']::before {
+  content: 'TS';
+}
+
+.icon[data-lang='html'] {
+  --icon-color: var(--tok-tag);
+}
+
+.icon[data-lang='html']::before {
+  content: '<>';
+}
+
+.icon[data-lang='css'] {
+  --icon-color: var(--tok-dec);
+}
+
+.icon[data-lang='css']::before {
+  content: '#';
+  font-size: 0.8rem;
+}
+
+.icon[data-lang='json'] {
+  --icon-color: var(--tok-num);
+}
+
+.icon[data-lang='json']::before {
+  content: '{}';
+}
+
+.icon[data-lang='bash'] {
+  --icon-color: var(--tok-str);
+}
+
+.icon[data-lang='bash']::before {
+  content: '$_';
+}
+
+/* a wide area to grab around the line it draws */
+.splitter {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 9px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--xd-code-border);
+}
+
+.splitter:hover::before,
+.splitter:active::before,
+.splitter:focus-visible::before {
+  left: 3px;
+  width: 3px;
+  background: var(--xd-accent);
+}
+
 docs-code {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }

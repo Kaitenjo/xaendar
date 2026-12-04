@@ -19,7 +19,8 @@
     "hideCode": "Hide code",
     "edge": "Edge case",
     "files": "Source files",
-    "openInTab": "Open in a tab"
+    "openInTab": "Open in a tab",
+    "resizeFiles": "Resize the file list: double click to collapse or expand it"
   },
   "code": {
     "copy": "Copy",
