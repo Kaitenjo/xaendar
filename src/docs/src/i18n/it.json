@@ -1072,7 +1072,12 @@
       "queries": {
         "eyebrow": "Componenti",
         "title": "Query sulla vista",
-        "lead": "Una query sulla vista trova elementi nel template del componente e mantiene il risultato in un signal. È il modo per raggiungere il DOM dalla classe: per dare il focus a un campo, misurare un elemento o chiamare un metodo di un componente figlio. Il risultato segue il template: quando un <code>@if</code> o un <code>@for</code> aggiungono o rimuovono elementi, la query si aggiorna.",
+        "lead": "Una query sulla vista trova elementi nel template del componente e mantiene il risultato in un signal. È il modo per seguire dalla classe un DOM che cambia, o per raggiungere ciò che un selettore non trova, come le istanze delle direttive e i ref <code>#name</code>. Il risultato segue il template: quando un <code>@if</code> o un <code>@for</code> aggiungono o rimuovono elementi, la query si aggiorna.",
+        "staticElements": {
+          "title": "Gli elementi statici non richiedono una query",
+          "p1": "Una query crea un signal reattivo e lo tiene aggiornato. Per un elemento HTML <strong>sempre presente</strong> non c’è nulla da seguire: sostituisci la query con un accesso diretto nel momento in cui l’elemento serve, con <code>this.shadowRoot!.querySelector</code> per gli elementi del template, o tramite il light DOM (<code>this.querySelector</code>, <code>this.children</code>) per quelli scritti dentro il componente. Non ha senso creare un signal reattivo per qualcosa di statico.",
+          "p2": "Come il risultato di una query, gli elementi del template esistono solo dopo il render: leggili in <code>afterRender</code> o negli handler degli eventi, non in <code>onInit</code>. Le query restano la scelta giusta quando il risultato può cambiare, per esempio per elementi dentro un <code>@if</code> o un <code>@for</code>, e per ciò che <code>querySelector</code> non restituisce: le istanze delle direttive, i ref <code>#name</code> e i template."
+        },
         "queryingTheTemplate": {
           "title": "Interrogare il template",
           "p1": "<code>@Query</code> contiene il primo elemento che corrisponde a un selettore CSS, oppure <code>null</code>. <code>@Query.all</code> li contiene tutti, in ordine di documento. Al posto di un selettore puoi passare la classe di un componente: la query usa il suo selettore, e il risultato è tipizzato come un’istanza della classe, con i suoi membri pubblici.",
@@ -1096,7 +1101,7 @@
         },
         "requiredQueries": {
           "title": "Query obbligatorie",
-          "p1": "<code>@Query.required</code> è <code>@Query</code> per un elemento che c’è sempre: il suo tipo non contiene <code>null</code>, e leggere il signal lancia un errore quando nessun elemento corrisponde al target. L’errore indica il selettore e il componente.",
+          "p1": "<code>@Query.required</code> è <code>@Query</code> per un elemento che c’è sempre: il suo tipo non contiene <code>null</code>, e leggere il signal lancia un errore quando nessun elemento corrisponde al target. L’errore indica il selettore e il componente. Per un semplice elemento HTML sempre presente basta invece l’accesso diretto.",
           "p2": "Valgono le regole della sezione precedente: il risultato c’è solo dopo il render, quindi leggere la query in <code>onInit</code>, in un effect creato prima del render o nel template lancia un errore. Leggila in <code>afterRender</code>, negli handler degli eventi, oppure in un computed letto da lì. Un elemento dentro un <code>@if</code> non c’è sempre: per quello usa <code>@Query</code>."
         },
         "edgeCases": {

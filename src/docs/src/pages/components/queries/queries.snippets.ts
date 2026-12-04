@@ -39,6 +39,27 @@ public accessor input!: QuerySignal<HTMLInputElement | null>;`
 };
 
 /**
+ * The snippet `static-elements.ts`, shown by the page components/queries.
+ */
+export const STATIC_ELEMENTS: SourceFile = {
+  name: 'static-elements.ts',
+  lang: 'ts',
+  code: `/**
+ * An element of the template that is always there: found when it is needed, in the shadow root.
+ */
+public focusSearch(): void {
+  this.shadowRoot!.querySelector<HTMLInputElement>('input[type=search]')!.focus();
+}
+
+/**
+ * An element the parent writes inside the component: found in the light DOM.
+ */
+public readTitle(): string | undefined {
+  return this.querySelector('[slot="title"]')?.textContent;
+}`
+};
+
+/**
  * The snippet `query-required.ts`, shown by the page components/queries and the API reference of core-signals and the API reference of core.
  */
 export const QUERY_REQUIRED: SourceFile = {
