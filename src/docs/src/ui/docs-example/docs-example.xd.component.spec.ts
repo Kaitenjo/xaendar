@@ -18,7 +18,8 @@ afterAll(() => resetRoot());
 async function mount() {
   const fixture = createFixture(DocsExampleComponent, { inputs: { name: 'signals/overview/counter' } });
   const root = fixture.element.shadowRoot!;
-  await vi.waitFor(() => expect(root.querySelector('.tab')).not.toBeNull());
+  // the sources are imported through the server of Vite, slower than the default second when every spec runs
+  await vi.waitFor(() => expect(root.querySelector('.tab')).not.toBeNull(), { timeout: 10_000 });
   const list = root.querySelector<HTMLElement>('.tabs')!;
   const separator = root.querySelector<HTMLElement>('.splitter')!;
   // happy-dom lays nothing out
@@ -37,7 +38,7 @@ function drag(separator: HTMLElement, to: number): void {
   separator.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1 }));
 }
 
-describe('DocsExampleComponent', () => {
+describe('DocsExampleComponent', { timeout: 15_000 }, () => {
   afterEach(() => destroyFixtures());
 
   it('gives each file an icon of its language', async () => {
