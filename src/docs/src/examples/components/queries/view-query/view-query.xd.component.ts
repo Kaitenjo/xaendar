@@ -4,7 +4,8 @@ import { computed, signal } from '@xaendar/core/signals';
 import { CounterBadgeComponent } from './counter-badge.xd.component';
 
 /**
- * Finds elements of its own template with three queries: by tag, by class of component, and all the matches.
+ * Follows with two queries the elements of its own template that come and go: a component by its class, and all the
+ * matches of a selector. The text field is always there, and needs no query.
  */
 @WebComponent({
   selector: 'ex-view-query',
@@ -12,11 +13,6 @@ import { CounterBadgeComponent } from './counter-badge.xd.component';
   templateUrl: './view-query.xd.component.html'
 })
 export class ViewQueryComponent extends CustomElement {
-  /**
-   * The text field: the type argument narrows the element found by the selector.
-   */
-  @Query<HTMLInputElement>('input')
-  public accessor field!: QuerySignal<HTMLInputElement | null>;
   /**
    * The badge: queried by its class, it is typed as an instance of the component.
    */
@@ -27,6 +23,10 @@ export class ViewQueryComponent extends CustomElement {
    */
   @Query.all('.row')
   public accessor rows!: QuerySignal<HTMLElement[]>;
+  /**
+   * Whether the badge is shown.
+   */
+  public readonly counting = signal(true);
   /**
    * The texts of the list.
    */
@@ -40,21 +40,38 @@ export class ViewQueryComponent extends CustomElement {
    * Focuses the text field and selects its content.
    */
   public focusField(): void {
-    this.field()?.focus();
-    this.field()?.select();
+    const field = this._field();
+    field.focus();
+    field.select();
+  }
+
+  /**
+   * Shows or removes the badge.
+   */
+  public toggleBadge(): void {
+    this.counting.update(counting => !counting);
   }
 
   /**
    * Adds the text of the field to the list, and lets the badge count it.
    */
   public add(): void {
-    const field = this.field();
-    const value = field?.value.trim();
-    if (field && value) {
+    const field = this._field();
+    const value = field.value.trim();
+    if (value) {
       this.items.update(items => [...items, value]);
       this.badge()?.increment();
       field.value = '';
     }
+  }
+
+  /**
+   * Finds the text field.
+   *
+   * @returns The field, which the template always renders.
+   */
+  private _field(): HTMLInputElement {
+    return this.shadowRoot!.querySelector('input')!;
   }
 
   /**

@@ -399,7 +399,7 @@
         "eyebrow": "Componenti",
         "title": "Usare le API del DOM",
         "lead": "I template coprono la maggior parte del lavoro sul DOM, ma non tutto: disegnare su un canvas, spostare il focus, misurare elementi, guidare una libreria che non sa nulla dei signal. Per questi casi un componente combina tre strumenti:",
-        "leadLi1": "una <a href=\"#/it/components/queries\">query</a> per raggiungere l’elemento;",
+        "leadLi1": "un accesso diretto per raggiungere un elemento sempre presente, o una <a href=\"#/it/components/queries\">query</a> per quelli che vanno e vengono;",
         "leadLi2": "un hook del ciclo di vita per sapere quando esiste;",
         "leadLi3": "un effect per tenerlo allineato allo stato.",
         "drawingFromTheState": {
@@ -442,7 +442,7 @@
           "th1": "Compito",
           "th2": "Dove",
           "td1": "Raggiungere un elemento del template",
-          "td2": "<code>@Query</code>, letta in <code>afterRender</code> o in un effect.",
+          "td2": "<code>this.shadowRoot!.querySelector</code> se è sempre presente, <code>@Query</code> se va e viene; in <code>afterRender</code> o dopo.",
           "td3": "Tenere il DOM allineato ai signal",
           "td4": "<code>this.effect()</code> in <code>afterRender</code>, oppure in <code>onInit</code> leggendo una query.",
           "td5": "Observer",
@@ -1081,8 +1081,8 @@
         "queryingTheTemplate": {
           "title": "Interrogare il template",
           "p1": "<code>@Query</code> contiene il primo elemento che corrisponde a un selettore CSS, oppure <code>null</code>. <code>@Query.all</code> li contiene tutti, in ordine di documento. Al posto di un selettore puoi passare la classe di un componente: la query usa il suo selettore, e il risultato è tipizzato come un’istanza della classe, con i suoi membri pubblici.",
-          "example1": "Una query per tag, una per classe e una per tutte le righe",
-          "p2": "<em>Add</em> legge il valore del campo e lo svuota tramite l’elemento trovato da <code>field</code>, e chiama <code>increment()</code> sul badge trovato tramite la sua classe. La lista è renderizzata da un <code>@for</code>, e <code>rows</code> la segue: <code>found</code>, un computed che legge la query, si aggiorna da solo.",
+          "example1": "Una query per classe e una per tutte le righe",
+          "p2": "<em>Add</em> legge il valore del campo e lo svuota: il campo c’è sempre, quindi lo raggiunge con <code>querySelector</code>. Il badge è dentro un <code>@if</code> e la lista è renderizzata da un <code>@for</code>: le query li seguono. <code>badge</code> è <code>null</code> mentre il badge è nascosto, e <code>found</code>, un computed che legge <code>rows</code>, si aggiorna da solo.",
           "p3": "Una query cerca nello shadow root del proprio componente, e solo lì: trova gli elementi che il template proietta in un componente figlio, perché sono scritti in questo template, ma non gli elementi dentro lo shadow root del figlio."
         },
         "refsAndDirectives": {

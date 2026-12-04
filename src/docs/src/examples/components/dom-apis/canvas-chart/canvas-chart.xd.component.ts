@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 
 /**
@@ -11,11 +10,6 @@ import { signal } from '@xaendar/core/signals';
   templateUrl: './canvas-chart.xd.component.html'
 })
 export class CanvasChartComponent extends CustomElement {
-  /**
-   * The canvas of the template.
-   */
-  @Query<HTMLCanvasElement>('canvas')
-  public accessor canvas!: QuerySignal<HTMLCanvasElement | null>;
   /**
    * The values of the bars, from 0 to 100.
    */
@@ -34,10 +28,10 @@ export class CanvasChartComponent extends CustomElement {
    * disconnection, and created again at the next connection with the new canvas.
    */
   public afterRender(): void {
+    const canvas = this.shadowRoot!.querySelector('canvas')!;
     this.effect(() => {
-      const canvas = this.canvas();
-      const context = canvas?.getContext('2d');
-      if (!canvas || !context) {
+      const context = canvas.getContext('2d');
+      if (!context) {
         return;
       }
 

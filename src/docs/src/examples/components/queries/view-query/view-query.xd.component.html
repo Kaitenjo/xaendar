@@ -5,7 +5,10 @@
   <input type="text" value="Templates" aria-label="New item" />
   <ex-button (click)="add()">Add</ex-button>
   <ex-button (click)="focusField()">Focus the field</ex-button>
-  <ex-counter-badge />
+  <ex-button (click)="toggleBadge()">Toggle the badge</ex-button>
+  @if (counting()) {
+    <ex-counter-badge />
+  }
 </div>
 <ul>
   @for (item of items(); track item) {

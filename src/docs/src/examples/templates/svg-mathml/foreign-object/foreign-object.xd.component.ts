@@ -1,6 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
+import { signal } from '@xaendar/core/signals';
 
 /**
  * HTML inside a foreignObject: the elements are created in the HTML namespace.
@@ -12,21 +11,14 @@ import { computed } from '@xaendar/core/signals';
 })
 export class ForeignObjectComponent extends CustomElement {
   /**
-   * The paragraph inside the foreignObject.
-   */
-  @Query('foreignObject p')
-  public accessor paragraph!: QuerySignal<HTMLElement | null>;
-  /**
    * The namespace the paragraph was created in.
    */
-  public readonly namespace = computed(() => this._computeNamespace());
+  public readonly namespace = signal('not found yet');
 
   /**
-   * Computes the value of `namespace`.
-   *
-   * @returns The namespace the paragraph was created in.
+   * Reads the paragraph inside the foreignObject, which the template always renders.
    */
-  private _computeNamespace(): string {
-    return this.paragraph()?.namespaceURI ?? 'not found yet';
+  public afterRender(): void {
+    this.namespace.set(this.shadowRoot!.querySelector('foreignObject p')!.namespaceURI!);
   }
 }

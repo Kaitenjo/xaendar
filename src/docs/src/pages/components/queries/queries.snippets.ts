@@ -66,12 +66,12 @@ export const QUERY_REQUIRED: SourceFile = {
   name: 'query-required.ts',
   lang: 'ts',
   code: `/**
- * Always in the template: no null, and reading it throws when it is missing.
+ * A directive the template always applies: no null, and reading it throws when it is missing.
  */
-@Query.required<HTMLInputElement>('input[type=search]')
-public accessor search!: QuerySignal<HTMLInputElement>;
+@Query.required(TooltipDirective)
+public accessor tooltip!: QuerySignal<TooltipDirective>;
 
 public afterRender(): void {
-  this.search().focus();
+  this.tooltip().show();
 }`
 };

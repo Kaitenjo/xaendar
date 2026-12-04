@@ -40,8 +40,8 @@ export const MANUAL_SLOTS: SourceFile = {
   name: 'tabs.ts',
   lang: 'ts',
   code: `// tabs.xd.component.ts
-import { CustomElement, Property, Query, WebComponent } from '@xaendar/core';
-import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent } from '@xaendar/core';
+import type { InputSignal } from '@xaendar/core/signals';
 
 /**
  * Tabs showing one panel at a time: its children are the panels, and its only <slot> gets the active one.
@@ -57,17 +57,14 @@ export class TabsComponent extends CustomElement {
    */
   @Property(0)
   public accessor active!: InputSignal<number>;
-  /**
-   * The <slot> of the template.
-   */
-  @Query<HTMLSlotElement>('slot')
-  public accessor slot!: QuerySignal<HTMLSlotElement | null>;
 
   public afterRender(): void {
+    // The <slot> of the template is always there: no query
+    const slot = this.shadowRoot!.querySelector('slot')!;
     // No child is projected until assign() names it: the other panels stay out of the page
     this.effect(() => {
       const panel = this.children[this.active()];
-      this.slot()?.assign(...(panel ? [panel] : []));
+      slot.assign(...(panel ? [panel] : []));
     });
   }
 }`

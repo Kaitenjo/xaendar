@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 
 /**
@@ -15,21 +14,14 @@ export class ValueAttributeComponent extends CustomElement {
    * The text of the fields.
    */
   public readonly text = signal('Edit me');
-  /**
-   * The second field.
-   */
-  @Query<HTMLInputElement>('.by-property')
-  public accessor field!: QuerySignal<HTMLInputElement | null>;
 
   /**
    * Keeps the value property of the second field in sync with the signal.
    */
-  public onInit(): void {
+  public afterRender(): void {
+    const field = this.shadowRoot!.querySelector<HTMLInputElement>('.by-property')!;
     this.effect(() => {
-      const field = this.field();
-      if (field) {
-        field.value = this.text();
-      }
+      field.value = this.text();
     });
   }
 

@@ -399,7 +399,7 @@
         "eyebrow": "Components",
         "title": "Using DOM APIs",
         "lead": "Templates cover most of the DOM work, but not all of it: drawing on a canvas, moving the focus, measuring elements, driving a library that knows nothing about signals. For those, a component combines three tools:",
-        "leadLi1": "a <a href=\"#/en/components/queries\">query</a> to reach the element;",
+        "leadLi1": "a direct access to reach an element that is always there, or a <a href=\"#/en/components/queries\">query</a> for those that come and go;",
         "leadLi2": "a lifecycle hook to know when it exists;",
         "leadLi3": "an effect to keep it in sync with the state.",
         "drawingFromTheState": {
@@ -442,7 +442,7 @@
           "th1": "Task",
           "th2": "Where",
           "td1": "Reach an element of the template",
-          "td2": "<code>@Query</code>, read in <code>afterRender</code> or in an effect.",
+          "td2": "<code>this.shadowRoot!.querySelector</code> if it is always there, <code>@Query</code> if it comes and goes; in <code>afterRender</code> or later.",
           "td3": "Keep the DOM in sync with signals",
           "td4": "<code>this.effect()</code> in <code>afterRender</code>, or in <code>onInit</code> reading a query.",
           "td5": "Observers",
@@ -1081,8 +1081,8 @@
         "queryingTheTemplate": {
           "title": "Querying the template",
           "p1": "<code>@Query</code> holds the first element matching a CSS selector, or <code>null</code>. <code>@Query.all</code> holds all of them, in document order. Instead of a selector you can pass the class of a component: the query uses its selector, and the result is typed as an instance of the class, with its public members.",
-          "example1": "A query by tag, one by class and one for all the rows",
-          "p2": "<em>Add</em> reads the value of the field and empties it through the element found by <code>field</code>, and calls <code>increment()</code> on the badge found by its class. The list is rendered by an <code>@for</code>, and <code>rows</code> follows it: <code>found</code>, a computed signal reading the query, updates by itself.",
+          "example1": "A query by class and one for all the rows",
+          "p2": "<em>Add</em> reads the value of the field and empties it: the field is always there, so it reaches it with <code>querySelector</code>. The badge is inside an <code>@if</code> and the list is rendered by an <code>@for</code>: the queries follow them. <code>badge</code> is <code>null</code> while the badge is hidden, and <code>found</code>, a computed signal reading <code>rows</code>, updates by itself.",
           "p3": "A query looks into the shadow root of its component, and only there: it finds the elements the template projects into a child component, since they are written in this template, but not the elements inside the shadow root of the child."
         },
         "refsAndDirectives": {
