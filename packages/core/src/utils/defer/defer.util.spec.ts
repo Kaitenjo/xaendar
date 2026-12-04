@@ -5,6 +5,9 @@ import type { _Context } from '../../types/context.type';
 import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fixture.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
+import { reportError } from '../report-error/report-error.util';
+
+vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -104,6 +107,7 @@ const parent = (html = '') => {
 };
 
 beforeEach(() => {
+  vi.mocked(reportError).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
@@ -357,10 +361,10 @@ describe('_defer', () => {
 
       expect(element.innerHTML).toBe('<s></s><!--defer-->');
       expect(error.mock.calls[0][4]).toBe(failure);
-      expect(console.error).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
     });
 
-    it('logs the error and renders the @placeholder again without an @error, or nothing without a @placeholder', async () => {
+    it('reports the error and renders the @placeholder again without an @error, or nothing without a @placeholder', async () => {
       const element = parent();
       const other = parent();
       const failure = new Error('offline');
@@ -371,7 +375,8 @@ describe('_defer', () => {
 
       expect(element.innerHTML).toBe('<i></i><!--defer-->');
       expect(other.innerHTML).toBe('<!--defer-->');
-      expect(console.error).toHaveBeenCalledWith(failure);
+      expect(reportError).toHaveBeenCalledTimes(2);
+      expect(reportError).toHaveBeenCalledWith(failure);
     });
 
     it('renders the last block of its parent without anchor, each part replacing the previous one at the end of the parent', async () => {
@@ -427,7 +432,7 @@ describe('_defer', () => {
       await flush();
 
       expect(content).not.toHaveBeenCalled();
-      expect(console.error).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
     });
 
     it('arms nothing once its context is destroyed before the code rendering it is done', async () => {
