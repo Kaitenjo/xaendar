@@ -8,7 +8,7 @@ import type { SingleTarget } from './single-target.type';
  *
  * @template Value - The type of the value of the token, inferred from the token only.
  */
-export type ValueProvider<Value> = (SingleTarget<Value> & {
+export type ValueProvider<Value> = ((SingleTarget<Value> & {
   /**
    * The value.
    */
@@ -18,4 +18,11 @@ export type ValueProvider<Value> = (SingleTarget<Value> & {
    * The element of the array.
    */
   readonly value: NoInfer<ItemOf<Value>>;
-});
+})) & {
+  /**
+   * Never with `value`: a provider tells how its value is had in one way only.
+   */
+  readonly class?: never;
+  readonly factory?: never;
+  readonly existing?: never;
+};

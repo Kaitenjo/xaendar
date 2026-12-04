@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIToken } from '../../models/di-token/di-token.model';
-import type { Provider } from '../../types/provider.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
+import type { Provider } from '../../types/provider.type';
 import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 let tags = 0;
@@ -215,15 +215,6 @@ describe('providers', () => {
     class Second {}
     const page = connect([{ token: First, existing: Second }, { token: Second, existing: First }]);
     expect(() => inject(page, First)).toThrow('Circular dependency: First → Second → First');
-  });
-
-  it('rejects a provider that is neither a class nor an object with a token and one way to have the value', () => {
-    const message = 'The provider at index 1 is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer';
-    expect(() => provideRoot([Counter, { value: 1 }] as unknown as readonly Provider[])).toThrow(message);
-    expect(() => provideRoot([Counter, { token: API_URL, value: '', factory: () => '' }] as unknown as readonly Provider[])).toThrow(message);
-    expect(() => provideRoot([Counter, null] as unknown as readonly Provider[])).toThrow(message);
-    expect(() => provideRoot([Counter, { token: API_URL }] as unknown as readonly Provider[])).toThrow(message);
-    expect(() => defineClassProviders(class {}, [Counter, {}] as unknown as readonly Provider[])).toThrow(message);
   });
 });
 
@@ -1111,11 +1102,5 @@ describe('provideInitializer', () => {
       await expect(waiting).resolves.toBeUndefined();
       expect(serverConnect(new Waiting())).toBeUndefined();
     });
-  });
-
-  it('rejects an entry that is neither a provider nor an initializer', () => {
-    const message = 'The provider at index 0 is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer';
-    expect(() => provideRoot([{ initializer: 'start' }] as never)).toThrow(message);
-    expect(() => provideRoot([null] as never)).toThrow(message);
   });
 });

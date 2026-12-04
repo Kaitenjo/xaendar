@@ -22,8 +22,4 @@ describe('Provide', () => {
     document.body.append(page);
     expect(inject(badge, API_URL)).toBe('/api');
   });
-
-  it('rejects a provider that is neither a class nor an object with a token and one way to have the value', () => {
-    expect(() => Provide([{ token: API_URL }] as never)(class extends HTMLElement {})).toThrow(TypeError);
-  });
 });

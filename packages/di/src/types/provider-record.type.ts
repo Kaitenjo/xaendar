@@ -12,20 +12,29 @@ export type ProviderRecord = {
    * Whether the provider gives one element of the array of its token.
    */
   readonly multi?: boolean;
+} & ({
   /**
    * A value created elsewhere.
    */
-  readonly value?: unknown;
+  readonly value: unknown;
+}
+  |
+{
   /**
    * A class to create.
    */
-  readonly class?: new () => unknown;
+  readonly class: new () => unknown;
+}
+  |
+{
   /**
    * A function creating the value from the node providing it.
    */
-  readonly factory?: (owner: Node) => unknown;
+  readonly factory: (owner: Node) => unknown;
+} |
+{
   /**
    * Another token whose value is given.
    */
-  readonly existing?: Token<unknown>;
-};
+  readonly existing: Token<unknown>;
+})
