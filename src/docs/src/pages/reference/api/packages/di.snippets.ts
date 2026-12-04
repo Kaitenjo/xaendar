@@ -71,17 +71,17 @@ import { Store } from './store';
 import type { Theme } from './theme';
 import { API_URL, THEME } from './tokens';
 
-@WebComponent({
-  selector: 'ex-shop-page',
-  templateUrl: './shop-page.xd.component.html'
-})
 @Provide([
   CartService,                                        // a cart per page, instead of the one of the root
   { token: API_URL, value: '/api/shop' },
   { token: Logger, class: ConsoleLogger },
-  { token: THEME, factory: () => signal<Theme>('dark') },
+  { token: THEME, factory: () => signal<Theme>('dark') },  // a signal per page: a value would be one signal for every page
   { token: Store, existing: CartService }             // the cart, under the token of the interface it implements
 ])
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
 export class ShopPageComponent extends CustomElement {}`
 };
 
@@ -108,14 +108,14 @@ import { DIToken, Provide } from '@xaendar/di';
 
 export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
 
-@WebComponent({
-  selector: 'ex-product-card',
-  templateUrl: './product-card.xd.component.html'
-})
 @Provide([
   // Declared once for the class: the factory receives the element giving the value
   { token: PRODUCT_ID, factory: owner => (owner as ProductCardComponent).productId }
 ])
+@WebComponent({
+  selector: 'ex-product-card',
+  templateUrl: './product-card.xd.component.html'
+})
 export class ProductCardComponent extends CustomElement {
   @Property('')
   public accessor productId!: InputSignal<string>;
@@ -169,11 +169,11 @@ export const CART_BADGE_TEMPLATE: SourceFile = {
 export const INJECT_OPTIONS: SourceFile = {
   name: 'inject-options.ts',
   lang: 'ts',
-  code: `@WebComponent({
+  code: `@Provide([TreeLevel])
+@WebComponent({
   selector: 'ex-tree-node',
   templateUrl: './tree-node.xd.component.html'
 })
-@Provide([TreeLevel])
 export class TreeNodeComponent extends CustomElement {
   /**
    * The level this node gives to the nodes below it.
@@ -251,7 +251,7 @@ import { ConsoleLogger, Logger } from './app/logger';
 import { API_URL } from './app/tokens';
 
 loadSignals();
-// Before any value is injected: a value the root already created keeps its provider
+// Once, before the components are defined
 provideRoot([
   { token: API_URL, value: 'https://api.example.com' },
   { token: Logger, class: ConsoleLogger }
@@ -261,16 +261,76 @@ await import('./app/app.xd.component');`
 };
 
 /**
- * The snippet `provide-node.ts`, shown by the API reference of di.
+ * The snippet `main.ts` with the initializers of the root, shown by the API reference of di.
  */
-export const PROVIDE_NODE: SourceFile = {
-  name: 'provide-node.ts',
+export const ROOT_INITIALIZERS: SourceFile = {
+  name: 'main.ts',
   lang: 'ts',
-  code: `import { provide } from '@xaendar/di';
-import { API_URL } from './tokens';
+  code: `import { inject, provideInitializer, provideRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { I18nService } from './app/i18n.service';
+import { RouterService } from './app/router.service';
 
-// The elements of the main region of the page use the API of the admin
-provide(document.querySelector('main')!, [{ token: API_URL, value: '/api/admin' }]);`
+loadSignals();
+// The root starts at once: its initializers are called in this order, the asynchronous one awaited
+await provideRoot([
+  I18nService,
+  RouterService,
+  provideInitializer(async () => {
+    // inject() works before the first await
+    const i18n = inject(I18nService);
+    await i18n.load(navigator.language);
+  }),
+  provideInitializer(() => inject(RouterService).listen())
+]);
+
+// The texts are loaded: the components can read them from their first render
+await import('./app/app.xd.component');`
+};
+
+/**
+ * The snippet `shop-page.xd.component.ts` with an initializer, shown by the API reference of di.
+ */
+export const ELEMENT_INITIALIZER: SourceFile = {
+  name: 'shop-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { inject, Provide, provideInitializer } from '@xaendar/di';
+import { CartService } from './cart.service';
+
+@Provide([
+  CartService,
+  // As each page is connected, before its own code runs: the cart is restored before anyone below reads it
+  provideInitializer(() => inject(CartService).restore())
+])
+@WebComponent({
+  selector: 'ex-shop-page',
+  templateUrl: './shop-page.xd.component.html'
+})
+export class ShopPageComponent extends CustomElement {}`
+};
+
+/**
+ * The snippet `settings-page.xd.component.ts` connecting once its initializers are over, shown by the API reference of
+ * di.
+ */
+export const WAIT_FOR_CONNECTION: SourceFile = {
+  name: 'settings-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { inject, Provide, provideInitializer } from '@xaendar/di';
+import { SettingsService } from './settings.service';
+
+@Provide([
+  SettingsService,
+  provideInitializer(() => inject(SettingsService).load())
+], { waitForConnection: true })
+@WebComponent({
+  selector: 'ex-settings-page',
+  templateUrl: './settings-page.xd.component.html'
+})
+// onInit and the template run once the settings are loaded: they read them without waiting
+export class SettingsPageComponent extends CustomElement {}`
 };
 
 /**
@@ -321,11 +381,11 @@ export class LivePrices {
   }
 }
 
+@Provide([LivePrices])
 @WebComponent({
   selector: 'ex-trading-desk',
   templateUrl: './trading-desk.xd.component.html'
 })
-@Provide([LivePrices])
 export class TradingDeskComponent extends CustomElement {
   /**
    * A component removed is destroyed: the values its providers created are disposed of.
@@ -355,15 +415,15 @@ export const VALIDATORS = new DIToken<readonly Validator[], true>('VALIDATORS', 
  */
 export const HINTS = new DIToken<readonly string[]>('HINTS');
 
-@WebComponent({
-  selector: 'ex-signup-form',
-  templateUrl: './signup-form.xd.component.html'
-})
 @Provide([
   { token: VALIDATORS, value: required },
   { token: VALIDATORS, class: EmailValidator },
   { token: HINTS, value: 'Use your work email', multi: true }
 ])
+@WebComponent({
+  selector: 'ex-signup-form',
+  templateUrl: './signup-form.xd.component.html'
+})
 export class SignupFormComponent extends CustomElement {
   /**
    * [required, an EmailValidator]: the elements the closest element giving the token gives.

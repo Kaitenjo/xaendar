@@ -4,6 +4,7 @@ import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
 import type { Connect, HookHandler, Plugin, ViteDevServer } from 'vite';
+import { DEV_SERVER } from '../../costants/dev-server';
 import { SSR_OUTLET } from '../../costants/ssr-outlet';
 import { clearDependencyRegistry } from '../../registry/dependency-registry/dependency-registry';
 import { clearImportRegistry } from '../../registry/import-registry/import-registry';
@@ -40,6 +41,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
       disposeLanguageService();
       state.setLogger(undefined);
       state.server = undefined;
+      delete (globalThis as Record<symbol, unknown>)[DEV_SERVER];
     });
 
     const ssr = state.ssr;
@@ -57,6 +59,9 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * the components it renders follow the changes of their files. A request not asking for HTML is left to the next
  * middleware, and so is an error, once its stack trace points to the sources: an entry not exporting `render` is one.
  *
+ * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
+ * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does.
+ *
  * @param server - The dev server.
  * @param entry - The module rendering a page, absolute or relative to the root of Vite.
  * @param request - The request.
@@ -70,6 +75,7 @@ async function renderPage(server: ViteDevServer, entry: string, request: Connect
   }
 
   try {
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
     const template = await server.transformIndexHtml(url, await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8'));
     const render: ((url: string) => Promise<string>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;

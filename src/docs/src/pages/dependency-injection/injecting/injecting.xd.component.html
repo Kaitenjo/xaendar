@@ -1,0 +1,124 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, INJECT_OPTIONS } from '../../reference/api/packages/di.snippets.ts'
+@import { DIRECTIVE_INJECT, INJECTION_WAYS } from './injecting.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.title') }
+</h1>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.lead") class="lead" />
+<ul>
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.leadLi1") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.leadLi2") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.leadLi3") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.accessor.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.accessor.p1") />
+<docs-code snippet="{CART_BADGE}" />
+<docs-code snippet="{CART_BADGE_TEMPLATE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.options.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.options.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.options.li1") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.options.li2") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.options.li3") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.options.li4") />
+</ul>
+<docs-code snippet="{INJECT_OPTIONS}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.withoutNode.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p1Li1") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p1Li2") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p1Li3") />
+</ul>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p1End") />
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.withoutNode.p2") />
+<docs-code snippet="{CART_SERVICE}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.withNode.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.withNode.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.withNode.p2") />
+<docs-code snippet="{DIRECTIVE_INJECT}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.injecting.comparison.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.p1") />
+<docs-code snippet="{INJECTION_WAYS}" />
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th />
+        <th @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.th2") />
+        <th @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.th3") />
+        <th @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.th4") />
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r1c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r1c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r1c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r1c4") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r2c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r2c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r2c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r2c4") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r3c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r3c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r3c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r3c4") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r4c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r4c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r4c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r4c4") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r5c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r5c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r5c3") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.r5c4") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p @@htmlTranslation(key="pages.dependencyInjection.injecting.comparison.p2") />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.dependencyInjection.injecting.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.injecting.edgeCases.callout1.body")
+      heading="{i18n.translations().pages.dependencyInjection.injecting.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.injecting.edgeCases.callout2.body")
+      heading="{i18n.translations().pages.dependencyInjection.injecting.edgeCases.callout2.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.injecting.edgeCases.callout3.body")
+      heading="{i18n.translations().pages.dependencyInjection.injecting.edgeCases.callout3.heading}" />
+  </docs-callout>
+</section>

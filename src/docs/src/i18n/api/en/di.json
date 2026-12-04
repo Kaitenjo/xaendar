@@ -1,9 +1,10 @@
 {
   "Provide": {
     "summary": "Declares the providers of the elements of a class: each element gives their values to itself and to the nodes below it, its shadow root included.",
-    "description": "<p>The providers belong to the class: an element holds nothing until one of their values is injected below it, then the value is created once for that element and kept by it. Every element of the class has its own values, and the nodes below an element find the closest one, looking up through their parents and from a shadow root to its host. An element written into the light DOM of a component, and shown by one of its slots, finds the providers of the component, not the ones of the elements around the slot: what counts is where it is written.</p><p>A provider is a class, its own token, or an object naming its <code>token</code> and one of <code>value</code>, <code>class</code>, <code>factory</code> and <code>existing</code> (see <a href=\"#/en/reference/api/di/Provider\"><code>Provider</code></a>). Each value is checked against the type of its token. In a list, the provider given last wins for the same token. A subclass has the providers of its parent classes, then its own.</p><p>The decorator works on any custom element, written with Xaendar or not. Without decorators, call it on the class: <code>Provide([...])(MyElement)</code>, before its elements inject anything. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code> when the decorator is applied.</p>",
+    "description": "<p>The providers belong to the class: an element holds nothing until one of their values is injected below it, then the value is created once for that element and kept by it. Every element of the class has its own values, and the nodes below an element find the closest one, looking up through their parents and from a shadow root to its host. An element written into the light DOM of a component, and shown by one of its slots, finds the providers of the component, not the ones of the elements around the slot: what counts is where it is written.</p><p>A provider is a class, its own token, or an object naming its <code>token</code> and one of <code>value</code>, <code>class</code>, <code>factory</code> and <code>existing</code> (see <a href=\"#/en/reference/api/di/Provider\"><code>Provider</code></a>). Each value is checked against the type of its token. In a list, the provider given last wins for the same token. A subclass has the providers of its parent classes, then its own.</p><p>The decorator works on any custom element, written with Xaendar or not. Its initializers (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) are called as each element is connected, before the <code>connectedCallback</code> of the class: a subclass overriding it calls <code>super.connectedCallback()</code>. Without decorators, call it on the class before defining it: <code>Provide([...])(MyElement)</code>, then <code>customElements.define</code>; a class holding initializers already defined throws a <code>TypeError</code>. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code> when the decorator is applied.</p><p>With <code>waitForConnection</code> (see <a href=\"#/en/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>), an element connects once its initializers, and the ones of the injectors above it, are over: its <code>connectedCallback</code>, and for a Xaendar component its <code>onInit</code> and its render, run then. Off by default: only the initializers wait.</p>",
     "members": {
-      "providers": "<p>The providers of the elements of the class (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
+      "providers": "<p>The providers of the elements of the class (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>",
+      "options": "<p>Whether the elements connect once their injectors are over (see <a href=\"#/en/reference/api/di/ProvideOptions\"><code>ProvideOptions</code></a>).</p>"
     },
     "usage": {
       "declaring": {
@@ -17,12 +18,16 @@
       "withoutDecorators": {
         "title": "Without Xaendar and without decorators",
         "body": "<p>A plain custom element gives values by calling the decorator on its class, and injects them with <code>inject(this, token)</code> once connected.</p>"
+      },
+      "waiting": {
+        "title": "Rendering once the services are ready",
+        "body": "<p>The page loads its settings as it is connected, and renders once they are loaded: its code and its template read them without waiting.</p>"
       }
     }
   },
   "Inject": {
     "summary": "Injects the value of a token into an accessor of an element, looked up the first time the accessor is read.",
-    "description": "<p>The first read looks the value up from the element: its own providers, then the ones of its ancestors, up through the shadow roots to their hosts, then the root of its document (see <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>). The value is kept in the storage of the accessor, the only cost per element: the next reads return it, and the element never follows a provider that changes. A value that changes is a signal the provider gives, read where it is needed.</p><p>Read the accessor once the element is connected, in <code>connectedCallback</code>, in <code>onInit</code> or in the template: before, the element is not in the tree its providers are in, and reading it throws. Without a provider of the token the read throws too, unless the injection is <code>optional</code>: the value is then <code>undefined</code>, kept as well.</p><p>Assigning the accessor replaces the value: an element moved under other providers, which the injector does not follow, gets the new one with <code>this.cart = inject(this, CartService)</code>. The type of the accessor is checked against the one of the token: <code>Value | undefined</code> for an optional injection.</p>",
+    "description": "<p>The first read looks the value up from the element:</p><ul><li>its own providers;</li><li>then the ones of its ancestors, up through the shadow roots to their hosts;</li><li>then the root of its document (see <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>).</li></ul><p>The value is kept in the storage of the accessor, the only cost per element: the next reads return it, and the element never follows a provider that changes. A value that changes is a signal the provider gives, read where it is needed.</p><p>Read the accessor once the element is connected, in <code>connectedCallback</code>, in <code>onInit</code> or in the template: before, the element is not in the tree its providers are in, and reading it throws. Without a provider of the token the read throws too, unless the injection is <code>optional</code>: the value is then <code>undefined</code>, kept as well.</p><p>Assigning the accessor replaces the value: an element moved under other providers, which the injector does not follow, gets the new one with <code>this.cart = inject(this, CartService)</code>. The type of the accessor is checked against the one of the token: <code>Value | undefined</code> for an optional injection.</p>",
     "members": {
       "token": "<p>The token of the value: a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a> or a class (see <a href=\"#/en/reference/api/di/Token\"><code>Token</code></a>).</p>",
       "options": "<p>Whether the value is optional, and where the search starts and stops (see <a href=\"#/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a>).</p>"
@@ -98,23 +103,9 @@
       }
     }
   },
-  "provide": {
-    "summary": "Gives providers to a node, besides the ones its class declares.",
-    "description": "<p>The providers are added after the ones of the class (see <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>): for the same token, the ones given last win. The values the node already created are kept. It gives values to a part of a page whose elements are not custom elements: a region of the document, the body.</p><p>A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
-    "members": {
-      "node": "<p>The node giving the values to itself and to the nodes below it.</p>",
-      "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
-    },
-    "usage": {
-      "node": {
-        "title": "A region of the page",
-        "body": "<p>The elements of the main region inject another API than the rest of the page.</p>"
-      }
-    }
-  },
   "provideRoot": {
     "summary": "Gives providers to the root of every document, which gives their values when no node does.",
-    "description": "<p>The root is where every lookup ends: after the providers of the nodes, a value is created by the providers given to the root, then by the <code>factory</code> of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>, then by a class declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. For the same token, the providers given last win. Each value is created once per document, the first time it is injected.</p><p>Call it as the application starts, before any value is injected: a value the root of a document already created is kept. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p>",
+    "description": "<p>The root is where every lookup ends: after the providers of the nodes, a value is created by the providers given to the root, then by the <code>factory</code> of a <a href=\"#/en/reference/api/di/DIToken\"><code>DIToken</code></a>, then by a class declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>. For the same token, the providers given last win. Each value is created once per document, the first time it is injected.</p><p>Call it once, as the application starts, before the components are defined. Calling it again throws: a test calls <a href=\"#/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over, which lets the next one give its own providers. The dev server, which evaluates the entry of the server again when one of its modules changes, is the exception: there a new call replaces the providers of the root, as the application starting again. A provider neither a class nor an object with a token and exactly one way to have the value throws a <code>TypeError</code>.</p><p>Then the root of the document starts: its initializers (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) are called at once. The promise it returns settles once they are over, the asynchronous ones included, and is rejected with what one throws or rejects with: await it before importing the components relying on them. Without a document, on the server, it is fulfilled at once: the root of each page starts before the page is rendered.</p>",
     "members": {
       "providers": "<p>The providers (see <a href=\"#/en/reference/api/di/ProvidersOf\"><code>ProvidersOf</code></a>).</p>"
     },
@@ -129,9 +120,26 @@
       }
     }
   },
+  "provideInitializer": {
+    "summary": "Creates an initializer: a callback run once, among the providers, which sets up what they create.",
+    "description": "<p>The initializer goes in any list of providers: of a class with <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>, or of the root with <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. It is not a provider: it has no token and gives no value (see <a href=\"#/en/reference/api/di/InitializerProvider\"><code>InitializerProvider</code></a>). The callback can call <a href=\"#/en/reference/api/di/inject\"><code>inject()</code></a> as a factory does, looking up from the node providing it: a value of the same node it injects is created then.</p><p>The initializers start with their injector, whether a value is injected or not: the ones of an element as it is connected, before the <code>connectedCallback</code> of its class, and on the server as it enters the tree of its page, before its <code>onInit</code>; the ones of the root at once when <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> is called, for the document of the browser, and before the elements of any other document, each page of the server included. They are called in the order of the list, the ones of the parent classes first, once: an element moved is not started again, and one whose providers are disposed of (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>) starts again at its next connection.</p><p>An asynchronous initializer, returning a promise, is awaited before the next one is called. An injector starts once the ones above it are over, the root included: the initializers of an element connected while an ancestor, or the root, still awaits one are called once they are all over; below a component the server rendered whose module is not evaluated yet, once it is defined and its own are over. Only the initializers wait: the elements render as usual, and a component needing a service set up reads a signal of the service telling it.</p><p>What one throws, or rejects with, stops the ones after it, and the injectors below never start: a throw goes to what started the injector, the connection or the rendering of the page; a rejection goes to the promise of <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> for the root, and is reported as unhandled for an element. The application awaits the promise of <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> before importing its components, as the server does before rendering each page.</p>",
+    "members": {
+      "initializer": "<p>The callback. It receives the node providing it: the element declaring it, or the document at the root. A promise it returns is awaited before the next initializer is called, any other value is ignored; <code>inject()</code> works only before its first <code>await</code>.</p>"
+    },
+    "usage": {
+      "root": {
+        "title": "Starting the services of the application",
+        "body": "<p>The root chooses the language and starts the router as the application starts, and loads the texts: the components are imported once they are loaded.</p>"
+      },
+      "element": {
+        "title": "Preparing the services of an element",
+        "body": "<p>Each page restores its own cart as it is connected, before the elements below it read it.</p>"
+      }
+    }
+  },
   "resetRoot": {
     "summary": "Removes the providers given to the root and forgets the values the roots of the documents created.",
-    "description": "<p>The values are forgotten, not disposed of: dispose of them first with <code>disposeProviders(document)</code> (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). The classes declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn</code></a> and the factories of the tokens are not removed, since they belong to the code: the next injection creates their values again.</p>",
+    "description": "<p>The values are forgotten, not disposed of: dispose of them first with <code>disposeProviders(document)</code> (see <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a>). The classes declared with <a href=\"#/en/reference/api/di/ProvideIn\"><code>@ProvideIn</code></a> and the factories of the tokens are not removed, since they belong to the code: the next injection creates their values again. The initializers of the root still pending are not called.</p>",
     "usage": {
       "tests": {
         "title": "Between two tests",
@@ -141,7 +149,7 @@
   },
   "disposeProviders": {
     "summary": "Disposes of the values the providers of a node created, which the next injection creates again.",
-    "description": "<p>Every value a class or a factory created is disposed of by calling its <code>[Symbol.dispose]()</code>, if it has one; a value a provider received, with <code>value</code>, or took from another token, with <code>existing</code>, belongs to someone else and is left alone. For a document, the values its root created are disposed of too.</p><p>The injector does not dispose of anything by itself: an element disconnected may be moved and connected again. A Xaendar component, destroyed once removed, calls it in its <code>onDestroy</code>; any other element when it knows it will not be used again. What a <code>[Symbol.dispose]()</code> throws is thrown once every value is disposed of: an <code>AggregateError</code> when several throw.</p>",
+    "description": "<p>Every value a class or a factory created is disposed of by calling its <code>[Symbol.dispose]()</code>, if it has one; a value a provider received, with <code>value</code>, or took from another token, with <code>existing</code>, belongs to someone else and is left alone. For a document, the values its root created are disposed of too.</p><p>It ends the injector of the node: its initializers still pending are not called, and it starts again at its next connection, calling them again (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>).</p><p>The injector does not dispose of anything by itself: an element disconnected may be moved and connected again. A Xaendar component, destroyed once removed, calls it in its <code>onDestroy</code>; any other element when it knows it will not be used again. What a <code>[Symbol.dispose]()</code> throws is thrown once every value is disposed of: an <code>AggregateError</code> when several throw.</p>",
     "members": {
       "node": "<p>The node whose providers created the values, or a document for the ones of its root.</p>"
     },
@@ -162,7 +170,14 @@
   },
   "ProvidersOf": {
     "summary": "A list of providers, each one checked against its own token.",
-    "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>, <a href=\"#/en/reference/api/di/provide\"><code>provide</code></a> and <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>.</p>"
+    "description": "<p>The type parameter holds the type of the value of each provider, inferred from its token only: a <code>value</code>, a <code>class</code>, a <code>factory</code> or an <code>existing</code> token of another type is a type error on that provider. It is the type of the providers of <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a> and <a href=\"#/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>. The initializers (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) go among them, in the order they run.</p>"
+  },
+  "InitializerProvider": {
+    "summary": "An initializer, given among the providers.",
+    "description": "<p>What <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a> returns: an object without a token, which the lists of providers take apart from the providers. It runs once, as its injector starts: as the element declaring it is connected, or as the root of a document starts.</p>",
+    "members": {
+      "initializer": "<p>The callback, which receives the node providing it. A promise it returns is awaited before the next initializer is called.</p>"
+    }
   },
   "ValueProvider": {
     "summary": "A provider giving a value created elsewhere.",
@@ -198,6 +213,19 @@
       "token": "<p>The token the value is injected by.</p>",
       "existing": "<p>The token whose value is given.</p>",
       "multi": "<p>Whether the provider gives one element of the array its token injects, instead of the whole value: implied by a multiple token, <code>true</code> to add an element to a token of an array type that is not multiple. The providers of a token at a node, or at the root, give all elements, or all the whole value: mixing them throws a <code>TypeError</code>.</p>"
+    }
+  },
+  "ProvideOptions": {
+    "summary": "The options of @Provide.",
+    "description": "<p>Taken by <a href=\"#/en/reference/api/di/Provide\"><code>@Provide</code></a>: by default its elements connect at once, and only their initializers wait for the ones above them (see <a href=\"#/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>).</p>",
+    "members": {
+      "waitForConnection": "<p>Whether the elements of the class, and of its subclasses, connect once their injectors are over: their initializers, and the ones of the injectors above them, the root included, the asynchronous ones awaited. Their <code>connectedCallback</code> runs then, and for a Xaendar component its <code>onInit</code> and its render, so that the components of its template are created then too; the components of its light DOM render on their own. When one fails the element is never connected, and the error is reported. Removed meanwhile, it is neither connected nor disconnected. On the server, the component is rendered once they are over, and the page fails when one fails.</p>"
+    },
+    "usage": {
+      "waiting": {
+        "title": "A page waiting for its settings",
+        "body": "<p>The settings are loaded before the page runs any code: nothing in it needs a flag telling whether they are.</p>"
+      }
     }
   },
   "InjectOptions": {

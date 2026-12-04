@@ -104,7 +104,7 @@ describe('createConfigureServerHook()', () => {
     expect(clearTemplateRegistry).not.toHaveBeenCalled();
   });
 
-  it('clears every registry, disposes the language service and resets the logger on server close', () => {
+  it('clears every registry and the mark of the dev server, disposes the language service and resets the logger on server close', () => {
     const state = createState();
     const hook = createConfigureServerHook(state);
     const handlers: Record<string, () => void> = {};
@@ -114,6 +114,7 @@ describe('createConfigureServerHook()', () => {
 
     expect(httpServer.on).toHaveBeenCalledWith('close', expect.any(Function));
 
+    (globalThis as Record<symbol, unknown>)[Symbol.for('xaendar.devServer')] = true;
     handlers.close();
 
     expect(clearTemplateRegistry).toHaveBeenCalledTimes(1);
@@ -125,6 +126,7 @@ describe('createConfigureServerHook()', () => {
     expect(disposeLanguageService).toHaveBeenCalledTimes(1);
     expect(state.setLogger).toHaveBeenLastCalledWith(undefined);
     expect(state.server).toBeUndefined();
+    expect(Symbol.for('xaendar.devServer') in globalThis).toBe(false);
   });
 
   it('keeps the dev server, adding no middleware when the plugin does not render on the server', () => {
@@ -191,6 +193,22 @@ describe('createConfigureServerHook()', () => {
       expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script></head><body><app-root>/about</app-root></body></html>');
       expect(next).not.toHaveBeenCalled();
+    });
+
+    it('marks the dev server on globalThis before evaluating the entry, which provideRoot reads', async () => {
+      const devServer = Symbol.for('xaendar.devServer');
+      let marked: unknown;
+      const { request } = configure(async () => {
+        marked = (globalThis as Record<symbol, unknown>)[devServer];
+        return '';
+      });
+
+      try {
+        await request('GET', 'text/html');
+        expect(marked).toBe(true);
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[devServer];
+      }
     });
 
     it('renders the URL of the request when no original one is recorded', async () => {

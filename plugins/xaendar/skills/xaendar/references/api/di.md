@@ -9,10 +9,11 @@ The lookup goes from the node up through `parentNode` and from a shadow root to 
 ### Provide (decorator)
 
 ```ts
-Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void
+Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void
+type ProvideOptions = { readonly waitForConnection?: boolean }
 ```
 
-Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Without decorators: `Provide([...])(MyElement)`. A `factory` receives the providing element: a per-element value without a closure per element.
+Declares the providers of the elements of a class: a class (its own token, created without arguments) or `{ token, value | class | factory | existing }`, each checked against its token's type. The last one wins for a token; a subclass has its parents' providers, then its own. Initializers among them (`provideInitializer`) run as each element connects, before the class's `connectedCallback` (a subclass overriding it calls `super.connectedCallback()`). Without decorators: `Provide([...])(MyElement)` before `customElements.define` (a class holding initializers or waiting, already defined, throws a `TypeError`). `{ waitForConnection: true }` (off by default; subclasses inherit it): the element connects once its initializers and the ones above it (root included) are over: its `connectedCallback`, so a Xaendar component's `onInit` and render (and the components its template creates), run then; never when one fails (error reported); removed meanwhile, neither connected nor disconnected; its light DOM components render on their own. On the server the component renders then (an async part of the output); a failure fails the page (no `@try` catches it). Use it when the component's code needs the services set up, instead of flags. A `factory` receives the providing element: a per-element value without a closure per element. The providers belong to the class: a `value` is evaluated once, when the class is declared, and every element gives that same value (fine for a string or a frozen configuration); a signal or a stateful object per element needs a `factory` (or a `class`), called once per providing element. Likewise a `value` given to `provideRoot` is shared by every page on the server.
 
 ```ts
 @WebComponent({ selector: 'ex-shop-page', templateUrl: './shop-page.xd.component.html' })
@@ -20,7 +21,7 @@ Declares the providers of the elements of a class: a class (its own token, creat
   CartService,
   { token: API_URL, value: '/api/shop' },
   { token: Logger, class: ConsoleLogger },
-  { token: THEME, factory: () => signal<Theme>('dark') },
+  { token: THEME, factory: () => signal<Theme>('dark') },  // one signal per element: a value would be shared by all
   { token: Store, existing: CartService }
 ])
 export class ShopPageComponent extends CustomElement {}
@@ -76,21 +77,37 @@ inject<Value>(node: Node, token: Token<Value>, options?: InjectOptions): Value
 
 With a token alone: only while a provider creates a value (a `factory`, the constructor or a field initializer of a class a provider creates), looking up from the providing node, its own providers included; anywhere else it throws. With a node: looks up from that connected node, as `@Inject` does; how a plain custom element injects, and how an element gets a value from an ancestor defined after it (`customElements.whenDefined(…).then(() => this.x = inject(this, X))`). The error of a missing token names the first ancestor not defined yet. `{ optional: true }` gives `Value | undefined`.
 
-### provide (function)
-
-```ts
-provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void
-```
-
-Gives providers to a node, after the ones of its class; the values it already created are kept. For a part of a page made of plain elements (`provide(document.body, [...])`).
-
 ### provideRoot (function)
 
 ```ts
-provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void
+provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): Promise<void>
 ```
 
-Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Call it as the application starts, before injecting. On the server each page has its own root: root values are never shared by concurrent renders.
+Gives providers to the root of every document, which comes after the nodes and before the `DIToken` factories and `@ProvideIn('root')` classes. Called once, as the application starts, before the components are defined: a second call throws until `resetRoot()` (a test resets after each test), except on the dev server, whose server rendering evaluates the entry again after a change: there it replaces the root's providers. Then the root of `document` starts: its initializers run at once; the promise settles once they are over (async ones included), rejected with what one throws or rejects with: `await provideRoot([...])` before importing the components that need them. Without `document` (server) it fulfills at once. On the server each page has its own root, started (initializers awaited) before the page renders: root values are never shared by concurrent renders.
+
+### provideInitializer (function)
+
+```ts
+provideInitializer(initializer: (owner: Node) => unknown): InitializerProvider // { readonly initializer: (owner: Node) => unknown }
+```
+
+A callback set among the providers of a class (`@Provide`) or of the root (`provideRoot`) to set up what they create. Not a provider: no token, no value, kept apart from the providers. It can call `inject()` as a factory does, only before its first `await`, and receives the providing node (the document at the root). Initializers start with their injector, whether anything is injected or not, never from a lookup: an element's as it connects, before its class's `connectedCallback` (on the server as it enters its page's tree, before `onInit`); the root's when `provideRoot` is called (browser `document`), else before the first element of another document, and before each server page renders. In list order (parent classes' first), once: a moved element does not restart; after `disposeProviders(node)` the next connection restarts it. An async one (returning a promise) is awaited before the next. An injector starts once the ones above it are over, root included (below a server-rendered component not defined yet: once it is defined and started); only initializers wait, never rendering: a component needing a set-up service reads a signal of it (e.g. `initialized`). One that throws or rejects stops the following ones and the injectors below never start: a throw goes to the connection or the page rendering, a rejection to `provideRoot`'s promise (root) or is reported as unhandled (element). Await `provideRoot` before importing the components.
+
+```ts
+await provideRoot([
+  RouterService,
+  I18nService,
+  provideInitializer(() => inject(RouterService).listen()),
+  provideInitializer(async () => {
+    const i18n = inject(I18nService); // before the first await
+    await i18n.load(navigator.language);
+  })
+]);
+await import('./app/app.xd.component');
+
+@Provide([CartService, provideInitializer(() => inject(CartService).restore())])
+export class ShopPageComponent extends CustomElement {}
+```
 
 ### resetRoot (function)
 
@@ -98,7 +115,7 @@ Gives providers to the root of every document, which comes after the nodes and b
 resetRoot(): void
 ```
 
-Removes the root's providers and forgets its values (not disposed of): between specs.
+Removes the root's providers and forgets its values (not disposed of) and which roots started; pending root initializers stop: between specs.
 
 ### disposeProviders (function)
 
@@ -106,14 +123,14 @@ Removes the root's providers and forgets its values (not disposed of): between s
 disposeProviders(node: Node): void
 ```
 
-Calls `[Symbol.dispose]()` on what the node's classes and factories created (not on `value` or `existing` ones), so the next injection creates them again; for a document, its root's values too. Nothing is disposed of automatically, since a disconnected element may be moved: a Xaendar component calls it in `onDestroy`. Errors are thrown after every value is disposed of (`AggregateError` for several).
+Calls `[Symbol.dispose]()` on what the node's classes and factories created (not on `value` or `existing` ones), so the next injection creates them again; for a document, its root's values too. It ends the node's injector: pending initializers stop, and the next connection calls them again. Nothing is disposed of automatically, since a disconnected element may be moved: a Xaendar component calls it in `onDestroy`. Errors are thrown after every value is disposed of (`AggregateError` for several).
 
 ### Token, Provider, ProvidersOf (types)
 
 ```ts
 type Token<Value> = DIToken<Value> | (abstract new (...args: never[]) => Value);
 type Provider<Value = unknown> = (new () => Value) | ValueProvider<Value> | ClassProvider<Value> | FactoryProvider<Value> | ExistingProvider<Value>;
-type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };
+type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };
 ```
 
 `ProvidersOf` infers each provider's value type from its token only (`NoInfer` elsewhere): a `value`, `class`, `factory` or `existing` of another type is a type error on that provider.

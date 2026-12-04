@@ -1,0 +1,9 @@
+<!-- service is an @Inject(SettingsService) accessor: the form shows once the settings are loaded -->
+@let settings = service.settings();
+@if (settings) {
+  <form>
+    <label>Language <input value="{settings.language}" /></label>
+  </form>
+} @else {
+  <p>Loading the settings…</p>
+}

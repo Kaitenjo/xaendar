@@ -9939,6 +9939,7 @@ var require_globals = __commonJS({
         MessageEvent: false,
         MessagePort: false,
         PaintWorkletGlobalScope: false,
+        performance: false,
         port: false,
         QuotaExceededError: false,
         ReadableByteStreamController: false,
@@ -9959,6 +9960,7 @@ var require_globals = __commonJS({
         UserActivation: false,
         WebAssembly: false,
         WorkletGlobalScope: false,
+        WorkletPerformance: false,
         WritableStream: false,
         WritableStreamDefaultController: false,
         WritableStreamDefaultWriter: false
@@ -10754,6 +10756,7 @@ var require_globals = __commonJS({
         prompt: false,
         ProtectedAudience: false,
         PublicKeyCredential: false,
+        pushManager: false,
         PushManager: false,
         PushSubscription: false,
         PushSubscriptionOptions: false,
@@ -28399,6 +28402,9 @@ function resolveCustomElement(sourceFile, compilerOptions = DEFAULT_COMPILER_OPT
 function getWebComponentDeclarations(sourceFile) {
   return getDecoratedClassDeclarations(sourceFile, "WebComponent");
 }
+function getDirectiveDeclarations(sourceFile) {
+  return getDecoratedClassDeclarations(sourceFile, "Directive");
+}
 function describeSelectorConflict({ className, selector, type, modulePath }, owner) {
   return type === "directive" ? `Selector "${selector}" of directive "${className}" - ${modulePath} is already used by directive "${owner.className}" - ${owner.ownerFile}. Directive selectors must be unique.` : `Selector "${selector}" of component "${className}" - ${modulePath} is already used by component "${owner.className}" - ${owner.ownerFile}. Custom element names must be unique.`;
 }
@@ -28419,7 +28425,7 @@ function findSsrError(property, className) {
 }
 async function extractDirectivesMetadataFromSourceFile(sourceFile, compilerOptions) {
   const metadatas = /* @__PURE__ */ new Map();
-  const declarations = getDecoratedClassDeclarations(sourceFile, "Directive");
+  const declarations = getDirectiveDeclarations(sourceFile);
   for (let i2 = 0; i2 < declarations.length; i2++) {
     const { klass, decorator } = declarations[i2];
     const { selector } = extractMetadaFromDecorator(decorator);

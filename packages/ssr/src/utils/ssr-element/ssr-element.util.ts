@@ -3,6 +3,7 @@ import { escapeAttribute, escapeRawText } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
 import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
+import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
 import type { ClientComponentOptions } from '../../types/client-component-options.type';
 import type { ServerAttribute } from '../../types/server-attribute.type';
@@ -14,8 +15,9 @@ import type { ServerRenderDefinition } from '../../types/server-render-definitio
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
 import { writeNonceAttribute } from '../escape/escape.util';
+import { startInjector } from '../injector-start/injector-start.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
-import { _renderInTree } from '../server-runtime/server-runtime.util';
+import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
 import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
 
 /**
@@ -258,8 +260,8 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
 
 /**
  * Renders a component as the client does when it connects it, writing its start tag and its declarative shadow root:
- * the component is constructed and bound, then `onInit` runs and the template is rendered into the shadow root, the
- * stylesheet first, and the attributes and the classes `@HostAttribute` declares are written once the template is
+ * the component is constructed and bound, its injector starts, then `onInit` runs and the template is rendered into the
+ * shadow root, the stylesheet first, and the attributes and the classes `@HostAttribute` declares are written once the template is
  * rendered, before the start tag is, with the trigger hydrating the element its `@WebComponent` declares, if other than
  * `load`, in `data-xd-hydrate`. `afterRender` does not run, since nothing is rendered into a document.
  *
@@ -268,7 +270,11 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  * rendering only in the browser, so that its inputs are set before its `onInit` runs.
  *
  * Constructed, the element gets the node it is written into as its `parentNode` (see `ServerRuntime.parent`), so that its
- * code finds its ancestors as in the browser; its template is rendered with its shadow root as the parent.
+ * code finds its ancestors as in the browser, and starts its injector (see `startInjector`), calling the initializers its
+ * class holds; its template is rendered with its shadow root as the parent. A component waiting for its injectors (see
+ * `waitForConnection` of `@Provide`) runs `onInit` and is written once they are over, as a part of the output rendered
+ * later, its light DOM written meanwhile after it; when they fail, the page fails, as a promise of an asynchronous
+ * structural directive rejecting, which no `@try` catches.
  *
  * @param out - The output.
  * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
@@ -305,11 +311,43 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   }
 
   const serializedInputs = bind(element);
+  // Bound in its tree, its injector starts as a browser connecting it starts it, before its onInit
+  const waiting = startInjector(element);
+  if (!waiting) {
+    connectComponent(out, tagName, Component, definition, element, serializedInputs, scope !== undefined);
+    return element;
+  }
+
+  // Waiting for its injectors, it is rendered once they are over, out of the synchronous segment running with the runtime of the page
+  const runtime = _getComponentRuntime();
+  const { styles, parent } = runtime as Partial<ServerRuntime>;
+  out.push(Promise.resolve(waiting).then(() => {
+    const output: ServerOutput = [];
+    _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined)));
+    return output;
+  }));
+  return element;
+}
+
+/**
+ * Renders a component constructed and bound as a browser connecting it does (see {@link _renderComponent}): `onInit`
+ * runs, then its start tag and its declarative shadow root are written.
+ *
+ * @param out - The output.
+ * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
+ * @param Component - The class of the component.
+ * @param definition - What the server renders the component with, `undefined` for a customized built-in element
+ *   without a template.
+ * @param element - The element of the component, bound.
+ * @param serializedInputs - The inputs written into its `data-xd-inputs` attribute, if any.
+ * @param inScope - Whether the component is created in a scope.
+ */
+function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
   element.onInit?.();
 
   // The start tag is written in its place once the template is rendered, with the attributes of the host
   const startTag = out.push('') - 1;
-  definition ? renderShadowRoot(out, element, definition, scope !== undefined) : element.setAttribute(_CLIENT_ATTRIBUTE, '');
+  definition ? renderShadowRoot(out, element, definition, inScope) : element.setAttribute(_CLIENT_ATTRIBUTE, '');
   _applyHostAttributes(element, element);
   const hydrate = getSsrMetadata(Component)?.hydrate;
   if (hydrate && hydrate !== 'load') {
@@ -321,7 +359,6 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   }
 
   out[startTag] = writeStartTag(tagName, element);
-  return element;
 }
 
 /**

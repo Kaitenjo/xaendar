@@ -293,6 +293,95 @@ describe('renderToString', () => {
     expect(await renderToString(TryingParent)).toContain('<!--xd-t:1--><p><!---->Child failed</p></template>');
   });
 
+  it('starts the root of the document of the page, awaited, then the injector of each component, bound, before its onInit', async () => {
+    const log = new Array<string>();
+    const loaded = Promise.withResolvers<void>();
+    class InjectedChild extends CustomElement {
+      public onInit(): void {
+        log.push('child onInit');
+      }
+    }
+    class InjectedPage extends CustomElement {
+      public declare heading: () => string;
+      public onInit(): void {
+        log.push('page onInit');
+      }
+    }
+    const pageMetadata: DecoratorMetadataObject = {};
+    declareInput(InjectedPage, 'heading', '', pageMetadata);
+    Object.defineProperty(InjectedPage, Symbol.for('Symbol.metadata'), { value: pageMetadata });
+    customElements.define('injected-child', InjectedChild);
+    customElements.define('injected-page', InjectedPage);
+    _defineServerRender(InjectedChild, await compile('<i></i>'));
+    _defineServerRender(InjectedPage, await compile('<injected-child></injected-child>'));
+    // What @xaendar/di installs once initializers are given to it
+    const key = Symbol.for('xaendar.connected');
+    const started = globalThis as Record<symbol, unknown>;
+    started[key] = (node: { nodeType: number, parentNode: { nodeType: number } | null, constructor: { name: string }, heading?: () => string }) => {
+      if (node.nodeType === 9) {
+        log.push('document');
+        return loaded.promise;
+      }
+
+      log.push(`${node.constructor.name} in ${node.parentNode?.nodeType}${node.heading ? `, ${node.heading()}` : ''}`);
+      return undefined;
+    };
+    try {
+      const html = renderToString(InjectedPage, { heading: 'Home' });
+      await Promise.resolve();
+      expect(log).toEqual(['document']);
+      loaded.resolve();
+      await html;
+    } finally {
+      delete started[key];
+    }
+
+    expect(log).toEqual(['document', 'InjectedPage in 9, Home', 'page onInit', 'InjectedChild in 11', 'child onInit']);
+  });
+
+  it('renders a component waiting for its injectors once they are over, in its place, its light DOM written meanwhile, and fails the page when they fail', async () => {
+    const log = new Array<string>();
+    const loaded = Promise.withResolvers<void>();
+    class WaitingCard extends CustomElement {
+      public onInit(): void {
+        log.push('card onInit');
+        this.setAttribute('style', 'color: red');
+      }
+    }
+    class WaitingList extends CustomElement { }
+    class WaitingPage extends CustomElement {
+      public onInit(): void {
+        log.push('page onInit');
+      }
+    }
+    customElements.define('waiting-card', WaitingCard);
+    customElements.define('waiting-list', WaitingList);
+    customElements.define('waiting-page', WaitingPage);
+    _defineServerRender(WaitingCard, await compile('<i>card</i>'));
+    _defineServerRender(WaitingList, await compile('<slot></slot>'));
+    _defineServerRender(WaitingPage, await compile('<waiting-list><waiting-card><b>light</b></waiting-card></waiting-list><p>after</p>'));
+    // What @xaendar/di gives for an element waiting for its injectors
+    const key = Symbol.for('xaendar.connected');
+    const started = globalThis as Record<symbol, unknown>;
+    let waiting: Promise<void> = loaded.promise;
+    started[key] = (node: object) => node instanceof WaitingCard ? waiting : undefined;
+    try {
+      const html = renderToString(WaitingPage);
+      await Promise.resolve();
+      expect(log).toEqual(['page onInit']);
+      loaded.resolve();
+      const page = await html;
+      // The inline style of its host goes into the <style> of the tree it is in, written once it is rendered
+      expect(page).toContain(':is([data-xd-style="0"],#a#b#c#d#e){color: red;}');
+      expect(page).toMatch(/<waiting-card data-xd-style="0"><template shadowrootmode="open">.*<i>card<\/i><\/template><b>light<\/b><\/waiting-card><\/waiting-list><p>after<\/p>/s);
+      expect(log).toEqual(['page onInit', 'card onInit']);
+      waiting = Promise.reject(new Error('initializers failed'));
+      await expect(renderToString(WaitingPage)).rejects.toThrow('initializers failed');
+    } finally {
+      delete started[key];
+    }
+  });
+
   it('gives each component it constructs its parent in the browser: the document of the page, the shadow root rendering it, the component whose light DOM holds it, in the parts rendered later and after a @try too', async () => {
     const elements = new Map<string, InstanceType<typeof CustomElement>>();
     class ChainLeaf extends CustomElement {

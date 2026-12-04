@@ -50,15 +50,14 @@ describe('CounterComponent', () => {
 - Inputs: `inputs` takes values by the name a template binds them with (the alias), typed; a required input left out throws. Only the inputs given to `createFixture` can be changed by `setInputs`: give every input the spec changes a first value.
 - Outputs and model change events: a spy in `events` (`{ changed }`, `{ valueChange }`); the value is in `event.detail`. Native events too (`{ click }`).
 - Drive the component through its public members (`fixture.element`: signals, methods, queries) and its DOM (`fixture.query`, `fixture.queryAll`, typed by tag or by type argument: `fixture.query<HTMLInputElement>('.name')`), with real events: `button.click()`, `element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))`. Nested shadow roots are not searched: query the child's own `shadowRoot`.
-- Services: give the providers on a `target` before mounting, so that the component injects the fake (the target stays after the fixture is destroyed):
+- Services: give the fakes to the root before mounting, so that the component injects them; `provideRoot` takes its providers once, so `resetRoot()` after each test:
 
 ```ts
-const target = document.body.appendChild(document.createElement('div'));
-provide(target, [{ token: CartService, class: FakeCartService }]);
-const fixture = createFixture(CartPageComponent, { target });
-```
+afterEach(() => resetRoot());
 
-  `provideRoot([...])` with `resetRoot()` in `afterAll` gives them to the whole document instead.
+provideRoot([{ token: CartService, class: FakeCartService }]);
+const fixture = createFixture(CartPageComponent);
+```
 - Import the class as a value (`createFixture(CounterComponent)`): its module defines the element and its template the components it imports. An import used only as a type is dropped, and the element is never defined.
 - `afterEach(() => destroyFixtures())` destroys every fixture: `onDestroy` runs and the effects are disposed. `using fixture = createFixture(…)` destroys it at the end of the block instead.
 - A component mounted by tag (`document.body.append(document.createElement('app-counter'))`) keeps the defaults of its inputs, since attributes never reach inputs: use it only for components without inputs, and `await whenStable()` (exported by `@xaendar/core/testing`) after a change.

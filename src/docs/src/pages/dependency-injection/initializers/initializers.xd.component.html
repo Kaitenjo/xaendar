@@ -1,0 +1,99 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { ELEMENT_INITIALIZER, ROOT_INITIALIZERS, WAIT_FOR_CONNECTION } from '../../reference/api/packages/di.snippets.ts'
+@import { READY_SERVICE } from './initializers.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.title') }
+</h1>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.root.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.root.p1") />
+<docs-code snippet="{ROOT_INITIALIZERS}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.element.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.element.p1") />
+<docs-code snippet="{ELEMENT_INITIALIZER}" />
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.element.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.errors.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.errors.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.rendering.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.rendering.p1") />
+<docs-code snippet="{READY_SERVICE}" />
+<docs-code snippet="dependency-injection/settings-form.xd.component.html" />
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.waiting.title') }
+</h2>
+<p @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.p1") />
+<docs-code snippet="{WAIT_FOR_CONNECTION}" />
+<ul>
+  <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li1") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li2") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li3") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li4") />
+  <li @@htmlTranslation(key="pages.dependencyInjection.initializers.waiting.li5") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.dependencyInjection.initializers.choosing.title') }
+</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th />
+        <th>
+          { t(i18n.translations(), 'pages.dependencyInjection.initializers.choosing.th2') }
+        </th>
+        <th @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.th3") />
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r1c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r1c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r1c3") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r2c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r2c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r2c3") />
+      </tr>
+      <tr>
+        <th scope="row" @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r3c1") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r3c2") />
+        <td @@htmlTranslation(key="pages.dependencyInjection.initializers.choosing.r3c3") />
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.dependencyInjection.initializers.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.initializers.edgeCases.callout1.body")
+      heading="{i18n.translations().pages.dependencyInjection.initializers.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.dependencyInjection.initializers.edgeCases.callout2.body")
+      heading="{i18n.translations().pages.dependencyInjection.initializers.edgeCases.callout2.heading}" />
+  </docs-callout>
+</section>

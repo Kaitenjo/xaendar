@@ -1,12 +1,36 @@
 import { DIToken } from '../../models/di-token/di-token.model';
 import type { GivenProvider } from '../../types/given-provider.type';
+import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectOptions } from '../../types/inject-options.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
+import type { ProvideOptions } from '../../types/provide-options.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
+
+/**
+ * Whether an injector started (see {@link INITIALIZED}): `true` once its initializers are over, `false` once one failed
+ * or an injector above failed, never to be called; while some are pending, the promise telling which, never rejected.
+ */
+type Started = boolean | Promise<boolean>;
+
+/**
+ * Reads and writes whether the injectors of a kind of owner started: the nodes, the roots.
+ */
+type Starts = {
+  readonly get: (owner: InjectionNode) => Started | undefined;
+  readonly set: (owner: InjectionNode, started: Started) => void;
+};
+
+/**
+ * An element as the browser connects and disconnects it.
+ */
+type ConnectedElement = {
+  connectedCallback(): void;
+  disconnectedCallback(): void;
+};
 
 /**
  * The flag of an injection whose value is `undefined` when no provider gives the token, instead of an error.
@@ -71,10 +95,39 @@ const NOT_FOUND = Symbol('not found');
 export const STATE = Symbol('state');
 
 /**
- * The key of the providers a node received one by one (see {@link provide}), after the ones of its class: only the
- * nodes that received some hold it.
+ * The key telling that the injector of a node started (see {@link startInjector}): set on a node holding initializers
+ * as it is connected, before they are called, to whether they are over (see `Started`); `undefined` again once
+ * {@link disposeProviders} ends the injector.
  */
-export const PROVIDERS = Symbol('providers');
+export const INITIALIZED = Symbol('initialized');
+
+/**
+ * The key of the connection an element of a class waiting for its injectors (see `ProvideOptions.waitForConnection`) has
+ * not forwarded yet to the `connectedCallback` of its class: the promise it waits for, `undefined` once forwarded. Its
+ * `disconnectedCallback` is not forwarded either while it is set.
+ */
+export const DEFERRED = Symbol('deferred');
+
+/**
+ * The key of the function, on `globalThis`, starting the injector of a node of a DOM calling no `connectedCallback`, as
+ * it enters its tree: `@xaendar/ssr` calls it for the document of each page it renders, then for each element of a
+ * component (see {@link connected}). Installed once initializers are given.
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, so that `@xaendar/ssr` starts the injectors without
+ * depending on this package, which may not be in the application. Do not import one from the other.
+ */
+export const CONNECTED = Symbol.for('xaendar.connected');
+
+/**
+ * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
+ * sets as it renders its first page: it evaluates the entry of the server again once one of its modules changes, while
+ * this module, which did not change (or which Node loads, outside of the modules of Vite), keeps the providers of the
+ * root. {@link provideRoot} then replaces them, as the application starting again, instead of throwing.
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
+ * from the other.
+ */
+export const DEV_SERVER = Symbol.for('xaendar.devServer');
 
 /**
  * The value of a provider that created `undefined`, kept so that it is told from a value not created yet.
@@ -92,6 +145,23 @@ const UNDEFINED = Symbol('undefined');
 const CLASS_PROVIDERS = new WeakMap<object, readonly GivenProvider[] | null>();
 
 /**
+ * The initializers given with the list of providers of a class or of the root (see {@link provideInitializer}), in
+ * their order, the ones of the parent classes first: taken out of the list when it is given, so that a lookup never
+ * meets them among the providers of the tokens.
+ *
+ * N.B. Deliberate: keyed by the list of providers a lookup already holds, so that a node needs nothing more to find its
+ * initializers, and a node without initializers costs a lookup in this map at most. An initializer is not a provider:
+ * it has no token and gives no value; it is a callback, called once. Do not put it back among the providers.
+ */
+const INITIALIZERS = new WeakMap<readonly GivenProvider[], readonly InitializerProvider[]>();
+
+/**
+ * The classes whose elements connect once their injectors are over (see `ProvideOptions.waitForConnection`): their
+ * subclasses too.
+ */
+const WAITING_CLASSES = new WeakSet<object>();
+
+/**
  * The classes the root creates when no provider gives them (see `@ProvideIn`).
  */
 const ROOT_CLASSES = new WeakSet<object>();
@@ -103,8 +173,8 @@ const ROOT_CLASSES = new WeakSet<object>();
 const DETACHED_ROOT: InjectionNode = { nodeType: DOCUMENT_NODE, parentNode: null };
 
 /**
- * The providers of the root of every document (see {@link provideRoot}), in the order they are given; `null` while
- * there is none.
+ * The providers of the root of every document (see {@link provideRoot}), in the order they are given; `null` until
+ * they are given.
  */
 let rootProviders: readonly GivenProvider[] | null = null;
 
@@ -113,6 +183,32 @@ let rootProviders: readonly GivenProvider[] | null = null;
  * pages it renders at the same time share none.
  */
 let rootValues = new WeakMap<InjectionNode, Map<Token<unknown>, unknown>>();
+
+/**
+ * The documents whose root started (see {@link startRoot}), with whether their initializers are over (see `Started`).
+ */
+let rootStarts = new WeakMap<InjectionNode, Started>();
+
+/**
+ * Reads and writes whether the injector of a node started, in the node itself (see {@link INITIALIZED}).
+ */
+const NODE_STARTS: Starts = {
+  get: node => node[INITIALIZED],
+  set: (node, started) => {
+    node[INITIALIZED] = started;
+  }
+};
+
+/**
+ * Reads and writes whether the root of a document started, among the ones of the module (see {@link rootStarts}), read
+ * at each call: once the root is reset, the initializers still pending are not called.
+ */
+const ROOT_STARTS: Starts = {
+  get: root => rootStarts.get(root),
+  set: (root, started) => {
+    rootStarts.set(root, started);
+  }
+};
 
 /**
  * The node whose providers are creating a value, which {@link inject} looks from; `null` while none is.
@@ -251,82 +347,112 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
 }
 
 /**
- * Gives providers to a node, besides the ones its class declares (see `@Provide`): the values of the ones given last
- * win for the same token. Its values already created are kept.
- *
- * @template Values - The types of the values, in the order of the providers.
- * @param node - The node.
- * @param providers - The providers.
- * @throws A `TypeError` for a provider that is neither a class nor an object with a token and one of `value`, `class`,
- *   `factory` and `existing`.
- *
- * @example
- * ```ts
- * provide(document.body, [{ token: API_URL, value: '/api' }]);
- * ```
- */
-export function provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void {
-  const added: readonly GivenProvider[] = providers;
-  checkProviders(added);
-  const target: InjectionNode = node;
-  const current = providersOf(target);
-  const merged = current ? current.concat(added) : added;
-  checkMultiple(merged);
-  target[PROVIDERS] = merged;
-  const previous = target[STATE];
-  if (!current || previous === undefined || merged.length === current.length) {
-    return;
-  }
-
-  // The values created keep their places; the arrays of the multiple tokens are collected again
-  const state = createState(merged);
-  if (holdsOne(current)) {
-    state[0] = previous;
-  } else {
-    for (let i = 0; i < current.length; i++) {
-      state[i] = (previous as unknown[])[i];
-    }
-  }
-
-  target[STATE] = state;
-}
-
-/**
  * Gives providers to the root of every document, which gives their values when no node does: the providers given last
- * win for the same token. Call it before the values are injected, as an application starts: a value the root of a
- * document already created is kept.
+ * win for the same token. Called once, as an application starts, before its components are defined. A test calls
+ * {@link resetRoot} once over, which lets it be called again. The server rendering of the development server evaluates
+ * the entry of the server again when one of its modules changes: called again there (see {@link DEV_SERVER}), it
+ * replaces the providers of the root, as {@link resetRoot} then a first call would.
+ *
+ * Then the root of the document of the browser starts: its initializers are called at once (see
+ * {@link provideInitializer}). The root of any other document starts before the first of its elements holding
+ * initializers, and on the server before each page is rendered.
  *
  * @template Values - The types of the values, in the order of the providers.
- * @param providers - The providers.
- * @throws A `TypeError` for a provider that is neither a class nor an object with a token and one of `value`, `class`,
- *   `factory` and `existing`.
+ * @param providers - The providers, and the initializers of the root (see {@link provideInitializer}).
+ * @returns A promise settled once the initializers of the root of the document are over, the asynchronous ones
+ *   included, rejected with what one throws or rejects with: await it before defining the components relying on them.
+ *   Fulfilled at once without a document, on the server.
+ * @throws An `Error` when the root already has its providers, out of the development server. A `TypeError` for a provider that is neither a class, an
+ *   object with a token and one of `value`, `class`, `factory` and `existing`, nor an initializer.
  *
  * @example
  * ```ts
- * provideRoot([{ token: API_URL, value: 'https://api.example.com' }, { token: Logger, class: ConsoleLogger }]);
+ * await provideRoot([
+ *   { token: API_URL, value: 'https://api.example.com' },
+ *   ConfigService,
+ *   provideInitializer(() => inject(ConfigService).load())
+ * ]);
+ * await import('./app/app.component');
  * ```
  */
-export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void {
-  const added: readonly GivenProvider[] = providers;
-  checkProviders(added);
-  const merged = rootProviders ? rootProviders.concat(added) : added;
-  checkMultiple(merged);
-  rootProviders = merged;
+export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): Promise<void> {
+  if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true) {
+    resetRoot();
+  } else if (rootProviders) {
+    throw new Error('provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
+  }
+
+  rootProviders = mergeProviders(null, providers);
+  try {
+    return Promise.resolve(typeof document === 'undefined' ? undefined : startRoot(document));
+  } catch (error) {
+    return Promise.reject(error);
+  }
 }
 
 /**
- * Removes the providers given to the root (see {@link provideRoot}) and forgets the values the roots of the documents
- * created, without disposing of them (see {@link disposeProviders}): what a test calls once it is over.
+ * Creates an initializer, given among the providers of a class (see `@Provide`) or of the root (see
+ * {@link provideRoot}): a callback setting up what the providers create, which can call {@link inject} as a factory
+ * does. It is not a provider: it has no token and gives no value.
+ *
+ * The initializers are called as their injector starts, whether a value is injected or not: the ones of an element as
+ * it is connected, before its `connectedCallback`, and on the server as it enters the tree of its page; the ones of the
+ * root as {@link provideRoot} is called, for the document of the browser, and before the elements of any other
+ * document, each page of the server included. They are called in the order of the list, the ones of the parent classes
+ * first, once: an element moved is not started again; one whose providers are disposed of (see
+ * {@link disposeProviders}) is, at its next connection.
+ *
+ * An asynchronous initializer, returning a promise, is awaited before the next one is called. An injector starts once
+ * the ones above it are over, the root included: the initializers of an element connected while an ancestor, or the
+ * root, still awaits one are called once they are all over; below a component the server rendered whose module is not
+ * evaluated yet, once it is defined and its own are over. Only the initializers wait: the elements render as usual, and
+ * a component needing a service set up reads a signal of the service telling it.
+ *
+ * What one throws, or rejects with, stops the ones after it, and the injectors below never start: a throw goes to what
+ * started the injector (the `connectedCallback`, the rendering of the page), a rejection to the promise of
+ * {@link provideRoot} for the root, and is reported as unhandled for an element. The application awaits the promise of
+ * {@link provideRoot} before importing its components, and the server awaits the root of each page before rendering it.
+ *
+ * @param initializer - The callback. It receives the node providing it: the element declaring it, or the document at
+ *   the root. {@link inject} works in its synchronous part, before its first `await`. A promise it returns is awaited,
+ *   any other value ignored.
+ * @returns The initializer.
+ *
+ * @example
+ * ```ts
+ * await provideRoot([
+ *   RouterService,
+ *   I18nService,
+ *   provideInitializer(() => inject(RouterService).listen()),
+ *   provideInitializer(async () => {
+ *     const i18n = inject(I18nService);
+ *     await i18n.load(navigator.language);
+ *   })
+ * ]);
+ * ```
+ */
+export function provideInitializer(initializer: (owner: Node) => unknown): InitializerProvider {
+  return { initializer };
+}
+
+/**
+ * Removes the providers and the initializers given to the root (see {@link provideRoot}), which can then be given
+ * again, and forgets the values the roots of the documents created, without disposing of them (see
+ * {@link disposeProviders}), and which of them started: what a test calls once it is over. The initializers of the root
+ * still pending are not called.
  */
 export function resetRoot(): void {
   rootProviders = null;
   rootValues = new WeakMap();
+  rootStarts = new WeakMap();
 }
 
 /**
  * Disposes of the values the providers of a node created, calling their `[Symbol.dispose]()`, and forgets them: the
- * next injection creates them again. For a document, the values its root created too. The values a provider received
- * (`value`) or took from another token (`existing`) are not disposed of.
+ * next injection creates them again. For a document, the values its root created too. It ends the injector: its
+ * initializers still pending are not called, and the node starts again at its next connection, calling them again (see
+ * {@link provideInitializer}). The values a provider received (`value`) or took from another token (`existing`) are not
+ * disposed of.
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again.
@@ -337,6 +463,11 @@ export function resetRoot(): void {
 export function disposeProviders(node: Node): void {
   let errors: unknown[] | undefined;
   const target: InjectionNode = node;
+  if (target[INITIALIZED] !== undefined) {
+    target[INITIALIZED] = undefined;
+  }
+
+  rootStarts.delete(target);
   const state = target[STATE];
   if (state !== undefined) {
     // A node holding values holds providers
@@ -373,18 +504,28 @@ export function disposeProviders(node: Node): void {
 }
 
 /**
- * Declares the providers of the elements of a class (see `@Provide`), after the ones of its parent classes.
+ * Declares the providers and the initializers of the elements of a class (see `@Provide`), after the ones of its parent
+ * classes. A class holding initializers, its parent classes' included, or waiting for its injectors, starts the injector
+ * of its elements as they are connected (see {@link startOnConnection}).
  *
  * @param target - The class.
- * @param providers - The providers.
- * @throws A `TypeError` for a provider that is neither a class nor an object with a token and one of `value`, `class`,
- *   `factory` and `existing`.
+ * @param providers - The providers and the initializers.
+ * @param options - Whether its elements connect once their injectors are over.
+ * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
+ *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers or waiting already
+ *   defined as a custom element.
  */
-export function defineClassProviders(target: object, providers: readonly GivenProvider[]): void {
-  checkProviders(providers);
-  const inherited = classProvidersOf(Object.getPrototypeOf(target));
-  const merged = inherited ? inherited.concat(providers) : providers;
-  checkMultiple(merged);
+export function defineClassProviders(target: abstract new (...args: never[]) => object, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
+  const merged = mergeProviders(classProvidersOf(Object.getPrototypeOf(target)), providers);
+  const wait = options?.waitForConnection === true;
+  if (wait || INITIALIZERS.has(merged)) {
+    startOnConnection(target, wait);
+  }
+
+  if (wait) {
+    WAITING_CLASSES.add(target);
+  }
+
   CLASS_PROVIDERS.set(target, merged);
 }
 
@@ -543,6 +684,315 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
 
   state[slot] = Object.freeze(values);
   return values;
+}
+
+/**
+ * Makes the elements of a class start their injector as they are connected (see {@link startInjector}): its
+ * `connectedCallback` starts it, then calls the one the class had, its own or the one it inherits. The callbacks are
+ * read by `customElements.define`, so the class is not defined yet.
+ *
+ * An element of a class waiting for its injectors (see {@link waits}) calls the callback of its class once they are
+ * over (see {@link readiness}), never when they failed, and only while it stays connected: its `disconnectedCallback`
+ * does not call the one of its class while the connection is held (see {@link DEFERRED}), so that a component never
+ * connected is not destroyed.
+ *
+ * @param target - The class.
+ * @param wait - Whether the class waits for its injectors.
+ * @throws A `TypeError` when the class is already defined in the global registry.
+ */
+function startOnConnection(target: abstract new (...args: never[]) => object, wait: boolean): void {
+  const name = globalThis.customElements?.getName(target as unknown as CustomElementConstructor);
+  if (name) {
+    throw new TypeError(`${target.name} holds initializers or waits for them, and is already defined as <${name}>: its elements start their injector in their connectedCallback, which customElements.define reads, so apply @Provide before defining it`);
+  }
+
+  const { prototype } = target as { prototype: Partial<ConnectedElement> };
+  const parent = Object.getPrototypeOf(prototype) as Partial<ConnectedElement>;
+  const ownConnected = Object.hasOwn(prototype, 'connectedCallback') ? prototype.connectedCallback : undefined;
+  Object.defineProperty(prototype, 'connectedCallback', {
+    configurable: true,
+    writable: true,
+    value: function connectedCallback(this: InjectionNode & Partial<ConnectedElement>): void {
+      const started = startInjector(this);
+      const callback = ownConnected ?? parent.connectedCallback;
+      if (waits(this)) {
+        // A connection held before is replaced: the one forwarded is the last one
+        const waiting = readiness(this, started);
+        this[DEFERRED] = waiting;
+        if (waiting) {
+          // Rejected, the connection is never forwarded, and the error is reported as unhandled
+          void waiting.then(() => {
+            if (this[DEFERRED] === waiting) {
+              this[DEFERRED] = undefined;
+              callback?.call(this);
+            }
+          });
+          return;
+        }
+      }
+
+      callback?.call(this);
+    }
+  });
+  if (!wait) {
+    return;
+  }
+
+  const ownDisconnected = Object.hasOwn(prototype, 'disconnectedCallback') ? prototype.disconnectedCallback : undefined;
+  Object.defineProperty(prototype, 'disconnectedCallback', {
+    configurable: true,
+    writable: true,
+    value: function disconnectedCallback(this: InjectionNode & Partial<ConnectedElement>): void {
+      if (this[DEFERRED]) {
+        this[DEFERRED] = undefined;
+        return;
+      }
+
+      (ownDisconnected ?? parent.disconnectedCallback)?.call(this);
+    }
+  });
+}
+
+/**
+ * Starts the injector of a node of a DOM calling no `connectedCallback` (see {@link CONNECTED}): the root of a
+ * document, the injector of any other node.
+ *
+ * @param node - The node entering its tree.
+ * @returns For a document, the promise of the initializers of its root when they do not all run at once; for an element
+ *   of a class waiting for its injectors, the promise it renders after (see {@link readiness}); `undefined` otherwise.
+ * @throws What an initializer called at once throws.
+ */
+function connected(node: InjectionNode): Promise<void> | undefined {
+  if (node.nodeType === DOCUMENT_NODE) {
+    return startRoot(node);
+  }
+
+  const started = startInjector(node);
+  return waits(node) ? readiness(node, started) : undefined;
+}
+
+/**
+ * Tells whether the elements of the class of a node connect once their injectors are over (see
+ * `ProvideOptions.waitForConnection`), declared by the class or a parent class.
+ *
+ * @param node - The node.
+ * @returns `true` when they do.
+ */
+function waits(node: InjectionNode): boolean {
+  for (let target: unknown = node.constructor; typeof target === 'function'; target = Object.getPrototypeOf(target)) {
+    if (WAITING_CLASSES.has(target)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Gives what the connection of an element waiting for its injectors waits for: its initializers, once the ones above it
+ * are over, else the ones above it (see {@link aboveOf}).
+ *
+ * @param node - The element, started.
+ * @param started - The promise its start gave, rejected with what one of its initializers threw or rejected with.
+ * @returns The promise fulfilled once they are over, rejected when one failed; `undefined` when they are already over.
+ */
+function readiness(node: InjectionNode, started: Promise<void> | undefined): Promise<void> | undefined {
+  const ready = node[INITIALIZED] ?? aboveOf(node);
+  if (ready === true || ready === undefined) {
+    return undefined;
+  }
+
+  // What its own initializers threw comes first: the failure of the ones above names them
+  return (started ?? Promise.resolve()).then(() => ready).then(over => {
+    if (!over) {
+      throw new Error(`The initializers of ${describe(node)}, or of the injectors above it, failed: it waits for them to connect, so it is never connected`);
+    }
+  });
+}
+
+/**
+ * Starts the injector of a node as it is connected, once (see {@link provideInitializer}): calls the initializers of its
+ * class once the injector above it is over, the root of its document started first. A node already started, as an
+ * element moved, or without initializers does nothing.
+ *
+ * @param node - The node.
+ * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
+ *   rejects with; `undefined` when they ran.
+ * @throws What an initializer called at once throws.
+ */
+function startInjector(node: InjectionNode): Promise<void> | undefined {
+  const providers = node[INITIALIZED] === undefined ? providersOf(node) : null;
+  const initializers = providers && INITIALIZERS.get(providers);
+  return initializers ? start(node, initializers, NODE_STARTS, aboveOf(node)) : undefined;
+}
+
+/**
+ * Starts the root of a document, once: calls the initializers given to the root (see {@link provideInitializer}).
+ *
+ * @param root - The document.
+ * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
+ *   rejects with; `undefined` when they ran, there is none or the root already started.
+ * @throws What an initializer called at once throws.
+ */
+function startRoot(root: InjectionNode): Promise<void> | undefined {
+  const initializers = rootProviders && INITIALIZERS.get(rootProviders);
+  return initializers && !rootStarts.has(root) ? start(root, initializers, ROOT_STARTS, undefined) : undefined;
+}
+
+/**
+ * Tells how the injector above a node is: the closest ancestor started, which waited for the ones above it, else the
+ * root of its document, started then. An ancestor not defined yet holding a shadow root, a component the server
+ * rendered whose module is not evaluated yet, is waited for: the injectors below it start once it is defined, and
+ * started, if it holds initializers.
+ *
+ * N.B. Deliberate: only a host of a shadow root is waited for, since a custom element never defined, a tag kept as a
+ * container, has none, and would keep the injectors below it from starting for good.
+ *
+ * @param node - The node.
+ * @returns Whether the injector above is over (see {@link Started}), `undefined` when there is none.
+ * @throws What an initializer of the root called at once throws.
+ */
+function aboveOf(node: InjectionNode): Started | undefined {
+  let top = node;
+  for (let current = parentOf(node); current; current = parentOf(current)) {
+    const started = current[INITIALIZED];
+    if (started !== undefined) {
+      return started;
+    }
+
+    const { localName } = current;
+    if (current.shadowRoot && localName?.includes('-')) {
+      const registry = current.customElementRegistry ?? globalThis.customElements;
+      if (!registry.get(localName)) {
+        return registry.whenDefined(localName).then(() => aboveOf(node) ?? true);
+      }
+    }
+
+    top = current;
+  }
+
+  const root = rootOf(top);
+  startRoot(root);
+  return rootStarts.get(root);
+}
+
+/**
+ * Calls the initializers of an injector starting, in their order (see {@link callFrom}), once the injector above it is
+ * over: at once when it is, never when it failed. It is marked started before: none is called again, from the lookups
+ * they make nor once one failed.
+ *
+ * @param owner - The node, or the document for the root.
+ * @param initializers - The initializers.
+ * @param starts - Where the injector tells it started.
+ * @param above - Whether the injector above is over, `undefined` when there is none.
+ * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
+ *   rejects with, fulfilled when the injector above failed; `undefined` when they ran or never run.
+ * @throws What an initializer called at once throws.
+ */
+function start(owner: InjectionNode, initializers: readonly InitializerProvider[], starts: Starts, above: Started | undefined): Promise<void> | undefined {
+  if (above === false) {
+    starts.set(owner, false);
+    return undefined;
+  }
+
+  let error: { readonly reason: unknown } | undefined;
+  const fail = (reason: unknown): false => {
+    error = { reason };
+    return false;
+  };
+  let ready: Promise<boolean> | undefined;
+  // Read once a promise settles, when it is assigned: an injector ended or started again meanwhile goes no further
+  const current = (): boolean => starts.get(owner) === ready;
+  starts.set(owner, true);
+  if (above === undefined || above === true) {
+    try {
+      ready = callFrom(owner, initializers, 0, current, fail);
+    } catch (reason) {
+      starts.set(owner, false);
+      throw reason;
+    }
+  } else {
+    ready = above.then(over => over && current() && callAfter(owner, initializers, 0, current, fail), fail);
+  }
+
+  if (!ready) {
+    return undefined;
+  }
+
+  starts.set(owner, ready);
+  // Settled, the injector keeps whether it is over, so that the injectors below starting later do not wait
+  void ready.then(over => {
+    if (current()) {
+      starts.set(owner, over);
+    }
+  });
+  return ready.then(() => {
+    if (error) {
+      throw error.reason;
+    }
+  });
+}
+
+/**
+ * Calls initializers from one of them, each one once the previous is over: the synchronous ones at once, the ones after
+ * an initializer returning a promise once it is fulfilled.
+ *
+ * @param owner - The node, or the document for the root.
+ * @param initializers - The initializers.
+ * @param from - The index of the first one to call.
+ * @param current - Tells whether the injector is still the one that called them, before going on after a promise.
+ * @param fail - Keeps what an initializer after a promise threw or rejected with, and gives `false`.
+ * @returns The promise telling whether the initializers after the first that returned a promise are all over, never
+ *   rejected; `undefined` when there is none.
+ * @throws What an initializer called at once throws.
+ */
+function callFrom(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false): Promise<boolean> | undefined {
+  for (let i = from; i < initializers.length; i++) {
+    const result = callInitializer(owner, initializers[i]);
+    if (typeof (result as Partial<PromiseLike<unknown>> | null | undefined)?.then === 'function') {
+      const next = i + 1;
+      return Promise.resolve(result).then(() => current() && callAfter(owner, initializers, next, current, fail), fail);
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Calls initializers from one of them once a promise settled (see {@link callFrom}), keeping what one throws.
+ *
+ * @param owner - The node, or the document for the root.
+ * @param initializers - The initializers.
+ * @param from - The index of the first one to call.
+ * @param current - Tells whether the injector is still the one that called them.
+ * @param fail - Keeps what an initializer threw or rejected with, and gives `false`.
+ * @returns Whether they are all over, or the promise telling it.
+ */
+function callAfter(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false): boolean | Promise<boolean> {
+  try {
+    return callFrom(owner, initializers, from, current, fail) ?? true;
+  } catch (reason) {
+    return fail(reason);
+  }
+}
+
+/**
+ * Calls an initializer with the node providing it as the one {@link inject} looks from.
+ *
+ * @param owner - The node, or the document for the root.
+ * @param provider - The initializer.
+ * @returns What the initializer returns.
+ * @throws What the initializer throws.
+ */
+function callInitializer(owner: InjectionNode, provider: InitializerProvider): unknown {
+  const previous = creator;
+  creator = owner;
+  try {
+    // The callback receives the node as the public type says, which is a node of the server DOM on the server
+    return provider.initializer(owner as Node);
+  } finally {
+    creator = previous;
+  }
 }
 
 /**
@@ -848,6 +1298,40 @@ function rootOf(top: InjectionNode): InjectionNode {
 }
 
 /**
+ * Checks the providers given to a class or to the root, and adds them after the ones it has, the initializers apart
+ * (see {@link INITIALIZERS}).
+ *
+ * @param current - The providers it has, the ones of the parent classes for a class, `null` when it has none.
+ * @param given - The providers given, and the initializers among them.
+ * @returns The providers it ends up with, without the initializers: a new list.
+ * @throws A `TypeError` for an entry that is neither a provider nor an initializer, or for a token given both as
+ *   elements and as a whole value.
+ */
+function mergeProviders(current: readonly GivenProvider[] | null, given: readonly (GivenProvider | InitializerProvider)[]): readonly GivenProvider[] {
+  checkProviders(given);
+  const providers = new Array<GivenProvider>();
+  const initializers = new Array<InitializerProvider>();
+  for (const entry of given) {
+    if (isInitializer(entry)) {
+      initializers.push(entry);
+    } else {
+      providers.push(entry);
+    }
+  }
+
+  const merged = current ? current.concat(providers) : providers;
+  checkMultiple(merged);
+  const inherited = current && INITIALIZERS.get(current);
+  if (inherited || initializers.length > 0) {
+    INITIALIZERS.set(merged, inherited ? inherited.concat(initializers) : initializers);
+    // The DOM of the server calls no connectedCallback: it starts the injectors through this function
+    (globalThis as Record<symbol, unknown>)[CONNECTED] ??= connected;
+  }
+
+  return merged;
+}
+
+/**
  * Gives the providers the elements of a class declare, the ones of its parent classes included, remembering them for
  * the class.
  *
@@ -886,13 +1370,13 @@ function indexOfToken(providers: readonly GivenProvider[], token: Token<unknown>
 }
 
 /**
- * Gives the providers of a node: the ones it received one by one (see {@link provide}), else the ones of its class.
+ * Gives the providers of a node: the ones of its class (see `@Provide`).
  *
  * @param node - The node.
  * @returns The providers, `null` when it has none.
  */
 function providersOf(node: InjectionNode): readonly GivenProvider[] | null {
-  return node[PROVIDERS] ?? classProvidersOf(node.constructor);
+  return classProvidersOf(node.constructor);
 }
 
 /**
@@ -1097,19 +1581,30 @@ function disposeValue(value: unknown, errors: unknown[] | undefined): unknown[] 
 }
 
 /**
- * Checks providers: each one is a class, or an object with a token and exactly one of `value`, `class`, `factory` and
- * `existing`.
+ * Checks providers: each one is a class, an object with a token and exactly one of `value`, `class`, `factory` and
+ * `existing`, or an initializer.
  *
  * @param providers - The providers.
  * @throws A `TypeError` for one that is not.
  */
-function checkProviders(providers: readonly GivenProvider[]): void {
+function checkProviders(providers: readonly (GivenProvider | InitializerProvider)[]): void {
   for (let i = 0; i < providers.length; i++) {
     const provider = providers[i];
-    if (typeof provider !== 'function' && !isProviderRecord(provider)) {
-      throw new TypeError(`The provider at index ${i} is neither a class nor an object with a token and one of value, class, factory and existing`);
+    if (typeof provider !== 'function' && !isProviderRecord(provider as ProviderRecord) && !isInitializer(provider)) {
+      throw new TypeError(`The provider at index ${i} is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer`);
     }
   }
+}
+
+/**
+ * Tells whether an entry of a list of providers is an initializer (see {@link provideInitializer}): an object without
+ * a token holding the callback.
+ *
+ * @param entry - The entry, `null` or `undefined` for a hole in the list.
+ * @returns `true` when it is.
+ */
+function isInitializer(entry: GivenProvider | InitializerProvider | null | undefined): entry is InitializerProvider {
+  return typeof entry === 'object' && entry !== null && !('token' in entry) && typeof (entry as Partial<InitializerProvider>).initializer === 'function';
 }
 
 /**

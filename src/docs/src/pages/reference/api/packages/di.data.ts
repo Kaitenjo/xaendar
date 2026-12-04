@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, PROVIDE_NODE, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_CONNECTION } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -10,20 +10,26 @@ export const DI_API: ApiPackage = {
     {
       name: 'Provide',
       kind: 'decorator',
-      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void',
+      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void',
       members: [
         {
           name: 'providers',
           group: 'parameters',
           signature: 'providers: ProvidersOf<Values>'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: ProvideOptions'
         }
       ],
       usage: [
         { key: 'declaring', snippets: [SHOP_PAGE, SHOP_PAGE_TEMPLATE] },
         { key: 'element', snippets: [PRODUCT_CARD] },
+        { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] },
         { key: 'withoutDecorators', snippets: [PLAIN_ELEMENT] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/overview', 'dependency-injection/providers', 'signals/shared-state']
     },
     {
       name: 'Inject',
@@ -50,7 +56,7 @@ export const DI_API: ApiPackage = {
         { key: 'options', snippets: [INJECT_OPTIONS] },
         { key: 'merge', snippets: [MERGE_ACTIONS] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/injecting', 'signals/shared-state']
     },
     {
       name: 'ProvideIn',
@@ -66,7 +72,7 @@ export const DI_API: ApiPackage = {
       usage: [
         { key: 'root', snippets: [CART_SERVICE] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
+      guides: ['dependency-injection/overview', 'dependency-injection/tokens', 'signals/shared-state']
     },
     {
       name: 'DIToken',
@@ -97,7 +103,8 @@ export const DI_API: ApiPackage = {
       usage: [
         { key: 'declaring', snippets: [TOKENS] },
         { key: 'multiple', snippets: [MULTIPLE] }
-      ]
+      ],
+      guides: ['dependency-injection/tokens']
     },
     {
       name: 'inject',
@@ -132,32 +139,12 @@ export const DI_API: ApiPackage = {
         { key: 'node', snippets: [PLAIN_ELEMENT] },
         { key: 'lateAncestor', snippets: [LATE_ANCESTOR] }
       ],
-      guides: ['patterns/dependency-injection', 'signals/shared-state']
-    },
-    {
-      name: 'provide',
-      kind: 'function',
-      signature: 'function provide<const Values extends readonly unknown[]>(node: Node, providers: ProvidersOf<Values>): void',
-      members: [
-        {
-          name: 'node',
-          group: 'parameters',
-          signature: 'node: Node'
-        },
-        {
-          name: 'providers',
-          group: 'parameters',
-          signature: 'providers: ProvidersOf<Values>'
-        }
-      ],
-      usage: [
-        { key: 'node', snippets: [PROVIDE_NODE] }
-      ]
+      guides: ['dependency-injection/injecting', 'dependency-injection/providers', 'signals/shared-state']
     },
     {
       name: 'provideRoot',
       kind: 'function',
-      signature: 'function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): void',
+      signature: 'function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): Promise<void>',
       members: [
         {
           name: 'providers',
@@ -169,7 +156,24 @@ export const DI_API: ApiPackage = {
         { key: 'startup', snippets: [MAIN] },
         { key: 'server' }
       ],
-      guides: ['patterns/dependency-injection', 'tools/ssr/overview']
+      guides: ['dependency-injection/overview', 'dependency-injection/initializers', 'tools/ssr/overview']
+    },
+    {
+      name: 'provideInitializer',
+      kind: 'function',
+      signature: 'function provideInitializer(initializer: (owner: Node) => unknown): InitializerProvider',
+      members: [
+        {
+          name: 'initializer',
+          group: 'parameters',
+          signature: 'initializer: (owner: Node) => unknown'
+        }
+      ],
+      usage: [
+        { key: 'root', snippets: [ROOT_INITIALIZERS] },
+        { key: 'element', snippets: [ELEMENT_INITIALIZER] }
+      ],
+      guides: ['dependency-injection/initializers']
     },
     {
       name: 'resetRoot',
@@ -177,7 +181,8 @@ export const DI_API: ApiPackage = {
       signature: 'function resetRoot(): void',
       usage: [
         { key: 'tests', snippets: [TEST_ROOT] }
-      ]
+      ],
+      guides: ['dependency-injection/overview']
     },
     {
       name: 'disposeProviders',
@@ -192,7 +197,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'disposing', snippets: [DISPOSE] }
-      ]
+      ],
+      guides: ['dependency-injection/overview']
     },
     {
       name: 'Token',
@@ -207,7 +213,19 @@ export const DI_API: ApiPackage = {
     {
       name: 'ProvidersOf',
       kind: 'type',
-      signature: 'type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> };'
+      signature: 'type ProvidersOf<Values extends readonly unknown[]> = { readonly [Index in keyof Values]: Provider<Values[Index]> | InitializerProvider };'
+    },
+    {
+      name: 'InitializerProvider',
+      kind: 'type',
+      signature: 'type InitializerProvider = { readonly initializer: (owner: Node) => unknown };',
+      members: [
+        {
+          name: 'initializer',
+          group: 'properties',
+          signature: 'readonly initializer: (owner: Node) => unknown'
+        }
+      ]
     },
     {
       name: 'ValueProvider',
@@ -298,6 +316,22 @@ export const DI_API: ApiPackage = {
       ]
     },
     {
+      name: 'ProvideOptions',
+      kind: 'type',
+      signature: 'type ProvideOptions = {\n  readonly waitForConnection?: boolean;\n};',
+      members: [
+        {
+          name: 'waitForConnection',
+          group: 'options',
+          signature: 'readonly waitForConnection?: boolean'
+        }
+      ],
+      usage: [
+        { key: 'waiting', snippets: [WAIT_FOR_CONNECTION] }
+      ],
+      guides: ['dependency-injection/initializers']
+    },
+    {
       name: 'InjectOptions',
       kind: 'type',
       signature: 'type InjectOptions = {\n  readonly optional?: boolean;\n  readonly self?: boolean;\n  readonly skipSelf?: boolean;\n  readonly merge?: boolean;\n};',
@@ -326,7 +360,8 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'options', snippets: [INJECT_OPTIONS] }
-      ]
+      ],
+      guides: ['dependency-injection/injecting']
     },
     {
       name: 'OptionalInjectOptions',

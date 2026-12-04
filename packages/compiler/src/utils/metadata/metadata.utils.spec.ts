@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findReflectedInputs, findWebComponentErrors, getOwnerType } from './metadata.utils';
+import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -484,6 +484,23 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
 const extractDirectives = (code: string) => extractDirectivesMetadataFromSourceFile(sourceFileOf(code));
 const directive = (body = '', decorator = '@Directive({ selector: \'myDirective\' })') => `${decorator}\nclass MyDirective {\n${body}\n}`;
+
+describe('getDirectiveDeclarations', () => {
+  it('returns the classes decorated with @Directive, in the order they are declared, with their decorator', () => {
+    const declarations = getDirectiveDeclarations(sourceFileOf(`
+      @Directive({ selector: 'first' })
+      class First {}
+      @WebComponent({ selector: 'my-el', templateUrl: './t.xaendar' })
+      class Component {}
+      class Plain {}
+      @Directive({ selector: 'second' })
+      export class Second {}
+    `));
+
+    expect(declarations.map(({ klass }) => klass.name.text)).toEqual(['First', 'Second']);
+    expect(declarations[1].decorator.expression.expression.text).toBe('Directive');
+  });
+});
 
 describe('extractDirectivesMetadataFromSourceFile', () => {
   it('extracts the selector, properties and events of a directive', async () => {

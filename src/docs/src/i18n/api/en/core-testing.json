@@ -1,7 +1,7 @@
 {
   "createFixture": {
     "summary": "Mounts a component for a test, with its inputs bound to values the test changes and its events listened to.",
-    "description": "<p><code>createFixture(Component, options)</code> mounts the component as a parent template would: the <code>inputs</code> given are bound to signals and set before the element is mounted, so that its <code>onInit</code> reads them, and the listeners of <code>events</code> receive what it dispatches. It is the <a href=\"#/en/reference/api/core/createComponent\"><code>createComponent</code></a> of the tests: the inputs take values instead of getters, the component goes into a <code>&lt;div&gt;</code> of its own appended to <code>document.body</code> when no <code>target</code> is given, and the <a href=\"#/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> returned queries its shadow root, changes its inputs, waits for its updates and destroys it.</p><p>The first render is synchronous: the DOM can be read at once. After a change, a click or <code>setInputs</code>, wait for <code>whenStable()</code> before reading it. Destroy the fixtures once the test is over, all at once with <a href=\"#/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> in an <code>afterEach</code>.</p>",
+    "description": "<p><code>createFixture(Component, options)</code> mounts the component as a parent template would: the <code>inputs</code> given are bound to signals and set before the element is mounted, so that its <code>onInit</code> reads them, and the listeners of <code>events</code> receive what it dispatches. It is the <a href=\"#/en/reference/api/core/createComponent\"><code>createComponent</code></a> of the tests:</p><ul><li>the inputs take values instead of getters;</li><li>the component goes into a <code>&lt;div&gt;</code> of its own appended to <code>document.body</code> when no <code>target</code> is given;</li><li>the <a href=\"#/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> returned queries its shadow root, changes its inputs, waits for its updates and destroys it.</li></ul><p>The first render is synchronous: the DOM can be read at once. After a change, a click or <code>setInputs</code>, wait for <code>whenStable()</code> before reading it. Destroy the fixtures once the test is over, all at once with <a href=\"#/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> in an <code>afterEach</code>.</p>",
     "members": {
       "component": "<p>The class of the component, decorated with <code>@WebComponent</code>: import it as a value, so that its module defines the element.</p>",
       "options": "<p>The target, the first values of the inputs, the listeners of the events, and, as for <code>createComponent</code>, the directives, the scope and the content (see <a href=\"#/en/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>).</p>"
@@ -13,7 +13,7 @@
       },
       "providers": {
         "title": "Providers of a test",
-        "body": "<p>A component injecting a service finds it where the test gives it: on the <code>target</code>, before the component is mounted, with <code>provide</code> of <code>@xaendar/di</code>. The target stays in the document once the fixture is destroyed.</p>"
+        "body": "<p>A component injecting a service finds it where the test gives it: at the root, with <code>provideRoot</code> of <code>@xaendar/di</code>, before the component is mounted. The root takes its providers once: <code>resetRoot</code> after each test lets the next one give its own.</p>"
       }
     }
   },
@@ -41,7 +41,7 @@
     "summary": "The options of <a href=\"#/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a>.",
     "description": "<p>Where the component is mounted, the first values of its inputs and the listeners of its events; the directives, the scope and the content are those of <a href=\"#/en/reference/api/core/CreateComponentOptions\"><code>CreateComponentOptions</code></a>.</p>",
     "members": {
-      "target": "<p>The element the component is appended to, which stays in the document once the fixture is destroyed: one the test gave providers to before mounting the component. Left out, the fixture appends a <code>&lt;div&gt;</code> to <code>document.body</code>, removed along with the component.</p>",
+      "target": "<p>The element the component is appended to, which stays in the document once the fixture is destroyed: for instance an element whose class declares the providers the component injects. Left out, the fixture appends a <code>&lt;div&gt;</code> to <code>document.body</code>, removed along with the component.</p>",
       "inputs": "<p>The first values of the inputs, by the name a template binds them with (see <a href=\"#/en/reference/api/core/testing/FixtureInputs\"><code>FixtureInputs</code></a>): only these can be changed later by <code>setInputs</code>. A required input is given here, else the creation throws.</p>",
       "events": "<p>The listeners of the outputs of the component, of the change events of its models and of the native events, listened to as long as the fixture lives.</p>",
       "directives": "<p>The custom directives applied to the component once it is mounted, as for <code>createComponent</code>.</p>",
@@ -77,7 +77,7 @@
     "summary": "A <code>@defer</code> block a component renders, as a test drives it.",
     "description": "<p>It is what <a href=\"#/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> returns for each block: the part the block shows, and the function showing another one at once, whatever its triggers and its times.</p>",
     "members": {
-      "state": "<p>The part the block shows: <code>'placeholder'</code> before a trigger fires, <code>'loading'</code> while the modules of the content load, <code>'complete'</code> once the content is rendered, <code>'error'</code> when the modules fail to load.</p>",
+      "state": "<p>The part the block shows:</p><ul><li><code>'placeholder'</code> before a trigger fires;</li><li><code>'loading'</code> while the modules of the content load;</li><li><code>'complete'</code> once the content is rendered;</li><li><code>'error'</code> when the modules fail to load.</li></ul>",
       "render": "<p>Shows a part of the block at once, stopping its triggers and its times: <code>'complete'</code> once the modules of the content are loaded, <code>'error'</code> with the error given, which the <code>@error</code> receives under its name. The promise is rejected when the block does not declare the part, or the modules fail to load.</p>"
     }
   },
