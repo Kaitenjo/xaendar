@@ -10,7 +10,7 @@ import type { Token } from './token.type';
  *
  * @template Value - The type of the value of the token, inferred from the token only.
  */
-export type ExistingProvider<Value> = (SingleTarget<Value> & {
+export type ExistingProvider<Value> = ((SingleTarget<Value> & {
   /**
    * The token whose value is given, looked up from the node declaring the provider.
    */
@@ -20,4 +20,11 @@ export type ExistingProvider<Value> = (SingleTarget<Value> & {
    * The token whose value is the element of the array.
    */
   readonly existing: Token<NoInfer<ItemOf<Value>>>;
-});
+})) & {
+  /**
+   * Never with `existing`: a provider tells how its value is had in one way only.
+   */
+  readonly value?: never;
+  readonly class?: never;
+  readonly factory?: never;
+};

@@ -22,9 +22,8 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  *   `existing`, and initializers (see `provideInitializer`).
  * @param options - `waitForConnection: true` to connect the elements once their injectors are over.
  * @returns The class decorator.
- * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers, or waiting for them,
- *   already defined as a custom element, once applied.
+ * @throws A `TypeError` for a class holding initializers, or waiting for them, already defined as a custom element,
+ *   once applied.
  *
  * @example
  * ```ts
@@ -42,6 +41,6 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * class SettingsPage extends HTMLElement {}
  * ```
  */
-export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: abstract new (...args: never[]) => Node) => void {
+export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>, options?: ProvideOptions): (target: CustomElementConstructor) => void {
   return target => defineClassProviders(target, providers, options);
 }

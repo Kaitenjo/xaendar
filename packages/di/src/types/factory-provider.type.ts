@@ -8,7 +8,7 @@ import type { SingleTarget } from './single-target.type';
  *
  * @template Value - The type of the value of the token, inferred from the token only.
  */
-export type FactoryProvider<Value> = (SingleTarget<Value> & {
+export type FactoryProvider<Value> = ((SingleTarget<Value> & {
   /**
    * Creates the value. It receives the node providing it: the element declaring the provider, so that a value can be
    * taken from it, or the document for a provider of the root.
@@ -19,4 +19,11 @@ export type FactoryProvider<Value> = (SingleTarget<Value> & {
    * Creates the element of the array, from the node providing it.
    */
   readonly factory: (owner: Node) => NoInfer<ItemOf<Value>>;
-});
+})) & {
+  /**
+   * Never with `factory`: a provider tells how its value is had in one way only.
+   */
+  readonly value?: never;
+  readonly class?: never;
+  readonly existing?: never;
+};

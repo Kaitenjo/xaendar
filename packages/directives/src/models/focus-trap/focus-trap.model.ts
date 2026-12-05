@@ -18,10 +18,6 @@ const ACTIVE_TRAPS = new Array<FocusTrap>();
  */
 export class FocusTrap implements EventListenerObject {
   /**
-   * The container keeping the focus.
-   */
-  private readonly _container: HTMLElement;
-  /**
    * Whether the trap is active.
    */
   private _active = false;
@@ -35,9 +31,7 @@ export class FocusTrap implements EventListenerObject {
    *
    * @param container - The container keeping the focus.
    */
-  constructor(container: HTMLElement) {
-    this._container = container;
-  }
+  constructor(private readonly _container: HTMLElement) { }
 
   /**
    * Activates or deactivates the trap.
@@ -47,24 +41,23 @@ export class FocusTrap implements EventListenerObject {
    *   document.
    */
   public update(active: boolean, restoreFocus: boolean): void {
-    if (active === this._active) {
-      return;
-    }
-
-    this._active = active;
-    if (active) {
-      ACTIVE_TRAPS.push(this);
-      this._previous = deepActiveElement() as HTMLElement | null;
-      // A directive is started before its element renders its content: the elements to focus exist a microtask later
-      queueMicrotask(() => this._active && this._focusFirst(true));
-      return;
-    }
-
-    ACTIVE_TRAPS.splice(ACTIVE_TRAPS.indexOf(this), 1);
-    const previous = this._previous;
-    this._previous = null;
-    if (restoreFocus && previous?.isConnected) {
-      previous.focus();
+    if (active !== this._active) {
+      this._active = active;
+  
+      if (active) {
+        ACTIVE_TRAPS.push(this);
+        this._previous = deepActiveElement();
+        // A directive is started before its element renders its content: the elements to focus exist a microtask later
+        queueMicrotask(() => this._active && this._focusFirst(true));
+      } else {
+        ACTIVE_TRAPS.splice(ACTIVE_TRAPS.indexOf(this), 1);
+        const previous = this._previous;
+        this._previous = null;
+        if (restoreFocus && previous?.isConnected) {
+          previous.focus();
+        }
+      }
+  
     }
   }
 
@@ -74,34 +67,34 @@ export class FocusTrap implements EventListenerObject {
    *
    * @param event - A `keydown` heard on the container, or a `focusin` heard on the document.
    */
-  public handleEvent(event: Event): void {
+  public handleEvent(event: KeyboardEvent | FocusEvent): void {
     if (ACTIVE_TRAPS[ACTIVE_TRAPS.length - 1] !== this) {
       return;
     }
 
-    if (event.type === 'focusin') {
+    if (event instanceof FocusEvent) {
       if (!event.composedPath().includes(this._container)) {
         this._focusFirst(false);
       }
-
-      return;
+    } else {
+      const key = event as KeyboardEvent;
+      if (key.key !== 'Tab' || key.altKey || key.ctrlKey || key.metaKey) {
+        return;
+      }
+  
+      const tabbables = collectTabbables(this._container);
+      const index = tabbables.indexOf(deepActiveElement()!);
+      const last = tabbables.length - 1;
+      const target = key.shiftKey
+        ? index <= 0 ? tabbables[last] : undefined
+        : index === -1 || index === last ? tabbables[0] : undefined;
+  
+      if (target !== undefined || last === -1) {
+        event.preventDefault();
+        target?.focus();
+      }
     }
 
-    const key = event as KeyboardEvent;
-    if (key.key !== 'Tab' || key.altKey || key.ctrlKey || key.metaKey) {
-      return;
-    }
-
-    const tabbables = collectTabbables(this._container);
-    const index = tabbables.indexOf(deepActiveElement() as HTMLElement);
-    const last = tabbables.length - 1;
-    const target = key.shiftKey
-      ? index <= 0 ? tabbables[last] : undefined
-      : index === -1 || index === last ? tabbables[0] : undefined;
-    if (target !== undefined || last === -1) {
-      event.preventDefault();
-      target?.focus();
-    }
   }
 
   /**
@@ -113,6 +106,7 @@ export class FocusTrap implements EventListenerObject {
   private _focusFirst(autofocus: boolean): void {
     const tabbables = collectTabbables(this._container);
     const target = (autofocus ? tabbables.find(element => element.hasAttribute('autofocus')) : undefined) ?? tabbables[0];
+
     if (target) {
       target.focus();
       return;

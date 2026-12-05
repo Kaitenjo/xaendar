@@ -29,10 +29,10 @@ export function collectTabbables(container: Element): HTMLElement[] {
  * @param root - The document, or a shadow root, whose active element is read.
  * @returns The innermost element holding the focus, or `null` when none does.
  */
-export function deepActiveElement(root: DocumentOrShadowRoot = document): Element | null {
-  let active = root.activeElement;
+export function deepActiveElement(root: DocumentOrShadowRoot = document): HTMLElement | null {
+  let active = root.activeElement as HTMLElement | null;
   while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
+    active = active.shadowRoot.activeElement as HTMLElement | null;
   }
 
   return active;

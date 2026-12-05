@@ -5,8 +5,8 @@ import type { InjectOptions } from '../../types/inject-options.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
-import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvideOptions } from '../../types/provide-options.type';
+import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
 
@@ -362,8 +362,7 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
  * @returns A promise settled once the initializers of the root of the document are over, the asynchronous ones
  *   included, rejected with what one throws or rejects with: await it before defining the components relying on them.
  *   Fulfilled at once without a document, on the server.
- * @throws An `Error` when the root already has its providers, out of the development server. A `TypeError` for a provider that is neither a class, an
- *   object with a token and one of `value`, `class`, `factory` and `existing`, nor an initializer.
+ * @throws An `Error` when the root already has its providers, out of the development server.
  *
  * @example
  * ```ts
@@ -511,11 +510,9 @@ export function disposeProviders(node: Node): void {
  * @param target - The class.
  * @param providers - The providers and the initializers.
  * @param options - Whether its elements connect once their injectors are over.
- * @throws A `TypeError` for a provider that is neither a class, an object with a token and one of `value`,
- *   `class`, `factory` and `existing`, nor an initializer, and for a class holding initializers or waiting already
- *   defined as a custom element.
+ * @throws A `TypeError` for a class holding initializers or waiting already defined as a custom element.
  */
-export function defineClassProviders(target: abstract new (...args: never[]) => object, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
+export function defineClassProviders(target: CustomElementConstructor, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
   const merged = mergeProviders(classProvidersOf(Object.getPrototypeOf(target)), providers);
   const wait = options?.waitForConnection === true;
   if (wait || INITIALIZERS.has(merged)) {
@@ -588,13 +585,16 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
   }
 
   let top = node;
-  for (let current = start; current; current = parentOf(current)) {
+  let current = start;
+  
+  while (current) {
     const value = findIn(current, token);
     if (value !== NOT_FOUND) {
       return value;
     }
 
     top = current;
+    current = parentOf(current);
   }
 
   const value = findInRoot(rootOf(top), token);
@@ -700,8 +700,8 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
  * @param wait - Whether the class waits for its injectors.
  * @throws A `TypeError` when the class is already defined in the global registry.
  */
-function startOnConnection(target: abstract new (...args: never[]) => object, wait: boolean): void {
-  const name = globalThis.customElements?.getName(target as unknown as CustomElementConstructor);
+function startOnConnection(target: CustomElementConstructor, wait: boolean): void {
+  const name = globalThis.customElements?.getName(target);
   if (name) {
     throw new TypeError(`${target.name} holds initializers or waits for them, and is already defined as <${name}>: its elements start their injector in their connectedCallback, which customElements.define reads, so apply @Provide before defining it`);
   }
@@ -721,7 +721,7 @@ function startOnConnection(target: abstract new (...args: never[]) => object, wa
         this[DEFERRED] = waiting;
         if (waiting) {
           // Rejected, the connection is never forwarded, and the error is reported as unhandled
-          void waiting.then(() => {
+          waiting.then(() => {
             if (this[DEFERRED] === waiting) {
               this[DEFERRED] = undefined;
               callback?.call(this);
@@ -734,6 +734,7 @@ function startOnConnection(target: abstract new (...args: never[]) => object, wa
       callback?.call(this);
     }
   });
+  
   if (!wait) {
     return;
   }
@@ -779,10 +780,13 @@ function connected(node: InjectionNode): Promise<void> | undefined {
  * @returns `true` when they do.
  */
 function waits(node: InjectionNode): boolean {
-  for (let target: unknown = node.constructor; typeof target === 'function'; target = Object.getPrototypeOf(target)) {
+  let target: unknown = node.constructor;
+  while (typeof target === 'function') {
     if (WAITING_CLASSES.has(target)) {
       return true;
     }
+
+    target = Object.getPrototypeOf(target);
   }
 
   return false;
@@ -854,7 +858,8 @@ function startRoot(root: InjectionNode): Promise<void> | undefined {
  */
 function aboveOf(node: InjectionNode): Started | undefined {
   let top = node;
-  for (let current = parentOf(node); current; current = parentOf(current)) {
+  let current = parentOf(node);
+  while (current) {
     const started = current[INITIALIZED];
     if (started !== undefined) {
       return started;
@@ -869,6 +874,7 @@ function aboveOf(node: InjectionNode): Started | undefined {
     }
 
     top = current;
+    current = parentOf(current);
   }
 
   const root = rootOf(top);
@@ -1010,8 +1016,10 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
   const base = mergedLevels.length;
   let length = 0;
   let top = node;
+
   try {
-    for (let current = flags & SKIP_SELF ? parentOf(node) : node; current; current = flags & SELF ? null : parentOf(current)) {
+    let current = flags & SKIP_SELF ? parentOf(node) : node;
+    while (current) {
       const value = findIn(current, token);
       if (value !== NOT_FOUND) {
         mergedLevels.push(value);
@@ -1019,6 +1027,7 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
       }
 
       top = current;
+      current = flags & SELF ? null : parentOf(current);
     }
 
     if (!(flags & SELF)) {
@@ -1031,6 +1040,7 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
 
     const merged = new Array<unknown>(length);
     let next = 0;
+
     for (let i = mergedLevels.length - 1; i >= base; i--) {
       const level = mergedLevels[i];
       if (Array.isArray(level)) {
@@ -1178,7 +1188,12 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
   }
 
   if (token instanceof DIToken) {
-    return token.factory ? token : null;
+    /*
+      Necessary cast because typescript is not capable of inferring that factory
+      field is not undefined on the token object even if the condition has just checked
+      that
+    */ 
+    return token.factory ? token as ProviderRecord : null;
   }
 
   // Safe assertion, if root class has the token it is an instance for sure
@@ -1208,15 +1223,19 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
       return new provider();
     }
 
-    if (provider.existing !== undefined) {
+    if ('existing' in provider) {
       return lookup(owner, provider.existing, 0);
     }
 
     /*
-      a provider is checked when it is given: it holds a class or a factory; the factory receives the node as the
-      public type says, which is a node of the server DOM on the server
+      the type of a provider says it holds a class or a factory; the factory receives the node as the public type
+      says, which is a node of the server DOM on the server
     */
-    return provider.class ? new provider.class() : (provider.factory as ProviderRecord['factory'] & {})(owner as Node);
+    if ('class' in provider) {
+      return new provider.class();
+    }
+
+    return provider.factory(owner as Node);
   } finally {
     creator = previous;
     creating.pop();
@@ -1262,11 +1281,14 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
  * @returns The tag name of the ancestor, `undefined` when there is none.
  */
 function findUndefinedAncestor(node: InjectionNode): string | undefined {
-  for (let current = parentOf(node); current; current = parentOf(current)) {
+  let current = parentOf(node);
+  while (current) {
     const { localName } = current;
     if (localName?.includes('-') && !(current.customElementRegistry ?? globalThis.customElements)?.get(localName)) {
       return localName;
     }
+
+    current = parentOf(current);
   }
 
   return undefined;
@@ -1298,17 +1320,15 @@ function rootOf(top: InjectionNode): InjectionNode {
 }
 
 /**
- * Checks the providers given to a class or to the root, and adds them after the ones it has, the initializers apart
- * (see {@link INITIALIZERS}).
+ * Adds the providers given to a class or to the root after the ones it has, the initializers apart (see
+ * {@link INITIALIZERS}). Their shape is checked by their types only (see `ProvidersOf`).
  *
  * @param current - The providers it has, the ones of the parent classes for a class, `null` when it has none.
  * @param given - The providers given, and the initializers among them.
  * @returns The providers it ends up with, without the initializers: a new list.
- * @throws A `TypeError` for an entry that is neither a provider nor an initializer, or for a token given both as
- *   elements and as a whole value.
+ * @throws A `TypeError` for a token given both as elements and as a whole value.
  */
 function mergeProviders(current: readonly GivenProvider[] | null, given: readonly (GivenProvider | InitializerProvider)[]): readonly GivenProvider[] {
-  checkProviders(given);
   const providers = new Array<GivenProvider>();
   const initializers = new Array<InitializerProvider>();
   for (const entry of given) {
@@ -1338,12 +1358,13 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
  * @param target - The class, anything else for a node without one.
  * @returns The providers, `null` when the class declares none.
  */
-function classProvidersOf(target: unknown): readonly GivenProvider[] | null {
-  if (typeof target !== 'function') {
+function classProvidersOf(target: object): readonly GivenProvider[] | null {
+  if (!target) {
     return null;
   }
 
   let providers = CLASS_PROVIDERS.get(target);
+  
   if (providers === undefined) {
     providers = classProvidersOf(Object.getPrototypeOf(target));
     CLASS_PROVIDERS.set(target, providers);
@@ -1557,7 +1578,7 @@ function createState(providers: readonly GivenProvider[]): unknown[] {
  * @returns `true` when it creates its value.
  */
 function createsValue(provider: GivenProvider | ProviderRecord): boolean {
-  return typeof provider === 'function' || (!('value' in provider) && provider.existing === undefined);
+  return typeof provider === 'function' || (!('value' in provider) && !('existing' in provider));
 }
 
 /**
@@ -1581,41 +1602,14 @@ function disposeValue(value: unknown, errors: unknown[] | undefined): unknown[] 
 }
 
 /**
- * Checks providers: each one is a class, an object with a token and exactly one of `value`, `class`, `factory` and
- * `existing`, or an initializer.
- *
- * @param providers - The providers.
- * @throws A `TypeError` for one that is not.
- */
-function checkProviders(providers: readonly (GivenProvider | InitializerProvider)[]): void {
-  for (let i = 0; i < providers.length; i++) {
-    const provider = providers[i];
-    if (typeof provider !== 'function' && !isProviderRecord(provider as ProviderRecord) && !isInitializer(provider)) {
-      throw new TypeError(`The provider at index ${i} is neither a class, an object with a token and one of value, class, factory and existing, nor an initializer`);
-    }
-  }
-}
-
-/**
  * Tells whether an entry of a list of providers is an initializer (see {@link provideInitializer}): an object without
  * a token holding the callback.
  *
- * @param entry - The entry, `null` or `undefined` for a hole in the list.
+ * @param entry - The entry.
  * @returns `true` when it is.
  */
-function isInitializer(entry: GivenProvider | InitializerProvider | null | undefined): entry is InitializerProvider {
-  return typeof entry === 'object' && entry !== null && !('token' in entry) && typeof (entry as Partial<InitializerProvider>).initializer === 'function';
-}
-
-/**
- * Tells whether a provider given as an object has a token and exactly one of `value`, `class`, `factory` and
- * `existing`.
- *
- * @param record - The provider, `null` or `undefined` for a hole in the list.
- * @returns `true` when it does.
- */
-function isProviderRecord(record: ProviderRecord | null | undefined): boolean {
-  return !!record?.token && Number('value' in record) + Number(record.class !== undefined) + Number(record.factory !== undefined) + Number(record.existing !== undefined) === 1;
+function isInitializer(entry: GivenProvider | InitializerProvider): entry is InitializerProvider {
+  return typeof entry === 'object' && 'initializer' in entry;
 }
 
 /**

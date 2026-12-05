@@ -28,13 +28,13 @@ export class FocusTrapDirective extends CustomDirective<HTMLElement> {
   /**
    * Whether the focus is kept inside the element: `true` by default.
    */
-  @Property<InputSignal<boolean>>(true)
+  @Property(true)
   public accessor active!: InputSignal<boolean>;
   /**
    * Whether the focus goes back, when the trap is deactivated or destroyed, to the element holding it when it was
    * activated, if still in the document: `true` by default.
    */
-  @Property<InputSignal<boolean>>(true)
+  @Property(true)
   public accessor restoreFocus!: InputSignal<boolean>;
   /**
    * The trap of the element, `null` until it renders.
