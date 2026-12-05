@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { computed, signal } from '@xaendar/core/signals';
 
 /**
@@ -20,14 +19,17 @@ export class StyleObjectComponent extends CustomElement {
    */
   public readonly css = computed(() => this._computeCss());
   /**
-   * The two paragraphs.
-   */
-  @Query.all('.sample')
-  public accessor samples!: QuerySignal<HTMLElement[]>;
-  /**
    * The `style` attribute of each paragraph, as it is in the DOM.
    */
-  public readonly attributesProp = computed(() => this._computeAttributesProp());
+  public readonly attributesProp = signal<(string | null)[]>([]);
+
+  /**
+   * Reads the attributes of the two paragraphs, which the template always renders.
+   */
+  public afterRender(): void {
+    const samples = this.shadowRoot!.querySelectorAll('.sample');
+    this.attributesProp.set(Array.from(samples, sample => sample.getAttribute('style')));
+  }
 
   /**
    * Computes the value of `css`.
@@ -36,14 +38,5 @@ export class StyleObjectComponent extends CustomElement {
    */
   private _computeCss(): string {
     return Object.entries(this.styles()).map(([name, value]) => `${name}: ${value}`).join('; ');
-  }
-
-  /**
-   * Computes the value of `attributesProp`.
-   *
-   * @returns The `style` attribute of each paragraph, as it is in the DOM.
-   */
-  private _computeAttributesProp(): (string | null)[] {
-    return this.samples().map(sample => sample.getAttribute('style'));
   }
 }

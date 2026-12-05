@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 
 /**
@@ -24,11 +23,6 @@ export class GranularUpdatesComponent extends CustomElement {
    */
   public readonly mutations = signal<Array<{ id: number; text: string }>>([]);
   /**
-   * The card whose mutations are observed.
-   */
-  @Query('.card')
-  public accessor card!: QuerySignal<HTMLElement | null>;
-  /**
    * The id of the next logged mutation.
    */
   private _nextId = 0;
@@ -41,11 +35,7 @@ export class GranularUpdatesComponent extends CustomElement {
    * Starts observing the card, once it is rendered.
    */
   public afterRender(): void {
-    const card = this.card();
-    if (!card) {
-      return;
-    }
-
+    const card = this.shadowRoot!.querySelector('.card')!;
     this._observer = new MutationObserver(records => {
       const entries = records.map(record => {
         const target = record.target;

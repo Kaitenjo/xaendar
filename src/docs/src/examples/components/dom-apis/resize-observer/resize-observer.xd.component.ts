@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 
 /**
@@ -11,11 +10,6 @@ import { signal } from '@xaendar/core/signals';
   templateUrl: './resize-observer.xd.component.html'
 })
 export class ResizeObserverComponent extends CustomElement {
-  /**
-   * The box to measure.
-   */
-  @Query('.box')
-  public accessor box!: QuerySignal<HTMLElement | null>;
   /**
    * The width of the box, in pixels.
    */
@@ -30,15 +24,12 @@ export class ResizeObserverComponent extends CustomElement {
    * Starts observing the box, which exists only once the template is rendered.
    */
   public afterRender(): void {
-    const box = this.box();
-    if (box) {
-      this._observer ??= new ResizeObserver(([entry]) => {
-        if (entry) {
-          this.width.set(Math.round(entry.contentRect.width));
-        }
-      });
-      this._observer.observe(box);
-    }
+    this._observer ??= new ResizeObserver(([entry]) => {
+      if (entry) {
+        this.width.set(Math.round(entry.contentRect.width));
+      }
+    });
+    this._observer.observe(this.shadowRoot!.querySelector('.box')!);
   }
 
   /**

@@ -1,6 +1,5 @@
 import type { ComponentRef } from '@xaendar/core';
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 import { NewestDirective } from './newest.directive';
 import { NotificationComponent } from './notification.xd.component';
@@ -14,11 +13,6 @@ import { NotificationComponent } from './notification.xd.component';
   templateUrl: './notifications.xd.component.html'
 })
 export class NotificationsComponent extends CustomElement {
-  /**
-   * The element the notifications are appended to.
-   */
-  @Query<HTMLElement>('.stack')
-  public accessor stack!: QuerySignal<HTMLElement | null>;
   /**
    * Whether the notifications are urgent.
    */
@@ -40,15 +34,10 @@ export class NotificationsComponent extends CustomElement {
    * Creates a notification at the bottom of the stack: urgent while urgent holds, marked while it is the newest one.
    */
   public add(): void {
-    const stack = this.stack();
-    if (!stack) {
-      return;
-    }
-
     const id = this._newest() + 1;
     this._newest.set(id);
     const notification = this.createComponent(NotificationComponent, {
-      target: stack,
+      target: this.shadowRoot!.querySelector<HTMLElement>('.stack')!,
       properties: [{ condition: () => this.urgent(), level: () => 'urgent' }],
       // A body in braces: returning the call would make the type of notification depend on itself
       events: [{ dismissed: () => { this._dismiss(notification); } }],

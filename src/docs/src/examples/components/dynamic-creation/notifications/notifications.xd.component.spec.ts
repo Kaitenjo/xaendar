@@ -24,7 +24,7 @@ function mount(): NotificationsComponent {
  * The notifications in the stack of the example.
  */
 function notificationsOf(element: NotificationsComponent): NotificationComponent[] {
-  return Array.from(element.stack()!.children).filter(child => child instanceof NotificationComponent);
+  return Array.from(element.shadowRoot!.querySelector('.stack')!.children).filter(child => child instanceof NotificationComponent);
 }
 
 describe('NotificationsComponent', () => {
@@ -81,7 +81,7 @@ describe('NotificationsComponent', () => {
     const element = mount();
     await flush();
     element.add();
-    const stack = element.stack()!;
+    const stack = element.shadowRoot!.querySelector('.stack')!;
 
     element.remove();
 

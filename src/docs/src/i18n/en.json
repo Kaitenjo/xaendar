@@ -19,7 +19,8 @@
     "hideCode": "Hide code",
     "edge": "Edge case",
     "files": "Source files",
-    "openInTab": "Open in a tab"
+    "openInTab": "Open in a tab",
+    "resizeFiles": "Resize the file list: double click to collapse or expand it"
   },
   "code": {
     "copy": "Copy",
@@ -398,7 +399,7 @@
         "eyebrow": "Components",
         "title": "Using DOM APIs",
         "lead": "Templates cover most of the DOM work, but not all of it: drawing on a canvas, moving the focus, measuring elements, driving a library that knows nothing about signals. For those, a component combines three tools:",
-        "leadLi1": "a <a href=\"#/en/components/queries\">query</a> to reach the element;",
+        "leadLi1": "a direct access to reach an element that is always there, or a <a href=\"#/en/components/queries\">query</a> for those that come and go;",
         "leadLi2": "a lifecycle hook to know when it exists;",
         "leadLi3": "an effect to keep it in sync with the state.",
         "drawingFromTheState": {
@@ -441,7 +442,7 @@
           "th1": "Task",
           "th2": "Where",
           "td1": "Reach an element of the template",
-          "td2": "<code>@Query</code>, read in <code>afterRender</code> or in an effect.",
+          "td2": "<code>this.shadowRoot!.querySelector</code> if it is always there, <code>@Query</code> if it comes and goes; in <code>afterRender</code> or later.",
           "td3": "Keep the DOM in sync with signals",
           "td4": "<code>this.effect()</code> in <code>afterRender</code>, or in <code>onInit</code> reading a query.",
           "td5": "Observers",
@@ -1071,12 +1072,17 @@
       "queries": {
         "eyebrow": "Components",
         "title": "View queries",
-        "lead": "A view query finds elements in the template of the component and keeps the result in a signal. It is the way to reach the DOM from the class: to focus a field, to measure an element, or to call a method of a child component. The result follows the template: when an <code>@if</code> or an <code>@for</code> adds or removes elements, the query is updated.",
+        "lead": "A view query finds elements in the template of the component and keeps the result in a signal. It is the way to follow from the class a DOM that changes, or to reach what a selector cannot find, such as the instances of directives and the refs <code>#name</code>. The result follows the template: when an <code>@if</code> or an <code>@for</code> adds or removes elements, the query is updated.",
+        "staticElements": {
+          "title": "Static elements need no query",
+          "p1": "A query creates a reactive signal and keeps it up to date. For an HTML element that is <strong>always there</strong> there is nothing to follow: replace the query with a direct access when the element is needed, with <code>this.shadowRoot!.querySelector</code> for the elements of the template, or through the light DOM (<code>this.querySelector</code>, <code>this.children</code>) for those written inside the component. There is no point in creating a reactive signal for something static.",
+          "p2": "Like the result of a query, the elements of the template exist only after the render: read them in <code>afterRender</code> or in event handlers, not in <code>onInit</code>. Queries remain the right choice when the result can change, for example for elements inside an <code>@if</code> or an <code>@for</code>, and for what <code>querySelector</code> does not give: the instances of directives, the refs <code>#name</code> and templates."
+        },
         "queryingTheTemplate": {
           "title": "Querying the template",
           "p1": "<code>@Query</code> holds the first element matching a CSS selector, or <code>null</code>. <code>@Query.all</code> holds all of them, in document order. Instead of a selector you can pass the class of a component: the query uses its selector, and the result is typed as an instance of the class, with its public members.",
-          "example1": "A query by tag, one by class and one for all the rows",
-          "p2": "<em>Add</em> reads the value of the field and empties it through the element found by <code>field</code>, and calls <code>increment()</code> on the badge found by its class. The list is rendered by an <code>@for</code>, and <code>rows</code> follows it: <code>found</code>, a computed signal reading the query, updates by itself.",
+          "example1": "A query by class and one for all the rows",
+          "p2": "<em>Add</em> reads the value of the field and empties it: the field is always there, so it reaches it with <code>querySelector</code>. The badge is inside an <code>@if</code> and the list is rendered by an <code>@for</code>: the queries follow them. <code>badge</code> is <code>null</code> while the badge is hidden, and <code>found</code>, a computed signal reading <code>rows</code>, updates by itself.",
           "p3": "A query looks into the shadow root of its component, and only there: it finds the elements the template projects into a child component, since they are written in this template, but not the elements inside the shadow root of the child."
         },
         "refsAndDirectives": {
@@ -1095,7 +1101,7 @@
         },
         "requiredQueries": {
           "title": "Required queries",
-          "p1": "<code>@Query.required</code> is <code>@Query</code> for an element that is always there: its type has no <code>null</code>, and reading the signal throws when no element matches the target. The error names the selector and the component.",
+          "p1": "<code>@Query.required</code> is <code>@Query</code> for an element that is always there: its type has no <code>null</code>, and reading the signal throws when no element matches the target. The error names the selector and the component. For a plain HTML element that is always there, direct access is enough.",
           "p2": "The rules of the previous section still hold: the result is there only after the render, so reading the query in <code>onInit</code>, in an effect created before the render or in the template throws. Read it in <code>afterRender</code>, in event handlers, or in a computed signal read from them. An element inside an <code>@if</code> is not always there: keep <code>@Query</code> for it."
         },
         "edgeCases": {

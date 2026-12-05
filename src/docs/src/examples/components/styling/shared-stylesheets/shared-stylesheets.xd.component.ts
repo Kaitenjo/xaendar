@@ -1,8 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
-import { NoteComponent } from './note.xd.component';
-import { TagComponent } from './tag.xd.component';
+import { CustomElement, WebComponent } from '@xaendar/core';
+import { signal } from '@xaendar/core/signals';
 
 /**
  * Renders two components listing the same base stylesheet, and tells whether they adopted the same object.
@@ -14,32 +11,16 @@ import { TagComponent } from './tag.xd.component';
 })
 export class SharedStylesheetsComponent extends CustomElement {
   /**
-   * The note.
-   */
-  @Query(NoteComponent)
-  public accessor note!: QuerySignal<NoteComponent | null>;
-  /**
-   * The tag.
-   */
-  @Query(TagComponent)
-  public accessor tag!: QuerySignal<TagComponent | null>;
-  /**
    * What the two shadow roots adopted.
    */
-  public readonly report = computed(() => this._computeReport());
+  public readonly report = signal('');
 
   /**
-   * Computes the value of `report`.
-   *
-   * @returns The number of stylesheets of each one, and whether their first one is the same object.
+   * Compares the stylesheets of the two components, which the template always renders.
    */
-  private _computeReport(): string {
-    const note = this.note()?.shadowRoot?.adoptedStyleSheets;
-    const tag = this.tag()?.shadowRoot?.adoptedStyleSheets;
-    if (!note || !tag) {
-      return '';
-    }
-
-    return `note: ${note.length} stylesheets, tag: ${tag.length}; same base.css object: ${note[0] === tag[0]}`;
+  public afterRender(): void {
+    const note = this.shadowRoot!.querySelector('ex-note')!.shadowRoot!.adoptedStyleSheets;
+    const tag = this.shadowRoot!.querySelector('ex-tag')!.shadowRoot!.adoptedStyleSheets;
+    this.report.set(`note: ${note.length} stylesheets, tag: ${tag.length}; same base.css object: ${note[0] === tag[0]}`);
   }
 }

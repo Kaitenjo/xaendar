@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 import { VanillaGauge } from './vanilla-gauge';
 
@@ -13,11 +12,6 @@ import { VanillaGauge } from './vanilla-gauge';
 })
 export class ThirdPartyComponent extends CustomElement {
   /**
-   * The element that hosts the gauge.
-   */
-  @Query('.host')
-  public accessor host!: QuerySignal<HTMLElement | null>;
-  /**
    * The level shown by the gauge.
    */
   public readonly level = signal(60);
@@ -28,7 +22,7 @@ export class ThirdPartyComponent extends CustomElement {
    */
   public afterRender(): void {
     const gauge = new VanillaGauge();
-    this.host()?.append(gauge);
+    this.shadowRoot!.querySelector('.host')!.append(gauge);
     this.effect(() => gauge.value = this.level());
   }
 

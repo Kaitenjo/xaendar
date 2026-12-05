@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/core/signals';
 
 /**
@@ -23,11 +22,6 @@ export class LazyLoadingComponent extends CustomElement {
    * The values of the bindings the first panel holds in its properties, until its class reads them.
    */
   public readonly heldProp = signal('');
-  /**
-   * The first panel, rendered before its definition is loaded.
-   */
-  @Query('ex-lazy-panel')
-  public accessor early!: QuerySignal<HTMLElement | null>;
 
   /**
    * The inputs of the panel, which the template binds.
@@ -64,7 +58,8 @@ export class LazyLoadingComponent extends CustomElement {
    * once its class is defined.
    */
   private _readHeld(): void {
-    const panel = this.early() as unknown as Record<string, unknown> | null;
+    // the first panel of the template, rendered before its definition is loaded
+    const panel = this.shadowRoot!.querySelector('ex-lazy-panel') as unknown as Record<string, unknown> | null;
     const held = panel ? this._inputs.filter(name => Object.hasOwn(panel, name)).map(name => `${name}=${JSON.stringify(panel[name])}`) : undefined;
     this.heldProp.set(held?.length ? held.join(' ') : 'nothing');
   }
