@@ -35170,11 +35170,15 @@ var Debouncer = class {
    * Creates a debouncer.
    *
    * @param _delay - The milliseconds a task waits before running.
+   * @param _onError - Receives what a task throws or what the promise it returns rejects with, which nothing else would
+   * catch: an unhandled rejection ends the process.
    */
-  constructor(_delay) {
+  constructor(_delay, _onError) {
     this._delay = _delay;
+    this._onError = _onError;
   }
   _delay;
+  _onError;
   /**
    * The timers of the pending tasks, keyed by their key.
    */
@@ -35189,7 +35193,7 @@ var Debouncer = class {
     this.cancel(key);
     this._timers.set(key, setTimeout(() => {
       this._timers.delete(key);
-      task();
+      new Promise((resolve6) => resolve6(task())).catch(this._onError);
     }, this._delay));
   }
   /**
@@ -35633,7 +35637,7 @@ var XaendarLanguageServer = class {
   /**
    * The validations of the templates pending while the user is typing, keyed by URI.
    */
-  _validations = new Debouncer(VALIDATION_DELAY);
+  _validations = new Debouncer(VALIDATION_DELAY, (error) => this._logError(error));
   /**
    * The last analysis of each open template, keyed by URI.
    */
@@ -35661,8 +35665,8 @@ var XaendarLanguageServer = class {
     connection.onDocumentFormatting((params) => this.onDocumentFormatting(params));
     connection.languages.semanticTokens.on((params) => this.onSemanticTokens(params));
     connection.onShutdown(() => this.onShutdown());
-    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document));
-    this._documents.onDidClose(({ document }) => this.onDidClose(document));
+    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document).catch((error) => this._logError(error)));
+    this._documents.onDidClose(({ document }) => this.onDidClose(document).catch((error) => this._logError(error)));
     this._documents.listen(connection);
     connection.listen();
   }
@@ -35993,6 +35997,14 @@ var XaendarLanguageServer = class {
   async _getCurrentAnalysis(document) {
     const analysis = (await this._getAnalysis(document))?.analysis;
     return analysis?.source === document.getText() ? analysis : void 0;
+  }
+  /**
+   * Logs in the output of the client an error thrown while handling a document, instead of ending the process.
+   *
+   * @param error - The error.
+   */
+  _logError(error) {
+    this._connection.console.error(`Xaendar: ${error instanceof Error ? error.stack : String(error)}`);
   }
   /**
    * Converts definitions into the locations of the client, reading the files not open in the editor from disk.
