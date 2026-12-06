@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LESS_THAN, LPAREN } from '../../../costants/chars.constant';
 import type { ExpressionTextOptions } from '../../types/expression-text-options.type';
 import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
@@ -43,6 +43,19 @@ describe('lexExpressionText', () => {
     for (const expression of ['format(value as string) ', '\'x as y\' ', '`x as ${ y as z }` ']) {
       expect(lex(`${expression}}`, '}', { cast: true })[0]).toBe(expression);
     }
+  });
+
+  it('looks at a run of whitespace once for the as of a cast, rather than at each of its characters', () => {
+    const peek = vi.spyOn(LexerCursor.prototype, 'peekKeywordAfterSpaces');
+
+    expect(lex(`a${' '.repeat(1000)}+${'\n'.repeat(1000)}b }`, '}', { cast: true })[0]).toBe(`a${' '.repeat(1000)}+${'\n'.repeat(1000)}b `);
+
+    expect(peek).toHaveBeenCalledTimes(3);
+    peek.mockRestore();
+  });
+
+  it('finds the as of a cast in the whitespace after a line comment, whose line break ends the comment', () => {
+    expect(lex('a // note\n  as T }', '}', { cast: true })).toEqual(['a // note\n', '  as T }']);
   });
 
   it('reads an as before any expression as part of it', () => {

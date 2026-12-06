@@ -2,6 +2,7 @@ import { LESS_THAN, LPAREN } from '../../../costants/chars.constant';
 import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import type { ExpressionTextOptions } from '../../types/expression-text-options.type';
 import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
+import { isWhitespace } from '../chars/chars.utils';
 
 /**
  * Consumes an expression, or a type, up to the character ending it, not consumed: one of `terminators` that ends it
@@ -18,28 +19,29 @@ import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 export function lexExpressionText(cursor: LexerCursor, terminators: string, options?: ExpressionTextOptions): string {
   const scanner = new ExpressionScanner(options?.types);
   const cast = !!options?.cast;
+  // Whether the whitespace the cursor is in was looked at for a cast, which it does not hold: every position of it sees
+  // the same one, so it is looked at once, not at each character, which took a time growing with its square
+  let spacesChecked = false;
   let text = '';
 
-  // A cast closes only an expression already written
-  for (let char = cursor.peekVerbatim(); !scanner.endsAt(char, terminators) && !(cast && text && endsAtCast(cursor, scanner)); char = cursor.peekVerbatim()) {
+  for (let char = cursor.peekVerbatim(); !scanner.endsAt(char, terminators); char = cursor.peekVerbatim()) {
+    if (!isWhitespace(char)) {
+      spacesChecked = false;
+    } else if (cast && text && !spacesChecked && scanner.isTopLevel) {
+      // A cast closes only an expression already written
+      if (cursor.peekKeywordAfterSpaces('as')) {
+        break;
+      }
+
+      spacesChecked = true;
+    }
+
     cursor.advance();
     text = `${text}${cursor.currentChar.value}`;
     scanner.read(char);
   }
 
   return text;
-}
-
-/**
- * Tells whether a cast ends an expression where the cursor is: an `as` between whitespace, outside of any group and
- * literal.
- *
- * @param cursor - The lexer cursor positioned after the expression read so far.
- * @param scanner - The scanner that read it.
- * @returns `true` if a cast follows the expression.
- */
-function endsAtCast(cursor: LexerCursor, scanner: ExpressionScanner): boolean {
-  return scanner.isTopLevel && cursor.peekKeywordAfterSpaces('as');
 }
 
 /**
