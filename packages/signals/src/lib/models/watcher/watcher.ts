@@ -123,7 +123,8 @@ export class Watcher {
    * The `watched` callback of each Signal (if any) is called with
    * `frozen = true`.
    *
-   * Called without Signals, it only re-arms the Watcher after a notification, so that the next change notifies it again.
+   * Called without Signals, it only re-arms the Watcher after a notification, so that the next change notifies it again;
+   * a Signal it watches already is passed over the same way.
    *
    * @param signals - The `State` and `Computed` signals to start watching, none to only re-arm the Watcher.
    * @throws If `frozen` is `true` at the time of the call.
@@ -137,8 +138,9 @@ export class Watcher {
 
     for (let i = 0; i < signals.length; i++) {
       const signal = signals[i];
+      // Watched already: the call only re-arms the Watcher for it, as in the proposal
       if (smallSetHas(this.#signals, signal)) {
-        throw new Error('Cannot watch a signal that is already being watched');
+        continue;
       }
 
       this.#signals = addToSmallSet(this.#signals, signal);

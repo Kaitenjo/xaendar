@@ -54,13 +54,6 @@ describe('Watcher', () => {
       expect(state.getSinks(PRIVATE)).toContain(watcher);
     });
 
-    it('throws when trying to watch an already-watched signal', () => {
-      const watcher = new Watcher(vi.fn());
-      const state = new State(1);
-      watcher.watch(state);
-      expect(() => watcher.watch(state)).toThrow();
-    });
-
     it('throws when called while frozen', () => {
       GLOBAL_STATE.frozen = true;
       const watcher = new Watcher(vi.fn());
@@ -88,7 +81,22 @@ describe('Watcher', () => {
       const states = Array.from({ length: 40 }, (_, index) => new State(index));
       watcher.watch(...states);
       expect(watcher.getSources(PRIVATE)).toEqual(states);
-      expect(() => watcher.watch(states[35])).toThrow('already being watched');
+    });
+
+    it('passes over a signal it watches already, watching the others and re-arming itself', () => {
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      const [first, second] = [new State(1), new State(2)];
+      watcher.watch(first);
+      first.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+
+      watcher.watch(second, first);
+      expect(watcher.getSources(PRIVATE)).toEqual([first, second]);
+      first.set(4);
+      expect(notify).toHaveBeenCalledTimes(2);
+      watcher.unwatch(first);
+      expect(watcher.getSources(PRIVATE)).toEqual([second]);
     });
   });
 
