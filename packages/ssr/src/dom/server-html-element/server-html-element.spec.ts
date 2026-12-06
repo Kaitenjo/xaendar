@@ -23,6 +23,14 @@ describe('ServerHTMLElement', () => {
     expect(new CardElement().localName).toBe('card-element');
   });
 
+  it('takes the tag a customized built-in element extends, as in a browser', () => {
+    class FrameElement extends ServerHTMLElement { }
+    registry.define('frame-element', FrameElement as unknown as CustomElementConstructor, { extends: 'iframe' });
+
+    expect(new FrameElement().localName).toBe('iframe');
+    expect(registry.getName(FrameElement as unknown as CustomElementConstructor)).toBe('frame-element');
+  });
+
   it('throws when its class is not defined, as an illegal constructor', () => {
     expect(() => new (class extends ServerHTMLElement { })()).toThrow(new TypeError('Illegal constructor'));
   });

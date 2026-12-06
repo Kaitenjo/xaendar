@@ -1,6 +1,21 @@
 import { isSameSource, isValidCustomElementName } from '@xaendar/internals';
 
 /**
+ * The native tag each customized built-in element extends, by its class: the tag name of its element, as in a browser.
+ */
+const extendedTags = new WeakMap<CustomElementConstructor, string>();
+
+/**
+ * Gives the native tag a class of a customized built-in element extends.
+ *
+ * @param constructor - The class.
+ * @returns The tag its definition extends, `undefined` for an autonomous custom element.
+ */
+export function extendedTagOf(constructor: CustomElementConstructor): string | undefined {
+  return extendedTags.get(constructor);
+}
+
+/**
  * The `customElements` of the server DOM, and the `CustomElementRegistry` the scopes create (see `createScope`): the
  * tag names the classes of the components are defined with, as a browser holds them.
  *
@@ -28,10 +43,11 @@ export class ServerCustomElementRegistry {
    *
    * @param name - The tag name.
    * @param constructor - The class.
+   * @param options - The native tag a customized built-in element extends.
    * @throws A `SyntaxError` for an invalid custom element name, a `NotSupportedError` when the name is already defined
    *   with a class of another file, or the class with another name.
    */
-  public define(name: string, constructor: CustomElementConstructor): void {
+  public define(name: string, constructor: CustomElementConstructor, options?: ElementDefinitionOptions): void {
     if (!isValidCustomElementName(name, false)) {
       throw new DOMException(`"${name}" is not a valid custom element name`, 'SyntaxError');
     }
@@ -55,6 +71,10 @@ export class ServerCustomElementRegistry {
 
     this._classes.set(name, constructor);
     this._names.set(constructor, name);
+    if (options?.extends) {
+      extendedTags.set(constructor, options.extends);
+    }
+
     this._waiting.get(name)?.resolve(constructor);
     this._waiting.delete(name);
   }

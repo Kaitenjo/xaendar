@@ -1,4 +1,5 @@
 import type { Function } from '@xaendar/types';
+import { extendedTagOf } from '../server-custom-element-registry/server-custom-element-registry';
 import { ServerElement } from '../server-element/server-element';
 import type { ServerShadowRoot } from '../types/server-shadow-root.type';
 
@@ -28,7 +29,8 @@ export class ServerHTMLElement extends ServerElement {
 
   /**
    * Creates the element of a custom element, with the tag name the registry defines its class with: the global one, or
-   * the one of a scope (see {@link constructInRegistry}).
+   * the one of a scope (see {@link constructInRegistry}). A customized built-in element has the tag it extends, as in a
+   * browser, so the checks reading its tag see the native element it is.
    *
    * @throws A `TypeError` when the class is not defined in the registry.
    */
@@ -41,7 +43,7 @@ export class ServerHTMLElement extends ServerElement {
     }
 
     super();
-    this.localName = localName;
+    this.localName = extendedTagOf(new.target as unknown as CustomElementConstructor) ?? localName;
     if (registry) {
       this.customElementRegistry = registry;
     }

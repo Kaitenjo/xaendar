@@ -1314,6 +1314,19 @@ describe('renderToString', () => {
       expect(await renderToString(BrowserButtonElement)).toBe('<button is="browser-button" data-xd-client=""></button>');
     });
 
+    it('checks the origin of the resource a host attribute loads into the native element it extends', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const frameMetadata: DecoratorMetadataObject = { selector: 'embed-frame', extends: 'iframe' };
+      declareHostAttribute('src', 'source', frameMetadata);
+      class EmbedFrameElement extends core.customElementOf(HTMLIFrameElement) {
+        public source = 'https://evil.com/frame.html';
+      }
+      Object.defineProperty(EmbedFrameElement, Symbol.for('Symbol.metadata'), { value: frameMetadata });
+      customElements.define('embed-frame', EmbedFrameElement, { extends: 'iframe' });
+
+      expect(await renderToString(EmbedFrameElement)).toBe('<iframe is="embed-frame" data-xd-client=""></iframe>');
+    });
+
     it('records the events a customized built-in element without a template listens to on its element', async () => {
       expect(await ssr.renderToString(CopyButtonElement)).toMatch(/<\/button><script>\(.*"click".*<\/script>$/s);
     });
