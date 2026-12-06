@@ -331,6 +331,16 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** ?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.
 - **Fix:** Add the parentheses that tell the order: { a ?? (b || c) } or { (a ?? b) || c }.
 
+### `[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.`
+
+- **Cause:** Something after the type of a cast, as in { count as number + 1 }: the code would drop it, rendering count.
+- **Fix:** Cast an argument of a call ({ format(value as Date) }), or compute the value in the class.
+
+### `[Parser] 'number); alert(1); (0' is not a valid type: ',' expected.`
+
+- **Cause:** Text after as that is not a type, as in { a as number); … }: it would leave the parentheses of the type-check code.
+- **Fix:** Write a TypeScript type after as.
+
 ### `[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`
 
 - **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
