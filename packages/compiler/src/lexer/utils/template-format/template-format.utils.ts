@@ -209,14 +209,15 @@ function rendersWhitespace(previous: LayoutAtom | undefined, value: string, next
 }
 
 /**
- * Writes the interpolation of a property: its expression between braces, without spaces around it.
+ * Writes the interpolation of a property: its expression between braces, without spaces around it. A value is an
+ * interpolation only when its brace is its first character, as the lexer reads it: one written after whitespace,
+ * `" {x} "`, is a static text, left as it is.
  *
  * @param value - The value of the attribute, as written between the quotes.
  * @returns The value, with the spaces around the expression removed if the value is an interpolation.
  */
 function formatPropertyValue(value: string): string {
-  const trimmed = value.trim();
-  return trimmed.startsWith('{') && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimExpression(trimmed.slice(1, -1))}}` : value;
+  return value.startsWith('{') && findClosing(value, 0) === value.length - 1 ? `{${trimExpression(value.slice(1, -1))}}` : value;
 }
 
 /**

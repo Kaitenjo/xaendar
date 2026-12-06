@@ -41,6 +41,8 @@ describe('formatTemplate', () => {
       ['a directive property', '<p @@tip(text="{  text() }")></p>', '<p @@tip(text="{text()}")></p>'],
       ['a property of a conditional binding', '<p @if (a) { id="{ id }" }></p>', null],
       ['an attribute that is not an interpolation', '<p title="a { b }"></p>', '<p title="a { b }"></p>'],
+      ['a static attribute whose braces follow whitespace, which is not an interpolation', '<p title=" { b } "></p>', '<p title=" { b } "></p>'],
+      ['a static attribute whose braces stand on lines of their own', '<p title="\n{ b }\n"></p>', '<p title="\n{ b }\n"></p>'],
       ['an attribute written with single quotes', '<p title=\'{ "a" }\'></p>', '<p title=\'{"a"}\'></p>'],
       ['an event, which is not an interpolation', '<p (click)="go( { a: 1 } )"></p>', '<p (click)="go( { a: 1 } )"></p>']
     ])('removes them in %s', (_name, source, expected) => {
