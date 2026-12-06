@@ -133,6 +133,18 @@ describe('renderHtml', () => {
     expect(assigned).toEqual(['<i>t</i>', '<i>u</i>', new FakeTrustedHtml('a', SANITIZED_HTML_POLICY)]);
     expect(createPolicy).toHaveBeenCalledTimes(2);
   });
+
+  it('empties the element with the policy of the HTML sanitized, which a Content-Security-Policy may allow alone', async () => {
+    const { createPolicy } = installTrustedTypes(['xaendar#inner-html-unsafe']);
+    const { renderHtml, SANITIZED_HTML_POLICY } = await load();
+    const { element, assigned } = recordingElement();
+
+    renderHtml(element, null, undefined, undefined);
+    renderHtml(element, '', undefined, html => html);
+
+    expect(assigned).toEqual([new FakeTrustedHtml('', SANITIZED_HTML_POLICY), new FakeTrustedHtml('', SANITIZED_HTML_POLICY)]);
+    expect(createPolicy.mock.calls.map(([name]) => name)).toEqual([SANITIZED_HTML_POLICY]);
+  });
 });
 
 describe('assertNoTemplateContent', () => {

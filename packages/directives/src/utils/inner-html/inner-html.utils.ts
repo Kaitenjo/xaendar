@@ -31,8 +31,9 @@ export const UNSANITIZED_HTML_POLICY = 'xaendar#inner-html-unsafe';
  * @returns What the sanitizer of the directives removed, `undefined` when it removed nothing, or did not run.
  */
 export function renderHtml(element: Element, content: HtmlContent, options: HtmlSanitizerOptions | undefined, sanitizer: HtmlSanitizer | undefined): HtmlSanitizeReport | undefined {
+  // Nothing to sanitize: the policy of the sanitized HTML, the only one a Content-Security-Policy may allow
   if (!content) {
-    writeHtml(element, '', UNSANITIZED_HTML_POLICY);
+    writeHtml(element, '', SANITIZED_HTML_POLICY);
     return undefined;
   }
 
