@@ -1,4 +1,4 @@
-import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type ElementScope, type WebComponentOptions } from '@xaendar/core';
+import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _SUBMIT_ATTRIBUTE, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type ElementScope, type WebComponentOptions } from '@xaendar/core';
 import { escapeAttribute, escapeRawText } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
@@ -319,7 +319,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  * @returns The element of the component.
  */
 export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
-  collectEvents(Component, definition);
+  const submits = collectEvents(Component, definition);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
   /*
     An element of the server DOM gets its place in the tree, none outside of a page; the one of a DOM a test emulates
@@ -336,6 +336,10 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
 
   if (scope) {
     element.setAttribute(_SCOPE_ATTRIBUTE, scope.name);
+  }
+
+  if (submits) {
+    element.setAttribute(_SUBMIT_ATTRIBUTE, '');
   }
 
   const serializedInputs = bind(element);
@@ -467,37 +471,60 @@ function writeShadowRootTemplate(root: Pick<ShadowRoot, 'clonable' | 'delegatesF
 }
 
 /**
- * Adds the events a component listens to, in its template and with `@HostListener` on its element, to the ones the
- * event contract of the page records. A `@HostListener` of the window or of the document is left out: it hears the
+ * Adds the events a component listens to, in its template and with `@HostListener` on its element (its own and its
+ * host directives'), to the ones the event contract of the page records. A `@HostListener` of the window or of the document is left out: it hears the
  * events from when it is added, and there is no element of the component to replay them to. Rendered outside of a page,
  * by code calling the helpers by itself, there is no contract to tell.
  *
  * @param Component - The class of the component.
  * @param definition - What the server renders the component with, `undefined` for a customized built-in element without
  *   a template.
+ * @returns `true` when a `@HostListener` listens to `submit` on its element (see {@link collectHostListeners}).
  */
-function collectEvents(Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined): void {
+function collectEvents(Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined): boolean {
   const pageEvents = (_getComponentRuntime() as Partial<ServerRuntime>).events;
-  if (!pageEvents) {
-    return;
-  }
-
   const events = definition?.render.events;
-  if (events?.length) {
+  if (pageEvents && events?.length) {
     for (let i = 0; i < events.length; i++) {
       pageEvents.add(events[i]);
     }
   }
 
-  const hostListeners = (Component as unknown as Record<symbol, { hostListeners?: Array<{ name: string, target?: string }> } | undefined>)[Symbol.for('Symbol.metadata')]?.hostListeners;
+  // Its host directives listen to its element too, once it hydrates
+  let submits = collectHostListeners(Component, pageEvents);
+  const { directives } = _resolveHostDirectives(Component);
+  for (let i = 0; i < directives.length; i++) {
+    submits = collectHostListeners(directives[i].directive, pageEvents) || submits;
+  }
+
+  return submits;
+}
+
+/**
+ * Adds to the events of the page the ones a component or a directive listens to on its element with `@HostListener`
+ * (not on `window:` or `document:`), so that the event contract records them before the hydration, as the ones of the
+ * templates.
+ *
+ * @param klass - The class of the component or of the directive.
+ * @param pageEvents - The events of the page, `undefined` outside of a page.
+ * @returns `true` when it listens to `submit` on its element: the element is marked with `_SUBMIT_ATTRIBUTE`, as one a
+ *   template listens to `submit` on, so that the contract stops a submission before the hydration, the listener calling
+ *   `preventDefault()` only once it runs. A form submitting by itself would navigate, the fields in the address.
+ */
+function collectHostListeners(klass: object, pageEvents: Set<string> | undefined): boolean {
+  const hostListeners = (klass as Record<symbol, { hostListeners?: Array<{ name: string, target?: string }> } | undefined>)[Symbol.for('Symbol.metadata')]?.hostListeners;
+  let submits = false;
   if (hostListeners?.length) {
     for (let i = 0; i < hostListeners.length; i++) {
       const { name, target } = hostListeners[i];
       if (!target) {
-        pageEvents.add(name);
+        pageEvents?.add(name);
+        submits ||= name === 'submit';
       }
     }
   }
+
+  return submits;
 }
 
 /**
@@ -596,6 +623,10 @@ function applyDirectives(element: ServerElement, context: _Context, directives: 
 
     directive.onInit?.();
     _applyHostAttributes(directive, element as unknown as Element);
+    // Its listeners are added once the element hydrates: the contract records their events meanwhile
+    if (collectHostListeners(Directive, (_getComponentRuntime() as Partial<ServerRuntime>).events)) {
+      element.setAttribute(_SUBMIT_ATTRIBUTE, '');
+    }
   }
 }
 

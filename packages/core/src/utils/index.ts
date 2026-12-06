@@ -29,6 +29,7 @@ export { _checkGlobals, _componentScope, _elementScope, _getScope, createScope }
 export { _forItems } from './for-items/for-items.util';
 export { _for, _iterationVariables, _runFor } from './for/for.util';
 export { _applyHostAttributes } from './host-bindings/host-bindings.util';
+export { _resolveHostDirectives } from './host-directives/host-directives.util';
 export { _hydrate } from './hydrate/hydrate.util';
 export * from './if/if.util';
 export { _toPropertyName } from './input-names/input-names.util';

@@ -1206,6 +1206,28 @@ describe('renderToString', () => {
     expect(html).not.toContain('"wheel"');
   });
 
+  it('records the events of the @HostListener of the directives and of the host directives, marking the elements listening to submit with data-xd-submit', async () => {
+    class FocusDirective extends CustomDirective { }
+    Object.defineProperty(FocusDirective, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'pointerover' }] } });
+    class AjaxDirective extends CustomDirective { }
+    Object.defineProperty(AjaxDirective, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'submit' }, { name: 'mouseenter' }, { name: 'wheel', target: 'document' }] } });
+    _defineDirective('ajax-form', AjaxDirective);
+    class LoginForm extends CustomElement { }
+    Object.defineProperty(LoginForm, Symbol.for('Symbol.metadata'), { value: { hostListeners: [{ name: 'submit' }], hostDirectives: [FocusDirective] } });
+    customElements.define('login-form', LoginForm);
+    _defineServerRender(LoginForm, await compile('<input name="password" />'));
+    class FormsPage extends CustomElement { }
+    customElements.define('forms-page', FormsPage);
+    _defineServerRender(FormsPage, await compile('<login-form></login-form><form @@ajax-form></form><p></p>', [], [], [imported('directive', 'ajax-form', {})]));
+
+    const html = await ssr.renderToString(FormsPage);
+
+    expect(html).toContain('<login-form data-xd-submit="">');
+    expect(html).toContain('<form data-xd-submit=""></form><p></p>');
+    expect(html).toMatch(/<\/forms-page><script>\(.*"pointerover","mouseenter".*<\/script>$/s);
+    expect(html).not.toContain('"wheel"');
+  });
+
   it('writes the nonce of the response on the script of the event contract', async () => {
     class Secured extends CustomElement { }
     customElements.define('secured-root', Secured);
