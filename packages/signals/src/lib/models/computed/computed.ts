@@ -36,6 +36,17 @@ export class Computed<T = any> {
    */
   static #unnotifiedCount = 0;
   /**
+   * The Computed told of a change while they were computing, which they could not take: a source left stale by it
+   * would tell no sink of its next changes (see `#computeValue`).
+   *
+   * N.B. Deliberate, to save memory, as {@link #unnotified}: a set of the few Computed in this case. Do not add a field.
+   */
+  static readonly #changedWhileComputing = new WeakSet<Computed>();
+  /**
+   * The number of Computed added to {@link #changedWhileComputing} and not taken out yet.
+   */
+  static #changedWhileComputingCount = 0;
+  /**
    * The current value of the signal.
    *
    * Uninitialised (`!`) until the first evaluation. After that, holds the
@@ -336,6 +347,13 @@ export class Computed<T = any> {
       return;
     }
 
+    // A source changed while this Signal computes: its run is not done again, but the source must tell the next change
+    if (this.#state === 'computing' && newState === 'checked' && !Computed.#changedWhileComputing.has(this)) {
+      Computed.#changedWhileComputing.add(this);
+      Computed.#changedWhileComputingCount++;
+      return;
+    }
+
     if (!this.#isValidTransition(this.#state, newState)) {
       if (isDevMode()) {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Computed Signal`);
@@ -497,6 +515,15 @@ export class Computed<T = any> {
       forEachInSmallSet(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
     }
     this.#version = GLOBAL_STATE.version;
+    if (Computed.#changedWhileComputingCount && Computed.#changedWhileComputing.delete(this)) {
+      Computed.#changedWhileComputingCount--;
+      /*
+        A Computed source made stale by a write of the evaluation (an effect writing a State it reads through a Computed)
+        told this Signal, which was computing and kept its outcome: stale, it would tell no sink of the next changes, and
+        this Signal would never run again. It tells the next one, as when it became live stale
+      */
+      forEachInSmallSet(this.#sources, Computed.#rearmStale, undefined);
+    }
 
     const outcome = thrown ? this.#setError(error) : this.#setValue(newValue);
 
@@ -633,6 +660,18 @@ export class Computed<T = any> {
   static #markSinkDirty(sink: Computed<unknown> | Watcher): void {
     if (sink instanceof Computed) {
       sink.setState('dirty', PRIVATE);
+    }
+  }
+
+  /**
+   * Puts a Computed source left stale in {@link #unnotified}, so that the next change reaching it tells its sinks.
+   *
+   * @param source - The source.
+   */
+  static #rearmStale(source: State<unknown> | Computed<unknown>): void {
+    if (Computed.#isStale(source) && !Computed.#unnotified.has(source as Computed)) {
+      Computed.#unnotified.add(source as Computed);
+      Computed.#unnotifiedCount++;
     }
   }
 

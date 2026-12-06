@@ -53,6 +53,29 @@ describe('effect', () => {
       expect(spy).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps running after its run writes a State it reads through a computed', async () => {
+      const items = new Signal.State<number[]>([]);
+      const total = new Signal.Computed(() => items.get().length);
+      const seen = new Array<number>();
+      effect(() => {
+        const count = total.get();
+        seen.push(count);
+        if (count > 3) {
+          items.set(Signal.subtle.untrack(() => items.get()).slice(0, 3));
+        }
+      });
+
+      items.set([1, 2, 3, 4, 5]);
+      await flushMicrotasks();
+      items.set([1, 2, 3, 4, 5, 6]);
+      await flushMicrotasks();
+      items.set([1]);
+      await flushMicrotasks();
+
+      expect(seen).toEqual([0, 5, 6, 1]);
+      expect(items.get()).toEqual([1]);
+    });
+
     it('batches multiple synchronous updates into a single re-run', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();

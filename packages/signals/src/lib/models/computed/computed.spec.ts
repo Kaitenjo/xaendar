@@ -1027,6 +1027,38 @@ describe('Computed', () => {
       expect(result).toBe(16); // (2*2) + (2+10)
     });
 
+    it('tells a sink again of the changes of a Computed it made stale by writing, while computing, a State the Computed reads', () => {
+      const items = new State<number[]>([]);
+      const total = new Computed(() => items.get().length);
+      const seen = new Array<number>();
+      const sink = new Computed(() => {
+        const count = total.get();
+        seen.push(count);
+        if (count > 3) {
+          items.set([1, 2, 3]);
+        }
+      });
+      const watcher = makeMockWatcher();
+      sink.addSink(watcher, PRIVATE);
+      sink.get();
+
+      items.set([1, 2, 3, 4, 5]);
+      sink.get();
+      // The write of its own run does not run it again
+      expect(seen).toEqual([0, 5]);
+      expect(sink.getState(PRIVATE)).toBe('clean');
+
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1, 2, 3, 4, 5, 6]);
+      expect(watcher.notify).toHaveBeenCalled();
+      sink.get();
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1]);
+      expect(watcher.notify).toHaveBeenCalled();
+      sink.get();
+      expect(seen).toEqual([0, 5, 6, 1]);
+    });
+
     it('Watcher attached to an indirect sink is notified when State changes', () => {
       const state = new State(1);
       const middle = new Computed(() => state.get());
