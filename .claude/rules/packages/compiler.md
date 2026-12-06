@@ -83,7 +83,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 ## Libraries and static components
 
-- `findComponentLogic`/`findModuleLogic` prove a component static for build-tools: what they cannot read counts as logic, each case with a reason for the build report.
+- `findComponentLogic`/`findModuleLogic` prove a component static for build-tools: what they cannot read counts as logic, each case with a reason for the build report: a class decorator other than `@WebComponent` (`@Provide`), an option through a spread or a computed name, a field or a module variable reading a global only the browser has (`findNodeLogic`, as a method body), an `export default` of anything but a value.
 - Only a library component carries `ComponentMetadata.parts` (from its manifest): a project's are read from its template by language-core (`collectTemplateParts`).
 - `xaendar-manifest.json`: one declaration per exported class keyed `<module>#<ClassName>`; a component of a package without `ssr` gets `clientOnly`. `utils/package-libraries` caches by `package.json` mtime and rejects another `schemaVersion` or an incompatible `@xaendar/core`.
 - A manifest is untrusted input (`findInvalidDeclaration`): class names and input properties are identifiers, selectors and input/event names hold no `isForbiddenNameChar`, `module`/`types`/`xaendar.manifest` are `./` paths inside the package, `name` is the package's, every export has its declaration, `parts` are names without whitespace, `,` or `:` (`open` only `true`); lookups by name go through `Object.hasOwn`.

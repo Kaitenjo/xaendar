@@ -93,9 +93,15 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
       const { declarations } = statement.declarationList;
       for (let j = 0; j < declarations.length; j++) {
         const { initializer } = declarations[j];
-        if (initializer && !isValue(initializer, sourceFile, declared, compilerOptions)) {
+        // A global only the browser has holds there another value than the server's (`window.innerWidth`)
+        if (initializer && (findNodeLogic(initializer, initializer, sourceFile, declared) || !isValue(initializer, sourceFile, declared, compilerOptions))) {
           return `runs ${declarations[j].name.getText(sourceFile)} when its module is evaluated`;
         }
+      }
+    } else if (isExportAssignment(statement)) {
+      // `export default` of an expression evaluates it
+      if (findNodeLogic(statement.expression, statement.expression, sourceFile, declared) || !isValue(statement.expression, sourceFile, declared, compilerOptions)) {
+        return 'runs its default export when its module is evaluated';
       }
     } else if (!isDeclaration(statement)) {
       return 'runs code when its module is evaluated';
@@ -117,8 +123,7 @@ function isDeclaration(statement: Node): boolean {
     || isInterfaceDeclaration(statement)
     || isTypeAliasDeclaration(statement)
     || isEnumDeclaration(statement)
-    || isExportDeclaration(statement)
-    || isExportAssignment(statement);
+    || isExportDeclaration(statement);
 }
 
 /**
@@ -131,7 +136,17 @@ function isDeclaration(statement: Node): boolean {
 function findOptionsLogic(properties: readonly ObjectLiteralElementLike[]): string | undefined {
   for (let i = 0; i < properties.length; i++) {
     const property = properties[i];
-    const name = property.name?.getText();
+    // An option the build cannot name may be any of them
+    if (isSpreadAssignment(property)) {
+      return 'declares its options through a spread';
+    }
+
+    const { name: key } = property;
+    const name = isIdentifier(key) || isStringLiteral(key) || isNoSubstitutionTemplateLiteral(key) || isNumericLiteral(key) ? key.text : undefined;
+    if (name === undefined) {
+      return 'declares an option by a computed name';
+    }
+
     if (name === 'hostDirectives') {
       return 'declares host directives';
     }
@@ -167,6 +182,16 @@ function extendsCustomElement(extended: Expression, sourceFile: SourceFile): boo
  * @returns What it does, `undefined` when it does nothing.
  */
 function findClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, compilerOptions: CompilerOptions): string | undefined {
+  // A decorator of the class other than `@WebComponent`, as `@Provide`, runs in the browser
+  const decorators = getDecorators(declaration);
+  for (let i = 0; decorators && i < decorators.length; i++) {
+    const { expression } = decorators[i];
+    const callee = isCallExpression(expression) ? expression.expression : expression;
+    if (readDecoratorPath(callee, sourceFile)?.at(-1) !== 'WebComponent') {
+      return `declares @${(isPropertyAccessExpression(callee) ? callee.expression : callee).getText(sourceFile)}`;
+    }
+  }
+
   const declared = collectDeclaredNames(sourceFile);
   for (let i = 0; i < declaration.members.length; i++) {
     const logic = findMemberLogic(declaration.members[i], sourceFile, declared, compilerOptions);
@@ -254,6 +279,12 @@ function findBrowserDecorator(member: ClassElement, sourceFile: SourceFile): str
 function findInitializerLogic(name: string, initializer: Expression, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
   if (isCallExpression(initializer) && isIdentifier(initializer.expression) && getCoreImport(initializer.expression, sourceFile) === 'signal') {
     return `creates the signal ${name}`;
+  }
+
+  // A global only the browser has holds there another value than the server's (`location.pathname`)
+  const reads = findNodeLogic(initializer, initializer, sourceFile, declared);
+  if (reads) {
+    return reads;
   }
 
   return isValue(initializer, sourceFile, declared, compilerOptions) ? undefined : `runs code to initialize ${name}`;

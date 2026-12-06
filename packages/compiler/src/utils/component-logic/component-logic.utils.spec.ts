@@ -30,7 +30,8 @@ afterAll(() => {
 const declarationOf = (source: string, fileName = '/src/a.xd.component.ts'): ComponentDeclaration => {
   const sourceFile = createSourceFile(fileName, source, ScriptTarget.Latest, true);
   const klass = sourceFile.statements.filter(isClassDeclaration).at(-1) as unknown as ClassDeclarationWithName;
-  return { klass, decorator: getDecorators(klass as never)![0] as unknown as WebComponentDecorator };
+  const decorator = getDecorators(klass as never)!.find(({ expression }) => expression.getText().includes('WebComponent'))!;
+  return { klass, decorator: decorator as unknown as WebComponentDecorator };
 };
 
 /**
@@ -120,7 +121,9 @@ describe('findComponentLogic', () => {
     ['an assignment', 'public a = LIMIT = 2;', 'runs code to initialize a'],
     ['an increment after the value', 'public a = LIMIT++;', 'runs code to initialize a'],
     ['an object with a method', 'public a = { format() { } };', 'runs code to initialize a'],
-    ['an arrow function reading a global', 'public a = () => window;', 'runs code to initialize a'],
+    ['an arrow function reading a global', 'public a = () => window;', 'reads the global window'],
+    ['a field reading a global only the browser has', 'public path = location.pathname;', 'reads the global location'],
+    ['a field reading a global guarded by typeof', 'public lang = typeof navigator === \'undefined\' ? \'en\' : navigator.language;', 'reads the global navigator'],
     ['a signal of a module', 'public a = count;', 'runs code to initialize a'],
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
     ['this.createComponent', 'public start(): void { this.createComponent(); }', 'calls createComponent'],
@@ -144,9 +147,24 @@ describe('findComponentLogic', () => {
     ['a trigger', 'ssr: { hydrate: \'idle\' }', 'declares the ssr option'],
     ['the opt-out', 'ssr: { static: false }', 'declares the ssr option'],
     ['an expression', 'ssr: SSR', 'declares the ssr option'],
-    ['a shorthand', 'ssr', 'declares the ssr option']
+    ['a shorthand', 'ssr', 'declares the ssr option'],
+    ['the host directives by a quoted name', '\'hostDirectives\': [Tip]', 'declares host directives'],
+    ['a spread', '...SHARED', 'declares its options through a spread'],
+    ['an option by a computed name', '[KEY]: [Tip]', 'declares an option by a computed name']
   ])('finds %s in the options', (_case, option, logic) => {
     expect(logicOf('', '', `selector: 'x-a', ${option}, templateUrl: './a.html'`)).toBe(logic);
+  });
+
+  it.each([
+    ['@Provide', 'Provide([Cart])', 'declares @Provide'],
+    ['a decorator of a namespace', 'di.Provide([Cart])', 'declares @di'],
+    ['a decorator without arguments', 'Sealed', 'declares @Sealed']
+  ])('finds %s on the class', (_case, decorator, logic) => {
+    expect(findComponentLogic(declarationOf(`${IMPORTS}\n@${decorator}\n@WebComponent({ selector: 'x-a', templateUrl: './a.html' })\nexport class A extends CustomElement { }`))).toBe(logic);
+  });
+
+  it('reads @WebComponent imported through a namespace, which needs nothing from the browser', () => {
+    expect(findComponentLogic(declarationOf(`${IMPORTS}\n@xd.WebComponent({ selector: 'x-a', templateUrl: './a.html' })\nexport class A extends CustomElement { }`))).toBeUndefined();
   });
 
   it('accepts an empty ssr option', () => {
@@ -241,5 +259,8 @@ describe('findModuleLogic', () => {
   it('finds what runs when the module is evaluated', () => {
     expect(logicOfModule('console.log(1);')).toBe('runs code when its module is evaluated');
     expect(logicOfModule('const a = start();')).toBe('runs a when its module is evaluated');
+    expect(logicOfModule('const width = window.innerWidth;')).toBe('runs width when its module is evaluated');
+    expect(logicOfModule('export default start();')).toBe('runs its default export when its module is evaluated');
+    expect(logicOfModule('export default window;')).toBe('runs its default export when its module is evaluated');
   });
 });
