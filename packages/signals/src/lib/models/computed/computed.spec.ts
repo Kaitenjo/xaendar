@@ -1059,6 +1059,43 @@ describe('Computed', () => {
       expect(seen).toEqual([0, 5, 6, 1]);
     });
 
+    it('re-arms once a Computed two sinks computing together made stale, which tells them its next changes', () => {
+      const items = new State<number[]>([]);
+      const tick = new State(0);
+      const total = new Computed(() => items.get().length);
+      // It writes the State the Computed reads: evaluated by the outer sink once read by it, while both compute
+      const inner = new Computed(() => {
+        const count = total.get();
+        if (count > 3) {
+          items.set([1, 2, 3]);
+        }
+
+        return count;
+      });
+      const outer = new Computed(() => {
+        total.get();
+        return tick.get() ? inner.get() : 0;
+      });
+      const watcher = makeMockWatcher();
+      outer.addSink(watcher, PRIVATE);
+      inner.addSink(makeMockWatcher(), PRIVATE);
+      outer.get();
+      inner.get();
+
+      items.set([1, 2, 3, 4, 5]);
+      tick.set(1);
+      outer.get();
+
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1]);
+      expect(watcher.notify).toHaveBeenCalled();
+      expect(outer.get()).toBe(1);
+      vi.mocked(watcher.notify).mockClear();
+      items.set([1, 2]);
+      expect(watcher.notify).toHaveBeenCalled();
+      expect(outer.get()).toBe(2);
+    });
+
     it('Watcher attached to an indirect sink is notified when State changes', () => {
       const state = new State(1);
       const middle = new Computed(() => state.get());
