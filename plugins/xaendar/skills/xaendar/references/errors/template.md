@@ -316,6 +316,21 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An argument missing from a call, as in @render row(, item) or (click)="select(, item)": the parser would drop it, passing the next argument in its place.
 - **Fix:** Write every argument, or remove the extra comma.
 
+### `[Parser] 'a ? b' is not a valid expression: ':' expected.`
+
+- **Cause:** An expression TypeScript reads only by recovering from an error, as in { a ? b }, { a. }, foo(a b), items[] or 08: the browser could not run the code written from it. The message ends with the error of TypeScript.
+- **Fix:** Complete the expression: the branch of a ternary, the name after a dot, the comma between arguments.
+
+### `[Parser] '++' and '--' are not allowed inside template expressions: they assign.`
+
+- **Cause:** An increment or a decrement in an expression, as in { count++ } or (click)="pick(index++)": it assigns, which an expression may not, and a template variable cannot be assigned at all.
+- **Fix:** Write the new value in a method of the class: (click)="next()" with next() { this.count.update(count => count + 1); }.
+
+### `[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.`
+
+- **Cause:** ?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.
+- **Fix:** Add the parentheses that tell the order: { a ?? (b || c) } or { (a ?? b) || c }.
+
 ### `[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`
 
 - **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
