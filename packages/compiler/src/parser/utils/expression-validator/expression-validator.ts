@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type Diagnostic, LanguageVariant, Node, ScriptTarget, SourceFile, SyntaxKind, VariableStatement, createScanner, createSourceFile, forEachChild, isAsExpression, isCallExpression, isIdentifier } from 'typescript';
+import { type BinaryExpression, type Diagnostic, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isOptionalChain } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
@@ -14,6 +14,11 @@ const EXPRESSION_PREFIX = 'const x = ';
  * expected." (`a + `) and "Argument expression expected." (`row(, item)`).
  */
 const MISSING_EXPRESSION_CODES: ReadonlySet<number> = new Set([1109, 1135]);
+
+/**
+ * The operators that cannot share an operand with `??` without parentheses: `a ?? b || c` is a syntax error.
+ */
+const LOGICAL_OPERATORS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken]);
 
 /**
  * Offset to add to a position in the source file of an expression to get its offset in the template,
@@ -106,11 +111,9 @@ export function validateExpression(source: string, templateOffset?: number): Exp
     throw new Error('Expected an expression.', { cause: toTemplateSpan(sourceFile, EXPRESSION_PREFIX.length, sourceFile.text.length) });
   }
 
-  /*
-    The parser recovers a missing expression by dropping it: `row(, item)` would pass `item` as the first argument.
-    An incomplete member access (`a.`, an identifier expected) is still recovered, as the editor writes it
-  */
-  const missing = (sourceFile as unknown as { parseDiagnostics: readonly Diagnostic[] }).parseDiagnostics.find(diagnostic => MISSING_EXPRESSION_CODES.has(diagnostic.code));
+  // The parser recovers a missing expression by dropping it: `row(, item)` would pass `item` as the first argument
+  const { parseDiagnostics } = sourceFile as unknown as { parseDiagnostics: readonly Diagnostic[] };
+  const missing = parseDiagnostics.find(diagnostic => MISSING_EXPRESSION_CODES.has(diagnostic.code));
   if (missing) {
     throw new Error(`'${source.trim()}' misses an expression.`, { cause: toTemplateSpan(sourceFile, missing.start!, missing.start! + missing.length!) });
   }
@@ -118,7 +121,6 @@ export function validateExpression(source: string, templateOffset?: number): Exp
   /*
     The parser stops at the end of the first expression: anything following it but whitespace and comments
     means the source holds more than one expression (e.g. `a b`, `a; b`, `a, b`, the latter parsed as a second declaration).
-    An incomplete expression (e.g. `a.`) is still a single one, recovered by the parser.
   */
   TRAILING_SCANNER.setText(sourceFile.text, expression.end);
   const trailing = TRAILING_SCANNER.scan();
@@ -130,11 +132,37 @@ export function validateExpression(source: string, templateOffset?: number): Exp
     });
   }
 
+  /*
+    Any other error the parser recovers from would be written as it is, which the browser cannot run: `a ? b`, `a.`,
+    `foo(a b)`, `a[]`, `08`
+  */
+  const [invalid] = parseDiagnostics;
+  if (invalid) {
+    throw new Error(`'${source.trim()}' is not a valid expression: ${flattenDiagnosticMessageText(invalid.messageText, ' ')}`, { cause: toTemplateSpan(sourceFile, invalid.start!, invalid.start! + invalid.length!) });
+  }
+
   visitNode(expression);
 
   return {
     node: expression,
   };
+}
+
+/**
+ * Validates the handler of an event (`select`, `handlers[kind]`, `delete`): an expression of the permitted subset, a
+ * name a reserved word reads (a method named `delete`) as a member, which the generators write after its receiver.
+ *
+ * @param handler - The handler, as written before the `(` of its call.
+ * @param templateOffset - The offset of the handler in the template.
+ * @throws An `Error` describing what is not permitted, carrying its span in the template as `cause`.
+ */
+export function validateHandler(handler: string, templateOffset: number): void {
+  const keyword = identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
+  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
+    validateExpression(`x.${handler}`, templateOffset - 2);
+  } else {
+    validateExpression(handler, templateOffset);
+  }
 }
 
 /**
@@ -199,6 +227,25 @@ function visitNode(node: Node): void {
  */
 function isAllowedNode(node: Node): boolean {
   switch (node.kind) {
+    // Covers arithmetic, comparison, logical, bitwise, nullish coalescing and instanceof; assignment operators are
+    // rejected as their tokens are visited. `??` cannot share an operand with `||` or `&&` without parentheses
+    case SyntaxKind.BinaryExpression: {
+      const { operatorToken: { kind }, left, right } = node as BinaryExpression;
+      const mixed = kind === SyntaxKind.QuestionQuestionToken ? isLogicalExpression : LOGICAL_OPERATORS.has(kind) ? isNullishExpression : undefined;
+      return !mixed || (!mixed(left) && !mixed(right));
+    }
+
+    // !isAdmin, ~flags, +n, -n: not `++` or `--`, which assign
+    case SyntaxKind.PrefixUnaryExpression:
+    case SyntaxKind.PostfixUnaryExpression: {
+      const { operator } = node as PrefixUnaryExpression | PostfixUnaryExpression;
+      return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken;
+    }
+
+    // An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error
+    case SyntaxKind.TaggedTemplateExpression:
+      return !isOptionalChain((node as TaggedTemplateExpression).tag);
+
     // ---- Literals ----
     case SyntaxKind.StringLiteral:
     case SyntaxKind.NumericLiteral:
@@ -220,12 +267,6 @@ function isAllowedNode(node: Node): boolean {
     // ---- Call expressions ----
     // user.getFullName(), user.hasRole('admin')
     case SyntaxKind.CallExpression:
-
-    // ---- Binary expressions ----
-    // Covers arithmetic, comparison, logical, bitwise, nullish coalescing,
-    // and instanceof. Assignment operators are rejected in visitNode via
-    // buildDisallowedMessage before recursing into children.
-    case SyntaxKind.BinaryExpression:
 
     // ---- Operator tokens — visited as children of BinaryExpression ----
     // Comparison
@@ -267,9 +308,7 @@ function isAllowedNode(node: Node): boolean {
     case SyntaxKind.InKeyword:                     // in
 
     // ---- Unary expressions ----
-    // !isAdmin, ~flags, +n, -n, typeof x, void 0
-    case SyntaxKind.PrefixUnaryExpression:
-    case SyntaxKind.PostfixUnaryExpression:
+    // typeof x, void 0; the other ones are checked above
     // typeof is represented as a dedicated node kind in some TS versions
     case SyntaxKind.TypeOfExpression:
     case SyntaxKind.VoidExpression:
@@ -306,8 +345,6 @@ function isAllowedNode(node: Node): boolean {
     // foo(...args), [...items]
     case SyntaxKind.SpreadElement:
 
-    case SyntaxKind.TaggedTemplateExpression:
-      
     // ---- Internal structural nodes ----
     // Visited during recursion but carry no semantic meaning of their own.
     case SyntaxKind.SyntaxList:
@@ -324,6 +361,26 @@ function isAllowedNode(node: Node): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Tells whether a node is an expression of `||` or `&&`, which `??` cannot take as an operand without parentheses.
+ *
+ * @param node - The operand.
+ * @returns `true` for an expression of `||` or `&&`.
+ */
+function isLogicalExpression(node: Node): boolean {
+  return isBinaryExpression(node) && LOGICAL_OPERATORS.has(node.operatorToken.kind);
+}
+
+/**
+ * Tells whether a node is an expression of `??`, which `||` and `&&` cannot take as an operand without parentheses.
+ *
+ * @param node - The operand.
+ * @returns `true` for an expression of `??`.
+ */
+function isNullishExpression(node: Node): boolean {
+  return isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.QuestionQuestionToken;
 }
 
 /**
@@ -347,6 +404,16 @@ function buildDisallowedMessage(node: Node): string {
     case SyntaxKind.ArrowFunction:
     case SyntaxKind.FunctionExpression:
       return 'Function expressions are not allowed inside template expressions.';
+
+    case SyntaxKind.BinaryExpression:
+      return "'??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.";
+
+    case SyntaxKind.PrefixUnaryExpression:
+    case SyntaxKind.PostfixUnaryExpression:
+      return "'++' and '--' are not allowed inside template expressions: they assign.";
+
+    case SyntaxKind.TaggedTemplateExpression:
+      return 'An optional chain cannot tag a template literal, e.g. a?.b`text`.';
 
     case SyntaxKind.AsExpression:
       return "A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)=\"select($event as MouseEvent)\".";

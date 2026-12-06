@@ -210,6 +210,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] 'a ? b' is not a valid expression: ':' expected.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] '++' and '--' are not allowed inside template expressions: they assign.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }",
     page: 'templates/overview'
   },

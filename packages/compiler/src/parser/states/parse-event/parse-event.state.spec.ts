@@ -87,6 +87,18 @@ describe('parseEvent', () => {
     expect(run('<input (keydown.<)="press()" />').key).toEqual({ event: 'keydown', key: '<', modifiers: 0 });
   });
 
+  it.each([
+    ['a.', 'Identifier expected.', { start: 14, end: 14 }],
+    ['a++', '\'++\' and \'--\' are not allowed', { start: 12, end: 15 }]
+  ])('throws for the handler %s the generators could not write, where it is written', (handler, message, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({ message: expect.stringContaining(message), cause }));
+  });
+
+  it('reads a handler named like a reserved word as a member, throwing where it is written', () => {
+    expect(run('<a (click)="delete(1)">').handler).toBe('delete');
+    expect(() => run('<a (click)="delete.(1)">')).toThrow(expect.objectContaining({ message: expect.stringContaining('Identifier expected.'), cause: { start: 19, end: 19 } }));
+  });
+
   it('throws when the event is not followed by a handler', () => {
     expect(() => runTokens([{ type: TokenType.EVENT, parts: ['click'], span: { start: 0, end: 5 } }])).toThrow('Invalid event format for click');
   });

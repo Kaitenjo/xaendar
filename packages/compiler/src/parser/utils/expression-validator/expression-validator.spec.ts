@@ -66,7 +66,6 @@ describe('validateExpression', () => {
       ['negation', '-a'],
       ['unary plus', '+a'],
       ['bitwise not', '~a'],
-      ['postfix increment', 'a++'],
       ['typeof', 'typeof a'],
       ['void', 'void 0'],
       // Conditional and grouping
@@ -117,6 +116,23 @@ describe('validateExpression', () => {
       expect(() => validateExpression('a += b')).toThrow();
     });
 
+    it.each(['a++', '++a', 'a--', '--a', 'pick(item++)'])('rejects "%s", which assigns', source => {
+      expect(() => validateExpression(source)).toThrow('\'++\' and \'--\' are not allowed inside template expressions: they assign.');
+    });
+
+    it.each(['a ?? b || c', 'a || b ?? c', 'a && b ?? c', 'a ?? (b && c) ?? d || e'])('rejects "%s", mixing ?? with || or && without parentheses', source => {
+      expect(() => validateExpression(source)).toThrow('\'??\' cannot share an operand with \'||\' or \'&&\' without parentheses');
+    });
+
+    it.each(['a ?? (b || c)', '(a || b) ?? c', 'a ?? b ?? c', 'a || b && c'])('accepts "%s"', source => {
+      expect(() => validateExpression(source)).not.toThrow();
+    });
+
+    it('rejects a template literal tagged by an optional chain, accepting one tagged otherwise', () => {
+      expect(() => validateExpression('a?.b`x`')).toThrow('An optional chain cannot tag a template literal');
+      expect(() => validateExpression('a.b`x`')).not.toThrow();
+    });
+
     it('rejects a disallowed node nested inside an allowed one', () => {
       expect(() => validateExpression('items.map(() => 1)')).toThrow();
     });
@@ -147,8 +163,16 @@ describe('validateExpression', () => {
       expect(() => validateExpression(source)).toThrow(`'${source}' must be a single expression, got '${rest}' after 'a'.`);
     });
 
-    it('accepts an incomplete expression recovered by the parser', () => {
-      expect(validateExpression('a.').node.getText()).toBe('a.');
+    it.each([
+      ['a ? b', '\':\' expected.', { start: 15, end: 15 }],
+      ['a.', 'Identifier expected.', { start: 12, end: 12 }],
+      ['foo(a b)', '\',\' expected.', { start: 16, end: 17 }],
+      ['a[]', 'An element access expression should take an argument.', { start: 12, end: 12 }],
+      ['f(a', '\')\' expected.', { start: 13, end: 13 }],
+      ['08', 'Decimals with leading zeros are not allowed.', { start: 10, end: 12 }],
+      ['\'abc', 'Unterminated string literal.', { start: 14, end: 14 }]
+    ])('rejects "%s", which the parser of TypeScript only recovers', (source, error, cause) => {
+      expect(() => validateExpression(source, 10)).toThrow(expect.objectContaining({ message: `'${source}' is not a valid expression: ${error}`, cause }));
     });
 
     it.each(['', '  ', '/* nothing */', '// nothing'])('rejects an empty expression "%s"', source => {

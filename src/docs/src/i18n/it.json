@@ -2283,7 +2283,7 @@
         },
         "expressions": {
           "title": "Espressioni",
-          "p1": "Le espressioni si riferiscono ai membri del componente con il loro nome semplice: scrivi <code>items()</code>, non <code>this.items()</code>. Possono usare letterali, operatori, chiamate, ternari, template literal, optional chaining e i soliti globali del browser (<code>Math</code>, <code>JSON</code>…), ma niente assegnamenti, arrow function o <code>new</code>: la logica sta nella classe.",
+          "p1": "Le espressioni si riferiscono ai membri del componente con il loro nome semplice: scrivi <code>items()</code>, non <code>this.items()</code>. Possono usare letterali, operatori, chiamate, ternari, template literal, optional chaining e i soliti globali del browser (<code>Math</code>, <code>JSON</code>…), ma niente assegnamenti (<code>++</code> e <code>--</code> compresi), arrow function o <code>new</code>: la logica sta nella classe. Un’espressione che TypeScript legge solo recuperando un errore (<code>{ a ? b }</code>, <code>{ a. }</code>) è rifiutata.",
           "callout1": {
             "body": "I signal non vengono mai “scartati” automaticamente: <code>{ count }</code> renderizza la funzione del signal. Chiamalo sempre: <code>{ count() }</code>."
           }
@@ -5018,6 +5018,18 @@
     "[Parser] 'row(, item)' misses an expression.": {
       "cause": "Un argomento mancante in una chiamata, come in @render row(, item) o (click)=\"select(, item)\": il parser lo scarterebbe, passando al suo posto lâ€™argomento seguente.",
       "fix": "Scrivi ogni argomento, o rimuovi la virgola in piÃ¹."
+    },
+    "[Parser] 'a ? b' is not a valid expression: ':' expected.": {
+      "cause": "Un’espressione che TypeScript legge solo recuperando un errore, come { a ? b }, { a. }, foo(a b), items[] o 08: il browser non potrebbe eseguire il codice scritto da essa. Il messaggio termina con l’errore di TypeScript.",
+      "fix": "Completa l’espressione: il ramo di un ternario, il nome dopo un punto, la virgola tra gli argomenti."
+    },
+    "[Parser] '++' and '--' are not allowed inside template expressions: they assign.": {
+      "cause": "Un incremento o un decremento in un’espressione, come { count++ } o (click)=\"pick(index++)\": assegna, cosa che un’espressione non può fare, e una variabile di template non si può assegnare affatto.",
+      "fix": "Scrivi il nuovo valore in un metodo della classe: (click)=\"next()\" con next() { this.count.update(count => count + 1); }."
+    },
+    "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.": {
+      "cause": "?? che condivide un operando con || o && senza parentesi, come in { a ?? b || c }, che JavaScript rifiuta.",
+      "fix": "Aggiungi le parentesi che dicono l’ordine: { a ?? (b || c) } o { (a ?? b) || c }."
     },
     "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }": {
       "cause": "Un blocco, un @render o un elemento con una direttiva strutturale dentro <textarea>, <title> o un elemento raw text (<xmp>, <noscript>…), il cui contenuto il parser HTML legge come testo: i commenti che lo marcano nell’HTML del server verrebbero mostrati, e inviati con un form.",

@@ -240,10 +240,6 @@ describe('resolveExpression', () => {
     expect(resolve('b + c', context).reactive).toBeUndefined();
   });
 
-  it('ignores identifiers with an empty name produced by error recovery', () => {
-    expect(resolve('a.').expression).toBe('this.a.');
-  });
-
   it('reads a narrowed signal called without arguments through its constant, after the call, leaving its other reads untouched', () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('user');
