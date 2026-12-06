@@ -4328,7 +4328,7 @@
             "browser1": "gli effect di <code>this.effect()</code>, <code>afterRender</code> e <code>onDestroy</code>;",
             "browser2": "i listener dei template, di <code>@HostListener</code> e delle direttive;",
             "browser3": "le host directive, e le direttive custom applicate a un componente;",
-            "browser4": "le query, che restano al valore iniziale, gli element ref, <code>undefined</code> sul server, e il render di un componente creato con <code>createComponent</code>, che viene solo costruito.",
+            "browser4": "le query, che restano al valore iniziale, gli element ref, <code>undefined</code> sul server, e il render di un componente creato con <code>createComponent</code>, che viene solo costruito, con gli input impostati una volta ai valori dati in quel momento.",
             "directives": {
               "title": "Direttive sul server",
               "p1": "Ciò che una direttiva custom scrive su un elemento nativo, in <code>onInit</code> o con <code>@HostAttribute</code>, è nell’HTML della pagina. Usala per ciò che deve esserci prima degli script, come un attributo letto dagli screen reader o dai motori di ricerca:"

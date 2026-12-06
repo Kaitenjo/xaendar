@@ -4328,7 +4328,7 @@
             "browser1": "the effects of <code>this.effect()</code>, <code>afterRender</code> and <code>onDestroy</code>;",
             "browser2": "the listeners of the templates, of <code>@HostListener</code> and of the directives;",
             "browser3": "the host directives, and the custom directives applied to a component;",
-            "browser4": "the queries, which keep their initial value, the element refs, <code>undefined</code> on the server, and the render of a component created with <code>createComponent</code>, which is only constructed.",
+            "browser4": "the queries, which keep their initial value, the element refs, <code>undefined</code> on the server, and the render of a component created with <code>createComponent</code>, which is only constructed, its inputs set once to the values given then.",
             "directives": {
               "title": "Directives on the server",
               "p1": "What a custom directive writes on a native element, in <code>onInit</code> or with <code>@HostAttribute</code>, is in the HTML of the page. Use it for what must be there before the scripts, such as an attribute read by screen readers or by search engines:"
