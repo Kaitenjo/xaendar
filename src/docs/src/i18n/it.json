@@ -4842,7 +4842,7 @@
           "li3": "<strong>Hover</strong>: la firma e il JSDoc di componenti, direttive, input, output e simboli importati.",
           "li4": "<strong>Vai alla definizione</strong>: dal template alla classe, al membro o al simbolo; dal <code>@WebComponent</code> di un file componente al suo template e al suo foglio di stile.",
           "li5": "<strong>Code action</strong>: rimuovere un import inutilizzato, e organizzare gli import (<code>source.organizeImports</code>, Alt+Shift+O): quelli inutilizzati rimossi, le istruzioni dallo stesso modulo unite, tutte ordinate.",
-          "li6": "<strong>Formattazione</strong>: elementi e blocchi indentati come fa l’editor; un tag di apertura più lungo di <code>xaendar.format.printWidth</code> (120 di default) riempie ogni riga con i suoi elementi, e uno che contiene un binding condizionale viene scritto un elemento per riga."
+          "li6": "<strong>Formattazione</strong>: elementi e blocchi indentati come fa l’editor; un tag di apertura più lungo di <code>xaendar.format.printWidth</code> (120 di default) riempie ogni riga con i suoi elementi, e uno che contiene un binding condizionale viene scritto un elemento per riga. Cambiano solo gli spazi, mai ciò che il template renderizza: uno spazio fra due elementi, o fra un’interpolazione e un elemento, scritto sulla stessa riga viene renderizzato, quindi restano su quella riga."
         },
         "edgeCases": {
           "title": "Casi limite",

@@ -181,7 +181,7 @@ function breaksBetween(previous: LayoutAtom, current: LayoutAtom): boolean {
 /**
  * Tells whether the whitespace between two nodes is replaced by a line break: an element or block that follows another node
  * (or starts the content) is on a line of its own, so the space written before it goes, unlike the one before an
- * interpolation, which is kept. Whitespace at an end of the content goes too. Nothing is moved next to a comment, whose
+ * interpolation, which is kept, and the one the lexer keeps (see {@link rendersWhitespace}). Whitespace at an end of the content goes too. Nothing is moved next to a comment, whose
  * position among the nodes is part of what the user wrote. A text is never separated from the element that follows it.
  *
  * @param previous - The atom before, if any.
@@ -190,6 +190,22 @@ function breaksBetween(previous: LayoutAtom, current: LayoutAtom): boolean {
  */
 function isDropped(previous: LayoutAtom | undefined, next: LayoutAtom | undefined): boolean {
   return previous?.kind !== 'comment' && next?.kind !== 'comment' && (!previous || !next || isStructure(next));
+}
+
+/**
+ * Tells whether the whitespace between two nodes is rendered, as the lexer keeps it: written on one line, after an
+ * interpolation or an element its closing tag or `/>` ends (not a void element written without `/>`), before an
+ * interpolation or an element. Such whitespace stays as it is, on the line of the nodes around it.
+ *
+ * @param previous - The atom before, if any.
+ * @param value - The whitespace.
+ * @param next - The atom after, if any.
+ * @returns `true` if the whitespace is rendered.
+ */
+function rendersWhitespace(previous: LayoutAtom | undefined, value: string, next: LayoutAtom | undefined): boolean {
+  return !countLineBreaks(value)
+    && (previous?.kind === 'interpolation' || (previous?.kind === 'element' && (previous.selfClosing || previous.children !== undefined || previous.raw !== undefined)))
+    && (next?.kind === 'interpolation' || next?.kind === 'element');
 }
 
 /**
@@ -488,7 +504,7 @@ function printContent(atoms: readonly LayoutAtom[], level: number, firstColumn: 
 
     switch (atom.kind) {
       case 'text':
-        printText(atom.value, { builder, isFirst: i === 0, isLast: i === last, breakable: stack && isDropped(atoms[i - 1], atoms[i + 1]), atBrokenEdge: (i === 0 && leadingBreak) || (i === last && trailingBreak) });
+        printText(atom.value, { builder, isFirst: i === 0, isLast: i === last, breakable: stack && isDropped(atoms[i - 1], atoms[i + 1]) && !rendersWhitespace(atoms[i - 1], atom.value, atoms[i + 1]), atBrokenEdge: (i === 0 && leadingBreak) || (i === last && trailingBreak) });
         break;
 
       case 'interpolation':

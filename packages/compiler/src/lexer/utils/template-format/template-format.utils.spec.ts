@@ -406,16 +406,20 @@ describe('formatTemplate', () => {
       ['a space between two interpolations', '<p>{a} {b}</p>', '<p>{ a } { b }</p>'],
       ['a space between an element and an interpolation', '<p><b>a</b> {b}</p>', '<p>\n  <b>a</b> { b }\n</p>'],
       ['the text before and after an element', '<p>Hello <b>w</b>, bye</p>', '<p>Hello <b>w</b>, bye</p>'],
-      ['the punctuation after an element', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>']
+      ['the punctuation after an element', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>', '<p>\n  <code>a</code>,\n  <code>b</code>\n</p>'],
+      ['a space between two elements on a line', '<p><b>a</b> <i>b</i></p>', '<p>\n  <b>a</b> <i>b</i>\n</p>'],
+      ['several spaces between two elements on a line', '<p><b>a</b>   <i>b</i></p>', '<p>\n  <b>a</b>   <i>b</i>\n</p>'],
+      ['a space between an interpolation and the element that follows it', '<p>{a} <i>b</i></p>', '<p>\n  { a } <i>b</i>\n</p>'],
+      ['a space after a self-closed element', '<p><br /> <b>a</b></p>', '<p>\n  <br /> <b>a</b>\n</p>'],
+      ['a space after an element whose text is kept as it is', '<p><textarea>x</textarea> <b>a</b></p>', '<p>\n  <textarea>x</textarea> <b>a</b>\n</p>']
     ])('keeps %s', (_name, source, expected) => {
       expect(format(source, { ...options, printWidth: 200 }).trimEnd()).toBe(expected);
     });
 
     it.each([
       ['two elements without space', '<p><b>a</b><i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['two elements with a space, which is dropped', '<p><b>a</b> <i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['two elements with several spaces', '<p><b>a</b>   <i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
-      ['an interpolation and the element that follows it', '<p>{a} <i>b</i></p>', '<p>\n  { a }\n  <i>b</i>\n</p>'],
+      ['a void element written without a slash and the element after a space, which the lexer drops', '<p><br> <b>a</b></p>', '<p>\n  <br>\n  <b>a</b>\n</p>'],
+      ['a block and the element after a space, which the lexer drops', '<p>@if (x) {y} <b>a</b></p>', '<p>\n  @if (x) {y}\n  <b>a</b>\n</p>'],
       ['two elements split by a line break', '<p><b>a</b>\n<i>b</i></p>', '<p>\n  <b>a</b>\n  <i>b</i>\n</p>'],
       ['two interpolations without space', '<p>{a}{b}</p>', '<p>{ a }{ b }</p>'],
       ['two interpolations split by a line break', '<p>{a}\n{b}</p>', '<p>{ a }\n  { b }</p>'],
@@ -426,11 +430,20 @@ describe('formatTemplate', () => {
     });
 
     it('writes the element that follows one written on several lines on a line of its own', () => {
-      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button> <i>after</i></p>')).toBe(lines(
+      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button><i>after</i></p>')).toBe(lines(
         '<p>',
         '  <button class="primary large" type="button"',
         '    (click)="save()">Save</button>',
         '  <i>after</i>',
+        '</p>'
+      ));
+    });
+
+    it('keeps the element that follows one written on several lines after the space between them, which is rendered', () => {
+      expect(format('<p><button class="primary large" type="button" (click)="save()">Save</button> <i>after</i></p>')).toBe(lines(
+        '<p>',
+        '  <button class="primary large" type="button"',
+        '    (click)="save()">Save</button> <i>after</i>',
         '</p>'
       ));
     });
@@ -445,7 +458,7 @@ describe('formatTemplate', () => {
     });
 
     it('splits the elements of a line the way the default formatter does, as in a row of buttons', () => {
-      expect(format('<div><button (click)="a()">A</button> <button (click)="b()">B</button></div> <ol></ol>')).toBe(lines(
+      expect(format('<div><button (click)="a()">A</button>\n<button (click)="b()">B</button></div>\n<ol></ol>')).toBe(lines(
         '<div>',
         '  <button (click)="a()">A</button>',
         '  <button (click)="b()">B</button>',
