@@ -52,7 +52,9 @@ describe('getTemplateUsage', () => {
       ['an element of a scope', '<legacy:x-child></x-child>', 'renders <legacy:x-child>, an element of a scope'],
       ['a signal of a module', '{ count() }', 'reads the signal count of a module'],
       ['a global only the browser has', '{ document.title }', 'reads the global document'],
-      ['a global guarded by typeof', '{ typeof document }', 'reads the global document']
+      ['a global guarded by typeof', '{ typeof document }', 'reads the global document'],
+      ['a signal of a module in a value of a @case', '@switch (kind) { @case (1, count()) { } }', 'reads the signal count of a module'],
+      ['a global only the browser has in a value of a @case', '@switch (width) { @case (innerWidth) { } }', 'reads the global innerWidth']
     ])('finds %s', (_case, source, logic) => {
       expect(usageOf(source, [], [symbol('count', true)]).logic).toBe(logic);
     });
@@ -124,7 +126,10 @@ describe('getTemplateUsage', () => {
       ['the @loading of a @defer', '@defer (idle) { } @loading { <x-child></x-child> }'],
       ['the @error of a @defer', '@defer (idle) { } @error { <x-child></x-child> }'],
       ['an element in a reactive @if', '@if (open()) { <div><x-child></x-child></div> }'],
-      ['a constant @if in a reactive one', '@if (open()) { @if (other) { <x-child></x-child> } }']
+      ['a constant @if in a reactive one', '@if (open()) { @if (other) { <x-child></x-child> } }'],
+      ['a @case reading a signal', '@switch (true) { @case (open()) { <x-child></x-child> } }'],
+      ['a @switch another @case of which reads a signal', '@switch (kind) { @case (1, open()) { } @case (2) { <x-child></x-child> } }'],
+      ['a @case reading a variable of the template', '@let limit = size; @switch (kind) { @case (limit) { <x-child></x-child> } }']
     ])('tells the browser may create a component in %s', (_case, source) => {
       expect(firstUsage(source).dynamic).toBe(true);
     });
@@ -134,6 +139,7 @@ describe('getTemplateUsage', () => {
       ['the @else of a constant @if', '@if (open) { } @else { <x-child></x-child> }'],
       ['a constant @for', '@for (item of items; track item) { <x-child></x-child> }'],
       ['a constant @switch', '@switch (kind) { @case (1) { <x-child></x-child> } }'],
+      ['a constant @switch with constant values', '@switch (kind) { @case (1, LIMIT) { <x-child></x-child> } @default { } }'],
       ['a @hydrate', '@hydrate (idle) { <x-child></x-child> }']
     ])('tells the server is the only one rendering a component in %s', (_case, source) => {
       expect(firstUsage(source).dynamic).toBe(false);

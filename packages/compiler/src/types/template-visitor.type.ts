@@ -98,8 +98,8 @@ export type TemplateVisitor = {
    */
   readonly defer?: (node: DeferNode) => void;
   /**
-   * Invoked for every `@case` and `@default` of a `@switch`, whose conditions are texts written as is in the generated
-   * code, not expressions.
+   * Invoked for every `@case` and `@default` of a `@switch`, whose values the node keeps as texts: each is given to
+   * {@link expression} too, parsed.
    */
   readonly switchCase?: (node: CaseNode) => void;
   /**

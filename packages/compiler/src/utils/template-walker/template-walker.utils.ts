@@ -17,6 +17,7 @@ import type { HydrateNode } from '../../parser/types/nodes/hydrate-node.type';
 import type { IfNode } from '../../parser/types/nodes/if-node.type';
 import type { StructuralDirectiveNode } from '../../parser/types/nodes/structural-directive-node.type';
 import type { HydrateTrigger } from '../../parser/types/triggers/hydrate-trigger.type';
+import { validateExpression } from '../../parser/utils/expression-validator/expression-validator';
 import { getForVariables } from '../../parser/utils/for-variables/for-variables.utils';
 import { isStructuralElement, visitScopeDeclarations } from '../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { ComponentMetadata } from '../../types/component-metadata.type';
@@ -146,6 +147,7 @@ class TemplateWalker {
         for (let i = 0; i < node.children.length; i++) {
           const caseNode: CaseNode = node.children[i];
           this._visitor.switchCase?.(caseNode);
+          this._walkCaseValues(caseNode, variables);
           this.walkScope(caseNode.children, variables);
         }
         break;
@@ -228,6 +230,20 @@ class TemplateWalker {
       this.walkScope(node.children, variables);
     } else {
       this._walkNodes(node.children, variables);
+    }
+  }
+
+  /**
+   * Walks the values of a `@case`, expressions of the scope of the `@switch`: kept as texts by the node, they are parsed
+   * only for a visitor of the expressions.
+   *
+   * @param node - The `@case`, or the `@default`, which has none.
+   * @param variables - The variables in scope.
+   */
+  private _walkCaseValues({ condition, conditionSpans }: CaseNode, variables: ReadonlySet<string>): void {
+    const { expression } = this._visitor;
+    for (let i = 0; expression && condition && i < condition.length; i++) {
+      expression(validateExpression(condition[i], conditionSpans[i].start).node, variables);
     }
   }
 

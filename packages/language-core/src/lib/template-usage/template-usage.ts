@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type AttributeNode, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, forEachExpressionChild, getForVariables, isBrowserOnlyGlobal, type SymbolImport, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type AttributeNode, type CaseNode, getElementSelector, type ComponentMembers, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ElementNode, forEachExpressionChild, getForVariables, isBrowserOnlyGlobal, type SymbolImport, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { type Expression, type Identifier, isCallExpression, isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import type { ComponentUsage } from '../types/component-usage.type';
 import type { TemplateUsage } from '../types/template-usage.type';
@@ -161,9 +161,12 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
         break;
       }
 
-      case ASTNodeType.Switch:
-        collectComponents(node.children, { ...position, dynamic: position.dynamic || isReactive(node.expression, reactive) }, metadatas, reactive, components);
+      // A @case reading a signal chooses another branch when it changes, as the expression of the @switch does
+      case ASTNodeType.Switch: {
+        const dynamic = position.dynamic || isReactive(node.expression, reactive) || node.children.some(child => readsReactiveValue(child, reactive));
+        collectComponents(node.children, { ...position, dynamic }, metadatas, reactive, components);
         break;
+      }
 
       case ASTNodeType.Template:
         collectComponents(node.children, { ...position, dynamic: true }, metadatas, reactive, components);
@@ -291,6 +294,17 @@ function isReactive(expression: Node, reactive: ReadonlySet<string>): boolean {
     found = true;
   });
   return found;
+}
+
+/**
+ * Tells whether a value of a `@case` reads a signal.
+ *
+ * @param node - The `@case`, or the `@default`, which has none.
+ * @param reactive - The names reading a signal.
+ * @returns `true` when one of its values reads a signal.
+ */
+function readsReactiveValue({ condition, conditionSpans }: CaseNode, reactive: ReadonlySet<string>): boolean {
+  return !!condition?.some((value, i) => isReactive(validateExpression(value, conditionSpans[i].start).node, reactive));
 }
 
 /**

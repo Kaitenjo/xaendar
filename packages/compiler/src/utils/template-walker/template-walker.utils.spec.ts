@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
+import { getTemplateSpan } from '../../parser/utils/expression-validator/expression-validator';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { walkTemplate } from './template-walker.utils';
 
@@ -71,6 +72,7 @@ describe('walkTemplate', () => {
       'expression $index [item,i,$first,$last,$even,$odd,$count,$index]',
       'expression r [item,i,$first,$last,$even,$odd,$count,$index]',
       'expression s []',
+      'expression 1 []',
       'expression t []',
       'expression u []'
     ]);
@@ -259,6 +261,7 @@ describe('walkTemplate', () => {
       'expression inRow [field,item,$index,$first,$last,$even,$odd,$count,inRow]',
       'ref inRow',
       'expression b [field]',
+      'expression 1 [field]',
       'expression inCase [field,inCase]',
       'ref inCase',
       'expression inContent [field,inContent]',
@@ -311,13 +314,34 @@ describe('walkTemplate', () => {
     ]);
   });
 
-  it('visits the @case and the @default of a @switch before their content', () => {
+  it('visits the @case and the @default of a @switch before their content, the values of a @case as expressions', () => {
     const visits = new Array<string>();
     walkTemplate(parseTemplate('@switch (mode) { @case (1, limit) { {a} } @default { {b} } }'), [], {
       switchCase: node => visits.push(`case ${node.condition?.join(',') ?? 'default'}`),
       expression: expression => visits.push(`expression ${expression.getText()}`)
     });
 
-    expect(visits).toEqual(['expression mode', 'case 1,limit', 'expression a', 'case default', 'expression b']);
+    expect(visits).toEqual(['expression mode', 'case 1,limit', 'expression 1', 'expression limit', 'expression a', 'case default', 'expression b']);
+  });
+
+  it('visits the values of a @case with the variables in scope, at their place in the template', () => {
+    const source = '@for (item of items; track item) { @switch (mode) { @case (item.kind) { } } }';
+    const visits = new Array<string>();
+    walkTemplate(parseTemplate(source), [], {
+      expression: (expression, variables) => {
+        if (expression.getText() === 'item.kind') {
+          visits.push(`${[...variables].includes('item')} ${getTemplateSpan(expression)!.start}`);
+        }
+      }
+    });
+
+    expect(visits).toEqual([`true ${source.indexOf('item.kind')}`]);
+  });
+
+  it('parses no value of a @case without a visitor of the expressions', () => {
+    const cases = new Array<string>();
+    walkTemplate(parseTemplate('@switch (mode) { @case (1) { } }'), [], { switchCase: node => cases.push(node.condition!.join()) });
+
+    expect(cases).toEqual(['1']);
   });
 });
