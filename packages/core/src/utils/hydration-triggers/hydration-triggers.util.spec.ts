@@ -6,7 +6,10 @@ import type { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
+import { reportError } from '../report-error/report-error.util';
 import { armTriggers, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+
+vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 /**
  * The IntersectionObserver standing for the one of the browser: `intersect` calls its callback with the elements whose
@@ -330,6 +333,25 @@ describe('armTriggers', () => {
 
     expect(fires.map(fire => fire.mock.calls.length)).toEqual([0, 0, 1, 1]);
     expect(observer.disconnected).toBe(true);
+  });
+
+  it('fires the other lists the browser tells of at once when one throws, reporting the error', () => {
+    const elements = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
+    const error = new Error('hydration failed');
+    const fires = [vi.fn(() => {
+      throw error;
+    }), vi.fn(), vi.fn()];
+    arm(['visible'], [elements[0]], fires[0]);
+    arm(['visible'], [elements[1]], fires[1]);
+    // Two lists on the same element: the second fires although the first throws
+    arm(['visible'], [elements[1]], fires[2]);
+    vi.mocked(reportError).mockClear();
+
+    FakeIntersectionObserver.last.intersect([elements[0], true], [elements[1], true]);
+
+    expect(fires.map(fire => fire.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(FakeIntersectionObserver.last.observed).toEqual([]);
   });
 
   it('leaves an observer already dropped alone when a trigger watching no element is disarmed', () => {
@@ -660,6 +682,50 @@ describe('deferElementHydration', () => {
 
       deferElementHydration(element, () => undefined);
       replayContractEvents();
+      await Promise.resolve();
+
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('replays an event its class cannot construct again as an Event of its type, and the ones following it', async () => {
+      vi.useRealTimers();
+      class StrictEvent extends Event {
+        constructor(type: string, init?: EventInit) {
+          if (init) {
+            throw new TypeError('Illegal constructor');
+          }
+
+          super(type, { bubbles: true });
+        }
+      }
+
+      const [first, strict, last] = ['x-a', 'x-b', 'x-c'].map(tag => document.body.appendChild(document.createElement(tag)));
+      recordClick(first);
+      window[_EVENT_CONTRACT_KEY]!.events.push({ event: new StrictEvent('touchstart'), target: strict, path: [strict, document.body, document, window] });
+      recordClick(last);
+      const order = new Array<string>();
+      document.body.addEventListener('click', event => order.push((event.target as Element).localName));
+      strict.addEventListener('touchstart', event => order.push(`${event.type}:${event.constructor.name}`));
+
+      replayContractEvents();
+      await Promise.resolve();
+
+      expect(order).toEqual(['x-a', 'touchstart:Event', 'x-c']);
+      vi.useFakeTimers();
+    });
+
+    it('replays each event once when a replayed event hydrates a component, which replays the events of the contract', async () => {
+      vi.useRealTimers();
+      const [first, second] = ['x-a', 'x-b'].map(tag => document.body.appendChild(document.createElement(tag)));
+      recordClick(first);
+      recordClick(second);
+      const replayed = vi.fn();
+      first.addEventListener('click', () => replayContractEvents());
+      second.addEventListener('click', replayed);
+
+      replayContractEvents();
+      await Promise.resolve();
       await Promise.resolve();
 
       expect(replayed).toHaveBeenCalledOnce();

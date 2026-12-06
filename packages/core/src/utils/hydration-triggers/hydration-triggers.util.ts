@@ -12,6 +12,7 @@ import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
 import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
 import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
+import { reportError } from '../report-error/report-error.util';
 
 /**
  * The events firing the `hover` trigger: the pointer moving over an element, and the focus entering it, for the users
@@ -304,9 +305,25 @@ export function waitedForTrigger(element: Element): boolean {
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
   if ((target as Node).isConnected) {
-    const replayed = new (event.constructor as typeof Event)(event.type, event);
+    const replayed = recreateEvent(event);
     target.addEventListener(event.type, preventDefault, { capture: true, once: true });
     target.dispatchEvent(replayed);
+  }
+}
+
+/**
+ * Creates an event of the same kind as one recorded, with its fields: an event whose class the runtime cannot construct
+ * so (no constructor, as `TouchEvent` in WebKit, or one taking other arguments, as a class of an application may) is
+ * replayed as an `Event` of its type, with the fields an `Event` takes, rather than stopping the replay of the others.
+ *
+ * @param event - The event recorded.
+ * @returns The event to dispatch.
+ */
+function recreateEvent(event: Event): Event {
+  try {
+    return new (event.constructor as typeof Event)(event.type, event);
+  } catch {
+    return new Event(event.type, event);
   }
 }
 
@@ -315,7 +332,9 @@ function replayEvent({ event, target }: RecordedEvents['events'][number]): void 
  */
 function replayReadyEvents(): void {
   replayScheduled = false;
+  // Taken out before the replay: a replayed event hydrating a component makes it replay what is left, which is nothing
   const events = contractEvents!;
+  contractEvents = undefined;
   const waiting = new Array<_ContractEvent>();
   for (let i = 0; i < events.length; i++) {
     events[i].path.some(waitsForHydration)
@@ -567,6 +586,7 @@ function watchOf(options: IntersectionObserverInit | undefined): VisibleWatch {
 
 /**
  * Fires the lists of triggers watching the elements that entered the viewport: the callback of the shared observers.
+ * An error one of them throws is reported, the others firing all the same (see {@link fireReporting}).
  *
  * @param entries - The elements whose intersection with the viewport changed.
  * @param observer - The observer telling of them.
@@ -579,11 +599,26 @@ function fireVisible(entries: IntersectionObserverEntry[], observer: Intersectio
       // Firing a list takes it out of the ones of its elements: they are read from a copy
       const firing = lists.slice();
       for (let j = 0; j < firing.length; j++) {
-        firing[j].fire();
+        fireReporting(firing[j]);
       }
-    } else {
-      lists?.fire();
+    } else if (lists) {
+      fireReporting(lists);
     }
+  }
+}
+
+/**
+ * Fires a list of triggers among others the browser reports at once, reporting what its content throws: the elements
+ * in the viewport when the page loads come in one callback, whose other lists would never fire, the observer telling
+ * of them only once their intersection changes again.
+ *
+ * @param armed - The list.
+ */
+function fireReporting(armed: TriggerList): void {
+  try {
+    armed.fire();
+  } catch (error) {
+    reportError(error);
   }
 }
 
