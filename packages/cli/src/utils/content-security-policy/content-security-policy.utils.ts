@@ -1,19 +1,52 @@
 import { createHash } from 'node:crypto';
 
 /**
- * The inline `<script>` and `<style>` elements of a page: the name of the element, its attributes and its text.
+ * The elements whose text the HTML parser reads as text up to their end tag, never as markup: a `<script>` written in a
+ * `<textarea>` is not an element.
  */
-const INLINE_ELEMENT = /<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+const RAW_TEXT_ELEMENTS = new Map(['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'].map(name => [name, new RegExp(`</${name}[\\s/>]`, 'gi')]));
 
 /**
- * An attribute `src`, which makes a `<script>` load its code instead of running its text.
+ * The characters ending the name of a tag or an attribute.
  */
-const SOURCE_ATTRIBUTE = /(?:^|\s)src\s*=/i;
+const NAME_END = /[\s/>]/g;
 
 /**
- * The `<head>` start tag of a page, the policy going right after it.
+ * The characters ending an unquoted attribute value.
  */
-const HEAD_START = /<head\b[^>]*>/i;
+const UNQUOTED_VALUE_END = /[\s>]/g;
+
+/**
+ * The characters ending an attribute name.
+ */
+const ATTRIBUTE_NAME_END = /[\s/>=]/g;
+
+/**
+ * Something other than whitespace.
+ */
+const NOT_SPACE = /\S/g;
+
+/**
+ * An element of a page, as its start tag gives it (see {@link scanElements}).
+ */
+interface ScannedElement {
+  /**
+   * Its name, lowercase.
+   */
+  readonly name: string;
+  /**
+   * The names of its attributes, lowercase.
+   */
+  readonly attributes: ReadonlySet<string>;
+  /**
+   * The index after its start tag.
+   */
+  readonly end: number;
+  /**
+   * Its text, for an element whose text is not markup (see {@link RAW_TEXT_ELEMENTS}).
+   */
+  readonly text?: string;
+}
 
 /**
  * Writes the `Content-Security-Policy` of a project into a prerendered page, as a
@@ -31,8 +64,8 @@ const HEAD_START = /<head\b[^>]*>/i;
  */
 export function writeContentSecurityPolicy(html: string, policy: string): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(addInlineHashes(policy, html))}">`;
-  const head = HEAD_START.exec(html);
-  return head ? `${html.slice(0, head.index + head[0].length)}${meta}${html.slice(head.index + head[0].length)}` : `${meta}${html}`;
+  const head = scanElements(html).find(element => element.name === 'head');
+  return head ? `${html.slice(0, head.end)}${meta}${html.slice(head.end)}` : `${meta}${html}`;
 }
 
 /**
@@ -46,11 +79,12 @@ export function writeContentSecurityPolicy(html: string, policy: string): string
 export function addInlineHashes(policy: string, html: string): string {
   const scripts = new Set<string>();
   const styles = new Set<string>();
-  for (const [, name, attributes, text] of html.matchAll(INLINE_ELEMENT)) {
-    if (name.toLowerCase() === 'style') {
-      styles.add(hash(text));
-    } else if (!SOURCE_ATTRIBUTE.test(attributes)) {
-      scripts.add(hash(text));
+  for (const { name, attributes, text } of scanElements(html)) {
+    if (name === 'style') {
+      styles.add(hash(text!));
+    } else if (name === 'script' && !attributes.has('src')) {
+      // A src makes the script load its code instead of running its text
+      scripts.add(hash(text!));
     }
   }
 
@@ -58,6 +92,126 @@ export function addInlineHashes(policy: string, html: string): string {
   addSources(directives, 'script-src', scripts);
   addSources(directives, 'style-src', styles);
   return directives.join('; ');
+}
+
+/**
+ * Reads the elements of a page as the HTML parser does, in order, as far as the start tags go: comments, doctypes and
+ * end tags are passed over, an attribute value may hold any character (a `>`, another attribute written as text), a
+ * tag is named by its whole name (`<style-guide>` is no `<style>`), and the text of a raw-text element (a `<script>`, a
+ * `<style>`, a `<textarea>`…) runs up to its end tag, or to the end of the page without one. A regular expression
+ * matching the elements would take what a comment or an attribute value holds for an element, and a custom element
+ * whose name starts with `style-` or `script-` for an inline one.
+ *
+ * @param html The page.
+ * @returns Its elements.
+ */
+function scanElements(html: string): ScannedElement[] {
+  const elements = new Array<ScannedElement>();
+  let index = 0;
+  while ((index = html.indexOf('<', index)) !== -1) {
+    if (html.startsWith('<!--', index)) {
+      const close = html.indexOf('-->', index + 4);
+      index = close === -1 ? html.length : close + 3;
+      continue;
+    }
+
+    const next = html.charAt(index + 1);
+    // An end tag, a doctype or a processing instruction is passed over up to its >
+    if (next === '/' || next === '!' || next === '?') {
+      const close = html.indexOf('>', index + 2);
+      index = close === -1 ? html.length : close + 1;
+      continue;
+    }
+
+    // A start tag opens with a letter: any other < is text
+    if (!/[a-z]/i.test(next)) {
+      index++;
+      continue;
+    }
+
+    const nameEnd = searchFrom(NAME_END, html, index + 1);
+    const name = html.slice(index + 1, nameEnd).toLowerCase();
+    const attributes = new Set<string>();
+    index = readAttributes(html, nameEnd, attributes);
+    // A tag the page ends in is dropped by the parser
+    if (index === -1) {
+      break;
+    }
+
+    const endTag = RAW_TEXT_ELEMENTS.get(name);
+    if (!endTag) {
+      elements.push({ name, attributes, end: index });
+      continue;
+    }
+
+    // The end tag: `</` and the name, in any case, followed by whitespace, `/` or `>`; the end of the page without one
+    const textEnd = searchFrom(endTag, html, index);
+    elements.push({ name, attributes, end: index, text: html.slice(index, textEnd) });
+    index = textEnd;
+  }
+
+  return elements;
+}
+
+/**
+ * Reads the attributes of a start tag up to its `>`.
+ *
+ * @param html The page.
+ * @param index The index after the name of the tag.
+ * @param attributes The names of the attributes, filled in place.
+ * @returns The index after the tag, `-1` when the page ends in it.
+ */
+function readAttributes(html: string, index: number, attributes: Set<string>): number {
+  for (;;) {
+    index = searchFrom(NOT_SPACE, html, index);
+    const char = html.charAt(index);
+    if (char === '>') {
+      return index + 1;
+    }
+
+    if (!char) {
+      return -1;
+    }
+
+    if (char === '/') {
+      index++;
+      continue;
+    }
+
+    // An attribute name may start with =, which the parser keeps in it
+    const nameEnd = searchFrom(ATTRIBUTE_NAME_END, html, index + 1);
+    attributes.add(html.slice(index, nameEnd).toLowerCase());
+    index = searchFrom(NOT_SPACE, html, nameEnd);
+    if (html.charAt(index) !== '=') {
+      continue;
+    }
+
+    index = searchFrom(NOT_SPACE, html, index + 1);
+    const quote = html.charAt(index);
+    if (quote === '"' || quote === '\'') {
+      const close = html.indexOf(quote, index + 1);
+      if (close === -1) {
+        return -1;
+      }
+
+      index = close + 1;
+    } else {
+      index = searchFrom(UNQUOTED_VALUE_END, html, index);
+    }
+  }
+}
+
+/**
+ * The index of the first match of a global regular expression from an index.
+ *
+ * @param pattern The regular expression, global.
+ * @param html The text.
+ * @param index The index to search from.
+ * @returns The index of the match, the length of the text without one.
+ */
+function searchFrom(pattern: RegExp, html: string, index: number): number {
+  pattern.lastIndex = index;
+  return pattern.exec(html)?.index ?? html.length;
 }
 
 /**

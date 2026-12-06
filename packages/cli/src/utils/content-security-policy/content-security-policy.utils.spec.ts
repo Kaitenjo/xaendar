@@ -33,6 +33,33 @@ describe('content security policy', () => {
       );
     });
 
+    it('reads the elements as the parser does: whole tag names, attribute values holding any character, comments and raw text passed over', () => {
+      const html = [
+        '<style-guide>a{}</style-guide><script-loader>load()</script-loader><br/>',
+        '<script data-x="a > b" type=module>run()</script>',
+        '<script data-note="src=/a.js">note()</script>',
+        "<script data-x='\"' defer async>quoted()</script>",
+        '<!-- <script>commented()</script> --><!DOCTYPE html><?xml?></p>< stray',
+        '<textarea><script>written()</script></textarea>',
+        '<style\n  media=print/>c{}</STYLE/>',
+        '<script =odd SRC = "/b.js"></script><script src=/c.js></script>'
+      ].join('');
+
+      expect(addInlineHashes('default-src \'self\'', html)).toBe(
+        `default-src 'self'; script-src 'self' ${sha('run()')} ${sha('note()')} ${sha('quoted()')}; style-src 'self' ${sha('c{}')}`
+      );
+    });
+
+    it('hashes the text of an element not closed up to the end of the page, and passes over a comment or a tag not closed', () => {
+      expect(addInlineHashes('default-src \'self\'', '<p><style>p{}')).toBe(`default-src 'self'; style-src 'self' ${sha('p{}')}`);
+      expect(addInlineHashes('default-src \'self\'', '<p><!-- <style>p{}</style>')).toBe('default-src \'self\'');
+      expect(addInlineHashes('default-src \'self\'', '<p></p')).toBe('default-src \'self\'');
+      expect(addInlineHashes('default-src \'self\'', '<style a="p{}</style>')).toBe('default-src \'self\'');
+      expect(addInlineHashes('default-src \'self\'', '<style a=')).toBe('default-src \'self\'');
+      expect(addInlineHashes('default-src \'self\'', '<style a')).toBe('default-src \'self\'');
+      expect(addInlineHashes('default-src \'self\'', '<style>a{}</style>< p <> </ >')).toBe(`default-src 'self'; style-src 'self' ${sha('a{}')}`);
+    });
+
     it('leaves the policy as it is for a page without inline elements', () => {
       expect(addInlineHashes('default-src \'self\'', '<script src="/a.js"></script><p></p>')).toBe('default-src \'self\'');
     });
@@ -42,6 +69,12 @@ describe('content security policy', () => {
     it('writes the policy first in the head, escaped', () => {
       expect(writeContentSecurityPolicy('<html><head lang="x"><title></title></head><body><style>p{}</style></body></html>', 'default-src "a" &')).toBe(
         `<html><head lang="x"><meta http-equiv="Content-Security-Policy" content="default-src &quot;a&quot; &amp;; style-src &quot;a&quot; &amp; ${sha('p{}')}"><title></title></head><body><style>p{}</style></body></html>`
+      );
+    });
+
+    it('writes the policy after the head element only, never a tag named alike or a head in a comment', () => {
+      expect(writeContentSecurityPolicy('<!-- <head> --><html><head-x></head-x><head data-a=">"></head></html>', 'default-src \'self\'')).toBe(
+        '<!-- <head> --><html><head-x></head-x><head data-a=">"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'"></head></html>'
       );
     });
 
