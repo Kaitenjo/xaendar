@@ -1,6 +1,7 @@
 import { _COMPONENT, _getComponentRuntime, _SSR_MARKERS, type _Context } from '@xaendar/core';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
+import { abandonOutput } from '../abandon-output/abandon-output.util';
 
 /**
  * The detail of the marker of a `@try` whose content is rendered.
@@ -18,7 +19,8 @@ const CATCH = '1';
  * `<!--xd-t:1-->…<!--/xd-t-->` for the `@catch`, the closing one left out for the last node of its parent. The content is rendered into an output of its own, dropped when it
  * throws, the code of the components it renders included, and the `@catch` is written into the node the content was
  * (see `ServerRuntime.parent`), also when the content throws in the light DOM of a component. The error of the `@catch`
- * goes through; a promise of an asynchronous structural directive rejecting later is not caught.
+ * goes through; a promise of an asynchronous structural directive rejecting later is not caught. The parts rendered later
+ * that the content started before throwing cannot be stopped: they run, and their failure is ignored.
  *
  * The content and the `@catch` are functions of the module of the template, called with the component as `this`, the
  * output and the context of the scope holding the block, and, for the `@catch`, the error.
@@ -45,6 +47,8 @@ export function _ssrTry(out: ServerOutput, context: _Context, content: (this: un
       runtime.parent = parent;
     }
 
+    // Its parts rendered later run all the same: their failure tells nothing of the page, which renders the @catch
+    abandonOutput(output);
     output = [];
     detail = CATCH;
     fallback.call(component, output, context, error);

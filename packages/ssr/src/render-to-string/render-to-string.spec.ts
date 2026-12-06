@@ -237,6 +237,48 @@ describe('renderToString', () => {
     slow.resolve(true);
   });
 
+  it('ignores the failure of the parts rendered later a @try or the page dropped when it threw, leaving no rejection unhandled', async () => {
+    const later = Promise.withResolvers<boolean>();
+    /**
+     * A structural directive waiting for a promise the spec settles.
+     */
+    class LaterDirective extends StructuralDirective {
+      public shouldRender(): Promise<boolean> {
+        return later.promise;
+      }
+    }
+    _defineDirective('later', LaterDirective);
+    class DroppedElement extends CustomElement {
+      public load(): string {
+        throw new Error('late failure');
+      }
+
+      public fail(): string {
+        throw new Error('broken');
+      }
+    }
+    customElements.define('dropped-parts', DroppedElement);
+    _defineServerRender(DroppedElement, await compile('@try {<b *later>{ load() }</b>{ fail() }} @catch {<i>caught</i>}', [], [], [imported('directive', 'later', {})]));
+    class FailingRootElement extends CustomElement {
+      public load(): string {
+        throw new Error('late failure');
+      }
+
+      public fail(): string {
+        throw new Error('root broken');
+      }
+    }
+    customElements.define('failing-root', FailingRootElement);
+    _defineServerRender(FailingRootElement, await compile('<b *later>{ load() }</b>{ fail() }', [], [], [imported('directive', 'later', {})]));
+
+    const page = renderToString(DroppedElement);
+    await expect(renderToString(FailingRootElement)).rejects.toThrow('root broken');
+    expect(await page).toContain('<i>caught</i>');
+    later.resolve(true);
+    // An unhandled rejection would fail the spec
+    await new Promise(resolve => setTimeout(resolve, 10));
+  });
+
   describe('signal', () => {
     it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
       const constructed = vi.fn();

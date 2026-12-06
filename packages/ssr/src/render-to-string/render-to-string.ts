@@ -6,6 +6,7 @@ import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerOutput } from '../types/server-output.type';
 import type { ServerRuntime } from '../types/server-runtime.type';
+import { abandonOutput } from '../utils/abandon-output/abandon-output.util';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
 import { disposeInjectors, startInjector } from '../utils/injector-start/injector-start.util';
 import { _getServerRender } from '../utils/server-render-registry/server-render-registry.util';
@@ -114,55 +115,61 @@ async function renderPage<Component extends CustomElement>(component: Constructo
   // Aborted while the root started: the page is no longer awaited, its components need not run
   signal?.throwIfAborted();
   let stateScript = '';
-  _runOnServer(runtime, () => {
-    const selector = customElements.getName(component);
-    if (!selector) {
-      throw new Error(`${component.name} is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`);
-    }
+  try {
+    _runOnServer(runtime, () => {
+      const selector = customElements.getName(component);
+      if (!selector) {
+        throw new Error(`${component.name} is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`);
+      }
 
-    // A customized built-in element has the tag it extends, and its selector as `is`: only it may have no template
-    const extended = _getExtendedTagName(component);
-    const tagName = extended ?? selector;
-    const is = extended === undefined ? undefined : selector;
-    const definition = _getServerRender(component);
-    const clientOnly = _isClientComponent(component);
-    if (!definition && !clientOnly && is === undefined) {
-      throw new Error(`${component.name} has no template compiled for the server: build its module with the Vite plugin of @xaendar/build-tools in the server environment`);
-    }
+      // A customized built-in element has the tag it extends, and its selector as `is`: only it may have no template
+      const extended = _getExtendedTagName(component);
+      const tagName = extended ?? selector;
+      const is = extended === undefined ? undefined : selector;
+      const definition = _getServerRender(component);
+      const clientOnly = _isClientComponent(component);
+      if (!definition && !clientOnly && is === undefined) {
+        throw new Error(`${component.name} has no template compiled for the server: build its module with the Vite plugin of @xaendar/build-tools in the server environment`);
+      }
 
-    // Bound by their aliases, set and written into `data-xd-inputs` by the names of their properties
-    const properties = inputs && toProperties(component, inputs);
-    _assertRequiredInputs(component, properties ? new Set(keys(properties)) : undefined, 'the inputs of renderToString');
-    // Serialized first: a value the HTML cannot carry fails before any code of the component runs
-    const serializedInputs = properties && isNonEmpty(properties) ? _stringifyState(properties, 'inputs') : undefined;
-    const serializedState = state && isNonEmpty(state) ? _stringifyState(state, 'state') : undefined;
-    if (clientOnly) {
-      _writeClientRoot(out, tagName, is, component, serializedInputs);
-    } else {
-      _renderComponent<Component>(out, tagName, is, component, definition, element => {
-        if (properties) {
-          const _entries = entries(properties);
-          for (let i = 0; i < _entries.length; i++) {
-            const [name, value] = _entries[i];
-            // As the templates and createComponent set an input, rejecting a name that is not one
-            _updateInput(element, name, value);
+      // Bound by their aliases, set and written into `data-xd-inputs` by the names of their properties
+      const properties = inputs && toProperties(component, inputs);
+      _assertRequiredInputs(component, properties ? new Set(keys(properties)) : undefined, 'the inputs of renderToString');
+      // Serialized first: a value the HTML cannot carry fails before any code of the component runs
+      const serializedInputs = properties && isNonEmpty(properties) ? _stringifyState(properties, 'inputs') : undefined;
+      const serializedState = state && isNonEmpty(state) ? _stringifyState(state, 'state') : undefined;
+      if (clientOnly) {
+        _writeClientRoot(out, tagName, is, component, serializedInputs);
+      } else {
+        _renderComponent<Component>(out, tagName, is, component, definition, element => {
+          if (properties) {
+            const _entries = entries(properties);
+            for (let i = 0; i < _entries.length; i++) {
+              const [name, value] = _entries[i];
+              // As the templates and createComponent set an input, rejecting a name that is not one
+              _updateInput(element, name, value);
+            }
           }
-        }
 
-        return serializedInputs;
-      });
-    }
+          return serializedInputs;
+        });
+      }
 
-    // A void element, such as the `input` a customized built-in element extends, has no end tag
-    if (!isVoidElement(tagName)) {
-      out.push(`</${tagName}>`);
-    }
+      // A void element, such as the `input` a customized built-in element extends, has no end tag
+      if (!isVoidElement(tagName)) {
+        out.push(`</${tagName}>`);
+      }
 
-    if (serializedState) {
-      // `<` written as an escape of JSON, so that the state cannot end the script early
-      stateScript = `<script type="application/json" ${_TRANSFER_STATE_ATTRIBUTE}>${serializedState.replace(/</g, LESS_THAN_ESCAPE)}</script>`;
-    }
-  });
+      if (serializedState) {
+        // `<` written as an escape of JSON, so that the state cannot end the script early
+        stateScript = `<script type="application/json" ${_TRANSFER_STATE_ATTRIBUTE}>${serializedState.replace(/</g, LESS_THAN_ESCAPE)}</script>`;
+      }
+    });
+  } catch (error) {
+    // The parts rendered later the root started run all the same: their failure tells nothing more of the page
+    abandonOutput(out);
+    throw error;
+  }
 
   const html = await flatten(out);
 
