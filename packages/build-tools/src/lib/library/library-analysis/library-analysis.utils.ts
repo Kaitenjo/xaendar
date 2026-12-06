@@ -38,6 +38,11 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
     emitDeclarationOnly: true,
     declarationMap: false,
     sourceMap: false,
+    // Options of the source maps no longer emitted, which TypeScript rejects without them
+    inlineSourceMap: false,
+    inlineSources: false,
+    mapRoot: undefined,
+    sourceRoot: undefined,
     rootDir: posix.dirname(library.entry),
     outDir,
     declarationDir: undefined,

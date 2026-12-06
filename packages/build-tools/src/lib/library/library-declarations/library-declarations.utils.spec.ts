@@ -5,7 +5,7 @@ import { type Bundle, type CustomTransformers, type Diagnostic, factory, type Pr
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { createLibraryProgram } from '../library-analysis/library-analysis.utils';
-import { emitLibraryDeclarations } from './library-declarations.utils';
+import { checkLibraryDeclarations, emitLibraryDeclarations } from './library-declarations.utils';
 
 // Creating and emitting a TypeScript program is slow when the whole suite runs in parallel with coverage
 vi.setConfig({ testTimeout: 60000 });
@@ -121,11 +121,19 @@ describe('emitLibraryDeclarations()', () => {
     expect(transformed).toBe(bundle);
   });
 
-  it('throws on the options and on the declarations TypeScript cannot emit', () => {
-    const options = { getOptionsDiagnostics: () => [DIAGNOSTIC], getDeclarationDiagnostics: () => [] } as unknown as Program;
-    const emitted = { getOptionsDiagnostics: () => [], getDeclarationDiagnostics: () => [], getSourceFiles: () => [], emit: () => ({ diagnostics: [DIAGNOSTIC] }) } as unknown as Program;
+  it('throws on what TypeScript reports emitting them', () => {
+    const emitted = { getSourceFiles: () => [], emit: () => ({ diagnostics: [DIAGNOSTIC] }) } as unknown as Program;
 
-    expect(() => emitLibraryDeclarations(options, '/lib/src')).toThrow('File is not under rootDir.');
     expect(() => emitLibraryDeclarations(emitted, '/lib/src')).toThrow('File is not under rootDir.');
+  });
+});
+
+describe('checkLibraryDeclarations()', () => {
+  it('throws on the options and on the declarations TypeScript cannot emit, and passes a library it can', () => {
+    const program = (options: unknown[], declarations: unknown[]) => ({ getOptionsDiagnostics: () => options, getDeclarationDiagnostics: () => declarations }) as unknown as Program;
+
+    expect(() => checkLibraryDeclarations(program([DIAGNOSTIC], []))).toThrow('File is not under rootDir.');
+    expect(() => checkLibraryDeclarations(program([], [DIAGNOSTIC]))).toThrow('File is not under rootDir.');
+    expect(() => checkLibraryDeclarations(program([], []))).not.toThrow();
   });
 });

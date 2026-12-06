@@ -33,6 +33,7 @@ vi.mock('../library-build-config/library-build-config.utils', () => ({
 }));
 
 vi.mock('../library-declarations/library-declarations.utils', () => ({
+  checkLibraryDeclarations: vi.fn(),
   emitLibraryDeclarations: vi.fn()
 }));
 
@@ -54,7 +55,7 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
-import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { buildLibrary } from './build-library';
@@ -123,6 +124,18 @@ describe('buildLibrary()', () => {
     await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' })).rejects.toThrow('is outside the workspace');
     expect(build).not.toHaveBeenCalled();
     expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {
+    vi.mocked(checkLibraryDeclarations).mockImplementationOnce(() => {
+      throw new Error('TS5051');
+    });
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('TS5051');
+
+    expect(checkLibraryDeclarations).toHaveBeenCalledWith(PROGRAM);
+    expect(build).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
   });
 
   it('builds the library for the server too when it renders there', async () => {

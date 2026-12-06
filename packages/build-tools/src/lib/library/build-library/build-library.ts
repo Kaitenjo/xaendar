@@ -10,7 +10,7 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
-import { emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
+import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 
@@ -40,8 +40,8 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
- * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, or its folder of the package
- *   is not one the build may empty (see {@link assertSafeOutDir}).
+ * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, checked before anything is
+ *   written, or its folder of the package is not one the build may empty (see {@link assertSafeOutDir}).
  */
 export async function buildLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
@@ -53,6 +53,8 @@ export async function buildLibrary(options: BuildLibraryOptions): Promise<void> 
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
   const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
+  // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
+  checkLibraryDeclarations(program);
   const external = createExternalMatcher(packageJson);
 
   await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
