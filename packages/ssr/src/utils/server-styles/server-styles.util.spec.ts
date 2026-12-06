@@ -166,5 +166,12 @@ describe('server styles', () => {
 
       expect(await written).toEqual([`<style data-xd-style="" nonce="n">${rule(0, 'gap: 1px;')}${rule(1, 'color: red;')}</style>`]);
     });
+
+    it('rejects the promise of the <style> with a part rejected while an earlier one is pending, leaving no rejection unhandled', async () => {
+      const pending = Promise.withResolvers<ServerOutput>();
+
+      await expect(writeShadowStyles([pending.promise, Promise.reject(new Error('failed'))], { blocks: null }, undefined)).rejects.toThrow('failed');
+      pending.resolve([]);
+    });
   });
 });

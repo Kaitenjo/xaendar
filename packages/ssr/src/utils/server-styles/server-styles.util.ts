@@ -101,18 +101,22 @@ export function writeShadowStyles(content: ServerOutput, styles: ServerStyles, n
 }
 
 /**
- * Waits for the parts of an output rendered later, and for the ones of their own output.
+ * Waits for the parts of an output rendered later, and for the ones of their own output, all at once: a part waited
+ * for after another would have no handler while the other is pending, and its rejection would end Node.
  *
  * @param output - The output.
- * @returns A promise resolving once every part is rendered.
+ * @returns A promise resolving once every part is rendered, rejected as soon as one is.
  */
 async function settle(output: ServerOutput): Promise<void> {
+  const parts = new Array<Promise<void>>();
   for (let i = 0; i < output.length; i++) {
     const part = output[i];
     if (typeof part !== 'string') {
-      await settle(await part);
+      parts.push(part.then(settle));
     }
   }
+
+  await Promise.all(parts);
 }
 
 /**

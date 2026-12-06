@@ -159,17 +159,19 @@ function toProperties(component: Constructor<CustomElement>, inputs: object): Di
 }
 
 /**
- * Joins the output of the rendering into its HTML, waiting for the parts rendered later.
+ * Joins the output of the rendering into its HTML, waiting for the parts rendered later, all at once: a part waited
+ * for after another would have no handler while the other is pending, and its rejection would end Node
+ * (`unhandledRejection`) rather than the page.
  *
  * @param out - The output.
- * @returns A promise resolving to the HTML.
+ * @returns A promise resolving to the HTML, rejected as soon as a part is.
  */
 async function flatten(out: ServerOutput): Promise<string> {
-  let html = '';
+  const parts = new Array<string | Promise<string>>(out.length);
   for (let i = 0; i < out.length; i++) {
     const part = out[i];
-    html = `${html}${typeof part === 'string' ? part : await flatten(await part)}`;
+    parts[i] = typeof part === 'string' ? part : part.then(flatten);
   }
 
-  return html;
+  return (await Promise.all(parts)).join('');
 }

@@ -210,6 +210,31 @@ describe('renderToString', () => {
     ].join(''));
   });
 
+  it('fails the page with a part rendered later that throws while an earlier part is pending, leaving no rejection unhandled', async () => {
+    const slow = Promise.withResolvers<boolean>();
+    /**
+     * A structural directive waiting for the promise its input names.
+     */
+    class GateDirective extends StructuralDirective {
+      public which = (Property('') as unknown as (target: unknown, context: unknown) => { get(this: object): () => string })(accessorStorage(), { name: 'which', metadata: {} }).get.call(this);
+
+      public shouldRender(): Promise<boolean> {
+        return this.which() === 'slow' ? slow.promise : Promise.resolve(true);
+      }
+    }
+    _defineDirective('gate', GateDirective);
+    class GatedElement extends CustomElement {
+      public load(): string {
+        throw new Error('backend down');
+      }
+    }
+    customElements.define('gated-page', GatedElement);
+    _defineServerRender(GatedElement, await compile('<p *gate(which="{ \'slow\' }")>a</p><b *gate(which="{ \'fast\' }")>{ load() }</b>', [], [], [imported('directive', 'gate', { which: 'which' })]));
+
+    await expect(renderToString(GatedElement)).rejects.toThrow('backend down');
+    slow.resolve(true);
+  });
+
   it('writes a static value of an input an attribute writes into the attribute, which the component converts on the server too', async () => {
     const metadata: DecoratorMetadataObject = {};
     class SizeElement extends CustomElement {
