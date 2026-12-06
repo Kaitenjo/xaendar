@@ -35093,7 +35093,7 @@ var TemplateRegistry = class {
   async build(workspaceRoots) {
     for (let i2 = 0; i2 < workspaceRoots.length; i2++) {
       const root = workspaceRoots[i2];
-      const componentFiles = await (0, import_fast_glob.default)(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ["**/node_modules/**", "**/dist/**"] });
+      const componentFiles = await (0, import_fast_glob.default)(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ["**/node_modules/**", "**/dist/**"], suppressErrors: true });
       for (let j = 0; j < componentFiles.length; j++) {
         await this.index(componentFiles[j]);
       }
@@ -35695,11 +35695,14 @@ var XaendarLanguageServer = class {
     };
   }
   /**
-   * Indexes the components of the workspace, then validates the templates already open.
+   * Indexes the components of the workspace, then validates the templates already open, also when the indexing fails.
    */
   async onInitialized() {
-    await this._registry.build(this._workspaceRoots);
-    this._scheduleOpenTemplatesValidation();
+    try {
+      await this._registry.build(this._workspaceRoots);
+    } finally {
+      this._scheduleOpenTemplatesValidation();
+    }
   }
   /**
    * Validates a template again after a change, or applies the change of a TypeScript file to the templates depending on it.
