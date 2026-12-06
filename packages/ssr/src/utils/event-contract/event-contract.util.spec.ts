@@ -78,6 +78,18 @@ describe('eventContract', () => {
     expect(contract.events.map(({ target }) => target)).toEqual([button, link]);
   });
 
+  it('leaves out the events outside the root, which the listeners of the other scripts of the page already handled', () => {
+    const { root, nested } = createRoot();
+    const contract = run(root);
+    const outside = document.body.appendChild(document.createElement('button'));
+
+    outside.click();
+    root.click();
+    nested.querySelector('button')!.click();
+
+    expect(contract.events.map(({ target }) => target)).toEqual([root, nested.querySelector('button')]);
+  });
+
   it('records only the events it is given', () => {
     const { root, nested } = createRoot();
     const contract = run(root, ['keydown']);

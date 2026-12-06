@@ -4418,7 +4418,7 @@
           },
           "eventReplay": {
             "title": "Events before the hydration",
-            "p1": "The page can be clicked before its scripts run. So that nothing the user does is lost, <code>renderToString()</code> writes a small script after the root of the page, the event contract: it records the events until the runtime arrives, and once the components holding their targets are hydrated they are dispatched again, in order, with their default action prevented, since the browser already performed it. An event on a node that no longer exists is dropped. It needs no code of yours.",
+            "p1": "The page can be clicked before its scripts run. So that nothing the user does is lost, <code>renderToString()</code> writes a small script after the root of the page, the event contract: it records the events inside the root of the page until the runtime arrives, and once the components holding their targets are hydrated they are dispatched again, in order, with their default action prevented, since the browser already performed it. An event on a node that no longer exists is dropped, and one outside the root is left alone, as the listeners of the other scripts of the page already handled it. It needs no code of yours.",
             "p2": "It records the events the templates and the <code>@HostListener</code> of the page listen to, on the document and on every shadow root, since <code>change</code> and <code>submit</code> do not leave a shadow root. A click recorded on content waiting for <code>interaction</code> counts: it hydrates the content without a second click.",
             "submit": {
               "title": "Forms",

@@ -4418,7 +4418,7 @@
           },
           "eventReplay": {
             "title": "Eventi prima dell’hydration",
-            "p1": "La pagina si può cliccare prima che giri il suo codice. Perché nulla di ciò che fa l’utente vada perso, <code>renderToString()</code> scrive un piccolo script dopo la radice della pagina, l’event contract: registra gli eventi finché non arriva il runtime, e quando i componenti che contengono i loro target sono idratati li invia di nuovo, in ordine, con l’azione predefinita impedita, perché il browser l’ha già eseguita. Un evento su un nodo che non esiste più viene scartato. Non serve scrivere codice.",
+            "p1": "La pagina si può cliccare prima che giri il suo codice. Perché nulla di ciò che fa l’utente vada perso, <code>renderToString()</code> scrive un piccolo script dopo la radice della pagina, l’event contract: registra gli eventi dentro la radice della pagina finché non arriva il runtime, e quando i componenti che contengono i loro target sono idratati li invia di nuovo, in ordine, con l’azione predefinita impedita, perché il browser l’ha già eseguita. Un evento su un nodo che non esiste più viene scartato, e uno fuori dalla radice viene lasciato stare, perché i listener degli altri script della pagina lo hanno già gestito. Non serve scrivere codice.",
             "p2": "Registra gli eventi che i template e gli <code>@HostListener</code> della pagina ascoltano, sul documento e su ogni shadow root, perché <code>change</code> e <code>submit</code> non escono da uno shadow root. Un click registrato su un contenuto che aspetta <code>interaction</code> conta: idrata il contenuto senza un secondo click.",
             "submit": {
               "title": "Form",
