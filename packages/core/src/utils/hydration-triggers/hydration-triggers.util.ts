@@ -1,6 +1,6 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
-import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, _SUBMIT_ATTRIBUTE, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ContractEvent } from '../../types/event-contract.type';
 import type { HydrateTrigger } from '../../types/hydrate-trigger.type';
@@ -146,8 +146,10 @@ export function toIdle(trigger: Trigger): Trigger {
 
 /**
  * Records the events on content rendered on the server that waits for its hydration: each one is stopped, so that the
- * content, inert, handles none, and a `submit` is prevented, which would leave the page. Once the content is hydrated,
- * they are replayed on their targets (see {@link replayEvents}).
+ * content, inert, handles none, and a `submit` a template listens to, whose form the server marks with
+ * `_SUBMIT_ATTRIBUTE` as the event contract reads it, is prevented, which would leave the page. A `submit` of a plain
+ * form is left alone: it submits, as it does without the runtime. Once the content is hydrated, the events are replayed
+ * on their targets (see {@link replayEvents}).
  *
  * The ones the event contract recorded on the targets before the runtime was there come first, in their order: nothing
  * can fire a trigger before the runtime is there, so the caller finds them in the events it gets, and fires `interaction`
@@ -167,16 +169,32 @@ export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoi
   }
 
   const stop = listen(targets, event => {
+    const path = event.composedPath();
+    const submit = event.type === 'submit';
+    if (submit && !path.some(isSubmitListened)) {
+      return;
+    }
+
     event.stopImmediatePropagation();
-    if (event.type === 'submit') {
+    if (submit) {
       event.preventDefault();
     }
 
-    events.push({ event, target: event.composedPath()[0] });
+    events.push({ event, target: path[0] });
     onEvent();
   });
 
   return { events, stop };
+}
+
+/**
+ * Tells whether a node of the path of a `submit` is the form a template listens to, as the server marks it.
+ *
+ * @param node - The node.
+ * @returns `true` when it holds `_SUBMIT_ATTRIBUTE`.
+ */
+function isSubmitListened(node: EventTarget): boolean {
+  return !!(node as Partial<Element>).hasAttribute?.(_SUBMIT_ATTRIBUTE);
 }
 
 /**

@@ -435,6 +435,7 @@ describe('watchedTriggers', () => {
 describe('recordEvents', () => {
   it('records the events on the targets, stopping them, preventing a submit, until it is stopped', () => {
     const form = document.body.appendChild(document.createElement('form'));
+    form.setAttribute('data-xd-submit', '');
     const button = form.appendChild(document.createElement('button'));
     button.type = 'button';
     const onClick = vi.fn();
@@ -453,6 +454,24 @@ describe('recordEvents', () => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(onClick).toHaveBeenCalledOnce();
     expect(recorded.events).toHaveLength(2);
+  });
+
+  it('leaves the submit of a plain form alone, which no template listens to: it submits as without the runtime', () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    const form = parent.appendChild(document.createElement('form'));
+    const onSubmit = vi.fn();
+    form.addEventListener('submit', onSubmit);
+    const onEvent = vi.fn();
+
+    const recorded = recordEvents([parent], onEvent);
+    const submit = new Event('submit', { cancelable: true, bubbles: true });
+    form.dispatchEvent(submit);
+
+    expect(submit.defaultPrevented).toBe(false);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(recorded.events).toEqual([]);
+    recorded.stop();
   });
 });
 
