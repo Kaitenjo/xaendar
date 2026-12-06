@@ -24632,6 +24632,7 @@ function parseBlockParameters(source, offset, block, names) {
 // ../packages/compiler/src/parser/utils/identifier/identifier.utils.ts
 var import_typescript10 = require("typescript");
 var RESERVED_NAMES2 = /* @__PURE__ */ new Set(["root", "$event"]);
+var STRICT_MODE_RESERVED_NAMES = /* @__PURE__ */ new Set(["implements", "interface", "let", "package", "private", "protected", "public", "static", "yield", "await", "eval", "arguments"]);
 var RESERVED_WORDS = new Set(Array.from({ length: import_typescript10.SyntaxKind.LastReservedWord - import_typescript10.SyntaxKind.FirstReservedWord + 1 }, (_value, index) => (0, import_typescript10.tokenToString)(import_typescript10.SyntaxKind.FirstReservedWord + index)));
 function isValidIdentifier(name) {
   if (!name.length || RESERVED_WORDS.has(name)) {
@@ -24653,9 +24654,13 @@ function assertDeclaredName(name, span, kind) {
     const article = /^[aeiou]/i.test(kind) ? "an" : "a";
     throw new Error(`'${name}' is not a valid name for ${article} ${kind}: it must be an identifier.`, { cause: span });
   }
-  if (RESERVED_NAMES2.has(name) || name.startsWith("__") || name.startsWith("$$")) {
-    throw new Error(`'${name}' is reserved in templates: give the ${kind} another name.`, { cause: span });
+  const reserved = findReservedName(name, kind);
+  if (reserved) {
+    throw new Error(reserved, { cause: span });
   }
+}
+function findReservedName(name, kind) {
+  return RESERVED_NAMES2.has(name) || STRICT_MODE_RESERVED_NAMES.has(name) || name.startsWith("__") || name.startsWith("$$") ? `'${name}' is reserved in templates: give the ${kind} another name.` : void 0;
 }
 
 // ../packages/compiler/src/parser/utils/error-name/error-name.utils.ts
@@ -26469,6 +26474,10 @@ function parseForExpression(source, offset = 0) {
     if (!isValidIdentifier(itemAlias)) {
       throw `'${itemAlias}' is not a valid item alias.`;
     }
+    const reserved = findReservedName(itemAlias, "item");
+    if (reserved) {
+      throw reserved;
+    }
   }
   const iterValidation = validateExpression(iterable.text, iterable.offset);
   const implicitAliases = /* @__PURE__ */ new Map();
@@ -26517,6 +26526,10 @@ function parseImplicitAliases({ text, offset }, out, spans) {
     const alias = slice(trimmed, 0, eqIndex).trim();
     if (!isValidIdentifier(alias)) {
       throw `'${alias}' is not a valid alias identifier.`;
+    }
+    const reserved = findReservedName(alias, `alias of ${implicit}`);
+    if (reserved) {
+      throw reserved;
     }
     if (out.has(implicit)) {
       throw `'${implicit}' is already aliased in this @for expression.`;
