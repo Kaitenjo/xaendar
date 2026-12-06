@@ -23,7 +23,7 @@ import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, restartInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
-import { _getRender } from '../../utils/render-registry/render-registry.util';
+import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
 import { _parseState } from '../../utils/state-serialization/state-serialization.util';
@@ -312,7 +312,7 @@ export class CustomElement extends HTMLElement {
     const metadata = getWebComponentMetadata(this.constructor);
     const options = metadata?.[INTERNAL_SHADOW_ROOT];
     // Almost no component declares options: the others share the ones of a plain open root instead of an object each
-    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _getRender(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
+    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = _createHostDirectives(this);
     this.hostDirectives = hostDirectives;

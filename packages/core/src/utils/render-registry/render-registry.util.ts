@@ -9,6 +9,13 @@ import type { RenderFunction } from '../../types/render-function.type';
 const definitions = new WeakMap<object, RenderDefinition>();
 
 /**
+ * The component classes declaring a template that the browser does not render here: on the server, `@xaendar/ssr`
+ * registers their template for itself (`_defineServerRender`), which this module would not know of. Only a customized
+ * built-in element asks (see {@link _hasTemplate}).
+ */
+const templated = new WeakSet<object>();
+
+/**
  * Registers the rendering information of a component class.
  * Invoked by the compiler-generated static block of every component.
  *
@@ -43,4 +50,26 @@ function isStyleSheet(styleSheet: CSSStyleSheet | undefined): styleSheet is CSSS
  */
 export function _getRender(klass: object): RenderDefinition | undefined {
   return definitions.get(klass);
+}
+
+/**
+ * Records that a component class declares a template rendered elsewhere than by {@link _defineRender}: by the server,
+ * which registers it with `_defineServerRender` of `@xaendar/ssr`. A customized built-in element then attaches its
+ * shadow root, with the options it declares, as in the browser.
+ *
+ * @param klass - The component class.
+ */
+export function _markTemplate(klass: object): void {
+  templated.add(klass);
+}
+
+/**
+ * Tells whether exactly `klass` declares a template, rendered in the browser or on the server (see
+ * {@link _markTemplate}): a customized built-in element without one has no shadow root.
+ *
+ * @param klass - The component class.
+ * @returns `true` when it declares one.
+ */
+export function _hasTemplate(klass: object): boolean {
+  return definitions.has(klass) || templated.has(klass);
 }

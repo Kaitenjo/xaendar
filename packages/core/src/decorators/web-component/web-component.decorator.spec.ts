@@ -7,7 +7,7 @@ import { CustomDirective } from '../../models/custom-directive/custom-directive'
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
-import { _defineRender } from '../../utils/render-registry/render-registry.util';
+import { _defineRender, _markTemplate } from '../../utils/render-registry/render-registry.util';
 import { WebComponent } from './web-component.decorator';
 
 type Initializer = (this: Constructor<CustomElement>) => void;
@@ -122,6 +122,18 @@ describe('WebComponent decorator', () => {
     initializers[0].call(Panel);
 
     expect(customElements.get('x-focus-panel')).toBe(Panel);
+  });
+
+  it('accepts the options of the shadow root of a customized built-in element whose template the server renders', () => {
+    class Panel extends customElementOf(HTMLElement) { }
+    _markTemplate(Panel);
+    const initializers = new Array<Initializer>();
+    const context = { metadata: {}, addInitializer: (initializer: Initializer) => initializers.push(initializer) };
+
+    WebComponent({ selector: 'x-server-panel', extends: 'section', templateUrl: './x.html', shadowRoot: { delegatesFocus: true } })(Panel, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+    initializers[0].call(Panel);
+
+    expect(customElements.get('x-server-panel')).toBe(Panel);
   });
 
   it('rejects the options of the shadow root of a customized built-in element without a template, which has none', () => {

@@ -1238,6 +1238,24 @@ describe('renderToString', () => {
       expect(html).toContain('<button is="copy-button" type="button" data-xd-client="" aria-label="Copy the code">Copy</button></div>');
     });
 
+    it('gives one with a template the shadow root it attaches, with the options it declares, the components of its template inside', async () => {
+      const connected = vi.fn();
+      class LeafElement extends CustomElement {
+        public onInit(): void {
+          connected(this.isConnected, this.parentNode?.nodeType);
+        }
+      }
+      customElements.define('built-in-leaf', LeafElement);
+      _defineServerRender(LeafElement, await compile('<i></i>'));
+      class FancyElement extends core.customElementOf(HTMLDivElement) { }
+      Object.defineProperty(FancyElement, Symbol.for('Symbol.metadata'), { value: { selector: 'fancy-section', extends: 'section', shadowRoot: { delegatesFocus: true } } });
+      customElements.define('fancy-section', FancyElement, { extends: 'section' });
+      _defineServerRender(FancyElement, await compile('<built-in-leaf></built-in-leaf>', [], [], [imported('component', 'built-in-leaf', {})]));
+
+      expect(await renderToString(FancyElement)).toBe('<section is="fancy-section"><template shadowrootmode="open" shadowrootdelegatesfocus><built-in-leaf><template shadowrootmode="open"><i></i></template></built-in-leaf></template></section>');
+      expect(connected).toHaveBeenCalledExactlyOnceWith(true, 11);
+    });
+
     it('renders the root of a page with the tag it extends and its is, without a shadow root when it has no template', async () => {
       expect(await renderToString(CopyButtonElement, { label: 'Paste' })).toBe('<button is="copy-button" data-xd-client="" aria-label="Paste" data-xd-inputs="{&quot;label&quot;:&quot;Paste&quot;}"></button>');
       expect(await renderToString(PanelElement)).toBe('<div is="x-panel"><template shadowrootmode="open"><h2>Panel</h2><slot></slot></template></div>');

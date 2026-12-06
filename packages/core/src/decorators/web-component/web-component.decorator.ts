@@ -8,7 +8,7 @@ import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-in
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
 import { _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
-import { _getRender } from '../../utils/render-registry/render-registry.util';
+import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
 
 /**
  * Decorator that registers a class as a custom web component.
@@ -120,8 +120,8 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
         throw new Error(`${klass.name} extends <${options.extends}> and is form-associated (a host directive declaring a form callback, or a static formAssociated): a customized built-in element cannot be, since attachInternals() throws for it. A native control (<input>, <select>, <textarea>, <button>) already takes part in the forms: use its value and setCustomValidity(), or make the component autonomous`);
       }
 
-      // The static block of the compiled template, which registers the render, has run by now
-      if (options.extends && options.shadowRoot && !_getRender(klass)) {
+      // The static block of the compiled template, which registers the render (in the browser or on the server), has run by now
+      if (options.extends && options.shadowRoot && !_hasTemplate(klass)) {
         throw new Error(`${klass.name} extends <${options.extends}> without a template and declares shadowRoot: the element has no shadow root, which only a templateUrl gives it`);
       }
 
