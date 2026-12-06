@@ -45,7 +45,9 @@ function build(name) {
   const folder = join(ROOT, name);
   console.log(`\n=== ${name} ===`);
   if (!existsSync(join(folder, 'node_modules'))) {
-    run(`${NPM} install`, folder);
+    // From its lockfile, without install scripts, as the rest of the repository: the deploy of the site runs this in the
+    // job holding the token of Cloudflare
+    run(`${NPM} ci --ignore-scripts`, folder);
   }
 
   run(`${NPM} run build`, folder);
