@@ -10,7 +10,7 @@ The Vite plugin (`xaendarPlugin`) and `buildLibrary`.
 ## Plugin
 
 - Hooks never test their environment: they call its strategy, `state.strategies[this.environment.config.consumer]` (`costants/plugin-strategies.ts`): `SERVER_STRATEGY` for the server consumer with `ssr` (stylesheet as a string, no type-check), else `CLIENT_STRATEGY`.
-- The `config` hook always defines core's `__XAENDAR_HYDRATION__` (`ssr`), `__XAENDAR_DEV__` (`false` in mode `production`) and `__XAENDAR_SECURITY__` (`toRuntimeSecurity`, which validates `trustedOrigins`): the bundle drops hydration or development checks without them.
+- The `config` hook always defines core's `__XAENDAR_HYDRATION__` (`ssr`), `__XAENDAR_DEV__` (`false` in mode `production`) and `__XAENDAR_SECURITY__` (`toRuntimeSecurity`, which validates `trustedOrigins`): the bundle drops hydration or development checks without them. With `ssr` it bundles every `@xaendar/*` package and the compiled libraries into the server code (`ssr.noExternal`): Node would import them as published, where no `define` applies (the server rendering with the default `security`, in development mode), and an external library would import a second copy of core.
 - File caches (`cacheRealFiles` of language-core, `cacheDeclarationFiles` of the compiler) are enabled in `buildStart`; `watchChange` invalidates them first. A new way of changing the files they read must invalidate them too.
 - Templates are type-checked by `reportTemplateDiagnostics`, never per component as it is served outside watch mode (each new shim made TypeScript rebuild the program):
   - dev server: `TypeCheckQueue` runs every queued check on one program once served files pause (300 ms, deliberate, see its JSDoc);

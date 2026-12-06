@@ -6,8 +6,16 @@ import { toRuntimeSecurity } from '../../utils/runtime-security/runtime-security
 import { getLibraryAliases } from '../../utils/workspace-libraries/workspace-libraries.utils';
 
 /**
+ * The packages of Xaendar, bundled into the code of the server.
+ */
+const XAENDAR_PACKAGE = /^@xaendar\//;
+
+/**
  * Vite plugin `config` hook: when the plugin renders on the server, sets the application type of Vite to `custom`, so
- * that the dev server serves no `index.html` of its own and the page is rendered by the middleware of the plugin. It
+ * that the dev server serves no `index.html` of its own and the page is rendered by the middleware of the plugin, and
+ * bundles the packages of Xaendar and the compiled libraries into the code of the server (`ssr.noExternal`): Node would
+ * import them as published, where Vite replaces none of the flags below, and the server would render with the
+ * `security` of the defaults, in development mode. It
  * always defines `__XAENDAR_HYDRATION__`, the flag of the hydration of `@xaendar/core` (`HYDRATION`), as whether it renders
  * on the server: without, the bundle leaves out the code adopting the nodes of the server and replaying the events. It
  * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in the mode `production`, so that a build for production
@@ -29,6 +37,7 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
     const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
     if (state.ssr) {
       config.appType = 'custom';
+      config.ssr = { noExternal: [XAENDAR_PACKAGE] };
     }
 
     if (state.libraries?.length) {
@@ -39,6 +48,12 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
       const { resolve, optimizeDeps } = getPackageLibrariesConfig(state.packageLibraries);
       config.resolve = Object.assign({}, config.resolve, resolve);
       config.optimizeDeps = optimizeDeps;
+      if (config.ssr) {
+        // A library imports the packages of Xaendar: bundled with them, or it would import a second copy of core
+        for (let i = 0; i < state.packageLibraries.length; i++) {
+          (config.ssr.noExternal as Array<string | RegExp>).push(state.packageLibraries[i].manifest.name);
+        }
+      }
     }
 
     return config;
