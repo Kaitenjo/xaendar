@@ -16,7 +16,7 @@ Build and specs: as `@xaendar/directives` (see `directives.md`).
 
 ## FormAssociatedDirective
 
-- A host directive of the component. Declaring the native form callbacks makes `@WebComponent` set the static `formAssociated` and forward them (`_applyHostCallbacks` of core): no flag anywhere. `internals` is `null` on the server. `setValue` can be called once (a second call throws); its source is exposed as `source` for `FormFieldDirective`.
+- A host directive of the component. Declaring the native form callbacks makes `@WebComponent` set the static `formAssociated` and forward them (`_applyHostCallbacks` of core): no flag anywhere. `internals` is `null` on the server. `setValue` can be called once (a second call throws); its source is kept in a signal and exposed as `source` for `FormFieldDirective`, so what reads it before `setValue` (a field directive starting first, a component hydrated later) follows it; the directive's own code reads it `untracked` outside its effect.
 - One effect, started in `afterRender` (the component gives its value in its `onInit`, after its host directives start; its `onCleanup` forgets the source, so a reconnection sets it again), writes the value, then the validators' errors and the validity, in that order, so the form never holds the previous value with the new validity. It never reads a signal after writing it (a computed writing then reading a source warns of `computing → dirty`).
 - The custom errors are a plain field: `setCustomErrors` writes the validity at once, `untracked`, so `FormFieldDirective`'s effect calling it follows neither the own errors nor the anchor, and the component's validators do not run again.
 

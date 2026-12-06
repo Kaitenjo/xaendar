@@ -92,6 +92,21 @@ describe('FormAssociatedDirective', () => {
     expect(() => document.body.appendChild(element)).not.toThrow();
   });
 
+  it('follows the signal given once the component gives it later, as hydrated after the code reading its value', async () => {
+    const { element, internals } = createField(() => undefined);
+    document.body.appendChild(element);
+    const { computed } = await import('@xaendar/core/signals');
+    const value = computed(() => element.form.source?.());
+    expect(value()).toBeUndefined();
+    expect(internals.setFormValue).not.toHaveBeenCalled();
+
+    element.form.setValue(element.value);
+    await flush();
+
+    expect(value()).toBe('a');
+    expect(internals.setFormValue).toHaveBeenLastCalledWith('a');
+  });
+
   it('converts the value for the form, leaving the restoration to the component, and follows the disabled state', () => {
     const { element, internals } = createField(field => field.form.setValue(field.count, count => String(count * 10)));
     document.body.appendChild(element);
