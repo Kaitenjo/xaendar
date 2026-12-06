@@ -83,9 +83,14 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     const metadata = context.metadata;
     
     metadata[INTERNAL_SELECTOR] = options.selector;
-    if (options.extends) {
-      metadata[INTERNAL_EXTENDS] = options.extends;
-    }
+    /*
+      The metadata of a subclass inherits the one of its parent: the options deciding how the class itself is defined and
+      rendered on the server are always written, so a subclass reads its own, as the compiler does, never its parent's
+      (`ssr: { render: true }` undoing a `render: false`)
+    */
+    metadata[INTERNAL_EXTENDS] = options.extends;
+    metadata[INTERNAL_HYDRATE] = options.ssr?.hydrate;
+    metadata[INTERNAL_RENDER] = options.ssr?.render === false ? false : undefined;
 
     if (options.shadowRoot) {
       metadata[INTERNAL_SHADOW_ROOT] = options.shadowRoot;
@@ -93,14 +98,6 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
 
     if (options.hostDirectives?.length) {
       metadata[INTERNAL_HOST_DIRECTIVES] = options.hostDirectives;
-    }
-
-    if (options.ssr?.hydrate) {
-      metadata[INTERNAL_HYDRATE] = options.ssr.hydrate;
-    }
-
-    if (options.ssr?.render === false) {
-      metadata[INTERNAL_RENDER] = false;
     }
 
     /*

@@ -91,6 +91,18 @@ describe('WebComponent decorator', () => {
     expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-browser', [INTERNAL_RENDER]: false });
   });
 
+  it('gives a subclass its own way of rendering on the server and its own extended tag, never its parent\'s', () => {
+    const context = (metadata: object) => ({ metadata, addInitializer: () => undefined }) as unknown as ClassDecoratorContext<Constructor<CustomElement>>;
+    const parent = {};
+    WebComponent({ selector: 'x-parent-browser', extends: 'button', ssr: { render: false, hydrate: 'visible' } })(class extends CustomElement { }, context(parent));
+    const child: Record<string, unknown> = Object.create(parent);
+    WebComponent({ selector: 'x-child-server', templateUrl: './x.html' })(class extends CustomElement { }, context(child));
+
+    expect(child[INTERNAL_RENDER]).toBeUndefined();
+    expect(child[INTERNAL_HYDRATE]).toBeUndefined();
+    expect(child[INTERNAL_EXTENDS]).toBeUndefined();
+  });
+
   it('observes the attributes writing the inputs of the class before defining it', () => {
     class Meter extends CustomElement { }
     const metadata = { [INTERNAL_ATTRIBUTE_INPUTS]: { value: { property: 'value', convert: Number, reflects: false } } };
