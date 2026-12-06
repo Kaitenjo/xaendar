@@ -562,7 +562,7 @@ function armTrigger(trigger: Trigger, elements: readonly Element[], armed: Trigg
       break;
 
     case 'visible':
-      armed.add(whenVisible(elements, armed, options));
+      armed.add(whenVisible(boxesOf(elements), armed, options));
       break;
 
     // In the bubbling phase, so that the listeners of the elements handle the event first
@@ -696,6 +696,40 @@ function whenVisible(elements: readonly Element[], armed: TriggerList, options?:
   }
 
   return { watch, elements, disarm: disarmVisible };
+}
+
+/**
+ * Returns the elements to observe for some elements to enter the viewport: an element generating no box
+ * (`display: contents`, a host whose `:host` declares it, a `<slot>`) never intersects it, so the elements rendered in
+ * its place are observed instead, its shadow root's, the ones assigned to a slot, else its children.
+ *
+ * @param elements - The elements.
+ * @returns The elements to observe: the same array when each of them has a box, or none of them stands for one.
+ */
+function boxesOf(elements: readonly Element[]): readonly Element[] {
+  let boxes: Element[] | undefined;
+  for (let i = 0; i < elements.length; i++) {
+    if (getComputedStyle(elements[i]).display === 'contents') {
+      addBoxes(elements[i], boxes ??= elements.slice(0, i));
+    } else {
+      boxes?.push(elements[i]);
+    }
+  }
+
+  return boxes?.length ? boxes : elements;
+}
+
+/**
+ * Adds the elements rendered in place of an element generating no box, looking into the ones generating none either.
+ *
+ * @param element - The element.
+ * @param boxes - The elements to observe.
+ */
+function addBoxes(element: Element, boxes: Element[]): void {
+  const children = element instanceof HTMLSlotElement ? element.assignedElements({ flatten: true }) : (element.shadowRoot ?? element).children;
+  for (let i = 0; i < children.length; i++) {
+    getComputedStyle(children[i]).display === 'contents' ? addBoxes(children[i], boxes) : boxes.push(children[i]);
+  }
 }
 
 /**

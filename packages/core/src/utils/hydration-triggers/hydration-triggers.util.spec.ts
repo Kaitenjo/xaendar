@@ -282,6 +282,31 @@ describe('armTriggers', () => {
     expect(observer.disconnected).toBe(false);
   });
 
+  it('observes in place of an element generating no box the elements rendered in its place, its shadow root\'s, a slot\'s and its children', () => {
+    const before = document.body.appendChild(document.createElement('p'));
+    const host = document.body.appendChild(document.createElement('x-a'));
+    const light = host.appendChild(document.createElement('span'));
+    const root = host.attachShadow({ mode: 'open' });
+    const header = root.appendChild(document.createElement('header'));
+    const wrapper = root.appendChild(document.createElement('div'));
+    const nested = wrapper.appendChild(document.createElement('em'));
+    wrapper.appendChild(document.createElement('slot'));
+    const empty = document.body.appendChild(document.createElement('section'));
+    const boxless = new Set<Element>([host, wrapper, wrapper.lastElementChild!, empty]);
+    const computed = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(element => boxless.has(element) ? { display: 'contents' } as CSSStyleDeclaration : computed(element));
+    const fire = vi.fn();
+
+    arm(['visible'], [before, host, empty], fire);
+    arm(['visible'], [empty], vi.fn());
+    const observer = FakeIntersectionObserver.last;
+    expect(observer.observed).toEqual([before, header, nested, light, empty]);
+
+    observer.intersect([light, true]);
+    expect(fire).toHaveBeenCalledOnce();
+    vi.mocked(window.getComputedStyle).mockRestore();
+  });
+
   it('shares an observer among the triggers observing with the same options object, dropped once it watches nothing', () => {
     const options = { rootMargin: '10px' };
     const [first, second, third] = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
