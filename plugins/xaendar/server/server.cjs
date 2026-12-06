@@ -20861,14 +20861,26 @@ function toCssPropertyName(name) {
 function splitClasses(text) {
   const tokens = text.split(/[\t\n\f\r ]+/);
   let classes;
+  let seen;
   for (let i2 = 0; i2 < tokens.length; i2++) {
     const token = tokens[i2];
-    if (token && !classes?.includes(token)) {
-      classes ? classes.push(token) : classes = [token];
+    if (!token || (seen ? seen.has(token) : classes?.includes(token))) {
+      continue;
+    }
+    if (!classes) {
+      classes = [token];
+    } else {
+      classes.push(token);
+      if (seen) {
+        seen.add(token);
+      } else if (classes.length > LINEAR_LOOKUP_LIMIT) {
+        seen = new Set(classes);
+      }
     }
   }
   return classes;
 }
+var LINEAR_LOOKUP_LIMIT = 16;
 
 // ../packages/internals/src/utils/host-directive/host-directive.util.ts
 function describeDuplicateHostDirective(className, directiveName) {
@@ -21047,7 +21059,7 @@ function describeUnsafeElementAttribute(tagName, name, element) {
   if (lowerCase === "http-equiv") {
     return "chooses the pragma of the <meta> from a value of the application: write it as a static attribute";
   }
-  return lowerCase === "content" && element.getAttribute("http-equiv")?.toLowerCase() === "refresh" ? "writes the page a refresh of the <meta> goes to from a value of the application, which no check of the URLs reaches: write it as a static attribute" : void 0;
+  return lowerCase === "content" && readAttribute(element, "http-equiv")?.toLowerCase() === "refresh" ? "writes the page a refresh of the <meta> goes to from a value of the application, which no check of the URLs reaches: write it as a static attribute" : void 0;
 }
 function describeUnsafeAnimationAttribute(name, element) {
   if (name === "attributename") {
@@ -21056,8 +21068,22 @@ function describeUnsafeAnimationAttribute(name, element) {
   if (!ANIMATION_VALUE_ATTRIBUTES.has(name)) {
     return void 0;
   }
-  const animated = element.getAttribute("attributeName")?.toLowerCase();
+  const animated = readAttribute(element, "attributeName")?.toLowerCase();
   return animated !== void 0 && ANIMATED_URL_ATTRIBUTES.has(animated) ? `writes into ${animated} a value of the application, which no check of the URLs reaches: bind ${animated} itself instead` : void 0;
+}
+function readAttribute(element, name) {
+  const value = element.getAttribute(name);
+  if (value !== null && value !== void 0 || !element.getAttributeNames) {
+    return value;
+  }
+  const lowerCase = name.toLowerCase();
+  const names = element.getAttributeNames();
+  for (let i2 = 0; i2 < names.length; i2++) {
+    if (names[i2].toLowerCase() === lowerCase) {
+      return element.getAttribute(names[i2]);
+    }
+  }
+  return void 0;
 }
 
 // ../packages/compiler/src/models/compiler-context/compiler-context.model.ts
@@ -25451,7 +25477,7 @@ function parseInterpolation(cursor, _parseNode, token) {
 // ../packages/compiler/src/parser/states/parse-attribute/parse-attribute.state.ts
 var ATTRIBUTE_PREFIX = "attr.";
 function parseAttribute(cursor, parseNode, token) {
-  const node = readAttribute(cursor, parseNode, token);
+  const node = readAttribute2(cursor, parseNode, token);
   const { name, nameSpan } = node;
   if (name.startsWith("[") && !name.startsWith("[(")) {
     const unbracketed = name.slice(1, name.endsWith("]") ? -1 : void 0);
@@ -25474,7 +25500,7 @@ function parseAttribute(cursor, parseNode, token) {
   node.attribute = attribute;
   return node;
 }
-function readAttribute(cursor, parseNode, token) {
+function readAttribute2(cursor, parseNode, token) {
   const startOffset = token.span.start;
   cursor.advance();
   const name = token.parts[0];
