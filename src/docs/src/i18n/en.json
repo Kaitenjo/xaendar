@@ -5168,15 +5168,27 @@
       "fix": "Fix the path, relative to the file of the component."
     },
     "The templateUrl option of XCard must be a string literal - <path>": {
-      "cause": "A selector, templateUrl or styleUrl given as a constant, a template literal or a computed value, or a required option missing: the plugin reads them from the source code.",
+      "cause": "A selector, templateUrl or styleUrl given as a constant or a computed value, or a required option missing: the plugin reads them from the source code (a template literal without substitutions, as const and satisfies are read).",
       "fix": "Write the value as a string literal in the decorator."
     },
     "The options of @WebComponent in XCard must be an object literal - <path>": {
       "cause": "The options of the decorator passed as a variable, or not passed at all.",
       "fix": "Write the options as an object literal in the decorator."
     },
-    "The ssr option of XCard must be an object literal - <path>": {
-      "cause": "The ssr option given as a variable: the plugin has to read it from the source code, to know whether the component renders only in the browser.",
+    "The options of @WebComponent in XCard must be written one by one: the compiler reads them from the source, never through a spread or a computed name - <path>": {
+      "cause": "Options of @WebComponent written with a spread (...shared) or a computed name ([key]): the plugin reads them from the source code, and would leave them out. The same holds for the options of @Property and @Model.",
+      "fix": "Write each option in the decorator."
+    },
+    "The alias option of @Property of XCard.size must be a string literal - <path>": {
+      "cause": "The alias of an input given as a constant or a computed value: the plugin reads it from the source code, and would bind the input by the name of its property.",
+      "fix": "Write the alias as a string literal."
+    },
+    "The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>": {
+      "cause": "hostDirectives given as a constant or a computed value, or listing a spread, or the exposed properties and events given so: the plugin reads them from the source code, and would expose nothing.",
+      "fix": "Write the host directives as an array literal in the decorator, each exposure as a string literal or { name, alias } with string literals."
+    },
+    "The ssr option of XCard must be an object literal, its options written one by one - <path>": {
+      "cause": "The ssr option given as a variable, or with a spread: the plugin has to read it from the source code, to know whether the component renders only in the browser.",
       "fix": "Write ssr as an object literal in the decorator."
     },
     "The ssr.render option of XCard must be the literal false - <path>": {

@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeNode } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -24,7 +24,8 @@ import type { PropertyDecorator } from '../../types/typescript-decorator-nodes/p
 import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
 import type { WebComponentError } from '../../types/web-component-error.type';
 import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom-members/dom-members.utils';
-import { addHostDirectiveBindings, checkHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
+import { findOption, findUnnamedOption, getOptionName, getOptionValue, getStringOption, unwrapOption } from '../decorator-options/decorator-options.utils';
+import { addHostDirectiveBindings, checkHostDirectives, describeUnreadableHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
 import { readLibraryClass } from '../package-libraries/package-libraries.utils';
 import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
 import { toTypeCheckModuleSpecifier } from '../symbol-imports/symbol-imports.utils';
@@ -202,11 +203,20 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
       continue;
     }
 
-    const options = decorator.expression.arguments[0];
+    const argument = decorator.expression.arguments[0];
+    const options = argument && unwrapOption(argument);
     if (!options || !isObjectLiteralExpression(options)) {
-      reportAt(errors, sourceFile, `The options of @WebComponent in ${className} must be an object literal`, options ?? decorator.expression.expression);
+      reportAt(errors, sourceFile, `The options of @WebComponent in ${className} must be an object literal`, argument ?? decorator.expression.expression);
       continue;
     }
+
+    const unnamed = findUnnamedOption(options);
+    if (unnamed) {
+      reportAt(errors, sourceFile, `The options of @WebComponent in ${className} must be written one by one: the compiler reads them from the source, never through a spread or a computed name`, unnamed);
+    }
+
+    reportHostDirectiveOptions(errors, sourceFile, className, findOption(options, 'hostDirectives'));
+    reportInputOptions(errors, sourceFile, klass);
 
     let selector = false;
     let templateUrl: ObjectLiteralElementLike | undefined;
@@ -216,11 +226,11 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
     let extended: string | undefined;
     for (let j = 0; j < options.properties.length; j++) {
       const property = options.properties[j];
-      if (!(isPropertyAssignment(property) || isShorthandPropertyAssignment(property)) || !isIdentifier(property.name)) {
+      const name = getOptionName(property);
+      if (!(isPropertyAssignment(property) || isShorthandPropertyAssignment(property)) || name === undefined) {
         continue;
       }
 
-      const name = property.name.text;
       if (name === 'ssr') {
         // Without the HTML of the server the option has nothing to act on, as the @hydrate and @client blocks
         const error = ssr === false ? `The ssr option of ${className} is only for a project rendering on the server: declare "ssr" in its xaendar.json, or remove the option` : findSsrError(property, className);
@@ -249,13 +259,14 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
       }
 
       // A shorthand property ({ selector }) reads a variable
-      if (!isPropertyAssignment(property) || !isStringLiteral(property.initializer)) {
+      const literal = isPropertyAssignment(property) ? getStringOption(unwrapOption(property.initializer)) : undefined;
+      if (!literal) {
         reportAt(errors, sourceFile, `The ${name} option of ${className} must be a string literal`, isPropertyAssignment(property) ? property.initializer : property);
-      } else if (name === 'selector' && !isValidCustomElementName(property.initializer.text)) {
-        reportAt(errors, sourceFile, `Invalid custom element name "${property.initializer.text}" in component ${className}`, property.initializer);
+      } else if (name === 'selector' && !isValidCustomElementName(literal.text)) {
+        reportAt(errors, sourceFile, `Invalid custom element name "${literal.text}" in component ${className}`, literal);
       } else if (name === 'extends') {
-        const error = findExtendsError(property.initializer.text, className);
-        error ? reportAt(errors, sourceFile, error, property.initializer) : extended = property.initializer.text;
+        const error = findExtendsError(literal.text, className);
+        error ? reportAt(errors, sourceFile, error, literal) : extended = literal.text;
       }
     }
 
@@ -287,6 +298,21 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
 }
 
 /**
+ * Reports what the compiler cannot read in the `hostDirectives` of a component (see `describeUnreadableHostDirectives`).
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the component.
+ * @param className - The name of the class of the component.
+ * @param option - The `hostDirectives` option, if any.
+ */
+function reportHostDirectiveOptions(errors: WebComponentError[], sourceFile: SourceFile, className: string, option: ObjectLiteralElementLike | undefined): void {
+  const problems = describeUnreadableHostDirectives(option, className);
+  for (let i = 0; i < problems.length; i++) {
+    reportAt(errors, sourceFile, problems[i][0], problems[i][1]);
+  }
+}
+
+/**
  * Reports a `styleUrl` the plugin cannot read: neither a string literal nor an array literal of string literals, an
  * empty array, or an array listing a file twice.
  *
@@ -296,8 +322,8 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
  * @param property - The `styleUrl` option.
  */
 function reportStyleUrl(errors: WebComponentError[], sourceFile: SourceFile, className: string, property: PropertyAssignment | ShorthandPropertyAssignment): void {
-  const value = isPropertyAssignment(property) ? property.initializer : undefined;
-  if (value && isStringLiteral(value)) {
+  const value = isPropertyAssignment(property) ? unwrapOption(property.initializer) : undefined;
+  if (getStringOption(value)) {
     return;
   }
 
@@ -313,8 +339,8 @@ function reportStyleUrl(errors: WebComponentError[], sourceFile: SourceFile, cla
 
   const seen = new Set<string>();
   for (let i = 0; i < value.elements.length; i++) {
-    const element = value.elements[i];
-    if (!isStringLiteral(element)) {
+    const element = unwrapOption(value.elements[i]);
+    if (!isStringLiteralLike(element)) {
       reportAt(errors, sourceFile, `The styleUrl option of ${className} must list string literals`, element);
     } else if (seen.has(element.text)) {
       reportAt(errors, sourceFile, `The styleUrl option of ${className} lists ${element.text} twice`, element);
@@ -332,15 +358,17 @@ function reportStyleUrl(errors: WebComponentError[], sourceFile: SourceFile, cla
  * @returns The paths, in their order, `undefined` when the option cannot be read (see {@link reportStyleUrl}).
  */
 function readStyleUrls(initializer: Expression): readonly string[] | undefined {
-  if (isStringLiteral(initializer)) {
-    return [initializer.text];
+  const value = unwrapOption(initializer);
+  if (isStringLiteralLike(value)) {
+    return [value.text];
   }
 
-  if (!isArrayLiteralExpression(initializer) || !initializer.elements.length || !initializer.elements.every(isStringLiteral)) {
+  const elements = isArrayLiteralExpression(value) ? value.elements.map(unwrapOption) : undefined;
+  if (!elements?.length || !elements.every(isStringLiteralLike)) {
     return undefined;
   }
 
-  return initializer.elements.map(element => (element as StringLiteral).text);
+  return elements.map(element => (element as StringLiteralLike).text);
 }
 
 /**
@@ -661,22 +689,22 @@ export function describeSelectorConflict({ className, selector, type, modulePath
  * @returns The message, `undefined` when the option can be read.
  */
 function findSsrError(property: ObjectLiteralElementLike, className: string): string | undefined {
-  if (!isPropertyAssignment(property) || !isObjectLiteralExpression(property.initializer)) {
-    return `The ssr option of ${className} must be an object literal`;
+  const ssr = isPropertyAssignment(property) ? unwrapOption(property.initializer) : undefined;
+  if (!ssr || !isObjectLiteralExpression(ssr) || findUnnamedOption(ssr)) {
+    return `The ssr option of ${className} must be an object literal, its options written one by one`;
   }
 
-  const { properties } = property.initializer;
-  const render = properties.find(option => option.name?.getText() === 'render');
+  const render = findOption(ssr, 'render');
   if (!render) {
     return undefined;
   }
 
-  if (!isPropertyAssignment(render) || render.initializer.kind !== SyntaxKind.FalseKeyword) {
+  if (!isPropertyAssignment(render) || unwrapOption(render.initializer).kind !== SyntaxKind.FalseKeyword) {
     return `The ssr.render option of ${className} must be the literal false`;
   }
 
-  const hydrate = properties.find(option => option.name?.getText() === 'hydrate');
-  return hydrate && !(isPropertyAssignment(hydrate) && isStringLiteral(hydrate.initializer)) ? `The ssr.hydrate option of ${className} must be a string literal next to ssr.render` : undefined;
+  const hydrate = findOption(ssr, 'hydrate');
+  return hydrate && !getStringOption(getOptionValue(hydrate)) ? `The ssr.hydrate option of ${className} must be a string literal next to ssr.render` : undefined;
 }
 
 /**
@@ -1063,30 +1091,31 @@ function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<Compone
       return retVal;
     }
 
-    const arg = args[0];
     // Expect an object literal: { selector: '...' }
-    if (!arg || !isObjectLiteralExpression(arg)) {
+    const arg = unwrapOption(args[0]);
+    if (!isObjectLiteralExpression(arg)) {
       return retVal;
     }
 
     for (let i = 0; i < arg.properties.length; i++) {
       const prop = arg.properties[i];
-      if (isPropertyAssignment(prop) && isIdentifier(prop.name)) {
-        switch (prop.name.text) {
+      if (isPropertyAssignment(prop)) {
+        const value = unwrapOption(prop.initializer);
+        switch (getOptionName(prop)) {
           case 'selector':
-            retVal.selector = isStringLiteral(prop.initializer) ? prop.initializer.text : '';
+            retVal.selector = getStringOption(value)?.text ?? '';
             break;
           case 'templateUrl':
-            retVal.templateUrl = isStringLiteral(prop.initializer) ? prop.initializer.text : '';
+            retVal.templateUrl = getStringOption(value)?.text ?? '';
             break;
           case 'styleUrl':
-            retVal.styleUrls = readStyleUrls(prop.initializer);
+            retVal.styleUrls = readStyleUrls(value);
             break;
           case 'extends':
-            retVal.extends = isStringLiteral(prop.initializer) ? prop.initializer.text : undefined;
+            retVal.extends = getStringOption(value)?.text;
             break;
           case 'ssr':
-            retVal.clientOnly = extractClientOnly(prop.initializer);
+            retVal.clientOnly = extractClientOnly(value);
             break;
         }
       }
@@ -1114,12 +1143,13 @@ function extractClientOnly(ssr: Expression): ComponentMetadata['clientOnly'] {
   for (let i = 0; i < ssr.properties.length; i++) {
     const option = ssr.properties[i];
     if (isPropertyAssignment(option)) {
-      switch (option.name.getText()) {
+      const value = unwrapOption(option.initializer);
+      switch (getOptionName(option)) {
         case 'render':
-          render = option.initializer.kind === SyntaxKind.FalseKeyword;
+          render = value.kind === SyntaxKind.FalseKeyword;
           break;
         case 'hydrate':
-          hydrate = isStringLiteral(option.initializer) ? option.initializer.text : undefined;
+          hydrate = getStringOption(value)?.text;
           break;
       }
     }
@@ -1205,15 +1235,66 @@ function toInputDecorator(name: PropertyDecorator['expression']['expression']['t
  *   argument instead of the second.
  * @returns The literal of the alias, `undefined` when the input declares none.
  */
-function findAliasLiteral(decorator: PropertyDecorator, required: boolean): StringLiteral | undefined {
+function findAliasLiteral(decorator: PropertyDecorator, required: boolean): StringLiteralLike | undefined {
+  const options = findInputOptions(decorator, required);
+  return options && getStringOption(getOptionValue(findOption(options, 'alias')));
+}
+
+/**
+ * Finds the options of a decorator declaring an input (see {@link unwrapOption}).
+ *
+ * @param decorator - The `@Property` or `@Model` decorator.
+ * @param required - Whether the decorator is `@Property.required` or `@Model.required`, whose options are its first
+ *   argument instead of the second.
+ * @returns The object literal of the options, `undefined` when the decorator has none, or not as an object literal.
+ */
+function findInputOptions(decorator: PropertyDecorator, required: boolean): ObjectLiteralExpression | undefined {
   const args = decorator.expression.arguments;
   const options = required ? args[0] : args[1];
-  if (!options || !isObjectLiteralExpression(options)) {
-    return undefined;
-  }
+  const value = options && unwrapOption(options);
+  return value && isObjectLiteralExpression(value) ? value : undefined;
+}
 
-  const alias = options.properties.find((prop): prop is Omit<PropertyAssignment, 'initializer'> & { initializer: StringLiteral } => isPropertyAssignment(prop) && isIdentifier(prop.name) && prop.name.text === 'alias' && isStringLiteral(prop.initializer));
-  return alias?.initializer;
+/**
+ * Reports the options of the inputs of a component the compiler cannot read, which it would leave out: options that are
+ * not an object literal, a spread or a computed name among them, an `alias` that is not a string literal.
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the component.
+ * @param klass - The class of the component.
+ */
+function reportInputOptions(errors: WebComponentError[], sourceFile: SourceFile, klass: ClassDeclarationWithName): void {
+  for (let i = 0; i < klass.members.length; i++) {
+    const member = klass.members[i];
+    if (!isPropertyDeclaration(member) || !isIdentifier(member.name)) {
+      continue;
+    }
+
+    let found: { decorator: boolean, required?: true, model?: true } = { decorator: false };
+    const decorator = member.modifiers?.find((modifier): modifier is PropertyDecorator => (found = isPropertyDecorator(modifier, sourceFile)).decorator);
+    const args = decorator?.expression.arguments;
+    const options = args && (found.required ? args[0] : args[1]);
+    if (!options) {
+      continue;
+    }
+
+    const described = `@${found.model ? 'Model' : 'Property'} of ${klass.name.text}.${member.name.text}`;
+    const value = unwrapOption(options);
+    if (!isObjectLiteralExpression(value)) {
+      reportAt(errors, sourceFile, `The options of ${described} must be an object literal: the compiler reads them from the source`, options);
+      continue;
+    }
+
+    const unnamed = findUnnamedOption(value);
+    if (unnamed) {
+      reportAt(errors, sourceFile, `The options of ${described} must be written one by one: the compiler reads them from the source, never through a spread or a computed name`, unnamed);
+    }
+
+    const alias = findOption(value, 'alias');
+    if (alias && !getStringOption(getOptionValue(alias))) {
+      reportAt(errors, sourceFile, `The alias option of ${described} must be a string literal`, alias);
+    }
+  }
 }
 
 /**
@@ -1227,17 +1308,17 @@ function findAliasLiteral(decorator: PropertyDecorator, required: boolean): Stri
  * @returns The name of the attribute, `undefined` when no attribute writes the input.
  */
 function findAttributeName(options: ObjectLiteralExpression, name: string, alias: string | undefined): string | undefined {
-  const option = options.properties.find(property => (isPropertyAssignment(property) || isMethodDeclaration(property)) && isIdentifier(property.name) && property.name.text === 'attribute');
+  const option = findOption(options, 'attribute');
   if (!option) {
     return undefined;
   }
 
-  const value = isPropertyAssignment(option) ? option.initializer : undefined;
+  const value = getOptionValue(option);
   if (value?.kind === SyntaxKind.FalseKeyword) {
     return undefined;
   }
 
-  return value && isStringLiteral(value) ? value.text : toKebabCase(alias ?? name);
+  return getStringOption(value)?.text ?? toKebabCase(alias ?? name);
 }
 
 /**
@@ -1265,8 +1346,8 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
   metadata.declaration = toMemberDeclaration(nameNode, sourceFile);
 
   if (args.length) {
-    const options = required ? args[0] : args[1];
-    const incomingType = options && isObjectLiteralExpression(options) ? findTransformIncomingType(property, name, accessorOwner, options, sourceFile) : undefined;
+    const options = findInputOptions(decorator, required);
+    const incomingType = options ? findTransformIncomingType(property, name, accessorOwner, options, sourceFile) : undefined;
     if (incomingType) {
       metadata.type = incomingType;
     }
@@ -1280,7 +1361,7 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
       };
     }
 
-    const attribute = options && isObjectLiteralExpression(options) ? findAttributeName(options, name, metadata.alias) : undefined;
+    const attribute = options ? findAttributeName(options, name, metadata.alias) : undefined;
     if (attribute !== undefined) {
       metadata.attribute = attribute;
     }
@@ -1307,7 +1388,7 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
  * @returns The type of the incoming value, `undefined` if the property has no `transform` or no type is declared for it.
  */
 function findTransformIncomingType(property: PropertyDeclaration, name: string, accessorOwner: string, options: ObjectLiteralExpression, sourceFile: SourceFile): string | undefined {
-  const transform = options.properties.find(property => (isPropertyAssignment(property) || isMethodDeclaration(property)) && isIdentifier(property.name) && property.name.text === 'transform');
+  const transform = findOption(options, 'transform');
   if (!transform) {
     return undefined;
   }
@@ -1316,8 +1397,8 @@ function findTransformIncomingType(property: PropertyDeclaration, name: string, 
     return `(${accessorOwner}['${name}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
   }
 
-  const callback = isPropertyAssignment(transform) ? transform.initializer : transform;
-  const parameterType = isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback) ? callback.parameters[0]?.type : undefined;
+  const callback = getOptionValue(transform);
+  const parameterType = callback && (isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback)) ? callback.parameters[0]?.type : undefined;
   return parameterType && qualifyType(parameterType, sourceFile);
 }
 

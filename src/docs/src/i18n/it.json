@@ -5168,15 +5168,27 @@
       "fix": "Correggi il percorso, relativo al file del componente."
     },
     "The templateUrl option of XCard must be a string literal - <path>": {
-      "cause": "Un selector, templateUrl o styleUrl dato come costante, template literal o valore calcolato, oppure un’opzione obbligatoria mancante: il plugin li legge dal codice sorgente.",
+      "cause": "Un selector, templateUrl o styleUrl dato come costante o valore calcolato, oppure un’opzione obbligatoria mancante: il plugin li legge dal codice sorgente (un template literal senza sostituzioni, as const e satisfies vengono letti).",
       "fix": "Scrivi il valore come stringa letterale nel decoratore."
     },
     "The options of @WebComponent in XCard must be an object literal - <path>": {
       "cause": "Le opzioni del decoratore passate come variabile, o non passate affatto.",
       "fix": "Scrivi le opzioni come oggetto letterale nel decoratore."
     },
-    "The ssr option of XCard must be an object literal - <path>": {
-      "cause": "L’opzione ssr data come variabile: il plugin deve leggerla dal codice sorgente, per sapere se il componente viene renderizzato solo nel browser.",
+    "The options of @WebComponent in XCard must be written one by one: the compiler reads them from the source, never through a spread or a computed name - <path>": {
+      "cause": "Opzioni di @WebComponent scritte con uno spread (...shared) o un nome calcolato ([key]): il plugin le legge dal codice sorgente, e le tralascerebbe. Lo stesso vale per le opzioni di @Property e @Model.",
+      "fix": "Scrivi ogni opzione nel decoratore."
+    },
+    "The alias option of @Property of XCard.size must be a string literal - <path>": {
+      "cause": "L’alias di un input dato come costante o valore calcolato: il plugin lo legge dal codice sorgente, e legherebbe l’input con il nome della sua proprietà.",
+      "fix": "Scrivi l’alias come stringa letterale."
+    },
+    "The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>": {
+      "cause": "hostDirectives dato come costante o valore calcolato, o con uno spread, o con le proprietà e gli eventi esposti dati così: il plugin lo legge dal codice sorgente, e non esporrebbe nulla.",
+      "fix": "Scrivi le host directive come array letterale nel decoratore, ogni esposizione come stringa letterale o { name, alias } con stringhe letterali."
+    },
+    "The ssr option of XCard must be an object literal, its options written one by one - <path>": {
+      "cause": "L’opzione ssr data come variabile, o con uno spread: il plugin deve leggerla dal codice sorgente, per sapere se il componente viene renderizzato solo nel browser.",
       "fix": "Scrivi ssr come oggetto letterale nel decoratore."
     },
     "The ssr.render option of XCard must be the literal false - <path>": {

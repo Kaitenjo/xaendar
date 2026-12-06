@@ -755,7 +755,22 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The ssr option of XCard must be an object literal - <path>',
+    message: 'The options of @WebComponent in XCard must be written one by one: the compiler reads them from the source, never through a spread or a computed name - <path>',
+    page: 'components/anatomy'
+  },
+  {
+    phase: 'Build',
+    message: 'The alias option of @Property of XCard.size must be a string literal - <path>',
+    page: 'components/inputs'
+  },
+  {
+    phase: 'Build',
+    message: 'The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>',
+    page: 'directives/custom'
+  },
+  {
+    phase: 'Build',
+    message: 'The ssr option of XCard must be an object literal, its options written one by one - <path>',
     page: 'tools/ssr/static-components'
   },
   {

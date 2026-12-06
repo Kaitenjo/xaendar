@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
+import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -196,6 +196,18 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(properties?.get('otherOption')).toMatchObject({ type: 'any', alias: undefined });
       expect(properties?.get('bar')).toMatchObject({ type: propertyType('MyEl', 'bar'), required: true });
       expect(properties?.get('r')).toMatchObject({ name: 'baz', type: propertyType('MyEl', 'baz'), required: true, alias: 'r' });
+    });
+
+    it('reads the options of an input as the runtime does: a template literal, a quoted name, as const, satisfies or parentheses around them', async () => {
+      const properties = (await extract(component(`
+        @Property(1, { alias: \`size\` }) accessor a!: InputSignal<number>;
+        @Property(1, ({ 'alias': 'width' as const, attribute: 'w' as const }) satisfies object) accessor b!: InputSignal<number>;
+        @Property.required(<const>{ attribute: \`h\`, transform: (value: string) => Number(value) }) accessor c!: InputSignal<number>;
+      `)))?.get('MyEl')?.properties;
+
+      expect([...properties!.keys()]).toEqual(['size', 'width', 'c']);
+      expect(properties?.get('width')?.attribute).toBe('w');
+      expect(properties?.get('c')).toMatchObject({ attribute: 'h', type: 'string' });
     });
 
     it('references the types through the accessors of the class, from the module declaring it', async () => {
@@ -652,6 +664,14 @@ describe('findWebComponentErrors', () => {
     return findWebComponentErrors(sourceFile, true)?.map(({ span }) => sourceFile.text.slice(span.start, span.end));
   };
 
+  /**
+   * The message of each error of a component and the text it is reported on.
+   */
+  const reportsOf = (decorator: string, body = '') => {
+    const sourceFile = sourceFileOf(component(body, decorator));
+    return findWebComponentErrors(sourceFile, true).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)]);
+  };
+
   it('finds no error in components with literal options, nor in files without components', () => {
     const errors = errorsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', styleUrl: \'./s.css\', hostDirectives: [Tooltip] })');
     expect(errors).toBeInstanceOf(Array);
@@ -676,7 +696,6 @@ describe('findWebComponentErrors', () => {
 
   it.each([
     ['a constant', '@WebComponent({ selector: \'a-b\', templateUrl: TEMPLATE })', 'templateUrl'],
-    ['a template literal', '@WebComponent({ selector: `a-b`, templateUrl: \'./t\' })', 'selector'],
     ['a shorthand property', '@WebComponent({ selector: \'a-b\', templateUrl })', 'templateUrl']
   ])('reports an option given as %s', (_name, decorator, option) => {
     expect(errorsOf(decorator)).toEqual([`The ${option} option of MyEl must be a string literal`]);
@@ -697,8 +716,9 @@ describe('findWebComponentErrors', () => {
   });
 
   it.each([
-    ['a constant', 'ssr: SSR', 'The ssr option of MyEl must be an object literal'],
-    ['a shorthand property', 'ssr', 'The ssr option of MyEl must be an object literal'],
+    ['a constant', 'ssr: SSR', 'The ssr option of MyEl must be an object literal, its options written one by one'],
+    ['a shorthand property', 'ssr', 'The ssr option of MyEl must be an object literal, its options written one by one'],
+    ['an object with a spread', 'ssr: { ...SSR }', 'The ssr option of MyEl must be an object literal, its options written one by one'],
     ['another value of render', 'ssr: { render: true }', 'The ssr.render option of MyEl must be the literal false'],
     ['a constant as render', 'ssr: { render: RENDER }', 'The ssr.render option of MyEl must be the literal false'],
     ['a shorthand render', 'ssr: { render }', 'The ssr.render option of MyEl must be the literal false'],
@@ -757,11 +777,58 @@ describe('findWebComponentErrors', () => {
     expect(findWebComponentErrors(sourceFileOf(component('', '@WebComponent({ selector: \'a-b\', ssr: { render: false }, templateUrl: \'./t\' })')), true, ssr)).toEqual([]);
   });
 
-  it('reports the required options that are missing, ignoring the properties it does not read', () => {
+  it('reports the required options that are missing, and the spread and the computed names it cannot read', () => {
     expect(errorsOf('@WebComponent({ \'selector\': \'a-b\', ...BASE, [key]: 1, other: 1 })')).toEqual([
-      'The selector option of MyEl must be a string literal',
+      'The options of @WebComponent in MyEl must be written one by one: the compiler reads them from the source, never through a spread or a computed name',
       'The templateUrl option of MyEl must be a string literal'
     ]);
+  });
+
+  it('reads the options written with a quoted name, a template literal without substitutions, as const, satisfies or parentheses', async () => {
+    const decorator = '@WebComponent(({ \'selector\': `a-b` as const, templateUrl: (\'./t\' satisfies string), styleUrl: [`./a.css`]!, ssr: { \'render\': false as const, hydrate: <const>\'idle\' } }) as WebComponentOptions)';
+    expect(errorsOf(decorator)).toEqual([]);
+    expect((await extract(component('', decorator)))?.get('MyEl')).toMatchObject({ selector: 'a-b', templateUrl: './t', styleUrls: ['./a.css'], clientOnly: { hydrate: 'idle' } });
+  });
+
+  it.each([
+    ['a constant', 'hostDirectives: DIRECTIVES', 'The hostDirectives option of MyEl must be an array literal: the compiler reads it from the source', 'DIRECTIVES'],
+    ['a getter', 'get hostDirectives() { return []; }', 'The hostDirectives option of MyEl must be an array literal: the compiler reads it from the source', 'get hostDirectives() { return []; }'],
+    ['properties in a getter', 'hostDirectives: [{ directive: Tip, get properties() { return []; } }]', 'The hostDirectives option of MyEl must expose properties as an array literal', 'get properties() { return []; }'],
+    ['a spread', 'hostDirectives: [...DIRECTIVES]', 'The hostDirectives option of MyEl must list each host directive: the compiler reads it from the source, never through a spread', '...DIRECTIVES'],
+    ['a directive with a spread', 'hostDirectives: [{ ...TIP }]', 'The hostDirectives option of MyEl must write the options of each host directive one by one, never through a spread or a computed name', '...TIP'],
+    ['a directive without class', 'hostDirectives: [{ properties: [] }]', 'The hostDirectives option of MyEl must name the class of each host directive in its directive option', '{ properties: [] }'],
+    ['properties in a constant', 'hostDirectives: [{ directive: Tip, properties: PROPERTIES }]', 'The hostDirectives option of MyEl must expose properties as an array literal', 'PROPERTIES'],
+    ['events given as a constant name', 'hostDirectives: [{ directive: Tip, events: [NAME] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', 'NAME'],
+    ['an event with a constant alias', 'hostDirectives: [{ directive: Tip, events: [{ name: \'a\', alias: ALIAS }] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', '{ name: \'a\', alias: ALIAS }'],
+    ['an event without alias', 'hostDirectives: [{ directive: Tip, events: [{ name: \'a\' }] }]', 'The hostDirectives option of MyEl must expose events as string literals, or objects with a string literal name and alias', '{ name: \'a\' }']
+  ])('reports hostDirectives given as %s', (_name, option, message, text) => {
+    expect(reportsOf(`@WebComponent({ selector: 'a-b', templateUrl: './t', ${option} })`)).toEqual([[message, text]]);
+  });
+
+  it('reports nothing for inputs without options, nor for the other members', () => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', '@Property(1) accessor plain; @Property.required() accessor needed; method() { } #own = 1;')).toEqual([]);
+  });
+
+  it('reports a missing selector', () => {
+    expect(errorsOf('@WebComponent({ templateUrl: \'./t\' })')).toEqual(['The selector option of MyEl must be a string literal']);
+  });
+
+  it('passes over a spread among the host directives once reported, as the host directive errors read them', () => {
+    const sourceFile = sourceFileOf(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', hostDirectives: [...DIRECTIVES, Tip] })'));
+    expect(findHostDirectiveErrors(sourceFile)).toEqual([]);
+  });
+
+  it('reads hostDirectives through as const and satisfies', () => {
+    expect(errorsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\', hostDirectives: [Other, { \'directive\': Tip, properties: [`text`, { name: \'a\', alias: `b` }] as const }] satisfies unknown[] })')).toEqual([]);
+  });
+
+  it.each([
+    ['options in a constant', '@Property(1, OPTIONS)', 'The options of @Property of MyEl.size must be an object literal: the compiler reads them from the source', 'OPTIONS'],
+    ['a spread', '@Property.required({ ...OPTIONS })', 'The options of @Property of MyEl.size must be written one by one: the compiler reads them from the source, never through a spread or a computed name', '...OPTIONS'],
+    ['an alias in a constant', '@Model(1, { alias: ALIAS })', 'The alias option of @Model of MyEl.size must be a string literal', 'alias: ALIAS'],
+    ['an alias in a getter', '@Property(1, { get alias() { return \'a\'; } })', 'The alias option of @Property of MyEl.size must be a string literal', 'get alias() { return \'a\'; }']
+  ])('reports the options of an input given as %s', (_name, decorator, message, text) => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', `${decorator} accessor size;`)).toEqual([[message, text]]);
   });
 
   describe('customized built-in elements', () => {

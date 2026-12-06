@@ -1,5 +1,6 @@
 import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from '@xaendar/internals';
-import { CompilerOptions, Expression, isArrayLiteralExpression, isIdentifier, isObjectLiteralExpression, isPropertyAssignment, isShorthandPropertyAssignment, isStringLiteralLike, Node, ObjectLiteralExpression } from 'typescript';
+import { CompilerOptions, Expression, isArrayLiteralExpression, isObjectLiteralExpression, isPropertyAssignment, isShorthandPropertyAssignment, isSpreadElement, isStringLiteralLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression } from 'typescript';
+import { findOption, findUnnamedOption, getOptionValue, getStringOption, unwrapOption } from '../decorator-options/decorator-options.utils';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
 import { ComponentMetadata } from '../../types/component-metadata.type';
 import type { Exposure } from '../../types/exposure.type';
@@ -160,7 +161,8 @@ export function checkHostDirectives(sources: readonly HostDirectiveSource[], com
  *   an object literal.
  */
 function readHostDirectives(decorator: WebComponentDecorator): HostDirectiveDeclaration[] | undefined {
-  const options = decorator.expression.arguments[0];
+  const argument = decorator.expression.arguments[0];
+  const options = argument && unwrapOption(argument);
   const list = options && isObjectLiteralExpression(options) ? getOptionExpression(options, 'hostDirectives') : undefined;
   if (!list || !isArrayLiteralExpression(list)) {
     return;
@@ -168,7 +170,11 @@ function readHostDirectives(decorator: WebComponentDecorator): HostDirectiveDecl
 
   const declarations = new Array<HostDirectiveDeclaration>();
   for (let i = 0; i < list.elements.length; i++) {
-    const element = list.elements[i];
+    const element = unwrapOption(list.elements[i]);
+    if (isSpreadElement(element)) {
+      continue;
+    }
+
     if (!isObjectLiteralExpression(element)) {
       declarations.push({ directive: element });
       continue;
@@ -191,14 +197,76 @@ function readHostDirectives(decorator: WebComponentDecorator): HostDirectiveDecl
  * @returns The initializer of the property, or the name itself for a shorthand one (`{ directive }`), `undefined` when the object has no such property.
  */
 function getOptionExpression(object: ObjectLiteralExpression, name: string): Expression | undefined {
-  for (let i = 0; i < object.properties.length; i++) {
-    const property = object.properties[i];
-    if (isPropertyAssignment(property) && isIdentifier(property.name) && property.name.text === name) {
-      return property.initializer;
-    }
+  const property = findOption(object, name);
+  return property && (isPropertyAssignment(property) || isShorthandPropertyAssignment(property)) ? getOptionValue(property) as Expression : undefined;
+}
 
-    if (isShorthandPropertyAssignment(property) && property.name.text === name) {
-      return property.name;
+/**
+ * Describes what the compiler cannot read in the `hostDirectives` of a `@WebComponent`, which it would leave out: a
+ * value that is not an array literal, a spread, a host directive whose options are not written one by one or lack
+ * `directive`, exposed `properties` or `events` that are not an array literal of string literals and of objects with a
+ * string literal `name` and `alias`.
+ *
+ * @param option - The `hostDirectives` option, if any.
+ * @param className - The name of the class of the component.
+ * @returns The message and the node of each problem.
+ */
+export function describeUnreadableHostDirectives(option: ObjectLiteralElementLike | undefined, className: string): Array<readonly [string, Node]> {
+  const problems = new Array<readonly [string, Node]>();
+  const list = getOptionValue(option);
+  if (!option) {
+    return problems;
+  }
+
+  const prefix = `The hostDirectives option of ${className}`;
+  if (!list || !isArrayLiteralExpression(list)) {
+    problems.push([`${prefix} must be an array literal: the compiler reads it from the source`, list ?? option]);
+    return problems;
+  }
+
+  for (let i = 0; i < list.elements.length; i++) {
+    const element = unwrapOption(list.elements[i]);
+    if (isSpreadElement(element)) {
+      problems.push([`${prefix} must list each host directive: the compiler reads it from the source, never through a spread`, element]);
+    } else if (isObjectLiteralExpression(element)) {
+      const unnamed = findUnnamedOption(element);
+      if (unnamed) {
+        problems.push([`${prefix} must write the options of each host directive one by one, never through a spread or a computed name`, unnamed]);
+      } else if (!findOption(element, 'directive')) {
+        problems.push([`${prefix} must name the class of each host directive in its directive option`, element]);
+      }
+
+      describeUnreadableExposures(findOption(element, 'properties'), `${prefix} must expose properties`, problems);
+      describeUnreadableExposures(findOption(element, 'events'), `${prefix} must expose events`, problems);
+    }
+  }
+
+  return problems;
+}
+
+/**
+ * Describes what the compiler cannot read in the properties or the events a host directive exposes (see
+ * {@link describeUnreadableHostDirectives}).
+ *
+ * @param option - The `properties` or `events` option, if any.
+ * @param prefix - The start of the messages.
+ * @param problems - The problems, filled.
+ */
+function describeUnreadableExposures(option: ObjectLiteralElementLike | undefined, prefix: string, problems: Array<readonly [string, Node]>): void {
+  const list = getOptionValue(option);
+  if (!option) {
+    return;
+  }
+
+  if (!list || !isArrayLiteralExpression(list)) {
+    problems.push([`${prefix} as an array literal`, list ?? option]);
+    return;
+  }
+
+  for (let i = 0; i < list.elements.length; i++) {
+    const element = unwrapOption(list.elements[i]);
+    if (!isStringLiteralLike(element) && !(isObjectLiteralExpression(element) && getStringOption(getOptionValue(findOption(element, 'name'))) && getStringOption(getOptionValue(findOption(element, 'alias'))))) {
+      problems.push([`${prefix} as string literals, or objects with a string literal name and alias`, element]);
     }
   }
 }
@@ -218,7 +286,7 @@ function readExposures(expression: Expression | undefined): Exposure[] | undefin
 
   const exposures = new Array<Exposure>();
   for (let i = 0; i < expression.elements.length; i++) {
-    const element = expression.elements[i];
+    const element = unwrapOption(expression.elements[i]);
     if (isStringLiteralLike(element)) {
       exposures.push({ name: element.text, alias: element.text, node: element });
     } else if (isObjectLiteralExpression(element)) {
