@@ -169,13 +169,20 @@ describe('createLibraryManifest()', () => {
 });
 
 describe('createLibraryPackageJson()', () => {
-  it('exports the entry and the exported modules with their declarations and the code of the server, requiring the Xaendar packages', () => {
+  it('exports the entry and the exported modules with their declarations and the code of the server, requiring the Xaendar packages, leaving out the fields of the development and naming source files', () => {
     const source = {
       name: '@acme/ui',
       version: '1.4.0',
       description: 'Components',
       scripts: { test: 'xd test' },
       devDependencies: { vitest: '^5.0.0' },
+      files: ['dist'],
+      main: 'src/public-api.ts',
+      module: 'src/public-api.ts',
+      browser: 'src/public-api.ts',
+      typings: 'src/public-api.ts',
+      unpkg: 'dist/ui.js',
+      jsdelivr: 'dist/ui.js',
       peerDependencies: { '@xaendar/core': '^1.0.0', lit: '^3.0.0' },
       peerDependenciesMeta: { lit: { optional: true } }
     };

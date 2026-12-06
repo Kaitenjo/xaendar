@@ -9,9 +9,11 @@ import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
- * The fields of the `package.json` of a library left out of its package: they serve its development only.
+ * The fields of the `package.json` of a library left out of its package: the ones serving its development only, and the
+ * ones naming files of its sources, which the package lays out otherwise (its `exports` and `types` lead to its files):
+ * `files: ["dist"]` kept, `npm publish` of the package packed none of its modules.
  */
-const DEVELOPMENT_FIELDS: ReadonlySet<string> = new Set(['scripts', 'devDependencies']);
+const LEFT_OUT_FIELDS: ReadonlySet<string> = new Set(['scripts', 'devDependencies', 'files', 'main', 'module', 'browser', 'typings', 'unpkg', 'jsdelivr']);
 
 /**
  * The extensions a module referenced by a type of a binding of a library may have, without them in the type: a source
@@ -67,7 +69,7 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
 
 /**
  * Writes the `package.json` of the package of a library: the fields of the one of the library but the ones of its
- * development, an ES module whose `exports` lead its entry (`.`) and the module of each exported component and directive
+ * development and the ones naming its source files, an ES module whose `exports` lead its entry (`.`) and the module of each exported component and directive
  * to their JavaScript, with their declarations (`types`) and, when the library renders on the server, their code for the
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
@@ -83,7 +85,7 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   const result: LibraryPackageJson = {};
   const fields = Object.keys(packageJson);
   for (let i = 0; i < fields.length; i++) {
-    if (!DEVELOPMENT_FIELDS.has(fields[i])) {
+    if (!LEFT_OUT_FIELDS.has(fields[i])) {
       result[fields[i]] = packageJson[fields[i]];
     }
   }
