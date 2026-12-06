@@ -40,13 +40,15 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
- * @throws If the library cannot be read or compiled, or its declarations cannot be emitted.
+ * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, or its folder of the package
+ *   is not one the build may empty (see {@link assertSafeOutDir}).
  */
 export async function buildLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
   const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
   const outDir = resolvePosixPath(process.cwd(), options.outDir);
+  assertSafeOutDir(outDir, library.root, resolvePosixPath(process.cwd(), '.'));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
@@ -72,4 +74,33 @@ export async function buildLibrary(options: BuildLibraryOptions): Promise<void> 
       await copyFile(file, `${outDir}/${PACKAGE_FILES[i]}`);
     }
   }
+}
+
+/**
+ * Checks the folder of the package of a library, which the build empties first: it holds neither the library nor the
+ * folder the build runs from (the workspace), and is inside the latter.
+ *
+ * N.B. Deliberate: Vite empties an `outDir` the build forces it to (`emptyOutDir: true`) without the check it makes on
+ * its own, and an `outDir` of `.` deleted the whole workspace but `.git`. Keep the check before the first build.
+ *
+ * @param outDir - The folder of the package, absolute.
+ * @param root - The folder of the library, absolute.
+ * @param cwd - The folder the build runs from, absolute.
+ * @throws If the folder holds the library or the workspace, or is outside the workspace.
+ */
+function assertSafeOutDir(outDir: string, root: string, cwd: string): void {
+  if (isWithin(root, outDir) || isWithin(cwd, outDir) || !isWithin(outDir, cwd)) {
+    throw new Error(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
+  }
+}
+
+/**
+ * Tells whether a path is a folder or inside it.
+ *
+ * @param path - The path, absolute.
+ * @param folder - The folder, absolute.
+ * @returns `true` when it is.
+ */
+function isWithin(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`);
 }

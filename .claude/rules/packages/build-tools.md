@@ -36,5 +36,6 @@ Only with `ssr.staticComponents`: `findStaticComponents` spreads interactivity t
 - `buildLibrary` (`library/`):
   - fails on a component outside the folder, a selector declared twice, and, before writing anything, a binding type reading a name its module does not export or a source outside the library (the package's declarations would not hold it);
   - `xaendar-elements.d.ts`, `xaendar-jsx.d.ts` (React 19, `on` + exact event name) and `xaendar-vue.d.ts` (`on${Capitalize}` only for lowercase event names, as Vue hyphenates) are written for libraries with components, customized built-in elements left out; `xaendar-manifest.json` is the only manifest (no `custom-elements.json`);
+  - refuses an `outDir` holding the library or the working directory, or outside it (`assertSafeOutDir`): Vite empties it, forced by `emptyOutDir: true`;
   - clears the registry and language service first (libraries build in one process); `withLibraryDependencies` leads workspace dependencies to their builds, so they stay external.
 - Compiled libraries a project depends on are read from their manifests, imported without watching. Their selectors are rejected for project components (`claimSelectors`); one two libraries define is a warning, the first keeping it (the application tells them apart with a scope).

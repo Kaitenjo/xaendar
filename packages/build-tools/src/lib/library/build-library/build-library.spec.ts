@@ -86,6 +86,7 @@ const EXTERNAL = () => false;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(process, 'cwd').mockReturnValue('/ws');
   vi.mocked(readFile).mockResolvedValue('{ "name": "@acme/ui", "version": "1.4.0" }');
   vi.mocked(createLibraryProgram).mockReturnValue(PROGRAM as never);
   vi.mocked(analyzeLibrary).mockResolvedValue(ANALYSIS as never);
@@ -111,6 +112,17 @@ describe('buildLibrary()', () => {
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, '{\n  "schemaVersion": 1\n}\n', 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/package.json`, '{\n  "name": "@acme/ui"\n}\n', 'utf-8');
     expect(copyFile).toHaveBeenCalledExactlyOnceWith(`${ROOT}/README.md`, `${OUT_DIR}/README.md`);
+  });
+
+  it('refuses a folder of the package the build would empty holding the library or the workspace, or outside the workspace', async () => {
+    for (const outDir of ['/ws/libraries/ui', '/ws/libraries', '.', '/', '/elsewhere/ui', '/ws-other']) {
+      await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir, xaendarVersion: '1.2.0' }), outDir).rejects.toThrow('the build empties it first');
+    }
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '.', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws of the library /ws/libraries/ui holds its sources or the workspace');
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' })).rejects.toThrow('is outside the workspace');
+    expect(build).not.toHaveBeenCalled();
+    expect(readFile).not.toHaveBeenCalled();
   });
 
   it('builds the library for the server too when it renders there', async () => {
