@@ -374,6 +374,14 @@ export class Computed<T = any> {
       return false;
     }
 
+    /*
+      Ordinary, so passed over silently: a ~dirty~ Signal stays ~dirty~ when another source changes, and a ~computing~
+      one evaluates again only once its run is done, a source written by the run itself telling the next change
+    */
+    if (this.#state === 'dirty' && newState === 'checked' || this.#state === 'computing' && newState !== 'clean') {
+      return false;
+    }
+
     if (!this.#isValidTransition(this.#state, newState)) {
       if (isDevMode()) {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Computed Signal`);

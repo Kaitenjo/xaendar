@@ -434,6 +434,32 @@ describe('Computed', () => {
       setDevMode(false);
     });
 
+    it('passes over silently, in dev mode too, a dirty Signal marked checked and a computing one marked stale', () => {
+      setDevMode(true);
+      const spy = vi.spyOn(console, 'warn');
+      const a = new State(1);
+      const b = new State(1);
+      const inner = new Computed(() => b.get());
+      const outer = new Computed(() => a.get() + inner.get());
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(outer);
+      outer.get();
+
+      a.set(2);
+      b.set(2);
+      expect(outer.get()).toBe(4);
+      const computing = new Computed(() => 1);
+      computing.setState('computing', PRIVATE);
+      computing.setState('dirty', PRIVATE);
+      computing.setState('checked', PRIVATE);
+      computing.setState('checked', PRIVATE);
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(computing.getState(PRIVATE)).toBe('computing');
+      watcher.unwatch(outer);
+      setDevMode(false);
+    });
+
     it('ignores an invalid transition silently outside dev mode', () => {
       setDevMode(false);
       const spy = vi.spyOn(console, 'warn');
