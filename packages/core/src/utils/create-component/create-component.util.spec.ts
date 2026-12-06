@@ -21,7 +21,7 @@ const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
 const { _scope, forEachChild, EMPTY_LAYOUT, clear, moveTo } = await import('../context/context.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
-const { _createComponent } = await import('./create-component.util');
+const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional
@@ -282,6 +282,16 @@ describe('_createComponent', () => {
 
     expect(element.internalValue()).toBe('second');
     expect(element.value()).toBe(7);
+  });
+
+  it('sets once the inputs it is given, as the server does, an exposed one into its directive, a group whose condition fails left out', () => {
+    const element = new Tipped();
+    _setCreatedInputs(element, Tipped, [{ condition: () => false, tip: () => 'never' }]);
+    expect((element.hostDirectives.get(Hint) as Hint).text()).toBe('');
+
+    _setCreatedInputs(element, Tipped, [{ condition: () => true, tip: () => 'given' }]);
+    expect((element.hostDirectives.get(Hint) as Hint).text()).toBe('given');
+    expect(() => _setCreatedInputs(element, Tipped, [{ nope: () => 1 } as never])).toThrow('nope');
   });
 
   it('binds an input a host directive exposes by the name it is exposed with, setting it into the directive', async () => {

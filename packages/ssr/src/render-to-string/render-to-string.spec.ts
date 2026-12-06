@@ -195,6 +195,30 @@ describe('renderToString', () => {
     ].join(''));
   });
 
+  it('sets once the inputs of a component createComponent creates on the server, and rejects a name that is no input, as in the browser', async () => {
+    class MakerElement extends CustomElement {
+      public summary = '';
+      public extra: Record<string, () => unknown> = {};
+
+      public onInit(): void {
+        const { element } = this.createComponent(UserBadgeElement, { target: undefined as never, properties: [{ ...this.extra }, { condition: () => true, label: () => 'given' }, { condition: () => false, admin: () => true }] as never });
+        this.summary = `${element.label()} ${element.admin()}`;
+      }
+    }
+    customElements.define('maker-element', MakerElement);
+    _defineServerRender(MakerElement, await compile('<p>{ summary }</p>'));
+
+    expect(await renderToString(MakerElement)).toBe('<maker-element><template shadowrootmode="open"><p><!---->given false</p></template></maker-element>');
+
+    class WrongMakerElement extends MakerElement {
+      public override extra = { nope: () => 1 };
+    }
+    customElements.define('wrong-maker-element', WrongMakerElement);
+    _defineServerRender(WrongMakerElement, await compile('<p>{ summary }</p>'));
+
+    await expect(renderToString(WrongMakerElement)).rejects.toThrow('nope');
+  });
+
   it('writes the pieces of the content of an element not decoded so that no two of them side by side end it', async () => {
     class CodeElement extends CustomElement {
       public lt = '<';

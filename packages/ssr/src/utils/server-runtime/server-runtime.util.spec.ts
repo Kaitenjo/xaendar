@@ -9,13 +9,25 @@ await vi.hoisted(async () => {
 
 import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
 
-const { _getComponentRuntime, CustomElement } = await import('@xaendar/core');
+const { _getComponentRuntime, CustomElement, createScope } = await import('@xaendar/core');
 const { _createServerRuntime, _renderInTree, _runOnServer } = await import('./server-runtime.util');
 
 class ProbeElement extends CustomElement { }
 customElements.define('runtime-probe', ProbeElement);
 
 describe('_createServerRuntime', () => {
+  it('constructs a component of a scope in the registry of the scope, as the browser creates it', () => {
+    class ScopedProbeElement extends CustomElement { }
+    const scope = createScope('runtime-scope', { elements: { 'scoped-probe': ScopedProbeElement } });
+    const runtime = _createServerRuntime(undefined);
+
+    const { element } = runtime.createComponent(() => undefined as never, ScopedProbeElement, { target: undefined as never, scope });
+
+    expect(element.localName).toBe('scoped-probe');
+    expect(element.customElementRegistry).toBe(scope.registry);
+    expect(() => new ScopedProbeElement()).toThrow('Illegal constructor');
+  });
+
   it('creates a runtime whose effects do not run and whose components are constructed without being rendered', () => {
     const fn = vi.fn();
     const runtime = _createServerRuntime(undefined);

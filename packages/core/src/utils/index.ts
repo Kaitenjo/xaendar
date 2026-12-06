@@ -21,6 +21,7 @@ export { createComponent } from './component-creation/component-creation.util';
 export * from './component-runtime/component-runtime.util';
 export { _setContentTemplates } from './content-templates/content-templates.util';
 export { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set } from './context/context.util';
+export { _setCreatedInputs } from './create-component/create-component.util';
 export { _createElement, _createMATHMLElement, _createSVGElement } from './create-element/create-element.util';
 export { customElementOf } from './custom-element-of/custom-element-of.util';
 export { _defer } from './defer/defer.util';

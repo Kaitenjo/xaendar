@@ -943,7 +943,7 @@ export function _resetProperty(_context: _Context, target: Element | BindingHost
  * @param attribute - The input, by the name it is exposed with, whose value is the literal.
  */
 export function _setExposedInput(_context: _Context, element: Element, attribute: RenderElementAttribute): void {
-  updateExposedInput(element, attribute.name, attribute.value);
+  _updateExposedInput(element, attribute.name, attribute.value);
 }
 
 /**
@@ -955,7 +955,7 @@ export function _setExposedInput(_context: _Context, element: Element, attribute
  * @param attribute - The input, by the name it is exposed with, whose value is the expression.
  */
 export function _setExpressionExposedInput(context: _Context, element: Element, attribute: RenderElementAttributeTemplateValue): void {
-  updateExposedInput(element, attribute.name, evaluate(attribute, context));
+  _updateExposedInput(element, attribute.name, evaluate(attribute, context));
 }
 
 /**
@@ -993,7 +993,7 @@ export function _resetExposedInput(_context: _Context, element: Element, attribu
  * @param name - The name the input is exposed with.
  * @param value - The new value.
  */
-function updateExposedInput(element: Element, name: string, value: unknown): void {
+export function _updateExposedInput(element: Element, name: string, value: unknown): void {
   element instanceof CustomElement ? _exposedInputOf(element, name).set(value, INPUT_SIGNAL_SET_SYMBOL) : _keepPendingInput(element, name, value);
 }
 

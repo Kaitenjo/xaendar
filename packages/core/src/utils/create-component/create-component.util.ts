@@ -19,7 +19,7 @@ import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { _resolveHostDirectives } from '../host-directives/host-directives.util';
 import { _toPropertyName } from '../input-names/input-names.util';
-import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput } from '../render-element/render-element.util';
+import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 
 /**
@@ -118,6 +118,41 @@ export function _createComponent<
       clear(context);
     }
   };
+}
+
+/**
+ * Sets once the inputs `createComponent` gives a component, as the server does, which renders nothing reactive: the
+ * groups without condition, and the ones whose condition holds. The names are checked as in the browser (an input bound
+ * twice, by the name of its property while it declares an alias, a required one left out, a name that is no input).
+ *
+ * @param element - The element of the component.
+ * @param component - The class of the component.
+ * @param properties - The groups of inputs, as `createComponent` takes them.
+ * @throws As `createComponent`, for the inputs.
+ */
+export function _setCreatedInputs<Component extends CustomElement>(element: Component, component: Constructor<Component>, properties: CreateComponentOptions<Component, readonly CustomDirective[]>['properties']): void {
+  const { attributes, conditionalBindings } = collectBindings(component, properties, undefined);
+  setInputsOnce(element, attributes);
+  for (let i = 0; i < conditionalBindings.length; i++) {
+    const branch = conditionalBindings[i].branches[0];
+    if ((branch.condition as NoArgsFunction<unknown>)()) {
+      setInputsOnce(element, branch.attributes);
+    }
+  }
+}
+
+/**
+ * Sets inputs to the values their getters give now (see {@link _setCreatedInputs}).
+ *
+ * @param element - The element of the component.
+ * @param attributes - The inputs, with the getters of their values.
+ */
+function setInputsOnce(element: CustomElement, attributes: readonly Bindings['attributes'][number][]): void {
+  for (let i = 0; i < attributes.length; i++) {
+    const { name, value, setter } = attributes[i];
+    const read = (value as NoArgsFunction<unknown>)();
+    setter === _setReactiveExposedInput ? _updateExposedInput(element, name, read) : _updateInput(element, name, read);
+  }
 }
 
 /**

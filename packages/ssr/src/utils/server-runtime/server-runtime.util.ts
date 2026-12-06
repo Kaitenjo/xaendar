@@ -1,6 +1,7 @@
-import { _getComponentRuntime, _setComponentRuntime, type _ComponentRuntime } from '@xaendar/core';
+import { _getComponentRuntime, _setComponentRuntime, _setCreatedInputs, type _ComponentRuntime } from '@xaendar/core';
 import type { NoArgsFunction } from '@xaendar/types';
 import { ServerDocument } from '../../dom/server-document/server-document';
+import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
 import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { RenderOptions } from '../../types/render-options.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
@@ -15,9 +16,24 @@ function noop(): void {
 }
 
 /**
+ * Creates a component on the server: constructed in the registry of its scope, if any, its inputs set once to the values
+ * their getters give, checked as in the browser; never rendered nor appended, the server writing no node.
+ *
+ * @param _owner - What would own the component in the browser.
+ * @param component - The class of the component.
+ * @param options - The options of `createComponent`: its scope and its inputs are read.
+ * @returns The component, whose destruction does nothing.
+ */
+const createComponent: _ComponentRuntime['createComponent'] = (_owner, component, options) => {
+  const element = options.scope ? constructInRegistry(component, options.scope.registry) : new component();
+  _setCreatedInputs(element, component, options.properties);
+  return { element, destroy: noop };
+};
+
+/**
  * Creates the runtime the components and the custom directives use while a page is rendered on the server: an effect
- * does not run, a component created by `createComponent` is constructed without being rendered, since the server writes
- * HTML once and has no document to append it to, `onLeave` registers nothing, and `getTransferState` reads the transfer state of that page. The
+ * does not run, a component created by `createComponent` is constructed without being rendered, its inputs set once (see
+ * {@link createComponent}), since the server writes HTML once and has no document to append it to, `onLeave` registers nothing, and `getTransferState` reads the transfer state of that page. The
  * events the components listen to are collected in it, for the event contract of the page, and the inline styles of the
  * elements written around the root of the page, for the `<style>` before it. The page has a document of its own, the
  * parent of its root (see `ServerElement.parentNode`).
@@ -34,7 +50,7 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
     parent: new ServerDocument(),
     started: [],
     effect: () => noop,
-    createComponent: (_owner, component) => ({ element: new component(), destroy: noop }),
+    createComponent,
     getTransferState: key => state && Object.hasOwn(state, key) ? state[key] : undefined,
     onLeave: noop
   };
