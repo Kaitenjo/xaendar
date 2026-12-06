@@ -39,6 +39,15 @@ describe('findUnusedImports', () => {
     expect(await unusedIn(`${imports}<p>text</p>`)).toEqual([['Child', 'Child'], ['Tooltip', 'Tooltip'], ['Media as M', 'M']]);
   }, TIMEOUT);
 
+  it('counts a scope qualifying a tag or a directive, and finds one qualifying none', async () => {
+    project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nimport { Tooltip } from \'./directives\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child }, directives: { tip: Tooltip } });\n');
+    const scopes = '@import { legacy } from \'./scopes\';\n';
+
+    expect(await unusedIn(`${scopes}<legacy:old-child label="a"></legacy:old-child>`)).toBeUndefined();
+    expect(await unusedIn(`${scopes}<b @@legacy:tip>x</b>`)).toBeUndefined();
+    expect(await unusedIn(`${scopes}<p>text</p>`)).toEqual([['legacy', 'legacy']]);
+  }, TIMEOUT);
+
   it('finds nothing in a template without imports', async () => {
     expect(await unusedIn('<p>text</p>')).toBeUndefined();
   }, TIMEOUT);
