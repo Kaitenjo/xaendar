@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
+import { addToSmallSet, deleteFromSmallSet, emptySmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
 import { NoArgsVoidFunction } from '@xaendar/types';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
 import { isDevMode } from '../../utils/dev-mode/dev-mode';
+import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
 import { Computed } from '../computed/computed';
@@ -168,7 +169,8 @@ export class State<T = any> {
     if (!this.#equals.call(this, this.#value, newValue)) {
       this.#value = newValue;
       GLOBAL_STATE.version++;
-      forEachInSmallSet(this.#sinks, markSinkDirty, undefined);
+      // A Watcher whose notify throws does not keep the next sinks from being told: its exception is thrown afterwards
+      forEachSettled(this.#sinks, markSinkDirty, undefined);
     }
   }
 

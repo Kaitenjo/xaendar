@@ -4,6 +4,7 @@ import { ComputedState } from '../../types/computed-state.type';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
 import { isDevMode } from '../../utils/dev-mode/dev-mode';
+import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
 import { State } from '../state/state';
@@ -339,19 +340,34 @@ export class Computed<T = any> {
 
     // Marked stale when it became live, it told no sink yet: the first change reaching it does (see `addSink`)
     const notifies = (newState === 'dirty' || newState === 'checked') && Computed.#takeUnnotified(this);
-    if (notifies) {
-      forEachInSmallSet(this.#sinks, Computed.#markSinkChecked, undefined);
-    }
 
-    if (this.#state === newState || (notifies && this.#state === 'dirty')) {
-      return;
+    /*
+      The state changes before the sinks are told: a Watcher whose notify throws does not keep this Signal, nor the next
+      sinks, from the change, its exception thrown once every sink is told
+    */
+    // ~dirty~ and told now, it stays ~dirty~
+    const changed = !(notifies && this.#state === 'dirty') && this.#changeState(newState);
+    if (changed || notifies) {
+      forEachSettled(this.#sinks, Computed.#markSinkChecked, undefined);
+    }
+  }
+
+  /**
+   * Moves this Signal to a new evaluation state, when the transition is allowed (see {@link setState}).
+   *
+   * @param newState - The target state.
+   * @returns `true` when this Signal became `~dirty~` or `~checked~`, and its sinks are to be told.
+   */
+  #changeState(newState: ComputedState): boolean {
+    if (this.#state === newState) {
+      return false;
     }
 
     // A source changed while this Signal computes: its run is not done again, but the source must tell the next change
     if (this.#state === 'computing' && newState === 'checked' && !Computed.#changedWhileComputing.has(this)) {
       Computed.#changedWhileComputing.add(this);
       Computed.#changedWhileComputingCount++;
-      return;
+      return false;
     }
 
     if (!this.#isValidTransition(this.#state, newState)) {
@@ -359,14 +375,11 @@ export class Computed<T = any> {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Computed Signal`);
         console.warn(new Error().stack)
       }
-      return;
+      return false;
     }
 
     this.#state = newState;
-
-    if (this.#state === 'dirty' || this.#state === 'checked') {
-      forEachInSmallSet(this.#sinks, Computed.#markSinkChecked, undefined);
-    }
+    return newState === 'dirty' || newState === 'checked';
   }
 
   /**
@@ -517,8 +530,16 @@ export class Computed<T = any> {
       Unwatched by it (an effect disposing itself), it left only the sources read until then: it leaves every previous
       one, the ones it read again after included, a source it left already ignoring it (see `removeSink`)
     */
+    let unlinkFailed = false;
+    let unlinkError: unknown;
     if (live) {
-      forEachInSmallSet(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
+      // An `unwatched` callback throwing leaves the evaluation to end: ~computing~ for good, every later read was a cycle
+      try {
+        forEachSettled(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
+      } catch (err) {
+        unlinkFailed = true;
+        unlinkError = err;
+      }
     }
     this.#version = GLOBAL_STATE.version;
     if (Computed.#changedWhileComputingCount && Computed.#changedWhileComputing.delete(this)) {
@@ -541,17 +562,19 @@ export class Computed<T = any> {
     */
     if (!this.#hasValue) {
       this.#hasValue = true;
-      return;
-    }
-
-    /*
-      Watchers are skipped: they were already notified when this Signal left ~clean~,
-      notifying them again from a recalculation would schedule a run with nothing pending
-    */
-    if (outcome === 'dirty') {
-      forEachInSmallSet(this.#sinks, Computed.#markSinkDirty, undefined);
+    } else if (outcome === 'dirty') {
+      /*
+        Watchers are skipped: they were already notified when this Signal left ~clean~,
+        notifying them again from a recalculation would schedule a run with nothing pending
+      */
+      forEachSettled(this.#sinks, Computed.#markSinkDirty, undefined);
     } else {
       this.#propagateClean();
+    }
+
+    // Thrown once the evaluation is over: the value is computed, and read without evaluating again
+    if (unlinkFailed) {
+      throw unlinkError;
     }
   }
 

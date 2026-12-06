@@ -823,6 +823,60 @@ describe('Computed', () => {
   });
 
   describe('notification propagation', () => {
+    it('tells every sink of a change though the notify of a Watcher throws, then throws its exception', () => {
+      const state = new State(1);
+      const failing = new Watcher(() => {
+        throw new Error('notify');
+      });
+      failing.watch(state);
+      const doubled = new Computed(() => state.get() * 2);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(doubled);
+      doubled.get();
+
+      expect(() => state.set(2)).toThrow('notify');
+      expect(state.get()).toBe(2);
+      expect(watcher.getPending()).toEqual([doubled]);
+      expect(doubled.get()).toBe(4);
+    });
+
+    it('tells every sink of a Computed made stale though the notify of a Watcher of another one throws', () => {
+      const state = new State(1);
+      const first = new Computed(() => state.get());
+      const second = new Computed(() => state.get() + 1);
+      const reader = new Computed(() => first.get() + second.get());
+      const failing = new Watcher(() => {
+        throw new Error('notify');
+      });
+      failing.watch(first);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(reader);
+      reader.get();
+
+      expect(() => state.set(2)).toThrow('notify');
+      expect(watcher.getPending()).toEqual([reader]);
+      expect(reader.get()).toBe(5);
+    });
+
+    it('ends its evaluation though the unwatched callback of a source it no longer reads throws, then throws its exception', () => {
+      const unwatched = vi.fn(() => {
+        throw new Error('unwatched');
+      });
+      const source = new State(1, { unwatched });
+      const flag = new State(true);
+      const computed = new Computed(() => flag.get() ? source.get() : 0);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(computed);
+      computed.get();
+
+      flag.set(false);
+      expect(() => computed.get()).toThrow('unwatched');
+      expect(computed.get()).toBe(0);
+      expect(source.hasSinks(PRIVATE)).toBe(false);
+      flag.set(true);
+      expect(computed.get()).toBe(1);
+    });
+
     it('notifies Watcher sinks when value changes', () => {
       const state = new State(1);
       const computed = new Computed(() => state.get());
