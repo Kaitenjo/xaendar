@@ -4422,7 +4422,7 @@
             "p2": "Registra gli eventi che i template e gli <code>@HostListener</code> della pagina ascoltano, sul documento e su ogni shadow root, perché <code>change</code> e <code>submit</code> non escono da uno shadow root. Un click registrato su un contenuto che aspetta <code>interaction</code> conta: idrata il contenuto senza un secondo click.",
             "submit": {
               "title": "Form",
-              "p1": "Un invio non può aspettare, perché il browser lascerebbe la pagina. Il server segna con <code>data-xd-submit</code> un form che è, o sta dentro, un elemento con <code>(submit)</code>: il contract ne trattiene l’invio e lo ripete. Ogni altro form viene inviato normalmente."
+              "p1": "Un invio non può aspettare, perché il browser lascerebbe la pagina. Il server segna con <code>data-xd-submit</code> un form che è, o sta dentro, un elemento con <code>(submit)</code>, o che ascolta <code>submit</code> con <code>@HostListener</code> (suo, di una direttiva o di una host directive): il contract ne trattiene l’invio e lo ripete. Ogni altro form viene inviato normalmente."
             },
             "csp": {
               "title": "Content-Security-Policy",
@@ -4438,7 +4438,7 @@
             },
             "callout2": {
               "heading": "Cosa non può fare l’event contract",
-              "body": "<p>L’azione predefinita di un evento avviene prima che arrivi il runtime: un link il cui <code>(click)</code> chiama <code>preventDefault()</code> viene seguito, e un <code>submit</code> ascoltato solo con <code>@HostListener</code> o da una direttiva lascia la pagina, perché nessuno dei due è su un elemento che il server può marcare. Il contract tiene i primi 256 eventi, il che copre la pagina che non carica mai il runtime, perché fatta solo di componenti statici.</p>"
+              "body": "<p>L’azione predefinita di un evento avviene prima che arrivi il runtime: un link il cui <code>(click)</code> chiama <code>preventDefault()</code> viene seguito. Un <code>submit</code> viene trattenuto solo sui form che il server marca (vedi sopra). Il contract tiene i primi 256 eventi, il che copre la pagina che non carica mai il runtime, perché fatta solo di componenti statici.</p>"
             }
           }
         },

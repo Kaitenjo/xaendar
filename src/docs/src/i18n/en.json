@@ -4422,7 +4422,7 @@
             "p2": "It records the events the templates and the <code>@HostListener</code> of the page listen to, on the document and on every shadow root, since <code>change</code> and <code>submit</code> do not leave a shadow root. A click recorded on content waiting for <code>interaction</code> counts: it hydrates the content without a second click.",
             "submit": {
               "title": "Forms",
-              "p1": "A submission cannot wait, since the browser would leave the page. The server marks with <code>data-xd-submit</code> a form that is, or is inside, an element with <code>(submit)</code>: the contract holds its submission and replays it. Any other form is submitted as usual."
+              "p1": "A submission cannot wait, since the browser would leave the page. The server marks with <code>data-xd-submit</code> a form that is, or is inside, an element with <code>(submit)</code>, or listening to <code>submit</code> with <code>@HostListener</code> (its own, of a directive or of a host directive): the contract holds its submission and replays it. Any other form is submitted as usual."
             },
             "csp": {
               "title": "Content-Security-Policy",
@@ -4438,7 +4438,7 @@
             },
             "callout2": {
               "heading": "What the event contract cannot do",
-              "body": "<p>The default action of an event happens before the runtime is there: a link whose <code>(click)</code> calls <code>preventDefault()</code> is followed, and a <code>submit</code> listened to only with <code>@HostListener</code> or by a directive leaves the page, as neither is on an element the server can mark. The contract keeps the first 256 events, which covers the page that never loads the runtime, being made only of static components.</p>"
+              "body": "<p>The default action of an event happens before the runtime is there: a link whose <code>(click)</code> calls <code>preventDefault()</code> is followed. A <code>submit</code> is held only on the forms the server marks (see above). The contract keeps the first 256 events, which covers the page that never loads the runtime, being made only of static components.</p>"
             }
           }
         },
