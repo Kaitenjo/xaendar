@@ -1,4 +1,4 @@
-import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
+import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
 import { type CompilerOptions, createSourceFile, ScriptTarget } from 'typescript';
 import { readDocument } from '../language-service/language-service';
 import type { MetadataEntry } from '../types/metadata-entry.type';
@@ -17,7 +17,8 @@ const DECLARATION_DECORATOR = /@(?:WebComponent|Directive)\s*\(/;
  * the implementation of the `ContextCache` the compiler resolves the `@import`s of a template through.
  *
  * The metadata of a file are extracted again whenever its text changes, the unsaved one of an open document
- * included (see `readDocument`), or when the file is invalidated explicitly.
+ * included (see `readDocument`), or when the file, or a file declaring one of the base classes of its components and
+ * directives, is invalidated explicitly.
  */
 export class TemplateMetadataCache implements ContextCache {
   /**
@@ -172,7 +173,8 @@ export class TemplateMetadataCache implements ContextCache {
   }
 
   /**
-   * Discards the metadata extracted from a file, e.g. when it changes on disk.
+   * Discards the metadata extracted from a file, e.g. when it changes on disk, and the ones of the files whose
+   * components and directives inherit from a class it declares.
    *
    * @param fileName - The path of the file.
    */
@@ -180,6 +182,22 @@ export class TemplateMetadataCache implements ContextCache {
     const key = normalizeFileName(fileName);
     this._entries.delete(key);
     this._withoutDeclarations.delete(key);
+    for (const [entryKey, { dependencies }] of this._entries) {
+      if (dependencies.has(key)) {
+        this._entries.delete(entryKey);
+      }
+    }
+  }
+
+  /**
+   * Returns the other files the metadata of a file were read from: the ones declaring the base classes of its
+   * components and directives.
+   *
+   * @param fileName - The path of the file.
+   * @returns Their normalized paths, none when the metadata of the file were not extracted.
+   */
+  public getDependencies(fileName: string): ReadonlySet<string> {
+    return this._entries.get(normalizeFileName(fileName))?.dependencies ?? new Set();
   }
 
   /**
@@ -238,7 +256,15 @@ export class TemplateMetadataCache implements ContextCache {
       }
     }
 
-    this._entries.set(key, { text, metadatas });
+    const dependencies = new Set<string>();
+    for (const { typescriptNodes: { klass } } of metadatas.values()) {
+      const files = findInheritanceFiles({ sourceFile, declaration: klass }, this._compilerOptions);
+      for (let i = 0; i < files.length; i++) {
+        dependencies.add(normalizeFileName(files[i]));
+      }
+    }
+
+    this._entries.set(key, { text, metadatas, dependencies });
     return metadatas;
   }
 }

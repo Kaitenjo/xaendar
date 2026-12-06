@@ -34,6 +34,8 @@ describe('analyzeTemplate', () => {
     expect([...analysis!.dependencies].sort()).toEqual([
       normalizeFileName(project.path('src/app.ts')),
       normalizeFileName(project.path('src/child.ts')),
+      // The base class of Child, whose events it inherits
+      normalizeFileName(project.path('src/child-base.ts')),
       normalizeFileName(project.path('src/directives.ts')),
       normalizeFileName(project.path('stubs/core.ts'))
     ].sort());
@@ -232,6 +234,21 @@ describe('analyzeTemplate', () => {
       expect(getTemplateHover(analysis!, 6)?.contents).toContain('title');
     } finally {
       project.write('tsconfig.json', original);
+    }
+  }, TIMEOUT);
+
+  it('reads again the inputs and the events a component inherits once the file of its base class is invalidated', async () => {
+    const original = readFileSync(project.path('src/child-base.ts'), 'utf8');
+    const events = async () => [...(await project.analyze('@import { Child } from \'./child\';\n<my-child label="a"></my-child>')).analysis!.metadatas[0].events.keys()];
+    try {
+      expect(await events()).not.toContain('bumped');
+      project.write('src/child-base.ts', original.replace('export class ChildBase {', 'export class ChildBase {\n  @Event() accessor bumped!: Output<void>;'));
+      invalidateTemplateMetadata(project.path('src/child-base.ts'));
+
+      expect(await events()).toContain('bumped');
+    } finally {
+      project.write('src/child-base.ts', original);
+      invalidateTemplateMetadata(project.path('src/child-base.ts'));
     }
   }, TIMEOUT);
 
