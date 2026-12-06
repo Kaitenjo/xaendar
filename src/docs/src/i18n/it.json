@@ -4575,7 +4575,7 @@
           "optOut": {
             "title": "Tenere un componente nel bundle"
           },
-          "p5": "Alcune cose sfuggono alla build: uno script che chiama un metodo dell’elemento, oppure <code>customElements.whenDefined()</code> e <code>:defined</code> in un foglio di stile, che aspettano una definizione che non arriva mai. <code>ssr: { static: false }</code> tiene un componente del genere nel bundle, e lo stesso fanno <code>ssr: { hydrate }</code> e <code>ssr: { render: false }</code>, perché chiedono qualcosa al browser. <code>true</code> non è un valore: solo la build lascia fuori un componente.",
+          "p5": "Alcune cose sfuggono alla build: uno script che chiama un metodo dell’elemento, oppure <code>customElements.whenDefined()</code> e <code>:defined</code> in un foglio di stile, che aspettano una definizione che non arriva mai. Lo stesso fa <code>@xaendar/di</code>: un componente interattivo con degli inizializzatori (<code>provideInitializer</code>, <code>waitForConnection</code>) dentro uno statico aspetta che quello statico venga definito, e non parte mai. <code>ssr: { static: false }</code> tiene un componente del genere nel bundle, e lo stesso fanno <code>ssr: { hydrate }</code> e <code>ssr: { render: false }</code>, perché chiedono qualcosa al browser. <code>true</code> non è un valore: solo la build lascia fuori un componente.",
           "report": {
             "title": "Il report della build"
           },

@@ -4575,7 +4575,7 @@
           "optOut": {
             "title": "Keeping a component in the bundle"
           },
-          "p5": "Some things are out of sight of the build: a script calling a method of the element, or <code>customElements.whenDefined()</code> and <code>:defined</code> in a stylesheet, which wait for a definition that never comes. <code>ssr: { static: false }</code> keeps such a component in the bundle, and so do <code>ssr: { hydrate }</code> and <code>ssr: { render: false }</code>, since they ask for something in the browser. <code>true</code> is not a value: only the build leaves a component out.",
+          "p5": "Some things are out of sight of the build: a script calling a method of the element, or <code>customElements.whenDefined()</code> and <code>:defined</code> in a stylesheet, which wait for a definition that never comes. So does <code>@xaendar/di</code>: an interactive component holding initializers (<code>provideInitializer</code>, <code>waitForConnection</code>) inside a static one waits for the static one to be defined, and never starts. <code>ssr: { static: false }</code> keeps such a component in the bundle, and so do <code>ssr: { hydrate }</code> and <code>ssr: { render: false }</code>, since they ask for something in the browser. <code>true</code> is not a value: only the build leaves a component out.",
           "report": {
             "title": "The report of the build"
           },
