@@ -260,7 +260,10 @@ describe('typeCheckElement', () => {
         ['the attribute an SVG animation writes', '<animate to="{ url }" attributeName="{ name }" />', 'Binding attributeName chooses the attribute the animation writes'],
         ['a value of an SVG animation writing an href', '<set attr.attributename="href" to="{ url }" />', 'Binding to writes into href a value of the application'],
         ['the pragma of a meta', '<meta http-equiv="{ pragma }" />', 'Binding http-equiv chooses the pragma of the <meta>'],
-        ['the page of a refresh', '<meta http-equiv="refresh" content="{ page }" />', 'Binding content writes the page a refresh of the <meta> goes to']
+        ['the page of a refresh', '<meta http-equiv="refresh" content="{ page }" />', 'Binding content writes the page a refresh of the <meta> goes to'],
+        ['a value of an SVG animation whose branch animates an href', '<set @if (on) { attributeName="href" to="{ url }" } />', 'Binding to writes into href a value of the application'],
+        ['a value of an SVG animation a nested branch makes animate an href', '<set to="{ url }" @if (on) { @switch (mode) { @case (1) { attributeName="href" } } } />', 'Binding to writes into href a value of the application'],
+        ['the page of a refresh a branch writes', '<meta content="{ page }" @if (on) { http-equiv="refresh" } />', 'Binding content writes the page a refresh of the <meta> goes to']
       ])('rejects a value bound to %s', (_description, template, message) => {
         expect(() => run(template, metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).toThrow(message);
       });
@@ -269,6 +272,7 @@ describe('typeCheckElement', () => {
         expect(text(run('<iframe onload="init()" srcdoc="<p>a</p>" sandbox="allow-scripts"></iframe>'))).toEqual([]);
         expect(text(run('<animate attributeName="opacity" to="{ level }" />'))).toEqual(['root.level;']);
         expect(text(run('<meta name="theme" content="{ theme }" />'))).toEqual(['root.theme;']);
+        expect(() => run('<set @if (on) { attributeName="opacity" to="{ level }" } @else { attributeName="href" to="#a" } />')).not.toThrow();
         expect(() => run('<my-el onToggle="{ handler }"></my-el>', metadata({ onToggle: new ComponentPropertyMetadata('onToggle', 'string') }))).not.toThrow();
 
         const context = new TypeCheckContext();

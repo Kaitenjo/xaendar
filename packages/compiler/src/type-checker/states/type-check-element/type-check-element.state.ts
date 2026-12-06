@@ -932,26 +932,100 @@ function typeCheckNativeBindings(node: ElementNode, nativeEvents: NativeEvents, 
  * @param context - Current type-check scope.
  * @throws If the attribute is bound to an expression and the browser runs its value, or it lifts a restriction.
  */
-function assertSafeBinding({ name, attribute, value, span }: AttributeNode, element: ElementNode, context: TypeCheckContext): void {
+function assertSafeBinding(node: AttributeNode, element: ElementNode, context: TypeCheckContext): void {
+  const { name, attribute, value, span } = node;
   if (typeof value === 'string' || !context.rejectUnsafeBindings) {
     return;
   }
 
   const written = attribute ?? name;
-  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeElementAttribute(element.tagName, written, { getAttribute: attributeName => readStaticAttribute(element, attributeName) });
+  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeInBranches(element, node, written);
   if (unsafe) {
     throw new Error(`Binding ${name} ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
   }
 }
 
 /**
- * Reads the value an element writes in the template for an attribute, its name in any case, `attr.` included.
+ * Tells why binding an attribute of an element is unsafe for the static attributes it reads (see
+ * `describeUnsafeElementAttribute`), with the ones of the element alone and with each branch of its conditional bindings
+ * applied, nested ones included: `<set @if (on) { attributeName="href" to="{ url }" } />` animates an `href` once `on`.
+ * Only the branches applying with the binding count: a binding of a branch is not checked with its sibling branches.
  *
  * @param element - The element.
- * @param name - The name of the attribute.
- * @returns The value, `undefined` for an attribute the element does not write, or binds to an expression.
+ * @param binding - The attribute bound, of the element or of one of its branches.
+ * @param name - The name of the attribute bound.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
  */
-function readStaticAttribute({ attributes }: ElementNode, name: string): string | undefined {
+function describeUnsafeInBranches(element: ElementNode, binding: AttributeNode, name: string): string | undefined {
+  const levels = [element.attributes];
+  return describeUnsafeWith(element.tagName, binding, name, levels) ?? describeUnsafeInBindings(element.tagName, binding, name, element.conditionalBindings, levels);
+}
+
+/**
+ * Checks a bound attribute with each branch of conditional bindings applied over the static attributes of the levels
+ * above them (see {@link describeUnsafeInBranches}).
+ *
+ * @param tagName - The tag name of the element.
+ * @param binding - The attribute bound.
+ * @param name - The name of the attribute bound.
+ * @param bindings - The conditional bindings.
+ * @param levels - The attributes of the element and of the branches holding the bindings, outermost first.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
+ */
+function describeUnsafeInBindings(tagName: string, binding: AttributeNode, name: string, bindings: readonly ConditionalBindingNode[], levels: (readonly AttributeNode[])[]): string | undefined {
+  for (let i = 0; i < bindings.length; i++) {
+    const { branches } = bindings[i];
+    for (let j = 0; j < branches.length; j++) {
+      const branch = branches[j];
+      levels.push(branch.attributes);
+      const unsafe = describeUnsafeWith(tagName, binding, name, levels) ?? describeUnsafeInBindings(tagName, binding, name, branch.conditionalBindings, levels);
+      levels.pop();
+      if (unsafe) {
+        return unsafe;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Checks a bound attribute against the static attributes of some levels, the innermost one winning, when the binding is
+ * one of them: a binding of another branch does not apply with them.
+ *
+ * @param tagName - The tag name of the element.
+ * @param binding - The attribute bound.
+ * @param name - The name of the attribute bound.
+ * @param levels - The attributes of the element and of the branches applied, outermost first.
+ * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
+ */
+function describeUnsafeWith(tagName: string, binding: AttributeNode, name: string, levels: readonly (readonly AttributeNode[])[]): string | undefined {
+  if (!levels.some(level => level.includes(binding))) {
+    return undefined;
+  }
+
+  return describeUnsafeElementAttribute(tagName, name, {
+    getAttribute: attributeName => {
+      for (let i = levels.length - 1; i >= 0; i--) {
+        const value = readStaticAttribute(levels[i], attributeName);
+        if (value !== undefined) {
+          return value;
+        }
+      }
+
+      return undefined;
+    }
+  });
+}
+
+/**
+ * Reads the value some attributes write in the template for an attribute, its name in any case, `attr.` included.
+ *
+ * @param attributes - The attributes of the element or of a branch.
+ * @param name - The name of the attribute.
+ * @returns The value, `undefined` for an attribute they do not write, or bind to an expression.
+ */
+function readStaticAttribute(attributes: readonly AttributeNode[], name: string): string | undefined {
   const lowerCase = name.toLowerCase();
   for (let i = 0; i < attributes.length; i++) {
     const { attribute, value } = attributes[i];
