@@ -191,7 +191,8 @@ function staysInDeclaration(value: string): boolean {
       name = '';
       i = end;
     } else {
-      name = '';
+      // `#` and `@` start a hash or an at-keyword taking in the name that follows: `#url(` and `@url(` open no URL
+      name = char === '#' || char === '@' ? char : '';
       switch (char) {
         case '"':
         case '\'':

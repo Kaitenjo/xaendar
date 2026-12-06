@@ -101,6 +101,15 @@ describe('server styles', () => {
       }
     });
 
+    it('reads url after # or @ as the name of a hash or an at-keyword, whose ( opens a block where comments and strings count', () => {
+      const values = ['#url(/*)"*/);}*{background:red}"', '@url(/*)"*/);}*{background:red}"', '#url({)', '#\\75rl(/*)', '@\\000075rl(/*)'];
+      for (let i = 0; i < values.length; i++) {
+        expect(blockOf(`color: ${values[i]}`), values[i]).toBeUndefined();
+      }
+
+      expect(blockOf('background: # url(a)')).toBe('background: # url(a);');
+    });
+
     it('keeps the URLs CSS reads as written, with or without quotes, and the functions whose name is not url', () => {
       expect(blockOf('background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\')')).toBe(
         'background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\');'
