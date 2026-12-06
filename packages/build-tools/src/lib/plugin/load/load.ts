@@ -138,7 +138,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
         barrel, which the paths of the `@import`s do not lead to. The ones of `@import lazy` are not: something else
         loads them on demand.
       */
-      const modules = await resolveTemplateModules(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache, state.host);
+      const modules = await resolveTemplateModules(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache, state.host, state.compilerOptions);
       for (let i = 0; i < modules.watched.length; i++) {
         context.addWatchFile(modules.watched[i]);
       }

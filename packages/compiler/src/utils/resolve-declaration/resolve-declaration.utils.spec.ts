@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createSourceFile, isClassDeclaration, ScriptTarget, VariableStatement } from 'typescript';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearSourceFileCache, resolveBaseClassOf, resolveClassReference, resolveExportedClass } from './resolve-declaration.utils';
+import { clearSourceFileCache, findInheritanceFiles, resolveBaseClassOf, resolveClassReference, resolveExportedClass } from './resolve-declaration.utils';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -88,6 +88,38 @@ describe('resolveBaseClassOf', () => {
   it('resolves nothing when the class extends nothing or an unknown class', () => {
     expect(resolve('class Cmp {}')).toBeUndefined();
     expect(resolve('class Cmp extends Missing {}')).toBeUndefined();
+  });
+});
+
+describe('findInheritanceFiles', () => {
+  /**
+   * Parses `source`, placed in a fresh directory, and finds the inheritance files of its `Cmp` class.
+   */
+  const inheritanceOf = (source: string, prepare: (dir: string) => void = () => undefined): string[] => {
+    const dir = posix(join(root, `case-${counter++}`));
+    mkdirSync(dir, { recursive: true });
+    prepare(dir);
+    const sourceFile = createSourceFile(`${dir}/main.ts`, source, ScriptTarget.Latest, true);
+    const declaration = sourceFile.statements.filter(isClassDeclaration).find(statement => statement.name?.text === 'Cmp')!;
+    return findInheritanceFiles({ sourceFile, declaration }).map(file => posix(file).replace(`${dir}/`, '')).sort();
+  };
+
+  it('finds the files declaring the base classes, at any depth, and the modules re-exporting them, not the one of the class', () => {
+    expect(inheritanceOf('import { Middle } from \'./barrel\';\nclass Cmp extends Middle {}', dir => {
+      write(`${dir}/barrel.ts`, 'export * from \'./middle\';');
+      write(`${dir}/middle.ts`, 'import { Base } from \'./base\';\nexport class Middle extends Base {}');
+      write(`${dir}/base.ts`, 'export class Base {}');
+    })).toEqual(['barrel.ts', 'base.ts', 'middle.ts']);
+  });
+
+  it('finds nothing for a class extending nothing, or a class of its own file, and stops on a circular inheritance', () => {
+    expect(inheritanceOf('class Cmp {}')).toEqual([]);
+    expect(inheritanceOf('class Base {}\nclass Cmp extends Base {}')).toEqual([]);
+    const circular = 'import { Base } from \'./base\';\nexport class Cmp extends Base {}';
+    expect(inheritanceOf(circular, dir => {
+      write(`${dir}/main.ts`, circular);
+      write(`${dir}/base.ts`, 'import { Cmp } from \'./main\';\nexport class Base extends Cmp {}');
+    })).toEqual(['base.ts']);
   });
 });
 

@@ -1,11 +1,12 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
-import { ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
+import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
 import { LANG_JS_FLAG, RESOLVED_STYLE_MODULE_PREFIX, STYLE_MODULE_PREFIX, STYLE_PATH_PARAM } from '../../costants/style-module-prefix';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX, TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
+import { registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorKey, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { SelectorOwner } from '../../types/selector-owner.type';
@@ -548,14 +549,18 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
  * the other symbols of the packages are left out, as their declarations have no code to import, and so are the files
  * that do not exist.
  *
+ * The files a class of the project inherits from are watched too, and registered as dependencies of its file (see the
+ * dependency registry): its inputs, outputs and models change with them, and so do the bindings of the template.
+ *
  * @param importNodes - The `@import` nodes of the template.
  * @param templateDir - The directory of the template, the paths of the `@import`s are relative to.
  * @param cache - The cache resolving the imports.
  * @param host - Tells whether a file exists.
+ * @param compilerOptions - Project compiler options, driving how the modules of the base classes are resolved.
  * @returns The modules the module of the template imports, and the ones it depends on.
  * @throws If a module can't be resolved, or the metadata of a class it declares can't be extracted.
  */
-export async function resolveTemplateModules(importNodes: readonly ImportNode[], templateDir: string, cache: Pick<ContextCache, 'getImport'>, host: Pick<CompilerHost, 'fileExists'>): Promise<TemplateModules> {
+export async function resolveTemplateModules(importNodes: readonly ImportNode[], templateDir: string, cache: Pick<ContextCache, 'getImport'>, host: Pick<CompilerHost, 'fileExists'>, compilerOptions?: CompilerOptions): Promise<TemplateModules> {
   const imported = new Set<string>();
   const watched = new Set<string>();
   for (let i = 0; i < importNodes.length; i++) {
@@ -570,6 +575,11 @@ export async function resolveTemplateModules(importNodes: readonly ImportNode[],
           watched.add(module);
         }
 
+        // A class of a compiled library has no nodes: its package changes only when it is installed again
+        if (resolved.type !== 'symbol' && 'typescriptNodes' in resolved) {
+          watchInheritance(resolved.typescriptNodes.klass, module, watched, compilerOptions);
+        }
+
         if (!lazy) {
           imported.add(module);
         }
@@ -578,6 +588,25 @@ export async function resolveTemplateModules(importNodes: readonly ImportNode[],
   }
 
   return { imported: [...imported], watched: [...watched] };
+}
+
+/**
+ * Watches the files of the project a class inherits from (see {@link resolveTemplateModules}).
+ *
+ * @param klass - The class.
+ * @param module - The file declaring it.
+ * @param watched - The files the template watches.
+ * @param compilerOptions - Project compiler options.
+ */
+function watchInheritance(klass: ClassDeclaration, module: string, watched: Set<string>, compilerOptions: CompilerOptions | undefined): void {
+  const files = findInheritanceFiles({ sourceFile: klass.getSourceFile(), declaration: klass }, compilerOptions);
+  for (let i = 0; i < files.length; i++) {
+    // A package changes only when it is installed again
+    if (!DECLARATION_FILE.test(files[i])) {
+      watched.add(files[i]);
+      registerDependency(files[i], module);
+    }
+  }
 }
 
 /**

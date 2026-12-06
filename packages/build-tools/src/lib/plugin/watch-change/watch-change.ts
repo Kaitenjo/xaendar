@@ -2,7 +2,7 @@ import { invalidateDeclarationFiles } from '@xaendar/compiler';
 import { invalidateRealFiles, removeRealFile } from '@xaendar/language-core';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_HTML_FILE_RE, COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
-import { clearDependenciesForComponent } from '../../registry/dependency-registry/dependency-registry';
+import { clearDependenciesForComponent, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, clearImportToComponents, findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-registry';
 import { removeShims } from '../../registry/shim-registry/shim-registry';
@@ -14,7 +14,8 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  * Vite plugin `watchChange` hook: tells the type-check and the metadata that a file was created, changed or deleted, so
  * that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the `buildStart` hook), forgets the
  * metadata of the components and directives the file declares, so that the templates importing them, compiled again
- * before the file is (they are loaded first), read its new inputs, outputs and selectors instead of the cached ones, and
+ * before the file is (they are loaded first), read its new inputs, outputs and selectors instead of the cached ones, the
+ * metadata of the files depending on it (see the dependency registry) too, whose classes inherit from its classes, and
  * dispatches deleted files to the handler tearing down the
  * registries for their kind (component TS file, template HTML file, or stylesheet).
  *
@@ -26,6 +27,14 @@ export function createWatchChangeHook(state: XaendarPluginState): NonNullable<Ho
     invalidateRealFiles();
     invalidateDeclarationFiles();
     clearMetadataForFile(path);
+    // The classes of the files depending on it, inheriting from its classes, are read again too
+    const dependents = findComponentPathsForDependency(path);
+    if (dependents) {
+      for (const dependent of dependents) {
+        clearMetadataForFile(dependent);
+      }
+    }
+
     switch (change.event) {
       case 'delete':
         if (COMPONENT_TS_FILE_RE.test(path)) {

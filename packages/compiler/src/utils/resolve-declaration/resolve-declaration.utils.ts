@@ -101,6 +101,28 @@ export function resolveBaseClassOf(klass: ResolvedClass, compilerOptions = DEFAU
 }
 
 /**
+ * Finds the files the inheritance chain of a class is read from: the ones declaring its base classes and the modules
+ * re-exporting them on the way, declaration files included. A change to one of them changes what the class inherits,
+ * its inputs and outputs as much as its members.
+ *
+ * @param klass - The class, with the file declaring it.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @returns The files, the one of the class left out.
+ */
+export function findInheritanceFiles(klass: ResolvedClass, compilerOptions = DEFAULT_COMPILER_OPTIONS): string[] {
+  const context: ResolutionContext = { compilerOptions, dependencies: new Set(), visitedClasses: new Set() };
+  let current: ResolvedClass | undefined = klass;
+  // A circular inheritance ends at the first class walked again
+  while (current && !context.visitedClasses.has(current.declaration)) {
+    context.visitedClasses.add(current.declaration);
+    current = resolveBaseClass(current, context);
+  }
+
+  context.dependencies.delete(klass.sourceFile.fileName);
+  return [...context.dependencies];
+}
+
+/**
  * Resolves the class an expression of a file refers to, through imports, namespace imports and re-exports,
  * with a resolution state of its own: the directive a `hostDirectives` entry of a component names.
  *

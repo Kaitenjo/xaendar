@@ -19,6 +19,7 @@ vi.mock('@xaendar/compiler', async (importOriginal) => {
     ...actual,
     extractComponentsMetadataFromSourceFile: vi.fn(),
     extractDirectivesMetadataFromSourceFile: vi.fn(),
+    findInheritanceFiles: vi.fn(),
     isReactiveExport: vi.fn(),
     readLibraryMetadata: vi.fn(),
     readScopeExport: vi.fn(),
@@ -37,11 +38,12 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
   registerSelectors: vi.fn()
 }));
 
-import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
+import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import { clearDependencyRegistry, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
@@ -969,6 +971,25 @@ describe('resolveTemplateModules()', () => {
     const template = '@import lazy { Card } from \'./ui\'\n@import { format } from \'./format\'';
 
     expect(await resolveTemplateModules(importNodes(template), '/src', cache, host)).toEqual({ imported: ['/src/format.ts'], watched: ['/src/ui/card.xd.component.ts', '/src/format.ts'] });
+  });
+
+  it('watches the files of the project a class inherits from, registered as dependencies of its file', async () => {
+    const sourceFile = createSourceFile('/src/ui/child.xd.component.ts', 'export class Child extends Base {}', ScriptTarget.Latest, true);
+    const klass = sourceFile.statements[0];
+    const child = { ...createMetadata('x-child', 'Child', '/src/ui/child.xd.component.ts'), typescriptNodes: { klass } } as ComponentOrDirectiveMetadata;
+    vi.mocked(findInheritanceFiles).mockReturnValue(['/src/ui/barrel.ts', '/src/ui/base.ts', '/node_modules/@xaendar/core/index.d.ts']);
+    const options: CompilerOptions = { strict: true };
+
+    try {
+      const modules = await resolveTemplateModules(importNodes('@import { Child } from \'./ui\''), '/src', { getImport: async () => child }, host, options);
+
+      expect(modules).toEqual({ imported: ['/src/ui/child.xd.component.ts'], watched: ['/src/ui/child.xd.component.ts', '/src/ui/barrel.ts', '/src/ui/base.ts'] });
+      expect(findInheritanceFiles).toHaveBeenCalledWith({ sourceFile, declaration: klass }, options);
+      expect(findComponentPathsForDependency('/src/ui/base.ts')).toEqual(new Set(['/src/ui/child.xd.component.ts']));
+      expect(findComponentPathsForDependency('/node_modules/@xaendar/core/index.d.ts')).toBeUndefined();
+    } finally {
+      clearDependencyRegistry();
+    }
   });
 });
 
