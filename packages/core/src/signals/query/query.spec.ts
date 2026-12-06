@@ -412,6 +412,28 @@ describe('createQuerySignal', () => {
     element.remove();
   });
 
+  it('passes over the changes of a node moved meanwhile into the shadow root of a host without queries', async () => {
+    const { matcher, pick } = recording('span');
+    const { element, signal } = connected<Element[]>(define(matcher));
+    const plain = create();
+    document.body.append(plain);
+    const foreign = document.createElement('div');
+    foreign.attachShadow({ mode: 'open' });
+    document.body.append(foreign);
+    pick.mockClear();
+
+    expect(() => tell('Root', plain.shadowRoot!.appendChild(document.createElement('p')))).not.toThrow();
+    expect(() => tell('Root', foreign.shadowRoot!.appendChild(document.createElement('p')))).not.toThrow();
+    expect(pick).not.toHaveBeenCalled();
+
+    element.shadowRoot!.append(document.createElement('span'));
+    await flush();
+    expect(signal()).toHaveLength(1);
+    element.remove();
+    plain.remove();
+    foreign.remove();
+  });
+
   it('reports the error of a query without stopping the ones after it', async () => {
     const error = new Error('boom');
     const failing: QueryMatcher = {

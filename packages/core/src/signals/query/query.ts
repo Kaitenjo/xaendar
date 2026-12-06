@@ -390,9 +390,11 @@ function updateRootQueries(records: MutationRecord[]): void {
     // The changes of a node come one after the other, as the rows a `@for` adds to it
     if (target !== last) {
       last = target;
-      // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own
+      // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own. A host without
+      // queries for a node moved meanwhile into another shadow root (`@@portal` moves an element before its children
+      // render, and the browser still tells their changes to the observer of the root it left)
       const { host } = target.getRootNode() as ShadowRoot;
-      if (host) {
+      if (host && (host as CustomElement)[QUERIES]) {
         changed.add(host);
       }
     }
