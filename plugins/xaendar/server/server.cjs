@@ -29950,17 +29950,53 @@ function typeCheckNativeBindings(node, nativeEvents, context) {
     ])
   ];
 }
-function assertSafeBinding({ name, attribute, value, span }, element, context) {
+function assertSafeBinding(node, element, context) {
+  const { name, attribute, value, span } = node;
   if (typeof value === "string" || !context.rejectUnsafeBindings) {
     return;
   }
   const written = attribute ?? name;
-  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeElementAttribute(element.tagName, written, { getAttribute: (attributeName) => readStaticAttribute(element, attributeName) });
+  const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeInBranches(element, node, written);
   if (unsafe) {
     throw new Error(`Binding ${name} ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
   }
 }
-function readStaticAttribute({ attributes }, name) {
+function describeUnsafeInBranches(element, binding, name) {
+  const levels = [element.attributes];
+  return describeUnsafeWith(element.tagName, binding, name, levels) ?? describeUnsafeInBindings(element.tagName, binding, name, element.conditionalBindings, levels);
+}
+function describeUnsafeInBindings(tagName, binding, name, bindings, levels) {
+  for (let i2 = 0; i2 < bindings.length; i2++) {
+    const { branches } = bindings[i2];
+    for (let j = 0; j < branches.length; j++) {
+      const branch = branches[j];
+      levels.push(branch.attributes);
+      const unsafe = describeUnsafeWith(tagName, binding, name, levels) ?? describeUnsafeInBindings(tagName, binding, name, branch.conditionalBindings, levels);
+      levels.pop();
+      if (unsafe) {
+        return unsafe;
+      }
+    }
+  }
+  return void 0;
+}
+function describeUnsafeWith(tagName, binding, name, levels) {
+  if (!levels.some((level) => level.includes(binding))) {
+    return void 0;
+  }
+  return describeUnsafeElementAttribute(tagName, name, {
+    getAttribute: (attributeName) => {
+      for (let i2 = levels.length - 1; i2 >= 0; i2--) {
+        const value = readStaticAttribute(levels[i2], attributeName);
+        if (value !== void 0) {
+          return value;
+        }
+      }
+      return void 0;
+    }
+  });
+}
+function readStaticAttribute(attributes, name) {
   const lowerCase = name.toLowerCase();
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const { attribute, value } = attributes[i2];
