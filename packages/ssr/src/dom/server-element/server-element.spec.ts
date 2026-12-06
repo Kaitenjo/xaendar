@@ -74,6 +74,50 @@ describe('ServerElement', () => {
     expect(element.hasAttribute('disabled')).toBe(false);
   });
 
+  it('writes the changes of its style and of its classes when the attribute is read, the attribute keeping the place of the first change', () => {
+    const element = new ServerElement();
+    element.setAttribute('id', 'a');
+    element.style.setProperty('color', 'red');
+    element.classList.add('b');
+    element.setAttribute('title', 't');
+    element.style.setProperty('width', '1px');
+    element.classList.add('c');
+
+    expect(element.getAttributeNames()).toEqual(['id', 'style', 'class', 'title']);
+    expect(element.getAttribute('style')).toBe('color: red; width: 1px;');
+    expect(element.getAttribute('class')).toBe('b c');
+    element.style.setProperty('color', 'blue');
+    expect(element.style.cssText).toBe('color: blue; width: 1px;');
+  });
+
+  it('drops the changes of its style and of its classes not written yet when the attribute is written or removed', () => {
+    const element = new ServerElement();
+    element.style.setProperty('color', 'red');
+    element.setAttribute('style', 'top: 0');
+    element.classList.add('a');
+    element.removeAttribute('class');
+
+    expect(element.getAttribute('style')).toBe('top: 0');
+    expect(element.style.getPropertyValue('top')).toBe('0');
+    expect(element.hasAttribute('class')).toBe(false);
+    expect(element.classList.contains('a')).toBe(false);
+  });
+
+  it('sets the properties of a style of many declarations in a time linear in their number', () => {
+    const element = new ServerElement();
+    element.setAttribute('style', Array.from({ length: 4_000 }, (_, i) => `--v${i}: ${i}px`).join('; '));
+    const started = performance.now();
+    for (let i = 0; i < 4_000; i++) {
+      const { style } = element;
+      if (style.getPropertyValue(`--v${i}`) !== `${i + 1}px` || style.getPropertyPriority(`--v${i}`)) {
+        style.setProperty(`--v${i}`, `${i + 1}px`);
+      }
+    }
+
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(element.getAttribute('style')!.startsWith('--v0: 1px; --v1: 2px;')).toBe(true);
+  });
+
   it('listens to no event and dispatches none', () => {
     const element = new ServerElement();
 

@@ -1,13 +1,8 @@
-import { parseStyleDeclarations } from '@xaendar/internals';
+import { parseStyleDeclarations, splitClasses } from '@xaendar/internals';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import type { StylingAttribute } from '../../types/styling/styling-attribute.type';
 import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
-
-/**
- * The ASCII whitespace separating the tokens of a `class` or a `part` string.
- */
-const CLASS_SEPARATOR = /[\t\n\f\r ]+/;
 
 /**
  * Gives the opinions of the string of an attribute: the classes or the parts it lists, present, or the declarations it
@@ -156,33 +151,16 @@ export function runValue(values: unknown, count: number, index: number): unknown
  * @returns The opinions, `null` for none.
  */
 function tokenOpinions(text: string): Array<string | boolean> | null {
-  const tokens = text.split(CLASS_SEPARATOR);
-  let opinions: Array<string | boolean> | null = null;
+  const tokens = splitClasses(text);
+  if (!tokens) {
+    return null;
+  }
+
+  const opinions = new Array<string | boolean>(tokens.length * 2);
   for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    if (token && !hasKey(opinions, token)) {
-      opinions ? opinions.push(token, true) : opinions = [token, true];
-    }
+    opinions[i * 2] = tokens[i];
+    opinions[i * 2 + 1] = true;
   }
 
   return opinions;
-}
-
-/**
- * Tells whether a list of opinions has one on a key.
- *
- * @param opinions - The opinions.
- * @param key - The key.
- * @returns `true` when it has one.
- */
-function hasKey(opinions: StylingOpinions | null, key: string): boolean {
-  if (opinions) {
-    for (let i = 0; i < opinions.length; i += 2) {
-      if (opinions[i] === key) {
-        return true;
-      }
-    }
-  }
-
-  return false;
 }

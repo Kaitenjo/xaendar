@@ -25,6 +25,14 @@ describe('splitClasses()', () => {
     expect(splitClasses(' a\tb\n a  c ')).toEqual(['a', 'b', 'c']);
   });
 
+  it('keeps each class once past the classes it searches one after the other, in a time linear in their number', () => {
+    const classes = Array.from({ length: 40_000 }, (_, i) => `c${i % 20_000}`);
+    const started = performance.now();
+
+    expect(splitClasses(classes.join(' '))).toEqual(classes.slice(0, 20_000));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('returns undefined when there is no class', () => {
     expect(splitClasses('  ')).toBeUndefined();
     expect(splitClasses('')).toBeUndefined();
@@ -59,6 +67,17 @@ describe('parseStyleDeclarations()', () => {
 
   it('keeps the last value of a property whose name is also the value of an earlier one', () => {
     expect(parseStyleDeclarations('will-change: transform; transform: none; transform: scale(2)')).toEqual(['will-change', 'transform', 'transform', 'scale(2)']);
+  });
+
+  it('keeps the last value of each property of many declarations, in a time linear in their number', () => {
+    const declarations = Array.from({ length: 40_000 }, (_, i) => `--v${i % 20_000}: ${i}`);
+    const started = performance.now();
+    const parsed = parseStyleDeclarations(declarations.join('; '))!;
+
+    expect(parsed.length).toBe(40_000);
+    expect(parsed.slice(0, 4)).toEqual(['--v0', '20000', '--v1', '20001']);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(parseStyleDeclarations(Array.from({ length: 40 }, (_, i) => `--v${i}: ${i}`).join(';'))!.length).toBe(80);
   });
 
   it('closes a declaration left open by a parenthesis at the end of the text', () => {

@@ -1,13 +1,15 @@
 import { parseStyleDeclarations, stylePriority, styleValue } from '@xaendar/internals';
+import { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 import type { AttributeOwner } from '../types/attribute-owner.type';
 
 /**
  * The inline style of an element of the server DOM: the members of `CSSStyleDeclaration` the runtime uses, which read and
  * write the `style` attribute as a browser serializes it, the declarations in order, each one `name: value;`, followed by
  * `!important` for a property set with that priority, separated by a space. The attribute is read as the runtime parses
- * a `style` string (see `parseStyleDeclarations`), so a `;` inside parentheses or quotes stays in its value.
+ * a `style` string (see `parseStyleDeclarations`), so a `;` inside parentheses or quotes stays in its value, once, and
+ * written once it is read (see `ServerAttributeModel`).
  */
-export class ServerStyleDeclaration {
+export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, string>> {
   /**
    * The number of the declarations.
    *
@@ -23,6 +25,7 @@ export class ServerStyleDeclaration {
    * @returns The text, an empty string when the element has no `style` attribute.
    */
   public get cssText(): string {
+    this._flush();
     return this._owner.getAttribute('style') ?? '';
   }
 
@@ -33,15 +36,18 @@ export class ServerStyleDeclaration {
    * @param text - The text.
    */
   public set cssText(text: string) {
+    this._drop();
     this._owner.setAttribute('style', text);
   }
 
   /**
    * Creates the inline style of an element.
    *
-   * @param _owner - The element owning the `style` attribute.
+   * @param owner - The element owning the `style` attribute.
    */
-  constructor(private readonly _owner: AttributeOwner) { }
+  constructor(owner: AttributeOwner) {
+    super(owner, 'style');
+  }
 
   /**
    * Reads the value of a property.
@@ -83,13 +89,9 @@ export class ServerStyleDeclaration {
       return;
     }
 
-    if (!this._isSingleDeclaration(property, value)) {
-      return;
+    if (this._isSingleDeclaration(property, value)) {
+      this._change().set(property, priority === 'important' ? `${value} !important` : value);
     }
-
-    const declarations = this._read();
-    declarations.set(property, priority === 'important' ? `${value} !important` : value);
-    this._write(declarations);
   }
 
   /**
@@ -99,15 +101,46 @@ export class ServerStyleDeclaration {
    * @returns The value it had, without its priority, an empty string when the attribute did not declare it.
    */
   public removeProperty(property: string): string {
-    const declarations = this._read();
-    const value = declarations.get(property);
+    const value = this._read().get(property);
     if (value === undefined) {
       return '';
     }
 
-    declarations.delete(property);
-    this._write(declarations);
+    this._change().delete(property);
     return styleValue(value);
+  }
+
+  /**
+   * Reads the declarations of the text of the `style` attribute.
+   *
+   * @param text - The text.
+   * @returns The value of each property, with ` !important` for its priority.
+   */
+  protected _parse(text: string): Map<string, string> {
+    const declarations = new Map<string, string>();
+    const parsed = parseStyleDeclarations(text);
+    if (parsed?.length) {
+      for (let i = 0; i < parsed.length; i += 2) {
+        declarations.set(parsed[i], parsed[i + 1]);
+      }
+    }
+
+    return declarations;
+  }
+
+  /**
+   * Writes the declarations as the text of the `style` attribute.
+   *
+   * @param declarations - The value of each property, with ` !important` for its priority.
+   * @returns The text.
+   */
+  protected _serialize(declarations: Map<string, string>): string {
+    const parts = new Array<string>();
+    for (const [property, value] of declarations) {
+      parts.push(`${property}: ${value};`);
+    }
+
+    return parts.join(' ');
   }
 
   /**
@@ -123,36 +156,5 @@ export class ServerStyleDeclaration {
     // A declaration of another name follows the value, to find what it leaves open
     const parsed = parseStyleDeclarations(`${property}: ${value}; ${property}-: 0`);
     return parsed?.length === 4 && parsed[1] === value.trim();
-  }
-
-  /**
-   * Reads the declarations of the `style` attribute.
-   *
-   * @returns The value of each property, with ` !important` for its priority.
-   */
-  private _read(): Map<string, string> {
-    const declarations = new Map<string, string>();
-    const parsed = parseStyleDeclarations(this._owner.getAttribute('style') ?? '');
-    if (parsed?.length) {
-      for (let i = 0; i < parsed.length; i += 2) {
-        declarations.set(parsed[i], parsed[i + 1]);
-      }
-    }
-
-    return declarations;
-  }
-
-  /**
-   * Writes the `style` attribute from its declarations.
-   *
-   * @param declarations - The value of each property, with ` !important` for its priority.
-   */
-  private _write(declarations: Map<string, string>): void {
-    const parts = new Array<string>();
-    for (const [property, value] of declarations) {
-      parts.push(`${property}: ${value};`);
-    }
-
-    this._owner.setAttribute('style', parts.join(' '));
   }
 }

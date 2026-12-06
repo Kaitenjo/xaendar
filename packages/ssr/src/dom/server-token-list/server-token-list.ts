@@ -1,5 +1,4 @@
-import { removeItem } from '@xaendar/common';
-import type { AttributeOwner } from '../types/attribute-owner.type';
+import { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 
 /**
  * The ASCII whitespace separating the tokens of an attribute.
@@ -9,27 +8,16 @@ const ASCII_WHITESPACE = /[\t\n\f\r ]+/;
 /**
  * The tokens of an attribute of an element of the server DOM, such as the classes of its `classList`: the members of
  * `DOMTokenList` the runtime uses, which write the attribute as a browser writes it, an ordered set of tokens separated
- * by a space.
+ * by a space. The tokens are read once, and written once the attribute is read (see `ServerAttributeModel`).
  */
-export class ServerTokenList {
-  /**
-   * Creates the token list of an attribute.
-   *
-   * @param _owner - The element owning the attribute.
-   * @param _attribute - The name of the attribute.
-   */
-  constructor(
-    private readonly _owner: AttributeOwner,
-    private readonly _attribute: string
-  ) { }
-
+export class ServerTokenList extends ServerAttributeModel<Set<string>> {
   /**
    * The number of tokens.
    *
    * @returns The number of distinct tokens of the attribute.
    */
   public get length(): number {
-    return this._read().length;
+    return this._read().size;
   }
 
   /**
@@ -38,6 +26,7 @@ export class ServerTokenList {
    * @returns The value, an empty string when the element does not have the attribute.
    */
   public get value(): string {
+    this._flush();
     return this._owner.getAttribute(this._attribute) ?? '';
   }
 
@@ -48,7 +37,7 @@ export class ServerTokenList {
    * @returns `true` when the attribute holds it.
    */
   public contains(token: string): boolean {
-    return this._read().includes(token);
+    return this._read().has(token);
   }
 
   /**
@@ -59,14 +48,13 @@ export class ServerTokenList {
    */
   public add(...tokens: string[]): void {
     validate(tokens);
-    const set = this._read();
-    for (let i = 0; i < tokens.length; i++) {
-      if (!set.includes(tokens[i])) {
-        set.push(tokens[i]);
+    // The update steps of DOMTokenList write no attribute the element does not have for no token
+    if (tokens.length || this._isPresent()) {
+      const set = this._change();
+      for (let i = 0; i < tokens.length; i++) {
+        set.add(tokens[i]);
       }
     }
-
-    this._write(set);
   }
 
   /**
@@ -77,7 +65,12 @@ export class ServerTokenList {
    */
   public remove(...tokens: string[]): void {
     validate(tokens);
-    this._write(this._read().filter(token => !tokens.includes(token)));
+    if (this._isPresent()) {
+      const set = this._change();
+      for (let i = 0; i < tokens.length; i++) {
+        set.delete(tokens[i]);
+      }
+    }
   }
 
   /**
@@ -91,24 +84,19 @@ export class ServerTokenList {
    */
   public toggle(token: string, force?: boolean): boolean {
     validate([token]);
-    const set = this._read();
-    if (set.includes(token)) {
-      if (force) {
-        return true;
+    if (this._read().has(token)) {
+      if (!force) {
+        this._change().delete(token);
       }
 
-      removeItem(set, token)
-      this._write(set);
-      return false;
+      return !!force;
     }
 
-    if (force === false) {
-      return false;
+    if (force !== false) {
+      this._change().add(token);
     }
 
-    set.push(token);
-    this._write(set);
-    return true;
+    return force !== false;
   }
 
   /**
@@ -121,25 +109,31 @@ export class ServerTokenList {
   }
 
   /**
-   * Reads the distinct tokens of the attribute, in order.
+   * Reads the distinct tokens of the text of the attribute, in order.
    *
+   * @param text - The text.
    * @returns The tokens.
    */
-  private _read(): string[] {
-    const tokens = this.value.split(ASCII_WHITESPACE);
-    return tokens.filter((token, index) => token && tokens.indexOf(token) === index);
+  protected _parse(text: string): Set<string> {
+    const tokens = text.split(ASCII_WHITESPACE);
+    const set = new Set<string>();
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i]) {
+        set.add(tokens[i]);
+      }
+    }
+
+    return set;
   }
 
   /**
-   * Writes the tokens into the attribute, separated by a space, unless the element does not have the attribute and
-   * there is no token, as the update steps of `DOMTokenList` do.
+   * Writes the tokens as the text of the attribute, separated by a space, as the update steps of `DOMTokenList` do.
    *
    * @param tokens - The tokens.
+   * @returns The text.
    */
-  private _write(tokens: string[]): void {
-    if (tokens.length || this._owner.getAttribute(this._attribute) !== null) {
-      this._owner.setAttribute(this._attribute, tokens.join(' '));
-    }
+  protected _serialize(tokens: Set<string>): string {
+    return Array.from(tokens).join(' ');
   }
 }
 

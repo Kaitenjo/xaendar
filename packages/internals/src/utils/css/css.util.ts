@@ -39,15 +39,35 @@ export function toCssPropertyName(name: string): string {
 export function splitClasses(text: string): string[] | undefined {
   const tokens = text.split(/[\t\n\f\r ]+/);
   let classes: string[] | undefined;
+  // Past a few classes they are looked up in a set: a text from a user could hold thousands
+  let seen: Set<string> | undefined;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token && !classes?.includes(token)) {
-      classes ? classes.push(token) : classes = [token];
+    if (!token || (seen ? seen.has(token) : classes?.includes(token))) {
+      continue;
+    }
+
+    if (!classes) {
+      classes = [token];
+    } else {
+      classes.push(token);
+      if (seen) {
+        seen.add(token);
+      } else if (classes.length > LINEAR_LOOKUP_LIMIT) {
+        seen = new Set(classes);
+      }
     }
   }
 
   return classes;
 }
+
+/**
+ * The number of items up to which a list is searched one item after the other for a duplicate (see
+ * {@link splitClasses}, {@link parseStyleDeclarations}), past which a set or a map holds them: a text bound from the
+ * values of a user may hold thousands, and searching the list for each one would take a time quadratic in their number.
+ */
+export const LINEAR_LOOKUP_LIMIT = 16;
 
 /**
  * Parses the text of a `style` attribute into its declarations, as a flat list of names and values
@@ -110,11 +130,11 @@ export function parseStyleDeclarations(text: string): string[] | undefined {
     }
   }
 
-  return declarations;
+  return declarations && keepLastDeclarations(declarations);
 }
 
 /**
- * Adds a declaration of the text of a `style` attribute to the list, replacing the value of a property already there.
+ * Adds a declaration of the text of a `style` attribute to the list (see {@link keepLastDeclarations}).
  *
  * @param declarations - The declarations found so far.
  * @param text - The text of the attribute.
@@ -141,16 +161,50 @@ function addDeclaration(declarations: string[] | undefined, text: string, start:
     return [name, value];
   }
 
-  // The name is looked up at the even indexes only: a value can be written as a name (`will-change: transform`)
+  declarations.push(name, value);
+  return declarations;
+}
+
+/**
+ * Keeps of the declarations of a property declared more than once the last one, at its place, in a time linear in their
+ * number: the names are looked up at the even indexes only, since a value can be written as a name
+ * (`will-change: transform`).
+ *
+ * @param declarations - The names and the values, in the order they are written.
+ * @returns The declarations, each property once.
+ */
+function keepLastDeclarations(declarations: string[]): string[] {
+  if (declarations.length <= LINEAR_LOOKUP_LIMIT * 2) {
+    for (let i = declarations.length - 2; i > 0; i -= 2) {
+      const name = declarations[i];
+      for (let j = i - 2; j >= 0; j -= 2) {
+        if (declarations[j] === name) {
+          declarations.splice(j, 2);
+          i -= 2;
+        }
+      }
+    }
+
+    return declarations;
+  }
+
+  const last = new Map<string, number>();
   for (let i = 0; i < declarations.length; i += 2) {
-    if (declarations[i] === name) {
-      declarations.splice(i, 2);
-      break;
+    last.set(declarations[i], i);
+  }
+
+  if (last.size * 2 === declarations.length) {
+    return declarations;
+  }
+
+  const kept = new Array<string>();
+  for (let i = 0; i < declarations.length; i += 2) {
+    if (last.get(declarations[i]) === i) {
+      kept.push(declarations[i], declarations[i + 1]);
     }
   }
 
-  declarations.push(name, value);
-  return declarations;
+  return kept;
 }
 
 /**

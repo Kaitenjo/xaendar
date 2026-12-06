@@ -36,7 +36,7 @@ describe('ServerStyleDeclaration', () => {
     style.setProperty('color', 'blue');
     style.setProperty('--accent', '#fff');
 
-    expect(owner.attributes.get('style')).toBe('color: blue; width: 10px; --accent: #fff;');
+    expect(style.cssText).toBe('color: blue; width: 10px; --accent: #fff;');
   });
 
   it('reads and writes the text of the declarations as the style attribute, as it is', () => {
@@ -46,14 +46,16 @@ describe('ServerStyleDeclaration', () => {
     expect(style.cssText).toBe('');
     style.cssText = 'color: red; width: 1px';
 
-    expect(owner.attributes.get('style')).toBe('color: red; width: 1px');
+    expect(style.cssText).toBe('color: red; width: 1px');
     expect(style.cssText).toBe('color: red; width: 1px');
   });
 
   it('writes the attribute of an element without one', () => {
     const owner = ownerWith();
-    new ServerStyleDeclaration(owner).setProperty('width', '50%');
-    expect(owner.attributes.get('style')).toBe('width: 50%;');
+    const style = new ServerStyleDeclaration(owner);
+    style.setProperty('width', '50%');
+    expect(owner.attributes.get('style')).toBe('');
+    expect(style.cssText).toBe('width: 50%;');
   });
 
   it('removes a property, returning its value, and removes the one an empty value sets', () => {
@@ -64,7 +66,7 @@ describe('ServerStyleDeclaration', () => {
     expect(style.removeProperty('height')).toBe('');
     style.setProperty('width', '');
 
-    expect(owner.attributes.get('style')).toBe('');
+    expect(style.cssText).toBe('');
     expect(style.length).toBe(0);
   });
 
@@ -77,7 +79,7 @@ describe('ServerStyleDeclaration', () => {
     expect(style.getPropertyPriority('left')).toBe('');
 
     style.setProperty('top', '1px', 'important');
-    expect(owner.attributes.get('style')).toBe('color: red !important; top: 1px !important;');
+    expect(style.cssText).toBe('color: red !important; top: 1px !important;');
     expect(style.removeProperty('top')).toBe('1px');
   });
 
@@ -92,7 +94,7 @@ describe('ServerStyleDeclaration', () => {
     style.setProperty('content', '"a');
     style.setProperty('background', 'url("a;b")');
 
-    expect(owner.attributes.get('style')).toBe('color: blue; background: url("a;b");');
+    expect(style.cssText).toBe('color: blue; background: url("a;b");');
   });
 
   it('keeps a ; inside parentheses or quotes in its value', () => {

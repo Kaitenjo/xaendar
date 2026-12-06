@@ -1,3 +1,4 @@
+import type { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 import { ServerStyleDeclaration } from '../server-style-declaration/server-style-declaration';
 import { ServerTokenList } from '../server-token-list/server-token-list';
 import type { ServerParentNode } from '../types/server-parent-node.type';
@@ -90,6 +91,7 @@ export class ServerElement {
    * @returns The value, `null` when the element does not have the attribute.
    */
   public getAttribute(name: string): string | null {
+    this._modelOf(name)?._flush();
     return this._attributes.get(name) ?? null;
   }
 
@@ -130,6 +132,7 @@ export class ServerElement {
       throw new DOMException(`"${name}" is not a valid attribute name.`, 'InvalidCharacterError');
     }
 
+    this._modelOf(name)?._drop();
     this._attributes.set(name, String(value));
   }
 
@@ -139,6 +142,7 @@ export class ServerElement {
    * @param name - The name of the attribute.
    */
   public removeAttribute(name: string): void {
+    this._modelOf(name)?._drop();
     this._attributes.delete(name);
   }
 
@@ -158,6 +162,17 @@ export class ServerElement {
     }
 
     return has;
+  }
+
+  /**
+   * Gives the model holding an attribute read once, whose changes are written when the attribute is read (see
+   * `ServerAttributeModel`): the `classList` for `class`, the `style` for `style`.
+   *
+   * @param name - The name of the attribute.
+   * @returns The model, `undefined` for another attribute.
+   */
+  private _modelOf(name: string): ServerAttributeModel<unknown> | undefined {
+    return name === 'style' ? this.style : name === 'class' ? this.classList : undefined;
   }
 
   /**
