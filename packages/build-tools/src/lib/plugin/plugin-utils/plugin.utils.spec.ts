@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('node:fs', () => ({
-  existsSync: vi.fn()
-}));
+vi.mock('node:fs', () => {
+  const existsSync = vi.fn();
+  // The @import paths are resolved to the files existsSync tells of
+  return { existsSync, statSync: vi.fn((path: string) => (existsSync(path) ? { isFile: () => true } : undefined)) };
+});
 
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn()
