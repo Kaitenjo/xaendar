@@ -437,6 +437,23 @@ describe('getTemplateDiagnostics', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics after an expression written on several lines', () => {
+  it('reports the diagnostics of the lines after it where they are, an error staying an error', async () => {
+    project.write('src/child.html', '');
+    const imports = '@import { Child } from \'./child\';\n';
+    // A line break of the template, or a character TypeScript breaks lines at in a string
+    const expressions = ['\n', '\r\n', '\r'].map(lineBreak => `select(${lineBreak}  1${lineBreak})`).concat('select(\'a\u2028b\'.length)');
+    for (const expression of expressions) {
+      const source = `${imports}<p>{ ${expression} }</p>\n<my-child label="{ select(1) }"></my-child>\n<div (bubbling)="select(1)"></div>`;
+
+      expect(await diagnose(source)).toEqual([
+        ['label="{ select(1) }"', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error],
+        ['bubbling', expect.stringContaining('\'bubbling\' is not an event of <div>'), DiagnosticCategory.Warning]
+      ]);
+    }
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics unused imports', () => {
   it('reports the imports the template never uses as unnecessary, not as problems', async () => {
     const source = '@import { Child } from \'./child\';\n@import { Tooltip, Media as M } from \'./directives\';\n<my-child label="a" @@tooltip></my-child>';

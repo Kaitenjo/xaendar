@@ -22,6 +22,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 ## Expressions and variables
 
+- The type-check's mapping table is keyed by the shim's lines as TypeScript counts them (`buildMappingTable`): a generated `Line` copying an expression or a type written on several lines (or holding `U+2028`/`U+2029`, a lone CR) is several lines, each with its part of the mappings (`splitMappings`); keyed by `Line`, every later diagnostic was moved, an error read as an event warning.
 - Literals and groups of expressions and types are read only by `ExpressionScanner` (lexer; elsewhere `findEnd`, `findClosing`, `splitTopLevel` of `balanced-text.utils`): new constructs use them, never a scanner of their own.
 - A cast `as Type` closes a whole interpolation or event parameter (CAST token), or sits on a call argument. Only the type-check reads it; the JS drops it like `!`.
 - Template variables are values, read as `_read(context, depth, slot)`, never called; calling one is reported (`describeVariableCall`, TS 2349) unless it holds a function.

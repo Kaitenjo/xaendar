@@ -20,6 +20,24 @@ describe('TypeChecker', () => {
     expect([...mappingTable.keys()]).toEqual([1]);
   });
 
+  it('maps each line of an expression written on several lines, and the lines after it, as TypeScript counts the lines', async () => {
+    const template = '{ pick(\r\n  name\r) }{ name }';
+    const { text, mappingTable } = await new TypeChecker(template, parse(template)).generate([], ['pick', 'name']);
+    const shimLines = text.split(/\r\n?|\n/);
+
+    expect([...mappingTable.keys()]).toEqual([1, 2, 3, 4]);
+    // Each mapping copying the template is found again on its line, at the columns it gives, the line break it ends with left out
+    for (const [line, mappings] of mappingTable) {
+      for (const { columnStart, columnEnd, original } of mappings) {
+        if (columnEnd - columnStart === original.end - original.start) {
+          expect(shimLines[line].slice(columnStart, columnEnd)).toBe(template.slice(original.start, original.end).replace(/\r?\n?$/, ''));
+        }
+      }
+    }
+
+    expect(mappingTable.get(4)!.some(({ original }) => template.slice(original.start, original.end) === 'name')).toBe(true);
+  });
+
   it('declares the element refs of the template at the start of the function, reading them as written in the whole template', async () => {
     const template = '<button (click)="pick(name)">Go</button><label><input #name /></label>';
     const { text } = await new TypeChecker(template, parse(template)).generate([]);
