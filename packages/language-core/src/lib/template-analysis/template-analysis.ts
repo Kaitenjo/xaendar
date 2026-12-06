@@ -24,9 +24,9 @@ import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../
 const lastAnalyses = new Map<string, TemplateAnalysis>();
 
 /**
- * The metadata cache of each TypeScript project.
+ * The metadata cache of each TypeScript project, with the compiler options it resolves the modules with, serialized.
  */
-const metadataCaches = new Map<ProjectLanguageService, TemplateMetadataCache>();
+const metadataCaches = new Map<ProjectLanguageService, { options: string, cache: TemplateMetadataCache }>();
 
 /**
  * Analyzes a template with a single compilation: parses it, resolves the components and directives it imports,
@@ -277,13 +277,14 @@ export function removeTemplateAnalysis(templatePath: string): void {
  * @param fileName - The path of the file.
  */
 export function invalidateTemplateMetadata(fileName: string): void {
-  for (const cache of metadataCaches.values()) {
+  for (const { cache } of metadataCaches.values()) {
     cache.invalidate(fileName);
   }
 }
 
 /**
- * Finds the TypeScript project of a template, with the options it is compiled with and the metadata cache of its components.
+ * Finds the TypeScript project of a template, with the options it is compiled with and the metadata cache of its
+ * components, created again when the options change.
  *
  * @param templateDir - The directory of the template.
  * @returns The options and the files of the project, the project itself and its metadata cache.
@@ -291,8 +292,15 @@ export function invalidateTemplateMetadata(fileName: string): void {
 function getProjectContext(templateDir: string): { options: CompilerOptions, fileNames: string[], project: ProjectLanguageService, cache: TemplateMetadataCache } {
   const { options, fileNames } = loadTsConfig(templateDir);
   const project = getProjectLanguageService(findTsConfigPath(templateDir));
-  const cache = metadataCaches.getOrInsertComputed(project, () => new TemplateMetadataCache(options));
-  return { options, fileNames, project, cache };
+  const serialized = JSON.stringify(options);
+  let entry = metadataCaches.get(project);
+  if (entry?.options !== serialized) {
+    // Other options (e.g. a `paths` alias added) resolve the modules differently: what was read under the former ones is dropped
+    entry = { options: serialized, cache: new TemplateMetadataCache(options) };
+    metadataCaches.set(project, entry);
+  }
+
+  return { options, fileNames, project, cache: entry.cache };
 }
 
 /**

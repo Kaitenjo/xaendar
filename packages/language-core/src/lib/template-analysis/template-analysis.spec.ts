@@ -234,6 +234,22 @@ describe('analyzeTemplate', () => {
       project.write('tsconfig.json', original);
     }
   }, TIMEOUT);
+
+  it('resolves the imports with the options of the tsconfig.json once it changes, e.g. a paths alias added', async () => {
+    const original = readFileSync(project.path('tsconfig.json'), 'utf8');
+    project.write('lib2/thing.ts', 'export const THING = 1;\n');
+    const source = '@import { THING } from \'@lib2/thing\';\n<p>{ THING }</p>';
+    try {
+      expect((await project.analyze(source)).analysis!.errors.map(({ message }) => message)).toEqual(['Cannot find module "@lib2/thing"']);
+      const config = JSON.parse(original);
+      config.compilerOptions.paths['@lib2/*'] = ['./lib2/*'];
+      project.write('tsconfig.json', JSON.stringify(config));
+
+      expect((await project.analyze(source)).analysis!.errors).toEqual([]);
+    } finally {
+      project.write('tsconfig.json', original);
+    }
+  }, TIMEOUT);
 });
 
 describe('resolveTemplateImports', () => {
