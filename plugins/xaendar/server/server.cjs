@@ -21955,6 +21955,10 @@ var import_typescript7 = require("typescript");
 
 // ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
 var import_typescript6 = require("typescript");
+var HANDLER_EVENT = /(?<![\p{ID_Continue}$.])\$event(?![\p{ID_Continue}$])/u;
+function handlerReadsEvent(handler) {
+  return HANDLER_EVENT.test(handler);
+}
 function readsEvent(node) {
   if ((0, import_typescript6.isIdentifier)(node)) {
     return node.text === "$event";
@@ -29963,7 +29967,13 @@ function typeCheckEvent(event, eventType, context) {
     }
   }
   const segments = new Array();
-  let call = `${resolveHandler(handler, handlerSpan, context, segments)}(`;
+  const readsOwnEvent = handlerReadsEvent(handler);
+  let handlerContext = context;
+  if (readsOwnEvent) {
+    handlerContext = new TypeCheckContext(context);
+    handlerContext.addUnresolvableIdentifier("$event");
+  }
+  let call = `${resolveHandler(handler, handlerSpan, handlerContext, segments)}(`;
   for (let i2 = 0; i2 < parameters.length; i2++) {
     const separator = i2 ? ", " : "";
     const argumentSegments = new Array();
@@ -29978,7 +29988,7 @@ function typeCheckEvent(event, eventType, context) {
     call = `${call}${separator}${argument}`;
   }
   const callLine = line(mappedSegments(`${call});`, span, segments));
-  return passesEvent(parameters) ? [
+  return readsOwnEvent || passesEvent(parameters) ? [
     plain("{"),
     ...indentLines([
       line(mappedEventName(`let $event!: ${eventType};`, event)),
