@@ -82,17 +82,18 @@ describe('getLanguageService()', () => {
     expect(ts.createLanguageService).toHaveBeenCalledTimes(1);
   });
 
-  it('disposes and recreates the LanguageService when compilerOptions change', async () => {
+  it('keeps the LanguageService when compilerOptions change, its host giving the new ones', async () => {
     const { mod, ts } = await load();
-    const { instances } = mockLanguageServiceFactory(ts);
+    const { hosts, instances } = mockLanguageServiceFactory(ts);
     vi.mocked(ts.createDocumentRegistry).mockReturnValue({} as never);
 
     const first = mod.getLanguageService({ strict: true });
     const second = mod.getLanguageService({ strict: false });
 
-    expect(instances[0].dispose).toHaveBeenCalledTimes(1);
-    expect(first).not.toBe(second);
-    expect(ts.createLanguageService).toHaveBeenCalledTimes(2);
+    expect(instances[0].dispose).not.toHaveBeenCalled();
+    expect(first).toBe(second);
+    expect(ts.createLanguageService).toHaveBeenCalledTimes(1);
+    expect(hosts[0].getCompilationSettings()).toEqual({ strict: false });
   });
 
   it('adds the project files to the root file names, without duplicating registered real files', async () => {
@@ -494,9 +495,16 @@ describe('LanguageServiceHost', () => {
       resolve();
       expect(ts.createModuleResolutionCache).toHaveBeenCalledTimes(2);
 
-      mod.disposeLanguageService();
+      // Other options resolve the modules again, the same ones do not
+      mod.getLanguageService({ strict: false });
+      resolve();
+      mod.getLanguageService({ strict: false });
       resolve();
       expect(ts.createModuleResolutionCache).toHaveBeenCalledTimes(3);
+
+      mod.disposeLanguageService();
+      resolve();
+      expect(ts.createModuleResolutionCache).toHaveBeenCalledTimes(4);
       expect(instances[0].dispose).toHaveBeenCalledOnce();
     });
 

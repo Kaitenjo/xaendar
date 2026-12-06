@@ -1,5 +1,7 @@
 import { TemplateError } from '@xaendar/compiler';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getTemplateHover } from '../template-hover/template-hover';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import { normalizeFileName } from '../utils/path/path.utils';
@@ -215,6 +217,22 @@ describe('analyzeTemplate', () => {
     const { analysis } = await project.analyze('@import { default as Child } from \'./child\';');
 
     expect(analysis!.imports.map(({ metadata }) => metadata.className)).toEqual(['Child']);
+  }, TIMEOUT);
+
+  it('keeps the analyses made before a change of the tsconfig.json working once a template is analyzed with the new options', async () => {
+    const original = readFileSync(project.path('tsconfig.json'), 'utf8');
+    try {
+      const { analysis } = await project.analyze('<p>{ title }</p>');
+      const config = JSON.parse(original);
+      config.compilerOptions.noUnusedLocals = true;
+      project.write('tsconfig.json', JSON.stringify(config));
+      const { analysis: next } = await analyzeTemplate(project.path('src/other.html'), '<p>{ title }</p>', new Map([[project.path('src/app.ts'), ['App']]]));
+
+      expect(next!.languageService.getProgram()!.getCompilerOptions().noUnusedLocals).toBe(true);
+      expect(getTemplateHover(analysis!, 6)?.contents).toContain('title');
+    } finally {
+      project.write('tsconfig.json', original);
+    }
   }, TIMEOUT);
 });
 
