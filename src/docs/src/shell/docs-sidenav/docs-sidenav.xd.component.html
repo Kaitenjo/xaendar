@@ -11,7 +11,7 @@
       @for (section of NAV; track section.key) {
         <li>
           <button class="section" type="button" class.section--current="{section === currentSection()}"
-            (click)="select(section)">
+            data-section="{section.key}" (click)="select(section)">
             <span class="section__icon" style="{`--icon: url(/${section.iconUrl})`}" />
             <span class="section__title">{ i18n.translations().nav.sections[section.key] }</span>
           </button>
@@ -39,7 +39,7 @@
             } @else {
               <button class="link group" type="button" aria-expanded="{item === openedValue ? 'true' : 'false'}"
                 class.group--open="{item === openedValue}" class.group--current="{item === currentGroup()}"
-                (click)="toggle(item)">
+                data-group="{item.group}" (click)="toggle(item)">
                 <span>{ itemTitle(item, i18n.translations()) }</span>
                 <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                   <path d="M10 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

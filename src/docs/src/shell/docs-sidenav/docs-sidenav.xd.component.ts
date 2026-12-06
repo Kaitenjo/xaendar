@@ -60,21 +60,27 @@ export class DocsSidenavComponent extends CustomElement {
   }
 
   /**
-   * Shows the entries of a section in place of the sections.
+   * Shows the entries of a section in place of the sections, moving the focus to the button going back: the button
+   * of the section, which had it, is removed.
    *
    * @param section - The section.
    */
   public select(section: NavSection): void {
     this.selected.set(section);
     this.opened.set(null);
+    this._focusOnceRendered('.back');
   }
 
   /**
-   * Goes back to the sections.
+   * Goes back to the sections, moving the focus to the button of the section left, as the button going back is removed.
    */
   public back(): void {
+    const section = this.selected();
     this.selected.set(null);
     this.opened.set(null);
+    if (section) {
+      this._focusOnceRendered(`[data-section="${section.key}"]`);
+    }
   }
 
   /**
@@ -87,10 +93,26 @@ export class DocsSidenavComponent extends CustomElement {
   }
 
   /**
-   * Closes the column of the pages of the group.
+   * Closes the column of the pages of the group, moving the focus to the button of the group, as the button closing the
+   * column is removed.
    */
   public close(): void {
+    const group = this.opened();
     this.opened.set(null);
+    if (group) {
+      this._focusOnceRendered(`[data-group="${group.group}"]`);
+    }
+  }
+
+  /**
+   * Moves the focus to a button once the template rendered the change just made, which its effects do in a microtask.
+   * Removing the element holding the focus would leave it to the body, and the next Tab would start from the top of the
+   * page.
+   *
+   * @param selector - The selector of the button, in the shadow root.
+   */
+  private _focusOnceRendered(selector: string): void {
+    queueMicrotask(() => this.shadowRoot?.querySelector<HTMLElement>(selector)?.focus());
   }
 
   /**
