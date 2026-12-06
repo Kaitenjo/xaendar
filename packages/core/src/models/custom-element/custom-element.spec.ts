@@ -1025,6 +1025,70 @@ describe('CustomElement', () => {
   });
 
   describe('effect', () => {
+    it('creates again at a reinsertion an effect created before the first connection, until its disposer is called', async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const onCleanup = vi.fn();
+      const { element } = createWithHooks({});
+      const dispose = element.effect(() => spy(state.get()), { onCleanup });
+      expect(spy.mock.calls).toEqual([[0]]);
+
+      document.body.appendChild(element);
+      element.remove();
+      expect(onCleanup).toHaveBeenCalledOnce();
+
+      document.body.appendChild(element);
+      expect(spy.mock.calls).toEqual([[0], [0]]);
+      state.set(1);
+      await flush();
+      expect(spy.mock.calls).toEqual([[0], [0], [1]]);
+
+      dispose();
+      expect(onCleanup).toHaveBeenCalledTimes(2);
+      element.remove();
+      document.body.appendChild(element);
+      expect(spy).toHaveBeenCalledTimes(3);
+      element.remove();
+    });
+
+    it('creates again the effects created before the first connection before onInit, those of onInit once per connection', () => {
+      const calls = new Array<string>();
+      const { element } = createWithHooks({ onInit: host => host.effect(() => calls.push('onInit')) });
+      const dispose = element.effect(() => calls.push('first'));
+      element.effect(() => calls.push('second'));
+      dispose();
+
+      document.body.appendChild(element);
+      element.remove();
+      document.body.appendChild(element);
+      element.remove();
+
+      expect(calls).toEqual(['first', 'second', 'onInit', 'second', 'onInit']);
+    });
+
+    it('creates again an effect of an element rendered on the server removed before it hydrates', () => {
+      const spy = vi.fn();
+      const name = `x-base-${counter++}`;
+      const klass = class extends CustomElement { };
+      _defineRender(klass, () => createContext());
+      customElements.define(name, klass);
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML = `<${name} data-xd-client></${name}>`;
+      const element = shadowRoot.firstChild as unknown as TestElement;
+      element.effect(spy);
+      expect(spy).toHaveBeenCalledOnce();
+
+      // Waiting for the component holding it, then removed
+      document.body.appendChild(host);
+      host.remove();
+      element.remove();
+      document.body.appendChild(element);
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      element.remove();
+    });
+
     it('can be created in onInit, before the first render', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
@@ -1112,6 +1176,21 @@ describe('CustomElement', () => {
   });
 
   describe('createComponent', () => {
+    it('warns, in development, that a component created before the first connection is not created again at a reinsertion', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { element } = createWithHooks({});
+      element.createComponent(Child, { target: document.body });
+
+      document.body.appendChild(element);
+      expect(warn).not.toHaveBeenCalled();
+      element.remove();
+      document.body.appendChild(element);
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(`${element.constructor.name} created a component in its constructor or in a field initializer, which its removal destroyed: inserted again, it does not create it again. Create it in onInit, which runs at each connection`);
+      element.remove();
+      warn.mockRestore();
+    });
+
     it('destroys the component on disconnection, after onDestroy', () => {
       const onDestroy = vi.fn();
       const { element } = createWithHooks({ onDestroy });

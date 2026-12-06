@@ -19,6 +19,7 @@ import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.u
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
+import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, restartInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
 import { _getRender } from '../../utils/render-registry/render-registry.util';
@@ -196,6 +197,8 @@ export class CustomElement extends HTMLElement {
    * Creates a signal effect bound to the lifecycle of this component:
    * it is disposed automatically when the component is disconnected.
    * It can be called at any time: in the constructor, in a field initializer, or in `onInit` before the first render.
+   * One created before the first connection, in the constructor or in a field initializer, is created again when the
+   * component is inserted again after its removal, as `onInit` runs again, until its disposer is called.
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
@@ -207,6 +210,11 @@ export class CustomElement extends HTMLElement {
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
     addCleanup(this._context, effect);
+    // Before its first connection: no code of the component runs again to create it after a removal
+    if (this._state === 'idle' || this._state === 'hydrating') {
+      const kept = keepInstanceEffect(this, fn, options, effect);
+      return () => releaseInstanceEffect(this._context, kept);
+    }
 
     return () => releaseCleanup(this._context, effect);
   }
@@ -224,7 +232,9 @@ export class CustomElement extends HTMLElement {
    *
    * The component is destroyed when this component is disconnected, right after the effects created via {@link effect}, or
    * earlier by `destroy` of the returned reference. It can be created at any time: in the constructor, in a field initializer,
-   * or in `onInit` before the first render. The creation is not tracked by an effect it is called in.
+   * or in `onInit` before the first render. The creation is not tracked by an effect it is called in. One created before the
+   * first connection is not created again when the component is inserted again after its removal: create it in `onInit`,
+   * which runs at each connection.
    *
    * @example
    * ```ts
@@ -247,6 +257,10 @@ export class CustomElement extends HTMLElement {
    */
   public createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component> {
     const actualOptions = Object.assign({}, options, { target: options?.target ?? this });
+    if (this._state === 'idle' || this._state === 'hydrating') {
+      keepInstanceComponent(this);
+    }
+
     return _getComponentRuntime().createComponent(() => this._context, component, actualOptions);
   }
 
@@ -372,6 +386,7 @@ export class CustomElement extends HTMLElement {
     switch (this._state) {
       case 'hydrating':
         clear(this._context, false);
+        stopInstanceCreations(this);
         this._clearHostDirectivesContext();
         return;
 
@@ -395,6 +410,7 @@ export class CustomElement extends HTMLElement {
    */
   private _dispose(): void {
     clear(this._context, false);
+    stopInstanceCreations(this);
 
     // The host directives are stopped after the component, then their effects are disposed
     this.hostDirectives.forEach(disconnectHostDirective);
@@ -446,6 +462,8 @@ export class CustomElement extends HTMLElement {
       _checkExposedFields(this);
     }
 
+    // Inserted again after its removal: what the constructor created is created again, before `onInit`, as at first
+    restartInstanceCreations(this, this.constructor.name, this._context);
     if (hydrating) {
       restoreServerInputs(this);
       // The root of a page, or a component a static one renders: no component adopting it took its inline style
