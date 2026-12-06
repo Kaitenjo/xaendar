@@ -62,6 +62,16 @@ describe('RovingFocus', () => {
     expect(container.querySelector<HTMLElement>('#e')!.tabIndex).toBe(0);
   });
 
+  it('leaves out the items not rendered or with visibility: hidden, which the arrows skip', () => {
+    const { container, roving } = create('<i role="tab" id="a" style="visibility: hidden"></i><div style="display: none"><i role="tab" id="b"></i></div><i role="tab" id="c"></i><i role="tab" id="d"></i>');
+
+    expect(roving.items().map(item => item.id)).toEqual(['c', 'd']);
+    expect(roving.active?.id).toBe('c');
+    container.querySelector<HTMLElement>('#d')!.style.visibility = 'hidden';
+    press(roving, container.querySelector<HTMLElement>('#c')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('c');
+  });
+
   it('leaves a single Tab stop, taking an aria-disabled item out of the Tab order, also once the active item becomes one', async () => {
     const { container, roving } = create('<button role="tab" id="a">a</button><button role="tab" id="b" aria-disabled="true">b</button><button role="tab" id="c">c</button>');
     const stops = () => [...container.querySelectorAll<HTMLElement>('button')].filter(button => button.tabIndex >= 0).map(button => button.id);

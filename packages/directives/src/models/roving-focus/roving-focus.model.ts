@@ -1,4 +1,5 @@
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
+import { isShown } from '../../utils/tabbable/tabbable.utils';
 
 /**
  * The items `@@rovingFocus` moves the focus among when its `items` are left out: the roles of the composite widgets of
@@ -71,7 +72,8 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown.
+   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown,
+   * read again at each key: an item hidden by a class or a style is skipped from the next one.
    *
    * @returns The items, in the order of the document.
    */
@@ -207,7 +209,8 @@ export class RovingFocus implements EventListenerObject {
 }
 
 /**
- * Tells whether an item can take the focus: not disabled, hidden or inert.
+ * Tells whether an item can take the focus: not disabled, hidden or inert, and shown (not `display: none` nor
+ * `visibility: hidden`, the browser focusing neither).
  *
  * @param item - The item.
  * @returns `true` when the focus can move to it.
@@ -215,7 +218,8 @@ export class RovingFocus implements EventListenerObject {
 function isAvailable(item: HTMLElement): boolean {
   return !(item as HTMLButtonElement).disabled
     && item.getAttribute('aria-disabled') !== 'true'
-    && item.closest('[hidden], [inert]') === null;
+    && item.closest('[hidden], [inert]') === null
+    && isShown(item);
 }
 
 /**
