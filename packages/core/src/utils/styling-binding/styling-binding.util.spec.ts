@@ -178,6 +178,33 @@ describe('_setReactiveStyling', () => {
     expect(element.className).toBe('external');
   });
 
+  it('keeps its values in the sources of the element in a scope keeping no slot for them, removing what it no longer writes', async () => {
+    const names = signal<string | null>('one two');
+    const tone = signal<string | null>('red');
+    const classes: _RenderStyling = { name: 'class', string: () => names(), setter: _setReactiveStyling };
+    const styles: _RenderStyling = { name: 'style', keys: ['color'], values: [() => tone()], setter: _setReactiveStyling };
+    // The scope of the children of an element applying structural directives, which the runtime creates
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const element = document.createElement('em');
+    _setReactiveStyling(scope, element, classes);
+    _setReactiveStyling(scope, element, styles);
+    expect(element.className).toBe('one two');
+    expect(styleOf(element).getPropertyValue('color')).toBe('red');
+
+    names.set('two three');
+    tone.set('blue');
+    await flush();
+    expect(element.className).toBe('two three');
+    expect(styleOf(element).getPropertyValue('color')).toBe('blue');
+
+    names.set(null);
+    tone.set(null);
+    await flush();
+    expect(element.className).toBe('');
+    expect(styleOf(element).getPropertyValue('color')).toBe('');
+    clear(scope);
+  });
+
   it('keeps null for a single value undefined, so that the next run compares with it', async () => {
     const width = signal<number | undefined>(undefined);
     const styling = stylingOf({ name: 'style', keys: ['width'], values: [() => width()], units: ['px'] });

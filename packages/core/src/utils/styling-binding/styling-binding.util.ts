@@ -128,11 +128,19 @@ export function _internedStylingCount(): number {
  * signal or a variable of the template they read changes (see `_bindSite`), its callback being
  * {@link _setExpressionStyling}. E.g., `<div class="{kind()}" class.active="{active()}"></div>`.
  *
+ * A binding rendered in a scope the runtime creates (the children of an element applying structural directives) keeps
+ * no slot for its values: the element is marked first (see `markStyling`), so the binding keeps them in the sources of
+ * the element, where its next run reads them to remove the tokens and the keys it no longer writes.
+ *
  * @param context - The current template execution scope, which the expressions read and which disposes the binding.
  * @param target - The element.
  * @param styling - The binding.
  */
 export function _setReactiveStyling(context: _Context, target: Element | BindingHost, styling: _RenderStyling): void {
+  if (styling.effect === undefined) {
+    markStyling(target as Element, styling.name);
+  }
+
   _bindSite(context, styling, target, _setExpressionStyling);
 }
 
