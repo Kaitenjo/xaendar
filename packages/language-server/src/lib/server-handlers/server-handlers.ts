@@ -50,7 +50,7 @@ export class XaendarLanguageServer {
   /**
    * The validations of the templates pending while the user is typing, keyed by URI.
    */
-  private readonly _validations = new Debouncer(VALIDATION_DELAY);
+  private readonly _validations = new Debouncer(VALIDATION_DELAY, error => this._logError(error));
   /**
    * The last analysis of each open template, keyed by URI.
    */
@@ -87,8 +87,9 @@ export class XaendarLanguageServer {
     connection.onDocumentFormatting(params => this.onDocumentFormatting(params));
     connection.languages.semanticTokens.on(params => this.onSemanticTokens(params));
     connection.onShutdown(() => this.onShutdown());
-    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document));
-    this._documents.onDidClose(({ document }) => this.onDidClose(document));
+    // The documents drop the promises of their listeners: a rejection nobody catches would end the process
+    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document).catch(error => this._logError(error)));
+    this._documents.onDidClose(({ document }) => this.onDidClose(document).catch(error => this._logError(error)));
     this._documents.listen(connection);
     connection.listen();
   }
@@ -476,6 +477,15 @@ export class XaendarLanguageServer {
   private async _getCurrentAnalysis(document: TextDocument): Promise<TemplateAnalysis | undefined> {
     const analysis = (await this._getAnalysis(document))?.analysis;
     return analysis?.source === document.getText() ? analysis : undefined;
+  }
+
+  /**
+   * Logs in the output of the client an error thrown while handling a document, instead of ending the process.
+   *
+   * @param error - The error.
+   */
+  private _logError(error: unknown): void {
+    this._connection.console.error(`Xaendar: ${error instanceof Error ? error.stack : String(error)}`);
   }
 
   /**

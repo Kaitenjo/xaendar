@@ -70,7 +70,8 @@ function setup(...documents: TextDocument[]) {
     onShutdown: capture('shutdown'),
     languages: { semanticTokens: { on: capture('semanticTokens') } },
     listen: vi.fn(),
-    sendDiagnostics: vi.fn()
+    sendDiagnostics: vi.fn(),
+    console: { error: vi.fn() }
   };
   const openDocuments = new Map(documents.map(document => [document.uri, document]));
   const textDocuments = {
@@ -149,6 +150,28 @@ describe('XaendarLanguageServer', () => {
     expect(spies.onDidClose).toHaveBeenCalledWith(document);
     expect(textDocuments.listen).toHaveBeenCalledWith(connection);
     expect(connection.listen).toHaveBeenCalled();
+  });
+
+  it('logs the errors of the handlers of the documents and of the validations instead of ending the process', async () => {
+    const document = template();
+    const component = TextDocument.create(COMPONENT_URI, 'typescript', 1, 'class App {}');
+    const { server, connection, handlers } = setup(document, component);
+    server.listen();
+    vi.spyOn(server, 'onDidChangeContent').mockRejectedValue(new Error('change'));
+    vi.spyOn(server, 'onDidClose').mockRejectedValue('close');
+    vi.mocked(analyzeTemplate).mockRejectedValue(new Error('analysis'));
+    vi.mocked(getComponentDiagnostics).mockRejectedValueOnce(new Error('decorators'));
+
+    handlers.change({ document });
+    handlers.close({ document });
+    await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///xaendar.json', type: FileChangeType.Changed }] });
+    await vi.advanceTimersByTimeAsync(250);
+
+    const logged = connection.console.error.mock.calls.map(([message]) => message as string);
+    expect(logged).toHaveLength(4);
+    expect(logged[0]).toMatch(/^Xaendar: Error: change\n\s+at /);
+    expect(logged[1]).toBe('Xaendar: close');
+    expect(logged.slice(2).map(message => message.split('\n')[0]).sort()).toEqual(['Xaendar: Error: analysis', 'Xaendar: Error: decorators']);
   });
 
   describe('onInitialize', () => {
