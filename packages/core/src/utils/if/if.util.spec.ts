@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
 const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, mountNode, refresh, update } = await import('../context/context.util');
 const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
-const { _SSR_MARKERS } = await import('../../costants');
+const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
 const { signal } = await import('../../signals');
 
 type Context = _Context;
@@ -329,9 +329,9 @@ describe('_if', () => {
     _if(parent, context, null, { branches: [branch('a', condition)] });
 
     expect(text(parent)).toEqual(['a']);
-    expect(condition).toHaveBeenCalledOnce();
-    expect(condition.mock.contexts[0]).toBe(component);
-    expect(condition.mock.calls[0][0]).toBe(context);
+    // Once to select the branch, once more after rendering it
+    expect(condition.mock.contexts).toEqual([component, component]);
+    expect(condition.mock.calls).toEqual([[context], [context]]);
   });
 
   it('follows a variable of the template its conditions read when the scope is refreshed with it', () => {
@@ -364,7 +364,7 @@ describe('_if', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(text(firstParent)).toEqual(['a']);
     expect(text(secondParent)).toEqual(['b']);
-    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second']);
+    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second']);
 
     update(second, HEADER, true);
     refresh(second, [0]);
@@ -373,9 +373,85 @@ describe('_if', () => {
 
     expect(text(firstParent)).toEqual(['b']);
     expect(text(secondParent)).toEqual(['a']);
-    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second', 'first']);
+    expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
     expect(a.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['first', 'second']);
     expect(b.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['second', 'first']);
+  });
+});
+
+describe('_if with a branch writing its conditions', () => {
+  /**
+   * A branch writing a signal when it renders, as the input of a component or the onInit of a directive would.
+   */
+  function writing(label: string, condition: ((context: Context) => unknown) | undefined, write: () => void) {
+    const { block } = branch(label);
+    return {
+      condition,
+      block: vi.fn((parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = block(parent, parentContext, reference);
+        write();
+        return context;
+      })
+    };
+  }
+
+  it('selects its branch again when the branch it renders in a later run writes what the conditions read', async () => {
+    const on = signal(false);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), branch('b')] });
+    expect(text(parent)).toEqual(['b']);
+
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+    expect(on()).toBe(false);
+
+    // Still listening: the next change renders the branch again
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('selects its branch again in its first run', () => {
+    const on = signal(true);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), branch('b')] });
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('tracks the conditions it reads only once a branch has written the first one', async () => {
+    const first = signal(false);
+    const second = signal(false);
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [writing('a', () => first(), () => first.set(false)), branch('b', () => second()), branch('c')] });
+
+    first.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['c']);
+
+    second.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('renders nothing again when the branch it renders writes the condition of no other branch', async () => {
+    const on = signal(false);
+    const other = signal(0);
+    const parent = document.createElement('div');
+    const config = { branches: [writing('a', () => on(), () => other.set(1)), branch('b')] };
+    _if(parent, createRoot(), null, config);
+
+    on.set(true);
+    await flush();
+    expect(text(parent)).toEqual(['a']);
+    expect(config.branches[0].block).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws once its branches keep selecting each other', () => {
+    const on = signal(true);
+    const parent = document.createElement('div');
+    expect(() => _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
+      .toThrow(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
   });
 });
 

@@ -5523,6 +5523,14 @@
       "cause": "Un handler eseguito mentre il template è ancora in rendering, per un evento che un componente figlio emette dal suo onInit, che legge una @let che il render non ha ancora raggiunto.",
       "fix": "Emetti l’evento dopo il render (afterRender), oppure leggi la @let più tardi."
     },
+    "Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one": {
+      "cause": "Quando un ramo viene renderizzato, il suo contenuto scrive un signal letto dalle condizioni (un input impostato da un componente figlio, l’onInit di una direttiva), e il ramo che ne viene selezionato le riscrive a sua volta: il blocco renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
+      "fix": "Decidi la condizione fuori dai rami, nel componente: un ramo non dovrebbe scrivere ciò che lo seleziona."
+    },
+    "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
+      "cause": "Quando le righe vengono renderizzate, una riga scrive il signal letto dagli elementi (aggiungendo o sostituendo un elemento da un componente figlio o dall’onInit di una direttiva), e ogni render li cambia ancora: il @for renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
+      "fix": "Calcola gli elementi nel componente, prima che il @for li renderizzi: una riga non dovrebbe scrivere la lista a cui appartiene."
+    },
     "'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values": {
       "cause": "Una variabile di @for, una @let o un parametro di un template chiamati come una funzione, qui nell’espressione di track: contengono valori, non signal.",
       "fix": "Togli le parentesi: track task.id. Una variabile il cui valore è una funzione si chiama come sempre."

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER } from '../../costants';
+import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
@@ -182,6 +182,66 @@ function setup(initial: Iterable<unknown>, { withNodes = true, variables = ALL_V
 
   return { parent, context, forFn, entries, texts, change };
 }
+
+describe('_for with rows writing its items', () => {
+  /**
+   * Renders a @for whose rows call `write` with their item as they render, as the input of a component or the onInit
+   * of a directive would write a signal.
+   */
+  function writingFor(read: () => Iterable<unknown>, write: (item: unknown) => void) {
+    const parent = document.createElement('ul');
+    const forFn = vi.fn((parentNode: HTMLElement, parentContext: Context, list: unknown[], index: number, reference: Node | null) => {
+      const itemContext = itemScope(parentContext);
+      renderItem(parentNode, itemContext, String(list[index]), reference);
+      write(list[index]);
+      return itemContext;
+    });
+    const items = vi.fn(read);
+    _for(parent, createRoot(), null, { items, track: (_context, item) => item as string, block: forFn, slot: HEADER });
+    const texts = () => Array.from(parent.querySelectorAll('li')).map(li => li.textContent);
+    return { forFn, items, texts };
+  }
+
+  it('renders its items again when a row created in a later run writes them', async () => {
+    const list = signal(['a']);
+    const { texts } = writingFor(() => list(), item => item === 'b' && list.set([...list(), 'c']));
+    expect(texts()).toEqual(['a']);
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(texts()).toEqual(['a', 'b', 'c']);
+
+    // Still listening: the next change renders the rows again
+    list.set(['c']);
+    await flush();
+    expect(texts()).toEqual(['c']);
+  });
+
+  it('renders its items again when a row of its first run writes them', () => {
+    const list = signal(['a']);
+    const { texts } = writingFor(() => list(), item => item === 'a' && list.set(['b']));
+    expect(texts()).toEqual(['b']);
+  });
+
+  it('renders nothing again when the items read again are the same ones in another array', async () => {
+    const list = signal(['a']);
+    const other = signal(0);
+    const { forFn, items, texts } = writingFor(() => list().filter(() => true), () => other.set(other() + 1));
+    expect(items).toHaveBeenCalledTimes(2);
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(texts()).toEqual(['a', 'b']);
+    expect(forFn).toHaveBeenCalledTimes(2);
+    expect(items).toHaveBeenCalledTimes(4);
+  });
+
+  it('throws once its rows keep changing its items', () => {
+    const list = signal<number[]>([0]);
+    expect(() => writingFor(() => list(), item => list.set([(item as number) + 1])))
+      .toThrow(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+  });
+});
 
 describe('_for', () => {
   it('renders an item for each entry, in order', () => {
@@ -688,9 +748,9 @@ describe('_for', () => {
 
     _for(document.createElement('ul'), context, null, { items, track, block: (_parentNode, parentContext) => itemScope(parentContext) });
 
-    expect(items).toHaveBeenCalledOnce();
-    expect(items.mock.contexts[0]).toBe(component);
-    expect(items.mock.calls[0][0]).toBe(context);
+    // Once to render the rows, once more after rendering them
+    expect(items.mock.contexts).toEqual([component, component]);
+    expect(items.mock.calls).toEqual([[context], [context]]);
     expect(track).toHaveBeenCalledTimes(2);
     expect(track.mock.contexts).toEqual([component, component]);
     expect(track.mock.calls.map(call => call[0] === context)).toEqual([true, true]);
@@ -729,7 +789,7 @@ describe('_for', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(texts(firstParent)).toEqual(['b', 'a']);
     expect(texts(secondParent)).toEqual(['d', 'c']);
-    expect(items.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second', 'first']);
+    expect(items.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
     expect(track.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'first', 'first']);
     expect(block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['first', 'first', 'second', 'second']);
   });

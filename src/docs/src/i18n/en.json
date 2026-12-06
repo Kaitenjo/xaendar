@@ -5523,6 +5523,14 @@
       "cause": "An event handler run while the template is still being rendered, for an event a child component emits from its onInit, reading a @let the render has not reached yet.",
       "fix": "Emit the event after the render (afterRender), or read the @let later."
     },
+    "Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one": {
+      "cause": "When a branch renders, its content writes a signal the conditions read (an input set by a child component, a directive's onInit), and the branch it selects then writes them back: the block renders again after each write, and stops after 16 renders.",
+      "fix": "Decide the condition outside the branches, in the component: a branch should not write what selects it."
+    },
+    "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
+      "cause": "When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.",
+      "fix": "Compute the items in the component, before the @for renders them: a row should not write the list it belongs to."
+    },
     "'task' is a template variable, not a signal: remove the parentheses and read it as task, since the variables of a template (@for, @let, parameters of a template) hold their values": {
       "cause": "A variable of @for, a @let or a parameter of a template called as a function, here in the track expression: they hold values, not signals.",
       "fix": "Remove the parentheses: track task.id. A variable whose value is a function is called as usual."

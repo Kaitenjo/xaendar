@@ -1,4 +1,4 @@
-import { _SSR_MARKERS, BRANCH, CONTENT, POSITION } from '../../costants';
+import { _SSR_MARKERS, BRANCH, CONTENT, MAX_BLOCK_RENDERS, POSITION } from '../../costants';
 import { untracked } from '../../signals';
 import { _bindSite } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
@@ -18,7 +18,6 @@ import { _selectBranchIndex } from '../select-branch/select-branch.util';
  * detail of its marker) is read only by the first run, and its anchor is kept in the container. Do not keep the block.
  */
 let openedBlock: NodeBlock | null = null;
-
 /**
  * Renders an `@if` / `@else if` / `@else` chain: the first branch, in order, whose condition holds, none when no
  * condition holds and there is no `@else`.
@@ -68,10 +67,38 @@ export function _if(parentNode: HTMLElement, parentContext: _Context, referenceN
  * @param config - The block.
  */
 export function _runIf(context: _Context, _target: unknown, config: BlockConfig): void {
+  let selected = selectBranch(context, config);
+  /*
+    The branch rendered may write what the conditions read (an input of its component, an `onInit`): the effect running
+    is not notified of a write made during its own run, so they are read again, tracked, after each render, the first
+    one included (reading the effect again once watched, `_runBinding` does not run it again for a write of its own
+    run): only after a render, so that a run keeping its branch evaluates them once
+  */
+  for (let renders = 1; untracked(() => showBranch(context, config, selected)); renders++) {
+    const again = selectBranch(context, config);
+    if (again === selected) {
+      return;
+    }
+
+    if (renders === MAX_BLOCK_RENDERS) {
+      throw new Error(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
+    }
+
+    selected = again;
+  }
+}
+
+/**
+ * Selects the branch of an `@if` or a `@switch`.
+ *
+ * @param context - The context holding the block.
+ * @param config - The block.
+ * @returns The index of the branch selected, `null` when none is.
+ */
+function selectBranch(context: _Context, config: BlockConfig): number | null {
   // The @default of a @switch holds only when no @case does, wherever it is written
   const index = _selectBranchIndex(config, context, true);
-  const selected = index === -1 ? null : index;
-  untracked(() => showBranch(context, config, selected));
+  return index === -1 ? null : index;
 }
 
 /**
@@ -81,8 +108,9 @@ export function _runIf(context: _Context, _target: unknown, config: BlockConfig)
  * @param context - The context holding the block.
  * @param config - The block.
  * @param selected - The index of the branch to render, `null` to render none.
+ * @returns `true` when a branch was rendered or destroyed.
  */
-function showBranch(context: _Context, config: BlockConfig, selected: number | null): void {
+function showBranch(context: _Context, config: BlockConfig, selected: number | null): boolean {
   const container = containerSlot(context, config.container);
   const active = context[container + BRANCH] as number | null;
   if (active === -1) {
@@ -93,9 +121,15 @@ function showBranch(context: _Context, config: BlockConfig, selected: number | n
     // The marker of the server holds the index of the branch it rendered, none when it rendered none
     renderBranch(context, config, container, selected, nodeStrategy.adopt(parentNode, block, selected === null ? '' : `${selected}`));
     nodeStrategy.close(parentNode, block);
-  } else if (active !== selected) {
-    renderBranch(context, config, container, selected, getNodeStrategy(context));
+    return true;
   }
+
+  if (active === selected) {
+    return false;
+  }
+
+  renderBranch(context, config, container, selected, getNodeStrategy(context));
+  return true;
 }
 
 /**

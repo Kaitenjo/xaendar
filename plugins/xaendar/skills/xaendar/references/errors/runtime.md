@@ -149,6 +149,16 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** An event handler run while the template is still being rendered, for an event a child component emits from its onInit, reading a @let the render has not reached yet.
 - **Fix:** Emit the event after the render (afterRender), or read the @let later.
 
+### `Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one`
+
+- **Cause:** When a branch renders, its content writes a signal the conditions read (an input set by a child component, a directive's onInit), and the branch it selects then writes them back: the block renders again after each write, and stops after 16 renders.
+- **Fix:** Decide the condition outside the branches, in the component: a branch should not write what selects it.
+
+### `Error: A @for rendered 16 times in a row: its rows keep changing its items`
+
+- **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
+- **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to.
+
 ### `Error: ToastComponent does not seem to be decorated with @WebComponent`
 
 - **Cause:** createComponent, or @Query(Class), given a class that is not decorated with @WebComponent itself: a base class, or a subclass of a component without its own decorator.

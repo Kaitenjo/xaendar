@@ -340,3 +340,9 @@ export const _SSR_MARKERS = {
    */
   defer: 'xd-d'
 } as const;
+
+/**
+ * The most renders of an `@if`, a `@switch` or a `@for` in one run of its effect: past them, what it renders keeps
+ * changing what it reads (its conditions, its items), and the block throws instead of rendering forever.
+ */
+export const MAX_BLOCK_RENDERS = 16;

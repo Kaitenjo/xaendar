@@ -1,4 +1,4 @@
-import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, PARENT_NODE, POSITION } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { untracked } from '../../signals';
 import { _bindSite } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
@@ -99,16 +99,61 @@ export function _for(parentNode: HTMLElement, parentContext: _Context, reference
  */
 export function _runFor(context: _Context, _target: unknown, config: ForConfig): void {
   const component = context[COMPONENT];
-  const items = _forItems(config.items.call(component, context));
-  // The track expression reads the item, the index and the implicit variables as the body does: as values
-  const count = items.length;
-  const newKeys = new Array<string | number>(count);
-  for (let i = 0; i < count; i++) {
-    newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+  const container = containerSlot(context, config.container);
+  let value = config.items.call(component, context);
+  let items = _forItems(value);
+  for (let renders = 1; ; renders++) {
+    // The track expression reads the item, the index and the implicit variables as the body does: as values
+    const count = items.length;
+    const newKeys = new Array<string | number>(count);
+    for (let i = 0; i < count; i++) {
+      newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+    }
+
+    const rendered = items;
+    untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
+    /*
+      A row created or updated may write what the items read (an input of its component, an `onInit`): the effect
+      running is not notified of a write made during its own run, so they are read again, tracked, after each render.
+      The same value is not iterated again: an iterator held by a signal gives its items once
+    */
+    const again = config.items.call(component, context);
+    if (Object.is(again, value)) {
+      return;
+    }
+
+    value = again;
+    items = _forItems(again);
+    if (sameItems(rendered, items)) {
+      return;
+    }
+
+    if (renders === MAX_BLOCK_RENDERS) {
+      throw new Error(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+    }
+  }
+}
+
+/**
+ * Tells whether the items of a `@for` read again hold the ones it rendered, in the same order: an expression creating
+ * an array at each call (a `filter`, a `Set`) gives the same items in another array.
+ *
+ * @param rendered - The items rendered.
+ * @param items - The items read again.
+ * @returns `true` when both hold the same items.
+ */
+function sameItems(rendered: readonly unknown[], items: readonly unknown[]): boolean {
+  if (rendered.length !== items.length) {
+    return false;
   }
 
-  const container = containerSlot(context, config.container);
-  untracked(() => context[container + CONTENT] ? updateItems(context, config, container, items, newKeys) : renderItems(context, config, container, items, newKeys));
+  for (let i = 0; i < items.length; i++) {
+    if (!Object.is(rendered[i], items[i])) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**

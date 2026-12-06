@@ -1010,6 +1010,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: An @if or a @switch rendered 16 times in a row: the content of each branch changes the conditions selecting another one',
+    page: 'templates/if'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Error: A @for rendered 16 times in a row: its rows keep changing its items',
+    page: 'templates/for'
+  },
+  {
+    phase: 'Runtime',
     message: 'ReferenceError: HTMLElement is not defined',
     page: 'tools/ssr/overview'
   },

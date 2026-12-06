@@ -185,15 +185,20 @@ describe('_switch', () => {
     expect(text(parent)).toEqual(['two-three']);
   });
 
-  it('evaluates the expression once per run, whatever case matches', async () => {
+  it('evaluates the expression once per run, whatever case matches, and once more after rendering a case', async () => {
     const value = signal(4);
     const expression = vi.fn(() => value());
     _switch(document.createElement('div'), createRoot(), null, switchOf(expression, cases));
-    expect(expression).toHaveBeenCalledOnce();
+    // The case rendered may have written what the expression reads
+    expect(expression).toHaveBeenCalledTimes(2);
 
     value.set(3);
     await flush();
-    expect(expression).toHaveBeenCalledTimes(2);
+    expect(expression).toHaveBeenCalledTimes(4);
+
+    value.set(2);
+    await flush();
+    expect(expression).toHaveBeenCalledTimes(5);
   });
 
   it('renders the matching case rather than a default written before it, and the default only when no case matches', async () => {
@@ -279,7 +284,7 @@ describe('_switch', () => {
 
     expect(text(firstParent)).toEqual(['default']);
     expect(text(secondParent)).toEqual(['one']);
-    expect(expression.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second', 'first']);
+    expect(expression.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
   });
 
   it('follows a computed signal its expression reads when the case it renders writes a signal, as the outlet of a router', async () => {
