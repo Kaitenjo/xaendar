@@ -40,7 +40,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
-    message: '[Lexer] Unexpected end of the template: a tag or an interpolation is not closed',
+    message: '[Lexer] Unexpected end of the template: a tag, an interpolation or an @import is not closed',
     page: 'templates/overview'
   },
   {

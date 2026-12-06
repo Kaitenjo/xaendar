@@ -4919,9 +4919,9 @@
       "cause": "Un commento HTML aperto con <!-- e mai chiuso.",
       "fix": "Chiudi il commento con -->."
     },
-    "[Lexer] Unexpected end of the template: a tag or an interpolation is not closed": {
-      "cause": "Un template che finisce dentro un tag, un tag di chiusura o un’interpolazione, come <p>{ name o a < b alla fine di un testo: quello che segue < o { andrebbe perso.",
-      "fix": "Chiudi il tag o l’interpolazione, e scrivi &lt; o { '<' } per un < letterale."
+    "[Lexer] Unexpected end of the template: a tag, an interpolation or an @import is not closed": {
+      "cause": "Un template che finisce dentro un tag, un tag di chiusura, un’interpolazione o la lista di un @import, come <p>{ name, a < b alla fine di un testo o @import { Card from './card'; senza la sua }: quello che segue <, { o @import andrebbe perso.",
+      "fix": "Chiudi il tag, l’interpolazione o la lista dell’@import con la sua }, e scrivi &lt; o { '<' } per un < letterale."
     },
     "[Lexer] Unexpected character 'p' after '/': expected '>' to close self-closing tag": {
       "cause": "Un < letterale nel testo, come in 1 < 2, viene letto come l’inizio di un tag.",
