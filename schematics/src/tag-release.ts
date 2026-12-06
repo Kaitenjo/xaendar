@@ -38,8 +38,10 @@ function tagExists(tag: string): boolean {
 /**
  * Creates the tag `xaendar--v<version>` on the current commit and pushes it to `origin`.
  *
- * The version is the one of the root `package.json`. Does nothing when the tag already exists, as in a release run
- * again without a bump (`--bump=none`). Exits the process with code `1` if the creation or the push fails.
+ * The version is the one of the root `package.json`. A tag that already exists, as in a release run again without a
+ * bump (`--bump=none`), is not created again but still pushed: the run that stopped may have failed to push it, and
+ * pushing a tag `origin` already holds does nothing (one naming another commit fails). Exits the process with code
+ * `1` if the creation or the push fails.
  *
  * @example
  * tagRelease(); // creates and pushes xaendar--v1.3.2
@@ -47,16 +49,16 @@ function tagExists(tag: string): boolean {
 function tagRelease(): void {
   const tag = `xaendar--v${readVersion()}`;
 
-  // A release run again without a bump (--bump=none) finds its tag already made
-  if (tagExists(tag)) {
-    console.log(`⏭️  The tag ${tag} already exists`);
-    return;
-  }
+  // A release run again without a bump (--bump=none) finds its tag already made, pushed or not
+  const exists = tagExists(tag);
 
-  console.log(`🏷️  Creating and pushing the tag ${tag}...`);
+  console.log(exists ? `📤 The tag ${tag} already exists: pushing it...` : `🏷️  Creating and pushing the tag ${tag}...`);
 
   try {
-    execFileSync('git', ['tag', tag], { stdio: 'inherit' });
+    if (!exists) {
+      execFileSync('git', ['tag', tag], { stdio: 'inherit' });
+    }
+
     execFileSync('git', ['push', 'origin', tag], { stdio: 'inherit' });
     console.log(`✅ Tag ${tag} pushed successfully`);
   } catch (err) {

@@ -33,8 +33,10 @@ function readVersion(): string {
  * the version it names, and both before the publication, so a version on npm always has its commit and its tag. The identity of the commit is the one git is configured with: the release
  * workflow sets the owner's (see the Commits section of `CLAUDE.md`).
  *
- * Does nothing when nothing changed, as in a release run again without a bump (`--bump=none`). Exits the process
- * with code `1` if the commit or the push fails.
+ * When nothing changed, as in a release run again without a bump (`--bump=none`), it commits nothing but still pushes
+ * the branch: the commit of the release made by the run that stopped may never have reached `origin` (a push that
+ * failed), and a version is published only once its commit is there. A push with nothing new does nothing. Exits the
+ * process with code `1` if the commit or the push fails.
  *
  * @example
  * commitRelease(); // commits and pushes "Release 1.3.7"
@@ -42,16 +44,16 @@ function readVersion(): string {
 function commitRelease(): void {
   const message = `Release ${readVersion()}`;
 
-  // A release run again without a bump (--bump=none) finds its commit already made
-  if (!execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf-8' }).trim()) {
-    console.log(`⏭️  Nothing to commit for ${message}: the commit of the release is already made`);
-    return;
-  }
+  // A release run again without a bump (--bump=none) finds its commit already made, pushed or not
+  const changed = !!execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf-8' }).trim();
 
-  console.log(`📝 Committing and pushing "${message}"...`);
+  console.log(changed ? `📝 Committing and pushing "${message}"...` : `📤 Nothing to commit for ${message}: pushing the branch...`);
 
   try {
-    execFileSync('git', ['commit', '--all', '--message', message], { stdio: 'inherit' });
+    if (changed) {
+      execFileSync('git', ['commit', '--all', '--message', message], { stdio: 'inherit' });
+    }
+
     execFileSync('git', ['push', 'origin', 'HEAD'], { stdio: 'inherit' });
     console.log(`✅ ${message} pushed successfully`);
   } catch (err) {
