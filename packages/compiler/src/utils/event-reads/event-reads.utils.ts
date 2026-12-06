@@ -1,6 +1,22 @@
 import { forEachChild, isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 
 /**
+ * Matches `$event` read in the text of the handler of an event: not a member (`item.$event`) nor part of another name.
+ */
+const HANDLER_EVENT = /(?<![\p{ID_Continue}$.])\$event(?![\p{ID_Continue}$])/u;
+
+/**
+ * Tells whether the handler of an event, the text before its call, reads `$event`: `$event.preventDefault`,
+ * `handlers[$event.type]`. A wider answer only declares `$event` where nothing reads it (`log['$event']`).
+ *
+ * @param handler - The handler, as written.
+ * @returns `true` if the handler reads `$event`.
+ */
+export function handlerReadsEvent(handler: string): boolean {
+  return HANDLER_EVENT.test(handler);
+}
+
+/**
  * Tells whether an argument of an event handler reads `$event`, whole or in part: `$event`, `$event.target`,
  * `format($event.detail)`, `{ $event }`. A property named `$event` (`item.$event`, `{ $event: 1 }`) is not a read.
  *

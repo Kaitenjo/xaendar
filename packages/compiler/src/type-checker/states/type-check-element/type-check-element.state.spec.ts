@@ -104,6 +104,19 @@ describe('typeCheckElement', () => {
       ]);
     });
 
+    it('declares $event for a handler reading it itself, as the generated code does', () => {
+      expect(text(run('<div (click)="$event.preventDefault()" (input)="handlers[$event.type]($event)"></div>'))).toEqual([
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  $event.preventDefault();',
+        '}',
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  root.handlers[$event.type]($event);',
+        '}'
+      ]);
+    });
+
     it('emits the call to a handler not passed $event without a block declaring it', () => {
       const template = '<div (click)="f($eventName, obj.$event, \'$event\')"></div>';
       const lines = run(template);

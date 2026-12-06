@@ -374,6 +374,17 @@ describe('generateElement', () => {
     expectValidJavascript(result);
   });
 
+  it('declares $event when the handler itself reads it', async () => {
+    const result = await run('<div (click)="$event.preventDefault()" (input)="handlers[$event.type]()" (focus)="item.$event()"></div>');
+
+    expect(result.functions).toEqual([
+      'function div0$on_click(context, $event) {\n  $event.preventDefault();\n}',
+      'function div0$on_input(context, $event) {\n  this.handlers[$event.type]();\n}',
+      'function div0$on_focus(context) {\n  this.item.$event();\n}'
+    ]);
+    expectValidJavascript(result);
+  });
+
   it('calls a method of a member on that member', async () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('count');

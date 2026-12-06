@@ -18,7 +18,7 @@ import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { mapContentTemplates } from '../../../utils/content-templates/content-templates.utils';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { getElementSelector, isCustomElementSelector, splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
-import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
+import { handlerReadsEvent, readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { GeneratorContext } from '../../context/context';
 import type { DescriptorOwner } from '../../types/descriptor-owner.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
@@ -665,7 +665,8 @@ function mapEvents(events: EventNode[], owner: DescriptorOwner, prefix = ''): st
       continue;
     }
 
-    const listener: TemplateListenerCode = { event, call, role: toRoleName(name), readsEvent: parameters.some(readsEvent) };
+    // The handler may read the event itself (`$event.preventDefault()`), not only its arguments
+    const listener: TemplateListenerCode = { event, call, role: toRoleName(name), readsEvent: handlerReadsEvent(handler) || parameters.some(readsEvent) };
     if (key) {
       listener.keys = [toKeyCondition(key)];
     }

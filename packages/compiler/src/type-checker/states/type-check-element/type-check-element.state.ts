@@ -25,7 +25,7 @@ import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-d
 import type { Span } from '../../../types/span.type';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { getElementSelector, isCustomElementSelector } from '../../../utils/element-selector/element-selector.utils';
-import { readsEvent } from '../../../utils/event-reads/event-reads.utils';
+import { handlerReadsEvent, readsEvent } from '../../../utils/event-reads/event-reads.utils';
 import { getOwnerType } from '../../../utils/metadata/metadata.utils';
 import { ComponentPropertyMetadata } from '../../models/component-property-metadata/component-property-metadata.model';
 import { TypeCheckContext } from '../../models/context/context';
@@ -1150,7 +1150,15 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     `analytics.track()`) is called as written, as the generated code does, any other one as a method on the component
   */
   const segments = new Array<LineMapping>();
-  let call = `${resolveHandler(handler, handlerSpan, context, segments)}(`;
+  // A handler reading the event itself (`$event.preventDefault()`) reads the `$event` declared, as the generated code does
+  const readsOwnEvent = handlerReadsEvent(handler);
+  let handlerContext = context;
+  if (readsOwnEvent) {
+    handlerContext = new TypeCheckContext(context);
+    handlerContext.addUnresolvableIdentifier('$event');
+  }
+
+  let call = `${resolveHandler(handler, handlerSpan, handlerContext, segments)}(`;
 
   for (let i = 0; i < parameters.length; i++) {
     const separator = i ? ', ' : '';
@@ -1170,7 +1178,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
 
   const callLine = line(mappedSegments(`${call});`, span, segments));
 
-  return passesEvent(parameters)
+  return readsOwnEvent || passesEvent(parameters)
     ? [
       plain('{'),
       ...indentLines([
