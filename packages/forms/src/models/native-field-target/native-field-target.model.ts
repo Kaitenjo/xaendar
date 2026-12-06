@@ -5,13 +5,24 @@ import type { NativeFormField } from '../../types/native-form-field.type';
 import { readNativeErrors, readNativeValue } from '../../utils/form-field/form-field.utils';
 
 /**
+ * The attributes changing the value or the validity of a native field without an event: the value and the checked state
+ * a template binds (written as attributes, which a field the user did not edit follows), and the constraints.
+ */
+const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled'];
+
+/**
  * A native field as `FormFieldDirective` works on it: an `<input>`, a `<select>` or a `<textarea>`. It has no signal of
  * its own, so its value is kept in one, read when it starts, on the `input` and `change` events of the user and after the
  * reset of its form; its own errors are the ones of its constraints (`required`, `minlength`, `type="email"`…), and the
  * errors of the validators become its custom error, the only one a native field takes. It has no custom states: CSS has
  * `:user-invalid` for it.
+ *
+ * Its validity has no signal either: it is read again, with the value, at each event of the user, after the reset, when
+ * an attribute changing them changes (a binding writing the value, a constraint), and, for a radio, when another radio
+ * of its group changes, which unchecks it with no event of its own. A value written by code as a property is read at
+ * the next of them.
  */
-export class NativeFieldTarget implements FormFieldTarget {
+export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   /**
    * The form holding the field when the directive started.
    */
@@ -20,6 +31,20 @@ export class NativeFieldTarget implements FormFieldTarget {
    * The value of the field, as `readNativeValue` gives it.
    */
   private readonly _value = signal<unknown>(undefined);
+  /**
+   * Counts the reads of the field, read with its validity, so that the validation follows what changes it with the value
+   * unchanged.
+   */
+  private readonly _reads = signal(0);
+  /**
+   * Follows the attributes changing the value or the validity of the field.
+   */
+  private readonly _observer: MutationObserver;
+  /**
+   * The document or the shadow root listened to for the changes of the other radios of the group, `null` for another
+   * field.
+   */
+  private readonly _group: Node | null;
   /**
    * The field.
    */
@@ -35,6 +60,10 @@ export class NativeFieldTarget implements FormFieldTarget {
     this._field = field;
     this.form = field.form;
     this._value.set(readNativeValue(field));
+    this._observer = new MutationObserver(() => this.edited());
+    this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
+    this._group = field.type === 'radio' ? field.getRootNode() : null;
+    this._group?.addEventListener('change', this, true);
     queueMicrotask(() => this.edited());
   }
 
@@ -53,6 +82,7 @@ export class NativeFieldTarget implements FormFieldTarget {
    * @returns The error, none when its constraints pass.
    */
   public ownErrors(): readonly FormError[] {
+    this._reads();
     return readNativeErrors(this._field);
   }
 
@@ -69,14 +99,35 @@ export class NativeFieldTarget implements FormFieldTarget {
    * Reads the value the user wrote.
    */
   public edited(): void {
-    this._value.set(readNativeValue(this._field));
+    this._read();
   }
 
   /**
    * Reads the value the reset of the form left.
    */
   public reset(): void {
-    this._value.set(readNativeValue(this._field));
+    this._read();
+  }
+
+  /**
+   * Reads the field again when another radio of its group changes (see `edited`).
+   *
+   * @param event - A `change` of the document or the shadow root holding the field.
+   */
+  public handleEvent(event: Event): void {
+    const radio = event.target as HTMLInputElement;
+    const field = this._field as HTMLInputElement;
+    if (radio !== field && radio.type === 'radio' && radio.name === field.name && radio.form === field.form) {
+      this._read();
+    }
+  }
+
+  /**
+   * Stops following the attributes of the field and the radios of its group.
+   */
+  public destroy(): void {
+    this._observer.disconnect();
+    this._group?.removeEventListener('change', this, true);
   }
 
   /**
@@ -87,5 +138,13 @@ export class NativeFieldTarget implements FormFieldTarget {
    */
   public writeState(_state: string, _on: boolean): void {
     // CSS has :user-invalid for a native field
+  }
+
+  /**
+   * Reads the value of the field, and tells that its validity may have changed with it.
+   */
+  private _read(): void {
+    this._value.set(readNativeValue(this._field));
+    this._reads.update(reads => reads + 1);
   }
 }

@@ -82,4 +82,11 @@ export class ComponentFieldTarget implements FormFieldTarget {
       writeState(internals, state, on);
     }
   }
+
+  /**
+   * Does nothing: the component follows its value itself.
+   */
+  public destroy(): void {
+    // Nothing is observed
+  }
 }

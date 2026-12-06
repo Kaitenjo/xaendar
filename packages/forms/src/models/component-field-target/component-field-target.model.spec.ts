@@ -46,5 +46,6 @@ describe('ComponentFieldTarget', () => {
     expect(target.form).toBeNull();
     expect(target.value()).toBeUndefined();
     expect(() => target.writeState('touched', true)).not.toThrow();
+    expect(() => target.destroy()).not.toThrow();
   });
 });

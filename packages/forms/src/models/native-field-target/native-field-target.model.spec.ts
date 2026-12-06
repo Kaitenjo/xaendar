@@ -67,6 +67,69 @@ describe('NativeFieldTarget', () => {
     expect(setCustomValidity).toHaveBeenLastCalledWith('');
   });
 
+  it('reads its value and its validity again when an attribute changing them changes without an event, until destroyed', async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const target = new NativeFieldTarget(input);
+    const runs = new Array<string>();
+    effect(() => runs.push(`${String(target.value())} ${target.ownErrors().map(error => error.name).join()}`));
+    await flush();
+
+    input.required = true;
+    await flush();
+    input.setAttribute('value', 'Ann');
+    await flush();
+    input.setAttribute('title', 'not observed');
+    await flush();
+    target.destroy();
+    input.setAttribute('value', '');
+    await flush();
+
+    expect(runs).toEqual([' ', ' ', ' valueMissing', 'Ann ']);
+    input.remove();
+  });
+
+  it('reads its validity again when the user edits it with its value unchanged', async () => {
+    const input = document.createElement('input');
+    const target = new NativeFieldTarget(input);
+    await flush();
+    const runs = vi.fn(() => target.ownErrors());
+    effect(runs);
+
+    target.edited();
+    await flush();
+
+    expect(runs).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads a radio again when another radio of its group changes, of its form and its name only, until destroyed', async () => {
+    const root = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    root.innerHTML = '<form><input type="radio" name="size" value="s" required><input type="radio" name="size" value="m"><input type="radio" name="other"><input type="checkbox" name="size"></form><input type="radio" name="size">';
+    const [small, medium, other, checkbox, outside] = root.querySelectorAll('input');
+    const target = new NativeFieldTarget(small);
+    await flush();
+    const runs = vi.fn(() => target.ownErrors());
+    effect(runs);
+    const change = (input: HTMLInputElement) => input.dispatchEvent(new Event('change', { bubbles: true }));
+
+    medium.checked = true;
+    change(small);
+    change(other);
+    change(checkbox);
+    change(outside);
+    await flush();
+    expect(runs).toHaveBeenCalledOnce();
+    change(medium);
+    await flush();
+    expect(runs).toHaveBeenCalledTimes(2);
+    expect(target.ownErrors()).toEqual([]);
+
+    target.destroy();
+    change(medium);
+    await flush();
+    expect(runs).toHaveBeenCalledTimes(2);
+    document.body.replaceChildren();
+  });
+
   it('has no custom states to write', () => {
     const input = document.createElement('input');
 

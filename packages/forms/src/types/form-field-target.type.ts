@@ -43,4 +43,8 @@ export type FormFieldTarget = {
    * @param on - Whether the field has it.
    */
   writeState(state: string, on: boolean): void;
+  /**
+   * Stops following the field, as the directive is destroyed.
+   */
+  destroy(): void;
 };

@@ -197,5 +197,6 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   public onDestroy(): void {
     this._target.form?.removeEventListener('reset', this._onReset);
     this._target.setCustomErrors(NO_FORM_ERRORS);
+    this._target.destroy();
   }
 }
