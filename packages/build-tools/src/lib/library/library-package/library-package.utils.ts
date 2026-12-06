@@ -93,7 +93,7 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   result.type = 'module';
   result.types = `./${analysis.entry}.d.ts`;
   result.exports = createExports(analysis, ssr);
-  result.sideEffects = createSideEffects(analysis, ssr);
+  result.sideEffects = createSideEffects(analysis, ssr, packageJson.sideEffects !== false);
   const peerDependencies = Object.assign({}, packageJson.peerDependencies, { '@xaendar/core': `^${xaendarVersion}` });
   if (ssr) {
     peerDependencies['@xaendar/ssr'] = `^${xaendarVersion}`;
@@ -246,14 +246,24 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
 
 /**
  * Lists the files of the package of a library that have side effects: the modules defining a component or a directive
- * when they are evaluated, and the chunks they share.
+ * when they are evaluated, the chunks they share, and the entry when it runs code of its own (see
+ * `LibraryAnalysis.entrySideEffects`), unless the library declares none: left out, the bundler of an application drops
+ * that code, which the sources of a library declaring no `sideEffects` keep.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
+ * @param declared - Whether the library may have side effects: `false` when its `sideEffects` is `false`.
  * @returns The files, relative to the root of the package.
  */
-function createSideEffects(analysis: LibraryAnalysis, ssr: boolean): string[] {
+function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: boolean): string[] {
   const files = new Array<string>();
+  if (declared && analysis.entrySideEffects) {
+    files.push(`./${analysis.entry}.js`);
+    if (ssr) {
+      files.push(`./server/${analysis.entry}.js`);
+    }
+  }
+
   for (const name of analysis.modules.values()) {
     files.push(`./${name}.js`);
     if (ssr) {

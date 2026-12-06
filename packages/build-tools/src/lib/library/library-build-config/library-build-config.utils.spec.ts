@@ -24,7 +24,8 @@ const ANALYSIS = {
   modules: new Map([['/ws/libraries/ui/src/card/card.xd.component.ts', 'card/card.xd.component']]),
   exports: {},
   declarations: new Map(),
-  selectors: []
+  selectors: [],
+  entrySideEffects: false
 } as LibraryAnalysis;
 
 describe('createExternalMatcher()', () => {

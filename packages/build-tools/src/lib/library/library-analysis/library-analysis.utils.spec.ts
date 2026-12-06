@@ -118,6 +118,18 @@ describe('analyzeLibrary()', () => {
     expect(analysis.exports['.']).toEqual({ CardComponent: 'card/card.xd.component#CardComponent' });
   });
 
+  it.each([
+    ['an import for its side effects', 'import \'./setup\';\nexport * from \'./card/card.xd.component\';\n', true],
+    ['a call', 'import { register } from \'./setup\';\nregister();\n', true],
+    ['a variable', 'export const VERSION = 1;\n', true],
+    ['a class', 'export class Plain {}\n', true],
+    ['imports, re-exports, types, interfaces, functions and ambient declarations only', 'import { register } from \'./setup\';\nimport type { Setup } from \'./setup\';\nexport * from \'./card/card.xd.component\';\nexport { register };\nexport type Kind = Setup;\nexport interface Shape { size: number }\nexport function format(): string { return \'\'; }\ndeclare const injected: string;\nexport {};\n', false]
+  ])('tells whether the entry runs code of its own: %s', async (_name, entry, expected) => {
+    const library = writeLibrary({ 'src/public-api.ts': entry, 'src/setup.ts': 'export type Setup = string;\nexport function register(): void {}\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card') });
+
+    expect((await analyzeLibrary(library, createLibraryProgram(library, '/out'))).entrySideEffects).toBe(expected);
+  });
+
   it('exports nothing from an entry that is not a module', async () => {
     const library = writeLibrary({ 'src/public-api.ts': 'const local = 1;\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card') });
 

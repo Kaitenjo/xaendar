@@ -69,14 +69,15 @@ const component = (className: string, type: string) => ({
 /**
  * What the build reads of the sources of the fixture library, with the given declarations.
  */
-const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>, ssr = false): LibraryAnalysis => ({
+const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>, ssr = false, entrySideEffects = false): LibraryAnalysis => ({
   base: `${root}/src`,
   entry: 'public-api',
   entries: {},
   modules: new Map([[`${root}/src/card.ts`, 'card'], [`${root}/src/tile.tsx`, 'tile']]),
   exports: { '.': { Card: 'card#Card' }, './card': { Card: 'card#Card' } },
   declarations: new Map(declarations),
-  selectors: ssr ? ['ui-card'] : ['ui-card', 'ui-tile']
+  selectors: ssr ? ['ui-card'] : ['ui-card', 'ui-tile'],
+  entrySideEffects
 });
 
 /**
@@ -204,6 +205,12 @@ describe('createLibraryPackageJson()', () => {
       sideEffects: ['./card.js', './server/card.js', './tile.js', './server/tile.js', './chunks/*.js', './server/chunks/*.js'],
       xaendar: { manifest: './xaendar-manifest.json' }
     });
+  });
+
+  it('lists the entry among the side effects when it runs code of its own, unless the library declares none', () => {
+    expect(createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([], false, true), true, '1.2.0').sideEffects).toEqual(['./public-api.js', './server/public-api.js', './card.js', './server/card.js', './tile.js', './server/tile.js', './chunks/*.js', './server/chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: ['./src/setup.ts'] }, analysisOf([], false, true), false, '1.2.0').sideEffects).toEqual(['./public-api.js', './card.js', './tile.js', './chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysisOf([], false, true), false, '1.2.0').sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
   });
 
   it('exports the declarations typing its elements in JSX and in Vue when the library defines elements', () => {

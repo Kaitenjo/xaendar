@@ -35,4 +35,9 @@ export type LibraryAnalysis = {
    * Every selector the library defines, the ones of the directives after `@@`.
    */
   readonly selectors: readonly string[];
+  /**
+   * Whether the entry runs code of its own when it is evaluated (an import for its side effects, `import './setup'`, a
+   * call, a variable), which the package lists among its side effects.
+   */
+  readonly entrySideEffects: boolean;
 };

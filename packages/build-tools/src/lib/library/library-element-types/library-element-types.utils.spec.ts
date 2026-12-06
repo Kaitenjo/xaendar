@@ -21,7 +21,8 @@ const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>,
   modules: new Map(),
   exports: {},
   declarations: new Map(declarations),
-  selectors: []
+  selectors: [],
+  entrySideEffects: false
 });
 
 const ELEMENTS = collectLibraryElements(analysisOf([

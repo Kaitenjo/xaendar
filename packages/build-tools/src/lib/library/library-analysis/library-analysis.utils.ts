@@ -1,7 +1,7 @@
 import { type ComponentOrDirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile } from '@xaendar/compiler';
 import { loadTsConfig } from '@xaendar/language-core';
 import { posix } from 'node:path';
-import { createProgram, createSourceFile, isClassDeclaration, type Program, ScriptTarget, SymbolFlags, type TypeChecker } from 'typescript';
+import { canHaveModifiers, createProgram, createSourceFile, getModifiers, isClassDeclaration, isImportDeclaration, type Program, ScriptTarget, type SourceFile, SyntaxKind, SymbolFlags, type TypeChecker } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
@@ -126,7 +126,34 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
   }
 
-  return { base, entry, entries, modules, exports, declarations, selectors };
+  return { base, entry, entries, modules, exports, declarations, selectors, entrySideEffects: hasOwnSideEffects(program.getSourceFile(library.entry)!) };
+}
+
+/**
+ * Tells whether a module runs code of its own when it is evaluated: any statement but an import of names, a re-export,
+ * a type, an interface, a function or an ambient declaration. An import for its side effects (`import './setup'`) runs
+ * the code of its module, which the build may put into the one of the entry.
+ *
+ * @param sourceFile - The module.
+ * @returns `true` when it does.
+ */
+function hasOwnSideEffects(sourceFile: SourceFile): boolean {
+  return sourceFile.statements.some(statement => {
+    if (isImportDeclaration(statement)) {
+      return !statement.importClause;
+    }
+
+    switch (statement.kind) {
+      case SyntaxKind.ExportDeclaration:
+      case SyntaxKind.InterfaceDeclaration:
+      case SyntaxKind.TypeAliasDeclaration:
+      case SyntaxKind.FunctionDeclaration:
+        return false;
+
+      default:
+        return !(canHaveModifiers(statement) && getModifiers(statement)?.some(modifier => modifier.kind === SyntaxKind.DeclareKeyword));
+    }
+  });
 }
 
 /**
