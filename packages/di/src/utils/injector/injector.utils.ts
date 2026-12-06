@@ -195,6 +195,17 @@ const INITIALIZERS = new WeakMap<readonly GivenProvider[], readonly InitializerP
 const WAITING_CLASSES = new WeakSet<object>();
 
 /**
+ * The connection callbacks of the classes whose elements hold their connection (see `startOnConnection`), so that a
+ * callback of a subclass the browser calls in their place is told.
+ */
+const HOLDING_CALLBACKS = new WeakSet<object>();
+
+/**
+ * The callbacks an element holding its connection does not forward while its injectors are pending.
+ */
+const HELD_CALLBACKS = ['connectedCallback', 'disconnectedCallback'] as const;
+
+/**
  * The classes the root creates when no provider gives them (see `@ProvideIn`).
  */
 const ROOT_CLASSES = new WeakSet<object>();
@@ -552,8 +563,10 @@ export function disposeProviders(node: Node): void {
 export function defineClassProviders(target: CustomElementConstructor, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
   const merged = mergeProviders(classProvidersOf(Object.getPrototypeOf(target)), providers);
   const wait = options?.waitForConnection === true;
-  if (wait || INITIALIZERS.has(merged)) {
-    startOnConnection(target, wait);
+  // A subclass of a class waiting holds its own callbacks too
+  const held = wait || waitsClass(Object.getPrototypeOf(target));
+  if (held || INITIALIZERS.has(merged)) {
+    startOnConnection(target, held);
   }
 
   if (wait) {
@@ -740,7 +753,7 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
  * connected is not destroyed.
  *
  * @param target - The class.
- * @param wait - Whether the class waits for its injectors.
+ * @param wait - Whether the class waits for its injectors, itself or through a parent class.
  * @throws A `TypeError` when the class is already defined in the global registry.
  */
 function startOnConnection(target: CustomElementConstructor, wait: boolean): void {
@@ -759,6 +772,7 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
       const started = startInjector(this);
       const callback = ownConnected ?? parent.connectedCallback;
       if (waits(this)) {
+        checkHeldCallbacks(this, prototype);
         // A connection held before is replaced: the one forwarded is the last one
         const waiting = readiness(this, started);
         this[DEFERRED] = waiting;
@@ -795,6 +809,28 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
       (ownDisconnected ?? parent.disconnectedCallback)?.call(this);
     }
   });
+  HOLDING_CALLBACKS.add(prototype.connectedCallback as object);
+  HOLDING_CALLBACKS.add(prototype.disconnectedCallback as object);
+}
+
+/**
+ * Checks that the classes between the class of an element and the one holding its connection hold their connection
+ * callbacks too: a subclass declaring its own without passing through `@Provide` would have them called by the browser
+ * at once, its `connectedCallback` before the injectors are over, its `disconnectedCallback` while never connected.
+ *
+ * @param element - The element, connected.
+ * @param holding - The prototype of the class whose `connectedCallback` holds the connection, in the chain of the
+ *   element.
+ * @throws A `TypeError` naming the subclass.
+ */
+function checkHeldCallbacks(element: object, holding: object): void {
+  for (let prototype = Object.getPrototypeOf(element) as Record<string, unknown>; prototype !== holding; prototype = Object.getPrototypeOf(prototype) as Record<string, unknown>) {
+    for (const name of HELD_CALLBACKS) {
+      if (Object.hasOwn(prototype, name) && !HOLDING_CALLBACKS.has(prototype[name] as object)) {
+        throw new TypeError(`${(prototype.constructor as { readonly name: string }).name} declares its own ${name} and extends a class waiting for its injectors: apply @Provide to it, @Provide([]) at least, so that its callbacks wait for them too`);
+      }
+    }
+  }
 }
 
 /**
@@ -841,7 +877,16 @@ function logRejection(reason: unknown): void {
  * @returns `true` when they do.
  */
 function waits(node: InjectionNode): boolean {
-  let target: unknown = node.constructor;
+  return waitsClass(node.constructor);
+}
+
+/**
+ * Tells whether the elements of a class connect once their injectors are over (see {@link waits}).
+ *
+ * @param target - The class.
+ * @returns `true` when they do.
+ */
+function waitsClass(target: unknown): boolean {
   while (typeof target === 'function') {
     if (WAITING_CLASSES.has(target)) {
       return true;

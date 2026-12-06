@@ -1221,6 +1221,56 @@ describe('provideInitializer', () => {
       expect(log).toEqual(['child init', 'connected']);
     });
 
+    it('holds the callbacks of a subclass declaring its own providers, and rejects one declaring its callbacks without', async () => {
+      const loaded = deferred();
+      const log = new Array<string>();
+      const Parent = defineLogged(log, [provideInitializer(() => loaded.promise)]);
+      const Child = class extends Parent {
+        public connectedCallback(): void {
+          (Parent.prototype as unknown as { connectedCallback(): void }).connectedCallback.call(this);
+          log.push('child connected');
+        }
+
+        public disconnectedCallback(): void {
+          (Parent.prototype as unknown as { disconnectedCallback(): void }).disconnectedCallback.call(this);
+          log.push('child disconnected');
+        }
+      };
+      defineClassProviders(Child, []);
+      customElements.define(`x-element-${tags++}`, Child);
+      const element = new Child();
+      document.body.append(element);
+      element.remove();
+      document.body.append(element);
+      expect(log).toEqual([]);
+      loaded.resolve();
+      await flush();
+      expect(log).toEqual(['connected', 'child connected']);
+      element.remove();
+      expect(log).toEqual(['connected', 'child connected', 'disconnected', 'child disconnected']);
+      // Without callbacks of its own, a subclass needs no providers
+      const Plain = class extends Parent {};
+      customElements.define(`x-element-${tags++}`, Plain);
+      document.body.append(new Plain());
+      await flush();
+      expect(log).toEqual(['connected', 'child connected', 'disconnected', 'child disconnected', 'connected']);
+      const Connecting = class extends Parent {
+        public connectedCallback(): void {
+          log.push('too early');
+        }
+      };
+      customElements.define(`x-element-${tags++}`, Connecting);
+      // The browser calls the callback of the subclass: only the one holding the connection tells it
+      expect(() => Parent.prototype.connectedCallback.call(new Connecting())).toThrow(new TypeError('Connecting declares its own connectedCallback and extends a class waiting for its injectors: apply @Provide to it, @Provide([]) at least, so that its callbacks wait for them too'));
+      const Disconnecting = class extends Plain {
+        public disconnectedCallback(): void {
+          log.push('never connected');
+        }
+      };
+      customElements.define(`x-element-${tags++}`, Disconnecting);
+      expect(() => document.body.append(new Disconnecting())).toThrow('Disconnecting declares its own disconnectedCallback');
+    });
+
     it('never connects an element whose initializers, or the ones above it, failed, reporting the error', async () => {
       const log = new Array<string>();
       const reasons = await unhandled(async () => {
