@@ -9,6 +9,6 @@ The logic several packages must apply alike, written once. A peerDependency of e
 
 A check or a rule two packages apply (the compiler and the runtime, the client and the server) is written here once, each package keeping only the code reading its own sources; never a copy in each. So:
 
-- unsafe bindings (`describeUnsafeAttribute`, `describeUnsafeElementAttribute`) give the reasons both the compiler reports (`Binding x …`) and core throws for `@HostAttribute`, so template and host attributes agree; likewise the host directive rules (`describeDuplicateHostDirective`, `describeInputExposure`, `describeEventExposure`: rules, order and messages);
+- unsafe bindings (`describeUnsafeAttribute`, `describeUnsafeElementAttribute`) give the reasons both the compiler reports (`Binding x …`) and core throws for `@HostAttribute`, so template and host attributes agree; the attributes they read (`attributeName`, `http-equiv`) are found in any case on an element listing its attributes (`getAttributeNames`), as the server DOM keeps names as written while the browser's parser normalizes them; likewise the host directive rules (`describeDuplicateHostDirective`, `describeInputExposure`, `describeEventExposure`: rules, order and messages);
 - `acceptsShadowRoot` is mirrored by the type `ShadowHostTagName` of core: change both together;
 - `DEV_SOURCE`/`isSameSource` let a class replace the registered one only for the same file, which build-tools writes.

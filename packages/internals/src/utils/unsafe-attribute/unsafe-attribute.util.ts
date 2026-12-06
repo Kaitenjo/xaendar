@@ -77,7 +77,7 @@ export function describeUnsafeElementAttribute(tagName: string, name: string, el
     return 'chooses the pragma of the <meta> from a value of the application: write it as a static attribute';
   }
 
-  return lowerCase === 'content' && element.getAttribute('http-equiv')?.toLowerCase() === 'refresh' ? 'writes the page a refresh of the <meta> goes to from a value of the application, which no check of the URLs reaches: write it as a static attribute' : undefined;
+  return lowerCase === 'content' && readAttribute(element, 'http-equiv')?.toLowerCase() === 'refresh' ? 'writes the page a refresh of the <meta> goes to from a value of the application, which no check of the URLs reaches: write it as a static attribute' : undefined;
 }
 
 /**
@@ -97,6 +97,32 @@ function describeUnsafeAnimationAttribute(name: string, element: AttributeReader
     return undefined;
   }
 
-  const animated = element.getAttribute('attributeName')?.toLowerCase();
+  const animated = readAttribute(element, 'attributeName')?.toLowerCase();
   return animated !== undefined && ANIMATED_URL_ATTRIBUTES.has(animated) ? `writes into ${animated} a value of the application, which no check of the URLs reaches: bind ${animated} itself instead` : undefined;
+}
+
+/**
+ * Reads an attribute of an element by its name, else, if the element lists its attributes, by the same name in any case:
+ * the DOM of the server keeps the names as the template writes them, while the parser of the browser gives the HTML it
+ * writes the case of the element (`attributename` of a `<set>` read as `attributeName`, `HTTP-EQUIV` as `http-equiv`).
+ *
+ * @param element - The element.
+ * @param name - The name of the attribute.
+ * @returns The value, `null` or `undefined` for an attribute the element does not have.
+ */
+function readAttribute(element: AttributeReader, name: string): string | null | undefined {
+  const value = element.getAttribute(name);
+  if (value !== null && value !== undefined || !element.getAttributeNames) {
+    return value;
+  }
+
+  const lowerCase = name.toLowerCase();
+  const names = element.getAttributeNames();
+  for (let i = 0; i < names.length; i++) {
+    if (names[i].toLowerCase() === lowerCase) {
+      return element.getAttribute(names[i]);
+    }
+  }
+
+  return undefined;
 }
