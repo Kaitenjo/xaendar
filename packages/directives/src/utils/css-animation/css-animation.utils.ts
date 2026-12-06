@@ -4,7 +4,7 @@ import type { AnimationTimes } from '../../types/animation-times.type';
 /**
  * The times of an element running no animation, or no transition.
  */
-const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0 });
+const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0, names: new Set<string>() });
 
 /**
  * How many elements entering before the next microtask have the animations of their class read as soon as it is applied
@@ -70,12 +70,12 @@ export function prefersReducedMotion(): boolean {
  */
 export function playClass(element: Element, className: string): Promise<void> | undefined {
   element.classList.add(className);
-  const { end } = readAnimationTimes(element);
-  if (end === 0) {
+  const times = readAnimationTimes(element);
+  if (times.end === 0) {
     return undefined;
   }
 
-  return new Promise<void>(resolve => new AnimationEnd(element, end, resolve));
+  return new Promise<void>(resolve => new AnimationEnd(element, times, resolve));
 }
 
 /**
@@ -102,7 +102,7 @@ export function enterClass(element: Element, className: string): void {
   }
 
   if (entered++ < SYNC_ENTERS) {
-    endEntering(element, className, readAnimationTimes(element).end);
+    endEntering(element, className, readAnimationTimes(element));
   } else {
     enteringElements.push(element);
     enteringClasses.push(className);
@@ -125,20 +125,10 @@ function settleEntering(): void {
   // New lists, so that the room of a large render is given back
   enteringElements = [];
   enteringClasses = [];
-  const ends = elements.map(readEnd);
+  const times = elements.map(readAnimationTimes);
   for (let i = 0; i < elements.length; i++) {
-    endEntering(elements[i], classes[i], ends[i]);
+    endEntering(elements[i], classes[i], times[i]);
   }
-}
-
-/**
- * Reads the time the last animation or transition of an element ends at.
- *
- * @param element - The element.
- * @returns The time, `0` when the element runs none.
- */
-function readEnd(element: Element): number {
-  return readAnimationTimes(element).end;
 }
 
 /**
@@ -146,13 +136,13 @@ function readEnd(element: Element): number {
  *
  * @param element - The element.
  * @param className - The class.
- * @param end - The time the last animation or transition of the element ends at, `0` when it runs none.
+ * @param times - The animations and transitions of the element.
  */
-function endEntering(element: Element, className: string, end: number): void {
-  if (end === 0) {
+function endEntering(element: Element, className: string, times: AnimationTimes): void {
+  if (times.end === 0) {
     element.classList.remove(className);
   } else {
-    AnimationEnd.wait(element, end, () => element.classList.remove(className));
+    AnimationEnd.wait(element, times, () => element.classList.remove(className));
   }
 }
 
@@ -160,7 +150,7 @@ function endEntering(element: Element, className: string, end: number): void {
  * Reads from the computed style of an element how long its CSS animations and transitions run.
  *
  * @param element - The element.
- * @returns The longest run, and the time the last one ends at, both `0` when it runs none.
+ * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
  */
 export function readAnimationTimes(element: Element): AnimationTimes {
   const style = getComputedStyle(element);
@@ -170,7 +160,10 @@ export function readAnimationTimes(element: Element): AnimationTimes {
   const transitions = style.transitionProperty === 'none'
     ? NO_TIMES
     : readTimes(style.transitionProperty || 'all', style.transitionDuration, style.transitionDelay, '1');
-  return { duration: Math.max(animations.duration, transitions.duration), end: Math.max(animations.end, transitions.end) };
+  const names = animations.names.size === 0
+    ? transitions.names
+    : transitions.names.size === 0 ? animations.names : new Set([...animations.names, ...transitions.names]);
+  return { duration: Math.max(animations.duration, transitions.duration), end: Math.max(animations.end, transitions.end), names };
 }
 
 /**
@@ -182,10 +175,12 @@ export function readAnimationTimes(element: Element): AnimationTimes {
  * @param durations - The durations (`0.3s, 150ms`).
  * @param delays - The delays.
  * @param iterations - The iteration counts, `1` for the transitions, which run once. `infinite` counts as one.
- * @returns The longest run, and the time the last one ends at.
+ * @returns The longest run, the time the last one ends at, and the names of the ones that run.
  */
 function readTimes(names: string, durations: string, delays: string, iterations: string): AnimationTimes {
-  const count = names.split(',').length;
+  const nameList = names.split(',');
+  const count = nameList.length;
+  const running = new Set<string>();
   const durationList = (durations || '0s').split(',');
   const delayList = (delays || '0s').split(',');
   const iterationList = (iterations || '1').split(',');
@@ -195,12 +190,13 @@ function readTimes(names: string, durations: string, delays: string, iterations:
     const iterationCount = Number.parseFloat(iterationList[i % iterationList.length]);
     const run = toMilliseconds(durationList[i % durationList.length]) * (Number.isFinite(iterationCount) ? iterationCount : 1);
     if (run > 0) {
+      running.add(nameList[i].trim());
       duration = Math.max(duration, run);
       end = Math.max(end, run + Math.max(0, toMilliseconds(delayList[i % delayList.length])));
     }
   }
 
-  return { duration, end };
+  return { duration, end, names: running };
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { AnimationTimes } from '../../types/animation-times.type';
+
 /**
  * The events telling that a CSS animation or transition of an element ended, or was cancelled.
  */
@@ -18,7 +20,8 @@ const END_TOLERANCE = 16;
 /**
  * Waits for the CSS animations and transitions of an element to end: listens to their events on the element itself,
  * passing over the ones of its descendants, which bubble, and settles once the last one ends, one is cancelled, or
- * their time has passed with {@link END_MARGIN}.
+ * their time has passed with {@link END_MARGIN}. Only the cancel of an animation or a transition it waits for counts:
+ * the class of an entry removed by a leave starting cancels the animation of the entry, not the one of the leave.
  */
 export class AnimationEnd {
   /**
@@ -30,6 +33,10 @@ export class AnimationEnd {
    * event coming before it ends an animation shorter or starting earlier, which the last one follows.
    */
   private readonly _endsAt: number;
+  /**
+   * The names of the animations and the properties of the transitions waited for, whose cancel settles the wait.
+   */
+  private readonly _names: ReadonlySet<string>;
   /**
    * Settles the wait.
    */
@@ -43,12 +50,15 @@ export class AnimationEnd {
    * Starts waiting.
    *
    * @param element - The element.
-   * @param end - The time the last animation or transition ends at, from now, delays included, in milliseconds.
+   * @param times - The animations and transitions of the element: the time the last one ends at, from now, delays
+   *   included, in milliseconds, and their names.
    * @param resolve - Settles the wait.
    */
-  public constructor(element: Element, end: number, resolve: () => void) {
+  public constructor(element: Element, times: AnimationTimes, resolve: () => void) {
+    const end = times.end;
     this._element = element;
     this._endsAt = Date.now() + end;
+    this._names = times.names;
     this._resolve = resolve;
     for (let i = 0; i < END_EVENTS.length; i++) {
       element.addEventListener(END_EVENTS[i], this);
@@ -61,11 +71,11 @@ export class AnimationEnd {
    * Waits for the CSS animations and transitions of an element to end, then calls a function.
    *
    * @param element - The element.
-   * @param end - The time the last animation or transition ends at, from now, delays included, in milliseconds.
+   * @param times - The animations and transitions of the element.
    * @param done - The function called once they end.
    */
-  public static wait(element: Element, end: number, done: () => void): void {
-    new AnimationEnd(element, end, done);
+  public static wait(element: Element, times: AnimationTimes, done: () => void): void {
+    new AnimationEnd(element, times, done);
   }
 
   /**
@@ -82,9 +92,23 @@ export class AnimationEnd {
       The animations and the transitions of different lengths or delays end one by one: the end of one before the time
       of the last one is passed over
     */
-    if (event.type.endsWith('cancel') || Date.now() >= this._endsAt - END_TOLERANCE) {
+    if (event.type.endsWith('cancel') ? this._waitsFor(event) : Date.now() >= this._endsAt - END_TOLERANCE) {
       this.finish();
     }
+  }
+
+  /**
+   * Tells whether a cancelled animation or transition is one of the ones waited for.
+   *
+   * @param event - The `animationcancel` or the `transitioncancel`.
+   * @returns `true` when the wait counts it.
+   */
+  private _waitsFor(event: Event): boolean {
+    if (event.type === 'animationcancel') {
+      return this._names.has((event as AnimationEvent).animationName);
+    }
+
+    return this._names.has((event as TransitionEvent).propertyName) || this._names.has('all');
   }
 
   /**
