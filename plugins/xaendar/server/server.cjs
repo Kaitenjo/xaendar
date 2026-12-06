@@ -20365,6 +20365,7 @@ function forEachExpressionChild(node, callback) {
 // ../packages/compiler/src/parser/utils/expression-validator/expression-validator.ts
 var EXPRESSION_PREFIX = "const x = ";
 var MISSING_EXPRESSION_CODES = /* @__PURE__ */ new Set([1109, 1135]);
+var LOGICAL_OPERATORS = /* @__PURE__ */ new Set([import_typescript2.SyntaxKind.BarBarToken, import_typescript2.SyntaxKind.AmpersandAmpersandToken]);
 var templateOffsets = /* @__PURE__ */ new WeakMap();
 var TRAILING_SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
 function validateExpression(source, templateOffset) {
@@ -20378,7 +20379,8 @@ function validateExpression(source, templateOffset) {
   if ((0, import_typescript2.isIdentifier)(expression) && !expression.text) {
     throw new Error("Expected an expression.", { cause: toTemplateSpan(sourceFile, EXPRESSION_PREFIX.length, sourceFile.text.length) });
   }
-  const missing = sourceFile.parseDiagnostics.find((diagnostic) => MISSING_EXPRESSION_CODES.has(diagnostic.code));
+  const { parseDiagnostics } = sourceFile;
+  const missing = parseDiagnostics.find((diagnostic) => MISSING_EXPRESSION_CODES.has(diagnostic.code));
   if (missing) {
     throw new Error(`'${source.trim()}' misses an expression.`, { cause: toTemplateSpan(sourceFile, missing.start, missing.start + missing.length) });
   }
@@ -20391,10 +20393,22 @@ function validateExpression(source, templateOffset) {
       cause: toTemplateSpan(sourceFile, expression.end + rest.length - rest.trimStart().length, sourceFile.text.trimEnd().length)
     });
   }
+  const [invalid] = parseDiagnostics;
+  if (invalid) {
+    throw new Error(`'${source.trim()}' is not a valid expression: ${(0, import_typescript2.flattenDiagnosticMessageText)(invalid.messageText, " ")}`, { cause: toTemplateSpan(sourceFile, invalid.start, invalid.start + invalid.length) });
+  }
   visitNode(expression);
   return {
     node: expression
   };
+}
+function validateHandler(handler, templateOffset) {
+  const keyword = (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
+  if (keyword !== void 0 && keyword >= import_typescript2.SyntaxKind.FirstReservedWord && keyword <= import_typescript2.SyntaxKind.LastReservedWord) {
+    validateExpression(`x.${handler}`, templateOffset - 2);
+  } else {
+    validateExpression(handler, templateOffset);
+  }
 }
 function setParents(node) {
   (0, import_typescript2.forEachChild)(node, (child) => {
@@ -20418,6 +20432,22 @@ function visitNode(node) {
 }
 function isAllowedNode(node) {
   switch (node.kind) {
+    // Covers arithmetic, comparison, logical, bitwise, nullish coalescing and instanceof; assignment operators are
+    // rejected as their tokens are visited. `??` cannot share an operand with `||` or `&&` without parentheses
+    case import_typescript2.SyntaxKind.BinaryExpression: {
+      const { operatorToken: { kind }, left, right } = node;
+      const mixed = kind === import_typescript2.SyntaxKind.QuestionQuestionToken ? isLogicalExpression : LOGICAL_OPERATORS.has(kind) ? isNullishExpression : void 0;
+      return !mixed || !mixed(left) && !mixed(right);
+    }
+    // !isAdmin, ~flags, +n, -n: not `++` or `--`, which assign
+    case import_typescript2.SyntaxKind.PrefixUnaryExpression:
+    case import_typescript2.SyntaxKind.PostfixUnaryExpression: {
+      const { operator } = node;
+      return operator !== import_typescript2.SyntaxKind.PlusPlusToken && operator !== import_typescript2.SyntaxKind.MinusMinusToken;
+    }
+    // An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error
+    case import_typescript2.SyntaxKind.TaggedTemplateExpression:
+      return !(0, import_typescript2.isOptionalChain)(node.tag);
     // ---- Literals ----
     case import_typescript2.SyntaxKind.StringLiteral:
     case import_typescript2.SyntaxKind.NumericLiteral:
@@ -20436,11 +20466,6 @@ function isAllowedNode(node) {
     // ---- Call expressions ----
     // user.getFullName(), user.hasRole('admin')
     case import_typescript2.SyntaxKind.CallExpression:
-    // ---- Binary expressions ----
-    // Covers arithmetic, comparison, logical, bitwise, nullish coalescing,
-    // and instanceof. Assignment operators are rejected in visitNode via
-    // buildDisallowedMessage before recursing into children.
-    case import_typescript2.SyntaxKind.BinaryExpression:
     // ---- Operator tokens — visited as children of BinaryExpression ----
     // Comparison
     case import_typescript2.SyntaxKind.EqualsEqualsToken:
@@ -20504,9 +20529,7 @@ function isAllowedNode(node) {
     case import_typescript2.SyntaxKind.InKeyword:
     // in
     // ---- Unary expressions ----
-    // !isAdmin, ~flags, +n, -n, typeof x, void 0
-    case import_typescript2.SyntaxKind.PrefixUnaryExpression:
-    case import_typescript2.SyntaxKind.PostfixUnaryExpression:
+    // typeof x, void 0; the other ones are checked above
     // typeof is represented as a dedicated node kind in some TS versions
     case import_typescript2.SyntaxKind.TypeOfExpression:
     case import_typescript2.SyntaxKind.VoidExpression:
@@ -20536,7 +20559,6 @@ function isAllowedNode(node) {
     // ---- Spread ----
     // foo(...args), [...items]
     case import_typescript2.SyntaxKind.SpreadElement:
-    case import_typescript2.SyntaxKind.TaggedTemplateExpression:
     // ---- Internal structural nodes ----
     // Visited during recursion but carry no semantic meaning of their own.
     case import_typescript2.SyntaxKind.SyntaxList:
@@ -20551,6 +20573,12 @@ function isAllowedNode(node) {
       return false;
   }
 }
+function isLogicalExpression(node) {
+  return (0, import_typescript2.isBinaryExpression)(node) && LOGICAL_OPERATORS.has(node.operatorToken.kind);
+}
+function isNullishExpression(node) {
+  return (0, import_typescript2.isBinaryExpression)(node) && node.operatorToken.kind === import_typescript2.SyntaxKind.QuestionQuestionToken;
+}
 function buildDisallowedMessage(node) {
   switch (node.kind) {
     case import_typescript2.SyntaxKind.AwaitExpression:
@@ -20562,6 +20590,13 @@ function buildDisallowedMessage(node) {
     case import_typescript2.SyntaxKind.ArrowFunction:
     case import_typescript2.SyntaxKind.FunctionExpression:
       return "Function expressions are not allowed inside template expressions.";
+    case import_typescript2.SyntaxKind.BinaryExpression:
+      return "'??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.";
+    case import_typescript2.SyntaxKind.PrefixUnaryExpression:
+    case import_typescript2.SyntaxKind.PostfixUnaryExpression:
+      return "'++' and '--' are not allowed inside template expressions: they assign.";
+    case import_typescript2.SyntaxKind.TaggedTemplateExpression:
+      return "An optional chain cannot tag a template literal, e.g. a?.b`text`.";
     case import_typescript2.SyntaxKind.AsExpression:
       return `A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)="select($event as MouseEvent)".`;
     default:
@@ -25772,6 +25807,9 @@ function parseEvent(cursor, _parseNode, token) {
     throw `Invalid event format for ${name}`;
   }
   cursor.advance();
+  const [handler] = handlerToken.parts;
+  const handlerSpan = cursor.findSpan(handler, handlerToken.span.start);
+  validateHandler(handler, handlerSpan.start);
   let endOffset = cursor.getCurrentToken().value.span.end;
   const parameters = new Array();
   let casts;
@@ -25790,8 +25828,8 @@ function parseEvent(cursor, _parseNode, token) {
     type: 2 /* Event */,
     name,
     nameSpan,
-    handler: handlerToken.parts[0],
-    handlerSpan: cursor.findSpan(handlerToken.parts[0], handlerToken.span.start),
+    handler,
+    handlerSpan,
     parameters,
     span: {
       start: startOffset,
