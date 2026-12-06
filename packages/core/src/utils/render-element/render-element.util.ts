@@ -324,6 +324,8 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
     }
   }
 
+  // What the server rendered in an element adopted and the browser did not adopt is removed
+  childrenStrategy.finish(element);
   // Only the content of an element structural directives are applied to creates one, held by the scope of the element
   if (ownContext) {
     context[containerSlot(context)] = ownContext;

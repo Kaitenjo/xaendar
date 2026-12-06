@@ -35,5 +35,6 @@ export const CREATE_NODES: NodeStrategy = {
   skip: () => [],
   replace: () => CREATE_NODES,
   close: () => undefined,
+  finish: () => undefined,
   end: () => undefined
 };

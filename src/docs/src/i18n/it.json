@@ -4434,7 +4434,7 @@
             "title": "Casi limite",
             "callout1": {
               "heading": "Elementi che il parser sposta",
-              "body": "<p>Il parser HTML non costruisce ogni albero che il DOM accetta: un <code>&lt;div&gt;</code> dentro un <code>&lt;p&gt;</code> chiude il paragrafo, e un <code>&lt;tr&gt;</code> direttamente dentro una <code>&lt;table&gt;</code> viene racchiuso in un <code>&lt;tbody&gt;</code>. Un template che annida elementi così mostra nell’HTML del server un albero diverso da quello che renderizza il browser. Un componente statico che il browser deve creare in questo modo resta vuoto, perché lì non ha una classe.</p>"
+              "body": "<p>Il parser HTML non costruisce ogni albero che il DOM accetta: un <code>&lt;div&gt;</code> dentro un <code>&lt;p&gt;</code> chiude il paragrafo, e un <code>&lt;tr&gt;</code> direttamente dentro una <code>&lt;table&gt;</code> viene racchiuso in un <code>&lt;tbody&gt;</code>. Un template che annida elementi così mostra nell’HTML del server un albero diverso da quello che renderizza il browser: l’hydration crea gli elementi che renderizza il browser e rimuove, con un avviso, ciò che il server aveva renderizzato al loro posto; scrivi quindi l’albero che costruisce il parser (il <code>&lt;tbody&gt;</code> di una tabella) perché venga adottato. Un componente statico che il browser deve creare in questo modo resta vuoto, perché lì non ha una classe.</p>"
             },
             "callout2": {
               "heading": "Cosa non può fare l’event contract",

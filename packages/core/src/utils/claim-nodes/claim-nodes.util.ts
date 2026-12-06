@@ -327,6 +327,17 @@ export class ClaimNodes implements NodeStrategy {
   }
 
   /**
+   * Removes what the server rendered in an element adopted after the children the browser adopted, with a warning: the
+   * parser of the browser may have changed it (a `<tbody>` added to a `<table>`), and what is left would stay beside
+   * what the browser created in its place, never updated.
+   *
+   * @param element - The element.
+   */
+  public finish(element: Element): void {
+    this._removeRest(element, null);
+  }
+
+  /**
    * Removes what the server rendered in the shadow root of the component after the nodes adopted, with a warning, and
    * forgets the positions: the hydration is over, and the contexts of the render create what they render from now on.
    *

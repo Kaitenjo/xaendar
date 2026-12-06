@@ -4434,7 +4434,7 @@
             "title": "Edge cases",
             "callout1": {
               "heading": "Elements the parser moves",
-              "body": "<p>The parser of HTML does not build every tree the DOM accepts: a <code>&lt;div&gt;</code> inside a <code>&lt;p&gt;</code> closes the paragraph, and a <code>&lt;tr&gt;</code> right inside a <code>&lt;table&gt;</code> gets a <code>&lt;tbody&gt;</code> around it. A template nesting elements this way shows another tree in the HTML of the server than the one the browser renders. A static component the browser has to create this way stays empty, since it has no class there.</p>"
+              "body": "<p>The parser of HTML does not build every tree the DOM accepts: a <code>&lt;div&gt;</code> inside a <code>&lt;p&gt;</code> closes the paragraph, and a <code>&lt;tr&gt;</code> right inside a <code>&lt;table&gt;</code> gets a <code>&lt;tbody&gt;</code> around it. A template nesting elements this way shows another tree in the HTML of the server than the one the browser renders: the hydration creates the elements the browser renders and removes, with a warning, what the server rendered in their place, so write the tree the parser builds (the <code>&lt;tbody&gt;</code> of a table) to have it adopted. A static component the browser has to create this way stays empty, since it has no class there.</p>"
             },
             "callout2": {
               "heading": "What the event contract cannot do",

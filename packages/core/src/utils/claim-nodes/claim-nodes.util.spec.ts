@@ -53,6 +53,21 @@ describe('ClaimNodes', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
+    it('removes, once the children of an element adopted are rendered, what the server rendered in it and the browser did not adopt', () => {
+      // The parser of the browser adds a <tbody> to the <table> the server writes without one
+      const parent = parse('<table><tr><td>0</td></tr></table>');
+      const table = nodeStrategy.element(context, parent, 'table');
+      const tr = nodeStrategy.element(context, table, 'tr');
+      nodeStrategy.mount(tr, table);
+
+      nodeStrategy.finish(table);
+
+      expect(table.innerHTML).toBe('<tr></tr>');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <tbody> the browser does not render, which it removes along with what follows it');
+      CREATE_NODES.finish(table);
+      expect(table.innerHTML).toBe('<tr></tr>');
+    });
+
     it('adopts a customized built-in element with the same is attribute, and creates it where the attribute differs', () => {
       const parent = parse('<button is="x-copy"></button><button is="x-other"></button>');
       const [copy, other] = Array.from(parent.children);

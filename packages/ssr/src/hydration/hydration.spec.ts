@@ -651,6 +651,25 @@ describe('hydration', () => {
     expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'card')}> <div> where the browser renders <p>, which it creates`);
   });
 
+  it('removes what the server rendered in an element the browser adopts and does not adopt itself, with a warning', async () => {
+    class Counter extends CustomElement {
+      public clicks = signal(0);
+    }
+    const counter = await register('counter-table', Counter, () => '<table><tr><td>{ clicks() }</td></tr></table><p>after</p>', ['clicks']);
+    const host = load(await renderToString(counter.Server));
+    const root = host.shadowRoot!;
+    // The parser of the browser adds the <tbody> the server did not write
+    expect(root.innerHTML).toBe('<table><tbody><tr><td><!---->0</td></tr></tbody></table><p>after</p>');
+
+    counter.define();
+    expect(root.innerHTML).toBe('<table><tr><td>0</td></tr></table><p>after</p>');
+    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'counter-table')}> <tbody> the browser does not render, which it removes along with what follows it`);
+
+    (host as unknown as Counter).clicks.set(5);
+    await flush();
+    expect(root.innerHTML).toBe('<table><tr><td>5</td></tr></table><p>after</p>');
+  });
+
   it('keeps the value of a field the user edited before the page hydrated', async () => {
     /**
      * A form whose field the user edits before the scripts load.

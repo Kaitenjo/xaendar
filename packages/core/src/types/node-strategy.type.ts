@@ -124,6 +124,13 @@ export type NodeStrategy = {
    */
   close(parentNode: Node, block: NodeBlock): void;
   /**
+   * Ends the first render of the children of an element: what the server rendered in it and the browser did not adopt
+   * (the `<tbody>` the parser of the browser adds to a `<table>` written without one) is removed, with a warning.
+   *
+   * @param element - The element.
+   */
+  finish(element: Element): void;
+  /**
    * Ends the render of the shadow root of a component: what the server rendered in it and the browser did not adopt is
    * removed, with a warning. The children of an element are never removed this way, since a directive or another
    * library may add some to it. The contexts of the render create what they render from then on.
