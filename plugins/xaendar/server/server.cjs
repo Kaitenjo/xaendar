@@ -18045,11 +18045,11 @@ var require_out = __commonJS({
       async.read(path, getSettings(optionsOrSettingsOrCallback), callback);
     }
     exports2.stat = stat2;
-    function statSync4(path, optionsOrSettings) {
+    function statSync5(path, optionsOrSettings) {
       const settings = getSettings(optionsOrSettings);
       return sync.read(path, settings);
     }
-    exports2.statSync = statSync4;
+    exports2.statSync = statSync5;
     function getSettings(settingsOrOptions = {}) {
       if (settingsOrOptions instanceof settings_1.default) {
         return settingsOrOptions;
@@ -33444,7 +33444,7 @@ function toModulePath(baseDir, fileName) {
 function resolveRelativePath(baseDir, modulePath) {
   const resolvedPath = resolvePosixPath(baseDir, modulePath);
   const candidates = [resolvedPath, `${resolvedPath}.ts`, `${resolvedPath}/index.ts`];
-  return candidates.find((candidate) => (0, import_node_fs6.existsSync)(candidate));
+  return candidates.find((candidate) => (0, import_node_fs6.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
 }
 
 // ../packages/language-core/src/lib/template-metadata-cache/template-metadata-cache.ts
