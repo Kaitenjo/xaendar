@@ -6298,13 +6298,13 @@ var require_protocol = __commonJS({
       WillSaveTextDocumentWaitUntilRequest2.type = new messages_1.ProtocolRequestType(WillSaveTextDocumentWaitUntilRequest2.method);
       WillSaveTextDocumentWaitUntilRequest2.capabilities = messages_1.CM.create("textDocument.synchronization.willSaveWaitUntil", "textDocumentSync.willSaveWaitUntil");
     })(WillSaveTextDocumentWaitUntilRequest || (exports2.WillSaveTextDocumentWaitUntilRequest = WillSaveTextDocumentWaitUntilRequest = {}));
-    var DidChangeWatchedFilesNotification;
-    (function(DidChangeWatchedFilesNotification2) {
-      DidChangeWatchedFilesNotification2.method = "workspace/didChangeWatchedFiles";
-      DidChangeWatchedFilesNotification2.messageDirection = messages_1.MessageDirection.clientToServer;
-      DidChangeWatchedFilesNotification2.type = new messages_1.ProtocolNotificationType(DidChangeWatchedFilesNotification2.method);
-      DidChangeWatchedFilesNotification2.capabilities = messages_1.CM.create("workspace.didChangeWatchedFiles", void 0);
-    })(DidChangeWatchedFilesNotification || (exports2.DidChangeWatchedFilesNotification = DidChangeWatchedFilesNotification = {}));
+    var DidChangeWatchedFilesNotification2;
+    (function(DidChangeWatchedFilesNotification3) {
+      DidChangeWatchedFilesNotification3.method = "workspace/didChangeWatchedFiles";
+      DidChangeWatchedFilesNotification3.messageDirection = messages_1.MessageDirection.clientToServer;
+      DidChangeWatchedFilesNotification3.type = new messages_1.ProtocolNotificationType(DidChangeWatchedFilesNotification3.method);
+      DidChangeWatchedFilesNotification3.capabilities = messages_1.CM.create("workspace.didChangeWatchedFiles", void 0);
+    })(DidChangeWatchedFilesNotification2 || (exports2.DidChangeWatchedFilesNotification = DidChangeWatchedFilesNotification2 = {}));
     var FileChangeType2;
     (function(FileChangeType3) {
       FileChangeType3.Created = 1;
@@ -6327,12 +6327,12 @@ var require_protocol = __commonJS({
       }
       GlobPattern2.is = is;
     })(GlobPattern || (exports2.GlobPattern = GlobPattern = {}));
-    var WatchKind;
-    (function(WatchKind2) {
-      WatchKind2.Create = 1;
-      WatchKind2.Change = 2;
-      WatchKind2.Delete = 4;
-    })(WatchKind || (exports2.WatchKind = WatchKind = {}));
+    var WatchKind2;
+    (function(WatchKind3) {
+      WatchKind3.Create = 1;
+      WatchKind3.Change = 2;
+      WatchKind3.Delete = 4;
+    })(WatchKind2 || (exports2.WatchKind = WatchKind2 = {}));
     var PublishDiagnosticsNotification;
     (function(PublishDiagnosticsNotification2) {
       PublishDiagnosticsNotification2.method = "textDocument/publishDiagnostics";
@@ -17616,15 +17616,15 @@ var require_pattern = __commonJS({
     exports2.removeDuplicateSlashes = removeDuplicateSlashes;
     function partitionAbsoluteAndRelative(patterns) {
       const absolute = [];
-      const relative = [];
+      const relative2 = [];
       for (const pattern of patterns) {
         if (isAbsolute(pattern)) {
           absolute.push(pattern);
         } else {
-          relative.push(pattern);
+          relative2.push(pattern);
         }
       }
-      return [absolute, relative];
+      return [absolute, relative2];
     }
     exports2.partitionAbsoluteAndRelative = partitionAbsoluteAndRelative;
     function isAbsolute(pattern) {
@@ -17928,7 +17928,7 @@ var require_async = __commonJS({
           callSuccessCallback(callback, lstat);
           return;
         }
-        settings.fs.stat(path, (statError, stat) => {
+        settings.fs.stat(path, (statError, stat2) => {
           if (statError !== null) {
             if (settings.throwErrorOnBrokenSymbolicLink) {
               callFailureCallback(callback, statError);
@@ -17938,9 +17938,9 @@ var require_async = __commonJS({
             return;
           }
           if (settings.markSymbolicLink) {
-            stat.isSymbolicLink = () => true;
+            stat2.isSymbolicLink = () => true;
           }
-          callSuccessCallback(callback, stat);
+          callSuccessCallback(callback, stat2);
         });
       });
     }
@@ -17966,11 +17966,11 @@ var require_sync = __commonJS({
         return lstat;
       }
       try {
-        const stat = settings.fs.statSync(path);
+        const stat2 = settings.fs.statSync(path);
         if (settings.markSymbolicLink) {
-          stat.isSymbolicLink = () => true;
+          stat2.isSymbolicLink = () => true;
         }
-        return stat;
+        return stat2;
       } catch (error) {
         if (!settings.throwErrorOnBrokenSymbolicLink) {
           return lstat;
@@ -18037,14 +18037,14 @@ var require_out = __commonJS({
     var sync = require_sync();
     var settings_1 = require_settings();
     exports2.Settings = settings_1.default;
-    function stat(path, optionsOrSettingsOrCallback, callback) {
+    function stat2(path, optionsOrSettingsOrCallback, callback) {
       if (typeof optionsOrSettingsOrCallback === "function") {
         async.read(path, getSettings(), optionsOrSettingsOrCallback);
         return;
       }
       async.read(path, getSettings(optionsOrSettingsOrCallback), callback);
     }
-    exports2.stat = stat;
+    exports2.stat = stat2;
     function statSync4(path, optionsOrSettings) {
       const settings = getSettings(optionsOrSettings);
       return sync.read(path, settings);
@@ -19489,34 +19489,34 @@ var require_entry = __commonJS({
       _onlyDirectoryFilter(entry) {
         return this._settings.onlyDirectories && !entry.dirent.isDirectory();
       }
-      _isMatchToPatternsSet(filepath, patterns, isDirectory) {
-        const isMatched = this._isMatchToPatterns(filepath, patterns.positive.all, isDirectory);
+      _isMatchToPatternsSet(filepath, patterns, isDirectory2) {
+        const isMatched = this._isMatchToPatterns(filepath, patterns.positive.all, isDirectory2);
         if (!isMatched) {
           return false;
         }
-        const isMatchedByRelativeNegative = this._isMatchToPatterns(filepath, patterns.negative.relative, isDirectory);
+        const isMatchedByRelativeNegative = this._isMatchToPatterns(filepath, patterns.negative.relative, isDirectory2);
         if (isMatchedByRelativeNegative) {
           return false;
         }
-        const isMatchedByAbsoluteNegative = this._isMatchToAbsoluteNegative(filepath, patterns.negative.absolute, isDirectory);
+        const isMatchedByAbsoluteNegative = this._isMatchToAbsoluteNegative(filepath, patterns.negative.absolute, isDirectory2);
         if (isMatchedByAbsoluteNegative) {
           return false;
         }
         return true;
       }
-      _isMatchToAbsoluteNegative(filepath, patternsRe, isDirectory) {
+      _isMatchToAbsoluteNegative(filepath, patternsRe, isDirectory2) {
         if (patternsRe.length === 0) {
           return false;
         }
         const fullpath = utils.path.makeAbsolute(this._settings.cwd, filepath);
-        return this._isMatchToPatterns(fullpath, patternsRe, isDirectory);
+        return this._isMatchToPatterns(fullpath, patternsRe, isDirectory2);
       }
-      _isMatchToPatterns(filepath, patternsRe, isDirectory) {
+      _isMatchToPatterns(filepath, patternsRe, isDirectory2) {
         if (patternsRe.length === 0) {
           return false;
         }
         const isMatched = utils.pattern.matchAny(filepath, patternsRe);
-        if (!isMatched && isDirectory) {
+        if (!isMatched && isDirectory2) {
           return utils.pattern.matchAny(filepath + "/", patternsRe);
         }
         return isMatched;
@@ -34449,10 +34449,10 @@ function getTemplateImportPathCompletions(templatePath, source, offset) {
   if (!directory.startsWith(".")) {
     return [];
   }
-  return listModuleEntries(resolvePosixPath((0, import_node_path12.dirname)(templatePath), directory)).map(({ name, isDirectory }) => ({
+  return listModuleEntries(resolvePosixPath((0, import_node_path12.dirname)(templatePath), directory)).map(({ name, isDirectory: isDirectory2 }) => ({
     name,
-    kind: isDirectory ? import_typescript37.ScriptElementKind.directory : import_typescript37.ScriptElementKind.scriptElement,
-    sortText: isDirectory ? "0" : "1",
+    kind: isDirectory2 ? import_typescript37.ScriptElementKind.directory : import_typescript37.ScriptElementKind.scriptElement,
+    sortText: isDirectory2 ? "0" : "1",
     replacementSpan: span
   }));
 }
@@ -35067,6 +35067,7 @@ function addToken(tokens, span, type, modifiers = []) {
 var import_typescript44 = require("typescript");
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
+var import_promises = require("fs/promises");
 var import_node_path15 = require("path");
 var import_node43 = __toESM(require_main3(), 1);
 
@@ -35092,12 +35093,35 @@ var TemplateRegistry = class {
    */
   async build(workspaceRoots) {
     for (let i2 = 0; i2 < workspaceRoots.length; i2++) {
-      const root = workspaceRoots[i2];
-      const componentFiles = await (0, import_fast_glob.default)(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ["**/node_modules/**", "**/dist/**"], suppressErrors: true });
-      for (let j = 0; j < componentFiles.length; j++) {
-        await this.index(componentFiles[j]);
-      }
+      await this.indexFolder(workspaceRoots[i2]);
     }
+  }
+  /**
+   * Indexes every component file of a folder, e.g. a workspace folder or a folder created, moved or renamed.
+   *
+   * @param folder - The absolute path of the folder.
+   * @param deep - Whether the component files of its subfolders are indexed too, as by default.
+   */
+  async indexFolder(folder, deep = true) {
+    const componentFiles = await (0, import_fast_glob.default)(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: folder, absolute: true, ignore: ["**/node_modules/**", "**/dist/**"], suppressErrors: true, deep: deep ? Infinity : 1 });
+    for (let i2 = 0; i2 < componentFiles.length; i2++) {
+      await this.index(componentFiles[i2]);
+    }
+  }
+  /**
+   * Removes from the index every component file of a folder, e.g. a folder deleted, moved or renamed: the client reports
+   * only the folder.
+   *
+   * @param folder - The absolute path of the folder.
+   * @returns `true` if it held a component file of the index.
+   */
+  removeFolder(folder) {
+    const prefix = `${normalizeFileName2(folder)}/`;
+    const componentKeys = [...this._templates.keys()].filter((componentKey) => componentKey.startsWith(prefix));
+    for (let i2 = 0; i2 < componentKeys.length; i2++) {
+      this.remove(componentKeys[i2]);
+    }
+    return componentKeys.length > 0;
   }
   /**
    * Indexes (or indexes again) a component file, reading the `templateUrl` of each component it declares: to be
@@ -35614,6 +35638,17 @@ function toCompletionItemKind(kind) {
 var TEMPLATE_SUFFIX = ".xd.component.html";
 var TYPESCRIPT_SUFFIX = ".ts";
 var XAENDAR_CONFIG_FILE = "xaendar.json";
+var PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
+var DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
+var WATCHERS = [
+  // The client reports a folder created, moved or deleted alone, not the files it holds
+  { globPattern: "**/*", kind: import_node43.WatchKind.Create | import_node43.WatchKind.Delete },
+  { globPattern: "**/*.ts", kind: import_node43.WatchKind.Change },
+  { globPattern: "**/*.{html,css,scss,sass,less}", kind: import_node43.WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: import_node43.WatchKind.Change },
+  { globPattern: "**/tsconfig*.json", kind: import_node43.WatchKind.Change },
+  { globPattern: "**/jsconfig*.json", kind: import_node43.WatchKind.Change }
+];
 var VALIDATION_DELAY = 250;
 var DEFAULT_PRINT_WIDTH = 120;
 var MIN_PRINT_WIDTH = 40;
@@ -35651,6 +35686,15 @@ var XaendarLanguageServer = class {
    */
   _hasConfiguration = false;
   /**
+   * Whether the client watches the files the server asks for: without it the components of a template are looked for
+   * next to it when the index has none.
+   */
+  _watchesFiles = false;
+  /**
+   * Whether the client reports the workspace folders added and removed.
+   */
+  _reportsWorkspaceFolders = false;
+  /**
    * Registers the handlers and starts listening to the client.
    */
   listen() {
@@ -35679,6 +35723,8 @@ var XaendarLanguageServer = class {
   onInitialize({ workspaceFolders, rootUri, capabilities }) {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
+    this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
     return {
       capabilities: {
         textDocumentSync: import_node43.TextDocumentSyncKind.Incremental,
@@ -35690,19 +35736,46 @@ var XaendarLanguageServer = class {
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
           full: true
-        }
+        },
+        workspace: { workspaceFolders: { supported: true, changeNotifications: true } }
       }
     };
   }
   /**
-   * Indexes the components of the workspace, then validates the templates already open, also when the indexing fails.
+   * Asks the client to watch the files and the folders, follows the workspace folders, indexes the components of the
+   * workspace, then validates the templates already open, also when the indexing fails.
    */
   async onInitialized() {
     try {
+      if (this._reportsWorkspaceFolders) {
+        this._connection.workspace.onDidChangeWorkspaceFolders((event) => this.onDidChangeWorkspaceFolders(event).catch((error) => this._logError(error)));
+      }
+      if (this._watchesFiles) {
+        await this._connection.client.register(import_node43.DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+      }
       await this._registry.build(this._workspaceRoots);
     } finally {
       this._scheduleOpenTemplatesValidation();
     }
+  }
+  /**
+   * Indexes the components of the workspace folders added, forgets the ones of the folders removed, and validates the
+   * open templates again.
+   *
+   * @param event - The folders added and removed.
+   */
+  async onDidChangeWorkspaceFolders({ added, removed }) {
+    for (let i2 = 0; i2 < removed.length; i2++) {
+      const folder = fromUri(removed[i2].uri);
+      this._workspaceRoots = this._workspaceRoots.filter((root) => root !== folder);
+      this._registry.removeFolder(folder);
+    }
+    for (let i2 = 0; i2 < added.length; i2++) {
+      const folder = fromUri(added[i2].uri);
+      this._workspaceRoots.push(folder);
+      await this._registry.indexFolder(folder);
+    }
+    this._scheduleOpenTemplatesValidation();
   }
   /**
    * Validates a template again after a change, or applies the change of a TypeScript file to the templates depending on it.
@@ -35748,8 +35821,9 @@ var XaendarLanguageServer = class {
   }
   /**
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
-   * of a `xaendar.json` to every open template, and the ones of the other files, the templates and the stylesheets a
-   * decorator can lead to, to every open component file.
+   * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
+   * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
+   * component file.
    *
    * @param params - The changes.
    */
@@ -35762,7 +35836,16 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
+      if (PROJECT_CONFIG_FILE.test((0, import_node_path15.basename)(fileName))) {
+        this._analyses.clear();
+        this._scheduleOpenTemplatesValidation();
+        this._scheduleOpenComponentsValidation();
+        continue;
+      }
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
+        if (!DECORATOR_FILE.test(fileName)) {
+          await this._onFolderChanged(fileName, type);
+        }
         this._scheduleOpenComponentsValidation();
         continue;
       }
@@ -35944,7 +36027,11 @@ var XaendarLanguageServer = class {
     this._validations.cancel(uri);
     const document = this._documents.get(uri);
     const templatePath = fromUri(uri);
-    const components = this._registry.resolve(templatePath);
+    let components = this._registry.resolve(templatePath);
+    if (document && !components && !this._watchesFiles) {
+      await this._registry.indexFolder((0, import_node_path15.dirname)(templatePath), false);
+      components = this._registry.resolve(templatePath);
+    }
     if (!document || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return void 0;
@@ -36095,6 +36182,34 @@ var XaendarLanguageServer = class {
     this._scheduleOpenComponentsValidation();
   }
   /**
+   * Applies to the index a folder created or deleted, a move or a rename being both: the client reports the folder alone,
+   * not the files it holds. The other files reported change nothing, and so do the folders the index leaves out, such as
+   * `node_modules` and the hidden ones.
+   *
+   * @param path - The path of the folder.
+   * @param type - The change.
+   */
+  async _onFolderChanged(path, type) {
+    if (type === import_node43.FileChangeType.Deleted) {
+      if (this._registry.removeFolder(path)) {
+        this._scheduleOpenTemplatesValidation();
+      }
+    } else if (type === import_node43.FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+      await this._registry.indexFolder(path);
+      this._scheduleOpenTemplatesValidation();
+    }
+  }
+  /**
+   * Tells whether the index covers a path: inside a workspace folder, outside `node_modules`, `dist` and the hidden
+   * folders.
+   *
+   * @param path - The path.
+   * @returns `true` if the index covers it.
+   */
+  _isIndexed(path) {
+    return this._workspaceRoots.some((root) => (0, import_node_path15.relative)(root, path).split(import_node_path15.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+  }
+  /**
    * Schedules the validation of every open template.
    */
   _scheduleOpenTemplatesValidation() {
@@ -36122,6 +36237,9 @@ var XaendarLanguageServer = class {
     this._validations.schedule(uri, () => this.validate(uri));
   }
 };
+async function isDirectory(path) {
+  return (0, import_promises.stat)(path).then((stats) => stats.isDirectory(), () => false);
+}
 function isFile(document) {
   return document.uri.startsWith("file:");
 }
