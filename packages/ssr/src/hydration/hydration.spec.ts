@@ -2640,7 +2640,7 @@ describe('style bindings', () => {
     Object.defineProperty(Grid, Symbol.for('Symbol.metadata'), { value: metadata });
     const grid = await register('grid', Grid, () => '<p>g</p>');
     const html = await renderToString(grid.Server);
-    expect(html.startsWith('<style data-xd-style="">:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style><server-grid-')).toBe(true);
+    expect(html.startsWith('<style data-xd-style="pbqmljr">style[data-xd-style="pbqmljr"]+:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style><server-grid-')).toBe(true);
 
     load(html);
     const host = document.body.querySelector(tag('client', 'grid')) as HTMLElement & Grid;

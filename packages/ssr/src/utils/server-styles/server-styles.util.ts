@@ -75,24 +75,50 @@ export function addStyleRule(styles: ServerStyles, text: string): number | undef
 
 /**
  * Writes the `<style>` of a tree, holding the rules of the inline styles of its elements, with the nonce of the
- * `Content-Security-Policy` of the response.
+ * `Content-Security-Policy` of the response. The one of a page, written right before its root in a document that may
+ * hold other roots, each numbering its rules from 0, holds a mark of its rules (see {@link markOf}) and matches only the
+ * element right after a `<style>` holding it: the rules of a root never style another.
  *
  * @param styles - The inline styles of the tree.
  * @param nonce - The nonce, if any.
+ * @param page - Whether the tree is the page around a root, whose `<style>` is in the document.
  * @returns The `<style>`, an empty string when no element of the tree has an inline style.
  */
-export function writeStyleElement(styles: ServerStyles, nonce: string | undefined): string {
+export function writeStyleElement(styles: ServerStyles, nonce: string | undefined, page?: boolean): string {
   const { blocks } = styles;
   if (!blocks?.size) {
     return '';
   }
 
+  const mark = page ? markOf(blocks.keys()) : '';
+  const scope = page ? `style[${_SERVER_STYLE_ATTRIBUTE}="${mark}"]+` : '';
   let css = '';
   for (const [block, index] of blocks) {
-    css = `${css}:is([${_SERVER_STYLE_ATTRIBUTE}="${index}"],${NEVER_MATCHING}){${block}}`;
+    css = `${css}${scope}:is([${_SERVER_STYLE_ATTRIBUTE}="${index}"],${NEVER_MATCHING}){${block}}`;
   }
 
-  return `<style ${_SERVER_STYLE_ATTRIBUTE}=""${writeNonceAttribute(nonce)}>${escapeRawText(css, 'style')}</style>`;
+  return `<style ${_SERVER_STYLE_ATTRIBUTE}="${mark}"${writeNonceAttribute(nonce)}>${escapeRawText(css, 'style')}</style>`;
+}
+
+/**
+ * Gives the mark of the rules of a page (see {@link writeStyleElement}): a hash of their declarations (FNV-1a), the same
+ * for the same rules, so the HTML of a page stays the same at each render; two roots holding the same mark hold the same
+ * rules, and style their elements alike.
+ *
+ * @param blocks - The blocks of declarations of the rules, in their order.
+ * @returns The mark: letters and digits.
+ */
+function markOf(blocks: Iterable<string>): string {
+  let hash = 0x811c9dc5;
+  for (const block of blocks) {
+    // A brace after each block, as in the rules
+    const text = `${block}}`;
+    for (let i = 0; i < text.length; i++) {
+      hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    }
+  }
+
+  return `p${(hash >>> 0).toString(36)}`;
 }
 
 /**

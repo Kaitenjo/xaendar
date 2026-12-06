@@ -981,7 +981,8 @@ describe('renderToString', () => {
       _defineServerRender(HostedRoot, await compile('<hosted-child style.width.px="{ 2 }"></hosted-child>'));
 
       expect(await renderToString(HostedRoot)).toBe([
-        serverStyle('', 'display: grid;'),
+        // Marked by its rules, matching only the root right after it: another root of the document numbers its rules from 0 too
+        '<style data-xd-style="pbqmljr">style[data-xd-style="pbqmljr"]+:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style>',
         '<hosted-root data-xd-style="0"><template shadowrootmode="open">',
         serverStyle('', 'width: 2px; color: red;'),
         `<hosted-child data-xd-style="0"><template shadowrootmode="open">${serverStyle('', 'gap: 1px;')}<i data-xd-style="0"></i></template></hosted-child>`,

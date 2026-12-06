@@ -174,7 +174,7 @@ async function renderPage<Component extends CustomElement>(component: Constructo
   const html = await flatten(out);
 
   // Written once the page is rendered, when the events of the components of its asynchronous parts are known too
-  return `${writeStyleElement(runtime.styles, nonce)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}`;
+  return `${writeStyleElement(runtime.styles, nonce, true)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}`;
 }
 
 /**
