@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, HEADER, LAYOUT } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, PARENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
@@ -386,6 +386,73 @@ describe('_renderTemplate of an expression giving the template', () => {
     expect(parent.innerHTML).toBe('<span>a 1</span>');
     expect(separator).toHaveBeenCalledExactlyOnceWith(parent, true);
     separator.mockRestore();
+  });
+
+  it('refreshes an instance another scope renders with the scope declaring the template, until the instance is cleared', () => {
+    // The template reads `item`, a variable of the scope declaring it (identifier 0), as a content template reads the
+    // item of the @for around its declaration
+    const declarationContext = _scope(null, layoutOf('item'));
+    declarationContext[HEADER] = 'a';
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = String(scope[PARENT]![HEADER]);
+      }, context, undefined, undefined, [0]);
+      return context;
+    });
+    const bound = _templateRef(declarationContext, 0, { render, parameters: [] } as _Template);
+    const firstHolder = _scope(null, HOLDER);
+    const secondHolder = _scope(null, HOLDER);
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    _renderTemplate(first, firstHolder, null, { ref: () => bound as never });
+    _renderTemplate(second, secondHolder, null, { ref: () => bound as never });
+    // A scope declaring no instance rendered elsewhere is refreshed as before
+    refresh(_scope(null, layoutOf('other')), [0]);
+
+    update(declarationContext, HEADER, 'b');
+    refresh(declarationContext, [0]);
+    expect(first.innerHTML).toBe('<span>b</span>');
+    expect(second.innerHTML).toBe('<span>b</span>');
+
+    clear(firstHolder);
+    update(declarationContext, HEADER, 'c');
+    refresh(declarationContext, [0]);
+    expect(first.innerHTML).toBe('');
+    expect(second.innerHTML).toBe('<span>c</span>');
+
+    clear(secondHolder);
+    update(declarationContext, HEADER, 'd');
+    refresh(declarationContext, [0]);
+    expect(second.innerHTML).toBe('');
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes once an instance rendered inside the scope declaring the template, which holds it in its containers', () => {
+    const declarationContext = _scope(null, { ...layoutOf('item'), size: HEADER + 1 + CONTAINER_SLOTS, containers: HEADER + 1 });
+    declarationContext[HEADER] = 'a';
+    const texts = new Array<string>();
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER);
+      _bindEffect(context, (scope: _Context) => {
+        texts.push(span.textContent = String(scope[PARENT]![HEADER]));
+      }, context, undefined, undefined, [0]);
+      return context;
+    });
+    const bound = _templateRef(declarationContext, 0, { render, parameters: [] } as _Template);
+    const parent = document.createElement('div');
+    _renderTemplate(parent, declarationContext, null, { ref: () => bound as never });
+
+    update(declarationContext, HEADER, 'b');
+    refresh(declarationContext, [0]);
+
+    expect(parent.innerHTML).toBe('<span>b</span>');
+    expect(texts).toEqual(['a', 'b']);
+    clear(declarationContext);
   });
 
   it('replaces the instance when the template changes, removes it when there is none, and updates its parameters while it stays', async () => {

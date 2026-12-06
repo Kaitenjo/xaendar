@@ -86,6 +86,23 @@ const strategies = new WeakMap<_Context, NodeStrategy>();
 let strategyCount = 0;
 
 /**
+ * The instances of templates rendered outside of the scope declaring them (a content template, a `TemplateRef` input
+ * another component renders), by that scope: a refresh of the scope reaches them, as it reaches the instances rendered
+ * inside it through its containers (see {@link holdInstance}).
+ *
+ * N.B. Deliberate, to save memory: a map of the module, weak, holding only the scopes declaring such an instance,
+ * instead of a slot of every scope. Do not give the scopes a slot for it.
+ */
+const heldInstances = new WeakMap<_Context, _Context[]>();
+
+/**
+ * The number of instances {@link heldInstances} holds: `0` while no template is rendered outside of the scope declaring
+ * it, so that a refresh visits a scope without a lookup. An instance whose declaring scope is dropped before it keeps
+ * it above `0`, which costs a lookup, never a wrong refresh.
+ */
+let heldCount = 0;
+
+/**
  * The scope a branch is being rendered inline into (see {@link renderInline}), `null` while none is: the nodes, the
  * bindings and the cleanups rendered into it go to the slots of the branch, and its nodes are got with the strategy of
  * the branch.
@@ -301,6 +318,22 @@ export function refresh(scope: _Context, ids: readonly number[]): void {
       refreshedScopes.clear();
     }
   }
+}
+
+/**
+ * Lets the scope declaring a template refresh an instance of it another scope renders and owns, outside of the
+ * containers of the first one: a content template, or a `TemplateRef` input, rendered by another component. Its
+ * bindings read the variables of the declaring scope (the item of a `@for`, a `@let`), so a refresh of that scope must
+ * reach them. The instance unregisters itself when it is cleared.
+ *
+ * @param owner - The scope declaring the template, the parent of the instance.
+ * @param instance - The instance.
+ */
+export function holdInstance(owner: _Context, instance: _Context): void {
+  const held = heldInstances.get(owner);
+  held ? held.push(instance) : heldInstances.set(owner, [instance]);
+  heldCount++;
+  addCleanup(instance, new HeldInstance(owner, instance));
 }
 
 /**
@@ -1157,6 +1190,10 @@ function refreshScope(scope: _Context): void {
   }
 
   forEachCleanup(scope, CLEANUP, refreshCleanup, undefined);
+  if (heldCount !== 0) {
+    refreshHeld(scope);
+  }
+
   // The containers are read when their turn comes: a binding run again may have shown another branch, or other rows
   if (containers !== undefined) {
     for (let i = containers; i < scope.length; i += CONTAINER_SLOTS) {
@@ -1175,6 +1212,22 @@ function refreshScope(scope: _Context): void {
   }
 
   changedIds = ids;
+}
+
+/**
+ * Refreshes the instances of templates the scope declares that other scopes render (see {@link holdInstance}), a copy
+ * of them, as refreshing one may clear another.
+ *
+ * @param scope - The scope being refreshed.
+ */
+function refreshHeld(scope: _Context): void {
+  const held = heldInstances.get(scope);
+  if (held) {
+    const instances = held.slice();
+    for (let i = 0; i < instances.length; i++) {
+      refreshChild(instances[i]);
+    }
+  }
 }
 
 /**
@@ -1311,4 +1364,30 @@ function targetOf(scope: _Context, { target, indexed }: BindingSite, base: numbe
   }
 
   return indexed ? base + target : scope[base + target];
+}
+
+/**
+ * The cleanup of an instance of a template rendered outside of the scope declaring it (see {@link holdInstance}): once
+ * the instance is cleared, the declaring scope no longer refreshes it.
+ */
+class HeldInstance {
+  /**
+   * @param owner - The scope declaring the template.
+   * @param instance - The instance.
+   */
+  constructor(private readonly owner: _Context, private readonly instance: _Context) { }
+
+  /**
+   * Unregisters the instance from the scope declaring its template.
+   */
+  dispose(): void {
+    const held = heldInstances.get(this.owner)!;
+    if (held.length === 1) {
+      heldInstances.delete(this.owner);
+    } else {
+      held.splice(held.indexOf(this.instance), 1);
+    }
+
+    heldCount--;
+  }
 }

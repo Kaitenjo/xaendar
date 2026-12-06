@@ -6,7 +6,7 @@ import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';
-import { _declare, blockAnchor, blockParent, clear, containerSlot, getNodeStrategy, refresh, update } from '../context/context.util';
+import { _declare, blockAnchor, blockParent, clear, containerSlot, getNodeStrategy, holdInstance, refresh, update } from '../context/context.util';
 import { _let } from '../let/let.util';
 
 /**
@@ -172,7 +172,12 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
   context[container + BRANCH] = bound;
   context[container + CONTENT] = null;
   if (bound) {
-    renderInstance(context, container, bound.template, bound.context, values);
+    const instance = renderInstance(context, container, bound.template, bound.context, values);
+    // A refresh of the declaring scope reaches the instance through its containers only when it holds the rendering
+    // one: a template given by another component (as content or as an input) is held by its declaring scope instead
+    if (!isWithin(context, bound.context)) {
+      holdInstance(bound.context, instance);
+    }
   }
 }
 
@@ -185,10 +190,28 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
  * @param template - The template.
  * @param owner - The scope declaring the template.
  * @param values - The values of the arguments.
+ * @returns The context of the instance.
  */
-function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): void {
+function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): _Context {
   const position = context[container + POSITION] as Node;
-  context[container + CONTENT] = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+  return context[container + CONTENT] = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+}
+
+/**
+ * Tells whether a scope is a scope or inside it, up the chain of its parents.
+ *
+ * @param scope - The scope.
+ * @param ancestor - The scope it may be inside.
+ * @returns `true` when `ancestor` is `scope` or one of its parents.
+ */
+function isWithin(scope: _Context, ancestor: _Context): boolean {
+  for (let current: _Context | null = scope; current; current = current[PARENT]) {
+    if (current === ancestor) {
+      return true;
+    }
+  }
+
+  return false;
 }
 /**
  * Writes the new values of the arguments into the parameters of an instance, the slots following its header, then
