@@ -33133,17 +33133,14 @@ var ProjectLanguageService = class {
    */
   _languageService;
   /**
-   * The compilerOptions the current LanguageService was created with, kept
-   * around so `getLanguageService()` can detect when they change and force a
-   * recreate (see the "vite.config / tsconfig changes mid-session" case).
+   * The compilerOptions of the last `getLanguageService()` call, read by the host of the LanguageService, which builds
+   * its next Program with them when they change.
    */
   _compilerOptions;
   /**
-   * Returns the LanguageService, creating it (or recreating it) as
-   * needed. If the given compilerOptions differ from the ones the current
-   * LanguageService was created with, the old instance is disposed and a
-   * fresh one is created — this covers the case where vite.config / tsconfig
-   * changes while the dev server is running.
+   * Returns the LanguageService, creating it on first use. When the given compilerOptions differ from the last ones
+   * (a tsconfig changed while the dev server or the editor runs) the same LanguageService builds its next Program with
+   * them, its module resolutions read again: the analyses made before, which hold it, keep working.
    *
    * @param compilerOptions - The compilerOptions loaded from the project tsconfig.
    * @param fileNames - The project files loaded from the project tsconfig (see
@@ -33152,9 +33149,8 @@ var ProjectLanguageService = class {
    * @returns The LanguageService of the project.
    */
   getLanguageService(compilerOptions, fileNames = []) {
-    const optionsChanged = this._compilerOptions && JSON.stringify(this._compilerOptions) !== JSON.stringify(compilerOptions);
-    if (this._languageService && optionsChanged) {
-      this.dispose();
+    if (this._compilerOptions && JSON.stringify(this._compilerOptions) !== JSON.stringify(compilerOptions)) {
+      this._moduleResolutionCache = void 0;
     }
     this._compilerOptions = compilerOptions;
     this._projectFileNames = fileNames;
