@@ -28620,7 +28620,7 @@ function extractTypeParameters(klass) {
 }
 function extractBindingsMetadata(klass, sourceFile, kind, compilerOptions) {
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings = { properties: /* @__PURE__ */ new Map(), events: /* @__PURE__ */ new Map(), contentTemplates: /* @__PURE__ */ new Map() };
+  const bindings = { properties: /* @__PURE__ */ new Map(), events: /* @__PURE__ */ new Map(), contentTemplates: /* @__PURE__ */ new Map(), unknownContentTemplates: false };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, /* @__PURE__ */ new Set([klass]), bindings);
   const mappedProperties = /* @__PURE__ */ new Map();
   for (const [propName, { name, type, required, alias, declaration, exposed, attribute }] of bindings.properties.entries()) {
@@ -28632,6 +28632,9 @@ function extractBindingsMetadata(klass, sourceFile, kind, compilerOptions) {
   };
   if (kind === "component" && bindings.contentTemplates.size) {
     metadata.contentTemplates = bindings.contentTemplates;
+  }
+  if (kind === "component" && bindings.unknownContentTemplates) {
+    metadata.unknownContentTemplates = true;
   }
   return metadata;
 }
@@ -28645,10 +28648,16 @@ function collectBindingsMetadata(klass, kind, accessorOwner, compilerOptions, vi
     } else {
       collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
     }
+  } else if (!base) {
+    const expression = getBaseClassExpression(klass.declaration);
+    if (expression && (0, import_typescript19.isCallExpression)(expression) && !isCustomElementOfCall(expression, klass.sourceFile)) {
+      bindings.unknownContentTemplates = true;
+    }
   }
   collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
 }
-function collectLibraryBindings(library, subclass, { properties: properties2, events, contentTemplates }) {
+function collectLibraryBindings(library, subclass, bindings) {
+  const { properties: properties2, events, contentTemplates } = bindings;
   const bind = bindTypeArguments(library.typeParameters, subclass);
   for (const [name, { name: property, type, required, alias, exposed, attribute }] of library.properties) {
     properties2.set(name, new ComponentPropertyMetadata(property, bind(type), { required, alias, exposed, attribute }));
@@ -28661,6 +28670,9 @@ function collectLibraryBindings(library, subclass, { properties: properties2, ev
     for (const [name, { type, kind }] of templates) {
       contentTemplates.set(name, { type: bind(type), kind });
     }
+  }
+  if (library.type === "component" && !templates) {
+    bindings.unknownContentTemplates = true;
   }
 }
 var TYPE_NAME = /(['"`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$])/g;
@@ -28681,7 +28693,8 @@ function bindTypeArguments(typeParameters, { declaration, sourceFile }) {
     return replacements.get(name);
   });
 }
-function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorOwner, { properties: properties2, events, contentTemplates }) {
+function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorOwner, bindings) {
+  const { properties: properties2, events, contentTemplates } = bindings;
   const members = declaration.members;
   for (let i2 = 0; i2 < members.length; i2++) {
     const member = members[i2];
@@ -28740,7 +28753,9 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorO
       }
       continue;
     }
-    collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates);
+    if (!collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates)) {
+      bindings.unknownContentTemplates = true;
+    }
   }
 }
 var CONTENT_TEMPLATE_QUERIES = {
@@ -28749,10 +28764,6 @@ var CONTENT_TEMPLATE_QUERIES = {
   contentTemplateAll: "all"
 };
 function collectContentTemplate(member, modifiers, accessorOwner, sourceFile, contentTemplates) {
-  const nameNode = (0, import_typescript19.getNameOfDeclaration)(member);
-  if (!nameNode || !(0, import_typescript19.isIdentifier)(nameNode)) {
-    return;
-  }
   for (let i2 = 0; i2 < modifiers.length; i2++) {
     const modifier = modifiers[i2];
     const call = (0, import_typescript19.isDecorator)(modifier) && (0, import_typescript19.isCallExpression)(modifier.expression) ? modifier.expression : void 0;
@@ -28760,13 +28771,17 @@ function collectContentTemplate(member, modifiers, accessorOwner, sourceFile, co
     if (decorator !== "Query" || query === void 0 || rest.length || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, query)) {
       continue;
     }
-    const [name] = call.arguments;
-    if (name && (0, import_typescript19.isStringLiteralLike)(name)) {
-      const kind = CONTENT_TEMPLATE_QUERIES[query];
-      contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
+    const [argument] = call.arguments;
+    const name = getStringOption(argument && unwrapOption(argument));
+    if (!name) {
+      return false;
     }
-    return;
+    const kind = CONTENT_TEMPLATE_QUERIES[query];
+    const nameNode = (0, import_typescript19.getNameOfDeclaration)(member);
+    contentTemplates.set(name.text, nameNode && (0, import_typescript19.isIdentifier)(nameNode) ? { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) } : { type: "unknown[]", kind });
+    return true;
   }
+  return true;
 }
 function extractContentTemplateType(member, name, accessorOwner, kind) {
   if (!member.type) {
@@ -29468,6 +29483,9 @@ function declareContentTemplates(node, metadata, context) {
     }
     const { name, nameSpan } = child.declaration;
     const read = contentTemplates?.get(name);
+    if (!read && metadata.unknownContentTemplates) {
+      continue;
+    }
     if (!read) {
       const names = contentTemplates?.size ? Array.from(contentTemplates.keys()).join(", ") : void 0;
       throw new Error(`<${node.tagName}> reads no content template named "${name}": ${metadata.className} ${names ? `reads ${names}` : "reads none"} (@Query.contentTemplate)`, { cause: nameSpan });
