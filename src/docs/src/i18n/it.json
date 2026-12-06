@@ -4134,7 +4134,7 @@
           "title": "Template controllati contro il componente",
           "p1": "Il compilatore legge le query del componente a cui un template è passato: un nome che non legge, un template che richiede e manca, due template per una query che ne legge uno sono errori sul template, e i parametri di ognuno devono accettare gli argomenti con cui il componente lo renderizza, il tipo del suo <code>TemplateRef</code>. L’errore è segnalato sul nome del template, come per una funzione passata dove se ne aspetta un’altra.",
           "p2": "Un parametro può allora essere scritto senza tipo: prende il tipo del suo argomento. <code>&lt;template row(user)&gt;</code> passato a <code>&lt;user-list&gt;</code> dà a <code>user</code> il tipo <code>User</code>, e passato a un componente generico il tipo viene dagli input: <code>&lt;ex-table-view rows=\"{orders()}\"&gt;</code> dà <code>Order</code>.",
-          "p3": "Solo i template passati come content sono tipizzati così: un template passato come valore di un input, o renderizzato per nome, dichiara ancora i tipi dei suoi parametri. Un componente di un’altra libreria senza metadati, o di una libreria compilata prima che il suo manifest descrivesse i template, non viene controllato."
+          "p3": "Solo i template passati come content sono tipizzati così: un template passato come valore di un input, o renderizzato per nome, dichiara ancora i tipi dei suoi parametri. Un componente di un’altra libreria senza metadati, o di una libreria compilata prima che il suo manifest descrivesse i template, non viene controllato. Una query nomina il suo template con una stringa (anche un template literal): una che lo nomina con una costante, un mixin tra le classi base o una classe base di una libreria il cui manifest non descrive template permettono di passare al componente template con qualsiasi nome, mentre i nomi che legge restano controllati."
         },
         "columns": {
           "title": "Più template con lo stesso nome",
@@ -5656,7 +5656,7 @@
       "fix": "Applica la direttiva strutturale a un elemento che contiene il componente, oppure passa il template come valore di un input."
     },
     "[TypeChecker] <user-list> reads no content template named \"rwo\": UserListComponent reads row (@Query.contentTemplate)": {
-      "cause": "Un <code>&lt;template&gt;</code> tra i figli di un componente con un nome che nessuna delle sue <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> o <code>contentTemplateAll</code> legge: il componente non lo renderizzerebbe mai. Il messaggio elenca i nomi che legge.",
+      "cause": "Un <code>&lt;template&gt;</code> tra i figli di un componente con un nome che nessuna delle sue <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> o <code>contentTemplateAll</code> legge: il componente non lo renderizzerebbe mai. Il messaggio elenca i nomi che legge. Un componente che può leggere nomi che il compiler non può conoscere (una query che nomina il suo template con una costante, un mixin tra le sue classi base, una classe base di una libreria il cui manifest non descrive template) accetta qualsiasi nome.",
       "fix": "Rinomina il template con uno dei nomi che il componente legge, oppure aggiungi la query al componente."
     },
     "[TypeChecker] <user-list> is given the template \"row\" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll": {

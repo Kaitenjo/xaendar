@@ -383,7 +383,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[TypeChecker] <user-list> reads no content template named "rwo": UserListComponent reads row (@Query.contentTemplate)`
 
-- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads.
+- **Cause:** A <template> among the children of a component under a name none of its content template queries reads. The message lists the names it reads. A component that may read names the compiler cannot know (a query naming its template with a constant, a mixin among its base classes, a base class of a library whose manifest describes no template) accepts any name.
 - **Fix:** Rename the template to a name the component reads, or add the query to the component.
 
 ### `[TypeChecker] <user-list> is given the template "row" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll`

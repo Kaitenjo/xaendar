@@ -774,10 +774,10 @@ function extractTypeParameters(klass: ClassDeclarationWithName): ClassTypeParame
  * @returns The properties, keyed by their alias or name, and the events, keyed by name.
  * @throws If two properties resolve to the same name.
  */
-function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> {
+function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates' | 'unknownContentTemplates'> {
   // Inherited accessors are referenced through the class too: its type exposes them, even when the base class isn't exported
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map() };
+  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map(), unknownContentTemplates: false };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
@@ -785,13 +785,17 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
     mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, exposed, attribute }));
   }
 
-  const metadata: Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> = {
+  const metadata: Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates' | 'unknownContentTemplates'> = {
     properties: mappedProperties,
     events: bindings.events
   };
   // Only a component reads templates from its content: a directive has no content of its own
   if (kind === 'component' && bindings.contentTemplates.size) {
     metadata.contentTemplates = bindings.contentTemplates;
+  }
+
+  if (kind === 'component' && bindings.unknownContentTemplates) {
+    metadata.unknownContentTemplates = true;
   }
 
   return metadata;
@@ -803,7 +807,8 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
  *
  * A base class of a compiled library, whose declaration file keeps no decorator, gives the inputs, the events and the
  * content templates its manifest describes, its own ancestors' included. Other base classes that can't be resolved are
- * skipped, like the ones of other declaration files.
+ * skipped, like the ones of other declaration files. A class may then read content templates the compiler does not
+ * know of: through a mixin (`extends Sortable(Base)`), or a component of a library whose manifest describes none.
  *
  * @param klass - The class to collect the accessors of, with the file declaring it.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
@@ -823,6 +828,11 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
     } else {
       collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
     }
+  } else if (!base) {
+    const expression = getBaseClassExpression(klass.declaration);
+    if (expression && isCallExpression(expression) && !isCustomElementOfCall(expression, klass.sourceFile)) {
+      bindings.unknownContentTemplates = true;
+    }
   }
 
   collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
@@ -837,7 +847,8 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
  * @param subclass - The class extending it, with the file declaring it.
  * @param bindings - The accessors collected so far, filled in place.
  */
-function collectLibraryBindings(library: LibraryComponentMetadata | LibraryDirectiveMetadata, subclass: ResolvedClass, { properties, events, contentTemplates }: CollectedBindings): void {
+function collectLibraryBindings(library: LibraryComponentMetadata | LibraryDirectiveMetadata, subclass: ResolvedClass, bindings: CollectedBindings): void {
+  const { properties, events, contentTemplates } = bindings;
   const bind = bindTypeArguments(library.typeParameters, subclass);
   for (const [name, { name: property, type, required, alias, exposed, attribute }] of library.properties) {
     properties.set(name, new ComponentPropertyMetadata(property, bind(type), { required, alias, exposed, attribute }));
@@ -852,6 +863,11 @@ function collectLibraryBindings(library: LibraryComponentMetadata | LibraryDirec
     for (const [name, { type, kind }] of templates) {
       contentTemplates.set(name, { type: bind(type), kind });
     }
+  }
+
+  // A manifest describing none may be older than content templates: the base class may read any, as when used itself
+  if (library.type === 'component' && !templates) {
+    bindings.unknownContentTemplates = true;
   }
 }
 
@@ -902,7 +918,8 @@ function bindTypeArguments(typeParameters: ClassTypeParameter[] | undefined, { d
  * @param bindings - The accessors collected so far, filled in place.
  * @throws If two properties resolve to the same name.
  */
-function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, { properties, events, contentTemplates }: CollectedBindings): void {
+function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], accessorOwner: string, bindings: CollectedBindings): void {
+  const { properties, events, contentTemplates } = bindings;
   const members = declaration.members;
 
   for (let i = 0; i < members.length; i++) {
@@ -973,7 +990,9 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
       continue;
     }
 
-    collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates);
+    if (!collectContentTemplate(member, memberModifiers, accessorOwner, sourceFile, contentTemplates)) {
+      bindings.unknownContentTemplates = true;
+    }
   }
 }
 
@@ -989,8 +1008,10 @@ const CONTENT_TEMPLATE_QUERIES: Readonly<Record<string, ComponentContentTemplate
 /**
  * Collects the content template an accessor reads, when one of its decorators is `@Query.contentTemplate`,
  * `@Query.contentTemplateRequired` or `@Query.contentTemplateAll` naming it with a string: the template the element of
- * the component is given among its children under that name. A query naming its template otherwise is left out: the
- * templates given under any name are then not checked against it.
+ * the component is given among its children under that name, a template literal or parentheses too. A query naming its
+ * template otherwise (a constant) is left out, and the caller told: a template given under a name the component does
+ * not know is then not rejected. The arguments of a template read by an accessor with a private or computed name are
+ * not checked (`unknown[]`): its type can't be referenced.
  *
  * @param member - The accessor.
  * @param modifiers - Its modifiers, its decorators among them.
@@ -998,13 +1019,9 @@ const CONTENT_TEMPLATE_QUERIES: Readonly<Record<string, ComponentContentTemplate
  * @param sourceFile - The source file declaring the accessor.
  * @param contentTemplates - The content templates collected so far, filled in place: a template read again by a
  *   subclass overrides the inherited one.
+ * @returns `false` when the accessor reads a content template under a name the compiler can't read, `true` otherwise.
  */
-function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNullable<PropertyDeclaration['modifiers']>, accessorOwner: string, sourceFile: SourceFile, contentTemplates: Map<string, ComponentContentTemplateMetadata>): void {
-  const nameNode = getNameOfDeclaration(member);
-  if (!nameNode || !isIdentifier(nameNode)) {
-    return;
-  }
-
+function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNullable<PropertyDeclaration['modifiers']>, accessorOwner: string, sourceFile: SourceFile, contentTemplates: Map<string, ComponentContentTemplateMetadata>): boolean {
   for (let i = 0; i < modifiers.length; i++) {
     const modifier = modifiers[i];
     const call = isDecorator(modifier) && isCallExpression(modifier.expression) ? modifier.expression : undefined;
@@ -1014,14 +1031,21 @@ function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNulla
       continue;
     }
 
-    const [name] = call!.arguments;
-    if (name && isStringLiteralLike(name)) {
-      const kind = CONTENT_TEMPLATE_QUERIES[query];
-      contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
+    const [argument] = call!.arguments;
+    const name = getStringOption(argument && unwrapOption(argument));
+    if (!name) {
+      return false;
     }
 
-    return;
+    const kind = CONTENT_TEMPLATE_QUERIES[query];
+    const nameNode = getNameOfDeclaration(member);
+    contentTemplates.set(name.text, nameNode && isIdentifier(nameNode)
+      ? { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) }
+      : { type: 'unknown[]', kind });
+    return true;
   }
+
+  return true;
 }
 
 /**

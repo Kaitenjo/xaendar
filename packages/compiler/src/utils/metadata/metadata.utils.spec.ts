@@ -359,18 +359,54 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(code.slice(start, end)).toBe('columns');
     });
 
-    it('ignores the other decorators, the queries naming their template otherwise and the accessors without a plain name', async () => {
+    it('ignores the other decorators', async () => {
       const metadata = (await extract(component(`
         @Query accessor bare!: unknown;
         @query() accessor called!: unknown;
         @a.b.contentTemplate('nested') accessor nested!: unknown;
         @Other.contentTemplate('other') accessor other!: unknown;
         @Query.element('.x') accessor element!: unknown;
-        @Query.contentTemplate(name) accessor computed!: unknown;
-        @Query.contentTemplate('key') ['key']!: unknown;
+        @Query.contentTemplate.x('deep') accessor deep!: unknown;
       `)))?.get('MyEl');
 
       expect(metadata?.contentTemplates).toBeUndefined();
+      expect(metadata).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('reads a name in parentheses or asserted, and does not type the arguments of an accessor without a plain name', async () => {
+      const metadata = (await extract(component(`
+        @Query.contentTemplate(('row' as const)) accessor row!: QuerySignal<TemplateRef<[]> | null>;
+        @Query.contentTemplateRequired('key') accessor ['key']!: QuerySignal<TemplateRef<[]>>;
+        @Query.contentTemplateAll('cell') accessor #cells!: QuerySignal<readonly ContentTemplate<[]>[]>;
+      `)))?.get('MyEl');
+
+      expect(Object.fromEntries(metadata!.contentTemplates!)).toEqual({
+        row: { type: queried('MyEl', 'row'), kind: 'optional', declaration: expect.any(Object) },
+        key: { type: 'unknown[]', kind: 'required' },
+        cell: { type: 'unknown[]', kind: 'all' }
+      });
+      expect(metadata).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('tells that a component may read templates it cannot name: a query naming one otherwise than with a string, a mixin among its base classes', async () => {
+      const unnamed = (await extract(component('@Query.contentTemplate(ROW) accessor row!: QuerySignal<TemplateRef<[]> | null>;\n@Query.contentTemplate() accessor none!: unknown;')))?.get('MyEl');
+      const inherited = (await extract(`class Base { @Query.contentTemplate(names.row) accessor row!: unknown; }\n${component().replace('class MyEl', 'class MyEl extends Base')}`))?.get('MyEl');
+      const mixin = (await extract(component().replace('class MyEl', 'class MyEl extends Sortable(Base)')))?.get('MyEl');
+      const directive = (await extractDirectivesMetadataFromSourceFile(sourceFileOf('@Directive({ selector: \'[x]\' })\nclass X { @Query.contentTemplate(ROW) accessor row!: unknown; }')))?.get('X');
+
+      expect(unnamed).toMatchObject({ unknownContentTemplates: true });
+      expect(unnamed?.contentTemplates).toBeUndefined();
+      expect(inherited).toMatchObject({ unknownContentTemplates: true });
+      expect(mixin).toMatchObject({ unknownContentTemplates: true });
+      expect(directive).not.toHaveProperty('unknownContentTemplates');
+    });
+
+    it('does not take a class extending customElementOf or a name it cannot resolve for a mixin', async () => {
+      for (const heritage of ['extends customElementOf(HTMLButtonElement)', 'extends Missing', '']) {
+        const code = `import { customElementOf } from '@xaendar/core';\n${component().replace('class MyEl', `class MyEl ${heritage}`)}`;
+
+        expect((await extract(code))?.get('MyEl')).not.toHaveProperty('unknownContentTemplates');
+      }
     });
 
     it('inherits the templates of the base classes, a subclass reading a name again overriding them, and leaves them out of a directive', async () => {
@@ -561,6 +597,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           expect([...metadata!.events.keys()]).toEqual(['pressed', 'valueChange', 'done']);
           expect(metadata?.events.get('pressed')).toEqual({ type: 'void' });
           expect(metadata?.contentTemplates?.get('icon')).toEqual({ type: '[]', kind: 'optional' });
+          expect(metadata).not.toHaveProperty('unknownContentTemplates');
         });
 
         it('lets the class override an inherited input, keeping an event of the same name as its event of change', async () => {
@@ -584,6 +621,8 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
           expect(metadata?.properties.get('items')?.type).toBe(`{ Item: ${user}; key?: any }[] | Record<'Item', Items>`);
           expect(metadata?.events.get('picked')?.type).toBe(`[item: ${user}, Item: any] | (${user} extends string ? ${user} : never) | import('${root}/node_modules/@acme/ui/item').Item`);
+          // Its manifest describes no content template: it may read any, as when used itself
+          expect(metadata).toMatchObject({ unknownContentTemplates: true });
         });
 
         it('reads a base class of a declaration file its manifest does not describe as any other one', async () => {

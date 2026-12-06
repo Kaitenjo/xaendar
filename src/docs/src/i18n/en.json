@@ -4134,7 +4134,7 @@
           "title": "Templates checked against the component",
           "p1": "The compiler reads the queries of the component a template is given to: a name it does not read, a template it requires and is missing, two templates for a query reading one are errors on the template, and the parameters of each one must accept the arguments the component renders it with, the type of its <code>TemplateRef</code>. The error is reported on the name of the template, as for a function passed where another one is expected.",
           "p2": "A parameter can then be written without type: it takes the type of its argument. <code>&lt;template row(user)&gt;</code> given to <code>&lt;user-list&gt;</code> gives <code>user</code> the type <code>User</code>, and given to a generic component its type comes from the inputs: <code>&lt;ex-table-view rows=\"{orders()}\"&gt;</code> gives <code>Order</code>.",
-          "p3": "Only the templates given as content are typed this way: a template passed as the value of an input, or rendered by name, still declares the types of its parameters. A component of another library without metadata, or of a library compiled before its manifest described the templates, is not checked."
+          "p3": "Only the templates given as content are typed this way: a template passed as the value of an input, or rendered by name, still declares the types of its parameters. A component of another library without metadata, or of a library compiled before its manifest described the templates, is not checked. A query names its template with a string (a template literal too): one named by a constant, a mixin among the base classes or a base class of a library whose manifest describes no template lets the component be given templates under any name, the names it reads still checked."
         },
         "columns": {
           "title": "Several templates with one name",
@@ -5656,7 +5656,7 @@
       "fix": "Apply the structural directive to an element wrapping the component, or pass the template as the value of an input."
     },
     "[TypeChecker] <user-list> reads no content template named \"rwo\": UserListComponent reads row (@Query.contentTemplate)": {
-      "cause": "A <code>&lt;template&gt;</code> among the children of a component under a name none of its <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> or <code>contentTemplateAll</code> reads: the component would never render it. The message lists the names it reads.",
+      "cause": "A <code>&lt;template&gt;</code> among the children of a component under a name none of its <code>@Query.contentTemplate</code>, <code>contentTemplateRequired</code> or <code>contentTemplateAll</code> reads: the component would never render it. The message lists the names it reads. A component that may read names the compiler cannot know (a query naming its template with a constant, a mixin among its base classes, a base class of a library whose manifest describes no template) accepts any name.",
       "fix": "Rename the template to one of the names the component reads, or add the query to the component."
     },
     "[TypeChecker] <user-list> is given the template \"row\" more than once, while UserListComponent reads one: pass one, or read them all with @Query.contentTemplateAll": {

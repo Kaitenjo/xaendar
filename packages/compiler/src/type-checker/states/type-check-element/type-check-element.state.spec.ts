@@ -1562,6 +1562,12 @@ describe('typeCheckElement content templates', () => {
     expect(text(check('<my-el><template any()></template></my-el>', Object.assign(metadata({}), { library: {} }) as unknown as ComponentMetadata))).toEqual(['template;']);
   });
 
+  it('accepts a template under a name the component does not know when it may read templates the compiler cannot name, still checking the others', () => {
+    expect(text(check('<my-el><template any()></template><template row()></template></my-el>', reading({ row: ['optional', 'unknown[]'] }, { unknownContentTemplates: true })))).toEqual(['template;', 'template;']);
+    expect(text(check('<my-el><template any()></template></my-el>', Object.assign(metadata({}), { unknownContentTemplates: true }) as unknown as ComponentMetadata))).toEqual(['template;']);
+    expect(() => check('<my-el></my-el>', reading({ row: ['required'] }, { unknownContentTemplates: true }))).toThrow('<my-el> is missing the content template "row"');
+  });
+
   it('throws for a template the component does not read', () => {
     expect(() => check('<my-el><template rwo()></template></my-el>', reading({ row: ['optional'], empty: ['optional'] }))).toThrow('<my-el> reads no content template named "rwo": MyEl reads row, empty (@Query.contentTemplate)');
     expect(() => check('<my-el><template row()></template></my-el>', metadata({}))).toThrow('<my-el> reads no content template named "row": MyEl reads none (@Query.contentTemplate)');

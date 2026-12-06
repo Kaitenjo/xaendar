@@ -20,4 +20,8 @@ export type CollectedBindings = {
    * The templates the class reads from its content, keyed by the name of the template.
    */
   readonly contentTemplates: Map<string, ComponentContentTemplateMetadata>;
+  /**
+   * Whether the class reads content templates the compiler can't name (see `unknownContentTemplates` of `ComponentMetadata`).
+   */
+  unknownContentTemplates: boolean;
 };

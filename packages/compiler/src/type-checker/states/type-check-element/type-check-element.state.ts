@@ -169,7 +169,8 @@ function typeCheckContentTemplates(node: ElementNode, context: TypeCheckContext)
  *
  * Every template among the children is recorded as passed as content, the only templates taking static attributes. A
  * component of a compiled library whose manifest does not describe its content templates, written before they were,
- * is not checked.
+ * is not checked; a template given under a name a component does not know is not rejected when it may read templates
+ * the compiler can't name (`unknownContentTemplates`).
  *
  * @example
  * // <user-list><template row(user: User)>…</template></user-list>
@@ -205,6 +206,10 @@ function declareContentTemplates(node: ElementNode, metadata: ComponentMetadata,
 
     const { name, nameSpan } = child.declaration;
     const read = contentTemplates?.get(name);
+    if (!read && metadata.unknownContentTemplates) {
+      continue;
+    }
+
     if (!read) {
       const names = contentTemplates?.size ? Array.from(contentTemplates.keys()).join(', ') : undefined;
       throw new Error(`<${node.tagName}> reads no content template named "${name}": ${metadata.className} ${names ? `reads ${names}` : 'reads none'} (@Query.contentTemplate)`, { cause: nameSpan });
