@@ -22,6 +22,15 @@ describe('Generator', () => {
     expect(code).not.toContain('note');
   });
 
+  it('gives the elements different names when their tag names and indexes would write the same one', async () => {
+    // x-a1 at the index 0 and x-a at the index 10 both wrote x_a10, and shared the function of their children
+    const code = await generate(`<x-a1>first</x-a1>${'<i></i>'.repeat(9)}<x-a>second</x-a>`);
+
+    expect(code).toContain('function x_a1$0Children(');
+    expect(code).toContain('function x_a10Children(');
+    expect(() => new Function(code)).not.toThrow();
+  });
+
   it('reads the comments of an expression as part of it, a brace in them closing nothing', async () => {
     const code = await generate('<p>{ a() /* } */ }</p><p>{ b() + /* ) */ c() }</p>');
 
@@ -33,8 +42,8 @@ describe('Generator', () => {
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
     const code = await generate('<a-b.c><x.y>t</x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
 
-    expect(code).toContain('const a_b_c0$element = { tagName: \'a-b.c\', children: a_b_c0Children };');
-    expect(code).toContain('function a_b_c0__x_y0Children(a_b_c0__x_y0, context) {');
+    expect(code).toContain('const a_b$oc0$element = { tagName: \'a-b.c\', children: a_b$oc0Children };');
+    expect(code).toContain('function a_b$oc0__x$oy0Children(a_b$oc0__x$oy0, context) {');
     expect(code).toContain('tagName: \'p=q&é\'');
     expect(() => new Function(code)).not.toThrow();
   });

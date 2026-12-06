@@ -548,17 +548,54 @@ export function fromStringLiteral(content: string): string {
 
 /**
  * Names a node in the generated code after its prefix (its tag name, or its kind), its index among its siblings and
- * the name of its parent, e.g. `div0__span1`. The characters a JavaScript identifier cannot hold (the `-`, `.` and `:`
- * of a tag name) become `_`.
+ * the name of its parent, e.g. `div0__span1`. Two nodes of a module never get the same name: the prefix is encoded so
+ * that the name can be read back (see {@link encodeIdentifierPrefix}), and a prefix ending with a digit or a `_` is
+ * parted from the index by `$` (`h1$0`), or `x-a1` at the index 0 and `x-a` at the index 10 would both give `x_a10`.
  *
  * @param prefix - The prefix of the name, starting with a letter.
  * @param parentNode - The name of the parent node, {@link ROOT_NODE} at the root.
- * @param index - The index of the node among its siblings.
+ * @param index - The index of the node among its siblings: digits, parted by `_` for the branches of a block (`2_1`).
  * @returns The identifier.
  */
 function getIdentifier(prefix: string, parentNode: string, index: string): string {
-  const identifier = parentNode !== ROOT_NODE ? `${parentNode}__${prefix}${index}` : `${prefix}${index}`;
-  return identifier.replace(/[^\p{ID_Continue}$]/gu, '_');
+  const encoded = encodeIdentifierPrefix(prefix);
+  const name = /[\d_]$/.test(encoded) ? `${encoded}$${index}` : `${encoded}${index}`;
+  return parentNode !== ROOT_NODE ? `${parentNode}__${name}` : name;
+}
+
+/**
+ * Encodes the prefix of the name of a node as a part of a JavaScript identifier, a prefix only of letters, digits and
+ * single hyphens as it reads (`my-card` → `my_card`): a `-` becomes `_`, and the characters the generated names are
+ * parted with (`_`, `$`, a `-` after another one, which would write the `__` parting a node from its parent) or an
+ * identifier cannot hold become an escape of `$` and a letter (`$u`, `$z`, `$m`, `$o` for `.`, `$q` for `:`,
+ * `$x<code>x` for the others), which the `$` parting an index, followed by a digit, can't be taken for, nor the
+ * suffixes of the names derived from the one of a node (`$element`, `$binding`, `$defer`…): none starts with them.
+ *
+ * @param prefix - The prefix.
+ * @returns The encoded prefix.
+ */
+function encodeIdentifierPrefix(prefix: string): string {
+  return prefix.replace(/[^\p{ID_Continue}]|[_$]/gu, (char, offset: number) => {
+    switch (char) {
+      case '-':
+        return prefix[offset - 1] === '-' ? '$m' : '_';
+
+      case '_':
+        return '$u';
+
+      case '$':
+        return '$z';
+
+      case '.':
+        return '$o';
+
+      case ':':
+        return '$q';
+
+      default:
+        return `$x${char.codePointAt(0)!.toString(16)}x`;
+    }
+  });
 }
 
 function mapDefaultOptions(options?: ResolveExpressionOptions): Required<ResolveExpressionOptions> {

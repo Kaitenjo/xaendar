@@ -323,6 +323,24 @@ describe('identifier helpers', () => {
     expect(getElementIdentifier(node, 'div0', '1')).toBe('div0__my_element1');
   });
 
+  it('gives different nodes different identifiers, whatever their tags and indexes', () => {
+    const identifier = (tagName: string, index: string, parent = ROOT_NODE) => getElementIdentifier({ tagName } as ElementNode, parent, index);
+    const identifiers = [
+      identifier('x-a1', '0'), identifier('x-a', '10'), identifier('x-a', '1_0'), identifier('x-a1-', '0'),
+      identifier('x-a', '0'), identifier('x.a', '0'), identifier('x_a', '0'), identifier('x:a', '0'), identifier('x$a', '0'),
+      identifier('a--b', '0'), identifier('b', '0', identifier('a', '0')), identifier('h1', '0'), identifier('h', '10'),
+      identifier('x-\u00b7', '0'), identifier('x-\u{1F600}', '0'), identifier('x-$1', '0'), identifier('x-$', '10')
+    ];
+
+    expect(new Set(identifiers).size).toBe(identifiers.length);
+    expect(identifiers.slice(0, 4)).toEqual(['x_a1$0', 'x_a10', 'x_a1_0', 'x_a1_$0']);
+    expect(identifiers.slice(5, 13)).toEqual(['x$oa0', 'x$ua0', 'x$qa0', 'x$za0', 'a_$mb0', 'a0__b0', 'h1$0', 'h10']);
+    expect(identifiers[14]).toBe('x_$x1f600x0');
+    for (const name of identifiers) {
+      expect(() => new Function(`let ${name};`)).not.toThrow();
+    }
+  });
+
   it('builds text identifiers with a default prefix', () => {
     expect(getTextIdentifier(undefined, ROOT_NODE, '2')).toBe('text2');
     expect(getTextIdentifier('items', 'div0', '2')).toBe('div0__items2');
