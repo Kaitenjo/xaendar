@@ -1,6 +1,6 @@
 import type { Output } from '@xaendar/core';
 import { _DEV_MODE, CustomDirective, Directive, Event, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { type InputSignal, untracked } from '@xaendar/core/signals';
 import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
@@ -64,7 +64,9 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Starts rendering the HTML: on the server, where the effects do not run, it is written once, into the page; in the
-   * browser the effect writes it, and again at each change.
+   * browser the effect writes it, and again at each change. The effect tracks the inputs only: the HTML is written and
+   * `sanitized` dispatched untracked, so that the signals the custom elements of the HTML, the sanitizer or the listeners
+   * read never render it again.
    */
   public onInit(): void {
     if (typeof window === 'undefined') {
@@ -72,7 +74,12 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
       return;
     }
 
-    this.effect(() => this._render());
+    this.effect(() => {
+      const html = this.html();
+      const options = this.options();
+      const sanitizer = this.sanitizer();
+      untracked(() => this._render(html, options, sanitizer));
+    });
     // The children the template gives the element follow, rendered after the directive starts
     if (_DEV_MODE) {
       const written = this.element.childNodes.length;
@@ -83,15 +90,15 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
   /**
    * Renders the HTML, and reports what the sanitizer removed from it.
    */
-  private _render(): void {
-    const report = this._renderHtml();
+  private _render(html: HtmlContent, options: HtmlSanitizerOptions | undefined, sanitizer: HtmlSanitizer | undefined): void {
+    const report = renderHtml(this.element, html, options, sanitizer);
     if (report) {
       this.sanitized.dispatch(report);
     }
   }
 
   /**
-   * Renders the HTML into the specified element
+   * Renders the HTML of the inputs into the element.
    * @returns What the sanitizer of the directives removed, undefined when it removed nothing, or did not run.
    */
   private _renderHtml(): ReturnType<typeof renderHtml> {

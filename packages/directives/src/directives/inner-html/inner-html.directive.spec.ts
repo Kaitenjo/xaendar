@@ -101,6 +101,48 @@ describe('InnerHtmlDirective', () => {
     expect(listener.mock.calls[0][0].detail).toEqual({ removedElements: ['script'], removedAttributes: ['p[onclick]'] });
   });
 
+  it('renders again only when an input changes, not when a signal read by the HTML, the sanitizer or a listener does', async () => {
+    const connected = new Signal.State(0);
+    const sanitized = new Signal.State(0);
+    const listened = new Signal.State(0);
+    customElements.define('xd-reading-signal', class extends HTMLElement {
+      connectedCallback() {
+        connected.get();
+      }
+    });
+    const sanitizer = vi.fn((html: string) => {
+      sanitized.get();
+      return html;
+    });
+    const { directive, element } = apply({ html: trustHtml('<xd-reading-signal></xd-reading-signal>') });
+    document.body.append(element);
+    const listener = vi.fn(() => listened.get());
+    element.addEventListener('sanitized', listener);
+    const render = vi.spyOn(directive as unknown as { _render: VoidFunction }, '_render');
+
+    directive.onInit();
+    connected.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledOnce();
+
+    setInput(directive, 'sanitizer', sanitizer);
+    setInput(directive, 'html', '<i>a</i>');
+    await flush();
+    sanitized.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledTimes(2);
+
+    setInput(directive, 'sanitizer', undefined);
+    setInput(directive, 'html', '<b onclick="x()">b</b>');
+    await flush();
+    listened.set(1);
+    await flush();
+    expect(render).toHaveBeenCalledTimes(3);
+    expect(sanitizer).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledOnce();
+    element.remove();
+  });
+
   it('writes the HTML at once on the server, where the effects do not run, without an effect, dispatching nothing', () => {
     const { directive, element } = apply({ html: '<b onclick="x()">a</b>' });
     const dispatch = vi.spyOn(element, 'dispatchEvent');
