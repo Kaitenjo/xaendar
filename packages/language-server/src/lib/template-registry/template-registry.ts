@@ -33,7 +33,8 @@ export class TemplateRegistry {
   public async build(workspaceRoots: readonly string[]): Promise<void> {
     for (let i = 0; i < workspaceRoots.length; i++) {
       const root = workspaceRoots[i];
-      const componentFiles = await fg(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ['**/node_modules/**', '**/dist/**'] });
+      // A directory that cannot be read (e.g. the volume of a container) is skipped instead of failing the whole search
+      const componentFiles = await fg(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ['**/node_modules/**', '**/dist/**'], suppressErrors: true });
       for (let j = 0; j < componentFiles.length; j++) {
         await this.index(componentFiles[j]);
       }

@@ -222,6 +222,17 @@ describe('XaendarLanguageServer', () => {
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
       expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), openDocuments.get(TEMPLATE_URI)!.getText(), components);
     });
+
+    it('validates the open templates also when the indexing fails', async () => {
+      const { server } = setup(template());
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+      registry.build.mockRejectedValueOnce(new Error('EACCES'));
+
+      await expect(server.onInitialized()).rejects.toThrow('EACCES');
+      await vi.runAllTimersAsync();
+
+      expect(analyzeTemplate).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('validate', () => {

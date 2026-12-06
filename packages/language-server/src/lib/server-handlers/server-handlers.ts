@@ -121,11 +121,14 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Indexes the components of the workspace, then validates the templates already open.
+   * Indexes the components of the workspace, then validates the templates already open, also when the indexing fails.
    */
   public async onInitialized(): Promise<void> {
-    await this._registry.build(this._workspaceRoots);
-    this._scheduleOpenTemplatesValidation();
+    try {
+      await this._registry.build(this._workspaceRoots);
+    } finally {
+      this._scheduleOpenTemplatesValidation();
+    }
   }
 
   /**
