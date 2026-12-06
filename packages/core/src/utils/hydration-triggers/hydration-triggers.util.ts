@@ -34,6 +34,13 @@ const elementEvents = new WeakMap<Element, RecordedEvents>();
 const elementTriggers = new WeakMap<Element, ArmedTriggers<NoArgsVoidFunction>>();
 
 /**
+ * The top elements of the content of the `@hydrate (never)` blocks, which stays plain HTML: the components it holds
+ * wait to hydrate for good, and an event going through them is replayed to the listeners outside (see
+ * {@link keepInert}).
+ */
+const inertElements = new WeakSet<EventTarget>();
+
+/**
  * The events the contract recorded before the runtime was there, in the order they happened, that nothing replayed yet.
  */
 let contractEvents: _ContractEvent[] | undefined;
@@ -431,17 +438,43 @@ function replayReadyEvents(): void {
  * @returns `true` when one waits.
  */
 function waitsAround(path: readonly EventTarget[]): boolean {
-  if (path.some(waitsForHydration)) {
-    return true;
+  let waits = false;
+  for (let i = 0; i < path.length; i++) {
+    waits = waitsOutside(path[i], waits);
   }
 
   for (let node = (path.at(-1) as Partial<ShadowRoot>).host as Node | undefined; node; node = node.parentNode ?? (node as Partial<ShadowRoot>).host) {
-    if (waitsForHydration(node)) {
-      return true;
-    }
+    waits = waitsOutside(node, waits);
   }
 
-  return false;
+  return waits;
+}
+
+/**
+ * Tells, walking up the nodes around an event from its target, whether one of them waits to hydrate: an element that
+ * stays plain HTML for good (the content of a `@hydrate (never)` block, an element declaring `never`) forgets the ones
+ * inside it, which wait for good too, while the listeners outside it are hydrated or will be.
+ *
+ * @param node - The node reached.
+ * @param waits - Whether one of the nodes inside it waits.
+ * @returns `true` when one waits, up to this node.
+ */
+function waitsOutside(node: EventTarget, waits: boolean): boolean {
+  return !inertElements.has(node) && (node as Partial<Element>).getAttribute?.(_HYDRATE_ATTRIBUTE) !== 'never'
+    && (waits || waitsForHydration(node));
+}
+
+/**
+ * Keeps the elements of the content of a `@hydrate (never)` block as plain HTML for good: the events of the contract
+ * going through the components they hold, which never hydrate, are replayed to the listeners outside them, as the same
+ * events would reach them once the page is hydrated.
+ *
+ * @param elements - The top elements of the content.
+ */
+export function keepInert(elements: readonly Element[]): void {
+  for (let i = 0; i < elements.length; i++) {
+    inertElements.add(elements[i]);
+  }
 }
 
 /**

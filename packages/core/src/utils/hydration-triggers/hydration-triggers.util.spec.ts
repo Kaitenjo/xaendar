@@ -7,7 +7,7 @@ import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { reportError } from '../report-error/report-error.util';
-import { armTriggers, cancelElementHydration, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+import { armTriggers, cancelElementHydration, deferElementHydration, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -879,6 +879,43 @@ describe('deferElementHydration', () => {
       await Promise.resolve();
 
       expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('replays to the listeners outside an event going through components that stay plain HTML for good, waiting for the ones around them', async () => {
+      vi.useRealTimers();
+      const outer = document.body.appendChild(document.createElement('x-outer'));
+      let outerWaits = true;
+      Object.assign(outer, { [WAITS_FOR_HYDRATION]: () => outerWaits });
+      const never = outer.appendChild(document.createElement('x-never'));
+      never.setAttribute('data-xd-hydrate', 'never');
+      const inert = outer.appendChild(document.createElement('section'));
+      keepInert([inert]);
+      const targets = [never.attachShadow({ mode: 'open' }), inert].map(parent => {
+        const target = parent.appendChild(document.createElement('x-inner'));
+        Object.assign(target, { [WAITS_FOR_HYDRATION]: () => true });
+        return target;
+      });
+      const path = (target: Element) => {
+        const nodes = new Array<EventTarget>();
+        for (let node: Node | null = target; node; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+          nodes.push(node);
+        }
+
+        return [...nodes, window];
+      };
+      window[_EVENT_CONTRACT_KEY] = { events: targets.map(target => ({ event: new MouseEvent('click', { bubbles: true, composed: true }), target, path: path(target) })), stops: [] };
+      const clicks = vi.fn();
+      document.body.addEventListener('click', clicks);
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(clicks).not.toHaveBeenCalled();
+
+      outerWaits = false;
+      replayContractEvents();
+      await Promise.resolve();
+      expect(clicks).toHaveBeenCalledTimes(2);
       vi.useFakeTimers();
     });
 

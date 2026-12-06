@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER } from '../../costants';
+import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
@@ -18,6 +18,7 @@ const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
 const { _hydrate } = await import('./hydrate.util');
+const { replayContractEvents } = await import('../hydration-triggers/hydration-triggers.util');
 const { signal } = await import('../../signals');
 
 type Context = _Context;
@@ -362,6 +363,21 @@ describe('_hydrate', () => {
       clear(root);
 
       expect(parent.querySelector('a')).toBeNull();
+    });
+
+    it('replays to the listeners outside it an event of the contract going through a component of the content with never, which never hydrates', async () => {
+      const parent = parse('<!--xd-h--><p><x-inner></x-inner></p><!--/xd-h-->');
+      const inner = parent.querySelector('x-inner')!;
+      Object.assign(inner, { [WAITS_FOR_HYDRATION]: () => true });
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new MouseEvent('click', { bubbles: true }), target: inner, path: [inner, inner.parentNode!, parent, document.body, document, window] }], stops: [] };
+      const clicks = vi.fn();
+      parent.addEventListener('click', clicks);
+
+      _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['never'], content: block('p') });
+      replayContractEvents();
+      await flush();
+
+      expect(clicks).toHaveBeenCalledOnce();
     });
 
     it('renders the content in the browser with never, where the server rendered no block', () => {

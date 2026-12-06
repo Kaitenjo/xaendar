@@ -8,7 +8,7 @@ import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../claim-nodes/claim-nodes.util';
 import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, trackNode } from '../context/context.util';
-import { armTriggers, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
+import { armTriggers, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
@@ -75,13 +75,14 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
     parentContext[slot] = holdServerNodes(parentNode, parentContext, serverNodes);
   }
 
+  const elements = elementsOf(serverNodes);
   // Recording its events would stop them for good: the content stays plain HTML, and its modules are never loaded
   if (block.triggers.includes('never')) {
+    keepInert(elements);
     return;
   }
 
   const run = createRun(parentNode, parentContext, slot, nodeBlock, block, serverNodes);
-  const elements = elementsOf(serverNodes);
   const triggers = watchedTriggers(block.triggers, elements);
   const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
   run.interaction = triggers.includes('interaction');
