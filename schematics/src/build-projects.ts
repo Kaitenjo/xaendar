@@ -327,5 +327,22 @@ function completePublishedPackage(projectName: string, pkg: XaendarPackageJson):
   copyFileSync(resolve(projectsPath, '../LICENSE'), resolve(outDir, 'LICENSE'));
 }
 
+/**
+ * Reports the projects left unbuilt once nothing is running any more, and ends the process with an error: their
+ * `@xaendar/*` dependencies never completed, as a dependency failing, a cycle, or a name no folder of `packages`
+ * holds. Without it the process ended with `0` and `deploy` published the others, pinned to versions never published.
+ */
+function reportUnbuiltProjects(): void {
+  if (projects.size === 0) {
+    return;
+  }
+
+  projects.forEach((deps, name) => {
+    console.error(`❌ @xaendar/${name} not built: waiting for ${Object.keys(deps).join(', ')}`);
+  });
+  process.exitCode = 1;
+}
+
 const projects = mapProjectsDependencies();
+process.once('beforeExit', reportUnbuiltProjects);
 buildProjects(projects);
