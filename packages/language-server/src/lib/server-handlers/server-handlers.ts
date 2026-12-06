@@ -1,7 +1,8 @@
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
-import { basename } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { basename, dirname, relative, sep } from 'node:path';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
-import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit } from 'vscode-languageserver/node';
+import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, DidChangeWatchedFilesNotification, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type FileSystemWatcher, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit, WatchKind, type WorkspaceFoldersChangeEvent } from 'vscode-languageserver/node';
 import { COMPONENT_FILE_SUFFIX, TemplateRegistry } from '../template-registry/template-registry';
 import type { DocumentAnalysis } from '../types/document-analysis.type';
 import { Debouncer } from '../utils/debounce/debounce.utils';
@@ -21,6 +22,29 @@ const TYPESCRIPT_SUFFIX = '.ts';
  * The configuration file of a Xaendar project, whose `customElements` patterns change how the templates are checked.
  */
 const XAENDAR_CONFIG_FILE = 'xaendar.json';
+
+/**
+ * The configuration files of a TypeScript project, whose compiler options the templates are checked with.
+ */
+const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
+
+/**
+ * The files a `@WebComponent` decorator leads to: the templates and the stylesheets.
+ */
+const DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
+
+/**
+ * The files and the folders the server asks the client to watch.
+ */
+const WATCHERS: FileSystemWatcher[] = [
+  // The client reports a folder created, moved or deleted alone, not the files it holds
+  { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
+  { globPattern: '**/*.ts', kind: WatchKind.Change },
+  { globPattern: '**/*.{html,css,scss,sass,less}', kind: WatchKind.Change },
+  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
+  { globPattern: '**/tsconfig*.json', kind: WatchKind.Change },
+  { globPattern: '**/jsconfig*.json', kind: WatchKind.Change }
+];
 
 /**
  * Milliseconds a template waits, after the last change, before being validated again.
@@ -63,6 +87,15 @@ export class XaendarLanguageServer {
    * Whether the client answers the requests for its settings.
    */
   private _hasConfiguration = false;
+  /**
+   * Whether the client watches the files the server asks for: without it the components of a template are looked for
+   * next to it when the index has none.
+   */
+  private _watchesFiles = false;
+  /**
+   * Whether the client reports the workspace folders added and removed.
+   */
+  private _reportsWorkspaceFolders = false;
 
   /**
    * Creates the server.
@@ -103,6 +136,8 @@ export class XaendarLanguageServer {
   public onInitialize({ workspaceFolders, rootUri, capabilities }: InitializeParams): InitializeResult {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
+    this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
 
     return {
       capabilities: {
@@ -115,20 +150,52 @@ export class XaendarLanguageServer {
         semanticTokensProvider: {
           legend: { tokenTypes: [...TEMPLATE_SEMANTIC_TOKEN_TYPES], tokenModifiers: [...TEMPLATE_SEMANTIC_TOKEN_MODIFIERS] },
           full: true
-        }
+        },
+        workspace: { workspaceFolders: { supported: true, changeNotifications: true } }
       }
     };
   }
 
   /**
-   * Indexes the components of the workspace, then validates the templates already open, also when the indexing fails.
+   * Asks the client to watch the files and the folders, follows the workspace folders, indexes the components of the
+   * workspace, then validates the templates already open, also when the indexing fails.
    */
   public async onInitialized(): Promise<void> {
     try {
+      if (this._reportsWorkspaceFolders) {
+        this._connection.workspace.onDidChangeWorkspaceFolders(event => this.onDidChangeWorkspaceFolders(event).catch(error => this._logError(error)));
+      }
+
+      if (this._watchesFiles) {
+        await this._connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
+      }
+
       await this._registry.build(this._workspaceRoots);
     } finally {
       this._scheduleOpenTemplatesValidation();
     }
+  }
+
+  /**
+   * Indexes the components of the workspace folders added, forgets the ones of the folders removed, and validates the
+   * open templates again.
+   *
+   * @param event - The folders added and removed.
+   */
+  public async onDidChangeWorkspaceFolders({ added, removed }: WorkspaceFoldersChangeEvent): Promise<void> {
+    for (let i = 0; i < removed.length; i++) {
+      const folder = fromUri(removed[i].uri);
+      this._workspaceRoots = this._workspaceRoots.filter(root => root !== folder);
+      this._registry.removeFolder(folder);
+    }
+
+    for (let i = 0; i < added.length; i++) {
+      const folder = fromUri(added[i].uri);
+      this._workspaceRoots.push(folder);
+      await this._registry.indexFolder(folder);
+    }
+
+    this._scheduleOpenTemplatesValidation();
   }
 
   /**
@@ -179,8 +246,9 @@ export class XaendarLanguageServer {
 
   /**
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
-   * of a `xaendar.json` to every open template, and the ones of the other files, the templates and the stylesheets a
-   * decorator can lead to, to every open component file.
+   * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
+   * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
+   * component file.
    *
    * @param params - The changes.
    */
@@ -195,7 +263,19 @@ export class XaendarLanguageServer {
         continue;
       }
 
+      if (PROJECT_CONFIG_FILE.test(basename(fileName))) {
+        // The analyses made with its former options hold a language service the next analysis disposes
+        this._analyses.clear();
+        this._scheduleOpenTemplatesValidation();
+        this._scheduleOpenComponentsValidation();
+        continue;
+      }
+
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
+        if (!DECORATOR_FILE.test(fileName)) {
+          await this._onFolderChanged(fileName, type);
+        }
+
         this._scheduleOpenComponentsValidation();
         continue;
       }
@@ -415,7 +495,13 @@ export class XaendarLanguageServer {
     this._validations.cancel(uri);
     const document = this._documents.get(uri);
     const templatePath = fromUri(uri);
-    const components = this._registry.resolve(templatePath);
+    let components = this._registry.resolve(templatePath);
+    if (document && !components && !this._watchesFiles) {
+      // The client reports neither the component files created nor the ones changed on disk
+      await this._registry.indexFolder(dirname(templatePath), false);
+      components = this._registry.resolve(templatePath);
+    }
+
     if (!document || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return undefined;
@@ -590,6 +676,36 @@ export class XaendarLanguageServer {
   }
 
   /**
+   * Applies to the index a folder created or deleted, a move or a rename being both: the client reports the folder alone,
+   * not the files it holds. The other files reported change nothing, and so do the folders the index leaves out, such as
+   * `node_modules` and the hidden ones.
+   *
+   * @param path - The path of the folder.
+   * @param type - The change.
+   */
+  private async _onFolderChanged(path: string, type: FileChangeType): Promise<void> {
+    if (type === FileChangeType.Deleted) {
+      if (this._registry.removeFolder(path)) {
+        this._scheduleOpenTemplatesValidation();
+      }
+    } else if (type === FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
+      await this._registry.indexFolder(path);
+      this._scheduleOpenTemplatesValidation();
+    }
+  }
+
+  /**
+   * Tells whether the index covers a path: inside a workspace folder, outside `node_modules`, `dist` and the hidden
+   * folders.
+   *
+   * @param path - The path.
+   * @returns `true` if the index covers it.
+   */
+  private _isIndexed(path: string): boolean {
+    return this._workspaceRoots.some(root => relative(root, path).split(sep).every(segment => !segment.startsWith('.') && segment !== 'node_modules' && segment !== 'dist'));
+  }
+
+  /**
    * Schedules the validation of every open template.
    */
   private _scheduleOpenTemplatesValidation(): void {
@@ -618,6 +734,16 @@ export class XaendarLanguageServer {
   private _scheduleValidation(uri: string): void {
     this._validations.schedule(uri, () => this.validate(uri));
   }
+}
+
+/**
+ * Tells whether a path is a directory.
+ *
+ * @param path - The path.
+ * @returns `true` if it is a directory, `false` if it is something else or nothing.
+ */
+async function isDirectory(path: string): Promise<boolean> {
+  return stat(path).then(stats => stats.isDirectory(), () => false);
 }
 
 /**

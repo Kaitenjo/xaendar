@@ -51,6 +51,21 @@ describe('TemplateRegistry', () => {
     expect(classesOf(registry, path('src/shared/panel.xd.component.html'))).toEqual({ '/src/shared/card.xd.component.ts': ['Panel'] });
   });
 
+  it('indexes the components of a folder, or of the folder alone, and removes the ones of a folder', async () => {
+    const registry = new TemplateRegistry();
+
+    await registry.indexFolder(path('src'), false);
+    expect(classesOf(registry, path('src/app/app.xd.component.html'))).toBeUndefined();
+
+    await registry.indexFolder(path('src/shared'));
+    expect(classesOf(registry, path('src/shared/panel.xd.component.html'))).toEqual({ '/src/shared/card.xd.component.ts': ['Panel'] });
+
+    expect(registry.removeFolder(path('src/app'))).toBe(false);
+    expect(registry.removeFolder(path('src/shar'))).toBe(false);
+    expect(registry.removeFolder(path('src'))).toBe(true);
+    expect(registry.resolve(path('src/shared/panel.xd.component.html'))).toBeUndefined();
+  });
+
   it('indexes a component again with its unsaved text, forgetting the templates it doesn\'t use anymore', async () => {
     const registry = new TemplateRegistry();
     await registry.build([root]);

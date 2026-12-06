@@ -12,7 +12,7 @@ export const COMPONENT_FILE_SUFFIX = '.xd.component.ts';
 /**
  * Bidirectional template ↔ component index of a workspace, so that a template can be type-checked against the
  * classes using it wherever they live: built once at startup (see `build`) and kept up to date with the files
- * watched by the client and the component files open in the editor (see `index`).
+ * and the folders watched by the client and the component files open in the editor (see `index`, `indexFolder`).
  */
 export class TemplateRegistry {
   /**
@@ -32,13 +32,39 @@ export class TemplateRegistry {
    */
   public async build(workspaceRoots: readonly string[]): Promise<void> {
     for (let i = 0; i < workspaceRoots.length; i++) {
-      const root = workspaceRoots[i];
-      // A directory that cannot be read (e.g. the volume of a container) is skipped instead of failing the whole search
-      const componentFiles = await fg(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: root, absolute: true, ignore: ['**/node_modules/**', '**/dist/**'], suppressErrors: true });
-      for (let j = 0; j < componentFiles.length; j++) {
-        await this.index(componentFiles[j]);
-      }
+      await this.indexFolder(workspaceRoots[i]);
     }
+  }
+
+  /**
+   * Indexes every component file of a folder, e.g. a workspace folder or a folder created, moved or renamed.
+   *
+   * @param folder - The absolute path of the folder.
+   * @param deep - Whether the component files of its subfolders are indexed too, as by default.
+   */
+  public async indexFolder(folder: string, deep = true): Promise<void> {
+    // A directory that cannot be read (e.g. the volume of a container) is skipped instead of failing the whole search
+    const componentFiles = await fg(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: folder, absolute: true, ignore: ['**/node_modules/**', '**/dist/**'], suppressErrors: true, deep: deep ? Infinity : 1 });
+    for (let i = 0; i < componentFiles.length; i++) {
+      await this.index(componentFiles[i]);
+    }
+  }
+
+  /**
+   * Removes from the index every component file of a folder, e.g. a folder deleted, moved or renamed: the client reports
+   * only the folder.
+   *
+   * @param folder - The absolute path of the folder.
+   * @returns `true` if it held a component file of the index.
+   */
+  public removeFolder(folder: string): boolean {
+    const prefix = `${normalizeFileName(folder)}/`;
+    const componentKeys = [...this._templates.keys()].filter(componentKey => componentKey.startsWith(prefix));
+    for (let i = 0; i < componentKeys.length; i++) {
+      this.remove(componentKeys[i]);
+    }
+
+    return componentKeys.length > 0;
   }
 
   /**

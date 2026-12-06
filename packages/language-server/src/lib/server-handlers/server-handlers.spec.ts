@@ -1,12 +1,15 @@
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { CompletionItemKind, type Connection, DiagnosticSeverity, DiagnosticTag, FileChangeType, InsertTextFormat, type TextDocuments } from 'vscode-languageserver/node';
 import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
 
-const registry = vi.hoisted(() => ({ build: vi.fn(), index: vi.fn(), remove: vi.fn(), resolve: vi.fn() }));
+const registry = vi.hoisted(() => ({ build: vi.fn(), index: vi.fn(), indexFolder: vi.fn(), remove: vi.fn(), removeFolder: vi.fn(), resolve: vi.fn() }));
 
 vi.mock('../template-registry/template-registry', () => ({
   COMPONENT_FILE_SUFFIX: '.xd.component.ts',
@@ -66,7 +69,8 @@ function setup(...documents: TextDocument[]) {
     onCompletion: capture('completion'),
     onCodeAction: capture('codeAction'),
     onDocumentFormatting: capture('formatting'),
-    workspace: { getConfiguration: vi.fn(async (): Promise<unknown> => null) },
+    workspace: { getConfiguration: vi.fn(async (): Promise<unknown> => null), onDidChangeWorkspaceFolders: capture('workspaceFolders') },
+    client: { register: vi.fn() },
     onShutdown: capture('shutdown'),
     languages: { semanticTokens: { on: capture('semanticTokens') } },
     listen: vi.fn(),
@@ -202,7 +206,8 @@ describe('XaendarLanguageServer', () => {
         semanticTokensProvider: {
           legend: { tokenTypes: ['property', 'event', 'decorator', 'variable', 'function'], tokenModifiers: ['readonly'] },
           full: true
-        }
+        },
+        workspace: { workspaceFolders: { supported: true, changeNotifications: true } }
       });
     });
 
@@ -221,6 +226,54 @@ describe('XaendarLanguageServer', () => {
       expect(registry.build).toHaveBeenCalledWith(roots);
       expect(analyzeTemplate).toHaveBeenCalledTimes(1);
       expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), openDocuments.get(TEMPLATE_URI)!.getText(), components);
+    });
+
+    it('asks the client to watch the files and the folders, and follows the workspace folders, when the client can', async () => {
+      const { server, connection, handlers } = setup();
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true }, workspaceFolders: true } } } as never);
+      const onFolders = vi.spyOn(server, 'onDidChangeWorkspaceFolders').mockRejectedValue(new Error('folders'));
+
+      await server.onInitialized();
+      handlers.workspaceFolders({ added: [], removed: [] });
+      await vi.runAllTimersAsync();
+
+      expect(connection.client.register).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'workspace/didChangeWatchedFiles' }), {
+        watchers: [
+          { globPattern: '**/*', kind: 5 },
+          { globPattern: '**/*.ts', kind: 2 },
+          { globPattern: '**/*.{html,css,scss,sass,less}', kind: 2 },
+          { globPattern: '**/xaendar.json', kind: 2 },
+          { globPattern: '**/tsconfig*.json', kind: 2 },
+          { globPattern: '**/jsconfig*.json', kind: 2 }
+        ]
+      });
+      expect(onFolders).toHaveBeenCalledWith({ added: [], removed: [] });
+      expect(connection.console.error).toHaveBeenCalledWith(expect.stringMatching(/^Xaendar: Error: folders/));
+    });
+
+    it('neither registers watchers nor follows the workspace folders when the client cannot', async () => {
+      const { server, connection } = setup();
+      server.onInitialize({ workspaceFolders: null, capabilities: {} } as never);
+
+      await server.onInitialized();
+
+      expect(connection.client.register).not.toHaveBeenCalled();
+      expect(connection.workspace.onDidChangeWorkspaceFolders).not.toHaveBeenCalled();
+    });
+
+    it('indexes the workspace folders added, forgets the ones removed, and validates the open templates again', async () => {
+      const { server } = setup(template());
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+      server.onInitialize({ workspaceFolders: [{ uri: 'file:///a', name: 'a' }, { uri: 'file:///b', name: 'b' }] } as never);
+
+      await server.onDidChangeWorkspaceFolders({ added: [{ uri: 'file:///c', name: 'c' }], removed: [{ uri: 'file:///a', name: 'a' }] });
+      await vi.runAllTimersAsync();
+
+      expect(registry.removeFolder).toHaveBeenCalledExactlyOnceWith(pathOf('file:///a'));
+      expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(pathOf('file:///c'));
+      expect(analyzeTemplate).toHaveBeenCalledOnce();
+      await server.onInitialized();
+      expect(registry.build).toHaveBeenCalledWith([pathOf('file:///b'), pathOf('file:///c')]);
     });
 
     it('validates the open templates also when the indexing fails', async () => {
@@ -269,14 +322,28 @@ describe('XaendarLanguageServer', () => {
 
     it('clears the diagnostics of a template no component uses, or no longer open', async () => {
       const { server, connection } = setup(template());
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } } } as never);
       registry.resolve.mockReturnValue(undefined);
 
       expect(await server.validate(TEMPLATE_URI)).toBeUndefined();
       expect(await server.validate('file:///closed.xd.component.html')).toBeUndefined();
       expect(analyzeTemplate).not.toHaveBeenCalled();
+      expect(registry.indexFolder).not.toHaveBeenCalled();
       expect(connection.sendDiagnostics).toHaveBeenCalledWith({ uri: TEMPLATE_URI, diagnostics: [] });
       expect(connection.sendDiagnostics).toHaveBeenCalledWith({ uri: 'file:///closed.xd.component.html', diagnostics: [] });
     });
+  });
+
+  it('looks for the components of a template next to it when the client watches no file, which reports none created', async () => {
+    const document = template();
+    const { server } = setup(document);
+    const result = analysisOf(document.getText());
+    vi.mocked(analyzeTemplate).mockResolvedValue(result);
+    registry.resolve.mockReturnValueOnce(undefined);
+
+    expect(await server.validate(TEMPLATE_URI)).toBe(result);
+    expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(dirname(pathOf(TEMPLATE_URI)), false);
+    expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), components);
   });
 
   describe('document changes', () => {
@@ -364,6 +431,78 @@ describe('XaendarLanguageServer', () => {
       expect(registry.remove).toHaveBeenCalledWith(pathOf(COMPONENT_URI));
       expect(registry.remove).toHaveBeenCalledTimes(1);
       expect(invalidateTemplateMetadata).toHaveBeenCalledWith(pathOf('file:///src/base.ts'));
+    });
+
+    it.each(['tsconfig.json', 'tsconfig.app.json', 'jsconfig.json'])('analyzes every open template again when a %s changes, also for its hover', async name => {
+      const document = template();
+      const { server } = setup(document, TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      await server.validate(TEMPLATE_URI);
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri: `file:///${name}`, type: FileChangeType.Changed }] });
+      await server.onHover({ textDocument: { uri: TEMPLATE_URI }, position: { line: 0, character: 4 } });
+
+      expect(analyzeTemplate).toHaveBeenCalledTimes(2);
+      await vi.runAllTimersAsync();
+      expect(analyzeTemplate).toHaveBeenCalledTimes(2);
+      expect(getComponentDiagnostics).toHaveBeenCalledOnce();
+    });
+
+    describe('a folder created or deleted', () => {
+      let root: string;
+
+      beforeEach(() => {
+        vi.useRealTimers();
+        root = mkdtempSync(join(tmpdir(), 'xaendar-server-'));
+        ['src/cards', 'node_modules/lib', '.git/refs', 'dist/app'].forEach(folder => mkdirSync(join(root, folder), { recursive: true }));
+        writeFileSync(join(root, 'src/readme.md'), '');
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        rmSync(root, { recursive: true, force: true });
+      });
+
+      const uriOf = (relativePath: string) => URI.file(join(root, relativePath)).toString();
+
+      it('indexes the components of a folder created, moved or renamed in the workspace, then validates the open templates', async () => {
+        const { server } = setup(template(), TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/cards'), type: FileChangeType.Created }] });
+        await vi.runAllTimersAsync();
+
+        expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(join(root, 'src/cards'));
+        expect(analyzeTemplate).toHaveBeenCalledOnce();
+        expect(getComponentDiagnostics).toHaveBeenCalledOnce();
+      });
+
+      it.each(['node_modules/lib', '.git/refs', 'dist/app', 'src/readme.md', 'src/missing'])('leaves out %s, which the index doesn\'t cover or is no folder', async path => {
+        const { server } = setup(template());
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf(path), type: FileChangeType.Created }, { uri: uriOf(path), type: FileChangeType.Changed }] });
+        await vi.runAllTimersAsync();
+
+        expect(registry.indexFolder).not.toHaveBeenCalled();
+        expect(analyzeTemplate).not.toHaveBeenCalled();
+      });
+
+      it('removes the components of a folder deleted, moved or renamed, validating the open templates only if it held some', async () => {
+        const { server } = setup(template());
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+        registry.removeFolder.mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/empty'), type: FileChangeType.Deleted }] });
+        await vi.runAllTimersAsync();
+        expect(analyzeTemplate).not.toHaveBeenCalled();
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/cards'), type: FileChangeType.Deleted }] });
+        await vi.runAllTimersAsync();
+        expect(registry.removeFolder).toHaveBeenLastCalledWith(join(root, 'src/cards'));
+        expect(analyzeTemplate).toHaveBeenCalledOnce();
+      });
     });
 
     it('validates every open template again when a xaendar.json changes', async () => {

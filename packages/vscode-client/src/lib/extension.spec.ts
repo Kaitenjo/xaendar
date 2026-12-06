@@ -2,14 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtensionContext } from 'vscode';
 
 const mocks = vi.hoisted(() => ({
-  watcher: { name: 'watcher' },
   start: vi.fn(),
   stop: vi.fn(),
   LanguageClient: vi.fn()
-}));
-
-vi.mock('vscode', () => ({
-  workspace: { createFileSystemWatcher: vi.fn(() => mocks.watcher) }
 }));
 
 vi.mock('vscode-languageclient/node', () => ({
@@ -30,7 +25,6 @@ beforeEach(() => {
 describe('extension', () => {
   it('starts the language server and the client serving the templates and the component files', async () => {
     const { activate } = await import('./extension');
-    const { workspace } = await import('vscode');
 
     activate(context);
 
@@ -44,10 +38,7 @@ describe('extension', () => {
       { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
       { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
     ]);
-    expect(workspace.createFileSystemWatcher).toHaveBeenCalledWith('**/*.ts');
-    expect(workspace.createFileSystemWatcher).toHaveBeenCalledWith('**/xaendar.json');
-    expect(workspace.createFileSystemWatcher).toHaveBeenCalledWith('**/*.{html,css,scss,sass,less}');
-    expect(clientOptions.synchronize.fileEvents).toEqual([mocks.watcher, mocks.watcher, mocks.watcher]);
+    expect(clientOptions.synchronize).toBeUndefined();
     expect(mocks.start).toHaveBeenCalled();
   });
 
