@@ -1,5 +1,5 @@
 import { ComponentRef, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property } from '@xaendar/core';
-import { InputSignal } from '@xaendar/core/signals';
+import { InputSignal, untracked } from '@xaendar/core/signals';
 import { Constructor } from '@xaendar/types';
 
 /**
@@ -32,12 +32,18 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
   private _componentRef: ComponentRef<T> | null = null;
 
   /**
-   * Registers the effect creating the component with the options given, destroying the previous one first.
+   * Registers the effect creating the component with the options given, destroying the previous one first. Only the class
+   * and the options are tracked: the destruction and the creation run untracked, so that the signals the components read
+   * meanwhile (in `onDestroy`, in their constructor) never recreate the component.
    */
   public onInit(): void {
     this.effect(() => {
-      this._componentRef?.destroy();
-      this._componentRef = this.createComponent(this.component(), this.options());
+      const component = this.component();
+      const options = this.options();
+      untracked(() => {
+        this._componentRef?.destroy();
+        this._componentRef = this.createComponent(component, options);
+      });
     });
   }
 

@@ -150,6 +150,30 @@ describe('ComponentOutlet', () => {
     expect(refs[0].destroy).not.toHaveBeenCalled();
   });
 
+  it('does not create the component again when a signal read as a component is destroyed or created changes', async () => {
+    const destroyed = new Signal.State(0);
+    const created = new Signal.State(0);
+    const { directive, createComponent, refs } = apply({ component: FirstComponent });
+    createComponent.mockImplementation(() => {
+      created.get();
+      const ref = { element: document.createElement('span'), destroy: vi.fn(() => destroyed.get()) };
+      refs.push(ref);
+
+      return ref as never;
+    });
+    directive.onInit();
+    setInput(directive, 'component', SecondComponent);
+    await flush();
+
+    destroyed.set(1);
+    created.set(1);
+    await flush();
+
+    expect(createComponent).toHaveBeenCalledTimes(2);
+    expect(refs[0].destroy).toHaveBeenCalledOnce();
+    expect(refs[1].destroy).not.toHaveBeenCalled();
+  });
+
   it('destroys the component when it is destroyed', () => {
     const { directive, refs } = apply({ component: FirstComponent });
     directive.onInit();
