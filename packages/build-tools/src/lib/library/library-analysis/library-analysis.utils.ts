@@ -15,6 +15,11 @@ import { withLibraryDependencies } from '../../utils/workspace-libraries/workspa
 const DECLARATION_DECORATOR = /@(?:WebComponent|Directive)\s*\(/;
 
 /**
+ * The folder of the package holding the build for the server of a library rendering on the server.
+ */
+const SERVER_FOLDER = 'server';
+
+/**
  * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
  * emitting only the declarations of its sources into the folder of its build, where they keep their paths relative to
  * the folder of the entry, as the modules of the build do. The libraries of the workspace it depends on lead to their
@@ -46,8 +51,9 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  * @param library - The library.
  * @param program - The program of the library (see {@link createLibraryProgram}).
  * @returns The analysis.
- * @throws If a module declares a component or a directive outside of the folder of the entry, or two of them define the
- *   same selector.
+ * @throws If a module declares a component or a directive outside of the folder of the entry, or, when the library
+ *   renders on the server, in its folder `server`, where the build for the server goes, or two of them define the same
+ *   selector.
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
   const base = posix.dirname(library.entry);
@@ -69,6 +75,11 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
 
     const name = toEntryName(base, fileName);
+    // The build for the server empties the folder `server` of the package, which would lose the module of the browser
+    if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
+      throw new Error(`${fileName} declares a component or a directive in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of ${library.name}, which renders on the server: move it to another folder.`);
+    }
+
     entries[name] = fileName;
     modules.set(fileName, name);
     for (const metadata of declared.values()) {

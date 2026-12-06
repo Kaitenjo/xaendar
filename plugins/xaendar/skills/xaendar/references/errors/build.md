@@ -144,6 +144,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library whose program holds a component or a directive outside the folder of its entry: the package keeps the paths of the modules relative to that folder.
 - **Fix:** Move the file under the folder of the entry (src/ by default).
 
+### `Error: <path>/src/server/card.xd.component.ts declares a component or a directive in <path>/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`
+
+- **Cause:** xd build of a library with `ssr` whose folder `server`, under the folder of its entry, holds a component or a directive: the build for the server goes into the folder `server` of the package, emptied first, which would lose the module of the browser.
+- **Fix:** Move the file to another folder.
+
 ### `Error: The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
 
 - **Cause:** xd build of a library with two components, or two directives, with the same selector.

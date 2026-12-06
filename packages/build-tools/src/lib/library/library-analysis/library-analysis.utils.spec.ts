@@ -110,6 +110,15 @@ describe('analyzeLibrary()', () => {
     await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/other/card.xd.component.ts declares a component or a directive outside of ${library.root}/src, the folder of the entry of @acme/ui.`);
   });
 
+  it('throws on a component declared in the folder server of a library rendering on the server, where its build for the server goes', async () => {
+    const files = { 'src/public-api.ts': 'export {};\n', 'src/server/card.xd.component.ts': component('CardComponent', 'ui-card') };
+    const library = Object.assign(writeLibrary(files), { ssr: true });
+    const browserOnly = writeLibrary(files);
+
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/src/server/card.xd.component.ts declares a component or a directive in ${library.root}/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`);
+    expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).entries).toHaveProperty('server/card.xd.component');
+  });
+
   it('throws on a selector declared twice', async () => {
     const library = writeLibrary({
       'src/public-api.ts': 'export {};\n',
