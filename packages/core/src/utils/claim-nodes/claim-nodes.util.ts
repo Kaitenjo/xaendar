@@ -11,6 +11,7 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
+import { reportError } from '../report-error/report-error.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
 
 /**
@@ -619,10 +620,16 @@ function describe(node: Node | null): string {
 
 /**
  * Starts the hydration of an element adopted: an element whose class is not defined yet starts it once the class is
- * defined.
+ * defined. The error of the component is reported, as the browser reports the one of a component a template rendered
+ * in the browser inserts, rather than ending the hydration of the components holding it; inside a `@try` the
+ * connection keeps it for the template, which throws it (see `connectChild`).
  *
  * @param element - The element.
  */
 function startHydration(element: Element): void {
-  (element as Partial<Record<typeof HYDRATE, NoArgsVoidFunction>>)[HYDRATE]?.();
+  try {
+    (element as Partial<Record<typeof HYDRATE, NoArgsVoidFunction>>)[HYDRATE]?.();
+  } catch (error) {
+    reportError(error);
+  }
 }

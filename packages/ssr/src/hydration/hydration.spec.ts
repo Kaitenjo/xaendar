@@ -1288,6 +1288,43 @@ describe('hydration', () => {
         expect(Card.destroyed).toBe(2);
       });
 
+      it('reports the error of its onInit thrown in the browser outside of a @try, the page hydrating what follows it', async () => {
+        /**
+         * A page counting its clicks.
+         */
+        class Counter extends CustomElement {
+          public clicks = 0;
+
+          public add(): void {
+            this.clicks++;
+          }
+        }
+
+        Object.assign(Card, { failIn: 'onInit', failOn: ['client'], destroyed: 0 });
+        const card = await register('lone-card', Card, () => '<b>{ heading() }</b>');
+        const page = await register('counter', Counter, name => `<header><${name('lone-card')} /></header><button (click)="add()">Add</button>`);
+        const host = load(await renderToString(page.Server)) as Counter;
+        onServer = false;
+        // The way `reportError` reports: an error thrown in a microtask
+        const reported = new Array<unknown>();
+        const queueMicrotask = globalThis.queueMicrotask;
+        vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => queueMicrotask(() => {
+          try {
+            callback();
+          } catch (error) {
+            reported.push(error);
+          }
+        }));
+
+        card.define();
+        page.define();
+        host.shadowRoot!.querySelector('button')!.click();
+        await Promise.resolve();
+
+        expect(host.clicks).toBe(1);
+        expect(reported).toEqual([new Error('onInit failed on the browser')]);
+      });
+
       it('catches the error of its constructor in a page rendered in the browser', async () => {
         const { define } = await registerCards('constructor', 'client');
         onServer = false;
