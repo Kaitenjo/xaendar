@@ -484,7 +484,7 @@ describe('ClaimNodes', () => {
   });
 
   describe('shadow root', () => {
-    it('gives the elements of a shadow root without registry theirs, the deepest first, before adopting them', async () => {
+    it('gives the elements of a shadow root without registry theirs, the deepest first, the native children of an element of a scope the global one, before adopting them', async () => {
       const initialized = new Array<[string, string]>();
       class FakeRegistry {
         public define(): void {
@@ -503,7 +503,7 @@ describe('ClaimNodes', () => {
       Object.assign(customElements, { initialize });
       const root = document.createElement('x-host').attachShadow({ mode: 'open' });
       Object.defineProperty(root, 'customElementRegistry', { value: null });
-      root.innerHTML = '<acme-card data-xd-scope="legacy"><acme-icon></acme-icon></acme-card><p><acme-badge data-xd-scope="missing"></acme-badge></p>';
+      root.innerHTML = '<acme-card data-xd-scope="legacy"><acme-icon></acme-icon><span><b></b></span></acme-card><p><acme-badge data-xd-scope="missing"></acme-badge></p>';
 
       try {
         claimShadowRoot(root);
@@ -512,8 +512,8 @@ describe('ClaimNodes', () => {
         vi.unstubAllGlobals();
       }
 
-      expect(initialized).toEqual([['global', 'acme-badge'], ['global', 'acme-icon'], ['legacy', 'acme-card'], ['global', '#root']]);
-      expect(root.innerHTML).toBe('<acme-card><acme-icon></acme-icon></acme-card><p><acme-badge></acme-badge></p>');
+      expect(initialized).toEqual([['global', 'acme-badge'], ['global', 'span'], ['global', 'acme-icon'], ['legacy', 'acme-card'], ['global', '#root']]);
+      expect(root.innerHTML).toBe('<acme-card><acme-icon></acme-icon><span><b></b></span></acme-card><p><acme-badge></acme-badge></p>');
       expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered <acme-badge> of scope "missing" in <x-host>, but the browser created no scope with that name: its element gets the global registry');
     });
 

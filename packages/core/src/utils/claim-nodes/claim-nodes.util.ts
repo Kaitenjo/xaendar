@@ -458,7 +458,8 @@ export function claimShadowRoot(root: ShadowRoot): ClaimNodes {
 /**
  * Gives the elements of a declarative shadow root without registry their registry, before the hydration adopts them:
  * the one of the scope an element of a scope names (see `_SCOPE_ATTRIBUTE`), the global one for the other custom
- * elements, then the global one for every element left, the native ones. An element gets its registry before the
+ * elements and the native children of an element of a scope, then the global one for every element left, the native
+ * ones. An element gets its registry before the
  * elements holding it, the last ones first: `initialize` gives the registry to the descendants still without one too,
  * so the children another template created globally in an element of a scope, or in a scope in a global element, keep
  * their own. The components it upgrades wait for the hydration to adopt them.
@@ -481,7 +482,8 @@ function initializeRegistries(root: ShadowRoot): void {
       console.warn(`Xaendar: the server rendered <${element.localName}> of scope "${name}" in <${root.host.localName}>, but the browser created no scope with that name: its element gets the global registry`);
     }
 
-    if (element.localName.includes('-')) {
+    // A native child of an element of a scope, created globally, would get the registry of the scope with its parent
+    if (element.localName.includes('-') || element.parentElement?.hasAttribute(_SCOPE_ATTRIBUTE)) {
       customElements.initialize(element);
     }
   }
