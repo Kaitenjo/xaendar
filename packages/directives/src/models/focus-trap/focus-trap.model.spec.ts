@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FocusTrap } from './focus-trap.model';
 
 /**
@@ -165,6 +165,46 @@ describe('FocusTrap', () => {
     opener.focus();
     focusIn(trap, opener);
     expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('brings back a focus moving to another element of the shadow root holding it, which the document does not hear', async () => {
+    const host = document.body.appendChild(document.createElement('x-panel'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<button id="outside">o</button><div>${BUTTONS}</div>`;
+    const trap = new FocusTrap(root.querySelector('div')!);
+    await activate(trap);
+    const outside = root.querySelector<HTMLElement>('#outside')!;
+    const heard = vi.fn();
+    document.addEventListener('focusin', heard, { capture: true });
+
+    outside.focus();
+    // The browser stops a focusin whose target and related target are the same host at the shadow root
+    outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: false }));
+    expect(root.activeElement?.id).toBe('a');
+
+    // Moved to the document, as @@portal does, it stops listening to the shadow root of its activation
+    document.body.append(trap['_container']);
+    trap.update(false, false);
+    outside.focus();
+    outside.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: false }));
+    expect(root.activeElement?.id).toBe('outside');
+    document.removeEventListener('focusin', heard, { capture: true });
+  });
+
+  it('handles once a focusin heard by the shadow root holding it then by the document', async () => {
+    const host = document.body.appendChild(document.createElement('x-panel'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<button id="outside">o</button><div>${BUTTONS}</div>`;
+    const trap = new FocusTrap(root.querySelector('div')!);
+    await activate(trap);
+    const focus = vi.spyOn(root.querySelector<HTMLElement>('#a')!, 'focus');
+    document.addEventListener('focusin', trap, { capture: true });
+
+    root.querySelector<HTMLElement>('#outside')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+
+    expect(focus).toHaveBeenCalledOnce();
+    document.removeEventListener('focusin', trap, { capture: true });
+    trap.update(false, false);
   });
 
   it('lets only the innermost active trap keep the focus, the outer one again once it is deactivated', async () => {

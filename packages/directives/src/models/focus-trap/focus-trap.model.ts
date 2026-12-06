@@ -7,6 +7,12 @@ import { collectTabbables, deepActiveElement } from '../../utils/tabbable/tabbab
 const ACTIVE_TRAPS = new Array<FocusTrap>();
 
 /**
+ * The `focusin` handled: one can be heard by the shadow root holding a container, then by the document. A set, not the
+ * last one: bringing the focus back dispatches another `focusin` while the first one is still on its way.
+ */
+const HANDLED_FOCUS = new WeakSet<FocusEvent>();
+
+/**
  * Keeps the focus inside a container while it is active, as a modal dialog does: the Tab key goes from the last element
  * it reaches to the first one and back, and a focus moving outside, by the mouse or by code, is brought back. Active,
  * it focuses, a microtask later (once the content is rendered), the first element with `autofocus`, else the first one
@@ -15,6 +21,10 @@ const ACTIVE_TRAPS = new Array<FocusTrap>();
  *
  * The elements are the ones of {@link collectTabbables}, the ones the components render in their shadow roots
  * included, read at each key, never kept.
+ *
+ * The `focusin` of the document does not tell a focus moving between two elements of the shadow root holding the
+ * container: the target and the element losing the focus are the same host for the document, which does not hear it.
+ * Active, the trap listens to the `focusin` of that shadow root too.
  */
 export class FocusTrap implements EventListenerObject {
   /**
@@ -25,6 +35,11 @@ export class FocusTrap implements EventListenerObject {
    * The element holding the focus when the trap became active, `null` while it is inactive.
    */
   private _previous: HTMLElement | null = null;
+  /**
+   * The shadow root holding the container whose `focusin` the trap listens to while active: the one of its activation,
+   * kept since `@@portal` can move the container to another one.
+   */
+  private _root: ShadowRoot | null = null;
 
   /**
    * Creates the trap of a container, inactive.
@@ -46,11 +61,18 @@ export class FocusTrap implements EventListenerObject {
   
       if (active) {
         ACTIVE_TRAPS.push(this);
+        const root = this._container.getRootNode();
+        if (root instanceof ShadowRoot) {
+          this._root = root;
+          root.addEventListener('focusin', this, { capture: true });
+        }
         this._previous = deepActiveElement();
         // A directive is started before its element renders its content: the elements to focus exist a microtask later
         queueMicrotask(() => this._active && this._focusFirst(true));
       } else {
         ACTIVE_TRAPS.splice(ACTIVE_TRAPS.indexOf(this), 1);
+        this._root?.removeEventListener('focusin', this, { capture: true });
+        this._root = null;
         const previous = this._previous;
         this._previous = null;
         if (restoreFocus && previous?.isConnected) {
@@ -63,9 +85,10 @@ export class FocusTrap implements EventListenerObject {
 
   /**
    * Keeps the focus inside the container, when the trap is the innermost active one: a `keydown` of Tab on the
-   * container goes round its elements, a `focusin` of the document outside it is brought back.
+   * container goes round its elements, a `focusin` outside it is brought back.
    *
-   * @param event - A `keydown` heard on the container, or a `focusin` heard on the document.
+   * @param event - A `keydown` heard on the container, or a `focusin` heard on the document or on the shadow root
+   *   holding the container.
    */
   public handleEvent(event: KeyboardEvent | FocusEvent): void {
     if (ACTIVE_TRAPS[ACTIVE_TRAPS.length - 1] !== this) {
@@ -73,6 +96,11 @@ export class FocusTrap implements EventListenerObject {
     }
 
     if (event instanceof FocusEvent) {
+      if (HANDLED_FOCUS.has(event)) {
+        return;
+      }
+
+      HANDLED_FOCUS.add(event);
       if (!event.composedPath().includes(this._container)) {
         this._focusFirst(false);
       }
