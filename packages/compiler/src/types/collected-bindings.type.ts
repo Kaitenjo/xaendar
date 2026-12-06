@@ -1,4 +1,4 @@
-import type { ComponentPropertyMetadataWithSpan } from '../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
+import type { ComponentPropertyMetadata } from '../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ComponentContentTemplateMetadata } from './component-content-template-metadata.type';
 import type { ComponentEventMetadata } from './component-event-metadata.type';
 
@@ -8,9 +8,10 @@ import type { ComponentEventMetadata } from './component-event-metadata.type';
  */
 export type CollectedBindings = {
   /**
-   * The properties, keyed by their alias or name.
+   * The properties, keyed by their alias or name: a `ComponentPropertyMetadataWithSpan` when read from a decorator, which
+   * tells where to report a conflict; inherited from a base class of a compiled library otherwise.
    */
-  readonly properties: Map<string, ComponentPropertyMetadataWithSpan>;
+  readonly properties: Map<string, ComponentPropertyMetadata>;
   /**
    * The events, keyed by name.
    */

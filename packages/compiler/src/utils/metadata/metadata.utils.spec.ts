@@ -523,6 +523,76 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         expect((await extractComponentsMetadataFromSourceFile(sourceFile))?.get('MyEl')?.properties.size).toBe(0);
         expect((await extractComponentsMetadataFromSourceFile(sourceFile, compilerOptions))?.get('MyEl')?.properties.has('label')).toBe(true);
       });
+
+      describe('of a compiled library', () => {
+        beforeAll(() => {
+          const library = `${root}/node_modules/@acme/ui`;
+          mkdirSync(library, { recursive: true });
+          writeFileSync(`${library}/package.json`, JSON.stringify({ name: '@acme/ui', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
+          writeFileSync(`${library}/public-api.d.ts`, 'export declare class AcmeButton {}\nexport declare class AcmeList<Item, Key> {}\nexport declare class AcmeBase {}');
+          writeFileSync(`${library}/xaendar-manifest.json`, JSON.stringify({
+            schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: true, selectors: ['acme-button', 'acme-list'],
+            exports: { '.': { AcmeButton: 'button#AcmeButton', AcmeList: 'list#AcmeList' } },
+            declarations: {
+              'button#AcmeButton': {
+                type: 'component', className: 'AcmeButton', selector: 'acme-button', module: './public-api', types: './public-api.d.ts',
+                inputs: [{ name: 'label', type: 'string', required: true }, { name: 'tone', property: 'variant', type: "'a' | 'b'", attribute: 'tone' }, { name: 'hint', type: 'string', exposed: true }, { name: 'value', type: 'number' }],
+                events: [{ name: 'pressed', type: 'void' }, { name: 'valueChange', type: 'number' }],
+                contentTemplates: [{ name: 'icon', type: '[]', kind: 'optional' }]
+              },
+              'list#AcmeList': {
+                type: 'component', className: 'AcmeList', selector: 'acme-list', module: './public-api', types: './public-api.d.ts',
+                typeParameters: [{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true }],
+                inputs: [{ name: 'items', type: "{ Item: Item; key?: Key }[] | Record<'Item', Items>" }],
+                events: [{ name: 'picked', type: "[item: Item, Item: Key] | (Item extends string ? Item : never) | import('./item').Item" }]
+              }
+            }
+          }));
+        });
+
+        it('inherits the inputs, the events and the content templates its manifest describes', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property() accessor size!: InputSignal<number>;\n@Event() accessor done!: Output<boolean>;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect([...metadata!.properties.keys()]).toEqual(['label', 'tone', 'hint', 'value', 'size']);
+          expect(metadata?.properties.get('label')).toMatchObject({ name: 'label', type: 'string', required: true, declaration: undefined });
+          expect(metadata?.properties.get('tone')).toMatchObject({ name: 'variant', alias: 'tone', type: "'a' | 'b'", attribute: 'tone' });
+          expect(metadata?.properties.get('hint')).toMatchObject({ exposed: true });
+          expect([...metadata!.events.keys()]).toEqual(['pressed', 'valueChange', 'done']);
+          expect(metadata?.events.get('pressed')).toEqual({ type: 'void' });
+          expect(metadata?.contentTemplates?.get('icon')).toEqual({ type: '[]', kind: 'optional' });
+        });
+
+        it('lets the class override an inherited input, keeping an event of the same name as its event of change', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property() accessor value!: InputSignal<string>;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect(metadata?.properties.get('value')?.type).toBe(propertyType('MyEl', 'value', `${root}/my-el`));
+          expect(metadata?.events.has('valueChange')).toBe(true);
+        });
+
+        it('throws, pointing at the property of the class, when it resolves to the name of an inherited input', async () => {
+          const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property(\'a\', { alias: \'label\' }) accessor caption!: string;')}`;
+
+          await expect(extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true))).rejects.toMatch(/my-el\.ts\n\[Ln 4, Col 25\] - A property identified by name label was already defined/);
+        });
+
+        it('gives the types of a generic base class the type arguments the class extends it with, any for the missing ones', async () => {
+          const code = `import { AcmeList } from '@acme/ui';\nimport type { User } from './user';\n${subclass('extends AcmeList<User>')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+          const user = `import('${root}/user').User`;
+
+          expect(metadata?.properties.get('items')?.type).toBe(`{ Item: ${user}; key?: any }[] | Record<'Item', Items>`);
+          expect(metadata?.events.get('picked')?.type).toBe(`[item: ${user}, Item: any] | (${user} extends string ? ${user} : never) | import('${root}/node_modules/@acme/ui/item').Item`);
+        });
+
+        it('reads a base class of a declaration file its manifest does not describe as any other one', async () => {
+          const code = `import { AcmeBase } from '@acme/ui';\n${subclass('extends AcmeBase', '@Property() accessor own!: string;')}`;
+          const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
+
+          expect([...metadata!.properties.keys()]).toEqual(['own']);
+        });
+      });
     });
   });
 });

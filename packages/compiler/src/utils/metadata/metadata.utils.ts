@@ -15,6 +15,8 @@ import { ComponentMetadata } from '../../types/component-metadata.type';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { DirectiveMetadata } from '../../types/directive-metadata.type';
 import type { HostDirectiveSource } from '../../types/host-directive-source.type';
+import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
+import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
 import type { MemberDeclaration } from '../../types/member-declaration.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
@@ -779,8 +781,8 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
-  for (const [propName, { name, type, required, alias, declaration, attribute }] of bindings.properties.entries()) {
-    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, attribute }));
+  for (const [propName, { name, type, required, alias, declaration, exposed, attribute }] of bindings.properties.entries()) {
+    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, exposed, attribute }));
   }
 
   const metadata: Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates'> = {
@@ -799,7 +801,9 @@ function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: So
  * Collects the `@Property`, `@Model` and `@Event` accessors of a class, walking its inheritance chain: the accessors of
  * the base classes first, so that an accessor declared again by a subclass overrides the inherited one.
  *
- * Base classes that can't be resolved are skipped, like those declared in `.d.ts` files, which carry no decorators.
+ * A base class of a compiled library, whose declaration file keeps no decorator, gives the inputs, the events and the
+ * content templates its manifest describes, its own ancestors' included. Other base classes that can't be resolved are
+ * skipped, like the ones of other declaration files.
  *
  * @param klass - The class to collect the accessors of, with the file declaring it.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
@@ -813,10 +817,79 @@ function collectBindingsMetadata(klass: ResolvedClass, kind: ComponentMetadata['
   const base = resolveBaseClassOf(klass, compilerOptions);
   if (base && !visitedClasses.has(base.declaration)) {
     visitedClasses.add(base.declaration);
-    collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
+    const library = base.declaration.name && readLibraryClass(base.sourceFile.fileName, base.declaration.name.text);
+    if (library) {
+      collectLibraryBindings(library, klass, bindings);
+    } else {
+      collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
+    }
   }
 
   collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
+}
+
+/**
+ * Collects the inputs, the events and the content templates of a base class of a compiled library, from the manifest of
+ * its package: its declaration file keeps no decorator. The types of a generic base class get the type arguments the
+ * subclass extends it with (see {@link bindTypeArguments}).
+ *
+ * @param library - The metadata of the base class, read from the manifest.
+ * @param subclass - The class extending it, with the file declaring it.
+ * @param bindings - The accessors collected so far, filled in place.
+ */
+function collectLibraryBindings(library: LibraryComponentMetadata | LibraryDirectiveMetadata, subclass: ResolvedClass, { properties, events, contentTemplates }: CollectedBindings): void {
+  const bind = bindTypeArguments(library.typeParameters, subclass);
+  for (const [name, { name: property, type, required, alias, exposed, attribute }] of library.properties) {
+    properties.set(name, new ComponentPropertyMetadata(property, bind(type), { required, alias, exposed, attribute }));
+  }
+
+  for (const [name, { type }] of library.events) {
+    events.set(name, { type: bind(type) });
+  }
+
+  const templates = (library as LibraryComponentMetadata).contentTemplates;
+  if (templates) {
+    for (const [name, { type, kind }] of templates) {
+      contentTemplates.set(name, { type: bind(type), kind });
+    }
+  }
+}
+
+/**
+ * Matches a name in the type of a binding of a library: a string literal, skipped, or an identifier not following a dot,
+ * the name of a property or a tuple member (`{ Item: …}`, `[Item: …]`) excepted.
+ */
+const TYPE_NAME = /(['"`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$])/g;
+
+/**
+ * Makes the function giving the types of the bindings of a generic base class of a compiled library the type arguments
+ * its subclass extends it with: each type parameter of the manifest becomes the argument in its place, written for any
+ * file (`class Users extends AcmeList<User>`: `Item[]` becomes `import('/src/user').User[]`), or `any` when the subclass
+ * gives none, as its default is not in the manifest.
+ *
+ * @param typeParameters - The type parameters of the base class, as the manifest describes them.
+ * @param subclass - The class extending it, with the file declaring it.
+ * @returns The function, giving back the type unchanged for a base class that is not generic.
+ */
+function bindTypeArguments(typeParameters: ClassTypeParameter[] | undefined, { declaration, sourceFile }: ResolvedClass): (type: string) => string {
+  if (!typeParameters?.length) {
+    return type => type;
+  }
+
+  const typeArguments = declaration.heritageClauses!.find(clause => clause.token === SyntaxKind.ExtendsKeyword)!.types[0].typeArguments;
+  const replacements = new Map<string, string>();
+  for (let i = 0; i < typeParameters.length; i++) {
+    const argument = typeArguments?.[i];
+    replacements.set(typeParameters[i].name, argument ? qualifyType(argument, sourceFile) : 'any');
+  }
+
+  return type => type.replace(TYPE_NAME, (match, _quote: string | undefined, name: string | undefined, offset: number) => {
+    if (name === undefined || !replacements.has(name) || (/^\s*\??:/.test(type.slice(offset + name.length)) && /[{;,([]\s*$/.test(type.slice(0, offset)))) {
+      return match;
+    }
+
+    return replacements.get(name)!;
+  });
 }
 
 /**
@@ -863,7 +936,8 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
           properties.delete(overridden[0]);
           // The event of change of an overridden model goes with it
           const change = toModelChangeEvent(overridden[0]);
-          if (events.get(change)?.declaration === overridden[1].declaration) {
+          // One of a compiled library tells no declaration: its event of change can't be told from an event of the same name
+          if (overridden[1].declaration && events.get(change)?.declaration === overridden[1].declaration) {
             events.delete(change);
           }
         }
@@ -877,7 +951,8 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
             events.set(toModelChangeEvent(actualPropName), { type: metadata.type, declaration: metadata.declaration });
           }
         } else {
-          const { span: { start, end }, sourceFile: conflictingSourceFile } = conflictingProperty;
+          // An input of a compiled library has no source: the error points at the property of the class
+          const { span: { start, end }, sourceFile: conflictingSourceFile } = conflictingProperty instanceof ComponentPropertyMetadataWithSpan ? conflictingProperty : metadata;
           const { line, character } = conflictingSourceFile.getLineAndCharacterOfPosition(start);
           const { fileName, text } = conflictingSourceFile;
           throw `Failed to extract metadata from an imported ${kind} in the template - ${fileName}\n[Ln ${line + 1}, Col ${character + 1}] - A property identified by name ${actualPropName} was already defined\n ---> ${slice(text, start - character, end)}`;
