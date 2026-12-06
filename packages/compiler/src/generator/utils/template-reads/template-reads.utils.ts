@@ -3,9 +3,10 @@ import { collectReads } from '../../../utils/expression-reads/expression-reads.u
 import { walkTemplate } from '../../../utils/template-walker/template-walker.utils';
 
 /**
- * The names a text of the template holding code can read, e.g. the condition of a `@case` or the handler of an event.
+ * The names a text of the template holding code can read, e.g. the condition of a `@case` or the handler of an event:
+ * the identifiers of JavaScript, non-ASCII letters included (`$event.détail`, `élément`).
  */
-const IDENTIFIER_RE = /[A-Za-z_$][\w$]*/g;
+const IDENTIFIER_RE = /[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*/gu;
 
 /**
  * Lists the names the content of a block reads, so that the block creates only the variables its content reads: the

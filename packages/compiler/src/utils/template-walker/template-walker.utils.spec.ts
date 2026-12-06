@@ -44,6 +44,7 @@ describe('walkTemplate', () => {
       'attribute x Child',
       'attribute y Child',
       'expression d []',
+      'expression 1 []',
       'attribute z Child',
       'expression e []',
       'element span undefined',

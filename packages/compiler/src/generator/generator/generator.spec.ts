@@ -31,6 +31,16 @@ describe('Generator', () => {
     expect(() => new Function(code)).not.toThrow();
   });
 
+  it('creates the item of a @for read only by the @case of a switch binding or by a handler naming it with letters beyond ASCII', async () => {
+    const byCase = await generate('@for (genre of genres(); track $index) { <p @switch (kind()) { @case (genre) { title="match" } }></p> }');
+    const byHandler = await generate('@for (élément of items(); track $index) { <b (click)="élément.pick()"></b> }');
+
+    expect(byCase).not.toMatch(/this\.genre\b/);
+    expect(byCase).toContain('variables: [\'genre\']');
+    expect(byHandler).not.toContain('this.élément');
+    expect(byHandler).toContain('variables: [\'élément\']');
+  });
+
   it('reads the comments of an expression as part of it, a brace in them closing nothing', async () => {
     const code = await generate('<p>{ a() /* } */ }</p><p>{ b() + /* ) */ c() }</p>');
 

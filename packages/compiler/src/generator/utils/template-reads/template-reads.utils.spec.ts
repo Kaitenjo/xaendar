@@ -21,6 +21,15 @@ describe('collectReadNames', () => {
     expect(namesIn('@switch (kind) { @case (\'x\', odd) { a } @default { b } }')).toEqual(['kind', 'odd', 'x']);
   });
 
+  it('lists the names written with letters beyond ASCII, in the handlers of the events and the conditions of the @case', () => {
+    expect(namesIn('<b (click)="élément.set($event.détail)"></b>')).toEqual(['$event', 'set', 'élément']);
+    expect(namesIn('@switch (kind) { @case (genre) { a } }')).toEqual(['genre', 'kind']);
+  });
+
+  it('lists the names the values of the @case of a switch binding read', () => {
+    expect(namesIn('<div @switch (mode()) { @case (\'a\', option) { title="x" } @case (other.kind) { title="y" } @default { id="z" } }></div>')).toEqual(['mode', 'option', 'other']);
+  });
+
   it('lists the names read inside the blocks, at any depth', () => {
     expect(namesIn('@if (shown) { @for (item of items(); track item.id) { { failure } } }')).toEqual(expect.arrayContaining(['failure', 'item', 'items', 'shown']));
   });

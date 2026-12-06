@@ -237,10 +237,10 @@ class TemplateWalker {
    * Walks the values of a `@case`, expressions of the scope of the `@switch`: kept as texts by the node, they are parsed
    * only for a visitor of the expressions.
    *
-   * @param node - The `@case`, or the `@default`, which has none.
+   * @param node - The `@case` of a block or of a switch binding, or the `@default`, which has none.
    * @param variables - The variables in scope.
    */
-  private _walkCaseValues({ condition, conditionSpans }: CaseNode, variables: ReadonlySet<string>): void {
+  private _walkCaseValues({ condition, conditionSpans }: Pick<CaseNode, 'condition' | 'conditionSpans'>, variables: ReadonlySet<string>): void {
     const { expression } = this._visitor;
     for (let i = 0; expression && condition && i < condition.length; i++) {
       expression(validateExpression(condition[i], conditionSpans[i].start).node, variables);
@@ -317,7 +317,8 @@ class TemplateWalker {
   }
 
   /**
-   * Walks a conditional binding: its conditions and the bindings of its branches.
+   * Walks a conditional binding: its conditions, the values of the `@case` of a switch binding, and the bindings of its
+   * branches.
    *
    * @param node - The conditional binding.
    * @param owner - The component or directive the attributes and events are bound to, if any.
@@ -327,6 +328,7 @@ class TemplateWalker {
     if (node.type === ASTNodeType.SwitchBinding) {
       this._visitor.expression?.(node.expression, variables);
       for (let i = 0; i < node.branches.length; i++) {
+        this._walkCaseValues(node.branches[i], variables);
         this._walkBindings(node.branches[i], owner, variables);
       }
     } else {
