@@ -440,6 +440,17 @@ describe('moveTo', () => {
     moveTo(staging, target);
     expect(target[CLEANUP]).toBe(cleanup);
   });
+
+  it('keeps the cleanups of a scope moved to itself', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const [first, second] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    addCleanup(scope, first);
+    addCleanup(scope, second);
+
+    moveTo(scope, scope);
+
+    expect(scope[CLEANUP]).toEqual([first, second]);
+  });
 });
 
 describe('clear', () => {

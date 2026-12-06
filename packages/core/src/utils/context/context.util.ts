@@ -639,12 +639,18 @@ export function swapNodeStrategy(scope: _Context, nodeStrategy: NodeStrategy): v
 
 /**
  * Moves the cleanups of a scope to another one, leaving it empty: a staging scope, collecting what is created before the
- * scope it belongs to exists (the effects, the components `createComponent` creates), hands them over to it.
+ * scope it belongs to exists (the effects, the components `createComponent` creates), hands them over to it. A scope
+ * moved to itself keeps its cleanups: the host directives of a component connected again all connect to the same scope,
+ * the staging one of each but the first.
  *
  * @param scope - The staging scope.
  * @param target - The scope receiving the cleanups.
  */
 export function moveTo(scope: _Context, target: _Context): void {
+  if (scope === target) {
+    return;
+  }
+
   const cleanup = scope[CLEANUP];
   if (Array.isArray(cleanup)) {
     for (let i = 0; i < cleanup.length; i++) {

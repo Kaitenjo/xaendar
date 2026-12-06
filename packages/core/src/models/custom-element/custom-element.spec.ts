@@ -854,6 +854,19 @@ describe('CustomElement', () => {
       expect(calls.filter(call => call === 'directive onInit')).toHaveLength(2);
     });
 
+    it('dispose the effects of every host directive at each disconnection, when several are connected again', () => {
+      const calls = new Array<string>();
+      const [first, second] = [vi.fn(), vi.fn()];
+      const element = createHost(calls, createDirective(calls, first), createDirective(calls, second));
+
+      for (let i = 1; i <= 3; i++) {
+        document.body.appendChild(element);
+        element.remove();
+        expect(first).toHaveBeenCalledTimes(i);
+        expect(second).toHaveBeenCalledTimes(i);
+      }
+    });
+
     it('are all stopped, and their effects disposed, when the onDestroy of one throws, its error reported in a microtask', () => {
       const calls = new Array<string>();
       const onCleanup = vi.fn();
