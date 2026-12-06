@@ -21626,6 +21626,7 @@ var TemplateWalker = class {
         for (let i2 = 0; i2 < node.children.length; i2++) {
           const caseNode = node.children[i2];
           this._visitor.switchCase?.(caseNode);
+          this._walkCaseValues(caseNode, variables);
           this.walkScope(caseNode.children, variables);
         }
         break;
@@ -21693,6 +21694,19 @@ var TemplateWalker = class {
       this.walkScope(node.children, variables);
     } else {
       this._walkNodes(node.children, variables);
+    }
+  }
+  /**
+   * Walks the values of a `@case`, expressions of the scope of the `@switch`: kept as texts by the node, they are parsed
+   * only for a visitor of the expressions.
+   *
+   * @param node - The `@case`, or the `@default`, which has none.
+   * @param variables - The variables in scope.
+   */
+  _walkCaseValues({ condition, conditionSpans }, variables) {
+    const { expression } = this._visitor;
+    for (let i2 = 0; expression && condition && i2 < condition.length; i2++) {
+      expression(validateExpression(condition[i2], conditionSpans[i2].start).node, variables);
     }
   }
   /**
