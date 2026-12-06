@@ -259,11 +259,15 @@ export class Computed<T = any> {
 
     if (smallSetSize(this.#sinks) === 0) {
       /*
-        Without sinks it is not told about the changes of its sources, so it is evaluated at every read: it becomes
-        ~dirty~ first, which has no sinks to notify, so that it enters ~computing~ and a read of itself is a cycle
+        Without sinks it is not told about the changes of its sources, so it is evaluated again at a read once a State
+        changed since its last evaluation (the global version is another): it becomes ~dirty~ first, which has no sinks
+        to notify, so that it enters ~computing~ and a read of itself is a cycle. Evaluated at every read, a Computed
+        read through several others (diamonds) ran once per path, exponentially, at the first read of a graph
       */
-      this.setState('dirty', PRIVATE);
-      this.#computeValue();
+      if (!this.#hasValue || this.#state !== 'clean' || this.#version !== GLOBAL_STATE.version) {
+        this.setState('dirty', PRIVATE);
+        this.#computeValue();
+      }
     } else if (this.#state === 'dirty' || this.#state === 'checked') {
       while (this.#state === 'dirty' || this.#state === 'checked') {
         const deepest = this.#findDeepestStale();

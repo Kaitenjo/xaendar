@@ -37,6 +37,17 @@ const REPLACEMENT_CHARACTER = String.fromCharCode(0xfffd);
 const NAME_CHARACTER = /^[\w-]$/;
 
 /**
+ * A code unit outside ASCII that can be part of a name of CSS: a non-ASCII ident code point of CSS Syntax, a surrogate
+ * standing for a code point past U+FFFF, all of which are.
+ *
+ * N.B. Deliberate: CSS Syntax took any character outside ASCII before, and older browsers still do. `×url(` is then a
+ * function for one, a delimiter followed by a URL for the other: the name ends there, so that a value is kept only when
+ * both readings stay in the declaration (a URL without quotes ends at the `)` a function would end at). Do not take
+ * every character outside ASCII again.
+ */
+const NON_ASCII_NAME_CHARACTER = /^(?:\u200C|\u200D|[\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u203F\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uDFFF\uF900-\uFDCF\uFDF0-\uFFFD])$/;
+
+/**
  * Moves the inline style of an element into the rules of its tree, as the block of declarations of a rule: the index of
  * the rule, which the element holds in its `data-xd-style` attribute in place of its `style` attribute. The elements
  * with the same declarations share a rule.
@@ -296,13 +307,13 @@ function decodeEscape(escape: string): string {
 
 /**
  * Tells whether a character can be part of a name of CSS: a letter, a digit, `-`, `_`, or a character outside of
- * ASCII.
+ * ASCII CSS Syntax counts as such (see {@link NON_ASCII_NAME_CHARACTER}).
  *
- * @param char - The character.
+ * @param char - The character, a code unit.
  * @returns `true` for a character of a name.
  */
 function isNameCharacter(char: string): boolean {
-  return NAME_CHARACTER.test(char) || char.charCodeAt(0) >= 0x80;
+  return NAME_CHARACTER.test(char) || NON_ASCII_NAME_CHARACTER.test(char);
 }
 
 /**

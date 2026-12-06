@@ -83,13 +83,41 @@ describe('Computed', () => {
       expect(computed.get()).toBe(42);
     });
 
-    it('evaluates the callback once and caches the result (no sinks path)', () => {
+    it('evaluates the callback again without sinks only once a State changed since its last evaluation', () => {
       const cb = vi.fn(() => 1);
       const computed = new Computed(cb);
       computed.get();
       computed.get();
-      // without sinks, every get() re-evaluates (unwatched path)
+      expect(cb).toHaveBeenCalledOnce();
+
+      new State(0).set(1);
+      computed.get();
       expect(cb).toHaveBeenCalledTimes(2);
+    });
+
+    it('evaluates a Computed shared by several paths once at the first read of a graph without sinks', () => {
+      const base = vi.fn(() => 1);
+      let below = new Computed(base);
+      for (let i = 0; i < 18; i++) {
+        const previous = below;
+        const left = new Computed(() => previous.get() + 1);
+        const right = new Computed(() => previous.get() + 2);
+        below = new Computed(() => left.get() + right.get());
+      }
+
+      below.get();
+      expect(base).toHaveBeenCalledOnce();
+    });
+
+    it('rethrows without evaluating again the error cached without sinks', () => {
+      const cb = vi.fn(() => {
+        throw new Error('boom');
+      });
+      const computed = new Computed(cb);
+
+      expect(() => computed.get()).toThrow('boom');
+      expect(() => computed.get()).toThrow('boom');
+      expect(cb).toHaveBeenCalledOnce();
     });
 
     it('tracks State sources automatically', () => {

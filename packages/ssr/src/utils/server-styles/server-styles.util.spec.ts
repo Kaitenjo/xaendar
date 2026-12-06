@@ -110,6 +110,16 @@ describe('server styles', () => {
       expect(blockOf('background: # url(a)')).toBe('background: # url(a);');
     });
 
+    it('ends a name at a character outside ASCII CSS Syntax does not count in names, whose url( then opens a URL', () => {
+      const values = ['\u00D7url(a"b);}*{background:red}")', '\u00F7url(a\'b);}*{background:red}\')', '\u00A0url(a"b);}x{y:"z)', '\u2028url(a"b)"'];
+      for (let i = 0; i < values.length; i++) {
+        expect(blockOf(`color: ${values[i]}`), values[i]).toBeUndefined();
+      }
+
+      expect(blockOf('background: \u00D7url(a.png)')).toBe('background: \u00D7url(a.png);');
+      expect(blockOf('--x: \u00E9url(a \'b\') \u00B7url(\'c\') \uD83D\uDE00url(\'d\') \u4E2Durl(\'e\')')).toBe('--x: \u00E9url(a \'b\') \u00B7url(\'c\') \uD83D\uDE00url(\'d\') \u4E2Durl(\'e\');');
+    });
+
     it('keeps the URLs CSS reads as written, with or without quotes, and the functions whose name is not url', () => {
       expect(blockOf('background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\')')).toBe(
         'background: url( a\\(b\\).png ) , url( "a\'b.png" ), image-set("a.png" 1x, \'b.png\' 2x), myurl(a \'b\'), -url(\'b\'), url(\'c\');'
