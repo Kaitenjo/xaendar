@@ -4,7 +4,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 let tags = 0;
 
@@ -874,6 +874,61 @@ describe('provideInitializer', () => {
     expect(last).not.toHaveBeenCalled();
   });
 
+  it('starts the injectors below one ended while pending once it starts again, at once when connected, else at their next connection', async () => {
+    const pending = new Array<PromiseWithResolvers<void>>();
+    const initializer = vi.fn(() => {
+      pending.push(deferred());
+      return pending.at(-1)!.promise;
+    });
+    const below = vi.fn();
+    const page = connect([provideInitializer(initializer)]);
+    const element = connect([provideInitializer(below)], page);
+    page.remove();
+    disposeProviders(page);
+    document.body.append(page);
+    pending[0].resolve();
+    await flush();
+    expect(below).not.toHaveBeenCalled();
+    pending[1].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect((element as InjectionNode)[INITIALIZED]).toBe(true);
+    // Removed with the one above, the one below ends too, and starts again with it
+    const removed = connect([provideInitializer(initializer)]);
+    const inner = connect([provideInitializer(below)], removed);
+    removed.remove();
+    disposeProviders(removed);
+    pending[2].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect((inner as InjectionNode)[INITIALIZED]).toBeUndefined();
+    document.body.append(removed);
+    pending[3].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the root again for an element connected while the root ended pending, not for one ended too', async () => {
+    const pending = new Array<PromiseWithResolvers<void>>();
+    const initializer = vi.fn(() => {
+      pending.push(deferred());
+      return pending.at(-1)!.promise;
+    });
+    const below = vi.fn();
+    void provideRoot([provideInitializer(initializer)]);
+    connect([provideInitializer(below)]);
+    // Ended itself, it starts at its next connection only
+    disposeProviders(connect([provideInitializer(below)]));
+    disposeProviders(document);
+    pending[0].resolve();
+    await flush();
+    expect(initializer).toHaveBeenCalledTimes(2);
+    expect(below).not.toHaveBeenCalled();
+    pending[1].resolve();
+    await flush();
+    expect(below).toHaveBeenCalledTimes(1);
+  });
+
   it('calls the initializers of the root of the document at once, with the document, once', async () => {
     const owners = new Array<Node>();
     const ready = provideRoot([
@@ -1181,6 +1236,51 @@ describe('provideInitializer', () => {
       // Connected again, each one reports it again
       const failed = (tag: number) => `The initializers of <x-element-${tag}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`;
       expect(reasons.map(reason => (reason as Error).message).sort()).toEqual(['rejected', failed(tags - 1), failed(tags - 1), failed(tags - 2)].sort());
+    });
+
+    it('connects the elements below an injector ended while pending once it is over again, without failing', async () => {
+      const pending = new Array<PromiseWithResolvers<void>>();
+      const initializer = (): Promise<void> => {
+        pending.push(deferred());
+        return pending.at(-1)!.promise;
+      };
+      const log = new Array<string>();
+      const Own = defineLogged(log, [provideInitializer(() => log.push('init'))]);
+      const Plain = defineLogged(log, []);
+      const reasons = await unhandled(async () => {
+        // Started again, it is waited for again (happy-dom connects the children first: the browser, the parent first)
+        const page = connect([provideInitializer(initializer)]);
+        page.append(new Own());
+        page.remove();
+        disposeProviders(page);
+        document.body.append(page);
+        pending[0].resolve();
+        await flush();
+        expect(log).toEqual([]);
+        pending[1].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected']);
+        // Ended while connected, it is not waited for anymore
+        const ended = connect([provideInitializer(initializer)]);
+        ended.append(new Own(), new Plain());
+        disposeProviders(ended);
+        pending[2].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected']);
+        // Removed with it, they connect at their next connection
+        const removed = connect([provideInitializer(initializer)]);
+        removed.append(new Own(), new Plain());
+        removed.remove();
+        disposeProviders(removed);
+        pending[3].resolve();
+        await flush();
+        expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected']);
+        document.body.append(removed);
+        pending[4].resolve();
+        await flush();
+      });
+      expect(reasons).toEqual([]);
+      expect(log).toEqual(['init', 'connected', 'init', 'connected', 'connected', 'init', 'connected', 'connected']);
     });
 
     it('gives the server the promise an element waiting for its injectors renders after', async () => {

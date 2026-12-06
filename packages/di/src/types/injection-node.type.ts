@@ -25,7 +25,7 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    * Whether the injector of the node started, calling its initializers, and whether they are over (see `INITIALIZED` of
    * `injector.utils`).
    */
-  [INITIALIZED]?: boolean | Promise<boolean>;
+  [INITIALIZED]?: boolean | Promise<boolean | undefined>;
   /**
    * The connection of an element waiting for its injectors, not forwarded yet to its class (see `DEFERRED` of
    * `injector.utils`).

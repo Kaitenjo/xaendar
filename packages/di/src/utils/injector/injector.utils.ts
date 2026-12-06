@@ -13,9 +13,10 @@ import type { Token } from '../../types/token.type';
 
 /**
  * Whether an injector started (see {@link INITIALIZED}): `true` once its initializers are over, `false` once one failed
- * or an injector above failed, never to be called; while some are pending, the promise telling which, never rejected.
+ * or an injector above failed, never to be called; while some are pending, the promise telling which, never rejected,
+ * fulfilled with `undefined` when the injector ends before (see {@link disposeProviders}), which is no failure.
  */
-type Started = boolean | Promise<boolean>;
+type Started = boolean | Promise<boolean | undefined>;
 
 /**
  * Reads and writes whether the injectors of a kind of owner started: the nodes, the roots.
@@ -108,6 +109,12 @@ export const INITIALIZED = Symbol('initialized');
  * `disconnectedCallback` is not forwarded either while it is set.
  */
 export const DEFERRED = Symbol('deferred');
+
+/**
+ * What the connection of an element whose own injector ended before it was over waits for (see `readiness`): nothing
+ * that settles, since the element connects at its next connection.
+ */
+const NEVER_READY = new Promise<void>(() => undefined);
 
 /**
  * The key of the function, on `globalThis`, starting the injector of a node of a DOM calling no `connectedCallback`, as
@@ -852,16 +859,24 @@ function waits(node: InjectionNode): boolean {
  *
  * @param node - The element, started.
  * @param started - The promise its start gave, rejected with what one of its initializers threw or rejected with.
- * @returns The promise fulfilled once they are over, rejected when one failed; `undefined` when they are already over.
+ * @returns The promise fulfilled once they are over, rejected when one failed, never settled when its own injector
+ *   ended before (see {@link disposeProviders}); `undefined` when they are already over.
  */
 function readiness(node: InjectionNode, started: Promise<void> | undefined): Promise<void> | undefined {
-  const ready = node[INITIALIZED] ?? aboveOf(node);
+  const own = node[INITIALIZED];
+  const ready = own ?? aboveOf(node);
   if (ready === true || ready === undefined) {
     return undefined;
   }
 
   // What its own initializers threw comes first: the failure of the ones above names them
   return (started ?? Promise.resolve()).then(() => ready).then(over => {
+    if (over === undefined) {
+      // An injector ended before it was over: its own (its own waits again for the ones above while connected), so it
+      // connects at its next connection, else one above, looked for again while the element is connected
+      return own === undefined && node.isConnected ? readiness(node, undefined) : NEVER_READY;
+    }
+
     if (!over) {
       throw new Error(`The initializers of ${describe(node)}, or of the injectors above it, failed: it waits for them to connect, so it is never connected`);
     }
@@ -963,9 +978,27 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
     error = { reason };
     return false;
   };
-  let ready: Promise<boolean> | undefined;
+  let ready: Promise<boolean | undefined> | undefined;
   // Read once a promise settles, when it is assigned: an injector ended or started again meanwhile goes no further
   const current = (): boolean => starts.get(owner) === ready;
+  const after = (over: boolean | undefined): boolean | undefined | Promise<boolean | undefined> => {
+    if (!current()) {
+      return undefined;
+    }
+
+    if (over !== undefined) {
+      return over && callAfter(owner, initializers, 0, current, fail, run);
+    }
+
+    // The injector above ended before it was over: a node connected waits for the one above it now, one disconnected
+    // ends too, and starts again at its next connection (only a node waits for an injector above, never a root)
+    if (owner.isConnected) {
+      return Promise.resolve(aboveOf(owner) ?? true).then(after, fail);
+    }
+
+    owner[INITIALIZED] = undefined;
+    return undefined;
+  };
   starts.set(owner, true);
   if (above === undefined || above === true) {
     try {
@@ -975,7 +1008,7 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
       throw reason;
     }
   } else {
-    ready = above.then(over => over && current() && callAfter(owner, initializers, 0, current, fail, run), fail);
+    ready = above.then(after, fail);
   }
 
   if (!ready) {
@@ -986,7 +1019,8 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
   // Settled, the injector keeps whether it is over, so that the injectors below starting later do not wait
   void ready.then(over => {
     if (current()) {
-      starts.set(owner, over);
+      // Current, it did not end
+      starts.set(owner, over as boolean);
     }
   });
   return ready.then(() => {
@@ -1007,15 +1041,15 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
  * @param fail - Keeps what an initializer after a promise threw or rejected with, and gives `false`.
  * @param run - Runs each initializer (see {@link connected}).
  * @returns The promise telling whether the initializers after the first that returned a promise are all over, never
- *   rejected; `undefined` when there is none.
+ *   rejected, fulfilled with `undefined` when the injector ended meanwhile; `undefined` when there is none.
  * @throws What an initializer called at once throws.
  */
-function callFrom(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): Promise<boolean> | undefined {
+function callFrom(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): Promise<boolean | undefined> | undefined {
   for (let i = from; i < initializers.length; i++) {
     const result = run(() => callInitializer(owner, initializers[i]));
     if (typeof (result as Partial<PromiseLike<unknown>> | null | undefined)?.then === 'function') {
       const next = i + 1;
-      return Promise.resolve(result).then(() => current() && callAfter(owner, initializers, next, current, fail, run), fail);
+      return Promise.resolve(result).then(() => current() ? callAfter(owner, initializers, next, current, fail, run) : undefined, fail);
     }
   }
 
@@ -1033,7 +1067,7 @@ function callFrom(owner: InjectionNode, initializers: readonly InitializerProvid
  * @param run - Runs each initializer (see {@link connected}).
  * @returns Whether they are all over, or the promise telling it.
  */
-function callAfter(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): boolean | Promise<boolean> {
+function callAfter(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): boolean | Promise<boolean | undefined> {
   try {
     return callFrom(owner, initializers, from, current, fail, run) ?? true;
   } catch (reason) {
