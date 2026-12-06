@@ -62,6 +62,14 @@ describe('ServerHTMLElement', () => {
     expect(element.changes).toEqual([['title', null, 'a'], ['title', 'a', null]]);
   });
 
+  it('calls no attributeChangedCallback when an attribute the element does not have is removed, as a browser', () => {
+    const element = new CardElement();
+    element.removeAttribute('title');
+    element.toggleAttribute('title', false);
+
+    expect(element.changes).toEqual([]);
+  });
+
   it('writes the attributes of a class observing none or without the callback', () => {
     const element = new PlainElement();
     element.setAttribute('title', 'a');

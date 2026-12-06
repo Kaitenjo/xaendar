@@ -95,14 +95,17 @@ export class ServerHTMLElement extends ServerElement {
   }
 
   /**
-   * Removes an attribute, calling `attributeChangedCallback` when the class observes it.
+   * Removes an attribute, calling `attributeChangedCallback` when the class observes it and the element had it: as in a
+   * browser, removing an attribute the element does not have changes nothing.
    *
    * @param name - The name of the attribute.
    */
   public override removeAttribute(name: string): void {
     const oldValue = this.getAttribute(name);
-    super.removeAttribute(name);
-    this._attributeChanged(name, oldValue);
+    if (oldValue !== null) {
+      super.removeAttribute(name);
+      this._attributeChanged(name, oldValue);
+    }
   }
 
   /**
