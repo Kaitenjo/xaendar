@@ -1151,6 +1151,19 @@ describe('hydration', () => {
       expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'profile')}> <!--xd-t:0--> where the browser renders <!--xd-t:1-->, which it renders again`);
     });
 
+    it.each([
+      ['@if', '<h2>Profile</h2>', '@if (clicks === 0) {<p>{ city() }</p>}'],
+      ['@for', '', '@for (name of [\'Ann\', \'Bo\']; track name) {<p>{ name }{ name === \'Bo\' ? city() : \'\' }</p>}']
+    ])('renders the @catch when the last node of a nested %s throws in the browser only, removing what the server rendered after it', async (_block, before, nested) => {
+      const profile = await register('nested-profile', Profile, () => `${before}@try {${nested}<span>after</span>} @catch (error) {<i>{ error.message }</i>}<footer>end</footer>`);
+      Profile.failOn = ['client'];
+      const host = load(await renderToString(profile.Server));
+      onServer = false;
+      profile.define();
+
+      expect(host.shadowRoot!.innerHTML).toBe(`${before}<i>Browser failed</i><!--/xd-t--><footer>end</footer>`);
+    });
+
     it('renders the content again from scratch, without warnings, where the server rendered the @catch, whose error does not reach the browser', async () => {
       const { html, host, root, server } = await hydrateProfile('server');
 

@@ -190,12 +190,13 @@ export class ClaimNodes implements NodeStrategy {
     const close = opens && !last ? findClose(open!, kind) : null;
     if (opens && (last || close)) {
       const marker = (open as Comment).data.slice(kind.length + 1);
+      const previous = open!.previousSibling;
       this._remove(parentNode, open!);
       if (close) {
         trackNode(close, parentNode, context, slot);
       }
 
-      return { anchor: close, marker, kind };
+      return { anchor: close, marker, kind, previous };
     }
 
     this._warn(`${describe(open)} where the browser renders <!--${kind}-->, which it creates`);
@@ -214,6 +215,10 @@ export class ClaimNodes implements NodeStrategy {
    * Returns this strategy when the server rendered in the block what the browser renders, the creating one otherwise,
    * after emptying the block with a warning. A block created in place of a missing one is created.
    *
+   * The `@catch` of a `@try` whose content threw is adopted once the content is cleared, which removed the nodes the
+   * content adopted, the node to adopt next among them when the last node of a block inside threw (the marker closing
+   * it): the block is then emptied from the node following the one before it.
+   *
    * @param parentNode - The node the block is rendered into.
    * @param block - The block.
    * @param detail - The detail of the marker the server writes for what the browser renders.
@@ -226,6 +231,11 @@ export class ClaimNodes implements NodeStrategy {
 
     if (block.marker !== undefined) {
       this._warn(`${blockName(block, block.marker)} where the browser renders ${blockName(block, detail)}, which it renders again`);
+      const next = this._next(parentNode);
+      if (next && next.parentNode !== parentNode) {
+        this._positions.set(parentNode, block.previous ? block.previous.nextSibling : parentNode.firstChild);
+      }
+
       this._empty(parentNode, block.anchor);
     }
 

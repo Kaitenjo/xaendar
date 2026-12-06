@@ -284,7 +284,7 @@ describe('ClaimNodes', () => {
 
       const block = nodeStrategy.block(context, parent, null, 'if', 'xd-if', false, HEADER);
 
-      expect(block).toEqual({ anchor, marker: '1', kind: 'xd-if' });
+      expect(block).toEqual({ anchor, marker: '1', kind: 'xd-if', previous: null });
       expect(nodesOf(context)).toEqual([anchor]);
       expect(nodeStrategy.adopt(parent, block, '1')).toBe(nodeStrategy);
       nodeStrategy.element(context, parent, 'p');
@@ -298,7 +298,7 @@ describe('ClaimNodes', () => {
 
       const block = nodeStrategy.block(context, parent, null, 'if', 'xd-if');
 
-      expect(block).toEqual({ anchor: parent.lastChild, marker: '', kind: 'xd-if' });
+      expect(block).toEqual({ anchor: parent.lastChild, marker: '', kind: 'xd-if', previous: null });
     });
 
     it('adopts the last block of its parent without a marker closing it: removes the opening one, keeps no anchor and tracks nothing', () => {
@@ -307,7 +307,7 @@ describe('ClaimNodes', () => {
 
       const block = nodeStrategy.block(context, parent, null, 'if', 'xd-if', true);
 
-      expect(block).toEqual({ anchor: null, marker: '1', kind: 'xd-if' });
+      expect(block).toEqual({ anchor: null, marker: '1', kind: 'xd-if', previous: null });
       expect(parent.innerHTML).toBe('<p></p>');
       expect(nodesOf(context)).toEqual([]);
       expect(nodeStrategy.adopt(parent, block, '1')).toBe(nodeStrategy);
