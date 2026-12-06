@@ -145,6 +145,26 @@ describe('model', () => {
     dispose();
   });
 
+  it('dispatches its change untracked: the signals the listeners read are no dependency of the effect writing it', async () => {
+    const parentState = model<number>(createPrototype(0), createHost(), undefined);
+    const internal = model<number>(createPrototype(1), createHost(), undefined);
+    const host = { dispatchEvent: () => parentState() >= 0 } as unknown as EventHost;
+    const value = model<number>(createPrototype(0), host, undefined);
+    const runs = vi.fn();
+    const dispose = effect(() => {
+      runs();
+      value.set(internal() * 10);
+    });
+
+    parentState.set(1);
+    await Promise.resolve();
+    expect(runs).toHaveBeenCalledOnce();
+    internal.set(2);
+    await Promise.resolve();
+    expect(runs).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
   it('goes back to the initial value of the accessor on reset', () => {
     const value = model<number>(createPrototype(4), createHost(), undefined) as unknown as { set(value: number, symbol?: symbol): void, reset(symbol: symbol): void, (): number };
     value.set(9);

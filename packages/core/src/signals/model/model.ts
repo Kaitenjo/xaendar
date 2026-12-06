@@ -129,5 +129,7 @@ function change(model: ModelGetter, value: unknown): void {
   }
 
   node.set(value);
-  model(MODEL_HOST).dispatchEvent(new CustomEvent(name, { bubbles: event?.bubbles, cancelable: event?.cancelable, composed: event?.composed, detail: value }));
+  // The listeners run code of others: the signals they read are no dependency of the effect or computed writing the model
+  const changeEvent = new CustomEvent(name, { bubbles: event?.bubbles, cancelable: event?.cancelable, composed: event?.composed, detail: value });
+  untracked(() => model(MODEL_HOST).dispatchEvent(changeEvent));
 }
