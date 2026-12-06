@@ -13,7 +13,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { signal } = await import('@xaendar/core/signals');
+const { effect: standaloneEffect, signal } = await import('@xaendar/core/signals');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
@@ -122,6 +122,7 @@ customElements.define('user-badge', UserBadgeElement);
 _defineServerRender(UserBadgeElement, await compile('<span>{ label() }</span><slot></slot>', ['label']), ':host { display: block }');
 
 const effect = vi.fn();
+const standalone = vi.fn();
 const rootMetadata: DecoratorMetadataObject = {};
 
 /**
@@ -137,6 +138,7 @@ class TeamElement extends CustomElement {
   constructor() {
     super();
     this.effect(effect);
+    standaloneEffect(standalone);
   }
 }
 declareInput(TeamElement, 'heading', 'Untitled', rootMetadata);
@@ -1010,12 +1012,13 @@ describe('renderToString', () => {
     expect(await renderToString(ProfileElement, { name: 'Ada' })).toContain('<p><!---->Ada</p>');
   });
 
-  it('runs no effect of the components and renders no component they create, putting the runtime of the browser back', async () => {
+  it('runs no effect of the components, standalone ones included, and renders no component they create, putting the runtime of the browser back', async () => {
     const browser = _getComponentRuntime();
 
     await renderToString(TeamElement);
 
     expect(effect).not.toHaveBeenCalled();
+    expect(standalone).not.toHaveBeenCalled();
     expect(_getComponentRuntime()).toBe(browser);
   });
 

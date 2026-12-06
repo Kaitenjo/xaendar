@@ -25,7 +25,7 @@ A signal derived from others, evaluated lazily and cached until a dependency cha
 effect(fn: () => void, { onBeforeRun?, onAfterRun?, onCleanup? }?): () => void
 ```
 
-Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it.
+Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it. On the server, while `renderToString` runs the code of the components, it creates nothing (`fn` does not run, the disposer does nothing).
 
 ### untracked (function)
 

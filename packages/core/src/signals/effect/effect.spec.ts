@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, HEADER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
+import { createEffect } from '../../models/effect/effect';
+import type { _ComponentRuntime } from '../../types/component-runtime.type';
+import { getActiveRuntime, setActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
 import { _scope, clear, EMPTY_LAYOUT, refresh, update } from '../../utils/context/context.util';
 import { _bindEffect, effect } from './effect';
 
@@ -437,6 +440,48 @@ describe('effect', () => {
       expect(() => dispose()).not.toThrow();
       expect(onCleanup).toHaveBeenCalledOnce();
     });
+  });
+
+  describe('runtime', () => {
+    /**
+     * Runs the test with the given effect creator as the one of the runtime in use, then puts the previous runtime back.
+     */
+    const withRuntime = (create: _ComponentRuntime['effect'], test: () => Promise<void> | void) => async () => {
+      const previous = getActiveRuntime();
+      setActiveRuntime({ effect: create } as _ComponentRuntime);
+      try {
+        await test();
+      } finally {
+        setActiveRuntime(previous);
+      }
+    };
+
+    const disposer = vi.fn();
+    const create = vi.fn(() => disposer);
+    it('is created through the runtime in use, which on the server creates no effect', withRuntime(create, () => {
+      const spy = vi.fn();
+      const options = { onCleanup: vi.fn() };
+
+      const dispose = effect(spy, options);
+      dispose();
+
+      expect(create).toHaveBeenCalledWith(spy, options);
+      expect(spy).not.toHaveBeenCalled();
+      expect(dispose).toBe(disposer);
+      expect(disposer).toHaveBeenCalledOnce();
+    }));
+
+    it('is disposed by its disposer when the runtime in use returns the effect itself', withRuntime(createEffect, async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const dispose = effect(() => { spy(state.get()); });
+
+      dispose();
+      state.set(1);
+      await flushMicrotasks();
+
+      expect(spy).toHaveBeenCalledOnce();
+    }));
   });
 });
 

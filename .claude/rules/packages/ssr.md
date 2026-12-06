@@ -17,7 +17,7 @@ Runtime of the server rendering: `renderToString` and the helpers `ssr-compiler`
 
 ## Running component code
 
-- Component code runs inside `_runOnServer(runtime, fn)` with the page's runtime (`_createServerRuntime`): `effect()` does nothing, `createComponent()` constructs without rendering, `getTransferState` reads that page's state, so concurrent renders share nothing; async parts capture the runtime and run in it again. Never run on the server: effects, `afterRender`, `onDestroy`, listeners, `@HostListener`, host directives, a component's custom directives, queries; element refs are `undefined`.
+- Component code runs inside `_runOnServer(runtime, fn)` with the page's runtime (`_createServerRuntime`): `effect()` (of the components and the standalone one) does nothing, `createComponent()` constructs without rendering, `getTransferState` reads that page's state, so concurrent renders share nothing; async parts capture the runtime and run in it again. Never run on the server: effects, `afterRender`, `onDestroy`, listeners, `@HostListener`, host directives, a component's custom directives, queries; element refs are `undefined`.
 - `_ssrStartTag` applies a native element's custom directives (own, then the selected branches') after its bindings: construct, setters, `onInit`, `_applyHostAttributes`, each with its `order`; never `DIRECTIVE_CONNECT` (listeners, host effects). A `ServerElement.innerHTML` set there is written unescaped right after the start tag.
 
 ## Writing components

@@ -882,7 +882,7 @@
         },
         "onTheServer": {
           "title": "On the server",
-          "p1": "A page rendered on the server runs the constructor, <code>onInit</code> and the render of each component there, once, to write its HTML: <code>afterRender</code>, <code>onDestroy</code> and the effects of <code>this.effect()</code> run in the browser only. Code reading <code>document</code> or <code>window</code> belongs in <code>afterRender</code> or in an effect, or checks <code>typeof</code> first. See <a href=\"#/en/tools/ssr/overview\">Server-side rendering</a>."
+          "p1": "A page rendered on the server runs the constructor, <code>onInit</code> and the render of each component there, once, to write its HTML: <code>afterRender</code>, <code>onDestroy</code> and the effects, of <code>this.effect()</code> as of <code>effect()</code>, run in the browser only. Code reading <code>document</code> or <code>window</code> belongs in <code>afterRender</code> or in an effect, or checks <code>typeof</code> first. See <a href=\"#/en/tools/ssr/overview\">Server-side rendering</a>."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -3000,7 +3000,7 @@
         },
         "effectsOfAComponent": {
           "title": "Effects of a component",
-          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the component leaves the page. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it runs before the inputs are bound. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it.",
+          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the component leaves the page. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it runs before the inputs are bound. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it. On the server neither runs while a page renders: the code of the components creates no effect there, and the disposer does nothing.",
           "example1": "this.effect() versus effect()",
           "p2": "Add the child, wait a few seconds and remove it: the effect created with <code>this.effect()</code> stops, the standalone one keeps logging — and keeps the clock ticking — until it is disposed."
         },
