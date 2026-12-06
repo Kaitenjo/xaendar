@@ -22,8 +22,9 @@ const SERVER_FOLDER = 'server';
 /**
  * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
  * emitting only the declarations of its sources into the folder of its build, where they keep their paths relative to
- * the folder of the entry, as the modules of the build do. The libraries of the workspace it depends on lead to their
- * builds (see `withLibraryDependencies`).
+ * the folder of the entry, as the modules of the build do: the options sending them elsewhere (`declarationDir`, `outFile`)
+ * or writing a file of the incremental build (`composite`, `incremental`) are left out. The libraries of the workspace it
+ * depends on lead to their builds (see `withLibraryDependencies`).
  *
  * @param library - The library.
  * @param outDir - The folder of the build.
@@ -38,7 +39,12 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
     declarationMap: false,
     sourceMap: false,
     rootDir: posix.dirname(library.entry),
-    outDir
+    outDir,
+    declarationDir: undefined,
+    outFile: undefined,
+    composite: false,
+    incremental: false,
+    tsBuildInfoFile: undefined
   }));
 }
 

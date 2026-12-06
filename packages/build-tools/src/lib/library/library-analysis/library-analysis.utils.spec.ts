@@ -54,6 +54,17 @@ describe('createLibraryProgram()', () => {
     expect(options).toMatchObject({ noEmit: false, declaration: true, emitDeclarationOnly: true, declarationMap: false, sourceMap: false, rootDir: `${library.root}/src`, outDir: '/out' });
   });
 
+  it('leaves out the options sending the declarations elsewhere or writing the files of an incremental build', () => {
+    const library = writeLibrary({
+      'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', declaration: true, declarationDir: './types', composite: true, incremental: true, tsBuildInfoFile: './build.tsbuildinfo' }, include: ['**/*.ts'] }),
+      'src/public-api.ts': 'export const a = 1;\n'
+    });
+    const program = createLibraryProgram(library, '/out');
+
+    expect(program.getCompilerOptions()).toMatchObject({ declarationDir: undefined, outFile: undefined, composite: false, incremental: false, tsBuildInfoFile: undefined, outDir: '/out' });
+    expect(program.getOptionsDiagnostics()).toEqual([]);
+  });
+
   it('reads the libraries of the workspace it depends on from their builds', () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export const a = 1;' });
     const options = createLibraryProgram(Object.assign({ dependencies: { '@acme/ui': '/ws/dist/ui' } }, library), '/out').getCompilerOptions();
