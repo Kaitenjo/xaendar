@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,38 +8,50 @@ import { resolveModule, resolveModulePath, toModulePath } from './module-path.ut
 
 vi.mock('node:fs', async importOriginal => ({
   ...await importOriginal<typeof import('node:fs')>(),
-  existsSync: vi.fn()
+  statSync: vi.fn()
 }));
+
+/**
+ * Makes the given paths files, and any other path nothing.
+ */
+const files = (...paths: string[]) => vi.mocked(statSync).mockImplementation((path => (paths.includes(path as string) ? { isFile: () => true } : undefined)) as typeof statSync);
 
 describe('resolveModulePath()', () => {
   const resolvedPath = resolvePosixPath('/src', './button');
 
   it('returns the resolved path unchanged when it already exists as-is', () => {
-    vi.mocked(existsSync).mockImplementation((p) => p === resolvedPath);
+    files(resolvedPath);
 
     expect(resolveModulePath('/src', './button')).toBe(resolvedPath);
   });
 
   it('appends a .ts extension when the bare path does not exist but the .ts file does', () => {
-    vi.mocked(existsSync).mockImplementation((p) => p === `${resolvedPath}.ts`);
+    files(`${resolvedPath}.ts`);
 
     expect(resolveModulePath('/src', './button')).toBe(`${resolvedPath}.ts`);
   });
 
   it('appends /index.ts when the path is a directory containing an index file', () => {
-    vi.mocked(existsSync).mockImplementation((p) => p === `${resolvedPath}/index.ts`);
+    files(`${resolvedPath}/index.ts`);
 
     expect(resolveModulePath('/src', './button')).toBe(`${resolvedPath}/index.ts`);
   });
 
+  it('skips the directory itself for its index file', () => {
+    vi.mocked(statSync).mockImplementation((path => (path === resolvedPath ? { isFile: () => false } : path === `${resolvedPath}/index.ts` ? { isFile: () => true } : undefined)) as typeof statSync);
+
+    expect(resolveModulePath('/src', './button')).toBe(`${resolvedPath}/index.ts`);
+    expect(statSync).toHaveBeenCalledWith(resolvedPath, { throwIfNoEntry: false });
+  });
+
   it('returns undefined when no candidate path exists', () => {
-    vi.mocked(existsSync).mockReturnValue(false);
+    files();
 
     expect(resolveModulePath('/src', './button')).toBeUndefined();
   });
 
   it('returns a posix path, matching the owner file keys of the metadata registry', () => {
-    vi.mocked(existsSync).mockReturnValue(true);
+    files(resolvedPath);
 
     expect(resolveModulePath('/src', './button')).not.toContain('\\');
   });
@@ -76,13 +88,13 @@ describe('resolveModule()', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   it('resolves a relative path to a file of the project', () => {
-    vi.mocked(existsSync).mockReturnValue(true);
+    files(resolvePosixPath('/src', './button'));
 
     expect(resolveModule('/src', './button')).toEqual({ fileName: resolvePosixPath('/src', './button'), external: false });
   });
 
   it('returns undefined for a relative path leading to no file', () => {
-    vi.mocked(existsSync).mockReturnValue(false);
+    files();
 
     expect(resolveModule('/src', './button')).toBeUndefined();
   });

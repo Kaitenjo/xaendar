@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { posix } from 'node:path';
 import { type CompilerOptions, ModuleKind, ModuleResolutionKind, resolveModuleName, sys } from 'typescript';
 import type { ResolvedModule } from '../../types/resolved-module.type';
@@ -62,7 +62,7 @@ export function toModulePath(baseDir: string, fileName: string): string {
 
 /**
  * Resolves a relative path to a file: the path itself, the path with the `.ts` extension, or the `index.ts` of the
- * directory.
+ * directory. A directory is no candidate: `./button` leads to `button/index.ts`, not to the folder `button`.
  *
  * @param baseDir - The directory the path is relative to.
  * @param modulePath - The relative path.
@@ -71,5 +71,5 @@ export function toModulePath(baseDir: string, fileName: string): string {
 function resolveRelativePath(baseDir: string, modulePath: string): string | undefined {
   const resolvedPath = resolvePosixPath(baseDir, modulePath);
   const candidates = [resolvedPath, `${resolvedPath}.ts`, `${resolvedPath}/index.ts`];
-  return candidates.find(candidate => existsSync(candidate));
+  return candidates.find(candidate => statSync(candidate, { throwIfNoEntry: false })?.isFile());
 }

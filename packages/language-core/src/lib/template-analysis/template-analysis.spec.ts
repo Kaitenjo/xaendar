@@ -235,6 +235,14 @@ describe('analyzeTemplate', () => {
     }
   }, TIMEOUT);
 
+  it('resolves an import of a folder to its index file', async () => {
+    project.write('src/units/index.ts', 'export const UNIT = \'kg\';\n');
+    const { analysis } = await project.analyze('@import { UNIT } from \'./units\';\n<p>{ UNIT }</p>');
+
+    expect(analysis!.errors).toEqual([]);
+    expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'UNIT', modulePath: normalizeFileName(project.path('src/units/index.ts')) })]);
+  }, TIMEOUT);
+
   it('resolves the imports with the options of the tsconfig.json once it changes, e.g. a paths alias added', async () => {
     const original = readFileSync(project.path('tsconfig.json'), 'utf8');
     project.write('lib2/thing.ts', 'export const THING = 1;\n');
