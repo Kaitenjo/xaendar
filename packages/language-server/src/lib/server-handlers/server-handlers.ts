@@ -130,10 +130,16 @@ export class XaendarLanguageServer {
 
   /**
    * Validates a template again after a change, or applies the change of a TypeScript file to the templates depending on it.
+   * A document that is not a file on disk, such as the copy of a file a diff shows (`git:`), is left out: its text would
+   * replace the one of the file.
    *
    * @param document - The changed document.
    */
   public async onDidChangeContent(document: TextDocument): Promise<void> {
+    if (!isFile(document)) {
+      return;
+    }
+
     if (isTemplate(document)) {
       this._scheduleValidation(document.uri);
     } else {
@@ -144,11 +150,16 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Forgets a closed template, or reads the file on disk again for a closed TypeScript file.
+   * Forgets a closed template, or reads the file on disk again for a closed TypeScript file. A document that is not a
+   * file on disk is left out, as by `onDidChangeContent`.
    *
    * @param document - The closed document.
    */
   public async onDidClose(document: TextDocument): Promise<void> {
+    if (!isFile(document)) {
+      return;
+    }
+
     if (isTemplate(document)) {
       this._validations.cancel(document.uri);
       this._analyses.delete(document.uri);
@@ -604,6 +615,16 @@ export class XaendarLanguageServer {
   private _scheduleValidation(uri: string): void {
     this._validations.schedule(uri, () => this.validate(uri));
   }
+}
+
+/**
+ * Tells whether a document is a file on disk, not a copy a client shows under another scheme, such as `git:`.
+ *
+ * @param document - The document.
+ * @returns `true` if the document is a file.
+ */
+function isFile(document: TextDocument): boolean {
+  return document.uri.startsWith('file:');
 }
 
 /**

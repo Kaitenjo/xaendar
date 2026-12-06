@@ -41,8 +41,8 @@ describe('extension', () => {
       debug: { module: '/extension/server/server.cjs', transport: 1, options: { execArgv: ['--nolazy', '--inspect=6009'] } }
     });
     expect(clientOptions.documentSelector).toEqual([
-      { language: 'html', pattern: '**/*.xd.component.html' },
-      { language: 'typescript', pattern: '**/*.xd.component.ts' }
+      { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
+      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
     ]);
     expect(workspace.createFileSystemWatcher).toHaveBeenCalledWith('**/*.ts');
     expect(workspace.createFileSystemWatcher).toHaveBeenCalledWith('**/xaendar.json');

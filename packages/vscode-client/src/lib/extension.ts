@@ -36,9 +36,10 @@ export function activate(context: ExtensionContext): void {
   };
 
   const clientOptions: LanguageClientOptions = {
+    // Only the files on disk: the copies of a diff (git:) or of the timeline would replace the text the server reads for them
     documentSelector: [
-      { language: 'html', pattern: '**/*.xd.component.html' },
-      { language: 'typescript', pattern: '**/*.xd.component.ts' }
+      { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
+      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
     ],
     synchronize: {
       fileEvents: [

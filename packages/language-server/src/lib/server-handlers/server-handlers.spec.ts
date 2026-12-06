@@ -174,6 +174,20 @@ describe('XaendarLanguageServer', () => {
     expect(logged.slice(2).map(message => message.split('\n')[0]).sort()).toEqual(['Xaendar: Error: analysis', 'Xaendar: Error: decorators']);
   });
 
+  it('leaves out the documents that are not files on disk, such as the copies a diff shows', async () => {
+    const copy = TextDocument.create(`git:${pathOf(COMPONENT_URI)}?%7B%22ref%22%3A%22HEAD%22%7D`, 'typescript', 1, 'class App {}');
+    const { server, connection } = setup(copy);
+
+    await server.onDidChangeContent(copy);
+    await server.onDidClose(copy);
+    await vi.advanceTimersByTimeAsync(250);
+
+    expect(setDocumentOverlay).not.toHaveBeenCalled();
+    expect(removeDocumentOverlay).not.toHaveBeenCalled();
+    expect(invalidateTemplateMetadata).not.toHaveBeenCalled();
+    expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+  });
+
   describe('onInitialize', () => {
     it('declares the capabilities of the server', () => {
       const { server } = setup();
