@@ -404,6 +404,32 @@ describe('effect', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     });
 
+    it('stops re-running after disposal when created in the run of another effect, which it is no dependency of', async () => {
+      const other = new Signal.State(0);
+      const state = new Signal.State(0);
+      const outer = vi.fn();
+      const inner = vi.fn();
+      let disposeInner: () => void = () => undefined;
+      const disposeOuter = effect(() => {
+        outer(other.get());
+        disposeInner = effect(() => { inner(state.get()); });
+      });
+
+      state.set(1);
+      await flushMicrotasks();
+      expect(inner).toHaveBeenCalledTimes(2);
+      expect(outer).toHaveBeenCalledOnce();
+
+      disposeInner();
+      state.set(2);
+      await flushMicrotasks();
+      state.set(3);
+      await flushMicrotasks();
+
+      expect(inner).toHaveBeenCalledTimes(2);
+      disposeOuter();
+    });
+
     it('does nothing when called a second time', () => {
       const onCleanup = vi.fn();
       const dispose = effect(() => {}, { onCleanup });

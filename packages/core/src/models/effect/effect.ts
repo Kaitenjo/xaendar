@@ -135,7 +135,9 @@ function defineEffectClass() {
 
     /**
      * Watches the effect, then runs it a first time, synchronously, so that it runs again whenever a signal it read
-     * changes, also when it reads none at first.
+     * changes, also when it reads none at first. The run is never a dependency of a computation running around it (an
+     * effect created in the run of another one), which would keep it live once disposed: as {@link _runBinding}, it is
+     * untracked only when one is running.
      *
      * @throws The exception thrown by the first run: the effect is no longer watched.
      */
@@ -143,7 +145,7 @@ function defineEffectClass() {
       const watcher = this._watcher = new Signal.subtle.Watcher(queueWatcher);
       watcher.watch(this);
       try {
-        this.get();
+        Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
       } catch (error) {
         // The caller gets no effect to dispose: stop watching, or the effect would re-run forever
         watcher.unwatch(this);
