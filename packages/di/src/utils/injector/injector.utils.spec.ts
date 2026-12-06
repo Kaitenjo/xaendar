@@ -167,6 +167,25 @@ describe('providers', () => {
     expect(inject(child(section), Store)).toBe(inject(page, CartStore));
   });
 
+  it('reads the kind of a provider by what it holds, an undefined field of another kind written by plain code passed over', () => {
+    class Logger {
+      public [Symbol.dispose] = vi.fn();
+    }
+
+    const page = connect([
+      { token: API_URL, factory: () => 'made', value: undefined } as never,
+      { token: Logger, class: Logger, existing: undefined } as never,
+      { token: Counter, value: undefined, factory: undefined } as never
+    ]);
+    const logger = inject(page, Logger);
+
+    expect(inject(page, API_URL)).toBe('made');
+    expect(logger).toBeInstanceOf(Logger);
+    expect(inject(page, Counter)).toBeUndefined();
+    disposeProviders(page);
+    expect(logger[Symbol.dispose]).toHaveBeenCalledOnce();
+  });
+
   it('lets the provider given last win for the same token', () => {
     const page = connect([{ token: API_URL, value: 'first' }, { token: API_URL, value: 'last' }]);
     expect(inject(page, API_URL)).toBe('last');

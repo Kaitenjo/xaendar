@@ -6,6 +6,7 @@ import type { InjectionNode } from '../../types/injection-node.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { ProvideOptions } from '../../types/provide-options.type';
+import type { ProviderFields } from '../../types/provider-fields.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
@@ -1263,8 +1264,9 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
  * @throws What the class, the factory or the lookup of the existing token throws.
  */
 function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, token: Token<unknown>): unknown {
-  if (typeof provider !== 'function' && 'value' in provider) {
-    return provider.value;
+  const record = provider as ProviderFields;
+  if (typeof provider !== 'function' && !createsValue(provider) && record.existing === undefined) {
+    return record.value;
   }
 
   const previous = creator;
@@ -1275,19 +1277,12 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
       return new provider();
     }
 
-    if ('existing' in provider) {
-      return lookup(owner, provider.existing, 0);
+    if (record.existing !== undefined) {
+      return lookup(owner, record.existing, 0);
     }
 
-    /*
-      the type of a provider says it holds a class or a factory; the factory receives the node as the public type
-      says, which is a node of the server DOM on the server
-    */
-    if ('class' in provider) {
-      return new provider.class();
-    }
-
-    return provider.factory(owner as Node);
+    // The factory receives the node as the public type says, which is a node of the server DOM on the server
+    return record.class !== undefined ? new record.class() : record.factory!(owner as Node);
   } finally {
     creator = previous;
     creating.pop();
@@ -1630,7 +1625,7 @@ function createState(providers: readonly GivenProvider[]): unknown[] {
  * @returns `true` when it creates its value.
  */
 function createsValue(provider: GivenProvider | ProviderRecord): boolean {
-  return typeof provider === 'function' || (!('value' in provider) && !('existing' in provider));
+  return typeof provider === 'function' || (provider as ProviderFields).class !== undefined || (provider as ProviderFields).factory !== undefined;
 }
 
 /**
