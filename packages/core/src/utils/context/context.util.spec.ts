@@ -12,7 +12,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
-import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
+import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -1005,6 +1005,23 @@ describe('branches rendered inline', () => {
     expect(bindingsBase(scope)).toBe(HEADER + 1);
     expect(scope[PARENT_NODE]).toBe(parent);
     expect(scope[CLEANUP]).toBeNull();
+  });
+
+  it('keeps among the cleanups of the scope those added as its own while the branch renders', () => {
+    const scope = _scope(null, AREA_LAYOUT);
+    const own = vi.fn<() => void>();
+    const branch = branchOf((_parentNode, context) => {
+      addOwnCleanup(context, own);
+      return undefined;
+    });
+
+    renderInline(scope, branch, document.createElement('div'), null, CREATE_NODES);
+    clearInline(scope, branch, true, null);
+    expect(own).not.toHaveBeenCalled();
+    expect(scope[CLEANUP]).toBe(own);
+
+    clear(scope);
+    expect(own).toHaveBeenCalledOnce();
   });
 
   it('gets the scope back when the branch throws', () => {

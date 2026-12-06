@@ -3,7 +3,7 @@ import type { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { Unlistener } from '../../types/unlistener.type';
 import { _getComponentRuntime } from '../component-runtime/component-runtime.util';
-import { addCleanup, releaseCleanup } from '../context/context.util';
+import { addOwnCleanup, releaseCleanup } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
@@ -143,7 +143,7 @@ export function restartInstanceCreations(owner: object, name: string, context: _
     if (!effect.released) {
       effects[kept++] = effect;
       effect.effect = _getComponentRuntime().effect(effect.fn, effect.options);
-      addCleanup(context, effect.effect);
+      addOwnCleanup(context, effect.effect);
     }
   }
 

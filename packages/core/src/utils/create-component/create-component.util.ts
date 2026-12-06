@@ -15,7 +15,7 @@ import type { ExposableBindings } from '../../types/create-component/exposable-b
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { ScopeHolder } from '../../types/scope-holder.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
-import { _scope, addCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { _resolveHostDirectives } from '../host-directives/host-directives.util';
 import { _toPropertyName } from '../input-names/input-names.util';
@@ -92,7 +92,7 @@ export function _createComponent<
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
   const holder: ScopeHolder = { scope: context };
   if (owner) {
-    addCleanup(owner(), holder);
+    addOwnCleanup(owner(), holder);
   }
 
   const { attributes, events, conditionalBindings, directives } = bindings;

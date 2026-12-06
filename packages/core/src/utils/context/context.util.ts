@@ -638,6 +638,22 @@ export function addCleanup(scope: _Context, cleanup: Cleanup): void {
 }
 
 /**
+ * Registers what a scope runs or disposes when it is cleared, as {@link addCleanup}, but always among the cleanups of
+ * the scope itself, never in the slot of a branch being rendered inline into it (see {@link renderInline}): what code
+ * of a component or of a directive creates (`effect()`, `createComponent()`) lives as long as the component or the
+ * directive, whichever template is rendering when that code runs. A child of the branch dispatching an event its
+ * parent handles at once, a method an expression calls, run the code of the parent while the branch renders into the
+ * scope of the parent: routed to the branch, its effect was disposed when the branch was hidden, or lost in a slot
+ * nothing walks when the branch reserves none.
+ *
+ * @param scope - The scope.
+ * @param cleanup - The cleanup to register.
+ */
+export function addOwnCleanup(scope: _Context, cleanup: Cleanup): void {
+  pushCleanup(scope, CLEANUP, cleanup);
+}
+
+/**
  * Unregisters a cleanup registered with {@link addCleanup}, so that it no longer runs when the scope is cleared.
  *
  * @param scope - The scope.
@@ -769,10 +785,10 @@ export function moveTo(scope: _Context, target: _Context): void {
   const cleanup = scope[CLEANUP];
   if (Array.isArray(cleanup)) {
     for (let i = 0; i < cleanup.length; i++) {
-      addCleanup(target, cleanup[i]);
+      addOwnCleanup(target, cleanup[i]);
     }
   } else if (cleanup) {
-    addCleanup(target, cleanup);
+    addOwnCleanup(target, cleanup);
   }
 
   scope[CLEANUP] = null;

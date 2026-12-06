@@ -13,7 +13,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent } from '../../utils/context/context.util';
+import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
@@ -230,7 +230,7 @@ export class CustomElement extends HTMLElement {
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
-    addCleanup(this._context, effect);
+    addOwnCleanup(this._context, effect);
     // Before its first connection: no code of the component runs again to create it after a removal
     if (this._state === 'idle' || this._state === 'hydrating') {
       const kept = keepInstanceEffect(this, fn, options, effect);

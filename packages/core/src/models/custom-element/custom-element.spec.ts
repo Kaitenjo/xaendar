@@ -12,9 +12,11 @@ import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
 import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { ElementProperties } from '../../types/element-types/element-properties.type';
+import type { Branch } from '../../types/if/branch.type';
+import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
-import { EMPTY_LAYOUT, _scope, addCleanup, forEachChild, mountNode } from '../../utils/context/context.util';
+import { EMPTY_LAYOUT, _scope, addCleanup, clearInline, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
@@ -1088,6 +1090,37 @@ describe('CustomElement', () => {
       document.body.appendChild(element);
       expect(spy).toHaveBeenCalledTimes(3);
       element.remove();
+    });
+
+    it('keeps an effect and a component created while a branch renders inline into its scope until the element is removed, not until the branch is hidden', async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const { element } = createWithHooks({});
+      document.body.appendChild(element);
+      let child!: InstanceType<typeof Child>;
+      // A branch reserving no slot for cleanups, as one without listeners: code of the component runs while it renders
+      const branch: Branch & InlineBranch = {
+        block: () => {
+          element.effect(() => spy(state.get()));
+          child = element.createComponent(Child, { target: document.body }).element;
+          return undefined;
+        },
+        base: HEADER, size: 0, nodes: []
+      };
+
+      renderInline(element._context, branch, element.shadowRoot as unknown as HTMLElement, null, CREATE_NODES);
+      clearInline(element._context, branch, true, null);
+      state.set(1);
+      await flush();
+      expect(spy.mock.calls).toEqual([[0], [1]]);
+      expect(child.destroyed).not.toHaveBeenCalled();
+
+      element.remove();
+      state.set(2);
+      await flush();
+      expect(spy.mock.calls).toEqual([[0], [1]]);
+      expect(child.destroyed).toHaveBeenCalledOnce();
+      expect(Object.keys(element._context)).not.toContain('NaN');
     });
 
     it('creates again the effects created before the first connection before onInit, those of onInit once per connection', () => {
