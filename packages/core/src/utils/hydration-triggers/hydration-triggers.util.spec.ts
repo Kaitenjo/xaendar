@@ -859,6 +859,29 @@ describe('deferElementHydration', () => {
       vi.useFakeTimers();
     });
 
+    it('replays an event kept for an element that a later event of the same replay hydrates', async () => {
+      vi.useRealTimers();
+      const [waiting, trigger] = ['x-a', 'x-b'].map(tag => document.body.appendChild(document.createElement(tag)));
+      let waits = true;
+      Object.assign(waiting, { [WAITS_FOR_HYDRATION]: () => waits });
+      recordClick(waiting);
+      recordClick(trigger);
+      const replayed = vi.fn();
+      waiting.addEventListener('click', replayed);
+      trigger.addEventListener('click', () => {
+        waits = false;
+        replayContractEvents();
+      });
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+      await Promise.resolve();
+
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
     it('does nothing in a page without the contract', () => {
       expect(() => replayContractEvents()).not.toThrow();
     });

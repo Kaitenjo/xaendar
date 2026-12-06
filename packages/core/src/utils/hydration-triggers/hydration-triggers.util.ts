@@ -407,18 +407,20 @@ function recreateEvent(event: Event): Event {
  */
 function replayReadyEvents(): void {
   replayScheduled = false;
-  // Taken out before the replay: a replayed event hydrating a component makes it replay what is left, which is nothing
+  // Taken out before the replay: a replayed event hydrating a component makes it replay what is left, the events kept
+  // so far, which the element taking its own may have filtered meanwhile
   const events = contractEvents!;
   contractEvents = undefined;
-  const waiting = new Array<_ContractEvent>();
   for (let i = 0; i < events.length; i++) {
     waitsAround(events[i].path)
-      ? waiting.push(events[i])
+      ? (contractEvents ??= []).push(events[i])
       : replayEvent(events[i]);
   }
 
   // Nothing left to replay: the events and the nodes of their paths are released
-  contractEvents = waiting.length ? waiting : undefined;
+  if (!contractEvents?.length) {
+    contractEvents = undefined;
+  }
 }
 
 /**
