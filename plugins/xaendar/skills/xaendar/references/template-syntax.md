@@ -388,7 +388,7 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
   | a signal passed as an argument, `[(x)]` | `x`, without the call |
 
   The compiler reports a signal read without `()` only where the type does not fit (a binding to a typed input: `Type 'InputSignal<string>' does not satisfy the expected type 'string'`): `@if (loading)` and `{ label }` compile and misbehave at runtime.
-- A member named like a global (`name`, `location`, `history`), inherited ones included, hides the global in the template. Read the global as `window.location` or `globalThis.location`.
+- A member named like a global (`name`, `location`, `history`), inherited ones included, hides the global in the template, the ones of the element and of `Object` too: `(click)="focus()"` calls the component's `focus()`, not `window.focus()` (same for `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`). Read the global as `window.location` or `globalThis.location`. A listener never calls a global: `(click)="alert(x)"` is an error, call a method of the component.
 
 ## What does not exist
 

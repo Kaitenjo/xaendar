@@ -1149,6 +1149,37 @@ describe('typeCheckElement structural directives', () => {
       expect(declaration.mappings).toContainEqual({ columnStart: 47, columnEnd: 52, original: at(template, 'click') });
     });
 
+    it('resolves the keys of a handler as the generated code does, mapping each name read', () => {
+      const template = '<div (click)="handlers[kind]()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.handlers[root.kind]();');
+      expect(call.mappings).toContainEqual({ columnStart: 0, columnEnd: 24, original: at(template, 'handlers[kind]') });
+      expect(call.mappings).toContainEqual({ columnStart: 19, columnEnd: 23, original: at(template, 'kind') });
+    });
+
+    it('reads on the component a handler named like a global, a member inherited from the element shadowing it or not', () => {
+      const createContext = (...shadowingMembers: string[]) => {
+        const context = new TypeCheckContext();
+        context.strictEvents = false;
+        shadowingMembers.forEach(name => context.addShadowingMember(name));
+        return context;
+      };
+      const context = createContext('focus');
+      const call = (template: string, typeCheckContext = createContext()) => typeCheckElement(parse(template), processNode, typeCheckContext)[0].text;
+
+      expect(call('<div (click)="focus()"></div>', context)).toBe('root.focus();');
+      expect(call('<div (click)="focus()"></div>')).toBe('root.focus();');
+      expect(call('<div (click)="console.log(title)"></div>')).toBe('root.console.log(root.title);');
+    });
+
+    it('maps a handler named like a global onto its name, past the receiver', () => {
+      const template = '<div (click)="alert(1)"></div>';
+      const [call] = run(template);
+
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 10, original: at(template, 'alert') });
+    });
+
     it('types a key event by its event, mapping the event onto the beginning of its name', () => {
       const template = '<input (keydown.enter)="save($event.key)" />';
       const [, declaration] = run(template);

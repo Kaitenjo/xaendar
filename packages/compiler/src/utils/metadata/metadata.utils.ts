@@ -416,7 +416,7 @@ function findNativeClassError(klass: ResolvedClass, extended: string | undefined
  * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
  * @returns The name of the native class, `undefined` when the chain cannot be followed up to it.
  */
-function findNativeClass(klass: ResolvedClass, compilerOptions: CompilerOptions | undefined): string | undefined {
+export function findNativeClass(klass: ResolvedClass, compilerOptions: CompilerOptions | undefined): string | undefined {
   const visitedClasses = new Set<ClassDeclaration>();
   let current: ResolvedClass | undefined = klass;
   while (current && !visitedClasses.has(current.declaration)) {

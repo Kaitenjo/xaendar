@@ -1,4 +1,4 @@
-import { ClassElement, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
+import { ClassElement, CompilerOptions, EntityName, Expression, FunctionDeclaration, Identifier, ModifierFlags, Node, PropertyDeclaration, SourceFile, Statement, SyntaxKind, TypeNode, VariableDeclaration, forEachChild, getCombinedModifierFlags, isArrowFunction, isCallExpression, isFunctionDeclaration, isFunctionExpression, isGetAccessorDeclaration, isIdentifier, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isMethodDeclaration, isNamespaceImport, isPropertyAccessExpression, isPropertyDeclaration, isQualifiedName, isStringLiteralLike, isTypeReferenceNode, isVariableStatement } from 'typescript';
 import { GLOBAL_IDENTIFIERS } from '../../generator/utils/generator/generator.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
@@ -8,6 +8,8 @@ import type { ResolvedClass } from '../../types/resolved-class.type';
 import type { ResolvedDeclaration } from '../../types/resolved-declaration.type';
 import type { SignalImportBindings } from '../../types/signal-import-bindings.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
+import { getNativeClassMembers, HTML_ELEMENT } from '../dom-members/dom-members.utils';
+import { findNativeClass } from '../metadata/metadata.utils';
 import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, isExportedAs, resolveBaseClass, resolveModuleExport, resolveReference } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
@@ -87,7 +89,23 @@ export function extractComponentMembers(sourceFile: SourceFile, classDeclaration
   const chain = collectClassChain({ sourceFile, declaration: classDeclaration }, context);
   const signals = collectSignalMembers(chain, context);
   const reactiveMembers = [...signals, ...collectReactiveMethods(chain, new Set(signals), context)];
-  return { reactiveMembers, shadowingMembers: collectShadowingMembers(chain), dependencies: [...context.dependencies] };
+  const shadowingMembers = [...new Set([...collectNativeShadowingMembers(chain[0], compilerOptions), ...collectShadowingMembers(chain)])];
+  return { reactiveMembers, shadowingMembers, dependencies: [...context.dependencies] };
+}
+
+/**
+ * Collects the members a component inherits from the native class it extends (`HTMLElement`, through `CustomElement`,
+ * or the class `customElementOf(…)` gives it) and from `Object.prototype`, which no declaration of a class gives, named
+ * like a global identifier: `focus`, `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`. A template reading
+ * one of them reads the member, as a handler calling it calls the method of the component, not the one of `window`.
+ *
+ * @param farthest - The farthest base class of the chain that could be resolved.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @returns The names of the members.
+ */
+function collectNativeShadowingMembers(farthest: ResolvedClass, compilerOptions: CompilerOptions): string[] {
+  const members = [...getNativeClassMembers(findNativeClass(farthest, compilerOptions) ?? HTML_ELEMENT), ...Object.getOwnPropertyNames(Object.prototype)];
+  return members.filter(name => GLOBAL_IDENTIFIERS.has(name));
 }
 
 /**

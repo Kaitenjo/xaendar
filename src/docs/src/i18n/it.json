@@ -3447,7 +3447,7 @@
         "edgeCases": {
           "title": "Casi limite",
           "example1": "Membri con il nome di un globale",
-          "p1": "Un membro con il nome di un globale, come <code>history</code>, <code>location</code> o <code>name</code>, nasconde il globale nel template: <code>{ location }</code> legge il membro. Per leggere il globale, scrivi <code>globalThis.location</code> o <code>globalThis.location</code>. I membri ereditati nascondono i globali allo stesso modo.",
+          "p1": "Un membro con il nome di un globale, come <code>history</code>, <code>location</code> o <code>name</code>, nasconde il globale nel template: <code>{ location }</code> legge il membro. Per leggere il globale, scrivi <code>window.location</code> o <code>globalThis.location</code>. I membri ereditati nascondono i globali allo stesso modo, compresi quelli dell'elemento e di <code>Object</code>: <code>(click)=\"focus()\"</code> chiama il <code>focus()</code> del componente, non quello di <code>window</code>, e così <code>scrollTo</code>, <code>dispatchEvent</code>, gli handler <code>on…</code> e <code>toString</code>.",
           "callout1": {
             "heading": "Controlli strict dal tsconfig.json",
             "p1": "Il template viene controllato con le opzioni strict del progetto. Con <code>noUncheckedIndexedAccess</code>, una proprietà di un <code>Record</code> può essere undefined; un membro <code>readonly</code> ha il tipo letterale del suo valore, quindi confrontarlo con un altro letterale viene segnalato. I messaggi mostrano il membro con il prefisso <code>root.</code>."

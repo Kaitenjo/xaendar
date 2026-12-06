@@ -3447,7 +3447,7 @@
         "edgeCases": {
           "title": "Edge cases",
           "example1": "Members named like globals",
-          "p1": "A member named like a global, such as <code>history</code>, <code>location</code> or <code>name</code>, hides the global in the template: <code>{ location }</code> reads the member. To read the global, write <code>window.location</code> or <code>globalThis.location</code>. Inherited members hide globals the same way.",
+          "p1": "A member named like a global, such as <code>history</code>, <code>location</code> or <code>name</code>, hides the global in the template: <code>{ location }</code> reads the member. To read the global, write <code>window.location</code> or <code>globalThis.location</code>. Inherited members hide globals the same way, the ones of the element and of <code>Object</code> included: <code>(click)=\"focus()\"</code> calls the <code>focus()</code> of the component, not the one of <code>window</code>, and so do <code>scrollTo</code>, <code>dispatchEvent</code>, the <code>on…</code> handlers and <code>toString</code>.",
           "callout1": {
             "heading": "Strict checks from tsconfig.json",
             "p1": "The template is checked with the strict options of the project. With <code>noUncheckedIndexedAccess</code>, a property of a <code>Record</code> may be undefined; a <code>readonly</code> member has the literal type of its value, so comparing it with another literal is flagged. The messages show the member with a <code>root.</code> prefix."

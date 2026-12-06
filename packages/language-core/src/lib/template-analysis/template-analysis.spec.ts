@@ -134,7 +134,10 @@ describe('analyzeTemplate', () => {
     project.write('src/shadowing.ts', 'export class Shadowing { history = 1; }\n');
     const components = new Map([[project.path('src/shadowing.ts'), ['Shadowing']]]);
 
-    expect((await analyzeTemplate(project.path('src/ssr/a.html'), 'a', components)).analysis).toMatchObject({ ssr: true, shadowingMembers: ['history'] });
+    const { analysis } = await analyzeTemplate(project.path('src/ssr/a.html'), 'a', components);
+
+    expect(analysis!.ssr).toBe(true);
+    expect(analysis!.shadowingMembers).toEqual(expect.arrayContaining(['history', 'focus']));
     expect((await analyzeTemplate(project.path('src/b.html'), 'a', components)).analysis!.ssr).toBeUndefined();
   });
 

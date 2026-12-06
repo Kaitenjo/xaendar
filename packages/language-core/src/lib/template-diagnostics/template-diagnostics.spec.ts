@@ -469,6 +469,18 @@ describe('getTemplateDiagnostics of a cast followed by a comment', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the handler of an event', () => {
+  it('calls the methods the component inherits from HTMLElement, and resolves the keys of the handler', async () => {
+    expect(await diagnose('<button (click)="focus()"></button><button (click)="scrollTo(0, 0)"></button><button (click)="items[title.length].name.at(0)"></button>')).toEqual([]);
+  }, TIMEOUT);
+
+  it('rejects a handler calling a global the component does not declare', async () => {
+    expect(await diagnose('<button (click)="alert(title)"></button>')).toEqual([
+      ['alert', 'Property \'alert\' does not exist on type \'App\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics unused imports', () => {
   it('reports the imports the template never uses as unnecessary, not as problems', async () => {
     const source = '@import { Child } from \'./child\';\n@import { Tooltip, Media as M } from \'./directives\';\n<my-child label="a" @@tooltip></my-child>';

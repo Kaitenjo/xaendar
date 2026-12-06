@@ -1,7 +1,8 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
-import { isIdentifier } from 'typescript';
-import { resolveExpression } from '../../../generator/utils/generator/generator.utils';
+import { factory, identifierToKeywordKind, isIdentifier, SyntaxKind } from 'typescript';
+import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator/generator.utils';
+import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -40,6 +41,11 @@ import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../ut
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
+
+/**
+ * The receiver of a handler read on the component.
+ */
+const ROOT_RECEIVER = `${ROOT_NODE}.`;
 
 /**
  * Type-checks an element node: emits the type-check lines for its
@@ -1064,6 +1070,48 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
 }
 
 /**
+ * Resolves the handler of an event binding as the generated code does, its keys included (`handlers[kind]` reads
+ * `root.handlers[root.kind]`), but for its head, read on `root` unless it is a member, a variable of the template or a
+ * name the template imports: a listener calls a method of the component, of one of its members or of an element ref,
+ * never a global (`alert`, `console.log`). A head that is a reserved word (`delete`) can only be a method of the
+ * component.
+ *
+ * @param handler - The handler, as written.
+ * @param handlerSpan - The span of the handler in the template.
+ * @param context - Current type-check scope.
+ * @param segments - The mappings of the handler, filled in place: the whole handler onto its span (the handler alone,
+ *   when it is written as is after its receiver), then finer ones.
+ * @returns The resolved handler.
+ */
+function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): string {
+  const head = handler.split(/\?\.|[.[]/)[0];
+  const keyword = identifierToKeywordKind(factory.createIdentifier(head));
+  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
+    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: ROOT_RECEIVER.length + handler.length, original: handlerSpan });
+    return `${ROOT_RECEIVER}${handler}`;
+  }
+
+  const handlerSegments = new Array<LineMapping>();
+  let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
+  let shift = 0;
+  if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
+    // A global, left as written
+    resolved = `${ROOT_RECEIVER}${resolved}`;
+    shift = ROOT_RECEIVER.length;
+  }
+
+  // One to one onto the handler when it is written as is after its receiver, as the editor maps a position through it
+  const start = resolved.endsWith(handler) ? resolved.length - handler.length : 0;
+  segments.push({ columnStart: start, columnEnd: resolved.length, original: handlerSpan });
+  for (let i = 0; i < handlerSegments.length; i++) {
+    const { columnStart, columnEnd, original } = handlerSegments[i];
+    segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original });
+  }
+
+  return resolved;
+}
+
+/**
  * Type-checks an event binding by emitting a call to the handler on `root`, or as written for a handler the template
  * imports, with its resolved arguments, each one cast to the type of its cast, if any (see `castExpression`).
  * When an argument reads `$event`, whole or in part, the call is wrapped in a block declaring `$event` with the type
@@ -1096,11 +1144,8 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     A handler on a variable of the template (`item.set()`, `dialog.showModal()`) or one the template imports (`track()`,
     `analytics.track()`) is called as written, as the generated code does, any other one as a method on the component
   */
-  const head = handler.split(/\?\.|[.[]/)[0];
-  const receiver = context.hasUnresolvableIdentifier(head) || context.getImportedIdentifier(head) ? '' : 'root.';
-  const callee = `${receiver}${handler}(`;
-  const segments: LineMapping[] = [{ columnStart: receiver.length, columnEnd: receiver.length + handler.length, original: handlerSpan }];
-  let call = callee;
+  const segments = new Array<LineMapping>();
+  let call = `${resolveHandler(handler, handlerSpan, context, segments)}(`;
 
   for (let i = 0; i < parameters.length; i++) {
     const separator = i ? ', ' : '';

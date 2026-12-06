@@ -380,14 +380,29 @@ describe('extractComponentMembers', () => {
         }
       `, dir => write(join(dir, 'base.d.ts'), 'export declare class Base { name: string; top: number; other: string; }\n'));
 
-      expect(shadowingMembers).toEqual(['name', 'top', 'status', 'length']);
+      expect(shadowingMembers.slice(-4)).toEqual(['name', 'top', 'status', 'length']);
+    });
+
+    it('lists first the members inherited from the native class and from Object.prototype named like a global identifier', () => {
+      const { shadowingMembers } = extract('class Cmp extends CustomElement { count = 0; }');
+
+      expect(shadowingMembers).toEqual(expect.arrayContaining(['focus', 'blur', 'scrollTo', 'dispatchEvent', 'onclick', 'toString', 'hasOwnProperty']));
+      expect(shadowingMembers).not.toContain('name');
+      expect(shadowingMembers).not.toContain('count');
+    });
+
+    it('lists the members of the native class a customized built-in element extends', () => {
+      const { shadowingMembers } = extract('import { customElementOf } from \'@xaendar/core\';\nclass Cmp extends customElementOf(HTMLButtonElement) { }');
+
+      expect(shadowingMembers).toEqual(expect.arrayContaining(['name', 'focus', 'toString']));
     });
 
     it('lists the signal members named like a global identifier too, which are reactive members as well', () => {
       const { reactiveMembers, shadowingMembers } = extract(`${SIGNALS_IMPORT}class Cmp { name = signal(''); count = signal(0); }`);
 
       expect(reactiveMembers).toEqual(['name', 'count']);
-      expect(shadowingMembers).toEqual(['name']);
+      expect(shadowingMembers).toContain('name');
+      expect(shadowingMembers).not.toContain('count');
     });
   });
 
