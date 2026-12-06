@@ -1,5 +1,5 @@
 import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
-import { createShim, getLanguageService, registerRealFile } from '@xaendar/language-core';
+import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -274,7 +274,8 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
       registerRealFile(componentPath);
 
-      const shim = createShim(new Map([[componentPath, [className]]]), typecheckBody);
+      // A default export, or one renaming the class, is imported by the shim under its name
+      const shim = createShim(new Map([[componentPath, [{ name: className, exportName: findExportName(tsSource, metadata.typescriptNodes.klass) ?? className }]]]), typecheckBody);
       registerShim(componentPath, shim.path);
       const check: TemplateTypeCheck = { componentPath, templatePath, templateSource, shimPath: shim.path, bodyLineOffset: shim.bodyLineOffset, typeCheck: typecheckBody };
       /*

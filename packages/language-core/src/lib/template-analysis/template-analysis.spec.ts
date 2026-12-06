@@ -58,6 +58,15 @@ describe('analyzeTemplate', () => {
     expect(analysis!.dependencies.has(normalizeFileName(project.path('src/child-base.ts')))).toBe(true);
   }, TIMEOUT);
 
+  it('imports a component exported as default, or under another name, by the name it is exported as', async () => {
+    project.write('src/defaults.ts', 'export default class Defaulted { title = \'\'; }\nclass Renamed { title = \'\'; }\nexport { Renamed as Other };\n');
+    const { analysis } = await analyzeTemplate(project.path('src/defaults.html'), '{ title }', new Map([[project.path('src/defaults.ts'), ['Defaulted', 'Renamed']]]));
+    const shim = analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!;
+
+    expect(shim.text).toContain('import { default as Defaulted, Other as Renamed } from \'./defaults\';');
+    expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
+  }, TIMEOUT);
+
   it('types the @let with the value of their expression, the ones reading a signal member of the component or a reactive import too', async () => {
     project.write('src/counter.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport class Counter { count!: Signal<number>; }\n');
     project.write('src/store.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport declare const total: Signal<number>;\n');

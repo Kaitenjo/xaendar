@@ -724,6 +724,17 @@ describe('createTransformHook()', () => {
     expect(state.logError).toHaveBeenCalledWith(expect.any(Error), expect.stringContaining('Failed to inject template into component'));
   });
 
+  it('gives the shim the name the module exports the class as, default included', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}\nexport default FooComponent;');
+    const metadata = createMetadata({ typescriptNodes: { klass: { name: { text: 'FooComponent' } } } as ComponentMetadata['typescriptNodes'] });
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
+    const hook = createTransformHook(createState());
+
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+
+    expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, [{ name: 'FooComponent', exportName: 'default' }]]]), expect.any(Object));
+  });
+
   it('registers the real file and the shim, serving the component at once in the dev server, its template checked by the queue', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     const metadata = createMetadata();
@@ -734,7 +745,7 @@ describe('createTransformHook()', () => {
     expect(await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined)).toEqual({ code: 'original code', map: expect.anything() });
 
     expect(registerRealFile).toHaveBeenCalledWith(COMPONENT_PATH);
-    expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, ['FooComponent']]]), expect.any(Object));
+    expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, [{ name: 'FooComponent', exportName: 'FooComponent' }]]]), expect.any(Object));
     expect(registerShim).toHaveBeenCalledWith(COMPONENT_PATH, '/virtual/foo.__typecheck__.ts');
     expect(state.typeCheckQueue!.queueTemplate).toHaveBeenCalledWith(expect.objectContaining({ componentPath: COMPONENT_PATH, shimPath: '/virtual/foo.__typecheck__.ts' }));
     expect(getLanguageService).not.toHaveBeenCalled();

@@ -7,11 +7,13 @@ import type { ExportCandidate } from '../types/export-candidate.type';
 import type { ImportCandidate } from '../types/import-candidate.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
+import type { ShimClass } from '../types/shim-class.type';
 import type { TemplateImport } from '../types/template-import.type';
 import { findTsConfigPath, loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName, toPosixPath } from '../utils/path/path.utils';
+import { findExportName } from '../utils/export-name/export-name.utils';
 import { createShim } from '../utils/shim/shim.utils';
 import { getSymbolKind } from '../utils/symbol-kind/symbol-kind.utils';
 import { readCustomElements, readSecurity, readSsr, readStrictEvents } from '../utils/xaendar-config/xaendar-config.utils';
@@ -83,13 +85,13 @@ async function analyze(templatePath: string, source: string, components: Readonl
 
   try {
     ast = parseTemplate(source);
-    const { shadowingMembers, reactiveMembers, dependencies } = extractMembers(componentFiles, project, options);
+    const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options);
     const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options);
     // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
     const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings);
-    const shim = createShim(componentFiles, typeCheck, project, shimName);
+    const shim = createShim(classes, typeCheck, project, shimName);
     
     const analysis: TemplateAnalysis = {
       templatePath,
@@ -324,10 +326,11 @@ function listExports(program: Program, fileName: string): ExportCandidate[] | un
  * @param components - The files of the components, mapped to the names of their classes.
  * @param project - The language service of the project.
  * @param compilerOptions - The options of the project.
- * @returns The members named like a global identifier, the members that can read a signal, and the files read to resolve
- *   them, components included.
+ * @returns The members named like a global identifier, the members that can read a signal, the files read to resolve
+ *   them, components included, and the classes of each file with the names it exports them as, for the shim.
  */
-function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[] } {
+function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]> } {
+  const classesOfFiles = new Map<string, ShimClass[]>();
   const shadowingMembers = new Set<string>();
   const reactiveMembers = new Set<string>();
   const dependencies = new Set<string>();
@@ -338,6 +341,11 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
 
     const sourceFile = createSourceFile(fileName, readDocument(fileName) ?? '', ScriptTarget.Latest, true);
     const classes = sourceFile.statements.filter((statement): statement is ClassDeclarationWithName => isClassDeclaration(statement) && !!statement.name && classNames.includes(statement.name.text));
+    // A class the file no longer declares is imported by its name, which TypeScript reports
+    classesOfFiles.set(fileName, classNames.map(name => {
+      const klass = classes.find(declaration => declaration.name.text === name);
+      return { name, exportName: (klass && findExportName(sourceFile, klass)) ?? name };
+    }));
     for (let i = 0; i < classes.length; i++) {
       const members = extractComponentMembers(sourceFile, classes[i], compilerOptions);
       for (let j = 0; j < members.shadowingMembers.length; j++) {
@@ -354,7 +362,7 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
     }
   }
 
-  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies] };
+  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies], classes: classesOfFiles };
 }
 
 /**
