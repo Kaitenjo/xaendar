@@ -24147,7 +24147,7 @@ function isInlineNodeStart(state) {
 }
 
 // ../packages/compiler/src/lexer/lexer/lexer.ts
-var UNANNOUNCED_STATES = /* @__PURE__ */ new Set(["tag-open-name" /* TAG_OPEN_NAME */, "tag-close" /* TAG_CLOSE */, "interpolation" /* INTERPOLATION */]);
+var UNANNOUNCED_STATES = /* @__PURE__ */ new Set(["tag-open-name" /* TAG_OPEN_NAME */, "tag-close" /* TAG_CLOSE */, "interpolation" /* INTERPOLATION */, "import" /* IMPORT */]);
 var Lexer = class {
   /**
    * Creates a new Lexer instance for the given template content.
@@ -24245,7 +24245,7 @@ var Lexer = class {
       throw error;
     }
     if (this._unclosedStart !== void 0) {
-      const detail = "Unexpected end of the template: a tag or an interpolation is not closed";
+      const detail = "Unexpected end of the template: a tag, an interpolation or an @import is not closed";
       throw new TemplateError(`[Lexer] ${this._cursor.getPositionFromCharacterIndex(this._unclosedStart)} - ${detail}`, { start: this._unclosedStart, end: this._input.length }, detail);
     }
     return this._tokens;
