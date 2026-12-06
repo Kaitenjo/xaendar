@@ -5035,6 +5035,10 @@
       "cause": "Un alias di @for scritto con let.",
       "fix": "Scrivi l’alias come index = $index."
     },
+    "[Parser] 'package' is reserved in templates: give the item another name.": {
+      "cause": "Un item o un alias di @for chiamato come una parola riservata in strict mode (let, static, package, interface, private, protected, public, implements, yield, await), come eval o arguments, che il modulo generato, strict, non può dichiarare, o come un nome che il codice generato usa (root, $event, un nome che inizia con __ o $$).",
+      "fix": "Dai all’item o all’alias un altro nome."
+    },
     "[TypeChecker] foreign-thing selector is not associated to any WebComponent imported in the template, nor declared in customElements": {
       "cause": "Un tag con trattino che non è né un componente Xaendar importato dal template né dichiarato in customElements: un @import mancante, o un custom element di un’altra libreria.",
       "fix": "Importa il componente; dichiara i tag di altre librerie nei customElements di xaendar.json."
@@ -5336,11 +5340,11 @@
       "fix": "Dichiarala su un elemento interno, oppure renderizza l’elemento con un @if e dichiara la variabile dentro il blocco."
     },
     "[Parser] '2fields' is not a valid name for an element ref: it must be an identifier.": {
-      "cause": "Un element ref con un nome che non è un identificatore; 'root' is reserved in templates viene segnalato per root, $event e i nomi che iniziano con __ o $$.",
+      "cause": "Un element ref con un nome che non è un identificatore; 'root' is reserved in templates viene segnalato per root, $event, i nomi che iniziano con __ o $$ e le parole che un modulo strict non può dichiarare (let, static, package, eval, arguments…).",
       "fix": "Usa un identificatore che il codice generato non riserva."
     },
     "[Parser] '2total' is not a valid name for a @let: it must be an identifier.": {
-      "cause": "Una @let con un nome che non è un identificatore; 'root' is reserved in templates viene segnalato per root, $event e i nomi che iniziano con __ o $$.",
+      "cause": "Una @let con un nome che non è un identificatore; 'root' is reserved in templates viene segnalato per root, $event, i nomi che iniziano con __ o $$ e le parole che un modulo strict non può dichiarare (let, static, package, eval, arguments…).",
       "fix": "Usa un identificatore che il codice generato non riserva."
     },
     "[Parser] A <template> declares only its name, its parameters and static attributes, e.g. <template column(order: Order) header=\"Total\">: it renders nothing where it is declared, but where a @render calls it": {

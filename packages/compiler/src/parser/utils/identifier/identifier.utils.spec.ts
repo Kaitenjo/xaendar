@@ -23,7 +23,8 @@ describe('assertDeclaredName', () => {
     expect(() => assertDeclaredName('class', span, 'element ref')).toThrow(expect.objectContaining({ cause: span }));
   });
 
-  it.each(['root', '$event', '__probe', '$$item'])('throws for the reserved name %s', name => {
+  // A strict module, the generated code or the type-check, can't declare the words reserved in strict mode
+  it.each(['root', '$event', '__probe', '$$item', 'package', 'let', 'static', 'interface', 'yield', 'await', 'eval', 'arguments'])('throws for the reserved name %s', name => {
     expect(() => assertDeclaredName(name, span, 'element ref')).toThrow(`'${name}' is reserved in templates: give the element ref another name.`);
   });
 });

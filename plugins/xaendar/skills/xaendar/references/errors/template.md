@@ -341,6 +341,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An alias of @for written with let.
 - **Fix:** Write the alias as index = $index.
 
+### `[Parser] 'package' is reserved in templates: give the item another name.`
+
+- **Cause:** An item or an alias of @for named as a word reserved in strict mode (let, static, package, interface, private, protected, public, implements, yield, await), as eval or arguments, which the generated module, strict, cannot declare, or as a name the generated code uses (root, $event, a name starting with __ or $$).
+- **Fix:** Give the item or the alias another name.
+
 ### `[Parser] <input> declares more than one element ref (#first, #second): an element has a single name`
 
 - **Cause:** Two element refs on the same element.
@@ -353,12 +358,12 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] '2fields' is not a valid name for an element ref: it must be an identifier.`
 
-- **Cause:** An element ref named by something other than an identifier; 'root' is reserved in templates is reported for root, $event and the names starting with __ or $$.
+- **Cause:** An element ref named by something other than an identifier; 'root' is reserved in templates is reported for root, $event, the names starting with __ or $$, and the words a strict module cannot declare (let, static, package, eval, arguments…).
 - **Fix:** Use an identifier the generated code does not reserve.
 
 ### `[Parser] '2total' is not a valid name for a @let: it must be an identifier.`
 
-- **Cause:** A @let named by something other than an identifier; 'root' is reserved in templates is reported for root, $event and the names starting with __ or $$.
+- **Cause:** A @let named by something other than an identifier; 'root' is reserved in templates is reported for root, $event, the names starting with __ or $$, and the words a strict module cannot declare (let, static, package, eval, arguments…).
 - **Fix:** Use an identifier the generated code does not reserve.
 
 ### `[Parser] The content of a <template> is static HTML, which the code using the template clones: it cannot interpolate values, render blocks or declare templates. Declare a template with <template name(…)> and render it with @render to bind values`

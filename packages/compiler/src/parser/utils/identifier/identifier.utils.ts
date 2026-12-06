@@ -8,6 +8,13 @@ import type { Span } from '../../../types/span.type';
 const RESERVED_NAMES: ReadonlySet<string> = new Set(['root', '$event']);
 
 /**
+ * The names a module, strict, cannot declare, which JavaScript reads as identifiers elsewhere: the words reserved in
+ * strict mode (`let`, `static`, `package`…), `await` in a module, and `eval` and `arguments`. The generated code
+ * declares the variables of a `@for` as parameters of its track function, and the type-check every variable.
+ */
+const STRICT_MODE_RESERVED_NAMES: ReadonlySet<string> = new Set(['implements', 'interface', 'let', 'package', 'private', 'protected', 'public', 'static', 'yield', 'await', 'eval', 'arguments']);
+
+/**
  * The reserved words of JavaScript, which no identifier can be: `break` to `with`, `null`, `true`, `this`, `enum`…
  */
 const RESERVED_WORDS: ReadonlySet<string> = new Set(Array.from({ length: SyntaxKind.LastReservedWord - SyntaxKind.FirstReservedWord + 1 }, (_value, index) => tokenToString(SyntaxKind.FirstReservedWord + index)!));
@@ -45,7 +52,8 @@ export function isValidIdentifier(name: string): boolean {
 
 /**
  * Ensures a name a template declares, e.g. the one of an element ref, can name it: it is an identifier, and not
- * one the generated code uses for itself (`root`, `$event` and the names starting with `__` or `$$`).
+ * one the generated code uses for itself (`root`, `$event` and the names starting with `__` or `$$`), nor one a strict
+ * module cannot declare (`let`, `static`, `package`, `eval`…, see {@link findReservedName}).
  *
  * @param name - The name.
  * @param span - The span of the name, which the error points to.
@@ -58,7 +66,23 @@ export function assertDeclaredName(name: string, span: Span, kind: string): void
     throw new Error(`'${name}' is not a valid name for ${article} ${kind}: it must be an identifier.`, { cause: span });
   }
 
-  if (RESERVED_NAMES.has(name) || name.startsWith('__') || name.startsWith('$$')) {
-    throw new Error(`'${name}' is reserved in templates: give the ${kind} another name.`, { cause: span });
+  const reserved = findReservedName(name, kind);
+  if (reserved) {
+    throw new Error(reserved, { cause: span });
   }
+}
+
+/**
+ * Tells whether an identifier a template declares is reserved: one the generated code uses for itself (`root`,
+ * `$event` and the names starting with `__` or `$$`), or one a strict module cannot declare (`let`, `static`,
+ * `package`, `eval`…), which would make the generated module fail to parse.
+ *
+ * @param name - The identifier.
+ * @param kind - What the name names, used in the error message, e.g. `item alias`.
+ * @returns The error message, `undefined` when the name is not reserved.
+ */
+export function findReservedName(name: string, kind: string): string | undefined {
+  return RESERVED_NAMES.has(name) || STRICT_MODE_RESERVED_NAMES.has(name) || name.startsWith('__') || name.startsWith('$$')
+    ? `'${name}' is reserved in templates: give the ${kind} another name.`
+    : undefined;
 }

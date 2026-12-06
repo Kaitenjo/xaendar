@@ -16,7 +16,7 @@ import { ForImplicitVariables } from '../../types/nodes/for-implicit-variables.t
 import { ForNode } from '../../types/nodes/for-node.type';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
 import { FOR_IMPLICIT_VARIABLES } from '../../utils/for-variables/for-variables.utils';
-import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
+import { findReservedName, isValidIdentifier } from '../../utils/identifier/identifier.utils';
 import { parseBlockChildren } from '../parse-block-children/parse-block-children.state';
 
 /**
@@ -139,6 +139,11 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
     if (!isValidIdentifier(itemAlias)) {
       throw `'${itemAlias}' is not a valid item alias.`;
     }
+
+    const reserved = findReservedName(itemAlias, 'item');
+    if (reserved) {
+      throw reserved;
+    }
   }
 
   // Validate the iterable as a JS expression.
@@ -218,6 +223,11 @@ function parseImplicitAliases({ text, offset }: ForSection, out: Map<ForImplicit
     const alias = slice(trimmed, 0, eqIndex).trim();
     if (!isValidIdentifier(alias)) {
       throw `'${alias}' is not a valid alias identifier.`;
+    }
+
+    const reserved = findReservedName(alias, `alias of ${implicit}`);
+    if (reserved) {
+      throw reserved;
     }
 
     if (out.has(implicit)) {

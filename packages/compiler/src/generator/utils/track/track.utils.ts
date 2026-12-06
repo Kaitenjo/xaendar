@@ -20,7 +20,7 @@ const CONTEXT_PARAMETER = 'context';
  *
  * No two parameters share a name, which a module would not parse: an item or an alias named `context` is read through
  * the parameter `__context`, the context keeping its own, and the item without alias, which the expression cannot
- * read, takes a name of underscores no alias has (`_`, `__` when an alias is `_`).
+ * read, takes a name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
  *
  * @param node - The `@for` node.
  * @param generatorContext - The context of the scope of the `@for`.

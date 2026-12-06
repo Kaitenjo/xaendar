@@ -230,6 +230,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] 'package' is reserved in templates: give the item another name.",
+    page: 'templates/for'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] <input> declares more than one element ref (#first, #second): an element has a single name',
     page: 'templates/element-refs'
   },

@@ -24,7 +24,7 @@ describe('resolveTrack()', () => {
     const context = new GeneratorContext({} as ContextCache);
 
     expect(resolveTrack(parse('@for (context of items; track context.id) { x }'), context)).toMatchObject({ expression: '__context.id', parameters: 'context, __context, $index, $first, $last, $even, $odd, $count' });
-    expect(resolveTrack(parse('@for (items; track ctx; context = $index, _ = $count, __ = $odd) { x }'), context).parameters).toBe('context, ___, __context, $first, $last, $even, __, _');
+    expect(resolveTrack(parse('@for (items; track ctx; context = $index, _ = $count) { x }'), context).parameters).toBe('context, __, __context, $first, $last, $even, $odd, _');
   });
 });
 
