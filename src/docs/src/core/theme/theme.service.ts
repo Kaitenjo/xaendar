@@ -28,7 +28,12 @@ export class ThemeService {
     this.current.update(value => {
       const next = value === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset['theme'] = next;
-      localStorage.setItem(ThemeService._storageKey, next);
+      try {
+        localStorage.setItem(ThemeService._storageKey, next);
+      } catch {
+        // Storage can be unavailable (e.g. blocked site data): the theme is still applied, it just won't be remembered
+      }
+
       return next;
     });
   }
@@ -44,7 +49,7 @@ export class ThemeService {
       return 'dark';
     }
 
-    let storageValue: string | null | undefined = localStorage.getItem(ThemeService._storageKey);
+    let storageValue = ThemeService._readStoredTheme();
     if (storageValue === 'light' || storageValue === 'dark') {
       document.documentElement.dataset['theme'] = storageValue;
       return storageValue;
@@ -57,5 +62,19 @@ export class ThemeService {
 
     document.documentElement.dataset['theme'] = 'dark';
     return 'dark';
+  }
+
+  /**
+   * Reads the theme the reader chose last.
+   *
+   * @returns The stored value, `null` when there is none or the storage can't be read (e.g. blocked site data, which
+   *   makes reading it throw).
+   */
+  private static _readStoredTheme(): string | null | undefined {
+    try {
+      return localStorage.getItem(ThemeService._storageKey);
+    } catch {
+      return null;
+    }
   }
 }
