@@ -91,9 +91,10 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   private _target!: FormFieldTarget;
   /**
    * Listens to the reset of the form: the form fires `reset` before resetting its fields, so the field is read once the
-   * reset is done.
+   * reset is done, in a task: a reset the user starts runs the microtasks between the listeners and the reset of the
+   * fields.
    */
-  private readonly _onReset = (): void => queueMicrotask(() => this._reset());
+  private readonly _onReset = (): void => void setTimeout(() => this._reset());
 
   /**
    * Creates the directive, exposing the state signals without their `set` (see `Signal.asReadonly`): the ones the

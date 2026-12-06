@@ -18,6 +18,11 @@ type Control = InstanceType<typeof FormFieldDirective>;
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 /**
+ * Lets the tasks queued run.
+ */
+const task = () => new Promise<void>(resolve => setTimeout(resolve));
+
+/**
  * Applies the directive to an element with the validators given, as a template does, and starts it. Its host listeners
  * are bound by the runtime, which the spec does not run: the events are given to the handlers by {@link dispatch}.
  */
@@ -76,12 +81,31 @@ describe('FormFieldDirective', () => {
     expect(setCustomValidity).toHaveBeenLastCalledWith('');
 
     form.dispatchEvent(new Event('reset'));
-    await flush();
+    await task();
     expect([control.untouched(), control.pristine()]).toEqual([true, true]);
 
     control.onDestroy();
     form.dispatchEvent(new Event('reset'));
     expect(setCustomValidity).toHaveBeenLastCalledWith('');
+  });
+
+  it('reads the field once the form reset it, also when the user resets it, the microtasks running before the reset of the fields', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input, [maxLength(2, 'Too long.')]);
+    input.value = 'abc';
+    dispatch(control, 'input');
+    await flush();
+    expect(control.valid()).toBe(false);
+
+    // The order of a reset the user starts: the listeners, the microtasks, then the reset of the fields
+    form.dispatchEvent(new Event('reset'));
+    await flush();
+    input.value = '';
+    await task();
+
+    expect([control.valid(), control.errors(), control.pristine()]).toEqual([true, [], true]);
+    expect(input.validationMessage).toBe('');
   });
 
   it('follows the validators it is given, and stays dirty when the value goes back', async () => {
