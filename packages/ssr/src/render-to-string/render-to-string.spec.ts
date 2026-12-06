@@ -193,6 +193,23 @@ describe('renderToString', () => {
     ].join(''));
   });
 
+  it('writes the pieces of the content of an element not decoded so that no two of them side by side end it', async () => {
+    class CodeElement extends CustomElement {
+      public lt = '<';
+      public rest = '/xmp><img src=x onerror=alert(1)>';
+    }
+    customElements.define('code-sample', CodeElement);
+    _defineServerRender(CodeElement, await compile('<xmp>&lt;{ rest }</xmp><xmp>{ lt }{ rest }</xmp><xmp>{ lt }/{ rest.slice(1) }</xmp>'));
+
+    expect(await renderToString(CodeElement)).toBe([
+      '<code-sample><template shadowrootmode="open">',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '<xmp><\\/xmp><img src=x onerror=alert(1)></xmp>',
+      '</template></code-sample>'
+    ].join(''));
+  });
+
   it('writes a static value of an input an attribute writes into the attribute, which the component converts on the server too', async () => {
     const metadata: DecoratorMetadataObject = {};
     class SizeElement extends CustomElement {

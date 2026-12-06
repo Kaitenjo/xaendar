@@ -38,6 +38,8 @@ describe('escape helpers', () => {
 
   it('writes the value of an interpolation in a raw text element as it is, except for its end tag', () => {
     expect(_escapeRawText('a < b </style>', 'style')).toBe('a < b <\\/style>');
+    expect(_escapeRawText('/style><img>', 'style')).toBe('\\/style><img>');
+    expect(_escapeRawText('a</st', 'style')).toBe('a<\\/st');
     expect(_escapeRawText(1, 'script')).toBe('1');
     expect(_escapeRawText(undefined, 'script')).toBe('');
   });

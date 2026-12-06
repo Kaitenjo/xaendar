@@ -36,5 +36,5 @@ No `style` attribute is written in a page: `writeStartTag` moves it into a rule 
 
 ## Serialization and specs
 
-- Serialization follows `@xaendar/internals`: texts escape `& < >` (`null`/`undefined` empty), attributes `& " < >` (`null`/`undefined` not written), raw text elements only neutralize their end tag, void elements get none, a `\n` follows the start tag of `pre`, `textarea`, `listing`. Dynamic parts are marked with core's `_SSR_MARKERS`.
+- Serialization follows `@xaendar/internals`: texts escape `& < >` (`null`/`undefined` empty), attributes `& " < >` (`null`/`undefined` not written), raw text elements only neutralize their end tag, each piece by itself (`escapeRawTextPiece`: the `/` of a `</` or one that pieces side by side could turn into it), void elements get none, a `\n` follows the start tag of `pre`, `textarea`, `listing`. Dynamic parts are marked with core's `_SSR_MARKERS`.
 - End-to-end specs compile real templates: `render-to-string.spec.ts` and `hydration/hydration.spec.ts` (both generators, happy-dom). A new template construct needs a case in both.

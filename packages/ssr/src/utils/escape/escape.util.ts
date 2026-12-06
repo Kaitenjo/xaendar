@@ -1,5 +1,5 @@
 import { _attributeValue } from '@xaendar/core';
-import { escapeAttribute, escapeRawText, escapeText } from '@xaendar/internals';
+import { escapeAttribute, escapeRawTextPiece, escapeText } from '@xaendar/internals';
 
 /**
  * Escapes the value of an interpolation written as text, converted to a string as the browser converts it (see
@@ -40,7 +40,7 @@ export function _ssrAttribute(name: string, value: unknown): string {
 /**
  * Prepares the value of an interpolation written as the text of an element whose content the parser does not decode,
  * such as `<style>`: converted as the browser converts it (see {@link toText}), and written as it is, except for the
- * sequences ending the element.
+ * sequences that could end the element, alone or with the texts around it (`escapeRawTextPiece`).
  *
  * @param value - The value.
  * @param tagName - The tag name of the element.
@@ -48,7 +48,7 @@ export function _ssrAttribute(name: string, value: unknown): string {
  * @throws A `TypeError` for a symbol, as a text node throws it.
  */
 export function _escapeRawText(value: unknown, tagName: string): string {
-  return escapeRawText(toText(value), tagName);
+  return escapeRawTextPiece(toText(value), tagName);
 }
 
 /**

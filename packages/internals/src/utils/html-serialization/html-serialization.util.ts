@@ -64,6 +64,28 @@ export function escapeRawText(value: string, tagName: string): string {
 }
 
 /**
+ * Prepares one piece of the content of an element that the parser does not decode (see {@link escapeRawText}), written
+ * next to other pieces whose text is not known yet: besides the sequences ending the element within the piece, escapes
+ * the slash of a `</` or a `/` that could become one with the pieces around it, a `/` at its start followed by the tag
+ * name or by its beginning, and a `</` at its end followed by the beginning of the tag name.
+ *
+ * N.B. Deliberate: two values written side by side, `<` then `/xmp>`, each harmless alone, would end the element and
+ * write the rest of the second as markup. Do not escape the pieces of one content with {@link escapeRawText} alone.
+ *
+ * @param value - The piece of text.
+ * @param tagName - The tag name of the element containing it.
+ * @returns The piece, without sequences that could end the element.
+ */
+export function escapeRawTextPiece(value: string, tagName: string): string {
+  let prefix = '';
+  for (let i = tagName.length - 1; i >= 0; i--) {
+    prefix = `(?:${tagName[i]}${prefix})?`;
+  }
+
+  return value.replace(new RegExp(`(^|<)/(?=${tagName}|${prefix}$)`, 'gi'), '$1\\/');
+}
+
+/**
  * Tells whether an element of the HTML namespace is a void element, whose end tag is never written.
  *
  * @param tagName - The tag name of the element.

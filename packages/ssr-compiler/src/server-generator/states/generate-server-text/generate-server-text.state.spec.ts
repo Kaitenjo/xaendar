@@ -27,6 +27,11 @@ describe('generateServerText', () => {
     });
   });
 
+  it('escapes a text of such an element by itself, as a piece the values around it could turn into its end tag', () => {
+    expect(generateServerText(parseContent('&lt;/'), { id: 'xmp0', tag: 'xmp' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: '<\\/' }] });
+    expect(generateServerText(parseContent('/xmp>'), { id: 'xmp0', tag: 'xmp' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: '\\/xmp>' }] });
+  });
+
   it('escapes the text of a <noscript>, which an agent without scripts parses as HTML, as the browser renders it as text', () => {
     expect(generateServerText(parseContent('a &lt; b'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: 'a &lt; b' }] });
     expect(generateServerText(parseContent('{ value }'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({
