@@ -1085,17 +1085,42 @@ function runCleanupReporting(cleanup: Cleanup): void {
 
 /**
  * Runs again the bindings a scope keeps in its slots reading a variable changed in the refresh running, reading the
- * identifiers at each binding: the ones a `@let` adds while the scope runs reach the bindings after it.
+ * identifiers at each binding: the ones a `@let` adds while the scope runs reach the bindings after it, and the ones
+ * before it reading them run again (see {@link refreshBefore}).
  *
  * @param scope - The scope.
- * @param sites - The bindings, in the order they were rendered.
+ * @param sites - The bindings, in the order the compiler generated them.
  * @param base - The slot their slots are counted from.
  */
 function refreshSites(scope: _Context, sites: readonly BindingSite[], base: number): void {
-  for (let i = 0; i < sites.length; i++) {
+  refreshSitesReading(scope, sites, base, sites.length, null);
+}
+
+/**
+ * Runs again the bindings among the first ones of a scope reading some identifiers, the ones of the refresh running when
+ * none are given. When one of them, a `@let`, adds identifiers, the bindings after it read them at their turn, and the
+ * ones before it reading them run again.
+ *
+ * N.B. Deliberate: the compiler lists the bindings of a scope in the order it generates them, the children of an
+ * element after the siblings of the element, not in the order they render, so a `@let` nested in an element is listed
+ * after a sibling reading it (`<div>@let b = a + 1;</div><p>{ b }</p>`). Running again the bindings before it costs a
+ * comparison per binding run again, instead of the compiler sorting the bindings by their position in the template.
+ *
+ * @param scope - The scope.
+ * @param sites - The bindings.
+ * @param base - The slot their slots are counted from.
+ * @param end - How many of the first bindings are visited.
+ * @param ids - The identifiers, `null` for the ones of the refresh running, read at each binding.
+ */
+function refreshSitesReading(scope: _Context, sites: readonly BindingSite[], base: number, end: number, ids: readonly number[] | null): void {
+  for (let i = 0; i < end; i++) {
     const site = sites[i];
-    if (site.reads && readsAny(site.reads, changedIds!)) {
+    if (site.reads && readsAny(site.reads, ids ?? changedIds!)) {
+      const before = changedIds!;
       rerunSite(scope, site, base);
+      if (changedIds !== before) {
+        refreshSitesReading(scope, sites, base, i, changedIds!.slice(before.length));
+      }
     }
   }
 }
