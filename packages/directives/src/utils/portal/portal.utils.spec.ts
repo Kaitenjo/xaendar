@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { _releasePlacedNode } from '@xaendar/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { movePortal, openPortal, PORTAL_TAG, resolvePortalTarget } from './portal.utils';
+import { closePortal, movePortal, openPortal, PORTAL_TAG, resolvePortalTarget } from './portal.utils';
 
 /**
  * Renders an element in the shadow root of a host adopting a stylesheet, as a component renders it.
@@ -24,9 +25,10 @@ describe('openPortal', () => {
     const { root, sheet, element } = renderInComponent();
     const target = document.body.appendChild(document.createElement('section'));
 
-    const holder = openPortal(element, target);
+    const { holder, placeholder } = openPortal(element, target);
 
     expect(holder.localName).toBe(PORTAL_TAG);
+    expect(root.firstChild).toBe(placeholder);
     expect(target.lastChild).toBe(holder);
     expect(holder.shadowRoot!.firstChild).toBe(element);
     expect(root.contains(element)).toBe(false);
@@ -34,7 +36,7 @@ describe('openPortal', () => {
     expect(componentSheet).toBe(sheet);
     expect(holderSheet.cssRules[0].cssText).toContain('display: contents');
     // One sheet for every holder
-    expect(openPortal(document.body.appendChild(document.createElement('p')), target).shadowRoot!.adoptedStyleSheets).toEqual([holderSheet]);
+    expect(openPortal(document.body.appendChild(document.createElement('p')), target).holder.shadowRoot!.adoptedStyleSheets).toEqual([holderSheet]);
   });
 
   it('moves the element with moveBefore where the browser has it, so that its components stay connected', () => {
@@ -46,21 +48,62 @@ describe('openPortal', () => {
     Object.defineProperty(Element.prototype, 'moveBefore', { configurable: true, value: moveBefore });
 
     try {
-      const holder = openPortal(element, document.body);
+      const { holder, placeholder } = openPortal(element, document.body);
       movePortal(holder, document.body.appendChild(document.createElement('section')));
+      closePortal(element, { holder, placeholder });
     } finally {
       delete (ShadowRoot.prototype as Partial<ShadowRoot>).moveBefore;
       delete (Element.prototype as Partial<Element>).moveBefore;
     }
 
-    expect(moveBefore).toHaveBeenCalledTimes(2);
+    expect(moveBefore).toHaveBeenCalledTimes(3);
     expect(moveBefore).toHaveBeenCalledWith(element, null);
+    expect(moveBefore).toHaveBeenLastCalledWith(element, expect.any(Comment));
   });
 
   it('appends an element that is not in the document', () => {
     const element = document.createElement('aside');
 
-    expect(openPortal(element, document.body).shadowRoot!.firstChild).toBe(element);
+    expect(openPortal(element, document.body).holder.shadowRoot!.firstChild).toBe(element);
+  });
+});
+
+describe('closePortal', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('puts the element back in its place and removes the holder, while its template still renders it', () => {
+    const { root, element } = renderInComponent();
+    const after = root.appendChild(document.createElement('footer'));
+    const portal = openPortal(element, document.body);
+
+    closePortal(element, portal);
+
+    expect([...root.childNodes]).toEqual([element, after]);
+    expect(portal.holder.isConnected).toBe(false);
+  });
+
+  it('removes the holder with an element that was not in the document', () => {
+    const element = document.createElement('aside');
+    const portal = openPortal(element, document.body);
+
+    closePortal(element, portal);
+
+    expect(element.parentNode).toBe(portal.holder.shadowRoot);
+    expect(document.body.childNodes).toHaveLength(0);
+  });
+
+  it('leaves the holder to the scope that took charge of it, removing only the placeholder', () => {
+    const { root, element } = renderInComponent();
+    const portal = openPortal(element, document.body);
+    // As the scope of the template does when it removes the element
+    _releasePlacedNode(element);
+
+    closePortal(element, portal);
+
+    expect(root.childNodes).toHaveLength(0);
+    expect(portal.holder.parentNode).toBe(document.body);
   });
 });
 
@@ -68,13 +111,13 @@ describe('movePortal', () => {
   it('moves the holder into another target, and leaves it where it is in the same one', () => {
     const holder = document.body.appendChild(document.createElement(PORTAL_TAG));
     const target = document.body.appendChild(document.createElement('section'));
-    const append = vi.spyOn(target, 'append');
+    const insertBefore = vi.spyOn(target, 'insertBefore');
 
     movePortal(holder, target);
     movePortal(holder, target);
 
     expect(holder.parentNode).toBe(target);
-    expect(append).toHaveBeenCalledTimes(1);
+    expect(insertBefore).toHaveBeenCalledTimes(1);
   });
 });
 

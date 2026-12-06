@@ -10,6 +10,11 @@ export type LeavingNode = {
    */
   readonly node: Element;
   /**
+   * The node removed once it left: the node leaving, or the node standing for it where a directive moved it (see
+   * `_placeNode`).
+   */
+  readonly removed: ChildNode;
+  /**
    * The node it is removed from, if it is still there.
    */
   readonly parentNode: Node;

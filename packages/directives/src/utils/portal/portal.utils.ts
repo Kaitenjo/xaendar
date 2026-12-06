@@ -1,3 +1,6 @@
+import { _placeNode, _releasePlacedNode } from '@xaendar/core';
+import type { OpenPortal } from '../../types/open-portal.type';
+
 /**
  * The tag of the element holding the content a portal moves: a plain element, never defined, whose shadow root adopts
  * the stylesheets of the component the content comes from.
@@ -19,19 +22,47 @@ let holderSheet: CSSStyleSheet | undefined;
  * apply to nothing else of the target. The element keeps its bindings, its listeners and its effects, which refer to it
  * and not to its place; with `moveBefore`, the components it holds stay connected, keeping their state.
  *
+ * A comment takes the place of the element, and the holder stands for it in the scope of its template (`_placeNode` of
+ * core): clearing the scope removes the holder as it removes the nodes in place, once the element left (`onLeave`).
+ *
  * @param element - The element, rendered by its template.
  * @param target - The element the holder is appended to.
- * @returns The holder, which the portal moves and removes.
+ * @returns The holder, which the portal moves, and the comment in the place of the element.
  */
-export function openPortal(element: Element, target: Element): HTMLElement {
+export function openPortal(element: Element, target: Element): OpenPortal {
   const holder = document.createElement(PORTAL_TAG);
   const root = holder.attachShadow({ mode: 'open' });
   const source = element.getRootNode();
   holderSheet ??= createHolderSheet();
   root.adoptedStyleSheets = source instanceof ShadowRoot ? [holderSheet].concat(source.adoptedStyleSheets) : [holderSheet];
+  const placeholder = document.createComment('portal');
+  element.parentNode?.insertBefore(placeholder, element);
   target.append(holder);
   move(root, element);
-  return holder;
+  _placeNode(element, holder);
+  return { holder, placeholder };
+}
+
+/**
+ * Closes a portal, as the directive is destroyed. When the scope of its template took charge of the holder (see
+ * `openPortal`), as it removes the element, the holder is left to it: removed at once, or once the element left. Else
+ * the template still renders the element (a conditional binding no longer applies the directive), or its nodes go with
+ * a node removed already: the element goes back to its place, and the holder is removed.
+ *
+ * @param element - The element.
+ * @param portal - The portal of the element.
+ */
+export function closePortal(element: Element, { holder, placeholder }: OpenPortal): void {
+  if (_releasePlacedNode(element)) {
+    const parent = placeholder.parentNode;
+    if (parent) {
+      move(parent, element, placeholder);
+    }
+
+    holder.remove();
+  }
+
+  placeholder.remove();
 }
 
 /**
@@ -72,14 +103,15 @@ export function resolvePortalTarget(target: Element | string | undefined): Eleme
 }
 
 /**
- * Appends a node to another one, moving it with `moveBefore` where the browser has it and the node is in the document,
+ * Inserts a node into another one, moving it with `moveBefore` where the browser has it and the node is in the document,
  * so that the components it holds are not disconnected, which would destroy and render them again.
  *
  * @param parent - The new parent.
  * @param node - The node.
+ * @param reference - The node it is inserted before, `null` to append it.
  */
-function move(parent: Element | ShadowRoot, node: Node): void {
-  node.isConnected && parent.isConnected && 'moveBefore' in parent ? parent.moveBefore(node, null) : parent.append(node);
+function move(parent: ParentNode & Node, node: Node, reference: Node | null = null): void {
+  node.isConnected && parent.isConnected && 'moveBefore' in parent ? parent.moveBefore(node, reference) : parent.insertBefore(node, reference);
 }
 
 /**

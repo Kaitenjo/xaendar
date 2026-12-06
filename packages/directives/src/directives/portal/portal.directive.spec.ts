@@ -58,6 +58,18 @@ describe('PortalDirective', () => {
     expect(second.childNodes).toHaveLength(0);
   });
 
+  it('puts its element back in its place when destroyed while its template still renders it, as a conditional binding stops applying it', async () => {
+    const { element, directive } = apply();
+    const after = document.body.appendChild(document.createElement('footer'));
+
+    directive.afterRender();
+    await flush();
+    expect(document.body.lastElementChild!.localName).toBe('xd-portal');
+    directive.onDestroy();
+
+    expect([...document.body.childNodes]).toEqual([element, after]);
+  });
+
   it('moves its element into the body by default', async () => {
     const { element, directive } = apply();
 

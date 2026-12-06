@@ -166,6 +166,16 @@ let everyScopeLeaves = false;
 const leavingNodes = new Set<Node>();
 
 /**
+ * The nodes a template renders that a directive moved elsewhere, by the node standing for them there (see
+ * {@link _placeNode}): clearing the scope they are at the top of handles that node as it handles the ones in place.
+ * `null` until a node is placed.
+ *
+ * N.B. Deliberate, to save time: read only for a node at the top of a cleared scope that is no longer in its parent,
+ * which nothing else reads. Do not read it for every node.
+ */
+let placedNodes: WeakMap<Node, ChildNode> | null = null;
+
+/**
  * The comment inserted and removed at once beside a node starting to leave (see {@link wakeQueries}), created by the
  * first one.
  */
@@ -428,7 +438,7 @@ export function clearInline(scope: _Context, branch: InlineBranch, detach: boole
     for (let i = nodes.length - 1; i >= 0; i--) {
       const node = scope[base + nodes[i]] as Element | null | undefined;
       const current = node?.parentNode;
-      if (current && (parentNode === null || current === parentNode) && !(leaves && startLeaving(node!, current, scope))) {
+      if (current && (parentNode === null || current === parentNode) && !(leaves && startLeaving(node!, node!, current, scope))) {
         current.removeChild(node!);
       }
     }
@@ -700,8 +710,12 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
     const leaves = holder !== null && scopeLeaves(scope);
     for (let i = nodesEnd(scope) - 1; i >= scope[LAYOUT].nodes; i--) {
       const node = scope[i] as Element | null | undefined;
-      if (node?.parentNode === parentNode && !(leaves && startLeaving(node, parentNode, holder!))) {
-        parentNode.removeChild(node);
+      if (node?.parentNode === parentNode) {
+        if (!(leaves && startLeaving(node, node, parentNode, holder!))) {
+          parentNode.removeChild(node);
+        }
+      } else if (placedNodes !== null && node) {
+        clearPlaced(node, leaves ? holder : null);
       }
     }
   }
@@ -885,6 +899,51 @@ function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): void {
 }
 
 /**
+ * Records that a node a template renders stands elsewhere in the DOM, at a node holding it, as `@@portal` of
+ * `@xaendar/directives` moves an element: clearing the scope the node is at the top of handles the node standing for
+ * it as the ones in place, removing it, or keeping it while the node leaves (see `onLeave`). The scope takes charge of
+ * it then, which {@link _releasePlacedNode} tells.
+ *
+ * @param node - The node, rendered by a template.
+ * @param placed - The node standing for it where it is.
+ */
+export function _placeNode(node: Element, placed: ChildNode): void {
+  placedNodes ??= new WeakMap();
+  placedNodes.set(node, placed);
+}
+
+/**
+ * Forgets a node placed elsewhere (see {@link _placeNode}), telling whether the directive placing it still handles it:
+ * not when clearing the scope it is at the top of took charge of the node standing for it, which it removes.
+ *
+ * @param node - The node.
+ * @returns `true` when the node was still placed: the directive puts it back, or removes what stands for it.
+ */
+export function _releasePlacedNode(node: Element): boolean {
+  return placedNodes !== null && placedNodes.delete(node);
+}
+
+/**
+ * Removes the node standing for a node at the top of a cleared scope that a directive placed elsewhere (see
+ * {@link _placeNode}), or keeps it while the node leaves.
+ *
+ * @param node - The node at the top of the scope, no longer in its parent.
+ * @param holder - The scope holding the block, when the scope's nodes may leave; `null` to remove at once.
+ */
+function clearPlaced(node: Element, holder: _Context | null): void {
+  const placed = placedNodes!.get(node);
+  const parentNode = placed?.parentNode;
+  if (!parentNode) {
+    return;
+  }
+
+  placedNodes!.delete(node);
+  if (!(holder !== null && startLeaving(node, placed!, parentNode, holder))) {
+    parentNode.removeChild(placed!);
+  }
+}
+
+/**
  * Tells whether the nodes at the top of a scope may have registered a handler with `onLeave` (see
  * {@link leavingScopes}).
  *
@@ -905,11 +964,13 @@ function scopeLeaves(scope: _Context): boolean {
  * own, and the node leaves anyway.
  *
  * @param node - The node.
- * @param parentNode - The node it is inserted into.
+ * @param removed - The node removed once it left: the node, or the one standing for it elsewhere (see
+ *   {@link _placeNode}).
+ * @param parentNode - The node `removed` is inserted into.
  * @param holder - The scope holding the block the node belonged to.
  * @returns `true` when the node stays, leaving; `false` when it has to be removed at once.
  */
-function startLeaving(node: Element, parentNode: Node, holder: _Context): boolean {
+function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holder: _Context): boolean {
   const handler = (node as Partial<Record<typeof LEAVE_HANDLER, LeaveHandler>>)[LEAVE_HANDLER];
   if (handler === undefined) {
     return false;
@@ -927,7 +988,7 @@ function startLeaving(node: Element, parentNode: Node, holder: _Context): boolea
     return false;
   }
 
-  const leaving: LeavingNode = { node, parentNode, holder, timer: undefined, dispose: disposeLeaving };
+  const leaving: LeavingNode = { node, removed, parentNode, holder, timer: undefined, dispose: disposeLeaving };
   leavingNodes.add(node);
   pushCleanup(holder, CLEANUP, leaving);
   leaving.timer = setTimeout(finishLeaving, LEAVE_TIMEOUT, leaving, false);
@@ -936,19 +997,20 @@ function startLeaving(node: Element, parentNode: Node, holder: _Context): boolea
     finishLeaving(leaving, false);
   });
 
-  wakeQueries(parentNode, node);
+  wakeQueries(parentNode, removed);
   return true;
 }
 
 /**
- * Removes a node once it has left (see {@link startLeaving}), when it is still in the node it was inserted into: its
- * handler settled, {@link LEAVE_TIMEOUT} passed, or the scope holding it is cleared. Only the first of them counts.
+ * Removes a node once it has left (see {@link startLeaving}), or the node standing for it, when it is still in the node
+ * it was inserted into: its handler settled, {@link LEAVE_TIMEOUT} passed, or the scope holding it is cleared. Only the
+ * first of them counts.
  *
  * @param leaving - The node leaving.
  * @param held - Whether the scope holding it is being cleared, running its cleanups, which drops them all.
  */
 function finishLeaving(leaving: LeavingNode, held: boolean): void {
-  const { node, parentNode, holder } = leaving;
+  const { node, removed, parentNode, holder } = leaving;
   if (!leavingNodes.delete(node)) {
     return;
   }
@@ -958,8 +1020,8 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
     removeCleanup(holder, leaving);
   }
 
-  if (node.parentNode === parentNode) {
-    parentNode.removeChild(node);
+  if (removed.parentNode === parentNode) {
+    parentNode.removeChild(removed);
   }
 }
 

@@ -42,7 +42,7 @@ Compiled templates are imperative JS mounting real DOM nodes through core's scop
 ## Clearing
 
 - `clear(scope, detach = true)`: only the highest scope cleared removes nodes (a `ScopeHolder` always removes its own).
-- `clear(scope, true, holder)` (`_if`, `_for`, structural elements) keeps top nodes registered with `onLeave` until their promise settles (`LEAVE_TIMEOUT`); the rest is disposed at once. `_for` and queries skip leaving nodes.
+- `clear(scope, true, holder)` (`_if`, `_for`, structural elements) keeps top nodes registered with `onLeave` until their promise settles (`LEAVE_TIMEOUT`); the rest is disposed at once. A top node a directive moved (`_placeNode`, `@@portal`) is handled through the node standing for it, read only when the node is no longer in its parent (`placedNodes`); clearing takes charge of it, which `_releasePlacedNode` tells the directive. `_for` and queries skip leaving nodes.
 - `CustomElement` clears its root with `clear(false)`: a removed component is destroyed; reinserted, it empties its shadow root and renders again.
 
 ## Templates
