@@ -23,6 +23,12 @@ const OBJECT_LITERAL = '__object';
 const INCOMING_VALUE_KEY = '__@INCOMING_VALUE@';
 
 /**
+ * The start of the name the type checker gives a property keyed by a symbol, which JSON leaves out: the value of a
+ * `trustHtml()` would be written empty.
+ */
+const SYMBOL_KEY = '__@';
+
+/**
  * Tells whether the values of an input of a component can reach the browser written into the HTML, which is how a
  * component receives the inputs a static one binds: by its declared type, since the value is known only on the server.
  * The type is the one the input accepts from outside, before its `transform`, since `data-xd-inputs` holds the values
@@ -99,5 +105,5 @@ function isSerializableType(type: Type, checker: TypeChecker, visited: Set<Type>
 
   const declaration = symbol!.declarations?.[0];
   return checker.getIndexInfosOfType(type).every(({ type: value }) => isSerializableType(value, checker, visited))
-    && checker.getPropertiesOfType(type).every(property => isSerializableType(checker.getTypeOfSymbolAtLocation(property, declaration!), checker, visited));
+    && checker.getPropertiesOfType(type).every(property => !property.getName().startsWith(SYMBOL_KEY) && isSerializableType(checker.getTypeOfSymbolAtLocation(property, declaration!), checker, visited));
 }

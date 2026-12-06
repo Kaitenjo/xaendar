@@ -4392,7 +4392,7 @@
           },
           "values": {
             "title": "Cosa si può trasportare",
-            "p1": "Entrambi portano i valori che il JSON contiene, più <code>undefined</code>, <code>NaN</code>, <code>±Infinity</code>, un <code>bigint</code>, una <code>Date</code>, una <code>Map</code> e un <code>Set</code>. Una funzione, un’istanza di un’altra classe o un oggetto che contiene se stesso non si possono scrivere nell’HTML: <code>renderToString()</code> rifiuta la promise, indicando dove si trova, ad esempio <code>inputs.product.onSave</code>. Passa i dati da cui si costruisce e costruiscilo nel componente, che gira sui due lati."
+            "p1": "Entrambi portano i valori che il JSON contiene, più <code>undefined</code>, <code>NaN</code>, <code>±Infinity</code>, un <code>bigint</code>, una <code>Date</code>, una <code>Map</code> e un <code>Set</code>. Una funzione, un’istanza di un’altra classe, un oggetto con una chiave simbolo (il valore di <code>trustHtml()</code>) o un oggetto che contiene se stesso non si possono scrivere nell’HTML: <code>renderToString()</code> rifiuta la promise, indicando dove si trova, ad esempio <code>inputs.product.onSave</code>. Passa i dati da cui si costruisce e costruiscilo nel componente, che gira sui due lati."
           },
           "edgeCases": {
             "title": "Casi limite",
@@ -5602,6 +5602,10 @@
     "inputs.category contains itself, which cannot be written into the HTML": {
       "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, con un oggetto che contiene se stesso, come un albero i cui nodi puntano al genitore.",
       "fix": "Passa i dati senza il ciclo, ad esempio gli id dei genitori, e collega di nuovo gli oggetti nel componente."
+    },
+    "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
+      "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, con un oggetto semplice che ha una chiave simbolo, come il valore di trustHtml(): il JSON tralascia la chiave, e il browser leggerebbe un oggetto vuoto.",
+      "fix": "Passa l’HTML come stringa e costruisci il valore fidato con trustHtml() nel componente, che gira sul server e nel browser."
     },
     "✖  The project does not render on the server: declare \"ssr\": { \"entry\": \"src/entry-server\" } in its xaendar.json.": {
       "cause": "xd prerender in un progetto il cui xaendar.json non dichiara ssr.",

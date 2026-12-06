@@ -80,6 +80,12 @@ describe('_stringifyState() and _parseState()', () => {
     expect(() => _stringifyState(Object.create(Object.create(null)), 'state')).toThrow('state is an instance of a class, which cannot be written into the HTML');
   });
 
+  it('throws for a plain object with a symbol key, which JSON would leave out, as a trustHtml() value', () => {
+    const SAFE = Symbol('safe html');
+
+    expect(() => _stringifyState({ body: { [SAFE]: '<b>article</b>' } }, 'inputs')).toThrow('inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML');
+  });
+
   it('names the keys and the values of a Map and the items of a Set', () => {
     expect(() => _stringifyState(new Map([[() => undefined, 1]]), 'state')).toThrow('state.keys()[0] is a function');
     expect(() => _stringifyState(new Map([['save', () => undefined]]), 'state')).toThrow('state.get(save) is a function');

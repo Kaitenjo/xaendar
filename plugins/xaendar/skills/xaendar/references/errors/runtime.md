@@ -234,6 +234,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** renderToString() received an input, or a value of the transfer state, holding an object that contains itself, such as a tree whose nodes point to their parent.
 - **Fix:** Pass the data without the cycle, such as the ids of the parents, and link the objects again in the component.
 
+### `Error: inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of`
+
+- **Cause:** renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.
+- **Fix:** Pass the HTML as a string, and build the trusted value with trustHtml() in the component, which runs on the server and in the browser.
+
 ## Signals
 
 ### `Circular dependency detected while computing a Computed signal`

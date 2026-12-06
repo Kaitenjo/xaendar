@@ -4392,7 +4392,7 @@
           },
           "values": {
             "title": "What can be carried",
-            "p1": "Both carry the values JSON holds, and <code>undefined</code>, <code>NaN</code>, <code>±Infinity</code>, a <code>bigint</code>, a <code>Date</code>, a <code>Map</code> and a <code>Set</code>. A function, an instance of another class or an object containing itself cannot be written into the HTML: <code>renderToString()</code> rejects, naming where it is, such as <code>inputs.product.onSave</code>. Pass the data it is built from, and build it in the component, which runs on both sides."
+            "p1": "Both carry the values JSON holds, and <code>undefined</code>, <code>NaN</code>, <code>±Infinity</code>, a <code>bigint</code>, a <code>Date</code>, a <code>Map</code> and a <code>Set</code>. A function, an instance of another class, an object with a symbol key (the value of <code>trustHtml()</code>) or an object containing itself cannot be written into the HTML: <code>renderToString()</code> rejects, naming where it is, such as <code>inputs.product.onSave</code>. Pass the data it is built from, and build it in the component, which runs on both sides."
           },
           "edgeCases": {
             "title": "Edge cases",
@@ -5602,6 +5602,10 @@
     "inputs.category contains itself, which cannot be written into the HTML": {
       "cause": "renderToString() received an input, or a value of the transfer state, holding an object that contains itself, such as a tree whose nodes point to their parent.",
       "fix": "Pass the data without the cycle, such as the ids of the parents, and link the objects again in the component."
+    },
+    "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
+      "cause": "renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.",
+      "fix": "Pass the HTML as a string, and build the trusted value with trustHtml() in the component, which runs on the server and in the browser."
     },
     "✖  The project does not render on the server: declare \"ssr\": { \"entry\": \"src/entry-server\" } in its xaendar.json.": {
       "cause": "xd prerender in a project whose xaendar.json declares no ssr.",

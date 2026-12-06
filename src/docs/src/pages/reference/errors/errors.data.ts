@@ -1050,6 +1050,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of',
+    page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
     message: '<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)',
     page: 'components/scoped-elements'
   },
