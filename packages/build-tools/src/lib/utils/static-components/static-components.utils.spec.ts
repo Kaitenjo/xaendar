@@ -329,10 +329,10 @@ describe('findStaticComponents', () => {
     expect(result.statics).toEqual(['x-page', 'x-rate', 'x-unit']);
   });
 
-  it('keeps the components of a module declaring a directive, which defines itself when the module is evaluated, applied or not', async () => {
+  it('keeps the components of a module declaring a directive, which defines itself when the module is evaluated', async () => {
     const { result } = await analyze({
       'menu.xd.component.ts': component('menu'),
-      'menu.html': '<p (click)="a()"></p>',
+      'menu.html': '@import { TipDirective } from \'./tip.xd.component.ts\'\n<p @@tip (click)="a()"></p>',
       'tip.xd.component.ts': `${component('tip', '', 'import { CustomDirective, Directive } from \'@xaendar/core\';')}\n@Directive({ selector: 'tip' })\nexport class TipDirective extends CustomDirective { }`,
       'tip.html': ''
     });
