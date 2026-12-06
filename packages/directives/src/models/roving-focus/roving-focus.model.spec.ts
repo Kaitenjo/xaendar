@@ -56,6 +56,12 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('a');
   });
 
+  it('writes the attribute tabindex on every item, the ones the browser does not focus by their nature included', () => {
+    const { container } = create('<li role="option"></li><li role="option"></li><div role="option" tabindex="-1"></div>');
+
+    expect([...container.children].map(item => item.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+  });
+
   it('makes the selected, checked or current item active at first', () => {
     expect(create('<i role="option"></i><i role="option" aria-selected="true" id="s"></i>').roving.active?.id).toBe('s');
     expect(create('<i role="radio" aria-checked="false"></i><i role="radio" aria-checked="true" id="c"></i>').roving.active?.id).toBe('c');

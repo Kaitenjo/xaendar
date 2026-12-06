@@ -148,14 +148,16 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Gives the active item `tabindex="0"` and every other element matching the selector `-1`, the ones left out of the
-   * items included: an `aria-disabled` one stays focusable, and would be another Tab stop.
+   * items included: an `aria-disabled` one stays focusable, and would be another Tab stop. The attribute is compared,
+   * not `tabIndex`: an element the browser does not focus by its nature (`li`, `div`) has a `tabIndex` of `-1` already,
+   * yet without the attribute it takes the focus neither from the mouse nor from code.
    */
   private _writeTabIndexes(): void {
     const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
     for (let i = 0; i < found.length; i++) {
-      const tabIndex = found[i] === this._active ? 0 : -1;
-      if (found[i].tabIndex !== tabIndex) {
-        found[i].tabIndex = tabIndex;
+      const tabIndex = found[i] === this._active ? '0' : '-1';
+      if (found[i].getAttribute('tabindex') !== tabIndex) {
+        found[i].setAttribute('tabindex', tabIndex);
       }
     }
   }
