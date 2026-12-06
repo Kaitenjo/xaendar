@@ -30647,7 +30647,9 @@ function checkNodes(nodes, check) {
       case 9 /* Switch */:
         checkReads(node.expression, node.span, check);
         for (let j = 0; j < node.children.length; j++) {
-          checkScope(node.children[j].children, check);
+          const caseNode = node.children[j];
+          checkCaseValues(caseNode.condition, caseNode.conditionSpans, check);
+          checkScope(caseNode.children, check);
         }
         break;
       case 22 /* Hydrate */:
@@ -30769,7 +30771,9 @@ function checkConditionalBinding(node, check) {
   if (node.type === 13 /* SwitchBinding */) {
     checkReads(node.expression, node.span, check);
     for (let i2 = 0; i2 < node.branches.length; i2++) {
-      checkBindings(node.branches[i2], check);
+      const branch = node.branches[i2];
+      checkCaseValues(branch.condition, branch.conditionSpans, check);
+      checkBindings(branch, check);
     }
   } else {
     for (let i2 = 0; i2 < node.branches.length; i2++) {
@@ -30778,6 +30782,13 @@ function checkConditionalBinding(node, check) {
         checkReads(branch.condition, branch.span, check);
       }
       checkBindings(branch, check);
+    }
+  }
+}
+function checkCaseValues(values, spans, check) {
+  if (values) {
+    for (let i2 = 0; i2 < values.length; i2++) {
+      checkReads(validateExpression(values[i2], spans[i2].start).node, spans[i2], check);
     }
   }
 }
