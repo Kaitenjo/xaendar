@@ -34635,18 +34635,16 @@ var import_typescript41 = require("typescript");
 function findUnusedImports(analysis) {
   const { ast, imports, metadatas, symbols } = analysis;
   const used = /* @__PURE__ */ new Set();
-  walkTemplate(ast, metadatas, {
-    element: (_node, component) => {
-      if (component) {
-        used.add(component);
-      }
-    },
-    directive: (_node, directive) => {
-      if (directive) {
-        used.add(directive);
+  const usedScopes = /* @__PURE__ */ new Set();
+  const use = (metadata) => {
+    if (metadata) {
+      used.add(metadata);
+      if (metadata.scope) {
+        usedScopes.add(metadata.scope.local);
       }
     }
-  });
+  };
+  walkTemplate(ast, metadatas, { element: (_node, component) => use(component), directive: (_node, directive) => use(directive) });
   let unused;
   for (let i2 = 0; i2 < imports.length; i2++) {
     const { node, specifier, metadata } = imports[i2];
@@ -34658,7 +34656,7 @@ function findUnusedImports(analysis) {
   const importNodes = ast.filter((node) => node.type === 11 /* Import */);
   for (let i2 = 0; i2 < symbols.length; i2++) {
     const symbol = symbols[i2];
-    if (!isSymbolUsed(analysis, symbol)) {
+    if (!(symbol.scope && usedScopes.has(symbol.local)) && !isSymbolUsed(analysis, symbol)) {
       unused ??= new Array();
       unused.push(toUnusedImport(importNodes.find(({ specifiers }) => specifiers.some(({ importedSpan }) => importedSpan.start === symbol.importedSpan.start)).path, symbol));
     }
