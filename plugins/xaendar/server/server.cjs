@@ -32191,6 +32191,9 @@ function breaksBetween(previous, current) {
 function isDropped(previous, next) {
   return previous?.kind !== "comment" && next?.kind !== "comment" && (!previous || !next || isStructure(next));
 }
+function rendersWhitespace(previous, value, next) {
+  return !countLineBreaks(value) && (previous?.kind === "interpolation" || previous?.kind === "element" && (previous.selfClosing || previous.children !== void 0 || previous.raw !== void 0)) && (next?.kind === "interpolation" || next?.kind === "element");
+}
 function formatPropertyValue(value) {
   const trimmed = value.trim();
   return trimmed.startsWith("{") && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimExpression(trimmed.slice(1, -1))}}` : value;
@@ -32346,7 +32349,7 @@ function printContent(atoms, level, firstColumn, options, forceStack) {
     }
     switch (atom.kind) {
       case "text":
-        printText(atom.value, { builder, isFirst: i2 === 0, isLast: i2 === last, breakable: stack && isDropped(atoms[i2 - 1], atoms[i2 + 1]), atBrokenEdge: i2 === 0 && leadingBreak || i2 === last && trailingBreak });
+        printText(atom.value, { builder, isFirst: i2 === 0, isLast: i2 === last, breakable: stack && isDropped(atoms[i2 - 1], atoms[i2 + 1]) && !rendersWhitespace(atoms[i2 - 1], atom.value, atoms[i2 + 1]), atBrokenEdge: i2 === 0 && leadingBreak || i2 === last && trailingBreak });
         break;
       case "interpolation":
         builder.append(atom.expression.trim() ? `{ ${trimExpression(atom.expression)} }` : `{${atom.expression}}`);
