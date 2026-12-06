@@ -127,6 +127,13 @@ describe('sanitizeHtml', () => {
       .toBe('<svg viewbox="0 0 1 1"><path d="M0 0"></path></svg><x-card data-id="1" style="color:red">c</x-card>');
   });
 
+  it('never keeps the attributes of the framework, which could set the inputs of a component or hold its hydration', () => {
+    const html = '<x-card data-id="1" data-xd-inputs=\'{"admin":true}\' DATA-XD-CLIENT data-xd-hydrate="never" data-xd-style="0">c</x-card>';
+
+    expect(sanitizeHtml(html, { allowElements: ['x-*'], allowAttributes: ['data-*'] })).toBe('<x-card data-id="1">c</x-card>');
+    expect(sanitizeHtml(html, { allowElements: ['x-*'], allowAttributes: ['data-xd-inputs', 'x-card[data-xd-client]'] })).toBe('<x-card>c</x-card>');
+  });
+
   it('removes the elements and the attributes removed by the options, keeping the content of the elements', () => {
     const options: HtmlSanitizerOptions = { removeElements: ['a', 'h*'], removeAttributes: ['class', 'aria-*'] };
 

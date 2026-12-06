@@ -96,8 +96,14 @@ export function isAllowedName(policy: HtmlNamePolicy, name: string): boolean {
 }
 
 /**
+ * The prefix of the attributes the framework writes and reads (`data-xd-inputs`, `data-xd-client`, `data-xd-hydrate`,
+ * `data-xd-style`…): an HTML holding them could set the inputs of a component or make it wait for a hydration.
+ */
+const FRAMEWORK_ATTRIBUTE_PREFIX = 'data-xd-';
+
+/**
  * Tells whether the sanitizer keeps an attribute on an element: allowed on every element or on that one, and removed
- * from neither.
+ * from neither. An attribute of the framework (`data-xd-…`) is never kept, whatever the options allow (`data-*`).
  *
  * @param policy - The attributes kept.
  * @param element - The name of the element, lowercase.
@@ -105,6 +111,10 @@ export function isAllowedName(policy: HtmlNamePolicy, name: string): boolean {
  * @returns Whether the attribute is kept.
  */
 export function isAllowedAttribute(policy: HtmlAttributePolicy, element: string, name: string): boolean {
+  if (name.startsWith(FRAMEWORK_ATTRIBUTE_PREFIX)) {
+    return false;
+  }
+
   const scoped = policy.scoped;
   if (scoped === null) {
     return isAllowedName(policy.global, name);
