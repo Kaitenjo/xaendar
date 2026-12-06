@@ -329,11 +329,13 @@ export class ClaimNodes implements NodeStrategy {
    *
    * @param parentNode - The node the block is rendered into.
    * @param block - The block.
+   * @param end - The node following what the server rendered in the block: its anchor, unless the block, last of its
+   * parent, has none and adopts its nodes later than its parent, which other code may have appended nodes to meanwhile.
    */
-  public close(parentNode: Node, block: NodeBlock): void {
+  public close(parentNode: Node, block: NodeBlock, end: Node | null = block.anchor): void {
     if (block.marker !== undefined) {
-      this._removeRest(parentNode, block.anchor);
-      this._positions.set(parentNode, block.anchor?.nextSibling ?? null);
+      this._removeRest(parentNode, end);
+      this._positions.set(parentNode, end?.nextSibling ?? null);
     }
   }
 

@@ -145,6 +145,21 @@ describe('_hydrate', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
+    it('keeps the nodes other code appended after the last block of its parent while it waited, removing only what the server rendered and it does not adopt', async () => {
+      const parent = parse('<p></p><!--xd-h--><button>x</button><i>stale</i>');
+      const button = parent.querySelector('button')!;
+      const root = createRoot(new ClaimNodes('x-host'));
+      _renderElement(parent, root, null, { tagName: 'p' });
+
+      _hydrate(parent, root, null, { triggers: ['interaction'], content: block('button'), last: true });
+      const aside = parent.appendChild(document.createElement('aside'));
+      button.click();
+      await flush();
+
+      expect(parent.innerHTML).toBe('<p></p><button>x</button><aside></aside>');
+      expect(parent.lastChild).toBe(aside);
+    });
+
     it('creates the content of the last block of its parent at the end of the parent when the server rendered it empty', async () => {
       const parent = parse('<p></p><!--xd-h-->');
       const root = createRoot(new ClaimNodes('x-host'));

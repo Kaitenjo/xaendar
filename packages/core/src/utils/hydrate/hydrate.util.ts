@@ -291,8 +291,10 @@ function adopt(run: HydrateRun): void {
   try {
     const claim = new ClaimNodes(hostOf(parentNode), true);
     claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
+    // Without anchor, last of its parent: what follows the nodes of the server was appended by other code since
+    const end = nodeBlock.anchor ?? serverNodes.at(-1)?.nextSibling ?? null;
     const content = show(run, claim);
-    claim.close(parentNode, nodeBlock);
+    claim.close(parentNode, nodeBlock, end);
     // The hydration of the content is over: it gets its nodes as the component holding it does
     setNodeStrategy(content, getNodeStrategy(parentContext));
   } catch (error) {
