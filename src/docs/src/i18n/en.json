@@ -2123,7 +2123,7 @@
         },
         "errors": {
           "title": "When one fails",
-          "p1": "What an initializer throws, or rejects with, stops the ones after it, and the injectors below never start. A throw goes to what started the injector, the connection or the rendering of the page; a rejection goes to the promise of <code>provideRoot</code> for the root, and is reported as unhandled for an element."
+          "p1": "What an initializer throws, or rejects with, stops the ones after it, and the injectors below never start. A throw goes to what started the injector, the connection or the rendering of the page; a rejection goes to the promise of <code>provideRoot</code> for the root, and is reported as unhandled for an element, written with <code>console.error</code> on the server, where an unhandled rejection would end Node."
         },
         "rendering": {
           "title": "Only the initializers wait",

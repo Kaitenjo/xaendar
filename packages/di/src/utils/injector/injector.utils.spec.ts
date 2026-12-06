@@ -937,6 +937,23 @@ describe('provideInitializer', () => {
     expect(order).toEqual(['root 9', 'element', 'root 9', 'element']);
   });
 
+  it('writes what the initializers of an element of the server not waiting for them reject with, which would end Node unhandled', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failure = new Error('backend down');
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public readonly parentNode = { nodeType: 9, parentNode: null };
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.reject(failure))]);
+    try {
+      expect(serverConnect(new ServerElement())).toBeUndefined();
+      await flush();
+      expect(error).toHaveBeenCalledWith(failure);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   describe('waitForConnection', () => {
     /**
      * What the specs use of the process of Node, whose types they do not load.

@@ -2123,7 +2123,7 @@
         },
         "errors": {
           "title": "Quando uno fallisce",
-          "p1": "Ciò che un initializer lancia, o con cui rifiuta, ferma quelli dopo di lui, e gli injector sotto non partono mai. Un errore lanciato va a ciò che ha fatto partire l’injector, la connessione o il rendering della pagina; un rifiuto va alla promise di <code>provideRoot</code> per la radice, ed è segnalato come non gestito per un elemento."
+          "p1": "Ciò che un initializer lancia, o con cui rifiuta, ferma quelli dopo di lui, e gli injector sotto non partono mai. Un errore lanciato va a ciò che ha fatto partire l’injector, la connessione o il rendering della pagina; un rifiuto va alla promise di <code>provideRoot</code> per la radice, ed è segnalato come non gestito per un elemento, scritto con <code>console.error</code> sul server, dove un rifiuto non gestito terminerebbe Node."
         },
         "rendering": {
           "title": "Aspettano solo gli initializer",

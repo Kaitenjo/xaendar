@@ -409,7 +409,8 @@ export function provideRoot<const Values extends readonly unknown[]>(providers: 
  *
  * What one throws, or rejects with, stops the ones after it, and the injectors below never start: a throw goes to what
  * started the injector (the `connectedCallback`, the rendering of the page), a rejection to the promise of
- * {@link provideRoot} for the root, and is reported as unhandled for an element. The application awaits the promise of
+ * {@link provideRoot} for the root, and is reported as unhandled for an element (written with `console.error` on the
+ * server, where an unhandled rejection would end Node). The application awaits the promise of
  * {@link provideRoot} before importing its components, and the server awaits the root of each page before rendering it.
  *
  * @param initializer - The callback. It receives the node providing it: the element declaring it, or the document at
@@ -755,8 +756,10 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
 }
 
 /**
- * Starts the injector of a node of a DOM calling no `connectedCallback` (see {@link CONNECTED}): the root of a
- * document, the injector of any other node.
+ * Starts the injector of a node of a DOM calling no `connectedCallback` (see {@link CONNECTED}), the server: the root of
+ * a document, the injector of any other node. What the initializers of an element not waiting for them reject with is
+ * written with `console.error`: the page does not wait for them, and Node ends on a rejection left unhandled, as a
+ * browser would only report it.
  *
  * @param node - The node entering its tree.
  * @returns For a document, the promise of the initializers of its root when they do not all run at once; for an element
@@ -769,7 +772,21 @@ function connected(node: InjectionNode): Promise<void> | undefined {
   }
 
   const started = startInjector(node);
-  return waits(node) ? readiness(node, started) : undefined;
+  if (waits(node)) {
+    return readiness(node, started);
+  }
+
+  started?.then(undefined, logRejection);
+  return undefined;
+}
+
+/**
+ * Writes what the initializers of an element of the server rejected with.
+ *
+ * @param reason - The reason.
+ */
+function logRejection(reason: unknown): void {
+  console.error(reason);
 }
 
 /**
