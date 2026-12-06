@@ -243,6 +243,19 @@ describe('createEffect', () => {
       expect(Signal.subtle.hasSinks(state)).toBe(false);
     });
 
+    it('calls onCleanup untracked, so that an effect disposing it in its run does not depend on what it reads', async () => {
+      const read = new Signal.State(0);
+      const inner = createEffect(() => undefined, { onCleanup: () => read.get() });
+      const outer = vi.fn(() => inner.dispose());
+      createEffect(outer);
+
+      read.set(1);
+      await flush();
+
+      expect(outer).toHaveBeenCalledOnce();
+      expect(Signal.subtle.hasSinks(read)).toBe(false);
+    });
+
     it('does nothing when it is already disposed, onCleanup included', () => {
       const onCleanup = vi.fn();
       const effect = createEffect(() => undefined, { onCleanup });

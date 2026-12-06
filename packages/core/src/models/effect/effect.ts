@@ -208,7 +208,7 @@ function defineEffectClass() {
     }
 
     /**
-     * Disposes the effect: it calls `onCleanup`, then stops watching, severing the dependency chain, so the callback
+     * Disposes the effect: it calls `onCleanup`, untracked, then stops watching, severing the dependency chain, so the callback
      * never runs again, also when a run was already queued. An effect already disposed is left as it is, `onCleanup`
      * included, as a disposer called twice (a cleanup and the code of the application) expects.
      *
@@ -221,8 +221,12 @@ function defineEffectClass() {
       }
 
       this._watcher = undefined;
+      // Untracked, as the other hooks: an effect disposed by another one's run would make what it reads its dependencies
+      const onCleanup = this._options?.onCleanup;
       try {
-        this._options?.onCleanup?.();
+        if (onCleanup) {
+          Signal.subtle.untrack(onCleanup);
+        }
       } finally {
         watcher.unwatch(this);
       }
