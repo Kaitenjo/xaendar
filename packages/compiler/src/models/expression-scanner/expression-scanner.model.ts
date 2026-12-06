@@ -71,6 +71,16 @@ export class ExpressionScanner {
   }
 
   /**
+   * Whether the scan is in a comment, from the character following its `/` (`/*`, `//`) to the one ending it: the `/`
+   * of `*\/`, the line break of a line comment.
+   *
+   * @returns `true` in a comment.
+   */
+  public get isComment(): boolean {
+    return this._comment !== null;
+  }
+
+  /**
    * Whether the scan is in code outside of any group, e.g. where a comma separates two arguments.
    *
    * @returns `true` outside of any literal, comment and group.

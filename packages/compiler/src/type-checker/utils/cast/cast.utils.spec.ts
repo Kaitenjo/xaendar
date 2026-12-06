@@ -34,4 +34,18 @@ describe('castExpression', () => {
 
     expect(segments).toEqual([{ columnStart: 17, columnEnd: 23, original: { start: 12, end: 18 } }]);
   });
+
+  it.each([
+    ['a line comment', 'number // note', 'number        '],
+    ['a block comment', 'number /* @ts-ignore */', 'number                 '],
+    ['a comment between two parts of the type', 'Map</* key */ string, number>', 'Map<          string, number>'],
+    ['a line comment ended by a line break', 'number // a\r\n| string', 'number     \r\n| string'],
+    ['the line breaks of a block comment', 'number /* a\u2028b */', 'number     \u2028    '],
+    ['a character outside of the BMP, as two code units', 'number // \u{1F600}', 'number      '],
+    ['a // in a string literal type', '\'//\' | number', '\'//\' | number']
+  ])('blanks out %s of the type, keeping its length and its line breaks', (_name, type, blanked) => {
+    const text = castExpression(validateExpression('a').node, 'root.a', [], { text: type, span: { start: 0, end: type.length } });
+
+    expect(text).toBe(`((root.a) as ${blanked})`);
+  });
 });

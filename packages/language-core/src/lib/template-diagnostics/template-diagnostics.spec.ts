@@ -454,6 +454,21 @@ describe('getTemplateDiagnostics after an expression written on several lines', 
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of a cast followed by a comment', () => {
+  it('checks the binding of the cast, the comment commenting out nothing and silencing nothing', async () => {
+    project.write('src/child.html', '');
+    const imports = '@import { Child } from \'./child\';\n';
+    for (const comment of ['// note\n', '/* @ts-ignore */', '/* a */ // b\r\n']) {
+      const source = `${imports}<my-child label="{ select(1) as number ${comment}}"></my-child>\n<my-child label="{ select(2) }"></my-child>`;
+
+      expect(await diagnose(source)).toEqual([
+        [`label="{ select(1) as number ${comment}}"`, 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error],
+        ['label="{ select(2) }"', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
+      ]);
+    }
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics unused imports', () => {
   it('reports the imports the template never uses as unnecessary, not as problems', async () => {
     const source = '@import { Child } from \'./child\';\n@import { Tooltip, Media as M } from \'./directives\';\n<my-child label="a" @@tooltip></my-child>';

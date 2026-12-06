@@ -75,6 +75,12 @@ describe('ExpressionScanner', () => {
     expect(scan('a /* x').isTopLevel).toBe(false);
   });
 
+  it('tells whether the scan is in a comment, from the character following its / to the one ending it', () => {
+    expect(['a /', 'a /*', 'a /* x *', 'a /* x */', 'a //', 'a // x', 'a // x\n', '\'/*'].map(text => scan(text).isComment)).toEqual([
+      false, true, true, false, true, true, false, false
+    ]);
+  });
+
   it('tells whether the scan is outside of any group and literal', () => {
     expect(scan('f(a) + b').isTopLevel).toBe(true);
     expect(scan('f(a').isTopLevel).toBe(false);
