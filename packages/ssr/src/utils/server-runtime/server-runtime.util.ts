@@ -32,6 +32,7 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
     nonce,
     styles: { blocks: null },
     parent: new ServerDocument(),
+    started: [],
     effect: () => noop,
     createComponent: (_owner, component) => ({ element: new component(), destroy: noop }),
     getTransferState: key => state && Object.hasOwn(state, key) ? state[key] : undefined,

@@ -5,8 +5,9 @@ import type { Constructor, Dictionary } from '@xaendar/types';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerOutput } from '../types/server-output.type';
+import type { ServerRuntime } from '../types/server-runtime.type';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
-import { startInjector } from '../utils/injector-start/injector-start.util';
+import { disposeInjectors, startInjector } from '../utils/injector-start/injector-start.util';
 import { _getServerRender } from '../utils/server-render-registry/server-render-registry.util';
 import { _createServerRuntime, _runOnServer } from '../utils/server-runtime/server-runtime.util';
 import { writeStyleElement } from '../utils/server-styles/server-styles.util';
@@ -57,7 +58,8 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  *
  * With `@xaendar/di`, the page has a document of its own, whose root starts before the root component is rendered: its
  * initializers are called, the asynchronous ones awaited; each component then starts its injector before its `onInit`,
- * as a browser connecting it does.
+ * as a browser connecting it does. Once the page is written, or failed, what the providers of its components and of its
+ * root created is disposed of (their `[Symbol.dispose]()`), since the server destroys no component.
  *
  * @example
  * ```ts
@@ -76,10 +78,30 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  *   throws or rejects, or when the code of the component throws while it is rendered.
  */
 export async function renderToString<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<string> {
-  const out: ServerOutput = [];
   const state = options?.state;
   const nonce = options?.nonce;
   const runtime = _createServerRuntime(state, nonce);
+  try {
+    return await renderPage(component, inputs, state, nonce, runtime);
+  } finally {
+    // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
+    disposeInjectors(runtime.started, runtime.parent);
+  }
+}
+
+/**
+ * Renders a page (see {@link renderToString}) with its runtime.
+ *
+ * @param component - The class of the root component.
+ * @param inputs - The inputs to set.
+ * @param state - The transfer state of the page.
+ * @param nonce - The nonce of the `Content-Security-Policy` of the response.
+ * @param runtime - The runtime of the page.
+ * @returns A promise resolving to the HTML of the page.
+ * @throws As {@link renderToString}.
+ */
+async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime): Promise<string> {
+  const out: ServerOutput = [];
   // The root of the document of the page starts first, its asynchronous initializers awaited
   // Each initializer runs in the runtime of the page, also the ones after an asynchronous one
   await _runOnServer(runtime, () => startInjector(runtime.parent, fn => _runOnServer(runtime, fn)));
@@ -135,6 +157,7 @@ export async function renderToString<Component extends CustomElement>(component:
   });
 
   const html = await flatten(out);
+
   // Written once the page is rendered, when the events of the components of its asynchronous parts are known too
   return `${writeStyleElement(runtime.styles, nonce)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}`;
 }

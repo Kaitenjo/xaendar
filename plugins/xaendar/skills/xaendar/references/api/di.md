@@ -123,7 +123,7 @@ Removes the root's providers and forgets its values (not disposed of) and which 
 disposeProviders(node: Node): void
 ```
 
-Calls `[Symbol.dispose]()` on what the node's classes and factories created (not on `value` or `existing` ones), so the next injection creates them again; for a document, its root's values too. It ends the node's injector: pending initializers stop, and the next connection calls them again. Nothing is disposed of automatically, since a disconnected element may be moved: a Xaendar component calls it in `onDestroy`. Errors are thrown after every value is disposed of (`AggregateError` for several).
+Calls `[Symbol.dispose]()` on what the node's classes and factories created (not on `value` or `existing` ones), so the next injection creates them again; for a document, its root's values too. It ends the node's injector: pending initializers stop, and the next connection calls them again. Nothing is disposed of automatically in the browser, since a disconnected element may be moved: a Xaendar component calls it in `onDestroy`. On the server `renderToString()` calls it for each component and the page's document once the page is written or failed. Errors are thrown after every value is disposed of (`AggregateError` for several).
 
 ### Token, Provider, ProvidersOf (types)
 

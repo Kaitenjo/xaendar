@@ -317,6 +317,8 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   */
   const runtime = _getComponentRuntime();
   const waiting = startInjector(element, fn => _runOnServer(runtime, fn));
+  // Outside of a page, as by code calling the helpers by itself, nothing disposes of it
+  (runtime as Partial<ServerRuntime>).started?.push(element);
   if (!waiting) {
     connectComponent(out, tagName, Component, definition, element, serializedInputs, scope !== undefined);
     return element;

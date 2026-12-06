@@ -120,6 +120,17 @@ export const DEFERRED = Symbol('deferred');
 export const CONNECTED = Symbol.for('xaendar.connected');
 
 /**
+ * The key of the function, on `globalThis`, disposing of what the providers of a node created (see
+ * {@link disposeProviders}): `@xaendar/ssr` calls it once a page is written, for each element of a component and for the
+ * document of the page, whose components are never destroyed on the server. Installed with this module, since a value of
+ * the root may come from a `DIToken` or `@ProvideIn('root')`, given to no injector.
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
+ * from the other.
+ */
+export const DISPOSED = Symbol.for('xaendar.disposed');
+
+/**
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
  * sets as it renders its first page: it evaluates the entry of the server again once one of its modules changes, while
  * this module, which did not change (or which Node loads, outside of the modules of Vite), keeps the providers of the
@@ -516,6 +527,9 @@ export function disposeProviders(node: Node): void {
     throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Disposing of the values of the providers failed');
   }
 }
+
+// The DOM of the server destroys no component: it disposes of the providers of each page through this function
+(globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
 
 /**
  * Declares the providers and the initializers of the elements of a class (see `@Provide`), after the ones of its parent

@@ -26,4 +26,10 @@ export type ServerRuntime = _ComponentRuntime & {
    * page around its root, the shadow root rendering, or the component whose light DOM is being written.
    */
   parent: ServerParentNode;
+  /**
+   * The elements of the components of the page whose injector started, in their order: once the page is written, what
+   * their providers and the ones of its document created is disposed of (see `disposeInjectors`), since the server
+   * destroys no component.
+   */
+  readonly started: object[];
 };

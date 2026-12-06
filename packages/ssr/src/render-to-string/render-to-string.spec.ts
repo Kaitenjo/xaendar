@@ -554,6 +554,48 @@ describe('renderToString', () => {
     }
   });
 
+  it('disposes of what the providers of the components and of the root of a page created once it is written, or failed', async () => {
+    const { Provide, inject, provideRoot, resetRoot } = await import('@xaendar/di');
+    const disposed = new Array<string>();
+    class Clock {
+      public [Symbol.dispose](): void {
+        disposed.push('clock');
+      }
+    }
+    class Local {
+      public [Symbol.dispose](): void {
+        disposed.push('local');
+      }
+    }
+    class TickingCard extends CustomElement {
+      public onInit(): void {
+        inject(this, Clock);
+        inject(this, Local);
+      }
+    }
+    class FailingCard extends TickingCard {
+      public override onInit(): void {
+        super.onInit();
+        throw new Error('render failed');
+      }
+    }
+    Provide([Local])(TickingCard);
+    provideRoot([Clock]);
+    customElements.define('ticking-card', TickingCard);
+    customElements.define('failing-card', FailingCard);
+    _defineServerRender(TickingCard, await compile('<i></i>'));
+    _defineServerRender(FailingCard, await compile('<i></i>'));
+
+    try {
+      await renderToString(TickingCard);
+      expect(disposed).toEqual(['local', 'clock']);
+      await expect(renderToString(FailingCard)).rejects.toThrow('render failed');
+      expect(disposed).toEqual(['local', 'clock', 'local', 'clock']);
+    } finally {
+      resetRoot();
+    }
+  });
+
   it('renders the @case of a @switch one of whose values is strictly equal to the value, or else the @default', async () => {
     const render = await compile('<div>@switch (kind) { @case (\'a\') {<i>a</i>} @case (\'b\', \'c\') {<i>b or c</i>} @default {<i>other</i>} }</div><p></p>');
     const kinds: unknown[] = ['a', 'c', 'z', 'b, c'];

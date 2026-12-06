@@ -1913,7 +1913,7 @@
         },
         "disposing": {
           "title": "Disposing of the values",
-          "p1": "Nothing is disposed of by itself, since an element disconnected may be moved and connected again. A component holding sockets or timers in its services calls <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> in its <code>onDestroy</code>: the values its classes and factories created get their <code>[Symbol.dispose]()</code> called."
+          "p1": "Nothing is disposed of by itself, since an element disconnected may be moved and connected again. A component holding sockets or timers in its services calls <a href=\"#/en/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> in its <code>onDestroy</code>: the values its classes and factories created get their <code>[Symbol.dispose]()</code> called. On the server, where no component is destroyed, <code>renderToString()</code> disposes of what the providers of the components and of the root of the page created once the page is written, or failed."
         },
         "memory": {
           "title": "What it costs",
