@@ -38,6 +38,45 @@ describe('Computed', () => {
     });
   });
 
+  describe('active computation', () => {
+    it('puts back the computation it interrupted once evaluated, also when the evaluation throws', () => {
+      const seen = new Array<Computed | null>();
+      const inner = new Computed(() => { seen.push(GLOBAL_STATE.computing); throw new Error('inner'); });
+      const outer = new Computed(() => {
+        expect(() => inner.get()).toThrow('inner');
+        seen.push(GLOBAL_STATE.computing);
+        return 1;
+      });
+
+      expect(outer.get()).toBe(1);
+
+      expect(seen).toEqual([inner, outer]);
+      expect(GLOBAL_STATE.computing).toBeNull();
+    });
+
+    it('is no longer active once a stack overflow in nested computations is over, wherever the overflow lands', () => {
+      // Each level reads a computed signal created for the next one, until the stack overflows
+      const nest = (): Computed<number> => new Computed(() => nest().get() + 1);
+      // Starts the computations from deeper in the stack, so that the overflow lands at another point of an evaluation
+      const startAt = (depth: number): void => {
+        if (depth) {
+          startAt(depth - 1);
+        } else {
+          nest().get();
+        }
+      };
+      const left = new Array<Computed | null>();
+
+      for (let depth = 0; depth < 60; depth++) {
+        expect(() => startAt(depth)).toThrow(RangeError);
+        left.push(GLOBAL_STATE.computing);
+        GLOBAL_STATE.computing = null;
+      }
+
+      expect(left.every(computing => computing === null)).toBe(true);
+    });
+  });
+
   describe('get()', () => {
     it('evaluates the callback and returns the value', () => {
       const computed = new Computed(() => 42);

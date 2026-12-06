@@ -4,7 +4,7 @@ import { ComputedState } from '../../types/computed-state.type';
 import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
 import { isDevMode } from '../../utils/dev-mode/dev-mode';
-import { GLOBAL_STATE, popComputed, pushComputed } from '../../utils/globals/globals';
+import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
@@ -461,7 +461,7 @@ export class Computed<T = any> {
    *
    * Implements the "recalculate dirty computed Signal" algorithm:
    * 1. Starts collecting the sources again, keeping the previous ones aside.
-   * 2. Sets `computing` to this Signal for automatic dependency tracking.
+   * 2. Sets `computing` to this Signal for automatic dependency tracking, keeping the computation it interrupts.
    * 3. Runs the callback, caching the return value or any thrown exception.
    * 4. Restores the previous `computing` value, and, when this Signal is live, removes it from the sinks of the
    *    previous sources it no longer reads.
@@ -485,8 +485,14 @@ export class Computed<T = any> {
     // Whether it is a sink of the previous sources, whatever the evaluation does to its own sinks
     const live = smallSetSize(this.#sinks) !== 0;
 
-    pushComputed(this);
     this.setState('computing', PRIVATE);
+    /*
+      N.B. Deliberate: the computation it interrupts is kept in a local and put back by an assignment, never by a call.
+      A stack overflow in deeply nested computations would also overflow a call in the `finally`, leaving this Signal
+      the active computation for good: every Signal read afterwards, in any later request, would become its source
+    */
+    const interrupted = GLOBAL_STATE.computing;
+    GLOBAL_STATE.computing = this;
 
     let newValue!: T;
     let error: unknown;
@@ -502,7 +508,7 @@ export class Computed<T = any> {
       thrown = true;
       error = err;
     } finally {
-      popComputed();
+      GLOBAL_STATE.computing = interrupted;
     }
 
     /*

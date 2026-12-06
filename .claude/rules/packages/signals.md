@@ -8,3 +8,5 @@ paths:
 TC39 Signals polyfill (`Signal.State`, `Signal.Computed`, `Signal.subtle.Watcher`, `effect()`), installed as the global `Signal` by `loadSignals()`.
 
 It follows the proposal and knows nothing of core: change it only for bugs of the polyfill. When core's signals (`signal()`, `computed()`, inputs, models, queries) do not fit `Signal.subtle` or `instanceof`, adapt them in `packages/core/src/signals`.
+
+- What a `finally` puts back (`GLOBAL_STATE.computing`, `frozen`) is assigned, never restored by a call: a stack overflow in deeply nested computations would overflow that call too, leaving a computation active for the life of the process (every signal read afterwards, by any request of a server, its source). `#computeValue` keeps the computation it interrupts in a local, as `untrack` does.
