@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collectTabbables, deepActiveElement } from './tabbable.utils';
 
 /**
@@ -51,12 +51,14 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['d']);
   });
 
-  it('leaves out an element the browser does not render', () => {
+  it('leaves out an element the browser does not render, or renders with visibility: hidden', () => {
     const element = container('<button id="a">a</button><button id="b">b</button>');
-    Object.defineProperty(element.lastElementChild!, 'checkVisibility', { value: () => false });
+    const visibility = vi.fn((options?: CheckVisibilityOptions) => options?.visibilityProperty !== true || options.checkVisibilityCSS !== true);
+    Object.defineProperty(element.lastElementChild!, 'checkVisibility', { value: visibility });
     Object.defineProperty(element.firstElementChild!, 'checkVisibility', { value: () => true });
 
     expect(names(collectTabbables(element))).toEqual(['a']);
+    expect(visibility).toHaveBeenCalledOnce();
   });
 
   it('goes into the shadow roots of the components and through their slots, to the assigned elements or the fallback content', () => {

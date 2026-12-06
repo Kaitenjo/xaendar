@@ -9,10 +9,17 @@ const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), sele
 const FORM_CONTROLS = 'button, input, select, textarea';
 
 /**
+ * What `checkVisibility` checks besides `display: none` and `content-visibility: hidden`: `visibility: hidden`, which the
+ * Tab key skips too, under both the name of the specification and the one Chrome first shipped.
+ */
+const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, checkVisibilityCSS: true };
+
+/**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
  * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert element is left
- * out with all its content. The order of a positive `tabindex` is not followed.
+ * out with all its content, an element not rendered or `visibility: hidden` alone. The order of a positive `tabindex`
+ * is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
  * @returns The elements, in order.
@@ -63,7 +70,7 @@ function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement
 }
 
 /**
- * Tells whether the Tab key reaches an element: focusable, not disabled, without a negative `tabindex`, and rendered.
+ * Tells whether the Tab key reaches an element: focusable, not disabled, without a negative `tabindex`, and shown.
  *
  * @param element - The element.
  * @returns `true` when the Tab key reaches it.
@@ -74,7 +81,18 @@ function isTabbable(element: HTMLElement): boolean {
     && (!element.hasAttribute('tabindex') || element.tabIndex >= 0)
     && !(element as HTMLButtonElement).disabled
     && !isDisabledByFieldset(element)
-    && (element.checkVisibility === undefined || element.checkVisibility());
+    && isShown(element);
+}
+
+/**
+ * Tells whether the browser shows an element: rendered (no `display: none` on it or its ancestors) and visible (no
+ * `visibility: hidden`). `true` where `checkVisibility` is missing.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is shown.
+ */
+export function isShown(element: Element): boolean {
+  return element.checkVisibility === undefined || element.checkVisibility(VISIBILITY_CHECK);
 }
 
 /**
