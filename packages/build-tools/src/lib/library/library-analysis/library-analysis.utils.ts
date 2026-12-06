@@ -43,7 +43,8 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
 }
 
 /**
- * Reads what the build of a library needs of its sources: the modules declaring its components and directives, each one
+ * Reads what the build of a library needs of its sources: the modules of its program (the files of its `tsconfig.json`
+ * and the ones they import) declaring its components and directives, each one
  * an entry of the build named after its path relative to the folder of the entry (`card/card.xd.component`), every
  * selector they define, and what the entry exports, with the modules of the exported components and directives, which
  * the package exports by paths of their own.
@@ -68,9 +69,14 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
   const modules = new Map<string, string>();
   const metadatas = new Map<string, ComponentOrDirectiveMetadata>();
   const selectors = new Array<string>();
-  const fileNames = program.getRootFileNames();
-  for (let i = 0; i < fileNames.length; i++) {
-    const fileName = toPosixPath(fileNames[i]);
+  // Every source of the program, the ones its root files import included: a tsconfig.json may list its entry alone
+  const sourceFiles = program.getSourceFiles();
+  for (let i = 0; i < sourceFiles.length; i++) {
+    if (sourceFiles[i].isDeclarationFile || program.isSourceFileFromExternalLibrary(sourceFiles[i])) {
+      continue;
+    }
+
+    const fileName = toPosixPath(sourceFiles[i].fileName);
     const declared = await extractDeclarations(program, fileName);
     if (!declared?.size) {
       continue;

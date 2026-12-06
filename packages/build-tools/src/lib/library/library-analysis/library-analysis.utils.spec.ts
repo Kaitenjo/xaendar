@@ -94,6 +94,19 @@ describe('analyzeLibrary()', () => {
     expect([...analysis.selectors].sort()).toEqual(['@@uiTip', 'ui-card', 'ui-inner']);
   });
 
+  it('reads the modules the files of its tsconfig.json import, which may list its entry alone', async () => {
+    const library = writeLibrary({
+      'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, files: ['src/public-api.ts'] }),
+      'src/public-api.ts': 'export * from \'./card/card.xd.component\';\n',
+      'src/card/card.xd.component.ts': component('CardComponent', 'ui-card')
+    });
+
+    const analysis = await analyzeLibrary(library, createLibraryProgram(library, '/out'));
+
+    expect(analysis.entries).toEqual({ 'public-api': library.entry, 'card/card.xd.component': `${library.root}/src/card/card.xd.component.ts` });
+    expect(analysis.exports['.']).toEqual({ CardComponent: 'card/card.xd.component#CardComponent' });
+  });
+
   it('exports nothing from an entry that is not a module', async () => {
     const library = writeLibrary({ 'src/public-api.ts': 'const local = 1;\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card') });
 
