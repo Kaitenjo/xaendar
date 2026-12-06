@@ -608,6 +608,12 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
     return lookupMerged(node, token, flags);
   }
 
+  // The root of a document is the level of the document: nothing is above it
+  if (node.nodeType === DOCUMENT_NODE && flags & (SELF | SKIP_SELF)) {
+    const value = flags & SKIP_SELF ? NOT_FOUND : findInRoot(node, token);
+    return value === NOT_FOUND ? notFound(node, token, flags) : value;
+  }
+
   const start = flags & SKIP_SELF ? parentOf(node) : node;
   if (flags & SELF) {
     const value = start ? findIn(start, token) : NOT_FOUND;
@@ -1067,11 +1073,13 @@ function callInitializer(owner: InjectionNode, provider: InitializerProvider): u
  */
 function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number): unknown[] {
   const base = mergedLevels.length;
+  // The root of a document is the level of the document: nothing is above it
+  const root = node.nodeType === DOCUMENT_NODE;
   let length = 0;
   let top = node;
 
   try {
-    let current = flags & SKIP_SELF ? parentOf(node) : node;
+    let current = root ? null : flags & SKIP_SELF ? parentOf(node) : node;
     while (current) {
       const value = findIn(current, token);
       if (value !== NOT_FOUND) {
@@ -1083,7 +1091,7 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
       current = flags & SELF ? null : parentOf(current);
     }
 
-    if (!(flags & SELF)) {
+    if (root ? !(flags & SKIP_SELF) : !(flags & SELF)) {
       const value = findInRoot(rootOf(top), token);
       if (value !== NOT_FOUND) {
         mergedLevels.push(value);

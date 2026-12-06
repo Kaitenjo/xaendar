@@ -250,6 +250,37 @@ describe('root', () => {
     expect(() => inject(element, new DIToken('NOT_PROVIDED'))).toThrow('No provider of DIToken(NOT_PROVIDED) for <div>');
   });
 
+  it('finds with self the providers of the root a root value asks for, and nothing above it with skipSelf', () => {
+    const A = new DIToken<string>('A');
+    const B = new DIToken<string>('B');
+    const X = new DIToken<string>('X');
+    const PLUGINS = new DIToken<string[], true>('PLUGINS', { multi: true });
+    provideRoot([
+      { token: A, value: 'a' },
+      { token: B, factory: () => `${inject(A, { self: true })}b` },
+      { token: X, factory: () => inject(X, { optional: true, skipSelf: true }) ?? 'created' },
+      { token: PLUGINS, value: 'root', multi: true }
+    ]);
+
+    expect(inject(document, B)).toBe('ab');
+    expect(inject(document, X)).toBe('created');
+    expect(inject(document, PLUGINS, { merge: true, self: true })).toEqual(['root']);
+    expect(inject(document, PLUGINS, { merge: true, skipSelf: true })).toEqual([]);
+    expect(inject(document, PLUGINS, { merge: true })).toEqual(['root']);
+    expect(() => inject(document, A, { skipSelf: true })).toThrow('No provider of DIToken(A)');
+  });
+
+  it('finds nothing with self and skipSelf for a value of a node without parent, as an element the server constructs out of a page', () => {
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, [{ token: API_URL, factory: () => inject(API_URL, { self: true, skipSelf: true, optional: true }) ?? 'none' }]);
+    customElements.define(`x-element-${tags++}`, Element);
+    const element = new Element();
+    // The server DOM tells no connection
+    Object.defineProperty(element, 'isConnected', { value: undefined });
+
+    expect(inject(element, API_URL)).toBe('none');
+  });
+
   it('lets a provider of the root win over the factory of a token', () => {
     const THEME = new DIToken('THEME', { factory: () => 'light' });
     provideRoot([{ token: THEME, value: 'dark' }]);
