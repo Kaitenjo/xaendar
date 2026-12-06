@@ -33911,15 +33911,20 @@ function removeTemplateAnalysis(templatePath) {
   lastAnalyses.delete(normalizeFileName2(templatePath));
 }
 function invalidateTemplateMetadata(fileName) {
-  for (const cache of metadataCaches.values()) {
+  for (const { cache } of metadataCaches.values()) {
     cache.invalidate(fileName);
   }
 }
 function getProjectContext(templateDir) {
   const { options, fileNames } = loadTsConfig(templateDir);
   const project = getProjectLanguageService(findTsConfigPath(templateDir));
-  const cache = metadataCaches.getOrInsertComputed(project, () => new TemplateMetadataCache(options));
-  return { options, fileNames, project, cache };
+  const serialized = JSON.stringify(options);
+  let entry = metadataCaches.get(project);
+  if (entry?.options !== serialized) {
+    entry = { options: serialized, cache: new TemplateMetadataCache(options) };
+    metadataCaches.set(project, entry);
+  }
+  return { options, fileNames, project, cache: entry.cache };
 }
 function getProgram({ options, fileNames, project }) {
   return project.getLanguageService(options, fileNames).getProgram();
