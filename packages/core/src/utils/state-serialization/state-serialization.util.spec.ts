@@ -92,6 +92,13 @@ describe('_stringifyState() and _parseState()', () => {
     expect(() => _stringifyState(new Set([1, () => undefined]), 'state')).toThrow('state.values()[1] is a function');
   });
 
+  it('writes a Map keyed by an object without prototype, naming its values by their place', () => {
+    const key = Object.assign(Object.create(null) as object, { id: 1 });
+
+    expect(roundTrip(new Map([[key, 'v']]))).toEqual(new Map([[{ id: 1 }, 'v']]));
+    expect(() => _stringifyState(new Map<object, unknown>([[{}, 'v'], [key, () => undefined]]), 'state')).toThrow('state.values()[1] is a function');
+  });
+
   it('throws for an object containing itself', () => {
     const node: Record<string, unknown> = { name: 'root' };
     node.children = [node];

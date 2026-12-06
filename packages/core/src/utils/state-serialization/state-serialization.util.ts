@@ -86,7 +86,9 @@ function encodeObject(value: object, path: string, ancestors: Set<object>): unkn
     if (value instanceof Map) {
       const entries = new Array<[unknown, unknown]>();
       for (const [key, item] of value) {
-        entries.push([encode(key, `${path}.keys()[${entries.length}]`, ancestors), encode(item, `${path}.get(${String(key)})`, ancestors)]);
+        // An object key is told by its place: one without prototype has no string
+        const itemPath = key !== null && typeof key === 'object' ? `${path}.values()[${entries.length}]` : `${path}.get(${String(key)})`;
+        entries.push([encode(key, `${path}.keys()[${entries.length}]`, ancestors), encode(item, itemPath, ancestors)]);
       }
 
       return { [TAG]: 'Map', value: entries };
