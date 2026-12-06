@@ -289,6 +289,27 @@ describe('CustomElement', () => {
       element.remove();
     });
 
+    it('stops recording the events once its hydration throws, replaying the ones recorded to the listeners around it', () => {
+      const wrapper = document.body.appendChild(document.createElement('div'));
+      const element = wrapper.appendChild(document.createElement(`x-base-${counter++}`));
+      element.setAttribute('data-xd-hydrate', 'interaction');
+      element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+      const outer = vi.fn();
+      wrapper.addEventListener('click', outer);
+      const render = defineAfterParse(element);
+      render.mockImplementationOnce(() => {
+        throw new Error('Render failed');
+      });
+
+      expect(() => element.click()).toThrow('Render failed');
+      expect(outer).toHaveBeenCalledOnce();
+      element.click();
+      element.click();
+
+      expect(outer).toHaveBeenCalledTimes(3);
+      wrapper.remove();
+    });
+
     it('does not hydrate when its trigger fires once it is removed, but as soon as it is inserted again', () => {
       const element = document.createElement(`x-base-${counter++}`);
       element.setAttribute('data-xd-hydrate', 'interaction');

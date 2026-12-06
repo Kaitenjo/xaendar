@@ -450,6 +450,33 @@ export class CustomElement extends HTMLElement {
       return;
     }
 
+    // Tested first: the bundler drops the hydration of an application not rendered on the server
+    if (hydrating) {
+      try {
+        this._connectNow(state);
+      } finally {
+        /*
+          Hydrated, or its code threw: the events recorded while it waited for its trigger are replayed either way, the
+          recording stopped, or it would stop every event crossing the element for good, the ones on the children its
+          parent listens to included
+        */
+        replayElementEvents(this);
+      }
+    } else {
+      this._connectNow(state);
+    }
+  }
+
+  /**
+   * Renders the element, or adopts the HTML the server rendered, once it waits for nothing (see {@link _connect}).
+   *
+   * @param state - The state of the element before the connection.
+   * @throws When no render function is registered for this component class, when a field of the component has the name
+   *   an input of a host directive is exposed with, and the error of the code of the component.
+   */
+  private _connectNow(state: CustomElement['_state']): void {
+    // Read again rather than given: the bundler folds `HYDRATION` only where it is read, never through a parameter
+    const hydrating = HYDRATION && state === 'hydrating';
     // Only a customized built-in element without a template has no shadow root, and no render function (see `_root`)
     const root = this._root;
     const definition = _getRender(this.constructor);
@@ -510,7 +537,6 @@ export class CustomElement extends HTMLElement {
     // Hydrated: nothing keeps the marks of its adoption any longer
     if (hydrating) {
       releaseClaim(this);
-      replayElementEvents(this);
       replayContractEvents();
     }
   }
