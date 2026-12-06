@@ -55,7 +55,7 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n};',
+      signature: 'type RenderOptions = {\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n};',
       members: [
         {
           name: 'state',
@@ -68,6 +68,12 @@ export const SSR_API: ApiPackage = {
           group: 'properties',
           signature: 'readonly nonce?: string',
           snippets: [CSP_NONCE]
+        },
+        {
+          name: 'signal',
+          group: 'properties',
+          signature: 'readonly signal?: AbortSignal',
+          snippets: [ENTRY_SERVER]
         }
       ],
       guides: ['tools/ssr/transfer-state', 'tools/ssr/hydration']

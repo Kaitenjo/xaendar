@@ -15,6 +15,7 @@ The `xd` CLI (`commander`, `src/commands/`).
 
 - `ssr.entry` has no extension (`resolveSsrPaths` rejects one). `build` builds the server after the browser; `prerender` builds, then writes each route rendered by the built entry into the client build. With `csp`, each page gets a first `<meta http-equiv>` with the `sha256` of its inline `<script>` (no `src`) and `<style>` added to `script-src`/`style-src` (a missing directive starts from `default-src`, else `'self'`).
 - `new --ssr`: `server.ts` imports the built entry by URL, so the project type-checks before its first build. Templates never read the flag: `new` picks `CLIENT_RENDERING` or `SERVER_RENDERING` (`commands/new/rendering`).
+- The generated `entry-server.ts` gives up on a page after `RENDER_TIMEOUT` (`AbortSignal.timeout`), so that a request never answered holds neither the response nor the page; `server.ts` then sends the root component.
 - `render(url)` always receives `toSameOriginPath` of the request or route, in `server.ts`, the dev server and `prerender`.
 
 ## Workspaces and libraries

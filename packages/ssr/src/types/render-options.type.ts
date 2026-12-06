@@ -15,4 +15,11 @@ export type RenderOptions = {
    * would block as any inline script and style. It must be a new one for each response, the same of the header.
    */
   readonly nonce?: string;
+  /**
+   * The signal aborting the rendering, such as `AbortSignal.timeout(ms)` or the one of the request: once it aborts, the
+   * promise of `renderToString` rejects with its reason, so that a part of the page never settling (a request without a
+   * timeout) holds neither the response nor the page. Aborted before the call, no code of the components runs. What the
+   * page awaits is not cancelled: give the same signal to the requests the entry and the components make.
+   */
+  readonly signal?: AbortSignal;
 };

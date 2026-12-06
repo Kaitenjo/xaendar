@@ -19,13 +19,18 @@ const { renderToString } = await import('@xaendar/ssr');
 const { MyAppRootComponent } = await import('./my-app-root/my-app-root.xd.component');
 
 /**
+ * How long a page may take to render, in milliseconds, before the server gives up on it.
+ */
+const RENDER_TIMEOUT = 10_000;
+
+/**
  * Renders the page of a URL on the server: the HTML replacing \`<!--xd-ssr-->\` in \`index.html\`.
  *
  * @param _url - The path of the page, with its query string (\`/products/42?ref=mail\`), to render the one of a route.
  * @returns The HTML of the root component.
  */
 export function render(_url: string): Promise<string> {
-  return renderToString(MyAppRootComponent);
+  return renderToString(MyAppRootComponent, undefined, { signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }`
 };
 

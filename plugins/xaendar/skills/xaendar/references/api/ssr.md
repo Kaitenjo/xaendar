@@ -23,10 +23,10 @@ The inputs `renderToString` sets, named like the properties declaring them with 
 ### RenderOptions (type)
 
 ```ts
-{ readonly state?: Readonly<Record<string, unknown>>, readonly nonce?: string }
+{ readonly state?: Readonly<Record<string, unknown>>, readonly nonce?: string, readonly signal?: AbortSignal }
 ```
 
-The options of `renderToString`: `state` is the transfer state of the page, a value per key, read by `getTransferState(key)` on the server during the render and in the browser from the page; `nonce` is the nonce of the `Content-Security-Policy` of the response, written on the inline script of the event contract and on every `<style>` (stylesheets and inline styles), a new one for each response: the same one goes in `script-src` and `style-src`, which then need no `'unsafe-inline'`.
+The options of `renderToString`: `state` is the transfer state of the page, a value per key, read by `getTransferState(key)` on the server during the render and in the browser from the page; `nonce` is the nonce of the `Content-Security-Policy` of the response, written on the inline script of the event contract and on every `<style>` (stylesheets and inline styles), a new one for each response: the same one goes in `script-src` and `style-src`, which then need no `'unsafe-inline'`; `signal` aborts the rendering (`AbortSignal.timeout(ms)`, the request's): the promise rejects with its reason, so a part never settling (a request without a timeout) holds neither the response nor the page; aborted before the call, no component code runs; what the page awaits is not cancelled (pass the same signal to the entry's requests).
 
 ## `@xaendar/ssr/dom`
 

@@ -19,7 +19,9 @@ const { MyAppRootComponent } = await import('./my-app-root/my-app-root.xd.compon
 // url: the path of the request with its query string (/products/42?ref=mail), the same in xd start, server.ts and xd prerender
 export function render(url: string): Promise<string> {
   const productId = /^\/products\/(\w+)$/.exec(new URL(url, 'http://localhost').pathname)?.[1];
-  return productId ? renderToString(ProductPageComponent, { productId }) : renderToString(MyAppRootComponent);
+  // Gives up after 10 s, as the generated entry: a request never answered then holds neither the response nor the page
+  const options = { signal: AbortSignal.timeout(10_000) };
+  return productId ? renderToString(ProductPageComponent, { productId }, options) : renderToString(MyAppRootComponent, undefined, options);
 }
 ```
 
@@ -67,4 +69,4 @@ export function render(url: string): Promise<string> {
 - Bound `value`/`checked` attributes never overwrite a field the user edited before the page hydrated. A directive writing `value` itself (see Forms) skips its first write when `element.value !== element.defaultValue`.
 - Nest elements as the HTML parser builds them (no block element inside `<p>`, a `<tbody>` between `<table>` and `<tr>`): the parser closes or adds elements, and the HTML of the server shows another tree: the hydration creates the browser's elements and removes what the server rendered in their place, with a warning (`… the browser does not render, which it removes …`).
 - `xd start` renders on the server; `xd build` builds `dist/client`, then the server into `dist/server`; `npm run serve` runs the generated `server.ts`; `xd prerender` writes the routes listed in `"prerender": ["/", "/about"]` as HTML files, replacing `dist/client/index.html` too, each with the policy of `"csp"` and the hashes of its inline elements when set: serve a prerendered build from a static host.
-- `xd new my-app --ssr` writes `src/entry-server.ts` (exports `render(url)`, built on `renderToString`), `server.ts` (`node:http` and `toSameOriginPath` of `@xaendar/common`), `"ssr": { "entry": "src/entry-server" }` in `xaendar.json` (the entry without extension) and `<!--xd-ssr-->` in `index.html` in place of the root component.
+- `xd new my-app --ssr` writes `src/entry-server.ts` (exports `render(url)`, built on `renderToString`, giving up on a page after `RENDER_TIMEOUT`, 10 s, through `signal`), `server.ts` (`node:http` and `toSameOriginPath` of `@xaendar/common`), `"ssr": { "entry": "src/entry-server" }` in `xaendar.json` (the entry without extension) and `<!--xd-ssr-->` in `index.html` in place of the root component.

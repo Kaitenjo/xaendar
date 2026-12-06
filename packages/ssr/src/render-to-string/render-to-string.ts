@@ -68,21 +68,26 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  *
  * @param component - The class of the component, decorated with `@WebComponent`.
  * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
- * @param options - The transfer state of the page, and the nonce of the `Content-Security-Policy` of the response, written
- *   on the script of the event contract and on the `<style>` elements.
+ * @param options - The transfer state of the page, the nonce of the `Content-Security-Policy` of the response, written
+ *   on the script of the event contract and on the `<style>` elements, and the signal aborting the rendering.
  * @returns A promise resolving to the HTML of the component.
  * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
  *   transfer state cannot be written into the HTML, such as a function, when an initializer of the root of the page
- *   throws or rejects, or when the code of the component throws while it is rendered.
+ *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
+ *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind.
  */
 export async function renderToString<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<string> {
   const state = options?.state;
   const nonce = options?.nonce;
+  const signal = options?.signal;
+  // An aborted request runs no code of the components
+  signal?.throwIfAborted();
   const runtime = _createServerRuntime(state, nonce);
   try {
-    return await renderPage(component, inputs, state, nonce, runtime);
+    const page = renderPage(component, inputs, state, nonce, runtime, signal);
+    return await (signal ? untilAborted(page, signal) : page);
   } finally {
     // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
     disposeInjectors(runtime.started, runtime.parent);
@@ -97,14 +102,17 @@ export async function renderToString<Component extends CustomElement>(component:
  * @param state - The transfer state of the page.
  * @param nonce - The nonce of the `Content-Security-Policy` of the response.
  * @param runtime - The runtime of the page.
+ * @param signal - The signal aborting the rendering.
  * @returns A promise resolving to the HTML of the page.
  * @throws As {@link renderToString}.
  */
-async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime): Promise<string> {
+async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime, signal: AbortSignal | undefined): Promise<string> {
   const out: ServerOutput = [];
   // The root of the document of the page starts first, its asynchronous initializers awaited
   // Each initializer runs in the runtime of the page, also the ones after an asynchronous one
   await _runOnServer(runtime, () => startInjector(runtime.parent, fn => _runOnServer(runtime, fn)));
+  // Aborted while the root started: the page is no longer awaited, its components need not run
+  signal?.throwIfAborted();
   let stateScript = '';
   _runOnServer(runtime, () => {
     const selector = customElements.getName(component);
@@ -160,6 +168,29 @@ async function renderPage<Component extends CustomElement>(component: Constructo
 
   // Written once the page is rendered, when the events of the components of its asynchronous parts are known too
   return `${writeStyleElement(runtime.styles, nonce)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}`;
+}
+
+/**
+ * Waits for the page, or rejects with the reason of the signal once it aborts, so that a part never settling (a request
+ * without a timeout) does not hold the response, nor the page in memory, for good. The page rejecting later is handled:
+ * it cannot end Node (`unhandledRejection`).
+ *
+ * @param page - The promise of the page.
+ * @param signal - The signal aborting the rendering.
+ * @returns A promise settling as the page, or rejected with the reason of the signal once it aborts.
+ */
+function untilAborted(page: Promise<string>, signal: AbortSignal): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) {
+      // Aborted by an initializer of the root, in the synchronous part of the rendering
+      abort();
+    } else {
+      signal.addEventListener('abort', abort, { once: true });
+    }
+
+    page.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
 }
 
 /**

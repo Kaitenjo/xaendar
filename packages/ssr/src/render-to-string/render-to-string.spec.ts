@@ -237,6 +237,80 @@ describe('renderToString', () => {
     slow.resolve(true);
   });
 
+  describe('signal', () => {
+    it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
+      const constructed = vi.fn();
+      class AbortedElement extends CustomElement {
+        constructor() {
+          super();
+          constructed();
+        }
+      }
+      customElements.define('aborted-page', AbortedElement);
+      _defineServerRender(AbortedElement, await compile('<p>a</p>'));
+      const reason = new Error('client gone');
+
+      await expect(renderToString(AbortedElement, undefined, { signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
+      expect(constructed).not.toHaveBeenCalled();
+      // A signal never aborted stops being listened to once the page is written
+      const { signal } = new AbortController();
+      const removed = vi.spyOn(signal, 'removeEventListener');
+      expect(await renderToString(AbortedElement, undefined, { signal })).toContain('<p>a</p>');
+      expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+    });
+
+    it('rejects with the reason of the signal once it aborts, while a part of the page never settles', async () => {
+      const never = new Promise<boolean>(() => undefined);
+      /**
+       * A structural directive waiting for a promise that never settles, as a request without a timeout.
+       */
+      class HangDirective extends StructuralDirective {
+        public shouldRender(): Promise<boolean> {
+          return never;
+        }
+      }
+      _defineDirective('hang', HangDirective);
+      class HangingElement extends CustomElement { }
+      customElements.define('hanging-page', HangingElement);
+      _defineServerRender(HangingElement, await compile('<p *hang>a</p>', [], [], [imported('directive', 'hang', {})]));
+      const controller = new AbortController();
+
+      const html = renderToString(HangingElement, undefined, { signal: controller.signal });
+      await new Promise(resolve => setTimeout(resolve));
+      controller.abort(new Error('timed out'));
+
+      await expect(html).rejects.toThrow('timed out');
+    });
+
+    it('rejects with the reason of a signal an initializer of the root aborts, running no code of the component', async () => {
+      const constructed = vi.fn();
+      class RootAbortedElement extends CustomElement {
+        constructor() {
+          super();
+          constructed();
+        }
+      }
+      customElements.define('root-aborted-page', RootAbortedElement);
+      _defineServerRender(RootAbortedElement, await compile('<p>a</p>'));
+      const controller = new AbortController();
+      // What @xaendar/di installs once initializers are given to it, the one of the root aborting the rendering
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => {
+        if (node.nodeType === 9) {
+          controller.abort(new Error('aborted at the root'));
+        }
+      };
+      try {
+        await expect(renderToString(RootAbortedElement, undefined, { signal: controller.signal })).rejects.toThrow('aborted at the root');
+        await new Promise(resolve => setTimeout(resolve));
+        expect(constructed).not.toHaveBeenCalled();
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
   it('writes a static value of an input an attribute writes into the attribute, which the component converts on the server too', async () => {
     const metadata: DecoratorMetadataObject = {};
     class SizeElement extends CustomElement {
