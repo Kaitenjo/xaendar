@@ -234,6 +234,24 @@ describe('CustomElement', () => {
       element.remove();
     });
 
+    it.each(['data-xd-inputs', 'data-xd-client'])('warns that an element holding %s the parser created after its class was defined renders again', attribute => {
+      const name = `x-base-${counter++}`;
+      const render = defineAfterParse(document.createElement(name));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      // The order of the parser once the class is defined: the constructor runs before the attributes are added
+      const element = document.createElement(name);
+      element.setAttribute(attribute, '{}');
+      const plain = document.createElement(name);
+
+      document.body.append(element, plain);
+
+      expect(render).toHaveBeenCalledTimes(2);
+      expect(render).toHaveBeenCalledWith(CREATE_NODES);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(`Xaendar: <${name}> holds the ${attribute} attribute the server writes, but its class was defined before the parser created it, so it renders again without its server HTML and inputs: load the bundle with <script type="module"> without async, which runs once the page is parsed`);
+      element.remove();
+      plain.remove();
+    });
+
     it('waits, inside the shadow root of another component, for that component to adopt it', () => {
       const host = document.body.appendChild(document.createElement('div'));
       const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(`x-base-${counter++}`));

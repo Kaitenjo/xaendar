@@ -15,6 +15,7 @@ import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-node
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
@@ -66,6 +67,26 @@ function disconnectHostDirective(directive: CustomDirective): void {
     directive[DIRECTIVE_DISCONNECT]();
   } catch (error) {
     reportError(error);
+  }
+}
+
+/**
+ * Warns, in development, that an element the server rendered is rendered again from scratch, its server inputs lost: it
+ * holds an attribute the server writes, which its hydration removes, but it was not waiting to hydrate. The parser
+ * created it after its class was defined, as a bundle loaded with `async` or by a classic script before the root of the
+ * page lets it: the constructor then runs before the attributes and the declarative shadow root are parsed, and the
+ * shadow root it attaches keeps the declarative one from attaching. A `<script type="module">` without `async` runs once
+ * the page is parsed, its elements upgraded whole.
+ *
+ * N.B. A function of the module, as `restoreServerInputs`, so that an application not rendered on the server, or built
+ * for production, leaves it out.
+ *
+ * @param element - The element connecting without hydrating.
+ */
+function warnUnhydratedServerElement(element: CustomElement): void {
+  const attribute = element.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) ? _SERVER_INPUTS_ATTRIBUTE : element.hasAttribute(_CLIENT_ATTRIBUTE) ? _CLIENT_ATTRIBUTE : null;
+  if (attribute) {
+    console.warn(`Xaendar: <${element.localName}> holds the ${attribute} attribute the server writes, but its class was defined before the parser created it, so it renders again without its server HTML and inputs: load the bundle with <script type="module"> without async, which runs once the page is parsed`);
   }
 }
 
@@ -448,6 +469,10 @@ export class CustomElement extends HTMLElement {
     const hydrating = HYDRATION && state === 'hydrating';
     if (hydrating && this._waitsForHydration()) {
       return;
+    }
+
+    if (DEV_MODE && HYDRATION && state === 'idle') {
+      warnUnhydratedServerElement(this);
     }
 
     // Tested first: the bundler drops the hydration of an application not rendered on the server
