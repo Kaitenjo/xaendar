@@ -11,10 +11,11 @@ export type WritableComputedOverride<Value> = {
   readonly value: Value;
   /**
    * The signals the callback read when the value was set, each followed by its value then (the error it threw, for
-   * one throwing).
+   * one throwing) and, for a Computed, the `Signal.State`s it depends on with their values (`[state, value…]`), which
+   * tell it unchanged without reading it: a Computed without sinks gives a new object at every read.
    *
-   * N.B. Deliberate: one flat array of exact length, `[signal, value, signal, value…]`, instead of an array of pairs,
-   * which would allocate one more array per signal. Do not turn it into pairs or a `Map`.
+   * N.B. Deliberate: one flat array of exact length, `[signal, value, states, signal, value, states…]`, instead of an
+   * array of triples, which would allocate one more array per signal. Do not turn it into triples or a `Map`.
    */
   readonly sources: readonly unknown[];
 }

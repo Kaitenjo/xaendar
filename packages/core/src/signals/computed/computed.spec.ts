@@ -87,6 +87,37 @@ describe('computed writable', () => {
     expect(value()).toBe(4);
   });
 
+  it('reads the value set, unwatched, while the signals under a computed creating a new value at each read hold the same values', () => {
+    const items = signal([1, 2, 3, 4]);
+    const toggle = signal(true);
+    const even = computed(() => items().filter(item => item % 2 === 0));
+    const flagged = computed(() => toggle() ? even().concat(items().slice(0, 0)) : even());
+    const selected = computed(() => flagged()[0] + even().length, { writable: true });
+    expect(selected()).toBe(4);
+
+    selected.set(9);
+    expect(selected()).toBe(9);
+    expect(selected()).toBe(9);
+
+    items.set([2, 4, 6, 8]);
+    expect(selected()).toBe(6);
+    selected.set(1);
+    toggle.set(true);
+    expect(selected()).toBe(1);
+  });
+
+  it('keeps the value set while a computed it reads gives the same value, though a signal under it changed', () => {
+    const items = signal([1]);
+    const any = computed(() => items().length > 0);
+    const label = computed<string>(() => any() ? 'some' : 'none', { writable: true });
+    label.set('custom');
+
+    items.set([1, 2]);
+    expect(label()).toBe('custom');
+    items.set([]);
+    expect(label()).toBe('none');
+  });
+
   it('drops the value set when a signal the callback reads changes, even when the callback derives the same value', () => {
     const results = signal(['a']);
     const page = computed(() => {

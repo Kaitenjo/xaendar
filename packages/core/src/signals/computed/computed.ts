@@ -221,10 +221,13 @@ function setWritableComputed<Value>(run: WritableComputedRun<Value>, value: Valu
   }
 
   const sources = Signal.subtle.introspectSources(run.source);
-  const snapshot = new Array<unknown>(sources.length * 2);
+  const snapshot = new Array<unknown>(sources.length * 3);
   for (let i = 0; i < sources.length; i++) {
-    snapshot[i * 2] = sources[i];
-    snapshot[i * 2 + 1] = readSource(sources[i]);
+    const source = sources[i];
+    snapshot[i * 3] = source;
+    // Read first: a Computed without sinks evaluates then, and its sources are the ones of this evaluation
+    snapshot[i * 3 + 1] = readSource(source);
+    snapshot[i * 3 + 2] = source instanceof Signal.Computed ? collectStates(source, [], new Set()) : undefined;
   }
 
   run.override = { value, sources: snapshot };
@@ -232,14 +235,55 @@ function setWritableComputed<Value>(run: WritableComputedRun<Value>, value: Valu
 }
 
 /**
- * Tells whether a signal of a snapshot holds another value than the one it held then.
+ * Collects the `Signal.State`s a Computed depends on, through the Computed it reads, each followed by its value.
  *
- * @param sources - The snapshot, `[signal, value, signal, value…]`.
+ * @param computed - The Computed, evaluated.
+ * @param states - The array collecting them, `[state, value, state, value…]`.
+ * @param seen - The signals already visited, a signal read through several Computed being collected once.
+ * @returns `states`.
+ */
+function collectStates(computed: Signal.Computed<unknown>, states: unknown[], seen: Set<unknown>): unknown[] {
+  const sources = Signal.subtle.introspectSources(computed);
+  for (let i = 0; i < sources.length; i++) {
+    const source = sources[i];
+    if (!seen.has(source)) {
+      seen.add(source);
+      source instanceof Signal.Computed ? collectStates(source, states, seen) : states.push(source, readSource(source));
+    }
+  }
+
+  return states;
+}
+
+/**
+ * Tells whether a signal of a snapshot holds another value than the one it held then. A Computed whose `Signal.State`s
+ * hold the same values counts as unchanged without reading it: without sinks it evaluates at every read, and a value
+ * it creates anew (an array it filters) is never the one it gave then.
+ *
+ * @param sources - The snapshot, `[signal, value, states, signal, value, states…]`, `states` being what
+ *   {@link collectStates} collects for a Computed, `undefined` for a `Signal.State`.
  * @returns `true` when one of the signals changed.
  */
 function haveChanged(sources: readonly unknown[]): boolean {
-  for (let i = 0; i < sources.length; i += 2) {
-    if (!Object.is(readSource(sources[i] as Signal.State<unknown> | Signal.Computed<unknown>), sources[i + 1])) {
+  for (let i = 0; i < sources.length; i += 3) {
+    const states = sources[i + 2] as readonly unknown[] | undefined;
+    if ((states === undefined || statesChanged(states)) && !Object.is(readSource(sources[i] as Signal.State<unknown> | Signal.Computed<unknown>), sources[i + 1])) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Tells whether a `Signal.State` collected by {@link collectStates} holds another value than the one it held then.
+ *
+ * @param states - The states, `[state, value, state, value…]`.
+ * @returns `true` when one of them changed.
+ */
+function statesChanged(states: readonly unknown[]): boolean {
+  for (let i = 0; i < states.length; i += 2) {
+    if (!Object.is(readSource(states[i] as Signal.State<unknown>), states[i + 1])) {
       return true;
     }
   }
