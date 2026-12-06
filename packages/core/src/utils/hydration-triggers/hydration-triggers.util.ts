@@ -27,6 +27,13 @@ const HOVER_EVENTS: readonly string[] = ['mouseover', 'focusin'];
 const elementEvents = new WeakMap<Element, RecordedEvents>();
 
 /**
+ * The triggers armed for the elements of components waiting for the trigger their `@WebComponent` declares, disarmed
+ * when the element leaves the page before it fires (see {@link cancelElementHydration}): a `visible` one would keep the
+ * element observed, and the element held, for good.
+ */
+const elementTriggers = new WeakMap<Element, ArmedTriggers<NoArgsVoidFunction>>();
+
+/**
  * The events the contract recorded before the runtime was there, in the order they happened, that nothing replayed yet.
  */
 let contractEvents: _ContractEvent[] | undefined;
@@ -283,6 +290,10 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
   const armed: ArmedTriggers<NoArgsVoidFunction> | undefined = interaction ? undefined : armTriggers([trigger], [element], call, () => hydrateElement(element, start, armed));
   const recorded = recordEvents([element], () => interaction && hydrateElement(element, start, armed));
   elementEvents.set(element, recorded);
+  if (armed) {
+    elementTriggers.set(element, armed);
+  }
+
   // Fired once the element has done connecting: what the contract recorded was an interaction too
   if (interaction && recorded.events.length) {
     queueMicrotask(() => hydrateElement(element, start, armed));
@@ -302,8 +313,27 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
 function hydrateElement(element: Element, start: NoArgsVoidFunction, armed: ArmedTriggers<NoArgsVoidFunction> | undefined): void {
   if (element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
     armed?.disarm();
+    elementTriggers.delete(element);
     element.removeAttribute(_HYDRATE_ATTRIBUTE);
     start();
+  }
+}
+
+/**
+ * Stops waiting for the trigger of an element its component left before it fired (see {@link deferElementHydration}):
+ * its triggers are disarmed and its events no longer recorded, the ones recorded dropped. Inserted again, the element
+ * waits for its trigger again. Once the trigger fired, nothing changes: the events recorded wait to be replayed.
+ *
+ * @param element - The element.
+ */
+export function cancelElementHydration(element: Element): void {
+  const recorded = elementEvents.get(element);
+  // Once its trigger fired, the events recorded wait for its hydration to replay them
+  if (recorded && element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+    elementTriggers.get(element)?.disarm();
+    elementTriggers.delete(element);
+    elementEvents.delete(element);
+    recorded.stop();
   }
 }
 

@@ -7,7 +7,7 @@ import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { reportError } from '../report-error/report-error.util';
-import { armTriggers, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
+import { armTriggers, cancelElementHydration, deferElementHydration, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers } from './hydration-triggers.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -621,6 +621,44 @@ describe('deferElementHydration', () => {
     expect(clicks).toHaveBeenCalledOnce();
     expect(waitedForTrigger(element)).toBe(false);
     expect(element.getAttribute('data-xd-hydrate')).toBe('never');
+  });
+
+  it('stops waiting for the trigger of an element cancelled, no longer observed nor recording, and waits for it again once deferred again', () => {
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'visible');
+    const start = vi.fn();
+
+    deferElementHydration(element, start);
+    const observer = FakeIntersectionObserver.last;
+    expect(observer.observed).toEqual([element]);
+    element.click();
+    cancelElementHydration(element);
+    cancelElementHydration(element);
+
+    expect(observer.observed).toEqual([]);
+    expect(waitedForTrigger(element)).toBe(false);
+    const clicks = vi.fn();
+    element.addEventListener('click', clicks);
+    element.click();
+    expect(clicks).toHaveBeenCalledOnce();
+
+    deferElementHydration(element, start);
+    expect(FakeIntersectionObserver.last.observed).toEqual([element]);
+    FakeIntersectionObserver.last.intersect([element, true]);
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it('cancels nothing for an element waiting for an interaction once it started', () => {
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'interaction');
+    const start = vi.fn();
+
+    deferElementHydration(element, start);
+    element.click();
+    cancelElementHydration(element);
+
+    expect(start).toHaveBeenCalledOnce();
+    expect(waitedForTrigger(element)).toBe(true);
   });
 
   describe('the events of the contract', () => {

@@ -330,7 +330,7 @@ describe('CustomElement', () => {
       wrapper.remove();
     });
 
-    it('does not hydrate when its trigger fires once it is removed, but as soon as it is inserted again', () => {
+    it('stops waiting for its trigger once it is removed, and waits for it again once inserted again', () => {
       const element = document.createElement(`x-base-${counter++}`);
       element.setAttribute('data-xd-hydrate', 'interaction');
       element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
@@ -342,6 +342,8 @@ describe('CustomElement', () => {
       expect(render).not.toHaveBeenCalled();
 
       document.body.appendChild(element);
+      expect(render).not.toHaveBeenCalled();
+      element.click();
       expect(render).toHaveBeenCalledExactlyOnceWith(expect.any(ClaimNodes));
       element.remove();
     });

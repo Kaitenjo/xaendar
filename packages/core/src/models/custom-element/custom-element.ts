@@ -21,7 +21,7 @@ import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, restartInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
-import { deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
+import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
@@ -325,7 +325,7 @@ export class CustomElement extends HTMLElement {
    * Starts the hydration of an element rendered on the server inside the shadow root of another component, once that
    * component has adopted the element and set its inputs, as inserting the element connects a component rendered in
    * the browser, or of an element whose trigger fires (see `deferElementHydration`). Does nothing once the element is
-   * rendered, nor while it is out of the page: removed before its trigger fires, it hydrates when it is inserted again.
+   * rendered, nor while it is out of the page: removed before its trigger fires, it waits for it again once inserted.
    */
   public [HYDRATE](): void {
     if (this._state === 'hydrating' && this.isConnected) {
@@ -409,6 +409,10 @@ export class CustomElement extends HTMLElement {
         clear(this._context, false);
         stopInstanceCreations(this);
         this._clearHostDirectivesContext();
+        // Its trigger would keep the element observed, and held, for good
+        if (HYDRATION && this.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+          cancelElementHydration(this);
+        }
         return;
 
       case 'destroyed':
@@ -636,14 +640,15 @@ export class CustomElement extends HTMLElement {
    * Tells whether an element rendered on the server waits to be hydrated. Inside the shadow root of another component, it
    * waits for that component to adopt it, then for the trigger its `@WebComponent` declares, whose firing removes the
    * attribute holding it. The root of a page waits only for its trigger, which hydrates it once it fires, and so does an
-   * element holding its inputs in `data-xd-inputs` in the shadow root of a static component, which never adopts it.
+   * element holding its inputs in `data-xd-inputs` in the shadow root of a static component, which never adopts it. An
+   * element removed before its trigger fired stopped waiting for it (see `cancelElementHydration`): inserted again, it
+   * arms it again.
    *
    * @returns `true` when the element waits.
    */
   private _waitsForHydration(): boolean {
-    return HYDRATION && (this.getRootNode() instanceof ShadowRoot && !this.hasAttribute(_SERVER_INPUTS_ATTRIBUTE)
-      ? !isClaimed(this) || this.hasAttribute(_HYDRATE_ATTRIBUTE)
-      : deferElementHydration(this, () => this[HYDRATE]()));
+    return HYDRATION && (this.getRootNode() instanceof ShadowRoot && !this.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) && !isClaimed(this)
+      || deferElementHydration(this, () => this[HYDRATE]()));
   }
 
   /**
