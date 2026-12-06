@@ -62,6 +62,33 @@ describe('RovingFocus', () => {
     expect([...container.children].map(item => item.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
   });
 
+  it('leaves out the items of a group it holds, which its own group manages, and takes them back once it stops', () => {
+    const { container, roving } = create('<i role="menuitem" id="a"></i><div role="menu" id="menu"><i role="menuitem" id="b"></i><i role="menuitem" id="c"></i></div><i role="menuitem" id="d"></i>');
+    const inner = new RovingFocus(container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+
+    expect(roving.items().map(found => found.id)).toEqual(['a', 'd']);
+    expect(inner.items().map(found => found.id)).toEqual(['b', 'c']);
+    expect(['a', 'b', 'c', 'd'].map(id => item(id).getAttribute('tabindex'))).toEqual(['0', '0', '-1', '-1']);
+    const event = press(roving, item('b'), 'ArrowDown');
+    expect(event.defaultPrevented).toBe(false);
+    expect(roving.active?.id).toBe('a');
+
+    inner.destroy();
+    expect(roving.items().map(found => found.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(['a', 'b', 'c', 'd'].map(id => item(id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+  });
+
+  it('makes another item active when a group starting inside it holds its active one', () => {
+    const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
+    expect(roving.active?.id).toBe('a');
+
+    new RovingFocus(container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+
+    expect(roving.active?.id).toBe('b');
+    expect(container.querySelector('#b')!.getAttribute('tabindex')).toBe('0');
+  });
+
   it('makes the selected, checked or current item active at first', () => {
     expect(create('<i role="option"></i><i role="option" aria-selected="true" id="s"></i>').roving.active?.id).toBe('s');
     expect(create('<i role="radio" aria-checked="false"></i><i role="radio" aria-checked="true" id="c"></i>').roving.active?.id).toBe('c');

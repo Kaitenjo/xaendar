@@ -13,6 +13,12 @@ export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menui
 const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert'];
 
 /**
+ * The groups started, by their container: a group leaves out the items of the groups it holds (a toolbar holding a
+ * menu, a tree holding a group of its own), which their own group manages.
+ */
+const GROUPS = new WeakMap<Element, RovingFocus>();
+
+/**
  * The roving tabindex of a composite widget (a list, a menu, tabs, a toolbar), as the patterns of WAI-ARIA ask: the
  * group is a single stop of the Tab key, its active item having `tabindex="0"` and the others `-1`, and the arrow keys,
  * `Home` and `End` move the focus among the items.
@@ -58,7 +64,9 @@ export class RovingFocus implements EventListenerObject {
     this._options = options;
     this._observer = new MutationObserver(() => this.sync());
     this._observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: WATCHED_ATTRIBUTES });
+    GROUPS.set(container, this);
     this.sync();
+    syncOuterGroups(container);
   }
 
   /**
@@ -73,20 +81,13 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown,
-   * read again at each key: an item hidden by a class or a style is skipped from the next one.
+   * read again at each key: an item hidden by a class or a style is skipped from the next one. The items of a group it
+   * holds are left out.
    *
    * @returns The items, in the order of the document.
    */
   public items(): HTMLElement[] {
-    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
-    const items = new Array<HTMLElement>();
-    for (let i = 0; i < found.length; i++) {
-      if (isAvailable(found[i])) {
-        items.push(found[i]);
-      }
-    }
-
-    return items;
+    return this._found().filter(isAvailable);
   }
 
   /**
@@ -133,6 +134,41 @@ export class RovingFocus implements EventListenerObject {
    */
   public destroy(): void {
     this._observer.disconnect();
+    GROUPS.delete(this._container);
+    syncOuterGroups(this._container);
+  }
+
+  /**
+   * Gives the descendants of the container matching the selector, outside the groups it holds.
+   *
+   * @returns The elements, in the order of the document.
+   */
+  private _found(): HTMLElement[] {
+    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    const owned = new Array<HTMLElement>();
+    for (let i = 0; i < found.length; i++) {
+      if (this._owns(found[i])) {
+        owned.push(found[i]);
+      }
+    }
+
+    return owned;
+  }
+
+  /**
+   * Tells whether an element of the container belongs to this group: no group started between them.
+   *
+   * @param element - A descendant of the container.
+   * @returns `true` when no group the container holds holds it.
+   */
+  private _owns(element: HTMLElement): boolean {
+    for (let parent = element.parentElement!; parent !== this._container; parent = parent.parentElement!) {
+      if (GROUPS.has(parent)) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /**
@@ -153,7 +189,7 @@ export class RovingFocus implements EventListenerObject {
    * yet without the attribute it takes the focus neither from the mouse nor from code.
    */
   private _writeTabIndexes(): void {
-    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    const found = this._found();
     for (let i = 0; i < found.length; i++) {
       const tabIndex = found[i] === this._active ? '0' : '-1';
       if (found[i].getAttribute('tabindex') !== tabIndex) {
@@ -207,6 +243,18 @@ export class RovingFocus implements EventListenerObject {
 
     const next = index + step;
     return wrap ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
+  }
+}
+
+/**
+ * Syncs the groups holding a container: the items of the group of the container are its own while it runs, theirs again
+ * once it stops.
+ *
+ * @param container - The container of a group starting or stopping.
+ */
+function syncOuterGroups(container: Element): void {
+  for (let parent = container.parentElement; parent !== null; parent = parent.parentElement) {
+    GROUPS.get(parent)?.sync();
   }
 }
 
