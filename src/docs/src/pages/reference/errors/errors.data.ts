@@ -225,6 +225,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'number); alert(1); (0' is not a valid type: ',' expected.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }",
     page: 'templates/overview'
   },

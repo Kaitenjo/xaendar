@@ -3433,7 +3433,7 @@
         "casts": {
           "title": "Casts",
           "p1": "A cast, <code>as</code> followed by a type as in TypeScript, can end an interpolation, and then the whole expression before <code>as</code> takes that type, or follow an argument of a call: of the method of a listener, of a <code>@render</code>, of a function called in any expression. The type is written as is in the type-check, so it can name a type the template imports, and it generates no code: at runtime the value stays the same.",
-          "p2": "The cast of an interpolation goes on up to its <code>}</code>, the one of an argument up to the <code>,</code> or the <code>)</code> ending it. Any other cast, as in <code>{ (item as Row).id }</code> or <code>{ total + (tax as number) }</code>, is rejected: cast the whole interpolation, or an argument. TypeScript checks a cast as any <code>as</code>: a conversion between types that don't overlap is reported, and going through <code>unknown</code> (<code>value as unknown as Row</code>) forces it. Prefer typing the members of the class: a cast tells TypeScript what it cannot know, such as the element an event comes from."
+          "p2": "The cast of an interpolation goes on up to its <code>}</code>, the one of an argument up to the <code>,</code> or the <code>)</code> ending it. What follows <code>as</code> must be a type alone: <code>{ count as number + 1 }</code> is rejected, since nothing could follow the type. Any other cast, as in <code>{ (item as Row).id }</code> or <code>{ total + (tax as number) }</code>, is rejected: cast the whole interpolation, or an argument. TypeScript checks a cast as any <code>as</code>: a conversion between types that don't overlap is reported, and going through <code>unknown</code> (<code>value as unknown as Row</code>) forces it. Prefer typing the members of the class: a cast tells TypeScript what it cannot know, such as the element an event comes from."
         },
         "whatItCannotDo": {
           "title": "What it cannot do",
@@ -5030,6 +5030,14 @@
     "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.": {
       "cause": "?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.",
       "fix": "Add the parentheses that tell the order: { a ?? (b || c) } or { (a ?? b) || c }."
+    },
+    "[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.": {
+      "cause": "Something after the type of a cast, as in { count as number + 1 }: the code would drop it, rendering count.",
+      "fix": "Cast an argument of a call ({ format(value as Date) }), or compute the value in the class."
+    },
+    "[Parser] 'number); alert(1); (0' is not a valid type: ',' expected.": {
+      "cause": "Text after as that is not a type, as in { a as number); … }: it would leave the parentheses of the type-check code.",
+      "fix": "Write a TypeScript type after as."
     },
     "[Parser] A block, a @render or an element with a structural directive cannot be written inside <textarea>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }": {
       "cause": "A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.",
