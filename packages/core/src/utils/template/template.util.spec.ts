@@ -176,6 +176,33 @@ describe('_renderTemplate', () => {
     expect(parent.innerHTML).toBe('<span>b 1</span>');
   });
 
+  it('leaves out the arguments past the parameters of the template, as the first render does, keeping the nodes of the instance', async () => {
+    const label = signal('a');
+    const index = signal(0);
+    const span = document.createElement('span');
+    const render = vi.fn((parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+      const context = _scope(parentContext, { size: HEADER + 2, nodes: HEADER + 1, variables: ['label'] });
+      context[HEADER] = params[0];
+      mountNode(span, parentNode, context, referenceNode, HEADER + 1);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = String(scope[HEADER]);
+      }, context, undefined, undefined, [LABEL]);
+      return context;
+    });
+    const holder = _scope(null, HOLDER);
+    const parent = document.createElement('div');
+
+    _renderTemplate(parent, holder, null, { template: { render, parameters: [LABEL] }, args: () => [label(), index()] });
+    label.set('b');
+    index.set(1);
+    await flush();
+
+    expect(parent.innerHTML).toBe('<span>b</span>');
+    expect(childrenOf(holder)[0][HEADER + 1]).toBe(span);
+    clear(holder);
+    expect(parent.innerHTML).toBe('');
+  });
+
   it('updates the parameters of the instance when its scope is refreshed with a variable an argument reads', () => {
     const declarationContext = _scope(null, HOLDER);
     const rowContext = createRow(declarationContext, { name: 'a', count: 1 });

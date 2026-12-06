@@ -47,7 +47,7 @@ Compiled templates are imperative JS mounting real DOM nodes through core's scop
 ## Templates
 
 - A template takes no slot: `@render` carries `depth`. `_templateRef` is frozen and one per template and scope (`WeakMap`), so an input bound to it is not set again.
-- `@render` of an expression (`_runRender`): template kept in `BRANCH`, instance replaced when it changes, nothing for `null`/`undefined`, the server `<!---->` passed over.
+- `@render` of an expression (`_runRender`): template kept in `BRANCH`, instance replaced when it changes, nothing for `null`/`undefined`, the server `<!---->` passed over. An update writes only as many arguments as the template has parameters (a template given as a value may declare fewer, as the type-check allows): the slots after them hold its variables and nodes.
 - Content templates are given to the element (`_setContentTemplates`) before `connectChild`, like inputs, so queries see them from the first render; `_ssrComponent` does the same, `_ssrIsland` rejects them. Descriptors `{ name, template, attributes? }` are the same on both sides; names may repeat. A standard `<template>` gets its static `content` only when empty.
 
 ## Hydration and SSR blocks

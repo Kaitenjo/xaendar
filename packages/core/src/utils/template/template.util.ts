@@ -196,11 +196,14 @@ function renderInstance(context: _Context, container: number, template: _Templat
  *
  * @param instance - The context of the instance.
  * @param parameters - The identifiers of the parameters of the template.
- * @param values - The values of the arguments, one for each parameter passed.
+ * @param values - The values of the arguments, one for each parameter passed. The ones past the parameters are left
+ *   out, as the first render does: the slots after the parameters hold the variables and nodes of the instance (a
+ *   template given as a value may declare fewer parameters than the `@render` passes arguments, as a function does).
  */
 function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): void {
   let changed: number[] | null = null;
-  for (let i = 0; i < values.length; i++) {
+  const count = Math.min(values.length, parameters.length);
+  for (let i = 0; i < count; i++) {
     const id = parameters[i];
     if (update(instance, HEADER + i, values[i])) {
       changed ? changed.push(id) : changed = [id];
