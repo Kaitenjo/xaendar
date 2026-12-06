@@ -29,6 +29,23 @@ describe('ServerStyleDeclaration', () => {
     expect(style.getPropertyValue('height')).toBe('');
   });
 
+  it('reads and writes the properties by their camelCase names, as a browser, the vendor prefixes and float included', () => {
+    const owner = ownerWith('background-color: red;');
+    const style = new ServerStyleDeclaration(owner) as ServerStyleDeclaration & Record<string, unknown>;
+
+    expect(style.backgroundColor).toBe('red');
+    style.MozAppearance = 'none';
+    style.msTransform = 'none';
+    style.cssFloat = 'left';
+    style.backgroundColor = null;
+    const own = Symbol('own');
+    (style as unknown as Record<symbol, number>)[own] = 1;
+
+    expect(style.cssText).toBe('-moz-appearance: none; -ms-transform: none; float: left;');
+    expect((style as unknown as Record<symbol, number>)[own]).toBe(1);
+    expect(style.length).toBe(3);
+  });
+
   it('declares a property in its place, or at the end, writing the attribute as a browser serializes it', () => {
     const owner = ownerWith('color: red; width: 10px;');
     const style = new ServerStyleDeclaration(owner);

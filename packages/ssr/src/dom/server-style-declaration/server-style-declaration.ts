@@ -3,6 +3,65 @@ import { ServerAttributeModel } from '../server-attribute-model/server-attribute
 import type { AttributeOwner } from '../types/attribute-owner.type';
 
 /**
+ * A name a style declaration gives a CSS property in camelCase (`backgroundColor`, `webkitTransform`, `cssFloat`):
+ * letters only, starting lowercase, or `Webkit`, `Moz`.
+ */
+const CAMEL_CASE_PROPERTY = /^(?:[a-z][a-zA-Z]*|Webkit[A-Z][a-zA-Z]*|Moz[A-Z][a-zA-Z]*)$/;
+
+/**
+ * The vendor prefix of a camelCase name, written without its first hyphen (`webkit-transform`).
+ */
+const VENDOR_PREFIX = /^(?:webkit|moz|ms)-/;
+
+/**
+ * Reads and writes the properties of an inline style by their camelCase names, the ones its class does not declare: a
+ * directive writing `element.style.display = 'none'` on the server writes it into the `style` attribute, as in a
+ * browser. One handler for every style: no closure per element.
+ */
+const CAMEL_CASE_PROPERTIES: ProxyHandler<ServerStyleDeclaration> = {
+  get(target, key, receiver) {
+    return isCamelCaseProperty(target, key) ? target.getPropertyValue(toPropertyName(key)) : Reflect.get(target, key, receiver);
+  },
+  set(target, key, value, receiver) {
+    if (!isCamelCaseProperty(target, key)) {
+      return Reflect.set(target, key, value, receiver);
+    }
+
+    const name = toPropertyName(key);
+    // As in a browser, an empty value or null removes the property
+    value === null || value === '' ? target.removeProperty(name) : target.setProperty(name, String(value));
+    return true;
+  }
+};
+
+/**
+ * Tells whether a key read or written on an inline style is the camelCase name of a CSS property.
+ *
+ * @param target - The inline style.
+ * @param key - The key.
+ * @returns `true` for a camelCase name its class does not declare.
+ */
+function isCamelCaseProperty(target: ServerStyleDeclaration, key: string | symbol): key is string {
+  return typeof key === 'string' && !(key in target) && CAMEL_CASE_PROPERTY.test(key);
+}
+
+/**
+ * Converts the camelCase name of a CSS property into the name a declaration writes (`backgroundColor` →
+ * `background-color`, `webkitTransform` → `-webkit-transform`, `cssFloat` → `float`).
+ *
+ * @param key - The camelCase name.
+ * @returns The name of the property.
+ */
+function toPropertyName(key: string): string {
+  if (key === 'cssFloat') {
+    return 'float';
+  }
+
+  const name = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+  return VENDOR_PREFIX.test(name) ? `-${name}` : name;
+}
+
+/**
  * The inline style of an element of the server DOM: the members of `CSSStyleDeclaration` the runtime uses, which read and
  * write the `style` attribute as a browser serializes it, the declarations in order, each one `name: value;`, followed by
  * `!important` for a property set with that priority, separated by a space. The attribute is read as the runtime parses
@@ -41,12 +100,14 @@ export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, str
   }
 
   /**
-   * Creates the inline style of an element.
+   * Creates the inline style of an element, whose properties are read and written by their camelCase names too
+   * (`style.backgroundColor = 'red'`), as in a browser (see {@link CAMEL_CASE_PROPERTIES}).
    *
    * @param owner - The element owning the `style` attribute.
    */
   constructor(owner: AttributeOwner) {
     super(owner, 'style');
+    return new Proxy(this, CAMEL_CASE_PROPERTIES);
   }
 
   /**

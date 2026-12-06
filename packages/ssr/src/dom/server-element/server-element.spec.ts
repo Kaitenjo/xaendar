@@ -24,6 +24,32 @@ describe('ServerElement', () => {
     expect(element.isConnected).toBe(true);
   });
 
+  it('reflects into their attributes the properties a browser reflects, and the camelCase properties of its style', () => {
+    const element = new ServerElement();
+    element.id = 'menu';
+    element.className = 'open wide';
+    element.title = 'Menu';
+    element.lang = 'it';
+    element.dir = 'rtl';
+    element.slot = 'end';
+    element.hidden = true;
+    const style = element.style as unknown as Record<string, string>;
+    style.display = 'none';
+    style.webkitUserSelect = 'none';
+
+    expect(element.getAttributeNames()).toEqual(['id', 'class', 'title', 'lang', 'dir', 'slot', 'hidden', 'style']);
+    expect([element.id, element.className, element.title, element.lang, element.dir, element.slot, element.hidden]).toEqual(['menu', 'open wide', 'Menu', 'it', 'rtl', 'end', true]);
+    expect(element.getAttribute('style')).toBe('display: none; -webkit-user-select: none;');
+    expect(style.display).toBe('none');
+
+    element.hidden = false;
+    style.display = '';
+    expect(element.hasAttribute('hidden')).toBe(false);
+    expect(element.getAttribute('style')).toBe('-webkit-user-select: none;');
+    expect(new ServerElement().id).toBe('');
+    expect(new ServerElement().className + new ServerElement().title + new ServerElement().lang + new ServerElement().dir + new ServerElement().slot).toBe('');
+  });
+
   it('writes the attributes as strings, a new one after the others, an existing one in its place', () => {
     const element = new ServerElement();
     element.setAttribute('title', 'a');
