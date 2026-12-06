@@ -308,6 +308,39 @@ describe('findStaticComponents', () => {
     expect(result.statics).toEqual([]);
   });
 
+  it('keeps the components of a module an interactive template imports a function, a constant or an enum from, not a lazy import nor a static template', async () => {
+    const { result } = await analyze({
+      'shop.xd.component.ts': component('shop'),
+      'shop.html': '@import { toEuros } from \'./price.xd.component.ts\'\n<p (click)="a()">{ toEuros(1) }</p>',
+      'price.xd.component.ts': `${component('price')}\nexport function toEuros(cents: number): string { return \`\${cents / 100} €\`; }`,
+      'price.html': '',
+      'page.xd.component.ts': component('page'),
+      'page.html': '@import { RATE } from \'./rate.xd.component.ts\'\n<p>{ RATE }</p>',
+      'rate.xd.component.ts': `${component('rate')}\nexport const RATE = 2;`,
+      'rate.html': '',
+      'later.xd.component.ts': component('later'),
+      'later.html': '@import lazy { Unit } from \'./unit.xd.component.ts\'\n<p (click)="a()"></p>',
+      'unit.xd.component.ts': `${component('unit')}\nexport enum Unit { Cent }`,
+      'unit.html': '',
+      'money.ts': 'export const ZERO = 0;'
+    });
+
+    expect(result.interactive.get('x-price')).toBe('the template of <x-shop> imports something else from its module');
+    expect(result.statics).toEqual(['x-page', 'x-rate', 'x-unit']);
+  });
+
+  it('keeps the components of a module declaring a directive an interactive template applies', async () => {
+    const { result } = await analyze({
+      'menu.xd.component.ts': component('menu'),
+      'menu.html': '@import { TipDirective } from \'./tip.xd.component.ts\'\n<p @@tip (click)="a()"></p>',
+      'tip.xd.component.ts': `${component('tip', '', 'import { CustomDirective, Directive } from \'@xaendar/core\';')}\n@Directive({ selector: 'tip' })\nexport class TipDirective extends CustomDirective { }`,
+      'tip.html': ''
+    });
+
+    expect(result.interactive.get('x-tip')).toBe('the template of <x-menu> imports something else from its module');
+    expect(result.statics).toEqual([]);
+  });
+
   it('reads no component out of a module without them', async () => {
     const { result } = await analyze({
       'plain.xd.component.ts': 'export const a = 1;',

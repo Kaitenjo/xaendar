@@ -22,6 +22,11 @@ export type ComponentNode = {
    */
   readonly usages: readonly ComponentUsage[];
   /**
+   * The modules its template imports a directive or another symbol (a function, a constant, an enum) from, besides the
+   * components it renders: once its template is compiled for the browser, the bundle needs what they declare.
+   */
+  readonly imports: readonly string[];
+  /**
    * What keeps it in the bundle of the browser, `undefined` while it is static.
    */
   logic: string | undefined;

@@ -1,4 +1,4 @@
-import { ASTNodeType, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findComponentLogic, findModuleLogic, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
+import { ASTNodeType, type ComponentMetadata, type ComponentOrDirectiveMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findComponentLogic, findModuleLogic, type ImportNode, parseTemplate, resolveTemplateImports, type SymbolImport } from '@xaendar/compiler';
 import { getLanguageService, getTemplateUsage, NOT_IMPORTABLE, type TemplateUsage } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { createSourceFile, type Program, ScriptTarget, type SourceFile } from 'typescript';
@@ -15,7 +15,13 @@ import { isSerializableInput } from '../serializable-input/serializable-input.ut
  * What a customized built-in element without a template needs from the browser for its template, which it does not
  * have: nothing, rendering no component.
  */
-const NO_TEMPLATE: TemplateUsage = Object.freeze({ logic: undefined, components: Object.freeze([]) });
+const NO_TEMPLATE: TemplateRead = Object.freeze({ logic: undefined, components: Object.freeze([]), imports: Object.freeze([]) });
+
+/**
+ * What a template needs from the browser, and the modules it imports a directive or another symbol from (see
+ * `ComponentNode.imports`).
+ */
+type TemplateRead = TemplateUsage & { readonly imports: readonly string[] };
 
 /**
  * Matches the extension of a TypeScript module.
@@ -101,12 +107,13 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
     for (const metadata of metadatas.values()) {
       const templatePath = metadata.templateUrl && resolvePosixPath(dirname(file), metadata.templateUrl);
       // A customized built-in element without a template renders nothing: its class is all it may need from the browser
-      const { logic, components } = templatePath ? await readTemplate(templatePath, metadata, sourceFile, state) : NO_TEMPLATE;
+      const { logic, components, imports } = templatePath ? await readTemplate(templatePath, metadata, sourceFile, state) : NO_TEMPLATE;
       nodes.set(metadata.selector, {
         metadata,
         file,
         templatePath,
         usages: components,
+        imports,
         logic: moduleLogic ?? findComponentLogic(metadata.typescriptNodes, compilerOptions) ?? logic,
         created: importedByCode
       });
@@ -121,12 +128,13 @@ async function readComponents(file: string, importedByCode: boolean, state: Xaen
  * @param metadata - The metadata of the component.
  * @param sourceFile - The file of the component.
  * @param state - The state of the plugin.
- * @returns What it needs: the build reports the errors of a template that cannot be read, which is interactive.
+ * @returns What it needs, and the modules it imports a directive or another symbol from: the build reports the errors of
+ *   a template that cannot be read, which is interactive.
  */
-async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host }: XaendarPluginState): Promise<TemplateUsage> {
+async function readTemplate(templatePath: string, metadata: ComponentMetadata, sourceFile: SourceFile, { compilerOptions, host }: XaendarPluginState): Promise<TemplateRead> {
   const source = host.readFile(templatePath);
   if (source === undefined) {
-    return { logic: 'its template cannot be read', components: [] };
+    return { logic: 'its template cannot be read', components: [], imports: [] };
   }
 
   try {
@@ -135,10 +143,46 @@ async function readTemplate(templatePath: string, metadata: ComponentMetadata, s
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, dirname(templatePath), {
       getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, compilerOptions)
     });
-    return getTemplateUsage(nodes, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions));
+    const usage = getTemplateUsage(nodes, metadatas, symbols, extractComponentMembers(sourceFile, metadata.typescriptNodes.klass, compilerOptions));
+    return { ...usage, imports: collectImportedModules(importNodes, metadatas, symbols) };
   } catch {
-    return { logic: 'its template cannot be read', components: [] };
+    return { logic: 'its template cannot be read', components: [], imports: [] };
   }
+}
+
+/**
+ * Collects the modules a template imports a directive or another symbol from, which the module of the template imports
+ * by name: not the components, whose modules a static one replaces by the ones it renders, nor what `@import lazy`
+ * imports, which the module of the template does not import.
+ *
+ * @param importNodes - The `@import` statements of the template.
+ * @param metadatas - The components and the directives they import.
+ * @param symbols - The other symbols they import.
+ * @returns The paths of the modules, once each.
+ */
+function collectImportedModules(importNodes: readonly ImportNode[], metadatas: readonly ComponentOrDirectiveMetadata[], symbols: readonly SymbolImport[]): string[] {
+  const lazy = new Set<string>();
+  for (let i = 0; i < importNodes.length; i++) {
+    if (importNodes[i].lazy) {
+      importNodes[i].specifiers.forEach(({ imported, local }) => lazy.add(imported).add(local));
+    }
+  }
+
+  const modules = new Set<string>();
+  for (let i = 0; i < metadatas.length; i++) {
+    const { type, className, modulePath } = metadatas[i];
+    if (type === 'directive' && !lazy.has(className)) {
+      modules.add(modulePath);
+    }
+  }
+
+  for (let i = 0; i < symbols.length; i++) {
+    if (!lazy.has(symbols[i].local)) {
+      modules.add(symbols[i].modulePath);
+    }
+  }
+
+  return [...modules];
 }
 
 /**
@@ -194,6 +238,14 @@ function propagate(nodes: ReadonlyMap<string, ComponentNode>, getProgram: () => 
           } else if (usage.reactiveInputs) {
             mark(child, `<${selector}> binds a signal to one of its inputs`);
           }
+        }
+      }
+
+      // The module of an interactive template imports what it needs by name from the module declaring it
+      for (let i = 0; node.logic && i < node.imports.length; i++) {
+        const declaring = peers.get(node.imports[i]);
+        for (let j = 0; declaring && j < declaring.length; j++) {
+          mark(declaring[j], `the template of <${selector}> imports something else from its module`);
         }
       }
 
