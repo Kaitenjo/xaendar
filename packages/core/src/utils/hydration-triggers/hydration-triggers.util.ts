@@ -151,16 +151,26 @@ export function toIdle(trigger: Trigger): Trigger {
  * form is left alone: it submits, as it does without the runtime. Once the content is hydrated, the events are replayed
  * on their targets (see {@link replayEvents}).
  *
+ * The events are recorded on the shadow roots of the components the content holds too, at any depth, as the event
+ * contract does: `change` and `submit` are not `composed`, so inside a shadow root they stop there and never reach the
+ * elements of the content.
+ *
  * The ones the event contract recorded on the targets before the runtime was there come first, in their order: nothing
  * can fire a trigger before the runtime is there, so the caller finds them in the events it gets, and fires `interaction`
  * for them. `onEvent` runs only for the events that follow.
  *
- * @param targets - The nodes holding the content: its elements, and the shadow root of a component.
+ * @param elements - The elements of the content, or the element of a component.
  * @param onEvent - Runs at each event recorded.
  * @returns The events recorded, and the function stopping the recording.
  */
-export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoidFunction): RecordedEvents {
+export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFunction): RecordedEvents {
   const events: RecordedEvents['events'] = [];
+  const targets = new Array<EventTarget>();
+  for (let i = 0; i < elements.length; i++) {
+    targets.push(elements[i]);
+    addShadowRoots(elements[i], targets);
+  }
+
   const taken = takeContractEvents(targets);
   if (taken?.length) {
     for (let i = 0; i < taken.length; i++) {
@@ -185,6 +195,25 @@ export function recordEvents(targets: readonly EventTarget[], onEvent: NoArgsVoi
   });
 
   return { events, stop };
+}
+
+/**
+ * Adds the shadow roots of an element and of the elements it holds, at any depth, those of their shadow roots included.
+ *
+ * @param parent - The element, or a shadow root.
+ * @param roots - The shadow roots found.
+ */
+function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): void {
+  const { shadowRoot } = parent as Partial<Element>;
+  if (shadowRoot) {
+    roots.push(shadowRoot);
+    addShadowRoots(shadowRoot, roots);
+  }
+
+  const { children } = parent;
+  for (let i = 0; i < children.length; i++) {
+    addShadowRoots(children[i], roots);
+  }
 }
 
 /**
@@ -249,12 +278,10 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
     return !!trigger;
   }
 
-  // The events are recorded on the shadow root too, where the ones that are not composed stop
-  const targets = element.shadowRoot ? [element, element.shadowRoot] : [element];
   const interaction = trigger === 'interaction';
   // Armed before the events are recorded, so that `hover` sees the focus entering the element before it is stopped
   const armed: ArmedTriggers<NoArgsVoidFunction> | undefined = interaction ? undefined : armTriggers([trigger], [element], call, () => hydrateElement(element, start, armed));
-  const recorded = recordEvents(targets, () => interaction && hydrateElement(element, start, armed));
+  const recorded = recordEvents([element], () => interaction && hydrateElement(element, start, armed));
   elementEvents.set(element, recorded);
   // Fired once the element has done connecting: what the contract recorded was an interaction too
   if (interaction && recorded.events.length) {
@@ -355,13 +382,34 @@ function replayReadyEvents(): void {
   contractEvents = undefined;
   const waiting = new Array<_ContractEvent>();
   for (let i = 0; i < events.length; i++) {
-    events[i].path.some(waitsForHydration)
+    waitsAround(events[i].path)
       ? waiting.push(events[i])
       : replayEvent(events[i]);
   }
 
   // Nothing left to replay: the events and the nodes of their paths are released
   contractEvents = waiting.length ? waiting : undefined;
+}
+
+/**
+ * Tells whether an element the path of an event goes through, or holding the shadow root the path of an event that is
+ * not `composed` stops at, still waits to hydrate: the components holding that shadow root are not on the path.
+ *
+ * @param path - The path of the event.
+ * @returns `true` when one waits.
+ */
+function waitsAround(path: readonly EventTarget[]): boolean {
+  if (path.some(waitsForHydration)) {
+    return true;
+  }
+
+  for (let node = (path.at(-1) as Partial<ShadowRoot>).host as Node | undefined; node; node = node.parentNode ?? (node as Partial<ShadowRoot>).host) {
+    if (waitsForHydration(node)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**

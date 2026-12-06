@@ -473,6 +473,32 @@ describe('recordEvents', () => {
     expect(recorded.events).toEqual([]);
     recorded.stop();
   });
+
+  it('records the events that are not composed in the shadow roots of the components the content holds, at any depth', () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    const outer = parent.appendChild(document.createElement('x-outer'));
+    const inner = outer.attachShadow({ mode: 'open' }).appendChild(document.createElement('p')).appendChild(document.createElement('x-inner'));
+    const form = inner.attachShadow({ mode: 'open' }).appendChild(document.createElement('form'));
+    form.setAttribute('data-xd-submit', '');
+    const select = form.appendChild(document.createElement('select'));
+    const onChange = vi.fn();
+    select.addEventListener('change', onChange);
+    const onEvent = vi.fn();
+
+    const recorded = recordEvents([parent], onEvent);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    outer.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(submit.defaultPrevented).toBe(true);
+    expect(onEvent).toHaveBeenCalledTimes(3);
+    expect(recorded.events.map(({ event, target }) => [event.type, target])).toEqual([['change', select], ['submit', form], ['click', outer]]);
+    recorded.stop();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onChange).toHaveBeenCalledOnce();
+  });
 });
 
 describe('replayEvents', () => {
@@ -677,6 +703,50 @@ describe('deferElementHydration', () => {
       recordClick(element);
       const replayed = vi.fn();
       element.addEventListener('click', replayed);
+
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+
+      waits = false;
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('takes the events of the contract that are not composed in the shadow root of a component the element holds', async () => {
+      vi.useRealTimers();
+      const element = document.body.appendChild(document.createElement('x-a'));
+      element.setAttribute('data-xd-hydrate', 'idle');
+      const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
+      const innerRoot = inner.attachShadow({ mode: 'open' });
+      const select = innerRoot.appendChild(document.createElement('select'));
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      const replayed = vi.fn();
+      select.addEventListener('change', replayed);
+
+      deferElementHydration(element, () => undefined);
+      replayContractEvents();
+      await Promise.resolve();
+      expect(replayed).not.toHaveBeenCalled();
+
+      replayElementEvents(element);
+      expect(replayed).toHaveBeenCalledOnce();
+      vi.useFakeTimers();
+    });
+
+    it('keeps an event that is not composed until the components holding the shadow root it stopped at have hydrated', async () => {
+      vi.useRealTimers();
+      const element = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('x-a'));
+      let waits = true;
+      Object.assign(element, { [WAITS_FOR_HYDRATION]: () => waits });
+      const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('x-inner'));
+      const innerRoot = inner.attachShadow({ mode: 'open' });
+      const select = innerRoot.appendChild(document.createElement('select'));
+      window[_EVENT_CONTRACT_KEY] = { events: [{ event: new Event('change', { bubbles: true }), target: select, path: [select, innerRoot] }], stops: [] };
+      const replayed = vi.fn();
+      select.addEventListener('change', replayed);
 
       replayContractEvents();
       await Promise.resolve();
