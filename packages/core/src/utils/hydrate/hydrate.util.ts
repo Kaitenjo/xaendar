@@ -278,19 +278,26 @@ function fire(run: HydrateRun): void {
 }
 
 /**
- * Makes the content of a block adopt the nodes of the server, then replays the events recorded on them.
+ * Makes the content of a block adopt the nodes of the server, then replays the events recorded on them. A content
+ * throwing is reported as an uncaught error (see `reportError`), as the browser reports the one of a listener: the
+ * recording stops all the same, so the events reach their listeners again, the ones recorded replayed.
  *
  * @param run - The block.
  */
 function adopt(run: HydrateRun): void {
   const { parentNode, parentContext, serverNodes, nodeBlock } = run;
   run.hydrated = true;
-  const claim = new ClaimNodes(hostOf(parentNode), true);
-  claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
-  const content = show(run, claim);
-  claim.close(parentNode, nodeBlock);
-  // The hydration of the content is over: it gets its nodes as the component holding it does
-  setNodeStrategy(content, getNodeStrategy(parentContext));
+  try {
+    const claim = new ClaimNodes(hostOf(parentNode), true);
+    claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
+    const content = show(run, claim);
+    claim.close(parentNode, nodeBlock);
+    // The hydration of the content is over: it gets its nodes as the component holding it does
+    setNodeStrategy(content, getNodeStrategy(parentContext));
+  } catch (error) {
+    reportError(error);
+  }
+
   // Hydrated: the block keeps neither the nodes of the server nor the events recorded, and its context no longer holds it
   run.serverNodes = NO_NODES;
   removeCleanup(parentContext, run);

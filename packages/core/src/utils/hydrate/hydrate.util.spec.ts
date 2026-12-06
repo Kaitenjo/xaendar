@@ -177,6 +177,25 @@ describe('_hydrate', () => {
       expect(root[CLEANUP]).toBeNull();
     });
 
+    it('reports the error of a content throwing while it adopts the nodes, and stops recording the events, replaying them', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const button = parent.querySelector('button')!;
+      const clicks = vi.fn();
+      parent.addEventListener('click', clicks);
+      const root = createRoot(new ClaimNodes('x-host'));
+      const error = new Error('label');
+
+      _hydrate(parent, root, null, { triggers: ['interaction'], content: () => { throw error; } });
+      button.click();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+      await flush();
+      expect(clicks).toHaveBeenCalledOnce();
+      button.click();
+
+      expect(clicks).toHaveBeenCalledTimes(2);
+      expect(root[CLEANUP]).toBeNull();
+    });
+
     it('gets the nodes of the content as the component holding it does, once it adopted them', async () => {
       const parent = parse('<!--xd-h--><b></b><!--/xd-h-->');
       const root = createRoot(new ClaimNodes('x-host'));
