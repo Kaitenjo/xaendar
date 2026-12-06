@@ -73,10 +73,17 @@ export class DocsSearchComponent extends CustomElement {
   private readonly _apiData = signal<typeof ApiData | undefined>(undefined);
 
   /**
-   * Focuses the search field when `/` is pressed outside of a text field.
+   * Focuses the search field when `/` is pressed outside of a text field. The key is read from `event.key`, whatever
+   * Shift says: on many keyboards (Italian, German…) `/` is typed with it, which a `keydown./` filter would refuse.
+   *
+   * @param event - The `keydown` event of the document.
    */
-  @HostListener('document:keydown.slash')
+  @HostListener('document:keydown')
   public onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
     const target = event.composedPath()[0];
     const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if (!typing) {
