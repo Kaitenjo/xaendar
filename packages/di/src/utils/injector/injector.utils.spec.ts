@@ -552,8 +552,8 @@ describe('provideInitializer', () => {
   /**
    * Starts a node as the DOM of the server does, through the function `@xaendar/di` installs on `globalThis`.
    */
-  function serverConnect(node: object): Promise<void> | undefined {
-    return (globalThis as Record<symbol, (node: object) => Promise<void> | undefined>)[Symbol.for('xaendar.connected')](node);
+  function serverConnect(node: object, run?: <Result>(fn: () => Result) => Result): Promise<void> | undefined {
+    return (globalThis as Record<symbol, (node: object, run?: <Result>(fn: () => Result) => Result) => Promise<void> | undefined>)[Symbol.for('xaendar.connected')](node, run);
   }
 
   it('calls the initializers of an element once, in their order, as it is connected, whether a value is injected or not', () => {
@@ -908,6 +908,40 @@ describe('provideInitializer', () => {
     await flush();
     expect(last).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('calls every initializer of the server through the function it is given, the ones after a promise and after the root too', async () => {
+    const log = new Array<string>();
+    let running = '';
+    const run = <Result>(fn: () => Result): Result => {
+      running = 'page';
+      try {
+        return fn();
+      } finally {
+        running = '';
+      }
+    };
+    // The document of happy-dom, which provideRoot starts at once, is left out
+    const record = (name: string) => (owner: object) => {
+      if (owner !== document) {
+        log.push(`${name} ${running}`);
+      }
+    };
+    const loaded = deferred();
+    const page = { nodeType: 9, parentNode: null };
+    void provideRoot([provideInitializer(owner => owner === page ? loaded.promise : undefined), provideInitializer(record('root'))]);
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public parentNode: object | null = page;
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(() => Promise.resolve()), provideInitializer(record('element'))], { waitForConnection: true });
+    const root = serverConnect(page, run);
+    // Started while the root waits, the element calls its initializers once it is over
+    const element = serverConnect(new ServerElement(), run);
+    loaded.resolve();
+    await root;
+    await element;
+    expect(log).toEqual(['root page', 'element page']);
   });
 
   it('starts the root of a document of the server, then its elements, through the function on globalThis', async () => {

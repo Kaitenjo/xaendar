@@ -81,7 +81,8 @@ export async function renderToString<Component extends CustomElement>(component:
   const nonce = options?.nonce;
   const runtime = _createServerRuntime(state, nonce);
   // The root of the document of the page starts first, its asynchronous initializers awaited
-  await _runOnServer(runtime, () => startInjector(runtime.parent));
+  // Each initializer runs in the runtime of the page, also the ones after an asynchronous one
+  await _runOnServer(runtime, () => startInjector(runtime.parent, fn => _runOnServer(runtime, fn)));
   let stateScript = '';
   _runOnServer(runtime, () => {
     const selector = customElements.getName(component);

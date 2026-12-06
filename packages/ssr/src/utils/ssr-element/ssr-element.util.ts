@@ -311,15 +311,18 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   }
 
   const serializedInputs = bind(element);
-  // Bound in its tree, its injector starts as a browser connecting it starts it, before its onInit
-  const waiting = startInjector(element);
+  /*
+    Bound in its tree, its injector starts as a browser connecting it starts it, before its onInit, each initializer in
+    the runtime of the page, also the ones after an asynchronous one
+  */
+  const runtime = _getComponentRuntime();
+  const waiting = startInjector(element, fn => _runOnServer(runtime, fn));
   if (!waiting) {
     connectComponent(out, tagName, Component, definition, element, serializedInputs, scope !== undefined);
     return element;
   }
 
   // Waiting for its injectors, it is rendered once they are over, out of the synchronous segment running with the runtime of the page
-  const runtime = _getComponentRuntime();
   const { styles, parent } = runtime as Partial<ServerRuntime>;
   out.push(Promise.resolve(waiting).then(() => {
     const output: ServerOutput = [];

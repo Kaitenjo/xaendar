@@ -111,7 +111,8 @@ export const DEFERRED = Symbol('deferred');
 /**
  * The key of the function, on `globalThis`, starting the injector of a node of a DOM calling no `connectedCallback`, as
  * it enters its tree: `@xaendar/ssr` calls it for the document of each page it renders, then for each element of a
- * component (see {@link connected}). Installed once initializers are given.
+ * component, with the function running each initializer in the runtime of the page (see {@link connected}). Installed
+ * once initializers are given.
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, so that `@xaendar/ssr` starts the injectors without
  * depending on this package, which may not be in the application. Do not import one from the other.
@@ -128,6 +129,19 @@ export const CONNECTED = Symbol.for('xaendar.connected');
  * from the other.
  */
 export const DEV_SERVER = Symbol.for('xaendar.devServer');
+
+/**
+ * Runs a function, as the server runs component code in the runtime of its page (see {@link connected}).
+ */
+type Runner = <Result>(fn: () => Result) => Result;
+
+/**
+ * Runs a function at once, where it is called: the browser's way.
+ *
+ * @param fn - The function.
+ * @returns What it returns.
+ */
+const runDirectly: Runner = fn => fn();
 
 /**
  * The value of a provider that created `undefined`, kept so that it is told from a value not created yet.
@@ -762,16 +776,18 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
  * browser would only report it.
  *
  * @param node - The node entering its tree.
+ * @param run - Runs each initializer: the server calls them in the runtime of the page, also the ones called once a
+ *   promise settled, when the synchronous part it ran in is over.
  * @returns For a document, the promise of the initializers of its root when they do not all run at once; for an element
  *   of a class waiting for its injectors, the promise it renders after (see {@link readiness}); `undefined` otherwise.
  * @throws What an initializer called at once throws.
  */
-function connected(node: InjectionNode): Promise<void> | undefined {
+function connected(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
   if (node.nodeType === DOCUMENT_NODE) {
-    return startRoot(node);
+    return startRoot(node, run);
   }
 
-  const started = startInjector(node);
+  const started = startInjector(node, run);
   if (waits(node)) {
     return readiness(node, started);
   }
@@ -837,27 +853,29 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
  * element moved, or without initializers does nothing.
  *
  * @param node - The node.
+ * @param run - Runs each initializer (see {@link connected}).
  * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
  *   rejects with; `undefined` when they ran.
  * @throws What an initializer called at once throws.
  */
-function startInjector(node: InjectionNode): Promise<void> | undefined {
+function startInjector(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
   const providers = node[INITIALIZED] === undefined ? providersOf(node) : null;
   const initializers = providers && INITIALIZERS.get(providers);
-  return initializers ? start(node, initializers, NODE_STARTS, aboveOf(node)) : undefined;
+  return initializers ? start(node, initializers, NODE_STARTS, aboveOf(node), run) : undefined;
 }
 
 /**
  * Starts the root of a document, once: calls the initializers given to the root (see {@link provideInitializer}).
  *
  * @param root - The document.
+ * @param run - Runs each initializer (see {@link connected}).
  * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
  *   rejects with; `undefined` when they ran, there is none or the root already started.
  * @throws What an initializer called at once throws.
  */
-function startRoot(root: InjectionNode): Promise<void> | undefined {
+function startRoot(root: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
   const initializers = rootProviders && INITIALIZERS.get(rootProviders);
-  return initializers && !rootStarts.has(root) ? start(root, initializers, ROOT_STARTS, undefined) : undefined;
+  return initializers && !rootStarts.has(root) ? start(root, initializers, ROOT_STARTS, undefined, run) : undefined;
 }
 
 /**
@@ -908,11 +926,12 @@ function aboveOf(node: InjectionNode): Started | undefined {
  * @param initializers - The initializers.
  * @param starts - Where the injector tells it started.
  * @param above - Whether the injector above is over, `undefined` when there is none.
+ * @param run - Runs each initializer (see {@link connected}).
  * @returns The promise of the initializers when they do not all run at once, rejected with what one of them throws or
  *   rejects with, fulfilled when the injector above failed; `undefined` when they ran or never run.
  * @throws What an initializer called at once throws.
  */
-function start(owner: InjectionNode, initializers: readonly InitializerProvider[], starts: Starts, above: Started | undefined): Promise<void> | undefined {
+function start(owner: InjectionNode, initializers: readonly InitializerProvider[], starts: Starts, above: Started | undefined, run: Runner): Promise<void> | undefined {
   if (above === false) {
     starts.set(owner, false);
     return undefined;
@@ -929,13 +948,13 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
   starts.set(owner, true);
   if (above === undefined || above === true) {
     try {
-      ready = callFrom(owner, initializers, 0, current, fail);
+      ready = callFrom(owner, initializers, 0, current, fail, run);
     } catch (reason) {
       starts.set(owner, false);
       throw reason;
     }
   } else {
-    ready = above.then(over => over && current() && callAfter(owner, initializers, 0, current, fail), fail);
+    ready = above.then(over => over && current() && callAfter(owner, initializers, 0, current, fail, run), fail);
   }
 
   if (!ready) {
@@ -965,16 +984,17 @@ function start(owner: InjectionNode, initializers: readonly InitializerProvider[
  * @param from - The index of the first one to call.
  * @param current - Tells whether the injector is still the one that called them, before going on after a promise.
  * @param fail - Keeps what an initializer after a promise threw or rejected with, and gives `false`.
+ * @param run - Runs each initializer (see {@link connected}).
  * @returns The promise telling whether the initializers after the first that returned a promise are all over, never
  *   rejected; `undefined` when there is none.
  * @throws What an initializer called at once throws.
  */
-function callFrom(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false): Promise<boolean> | undefined {
+function callFrom(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): Promise<boolean> | undefined {
   for (let i = from; i < initializers.length; i++) {
-    const result = callInitializer(owner, initializers[i]);
+    const result = run(() => callInitializer(owner, initializers[i]));
     if (typeof (result as Partial<PromiseLike<unknown>> | null | undefined)?.then === 'function') {
       const next = i + 1;
-      return Promise.resolve(result).then(() => current() && callAfter(owner, initializers, next, current, fail), fail);
+      return Promise.resolve(result).then(() => current() && callAfter(owner, initializers, next, current, fail, run), fail);
     }
   }
 
@@ -989,11 +1009,12 @@ function callFrom(owner: InjectionNode, initializers: readonly InitializerProvid
  * @param from - The index of the first one to call.
  * @param current - Tells whether the injector is still the one that called them.
  * @param fail - Keeps what an initializer threw or rejected with, and gives `false`.
+ * @param run - Runs each initializer (see {@link connected}).
  * @returns Whether they are all over, or the promise telling it.
  */
-function callAfter(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false): boolean | Promise<boolean> {
+function callAfter(owner: InjectionNode, initializers: readonly InitializerProvider[], from: number, current: () => boolean, fail: (reason: unknown) => false, run: Runner): boolean | Promise<boolean> {
   try {
-    return callFrom(owner, initializers, from, current, fail) ?? true;
+    return callFrom(owner, initializers, from, current, fail, run) ?? true;
   } catch (reason) {
     return fail(reason);
   }

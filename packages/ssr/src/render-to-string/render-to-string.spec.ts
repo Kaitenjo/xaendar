@@ -530,6 +530,30 @@ describe('renderToString', () => {
     }
   });
 
+  it('runs the initializers following an asynchronous one in the runtime of the page, reading its transfer state', async () => {
+    const { Provide, provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+    const reads = new Array<[string, unknown]>();
+    const read = (name: string) => () => {
+      reads.push([name, getTransferState('user')]);
+    };
+    const later = (name: string) => () => {
+      read(name)();
+      return Promise.resolve();
+    };
+    class StartedCard extends CustomElement { }
+    Provide([provideInitializer(later('card-first')), provideInitializer(read('card-second'))], { waitForConnection: true })(StartedCard);
+    provideRoot([provideInitializer(later('root-first')), provideInitializer(read('root-second'))]);
+    customElements.define('started-card', StartedCard);
+    _defineServerRender(StartedCard, await compile('<i></i>'));
+
+    try {
+      await renderToString(StartedCard, undefined, { state: { user: 'alice' } });
+      expect(reads).toEqual([['root-first', 'alice'], ['root-second', 'alice'], ['card-first', 'alice'], ['card-second', 'alice']]);
+    } finally {
+      resetRoot();
+    }
+  });
+
   it('renders the @case of a @switch one of whose values is strictly equal to the value, or else the @default', async () => {
     const render = await compile('<div>@switch (kind) { @case (\'a\') {<i>a</i>} @case (\'b\', \'c\') {<i>b or c</i>} @default {<i>other</i>} }</div><p></p>');
     const kinds: unknown[] = ['a', 'c', 'z', 'b, c'];
