@@ -21700,7 +21700,7 @@ var TemplateWalker = class {
    * Walks the values of a `@case`, expressions of the scope of the `@switch`: kept as texts by the node, they are parsed
    * only for a visitor of the expressions.
    *
-   * @param node - The `@case`, or the `@default`, which has none.
+   * @param node - The `@case` of a block or of a switch binding, or the `@default`, which has none.
    * @param variables - The variables in scope.
    */
   _walkCaseValues({ condition, conditionSpans }, variables) {
@@ -21771,7 +21771,8 @@ var TemplateWalker = class {
     }
   }
   /**
-   * Walks a conditional binding: its conditions and the bindings of its branches.
+   * Walks a conditional binding: its conditions, the values of the `@case` of a switch binding, and the bindings of its
+   * branches.
    *
    * @param node - The conditional binding.
    * @param owner - The component or directive the attributes and events are bound to, if any.
@@ -21781,6 +21782,7 @@ var TemplateWalker = class {
     if (node.type === 13 /* SwitchBinding */) {
       this._visitor.expression?.(node.expression, variables);
       for (let i2 = 0; i2 < node.branches.length; i2++) {
+        this._walkCaseValues(node.branches[i2], variables);
         this._walkBindings(node.branches[i2], owner, variables);
       }
     } else {
