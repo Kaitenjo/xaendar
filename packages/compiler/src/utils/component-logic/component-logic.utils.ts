@@ -103,8 +103,51 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
       if (findNodeLogic(statement.expression, statement.expression, sourceFile, declared) || !isValue(statement.expression, sourceFile, declared, compilerOptions)) {
         return 'runs its default export when its module is evaluated';
       }
+    } else if (isClassDeclaration(statement)) {
+      const logic = findDeclaredClassLogic(statement, sourceFile, declared, compilerOptions);
+      if (logic) {
+        return logic;
+      }
     } else if (!isDeclaration(statement)) {
       return 'runs code when its module is evaluated';
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Finds what a class of a module runs when the module is evaluated, unless it is a component, whose class is read with
+ * it (see `findClassLogic`): its decorators (`@Directive` defines the directive, which the templates rendering it need
+ * in the browser), its static blocks and the initializers of its static fields.
+ *
+ * @param declaration - The class.
+ * @param sourceFile - The module.
+ * @param declared - The names the module declares.
+ * @param compilerOptions - Project compiler options.
+ * @returns What it runs, `undefined` when it only declares or is a component.
+ */
+function findDeclaredClassLogic(declaration: ClassLikeDeclaration, sourceFile: SourceFile, declared: ReadonlySet<string>, compilerOptions: CompilerOptions): string | undefined {
+  const decorators = getDecorators(declaration) ?? [];
+  const callees = decorators.map(({ expression }) => isCallExpression(expression) ? expression.expression : expression);
+  if (callees.some(callee => readDecoratorPath(callee, sourceFile)?.at(-1) === 'WebComponent')) {
+    return undefined;
+  }
+
+  const name = declaration.name?.text ?? 'its default export';
+  if (callees.length) {
+    return `declares ${name} with @${callees[0].getText(sourceFile)}`;
+  }
+
+  for (let i = 0; i < declaration.members.length; i++) {
+    const member = declaration.members[i];
+    if (isClassStaticBlockDeclaration(member)) {
+      return `runs a static block of ${name} when its module is evaluated`;
+    }
+
+    const isStatic = isPropertyDeclaration(member) && member.modifiers?.some(({ kind }) => kind === SyntaxKind.StaticKeyword);
+    if (isStatic && member.initializer && (findNodeLogic(member.initializer, member.initializer, sourceFile, declared) || !isValue(member.initializer, sourceFile, declared, compilerOptions))) {
+      return `runs ${name}.${member.name.getText(sourceFile)} when its module is evaluated`;
     }
   }
 
@@ -118,8 +161,7 @@ export function findModuleLogic(sourceFile: SourceFile, compilerOptions: Compile
  * @returns `true` for a declaration.
  */
 function isDeclaration(statement: Node): boolean {
-  return isClassDeclaration(statement)
-    || isFunctionDeclaration(statement)
+  return isFunctionDeclaration(statement)
     || isInterfaceDeclaration(statement)
     || isTypeAliasDeclaration(statement)
     || isEnumDeclaration(statement)

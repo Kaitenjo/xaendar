@@ -263,4 +263,21 @@ describe('findModuleLogic', () => {
     expect(logicOfModule('export default start();')).toBe('runs its default export when its module is evaluated');
     expect(logicOfModule('export default window;')).toBe('runs its default export when its module is evaluated');
   });
+
+  it('finds what a class other than a component runs when the module is evaluated, a directive defining itself included', () => {
+    expect(logicOfModule('@Directive({ selector: \'@@tip\' }) export class Tip { }')).toBe('declares Tip with @Directive');
+    expect(logicOfModule('@xd.Directive({ selector: \'@@tip\' }) export default class { }')).toBe('declares its default export with @xd.Directive');
+    expect(logicOfModule('@sealed class Registry { }')).toBe('declares Registry with @sealed');
+    expect(logicOfModule('class Registry { static { start(); } }')).toBe('runs a static block of Registry when its module is evaluated');
+    expect(logicOfModule('class Registry { static items = start(); }')).toBe('runs Registry.items when its module is evaluated');
+    expect(logicOfModule('class Registry { static width = window.innerWidth; }')).toBe('runs Registry.width when its module is evaluated');
+  });
+
+  it('leaves a component, whose class is read with it, and the static values and fields of another class', () => {
+    expect(logicOfModule([
+      'import { WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'x-a\' }) export class A { static { start(); } }',
+      'class B { static LIMIT = 1; static later; items = start(); }'
+    ].join('\n'))).toBeUndefined();
+  });
 });
