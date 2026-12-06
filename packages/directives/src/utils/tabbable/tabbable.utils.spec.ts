@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectTabbables, deepActiveElement } from './tabbable.utils';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const { collectTabbables, deepActiveElement, isDisabled } = await import('./tabbable.utils');
 
 /**
  * Creates a container in the body holding the HTML given.
@@ -76,6 +82,28 @@ describe('collectTabbables', () => {
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';
 
     expect(names(collectTabbables(element))).toEqual(['shadow']);
+  });
+});
+
+describe('isDisabled', () => {
+  it('reads the disabled of a form control, and the input disabled of a component, whose property is a signal', () => {
+    const element = container('<button id="a" disabled>a</button><button id="b">b</button><x-field id="c" tabindex="0"></x-field><x-field id="d" tabindex="0"></x-field><x-field id="e" tabindex="0"></x-field>');
+    const disabled = new Signal.State(true);
+    Object.defineProperty(element.querySelector('#c'), 'disabled', { value: () => disabled.get() });
+    Object.defineProperty(element.querySelector('#d'), 'disabled', { value: () => false });
+
+    expect([...element.children].map(isDisabled)).toEqual([true, false, true, false, false]);
+    expect(names(collectTabbables(element))).toEqual(['b', 'd', 'e']);
+  });
+
+  it('reads the signal untracked', () => {
+    const element = container('<x-field></x-field>').firstElementChild!;
+    const disabled = new Signal.State(true);
+    Object.defineProperty(element, 'disabled', { value: () => disabled.get() });
+    const computed = new Signal.Computed(() => isDisabled(element));
+
+    expect(computed.get()).toBe(true);
+    expect(Signal.subtle.introspectSources(computed)).toEqual([]);
   });
 });
 

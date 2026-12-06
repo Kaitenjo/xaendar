@@ -1,3 +1,5 @@
+import { untracked } from '@xaendar/core/signals';
+
 /**
  * The elements the browser can focus by their nature, or by a `tabindex`.
  */
@@ -79,9 +81,21 @@ function isTabbable(element: HTMLElement): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
   return element.matches(FOCUSABLE)
     && (!element.hasAttribute('tabindex') || element.tabIndex >= 0)
-    && !(element as HTMLButtonElement).disabled
+    && !isDisabled(element)
     && !isDisabledByFieldset(element)
     && isShown(element);
+}
+
+/**
+ * Tells whether an element is disabled by its `disabled` property: the boolean of a form control, or the value of the
+ * input (or model) `disabled` of a component, whose property is the signal, read untracked.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is disabled.
+ */
+export function isDisabled(element: Element): boolean {
+  const disabled = (element as { disabled?: unknown }).disabled;
+  return Boolean(typeof disabled === 'function' ? untracked(disabled as () => unknown) : disabled);
 }
 
 /**

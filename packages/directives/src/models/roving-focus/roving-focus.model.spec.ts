@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
-import { ROVING_FOCUS_ITEMS, RovingFocus } from './roving-focus.model';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const { ROVING_FOCUS_ITEMS, RovingFocus } = await import('./roving-focus.model');
+type RovingFocus = InstanceType<typeof RovingFocus>;
 
 const OPTIONS: RovingFocusOptions = { items: ROVING_FOCUS_ITEMS, orientation: 'vertical', wrap: true };
 
@@ -60,6 +67,14 @@ describe('RovingFocus', () => {
 
     expect(roving.items().map(item => item.id)).toEqual(['e']);
     expect(container.querySelector<HTMLElement>('#e')!.tabIndex).toBe(0);
+  });
+
+  it('leaves out a component whose input disabled is true, and keeps it when false', () => {
+    const { roving } = create('<x-tab role="tab" id="a"></x-tab><x-tab role="tab" id="b"></x-tab>');
+    Object.defineProperty(document.querySelector('#a'), 'disabled', { value: () => true });
+    Object.defineProperty(document.querySelector('#b'), 'disabled', { value: () => false });
+
+    expect(roving.items().map(item => item.id)).toEqual(['b']);
   });
 
   it('leaves out the items not rendered or with visibility: hidden, which the arrows skip', () => {
