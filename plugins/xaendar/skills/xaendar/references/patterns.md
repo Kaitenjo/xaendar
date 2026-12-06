@@ -73,6 +73,7 @@ public onDestroy(): void {
     });
   }
   ```
+- The same for whatever an effect does besides reading: creating or destroying a component, writing `innerHTML`, dispatching an event. Custom elements run their constructor and callbacks at once, and listeners run inside `dispatch`: every signal they read would rerun the effect. Read the signals first, then do the work in `untracked`.
 - Only the signals read before the first `await` are tracked, in effects and in async `shouldRender` alike: read them at the top.
 
 ## Forms
