@@ -1029,8 +1029,27 @@ describe('renderToString', () => {
       expect(await renderIsland('static-three', '<island-card class.kind="{ true }" @if (true) { first="{ 2 }" }></island-card>')).toContain('data-xd-inputs="{&quot;start&quot;:2}"');
     });
 
-    it('writes a custom element without a class as any other element', async () => {
-      expect(await renderIsland('static-four', '<unknown-card first="a"></unknown-card>')).toContain('<unknown-card first="a"></unknown-card>');
+    it('writes an island without a class rendering on the server with the inputs bound here in data-xd-inputs, which the browser sets once it is defined', async () => {
+      expect(await renderIsland('static-four', '<unknown-card first="a"></unknown-card>')).toContain('<unknown-card first="a" data-xd-inputs="{}"></unknown-card>');
+      const Static = class extends CustomElement { };
+      customElements.define('static-lazy', Static);
+      _defineServerRender(Static, await compileWith('<lazy-card first="{ 7 }" kind="b" class="c"></lazy-card>', { signals: [], islands: new Set(['lazy-card']) }, [imported('component', 'lazy-card', { first: 'start', kind: 'kind' })]));
+
+      expect(await renderToString(Static)).toContain('<lazy-card class="c" data-xd-inputs="{&quot;start&quot;:7,&quot;kind&quot;:&quot;b&quot;}"></lazy-card>');
+    });
+
+    it('reads the expression of an input once, the value rendered being the one written into data-xd-inputs', async () => {
+      class CountingStatic extends CustomElement {
+        public count = 0;
+
+        public next(): number {
+          return ++this.count;
+        }
+      }
+      customElements.define('static-counting', CountingStatic);
+      _defineServerRender(CountingStatic, await compileWith('<island-card first="{ next() }"></island-card>', { signals: [], islands: new Set(['island-card']) }, [imported('component', 'island-card', { first: 'start', kind: 'kind' })]));
+
+      expect(await renderToString(CountingStatic)).toContain('<island-card data-xd-inputs="{&quot;start&quot;:1}"><template shadowrootmode="open"><b><!---->1</b>');
     });
 
     it('throws when a value cannot be written into the HTML', async () => {

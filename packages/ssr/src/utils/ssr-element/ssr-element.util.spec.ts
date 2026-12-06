@@ -12,7 +12,7 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _defineDirective, _scope, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomDirective, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
+const { _defineDirective, _scope, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setExpressionStyling, _setExpressionProperty, _setInput, _setProperty, createScope, CustomDirective, CustomElement, HostAttribute, Property, Query } = await import('@xaendar/core');
 
 /**
  * The layout of a scope holding its header alone, whose 5 slots the runtime reserves.
@@ -324,6 +324,19 @@ describe('the parent of a component', () => {
     expect(_runOnServer(runtime, () => _ssrIsland([], context, { tagName: 'inner-probe' }))).toBeInstanceOf(InnerProbeElement);
   });
 
+  it('writes into data-xd-inputs the inputs bound to an island written without its class, the ones its host directives expose included', () => {
+    const out: ServerOutput = [];
+    const attributes = [
+      { name: 'hint', value: 'a', setter: _setExposedInput },
+      { name: 'tip', value: () => 'b', setter: _setExpressionExposedInput },
+      { name: 'count', value: () => 2, setter: _setExpressionInput }
+    ] as unknown as ServerAttribute[];
+
+    _ssrIsland(out, context, { tagName: 'not-defined-island', attributes });
+
+    expect(out).toEqual(['<not-defined-island data-xd-inputs="{&quot;hint&quot;:&quot;a&quot;,&quot;tip&quot;:&quot;b&quot;,&quot;count&quot;:2}">']);
+  });
+
   it('is none outside of a page, and no element is returned for a component written as an element without shadow root', () => {
     expect(_ssrComponent([], context, { tagName: 'outer-probe' })!.parentNode).toBeNull();
     expect(_ssrComponent([], context, { tagName: 'not-defined-probe' })).toBeUndefined();
@@ -365,6 +378,19 @@ describe('scopes', () => {
     _ssrComponent(out, context, { tagName: 'ssr-naming-scopes' });
 
     expect(out).toEqual(['<ssr-naming-scopes>', '<template shadowrootmode="open" shadowrootcustomelementregistry>', 'x', '</template>']);
+  });
+
+  it('writes the scope of a component of a scope written without its template, which the browser creates in the scope', () => {
+    class LazyCard extends CustomElement { }
+    const scope = createScope('ssr-lazy', { elements: { 'ssr-lazy-card': LazyCard } });
+    const out: ServerOutput = [];
+    const islandOut: ServerOutput = [];
+
+    _ssrComponent(out, context, { tagName: 'ssr-lazy-card', scope, attributes: [literal('title', 'a')] });
+    _ssrIsland(islandOut, context, { tagName: 'ssr-lazy-card', scope });
+
+    expect(out).toEqual(['<ssr-lazy-card data-xd-scope="ssr-lazy" title="a">']);
+    expect(islandOut).toEqual(['<ssr-lazy-card data-xd-scope="ssr-lazy" data-xd-inputs="{}">']);
   });
 
   it('writes the scope of a component rendering only in the browser', () => {

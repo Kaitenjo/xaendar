@@ -41,13 +41,40 @@ import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.
  * @throws When no custom directive is registered for the selector of a directive.
  */
 export function _ssrStartTag(out: ServerOutput, context: _Context, config: ServerElementConfig): void {
+  writeElement(out, context, config, undefined, undefined);
+}
+
+/**
+ * Writes the start tag of an element (see {@link _ssrStartTag}), of a custom element of a scope written without its
+ * class, holding the name of its scope, or of an interactive component a static one renders, written without its class,
+ * holding its inputs in `data-xd-inputs` (see {@link _ssrIsland}).
+ *
+ * @param out - The output.
+ * @param context - The runtime context of the element.
+ * @param config - The element.
+ * @param scope - The scope the custom element is created in by the browser, `undefined` for the global registry.
+ * @param inputs - Collects the inputs bound to an island, written into `data-xd-inputs`; `undefined` for any other
+ *   element.
+ * @throws When no custom directive is registered for the selector of a directive, or when a value of an input of an
+ *   island cannot be written into the HTML.
+ */
+function writeElement(out: ServerOutput, context: _Context, config: ServerElementConfig, scope: ElementScope | undefined, inputs: Dictionary<string, unknown> | undefined): void {
   const { tagName, directives } = config;
   const element = createServerElement(tagName, config.is);
   element.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
+  // The browser creates it in the registry of its scope only when the element names it, as for a component rendered here
+  if (scope) {
+    element.setAttribute(_SCOPE_ATTRIBUTE, scope.name);
+  }
+
   prepareStyling(element as unknown as Element);
   // The directives of the selected branches, applied once every binding of the element is, as the client does
   const branchDirectives = config.conditionalBindings?.length ? new Array<readonly ServerDirective[]>() : undefined;
-  applyBindings(element as unknown as Element, context, config, undefined, branchDirectives);
+  applyBindings(element as unknown as Element, context, config, inputs, branchDirectives);
+  if (inputs) {
+    element.setAttribute(_SERVER_INPUTS_ATTRIBUTE, _stringifyState(inputs, `<${tagName}>`));
+  }
+
   if (directives?.length) {
     applyDirectives(element, context, directives);
   }
@@ -84,7 +111,7 @@ export function _ssrStartTag(out: ServerOutput, context: _Context, config: Serve
  *   of the components of its light DOM (see `_ssrEnterLightDom`).
  */
 export function _ssrComponent(out: ServerOutput, context: _Context, config: ServerElementConfig): CustomElement | undefined {
-  return renderOrWriteComponent(out, context, config, element => {
+  return renderOrWriteComponent(out, context, config, false, element => {
     prepareStyling(element);
     applyBindings(element, context, config);
     // Passed like the inputs, before the component renders, as the client passes them before connecting it
@@ -115,7 +142,7 @@ export function _ssrIsland(out: ServerOutput, context: _Context, config: ServerE
     throw new Error(`<${config.tagName}> is an interactive component a static one renders, which hydrates by itself in the browser: it cannot receive templates as content`);
   }
 
-  return renderOrWriteComponent(out, context, config, element => {
+  return renderOrWriteComponent(out, context, config, true, element => {
     const inputs: Dictionary<string, unknown> = {};
     prepareStyling(element);
     applyBindings(element, context, config, inputs);
@@ -244,14 +271,15 @@ function getSsrMetadata(Component: Constructor<CustomElement>): WebComponentOpti
  * @param bind - Binds the component (see {@link _renderComponent}).
  * @returns The element of the component, `undefined` when it is written as an element without shadow root.
  */
-function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, bind: Function<[element: CustomElement], string | undefined>): CustomElement | undefined {
+function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, island: boolean, bind: Function<[element: CustomElement], string | undefined>): CustomElement | undefined {
   const { tagName, is } = config;
   // A component of a scope is found in its registry, as the browser creates it (see `_elementScope`)
   const scope = is === undefined ? _elementScope(context, tagName, config.scope) : undefined;
   const Component = (scope?.registry ?? customElements).get(is ?? tagName) as Constructor<CustomElement> | undefined;
   const definition = Component && _getServerRender(Component);
   if (!Component || (!definition && is === undefined)) {
-    _ssrStartTag(out, context, config);
+    // Without its class still the element of its scope, and, for an island, the inputs no template sets in the browser
+    writeElement(out, context, config, scope, island ? {} : undefined);
     return undefined;
   }
 
@@ -503,9 +531,15 @@ function applyBindings(element: Element, context: _Context, bindings: ServerBind
   if (attributes?.length) {
     for (let i = 0; i < attributes.length; i++) {
       const attribute = attributes[i];
-      attribute.setter(context, element, attribute);
       if (inputs && isInputSetter(attribute.setter)) {
-        inputs[attribute.name] = valueOf(attribute, context);
+        // Read once, set and written alike: an expression giving another value at each call (a counter, a date) gave the
+        // HTML one value and `data-xd-inputs` another
+        const value = valueOf(attribute, context);
+        inputs[attribute.name] = value;
+        const setter = attribute.setter === _setExposedInput || attribute.setter === _setExpressionExposedInput ? _setExposedInput : _setInput;
+        setter(context, element, { ...attribute, value } as ServerAttribute & Parameters<typeof _setInput>[2]);
+      } else {
+        attribute.setter(context, element, attribute);
       }
     }
   }
