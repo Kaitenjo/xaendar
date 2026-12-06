@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE, POSITION } from '../../costants';
 import { _bindEffect, _bindSite } from '../../signals/effect/effect';
 import type { BindingSite } from '../../types/binding-site.type';
+import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
@@ -331,6 +332,63 @@ describe('cleanups', () => {
     clear(scope);
     expect(third).not.toHaveBeenCalled();
     expect(fourth).not.toHaveBeenCalled();
+  });
+
+  it('runs every cleanup left when one removes itself or one before it while they run, as a cleanup destroying its owner', () => {
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const seen = new Array<string>();
+    const first = (): number => seen.push('first');
+    const second = (): void => {
+      seen.push('second');
+      removeCleanup(scope, second);
+      removeCleanup(scope, first);
+    };
+    addCleanup(scope, first);
+    addCleanup(scope, second);
+    addCleanup(scope, () => seen.push('third'));
+    addCleanup(scope, () => seen.push('fourth'));
+
+    clear(scope);
+
+    expect(seen).toEqual(['first', 'second', 'third', 'fourth']);
+    expect(scope[CLEANUP]).toBeNull();
+
+    // The cleanups of another scope, not visited, are removed at once
+    const other = _scope(null, EMPTY_LAYOUT);
+    const others = [vi.fn<() => void>(), vi.fn<() => void>(), vi.fn<() => void>()];
+    others.forEach(cleanup => addCleanup(other, cleanup));
+    addCleanup(scope, () => removeCleanup(other, others[0]));
+    addCleanup(scope, vi.fn<() => void>());
+    clear(scope);
+    expect(other[CLEANUP]).toEqual(others.slice(1));
+  });
+
+  it('takes the holes the cleanups removed while visited left out of a scope refreshed, the ones after them run again', () => {
+    const scope = _scope(null, layoutOf(['row']));
+    scope[HEADER] = 'a';
+    const runs = new Array<string>();
+    const [kept, removed] = [vi.fn<() => void>(), vi.fn<() => void>()];
+    _bindEffect(scope, (context: _Context) => {
+      runs.push(`first ${_read(context, 0, HEADER)}`);
+      if (runs.length > 2) {
+        const [binding] = scope[CLEANUP] as Cleanup[];
+        removeCleanup(scope, binding);
+        removeCleanup(scope, removed);
+      }
+    }, scope, undefined, undefined, [0]);
+    addCleanup(scope, removed);
+    addCleanup(scope, kept);
+    _bindEffect(scope, (context: _Context) => runs.push(`last ${_read(context, 0, HEADER)}`), scope, undefined, undefined, [0]);
+    const [, , , last] = scope[CLEANUP] as Cleanup[];
+
+    update(scope, HEADER, 'b');
+    refresh(scope, [0]);
+
+    expect(runs).toEqual(['first a', 'last a', 'first b', 'last b']);
+    expect(scope[CLEANUP]).toEqual([kept, last]);
+    clear(scope);
+    expect(removed).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledOnce();
   });
 
   it('runs the other cleanups when one throws, reporting its error in a microtask', () => {

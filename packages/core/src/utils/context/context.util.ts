@@ -139,6 +139,19 @@ export const LEAVE_TIMEOUT = 5000;
 const EXACT_CLEANUPS = 16;
 
 /**
+ * The slots whose cleanups are being visited (see {@link forEachCleanup}), as pairs of a scope and a slot, the innermost
+ * last: a cleanup removed from one of them meanwhile leaves a hole (`null`) in its place, so that the visit moving
+ * through the array neither passes over the next one nor visits it twice (see {@link removeCleanup}).
+ */
+const visitedSlots = new Array<_Context | number>();
+
+/**
+ * The slots holes were left in while visited (see {@link visitedSlots}), as pairs, compacted once no slot is visited
+ * anymore; `null` while there is none.
+ */
+let holedSlots: Array<_Context | number> | null = null;
+
+/**
  * The scopes whose nodes may have registered a handler with `onLeave`: clearing one of them reads the handler of the
  * nodes at its top (see {@link markLeavingScope}). `null` until the first handler is registered.
  *
@@ -583,9 +596,48 @@ export function removeCleanup(scope: _Context, cleanup: Cleanup): void {
     scope[CLEANUP] = null;
   } else if (Array.isArray(current)) {
     const index = current.indexOf(cleanup);
-    if (index !== -1) {
+    if (index !== -1 && isVisited(scope, CLEANUP)) {
+      // A visit moves through the array: the hole keeps the next cleanups where they are
+      (current as (Cleanup | null)[])[index] = null;
+      (holedSlots ??= []).push(scope, CLEANUP);
+    } else if (index !== -1) {
       // The last cleanup left is kept as it is, as the first one is
       current.length === 2 ? scope[CLEANUP] = current[1 - index] : current.splice(index, 1);
+    }
+  }
+}
+
+/**
+ * Tells whether the cleanups of a slot are being visited (see {@link visitedSlots}).
+ *
+ * @param scope - The scope.
+ * @param slot - The slot.
+ * @returns `true` while a visit moves through them.
+ */
+function isVisited(scope: _Context, slot: number): boolean {
+  for (let i = 0; i < visitedSlots.length; i += 2) {
+    if (visitedSlots[i] === scope && visitedSlots[i + 1] === slot) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Takes the holes out of the slots they were left in (see {@link holedSlots}), unless the slot no longer holds them: a
+ * scope cleared empties its slots.
+ */
+function compactHoles(): void {
+  const slots = holedSlots!;
+  holedSlots = null;
+  for (let i = 0; i < slots.length; i += 2) {
+    const scope = slots[i] as _Context;
+    const slot = slots[i + 1] as number;
+    const current = scope[slot] as (Cleanup | null)[] | Cleanup | null | undefined;
+    // A slot holed twice is compacted the first time
+    if (Array.isArray(current) && current.includes(null)) {
+      scope[slot] = current.filter(cleanup => cleanup !== null);
     }
   }
 }
@@ -1097,7 +1149,8 @@ function disposeSites(scope: _Context, sites: readonly BindingSite[], base: numb
 /**
  * Visits the cleanups of a slot holding them (see {@link addCleanup}), in the order they were registered, the ones
  * registered meanwhile included when the slot held several already: the array holding them is read as it is at each
- * step, and so is the longer one replacing it when a cleanup is added (see {@link pushCleanup}).
+ * step, and so is the longer one replacing it when a cleanup is added (see {@link pushCleanup}). A cleanup removed
+ * meanwhile is not visited, and leaves a hole until no slot is visited anymore (see {@link visitedSlots}).
  *
  * @template Argument - What the visit receives besides the cleanup.
  * @param scope - The scope.
@@ -1106,7 +1159,7 @@ function disposeSites(scope: _Context, sites: readonly BindingSite[], base: numb
  * @param argument - What the visit receives besides the cleanup.
  */
 function forEachCleanup<Argument>(scope: _Context, slot: number, visit: (cleanup: Cleanup, argument: Argument) => void, argument: Argument): void {
-  let cleanups = scope[slot] as Cleanup | Cleanup[] | null | undefined;
+  let cleanups = scope[slot] as Cleanup | (Cleanup | null)[] | null | undefined;
   if (!Array.isArray(cleanups)) {
     if (cleanups) {
       visit(cleanups, argument);
@@ -1115,18 +1168,30 @@ function forEachCleanup<Argument>(scope: _Context, slot: number, visit: (cleanup
     return;
   }
 
-  for (let i = 0; ; i++) {
-    if (i >= cleanups.length) {
-      const current = scope[slot] as Cleanup | Cleanup[] | null | undefined;
-      if (current === cleanups || !Array.isArray(current) || current.length <= i) {
-        return;
+  visitedSlots.push(scope, slot);
+  try {
+    for (let i = 0; ; i++) {
+      if (i >= cleanups.length) {
+        const current = scope[slot] as Cleanup | (Cleanup | null)[] | null | undefined;
+        if (current === cleanups || !Array.isArray(current) || current.length <= i) {
+          return;
+        }
+
+        // The cleanups added meanwhile follow the ones visited, in the array that took the place of this one
+        cleanups = current;
       }
 
-      // The cleanups added meanwhile follow the ones visited, in the array that took the place of this one
-      cleanups = current;
+      // A cleanup removed meanwhile left a hole
+      const cleanup = cleanups[i];
+      if (cleanup !== null) {
+        visit(cleanup, argument);
+      }
     }
-
-    visit(cleanups[i], argument);
+  } finally {
+    visitedSlots.length -= 2;
+    if (holedSlots !== null && visitedSlots.length === 0) {
+      compactHoles();
+    }
   }
 }
 
