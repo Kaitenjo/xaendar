@@ -3911,7 +3911,7 @@
           "title": "Updates and recovery",
           "p1": "The <code>@catch</code> stays until the block is created again, by a block holding it: an <code>@if</code> showing it again, a new item of a <code>@for</code>. Each row below is an item with its own <code>@try</code>: a broken row shows its <code>@catch</code>, and a row added is rendered for the first time:",
           "example1": "Rows of an import, each one in a @try",
-          "p2": "A signal changing after the first render, and making an expression of the content throw, is not caught: the error goes to the console, and the content keeps what it showed. To guard a value that can break at any time, compute it in the class, in a <code>computed</code> with a <code>try</code>/<code>catch</code>, and show its outcome."
+          "p2": "A signal changing after the first render, and making an expression of the content throw, is not caught: the error goes to the console, and the content keeps what it showed, except for a <code>@for</code> whose new row throws, which shows no row until its next run. To guard a value that can break at any time, compute it in the class, in a <code>computed</code> with a <code>try</code>/<code>catch</code>, and show its outcome."
         },
         "ssr": {
           "title": "With server-side rendering",

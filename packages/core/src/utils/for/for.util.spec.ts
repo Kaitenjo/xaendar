@@ -877,6 +877,51 @@ describe('_for with @empty', () => {
     expect(nodeTexts(parent)).toEqual(['i']);
   });
 
+  it('destroys every row when a new row throws in an update, its nodes removed, and renders the items again at the next run', async () => {
+    const failure = new Error('broken row');
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text.startsWith('x')) {
+        throw failure;
+      }
+    };
+    const { parent, context, change, texts, forFn } = setup(['a', 'b'], { body });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      // From the last item: a moved, y created, x throws before z is created and b placed
+      await change(['b', 'z', 'x', 'y', 'a']);
+      expect(errors).toEqual([failure]);
+      expect(nodeTexts(parent)).toEqual(['for']);
+
+      forFn.mockClear();
+      await change(['a', 'b']);
+      expect(texts()).toEqual(['a', 'b']);
+      expect(forFn).toHaveBeenCalledTimes(2);
+
+      // The first node of its parent, and the last one
+      await change(['x1']);
+      expect(nodeTexts(parent)).toEqual(['for']);
+      const last = setup(['a'], { body, last: true });
+      await last.change(['a', 'x2']);
+      expect(nodeTexts(last.parent)).toEqual(['i']);
+      expect(errors).toEqual([failure, failure, failure]);
+    } finally {
+      queue.mockRestore();
+    }
+
+    clear(context);
+    expect(nodeTexts(parent)).toEqual([]);
+  });
+
   it('renders nothing without @empty while there are no items', async () => {
     const { parent, change, texts } = setup(['a']);
     await change([]);

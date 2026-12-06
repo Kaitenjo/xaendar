@@ -253,7 +253,15 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
       row = existing;
     } else {
-      row = config.block(parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
+      // The nodes the row inserts go between the ones before the reference and the reference
+      const before = nextReference ? nextReference.previousSibling : parentNode.lastChild;
+      try {
+        row = config.block(parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
+      } catch (error) {
+        abandonUpdate(parentContext, container, parentNode, before, nextReference, rows, i, sources, oldRows);
+        throw error;
+      }
+
       findItemBounds(parentNode, row);
     }
 
@@ -266,6 +274,40 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
+}
+
+/**
+ * Ends an update whose new row threw (see {@link updateItems}): the nodes the row rendered are removed, and every row
+ * still alive is destroyed, the ones placed by the update and the ones it had not reached yet, so that the `@for` shows
+ * no row until its next run renders the items again, instead of keeping rows destroyed as live ones and the rows created
+ * out of its container.
+ *
+ * @param parentContext - The context holding the `@for`.
+ * @param container - The first slot of the container of the `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param before - The node before the ones the row rendered, `null` when they come first in their parent.
+ * @param reference - The node the row was rendered before, `null` for the end of its parent.
+ * @param rows - The rows of the update, placed from the last item to the one after the row.
+ * @param index - The index of the item of the row.
+ * @param sources - The index of the previous row of each item, -1 for a new one.
+ * @param oldRows - The rows of the previous run.
+ */
+function abandonUpdate(parentContext: _Context, container: number, parentNode: HTMLElement, before: ChildNode | null, reference: Node | null, rows: readonly _Context[], index: number, sources: Int32Array, oldRows: readonly _Context[]): void {
+  firstNode = null;
+  lastNode = null;
+  for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
+    parentNode.removeChild(node);
+  }
+
+  for (let i = 0; i < sources.length; i++) {
+    const row = i > index ? rows[i] : sources[i] !== -1 ? oldRows[sources[i]] : undefined;
+    if (row) {
+      clear(row, true, parentContext);
+    }
+  }
+
+  parentContext[container + CONTENT] = NO_ROWS;
+  parentContext[container + KEYS] = NO_KEYS;
 }
 
 /**
