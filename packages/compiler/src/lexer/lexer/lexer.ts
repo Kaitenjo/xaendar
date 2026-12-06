@@ -40,7 +40,7 @@ import { LexerTransitionFunction } from '../types/transition-function/transition
  * The states reading a construct that emit its first token only once it is read whole: the input ending while one of
  * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}).
  */
-const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION]);
+const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION, LexerState.IMPORT]);
 
 /**
  * Utility class that emulates a cursor navigating through a template string.
@@ -150,7 +150,7 @@ export class Lexer {
 
     // The input ends inside a construct (`<div`, `{ a`, `a < b`): what was read of it would be dropped with no token
     if (this._unclosedStart !== undefined) {
-      const detail = 'Unexpected end of the template: a tag or an interpolation is not closed';
+      const detail = 'Unexpected end of the template: a tag, an interpolation or an @import is not closed';
       throw new TemplateError(`[Lexer] ${this._cursor.getPositionFromCharacterIndex(this._unclosedStart)} - ${detail}`, { start: this._unclosedStart, end: this._input.length }, detail);
     }
 
