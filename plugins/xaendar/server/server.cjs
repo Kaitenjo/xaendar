@@ -22548,16 +22548,22 @@ var ExpressionScanner = class {
 function lexExpressionText(cursor, terminators, options) {
   const scanner = new ExpressionScanner(options?.types);
   const cast = !!options?.cast;
+  let spacesChecked = false;
   let text = "";
-  for (let char = cursor.peekVerbatim(); !scanner.endsAt(char, terminators) && !(cast && text && endsAtCast(cursor, scanner)); char = cursor.peekVerbatim()) {
+  for (let char = cursor.peekVerbatim(); !scanner.endsAt(char, terminators); char = cursor.peekVerbatim()) {
+    if (!isWhitespace(char)) {
+      spacesChecked = false;
+    } else if (cast && text && !spacesChecked && scanner.isTopLevel) {
+      if (cursor.peekKeywordAfterSpaces("as")) {
+        break;
+      }
+      spacesChecked = true;
+    }
     cursor.advance();
     text = `${text}${cursor.currentChar.value}`;
     scanner.read(char);
   }
   return text;
-}
-function endsAtCast(cursor, scanner) {
-  return scanner.isTopLevel && cursor.peekKeywordAfterSpaces("as");
 }
 function lexGroup(cursor, open) {
   const types = open === LESS_THAN;
@@ -23467,17 +23473,25 @@ function appendCall(callee, args) {
 
 // ../packages/compiler/src/lexer/utils/template-declaration/template-declaration.utils.ts
 var DECLARATION_START = /[A-Za-z_$][\w$]*\(/y;
+var scans = /* @__PURE__ */ new WeakMap();
 function expectsTemplateDeclaration(tokens, cursor) {
-  for (let i2 = tokens.length - 1; i2 >= 0; i2--) {
-    const token = tokens[i2];
+  let scan = scans.get(tokens);
+  if (!scan || scan.read > tokens.length) {
+    scan = { read: 0, openTemplate: false };
+    scans.set(tokens, scan);
+  }
+  for (; scan.read < tokens.length; scan.read++) {
+    const token = tokens[scan.read];
     switch (token.type) {
       case 27 /* TEMPLATE_DECLARATION */:
-        return false;
+        scan.openTemplate = false;
+        break;
       case 1 /* TAG_OPEN_NAME */:
-        return token.parts[0] === "template" && cursor.peekMatch(DECLARATION_START);
+        scan.openTemplate = token.parts[0] === "template";
+        break;
     }
   }
-  return false;
+  return scan.openTemplate && cursor.peekMatch(DECLARATION_START);
 }
 
 // ../packages/compiler/src/lexer/states/lex-tag-body/lex-tag-body.state.ts
@@ -32195,8 +32209,7 @@ function rendersWhitespace(previous, value, next) {
   return !countLineBreaks(value) && (previous?.kind === "interpolation" || previous?.kind === "element" && (previous.selfClosing || previous.children !== void 0 || previous.raw !== void 0)) && (next?.kind === "interpolation" || next?.kind === "element");
 }
 function formatPropertyValue(value) {
-  const trimmed = value.trim();
-  return trimmed.startsWith("{") && findClosing(trimmed, 0) === trimmed.length - 1 ? `{${trimExpression(trimmed.slice(1, -1))}}` : value;
+  return value.startsWith("{") && findClosing(value, 0) === value.length - 1 ? `{${trimExpression(value.slice(1, -1))}}` : value;
 }
 function trimExpression(expression) {
   const trimmed = expression.trim();
