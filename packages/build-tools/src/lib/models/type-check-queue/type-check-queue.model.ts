@@ -32,7 +32,8 @@ const MAX_DELAY = 5000;
  */
 export class TypeCheckQueue {
   /**
-   * The type-checks of the templates queued, by the path of their component: a template served again replaces its check.
+   * The type-checks of the templates queued, by the path of their shim, one per component (several in a file declaring
+   * several components): a component served again replaces its check.
    */
   private readonly _templates = new Map<string, TemplateTypeCheck>();
   /**
@@ -59,7 +60,7 @@ export class TypeCheckQueue {
    * @param check - The type-check.
    */
   public queueTemplate(check: TemplateTypeCheck): void {
-    this._templates.set(check.componentPath, check);
+    this._templates.set(check.shimPath, check);
     this._schedule();
   }
 

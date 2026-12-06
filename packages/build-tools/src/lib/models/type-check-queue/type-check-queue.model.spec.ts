@@ -99,13 +99,23 @@ describe('TypeCheckQueue', () => {
 
   it('checks the template of a component served again once, with its last check', () => {
     const queue = new TypeCheckQueue(createState());
-    queue.queueTemplate(check('/src/a.ts', '/old.ts'));
-    queue.queueTemplate(check('/src/a.ts', '/new.ts'));
+    queue.queueTemplate({ ...check('/src/a.ts'), templateSource: 'old' });
+    queue.queueTemplate({ ...check('/src/a.ts'), templateSource: 'new' });
 
     vi.runAllTimers();
 
     expect(reportTemplateDiagnostics).toHaveBeenCalledOnce();
-    expect(vi.mocked(reportTemplateDiagnostics).mock.calls[0][3].shimPath).toBe('/new.ts');
+    expect(vi.mocked(reportTemplateDiagnostics).mock.calls[0][3].templateSource).toBe('new');
+  });
+
+  it('checks the templates of the components of one file, each on its shim', () => {
+    const queue = new TypeCheckQueue(createState());
+    queue.queueTemplate(check('/src/a.ts', '/src/a.ts.First.__typecheck__.ts'));
+    queue.queueTemplate(check('/src/a.ts', '/src/a.ts.Second.__typecheck__.ts'));
+
+    vi.runAllTimers();
+
+    expect(vi.mocked(reportTemplateDiagnostics).mock.calls.map(call => call[3].shimPath)).toEqual(['/src/a.ts.First.__typecheck__.ts', '/src/a.ts.Second.__typecheck__.ts']);
   });
 
   it('checks five seconds later at most while files keep being served', () => {

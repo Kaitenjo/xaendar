@@ -14,8 +14,7 @@ vi.mock('@xaendar/language-core', async (importOriginal) => {
   return {
     ...actual,
     invalidateRealFiles: vi.fn(),
-    removeRealFile: vi.fn(),
-    removeVirtualFile: vi.fn()
+    removeRealFile: vi.fn()
   };
 });
 
@@ -33,6 +32,10 @@ vi.mock('../../registry/metadata-registry/metadata-registry', () => ({
   clearMetadataForFile: vi.fn()
 }));
 
+vi.mock('../../registry/shim-registry/shim-registry', () => ({
+  removeShims: vi.fn()
+}));
+
 vi.mock('../../registry/style-registry/style-registry', () => ({
   clearStyleDependenciesForComponent: vi.fn(),
   findComponentPathsForStyleDependency: vi.fn()
@@ -44,11 +47,12 @@ vi.mock('../../registry/template-registry/template-registry', () => ({
 }));
 
 import { invalidateDeclarationFiles } from '@xaendar/compiler';
-import { invalidateRealFiles, removeRealFile, removeVirtualFile } from '@xaendar/language-core';
+import { invalidateRealFiles, removeRealFile } from '@xaendar/language-core';
 import { PluginContext } from 'rolldown';
 import { clearDependenciesForComponent } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, clearImportToComponents, findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-registry';
+import { removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { createWatchChangeHook, handleHtmlDelete, handleStyleDelete, handleTsDelete } from './watch-change';
@@ -89,7 +93,7 @@ describe('handleTsDelete()', () => {
 
     handleTsDelete('/src/foo.xd.component.ts', state);
 
-    expect(removeVirtualFile).toHaveBeenCalledWith('/src/foo.xd.component.ts.__typecheck__.ts');
+    expect(removeShims).toHaveBeenCalledWith('/src/foo.xd.component.ts');
     expect(removeRealFile).toHaveBeenCalledWith('/src/foo.xd.component.ts');
     expect(removeComponentPath).toHaveBeenCalledWith('/src/foo.xd.component.ts');
     expect(clearStyleDependenciesForComponent).toHaveBeenCalledWith('/src/foo.xd.component.ts');
@@ -106,8 +110,8 @@ describe('handleTsDelete()', () => {
 
     handleTsDelete('/src/foo.xd.component.ts', state);
 
-    expect(removeVirtualFile).toHaveBeenCalledWith('/src/a.xd.component.ts.__typecheck__.ts');
-    expect(removeVirtualFile).toHaveBeenCalledWith('/src/b.xd.component.ts.__typecheck__.ts');
+    expect(removeShims).toHaveBeenCalledWith('/src/a.xd.component.ts');
+    expect(removeShims).toHaveBeenCalledWith('/src/b.xd.component.ts');
     expect(state.logError).toHaveBeenCalledWith('', 'Component "/src/foo.xd.component.ts" was deleted but is still imported by "/src/a.xd.component.ts". Update its @import statement.');
     expect(state.logError).toHaveBeenCalledWith('', 'Component "/src/foo.xd.component.ts" was deleted but is still imported by "/src/b.xd.component.ts". Update its @import statement.');
   });
@@ -119,7 +123,7 @@ describe('handleHtmlDelete()', () => {
 
     handleHtmlDelete('/src/foo.xd.component.html');
 
-    expect(removeVirtualFile).not.toHaveBeenCalled();
+    expect(removeShims).not.toHaveBeenCalled();
   });
 
   it('removes the virtual shim for every component referencing the deleted template', () => {
@@ -127,7 +131,7 @@ describe('handleHtmlDelete()', () => {
 
     handleHtmlDelete('/src/foo.xd.component.html');
 
-    expect(removeVirtualFile).toHaveBeenCalledWith('/src/foo.xd.component.ts.__typecheck__.ts');
+    expect(removeShims).toHaveBeenCalledWith('/src/foo.xd.component.ts');
   });
 });
 
@@ -137,7 +141,7 @@ describe('handleStyleDelete()', () => {
 
     handleStyleDelete('/src/foo.css');
 
-    expect(removeVirtualFile).not.toHaveBeenCalled();
+    expect(removeShims).not.toHaveBeenCalled();
   });
 
   it('removes the virtual shim for every component depending on the deleted stylesheet', () => {
@@ -145,7 +149,7 @@ describe('handleStyleDelete()', () => {
 
     handleStyleDelete('/src/foo.css');
 
-    expect(removeVirtualFile).toHaveBeenCalledWith('/src/foo.xd.component.ts.__typecheck__.ts');
+    expect(removeShims).toHaveBeenCalledWith('/src/foo.xd.component.ts');
   });
 });
 

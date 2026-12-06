@@ -61,6 +61,11 @@ vi.mock('../../registry/style-registry/style-registry', () => ({
   registerStyleDependency: vi.fn()
 }));
 
+vi.mock('../../registry/shim-registry/shim-registry', () => ({
+  registerShim: vi.fn(),
+  removeShims: vi.fn()
+}));
+
 vi.mock('../../registry/template-registry/template-registry', () => ({
   registerTemplatePath: vi.fn(),
   removeComponentPath: vi.fn()
@@ -100,6 +105,7 @@ import { clearDependenciesForComponent, registerDependency } from '../../registr
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
+import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
@@ -476,6 +482,18 @@ describe('createTransformHook()', () => {
     expect(clearStyleDependenciesForComponent).toHaveBeenCalledWith(COMPONENT_PATH);
     expect(clearDependenciesForComponent).toHaveBeenCalledWith(COMPONENT_PATH);
     expect(removeComponentPath).toHaveBeenCalledWith(COMPONENT_PATH);
+    expect(removeShims).toHaveBeenCalledWith(COMPONENT_PATH);
+  });
+
+  it('keeps the shims of the file in the environment of the server, which checks no template', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+    const state = { ...createState(), strategies: { client: SERVER_STRATEGY, server: SERVER_STRATEGY } } as unknown as XaendarPluginState;
+
+    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+
+    expect(removeShims).not.toHaveBeenCalled();
+    expect(registerShim).not.toHaveBeenCalled();
   });
 
   it('compiles the module of static components for the browser to the imports of what they render, once checked', async () => {
@@ -715,6 +733,7 @@ describe('createTransformHook()', () => {
 
     expect(registerRealFile).toHaveBeenCalledWith(COMPONENT_PATH);
     expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, ['FooComponent']]]), expect.any(Object));
+    expect(registerShim).toHaveBeenCalledWith(COMPONENT_PATH, '/virtual/foo.__typecheck__.ts');
     expect(state.typeCheckQueue!.queueTemplate).toHaveBeenCalledWith(expect.objectContaining({ componentPath: COMPONENT_PATH, shimPath: '/virtual/foo.__typecheck__.ts' }));
     expect(getLanguageService).not.toHaveBeenCalled();
   });

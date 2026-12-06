@@ -21,7 +21,7 @@ describe('createShim()', () => {
 
     const shim = createShim(componentData, typecheckBody('function typeCheck() {}'));
 
-    expect(shim.path).toBe('/src/foo/foo.component.ts.__typecheck__.ts');
+    expect(shim.path).toBe('/src/foo/foo.component.ts.FooComponent.__typecheck__.ts');
     expect(shim.classNames).toEqual(['FooComponent']);
     expect(shim.bodyLineOffset).toBe(4);
     expect(shim.code).toBe([
@@ -73,6 +73,6 @@ describe('createShim()', () => {
   it('names the shim with the given name', () => {
     const shim = createShim(new Map([['/src/foo/foo.component.ts', ['FooComponent']]]), typecheckBody('body'), undefined, 'completion');
 
-    expect(shim.path).toBe('/src/foo/foo.component.ts.__completion__.ts');
+    expect(shim.path).toBe('/src/foo/foo.component.ts.FooComponent.__completion__.ts');
   });
 });

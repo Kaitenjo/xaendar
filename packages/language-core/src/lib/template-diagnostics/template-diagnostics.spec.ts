@@ -481,6 +481,27 @@ describe('getTemplateDiagnostics of the handler of an event', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of two components of one file', () => {
+  it('checks each template against its component, on a shim of its own', async () => {
+    project.write('src/pair.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-first\', templateUrl: \'./first.html\' })',
+      'export class First extends CustomElement { first = 1; }',
+      '@WebComponent({ selector: \'my-second\', templateUrl: \'./second.html\' })',
+      'export class Second extends CustomElement { second = 2; }',
+      ''
+    ].join('\n'));
+    const analyze = (template: string, source: string, className: string) => analyzeTemplate(project.path(`src/${template}`), source, new Map([[project.path('src/pair.ts'), [className]]]));
+    const first = await analyze('first.html', '{ first } { second }', 'First');
+    const second = await analyze('second.html', '{ second } { first }', 'Second');
+    const messages = (result: TemplateAnalysisResult) => getTemplateDiagnostics(result).map(({ message }) => message);
+
+    expect(first.analysis!.shimPath).not.toBe(second.analysis!.shimPath);
+    expect(messages(first)).toEqual(['Property \'second\' does not exist on type \'First\'.']);
+    expect(messages(second)).toEqual(['Property \'first\' does not exist on type \'Second\'.']);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics unused imports', () => {
   it('reports the imports the template never uses as unnecessary, not as problems', async () => {
     const source = '@import { Child } from \'./child\';\n@import { Tooltip, Media as M } from \'./directives\';\n<my-child label="a" @@tooltip></my-child>';

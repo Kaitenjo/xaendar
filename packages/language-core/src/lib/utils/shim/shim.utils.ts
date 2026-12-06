@@ -13,13 +13,16 @@ import { toModulePath } from '../module-path/module-path.utils';
  *   the fictitious-TS type-check body to wrap.
  * @param project - The language service of the project the shim belongs to, the default one if not given.
  * @param name - The name of the shim, written in its suffix (`.__typecheck__.ts` by default): a template can have
- *   several shims, e.g. one for its current version and one for the version a completion is asked on.
+ *   several shims, e.g. one for its current version and one for the version a completion is asked on. The shim is
+ *   named after the first component file and its first class, `foo.component.ts.Foo.__typecheck__.ts`.
  * @returns The shim's full source, its path, the line offset at which the
  *   type-check body starts, and the collected class names.
  */
 export function createShim(componentData: ReadonlyMap<string, readonly string[]>, typecheckBody: TypeCheckResult, project?: ProjectLanguageService, name = 'typecheck'): { code: string, bodyLineOffset: number, path: string, classNames: string[] } {
   const entries = Array.from(componentData.entries());
-  const shimPath = `${entries[0][0]}.__${name}__.ts`;
+  // Named after the first class too: the components a file declares each have their template, so each its shim
+  const [[firstPath, [firstClass]]] = entries;
+  const shimPath = `${firstPath}.${firstClass}.__${name}__.ts`;
   const shim = buildTypecheckShim(entries, shimPath, typecheckBody.text);
   project ? project.upsertVirtualFile(shimPath, shim.code) : upsertVirtualFile(shimPath, shim.code);
   return shim;
@@ -31,7 +34,7 @@ export function createShim(componentData: ReadonlyMap<string, readonly string[]>
  * type-checks the DSL expressions against the actual class members.
  *
  * The shim is generated as a sibling of the first component file (same
- * directory, `.__typecheck__.ts` suffix) and imports each component by its
+ * directory, named after its first class, `.__typecheck__.ts` suffix) and imports each component by its
  * path relative to it, so that the imports resolve via the
  * LanguageServiceHost's standard module resolution against the real
  * filesystem, also for components of other folders sharing the template.

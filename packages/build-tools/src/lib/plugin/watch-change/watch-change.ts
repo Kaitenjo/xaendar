@@ -1,10 +1,11 @@
 import { invalidateDeclarationFiles } from '@xaendar/compiler';
-import { invalidateRealFiles, removeRealFile, removeVirtualFile } from '@xaendar/language-core';
+import { invalidateRealFiles, removeRealFile } from '@xaendar/language-core';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_HTML_FILE_RE, COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
 import { clearDependenciesForComponent } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, clearImportToComponents, findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-registry';
+import { removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate, removeComponentPath } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -48,7 +49,7 @@ export function createWatchChangeHook(state: XaendarPluginState): NonNullable<Ho
  * @param state - The shared plugin state, used to log the warning about dangling imports.
  */
 export function handleTsDelete(componentPath: string, state: XaendarPluginState) {
-  removeVirtualFile(`${componentPath}.__typecheck__.ts`);
+  removeShims(componentPath);
   removeRealFile(componentPath);
   removeComponentPath(componentPath);
   clearStyleDependenciesForComponent(componentPath);
@@ -58,7 +59,7 @@ export function handleTsDelete(componentPath: string, state: XaendarPluginState)
   const components = findComponentsForImport(componentPath);
   if (components?.size) {
     for (const componentId of components) {
-      removeVirtualFile(`${componentId}.__typecheck__.ts`);
+      removeShims(componentId);
       state.logError('', `Component "${componentPath}" was deleted but is still imported by "${componentId}". Update its @import statement.`);
     }
   }
@@ -77,7 +78,7 @@ export function handleHtmlDelete(id: string) {
   const componentIds = findComponentPathsForTemplate(id);
   if (componentIds) {
     for (const componentId of componentIds) {
-      removeVirtualFile(`${componentId}.__typecheck__.ts`);
+      removeShims(componentId);
     }
   }
 }
@@ -92,7 +93,7 @@ export function handleStyleDelete(stylePath: string) {
   const componentPaths = findComponentPathsForStyleDependency(stylePath);
   if (componentPaths) {
     for (const componentPath of componentPaths) {
-      removeVirtualFile(`${componentPath}.__typecheck__.ts`);
+      removeShims(componentPath);
     }
   }
 }

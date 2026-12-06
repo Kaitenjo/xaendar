@@ -27,7 +27,7 @@ describe('analyzeTemplate', () => {
     expect(analysis!.imports.map(({ specifier, metadata }) => [specifier.local, metadata.className])).toEqual([['Child', 'Child'], ['Tooltip', 'Tooltip'], ['M', 'Media']]);
     expect(analysis!.metadatas.map(({ selector }) => selector)).toEqual(['my-child', 'tooltip', 'media']);
     expect(analysis!.typeCheck.text).toContain('(root.title) satisfies');
-    expect(analysis!.shimPath).toBe(`${project.path('src/app.ts')}.__typecheck__.ts`);
+    expect(analysis!.shimPath).toBe(`${project.path('src/app.ts')}.App.__typecheck__.ts`);
     expect(analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)).toBeDefined();
     expect([...analysis!.dependencies].sort()).toEqual([
       normalizeFileName(project.path('src/app.ts')),
@@ -107,7 +107,7 @@ describe('analyzeTemplate', () => {
     const { analysis } = await analyzeTemplate(path, '<b>{ title }</b>', components);
 
     const completion = await analyzeCompletionTemplate(path, '<b>{ items }</b>', components);
-    expect(completion!.shimPath).toBe(`${project.path('src/app.ts')}.__completion__.ts`);
+    expect(completion!.shimPath).toBe(`${project.path('src/app.ts')}.App.__completion__.ts`);
     expect(completion!.typeCheck.text).toContain('root.items');
     expect(analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!.text).toContain('root.title');
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBe(analysis);

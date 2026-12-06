@@ -12,6 +12,7 @@ import { clearDependenciesForComponent, registerDependency } from '../../registr
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
+import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -124,6 +125,10 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     clearStyleDependenciesForComponent(componentPath);
     clearDependenciesForComponent(componentPath);
     removeComponentPath(componentPath);
+    // The shims of the classes the file no longer declares, the environment of the server checking none
+    if (strategy.typeCheck) {
+      removeShims(componentPath);
+    }
 
     /*
       Parsed once from the ORIGINAL (pre-injection) text and shared across every
@@ -270,6 +275,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       registerRealFile(componentPath);
 
       const shim = createShim(new Map([[componentPath, [className]]]), typecheckBody);
+      registerShim(componentPath, shim.path);
       const check: TemplateTypeCheck = { componentPath, templatePath, templateSource, shimPath: shim.path, bodyLineOffset: shim.bodyLineOffset, typeCheck: typecheckBody };
       /*
         N.B. Deliberate, for speed: a build (outside of the watch mode, which watches the files each check reads) leaves
