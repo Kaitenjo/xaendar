@@ -1,4 +1,5 @@
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE } from '../../costants';
+import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _runBinding } from '../../models/effect/effect';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Binding } from '../../types/binding.type';
@@ -12,6 +13,7 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
 import type { LeavingNode } from '../../types/leaving-node.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
+import type { RenderFunction } from '../../types/render-function.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
@@ -195,6 +197,16 @@ let placedNodes: WeakMap<Node, ChildNode> | null = null;
 let wakeMarker: Comment | null = null;
 
 /**
+ * The component whose render function runs now, `undefined` outside of them (see {@link renderComponent}).
+ */
+let renderingComponent: object | undefined;
+
+/**
+ * The root scope the render function running now created, `null` until it creates it (see {@link renderComponent}).
+ */
+let renderedRoot: _Context | null = null;
+
+/**
  * Creates the scope of an instance of a block: an array of the exact length of its layout, holding its header, then
  * the slots of its variables and of its nodes, empty until the block fills them. Created in the first render of the
  * content of a `@try`, it is collected by the `@try`, which clears it when the content throws (see `_try`).
@@ -226,8 +238,49 @@ export function _scope(parent: _Context | null, layout: _ScopeLayout, nodeStrate
     refreshedScopes.add(scope);
   }
 
+  // The root of the render running, its first scope: held until the render ends, so that a render throwing disposes it
+  if (!parent && !renderedRoot && component === renderingComponent && component !== undefined) {
+    renderedRoot = scope;
+  }
+
   captureContext(scope);
   return scope;
+}
+
+/**
+ * Runs the render function of a component. The root scope the render creates is returned only once the render has
+ * ended: when the render throws halfway, it is cleared, leaving the DOM as it is, so that the effects, the listeners and
+ * the components it holds so far stop, instead of being referenced by nothing and live for good. The scopes of the
+ * blocks the render was rendering, not registered in their containers yet, are not reached (see `_try`, which collects
+ * them).
+ *
+ * N.B. Deliberate, to save memory: the root is the first scope without parent created for the component, kept in a
+ * variable of the module for the time of the render, the outer render's restored once it ends; no list of the scopes
+ * created, which every render would fill. Do not collect them.
+ *
+ * @param component - The component.
+ * @param render - Its render function.
+ * @param nodeStrategy - The strategy getting the nodes of the render.
+ * @returns The root scope of the render.
+ * @throws The error of the render, once its root scope is cleared.
+ */
+export function renderComponent(component: CustomElement, render: RenderFunction, nodeStrategy: NodeStrategy): _Context {
+  const outerComponent = renderingComponent;
+  const outerRoot = renderedRoot;
+  renderingComponent = component;
+  renderedRoot = null;
+  try {
+    return render.call(component, nodeStrategy);
+  } catch (error) {
+    if (renderedRoot) {
+      clear(renderedRoot, false);
+    }
+
+    throw error;
+  } finally {
+    renderingComponent = outerComponent;
+    renderedRoot = outerRoot;
+  }
 }
 
 /**

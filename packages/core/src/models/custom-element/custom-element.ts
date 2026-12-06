@@ -13,7 +13,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
+import { _scope, addCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
@@ -463,6 +463,14 @@ export class CustomElement extends HTMLElement {
     }
 
     root && definition ? this._render(root, definition, state, serverRoot) : this._start();
+    /*
+      Its code removed it meanwhile (an `onInit` calling `this.remove()`), or moved it (`document.body.append(this)`),
+      which connected it again: the disconnection destroyed it, the nested connection rendered it, so it is over
+    */
+    if (this._state !== 'rendering') {
+      return;
+    }
+
     // No code of the application runs while the queries start, so none is created meanwhile
     const queries = this[QUERIES];
     if (Array.isArray(queries)) {
@@ -518,15 +526,27 @@ export class CustomElement extends HTMLElement {
     */
     const nodeStrategy = HYDRATION && serverRoot ? claimShadowRoot(root) : CREATE_NODES;
     this._start();
+    // Removed or moved by its `onInit` (see `_connect`): destroyed, or rendered by the nested connection
+    if (this._state !== 'rendering') {
+      return;
+    }
+
     /*
       The context of the render exists only once the render has ended: the effects and the components
       created in the constructor, in a field initializer or in onInit wait in a staging context,
       moved to the real one when the render has ended
     */
+    const context = renderComponent(this, render, nodeStrategy);
+    // Removed or moved by the code its render runs (a child's `onInit`): its context is left to no one
+    if (this._state !== 'rendering') {
+      clear(context, false);
+      return;
+    }
+
     const staging = this._context;
-    this._context = render.call(this, nodeStrategy);
-    nodeStrategy.end(root, this._context);
-    moveTo(staging, this._context);
+    this._context = context;
+    nodeStrategy.end(root, context);
+    moveTo(staging, context);
   }
 
   /**

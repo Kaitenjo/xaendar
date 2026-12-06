@@ -443,6 +443,118 @@ describe('CustomElement', () => {
     });
   });
 
+  describe('code removing or moving the element while it connects', () => {
+    it('neither renders nor starts an element its onInit removes, disposing what the onInit created', () => {
+      const onCleanup = vi.fn();
+      const afterRender = vi.fn();
+      const onDestroy = vi.fn();
+      const { element, render } = createWithHooks({
+        onInit: host => {
+          host.effect(() => undefined, { onCleanup });
+          host.remove();
+        },
+        afterRender,
+        onDestroy
+      });
+
+      document.body.appendChild(element);
+
+      expect(render).not.toHaveBeenCalled();
+      expect(afterRender).not.toHaveBeenCalled();
+      expect(onDestroy).toHaveBeenCalledOnce();
+      expect(onCleanup).toHaveBeenCalledOnce();
+      expect((element as unknown as CustomElement)[IS_RENDERED]()).toBe(false);
+    });
+
+    it('does the same for a customized built-in element without template', () => {
+      const name = `x-base-${counter++}`;
+      const afterRender = vi.fn();
+      const klass = class extends CustomElement {
+        public onInit(): void {
+          this.remove();
+        }
+
+        public afterRender = afterRender;
+      };
+      Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { selector: name, extends: 'p' } });
+      customElements.define(name, klass);
+      const element = new klass();
+
+      document.body.appendChild(element);
+
+      expect(afterRender).not.toHaveBeenCalled();
+      expect(element[IS_RENDERED]()).toBe(false);
+    });
+
+    it('renders once an element its onInit moves, through the connection the move runs', () => {
+      const onInit = vi.fn((host: TestElement) => host.parentNode !== document.body && document.body.appendChild(host));
+      const afterRender = vi.fn();
+      const { element, render, context } = createWithHooks({ onInit, afterRender });
+      const holder = document.body.appendChild(document.createElement('div'));
+
+      holder.appendChild(element);
+
+      expect(onInit).toHaveBeenCalledTimes(2);
+      expect(render).toHaveBeenCalledOnce();
+      expect(afterRender).toHaveBeenCalledOnce();
+      expect(element._context).toBe(context);
+      expect((element as unknown as CustomElement)[IS_RENDERED]()).toBe(true);
+      element.remove();
+      holder.remove();
+    });
+
+    it('clears the context of a render removing the element', () => {
+      const onClear = vi.fn();
+      const afterRender = vi.fn();
+      const { element, render } = createWithHooks({ afterRender });
+      render.mockImplementation(() => {
+        element.remove();
+        return createContext(onClear);
+      });
+
+      document.body.appendChild(element);
+
+      expect(onClear).toHaveBeenCalledOnce();
+      expect(afterRender).not.toHaveBeenCalled();
+      expect((element as unknown as CustomElement)[IS_RENDERED]()).toBe(false);
+    });
+
+    it('clears the root scope of a render throwing halfway, so that its effects and listeners stop', () => {
+      const source = new Signal.State('a');
+      const runs = vi.fn();
+      const onClear = vi.fn();
+      const name = `x-base-${counter++}`;
+      const klass = class extends CustomElement { };
+      _defineRender(klass, function (this: CustomElement, nodeStrategy: NodeStrategy) {
+        // Another component's scope, without parent, created by the render is not its root
+        _scope(null, EMPTY_LAYOUT, nodeStrategy, {});
+        const context = _scope(null, EMPTY_LAYOUT, nodeStrategy, this);
+        // A second scope without parent, as a template rendered outside of the component, is not its root either
+        addCleanup(_scope(null, EMPTY_LAYOUT, nodeStrategy, this), () => undefined);
+        addCleanup(context, onClear);
+        _bindEffect(context, () => runs(source.get()), null);
+        throw new Error('halfway');
+      });
+      customElements.define(name, klass);
+      const element = document.createElement(name) as unknown as TestElement;
+
+      expect(() => element.connectedCallback()).toThrow('halfway');
+      expect(onClear).toHaveBeenCalledOnce();
+
+      source.set('b');
+      return flush().then(() => expect(runs.mock.calls).toEqual([['a']]));
+    });
+
+    it('throws the error of a render creating no scope as it is', () => {
+      const { element, render } = createWithHooks({});
+      render.mockImplementation(() => {
+        throw new Error('first');
+      });
+
+      expect(() => element.connectedCallback()).toThrow('first');
+    });
+  });
+
   describe('afterRender', () => {
     it('is invoked after the render', () => {
       const calls = new Array<string>();
