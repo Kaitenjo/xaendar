@@ -8,6 +8,9 @@ await vi.hoisted(async () => {
 
 const { computed } = await import('./computed');
 const { signal } = await import('../signal/signal');
+const { effect } = await import('../effect/effect');
+
+const flushMicrotasks = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 describe('computed', () => {
   it('gives the underlying Signal.Computed when called with NODE, keeping no property of its own', () => {
@@ -96,6 +99,45 @@ describe('computed writable', () => {
 
     results.set(['b']);
     expect(page()).toBe(1);
+  });
+
+  it('drops the value set while an effect reads it, when the callback derives the value it held before the write', async () => {
+    const list = signal(['a', 'b', 'c']);
+    const selected = computed<string>(previous => previous !== undefined && list().includes(previous) ? previous : list()[0], { writable: true });
+    const seen: string[] = [];
+    const dispose = effect(() => {
+      seen.push(selected());
+    });
+
+    selected.set('c');
+    await flushMicrotasks();
+    list.set(['a', 'b']);
+    await flushMicrotasks();
+
+    expect(selected()).toBe('a');
+    expect(seen).toEqual(['a', 'c', 'a']);
+    dispose();
+  });
+
+  it('drops the value set while an effect reads it, when the callback derives the same value', async () => {
+    const results = signal(['a']);
+    const page = computed(() => {
+      results();
+      return 1;
+    }, { writable: true });
+    const seen: number[] = [];
+    const dispose = effect(() => {
+      seen.push(page());
+    });
+
+    page.set(2);
+    await flushMicrotasks();
+    results.set(['b']);
+    await flushMicrotasks();
+
+    expect(page()).toBe(1);
+    expect(seen).toEqual([1, 2, 1]);
+    dispose();
   });
 
   it('keeps the value set while the signals the callback read hold the same values', () => {

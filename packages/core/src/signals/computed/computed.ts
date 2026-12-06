@@ -122,7 +122,9 @@ export function computed<Value = unknown>(value: (this: Signal.Computed<Value>, 
 /**
  * Creates a writable computed signal: a {@link Signal.Computed} running the callback (`source`), a {@link Signal.State}
  * set at every write (`written`), and the {@link Signal.Computed} the getter reads, giving the value set while the
- * signals the callback read when it was set hold the same values, else the value the callback derives.
+ * signals the callback read when it was set hold the same values, else the value the callback derives. `source` tells
+ * `node` of every rerun (`equals` never true), since a rerun deriving its cached value may still drop a value set: only
+ * `node`'s `equals` filters what the readers are told of.
  *
  * N.B. Deliberate: three signals for each writable computed, only when `writable` is asked, so that every other
  * computed stays one signal. The polyfill could hold a value set in its `Computed` with no signal more, but with a
@@ -140,9 +142,10 @@ function writableComputed<Value>(callback: (this: Signal.Computed<Value>, previo
   const run: WritableComputedRun<Value> = {
     value: undefined,
     override: undefined,
+    // Never equal: a rerun deriving the value cached before a write must still reach `node`, which drops the value set
     source: new Signal.Computed(function (this: Signal.Computed<Value>) {
       return callback.call(this, run.value);
-    }),
+    }, { equals: NEVER_EQUAL }),
     written: new Signal.State(undefined, { equals: NEVER_EQUAL })
   };
   const node = new Signal.Computed(() => readWritableComputed(run), { equals: options.equals });
