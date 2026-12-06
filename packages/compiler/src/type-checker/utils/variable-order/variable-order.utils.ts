@@ -15,7 +15,7 @@ import type { IfNode } from '../../../parser/types/nodes/if-node.type';
 import type { RenderNode } from '../../../parser/types/nodes/render-node.type';
 import type { TemplateNode } from '../../../parser/types/nodes/template-node.type';
 import type { HydrateTrigger } from '../../../parser/types/triggers/hydrate-trigger.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { getForVariables } from '../../../parser/utils/for-variables/for-variables.utils';
 import { isStructuralElement, visitScopeDeclarations } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { Span } from '../../../types/span.type';
@@ -233,7 +233,9 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
       case ASTNodeType.Switch:
         checkReads(node.expression, node.span, check);
         for (let j = 0; j < node.children.length; j++) {
-          checkScope(node.children[j].children, check);
+          const caseNode = node.children[j];
+          checkCaseValues(caseNode.condition, caseNode.conditionSpans, check);
+          checkScope(caseNode.children, check);
         }
         break;
 
@@ -432,7 +434,9 @@ function checkConditionalBinding(node: ConditionalBindingNode, check: OrderCheck
   if (node.type === ASTNodeType.SwitchBinding) {
     checkReads(node.expression, node.span, check);
     for (let i = 0; i < node.branches.length; i++) {
-      checkBindings(node.branches[i], check);
+      const branch = node.branches[i];
+      checkCaseValues(branch.condition, branch.conditionSpans, check);
+      checkBindings(branch, check);
     }
   } else {
     for (let i = 0; i < node.branches.length; i++) {
@@ -453,6 +457,22 @@ function checkConditionalBinding(node: ConditionalBindingNode, check: OrderCheck
  * @param node - The `@if`, `@else if` or `@else` branch.
  * @param check - The state of the check.
  */
+/**
+ * Checks the values a `@case` matches, evaluated with the expression of its `@switch`, before the content of any case
+ * is rendered.
+ *
+ * @param values - The values of the `@case`, `null` for the `@default`.
+ * @param spans - The span of each value in the template.
+ * @param check - The state of the check.
+ */
+function checkCaseValues(values: readonly string[] | null, spans: readonly Span[], check: OrderCheck): void {
+  if (values) {
+    for (let i = 0; i < values.length; i++) {
+      checkReads(validateExpression(values[i], spans[i].start).node, spans[i], check);
+    }
+  }
+}
+
 function checkIf(node: IfNode | ElseIfNode | ElseNode, check: OrderCheck): void {
   if (node.type !== ASTNodeType.Else) {
     checkReads(node.conditionNode, node.span, check);

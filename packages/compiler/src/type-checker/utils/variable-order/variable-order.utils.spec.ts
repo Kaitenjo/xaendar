@@ -81,6 +81,13 @@ describe('checkVariableOrder', () => {
       ]);
     });
 
+    it('checks the values of the cases of a @switch in the enclosing scope, read before any case renders', () => {
+      expect(errorsOf('@switch (title) { @case (\'a\', box.value) { a } @case (later) { b } @default { c } }<input #box />@let later = 1;')).toEqual([
+        [readBefore('box'), 'box'],
+        ['"later" is read before its @let: only an event handler can read a @let declared after it', 'later']
+      ]);
+    });
+
     it('checks the iterable of a @for in the enclosing scope, and its body in the scope of the loop, where its variables exist from the start', () => {
       expect(errorsOf('@for (item of field.items; track item; index = $index) { <p>{ item } { index } { $odd } { row.value }</p><input #row /> }<input #field />')).toEqual([
         [readBefore('field'), 'field'],
@@ -162,6 +169,10 @@ describe('checkVariableOrder', () => {
       const template = '<p @if (field.checked) { title="{ field.value }" @if (other) { id="{ field.id }" } } @else { lang="{ field.lang }" } @switch (field.mode) { @case (1) { dir="{ field.dir }" } }></p><input #field />';
 
       expect(errorsOf(template)?.map(([, read]) => read)).toEqual(['field', 'field', 'field', 'field', 'field', 'field']);
+    });
+
+    it('checks the values of the cases of a switch binding', () => {
+      expect(errorsOf('<p @switch (mode) { @case (1, box.value) { dir="rtl" } @default { dir="ltr" } }></p><input #box />')).toEqual([[readBefore('box'), 'box']]);
     });
 
     it('checks the style bindings, of the element and of its conditional bindings', () => {
