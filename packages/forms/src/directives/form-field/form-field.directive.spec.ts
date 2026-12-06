@@ -108,6 +108,20 @@ describe('FormFieldDirective', () => {
     expect(input.validationMessage).toBe('');
   });
 
+  it('stays as it is after a reset cancelled, or bubbling from an element of the form', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input);
+    dispatch(control, 'input');
+    form.addEventListener('reset', event => event.preventDefault(), { once: true });
+
+    form.dispatchEvent(new Event('reset', { cancelable: true }));
+    input.dispatchEvent(new Event('reset', { bubbles: true }));
+    await task();
+
+    expect(control.pristine()).toBe(false);
+  });
+
   it('follows the validators it is given, and stays dirty when the value goes back', async () => {
     const input = document.createElement('input');
     const control = apply(input, [required('Required.')]);
