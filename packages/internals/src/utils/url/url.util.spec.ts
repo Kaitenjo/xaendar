@@ -97,6 +97,15 @@ describe('everySrcsetUrl()', () => {
     expect(urls).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
   });
 
+  it('drops the commas ending a URL in a time linear in their number', () => {
+    const urls = new Array<string>();
+    const started = performance.now();
+
+    expect(everySrcsetUrl(`a${','.repeat(80_000)}b,,, c,`, url => urls.push(url) > 0)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(urls).toEqual([`a${','.repeat(80_000)}b`, 'c']);
+  });
+
   it('stops at the first URL failing the test', () => {
     expect(everySrcsetUrl('a.png 1x, bad.png (2x)) 2x', url => url !== 'bad.png')).toBe(false);
   });

@@ -182,7 +182,13 @@ export function everySrcsetUrl(srcset: string, test: (url: string) => boolean): 
 
     let url = srcset.slice(start, position);
     if (url.endsWith(',')) {
-      url = url.replace(/,+$/, '');
+      // Never /,+$/, which tries the commas from each one: quadratic in a run of commas from a user
+      let end = url.length - 1;
+      while (url.charCodeAt(end - 1) === 44) {
+        end--;
+      }
+
+      url = url.slice(0, end);
     } else {
       position = skipDescriptors(srcset, position);
     }

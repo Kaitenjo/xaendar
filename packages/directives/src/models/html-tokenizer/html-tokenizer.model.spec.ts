@@ -40,6 +40,18 @@ describe('HtmlTokenizer', () => {
     expect(tokenize('<a HREF="/x" title=\'a "b"\' data-x=1 hidden title="no">')).toEqual(['<a href="/x" title="a "b"" data-x="1" hidden="">']);
   });
 
+  it('keeps the first attribute of each name of a tag of many attributes, in a time linear in their number', () => {
+    const names = Array.from({ length: 40_000 }, (_, i) => `a${i}`);
+    const tokenizer = new HtmlTokenizer(`<p ${names.map(name => `${name}=1`).join(' ')} a0=2 a39999=2 b=3>`);
+    const started = performance.now();
+    tokenizer.next();
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(tokenizer.attributes!.length).toBe(40_001);
+    expect(tokenizer.attributes![0]).toEqual({ name: 'a0', value: '1' });
+    expect(tokenizer.attributes![40_000]).toEqual({ name: 'b', value: '3' });
+  });
+
   it('reads the attributes written without white space between them, and the values after white spaces around =', () => {
     expect(tokenize('<a x="1"y=\'2\'z = 3 =w>')).toEqual(['<a x="1" y="2" z="3" =w="">']);
   });
@@ -58,6 +70,16 @@ describe('HtmlTokenizer', () => {
 
   it('skips the comments, ended by -->, --!>, or right after <!-- by > or ->', () => {
     expect(tokenize('a<!-- <b> -->b<!-- x --!>c<!-->d<!--->e<!---->f')).toEqual(['text:a', 'text:b', 'text:c', 'text:d', 'text:e', 'text:f']);
+  });
+
+  it('finds the end of each comment in a time linear in the HTML, -- not ending it included', () => {
+    const html = `${'<!---->a'.repeat(40_000)}<!-- -- --! --->b<!-- --x`;
+    const started = performance.now();
+    const tokens = tokenize(html);
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(tokens.length).toBe(40_001);
+    expect(tokens[40_000]).toBe('text:b');
   });
 
   it('skips a comment never ended up to the end', () => {

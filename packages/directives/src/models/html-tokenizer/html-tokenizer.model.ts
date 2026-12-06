@@ -3,6 +3,12 @@ import type { HtmlTokenKind } from '../../types/html-token-kind.type';
 import { isAsciiLetter, isWhitespace, toAsciiLowerCase } from '../../utils/html-syntax/html-syntax.utils';
 
 /**
+ * The number of attributes up to which a tag looks the name of a new one up among them one after the other, past which
+ * it keeps their names in a set.
+ */
+const LINEAR_ATTRIBUTE_LOOKUP = 16;
+
+/**
  * The elements whose content the HTML parser reads as text up to their end tag: `plaintext` up to the end of the input.
  */
 const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set(['iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp']);
@@ -183,6 +189,8 @@ export class HtmlTokenizer {
 
     const name = toAsciiLowerCase(html.slice(nameStart, position));
     let attributes: HtmlAttribute[] | null = null;
+    // The names of the attributes, once a tag holds more than a few: a tag from a user could hold thousands
+    let names: Set<string> | null = null;
     let selfClosing = false;
     while (position < html.length) {
       const code = html.charCodeAt(position);
@@ -211,7 +219,18 @@ export class HtmlTokenizer {
           break;
         }
 
-        attributes = addAttribute(attributes, this._attributeName, this._attributeValue);
+        const name = this._attributeName;
+        if (attributes === null) {
+          attributes = [{ name, value: this._attributeValue }];
+        } else if (!(names ? names.has(name) : attributes.some(attribute => attribute.name === name))) {
+          // The first attribute of a name wins, as in the HTML parser
+          attributes.push({ name, value: this._attributeValue });
+          if (names) {
+            names.add(name);
+          } else if (attributes.length > LINEAR_ATTRIBUTE_LOOKUP) {
+            names = new Set(attributes.map(attribute => attribute.name));
+          }
+        }
       }
     }
 
@@ -364,13 +383,19 @@ function findCommentEnd(html: string, from: number): number {
     return from + 2;
   }
 
-  const end = html.indexOf('-->', from);
-  const bang = html.indexOf('--!>', from);
-  if (bang !== -1 && (end === -1 || bang < end)) {
-    return bang + 4;
+  // Each `--` once, from the first: searching `-->` and `--!>` each from the start of every comment, the one the comment
+  // does not hold searched up to the end of the HTML, took a time quadratic in the number of comments
+  for (let dashes = html.indexOf('--', from); dashes !== -1; dashes = html.indexOf('--', dashes + 1)) {
+    if (html.charCodeAt(dashes + 2) === 62) {
+      return dashes + 3;
+    }
+
+    if (html.startsWith('!>', dashes + 2)) {
+      return dashes + 4;
+    }
   }
 
-  return end === -1 ? html.length : end + 3;
+  return html.length;
 }
 
 /**
@@ -394,25 +419,4 @@ function findRawTextEnd(html: string, from: number, name: string): number {
   }
 
   return html.length;
-}
-
-/**
- * Adds an attribute to the ones of a tag, unless the tag already has one of the same name, which wins as in the HTML
- * parser.
- *
- * @param attributes - The attributes of the tag, `null` without attributes.
- * @param name - The name of the attribute.
- * @param value - The value of the attribute.
- * @returns The attributes of the tag.
- */
-function addAttribute(attributes: HtmlAttribute[] | null, name: string, value: string): HtmlAttribute[] {
-  if (attributes === null) {
-    return [{ name, value }];
-  }
-
-  if (!attributes.some(attribute => attribute.name === name)) {
-    attributes.push({ name, value });
-  }
-
-  return attributes;
 }

@@ -39,6 +39,15 @@ describe('HtmlSanitization', () => {
     expect(sanitize('a<script>x', [])).toBe('a');
   });
 
+  it('closes the innermost element before opening one past the deepest nesting, in a time linear in the HTML', () => {
+    const started = performance.now();
+    const deep = sanitize(`${'<div>'.repeat(80_000)}${'</i>'.repeat(80_000)}<p><button>${'<div>'.repeat(20_000)}`, ['button', 'div', 'p']);
+
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(deep.startsWith(`${'<div>'.repeat(512)}</div><div></div>`)).toBe(true);
+    expect(sanitize(`${'<b>'.repeat(513)}x`, ['b'])).toBe(`${'<b>'.repeat(511)}<b></b><b>x${'</b>'.repeat(512)}`);
+  });
+
   it('closes the elements left open, in order, and drops the end tags without start tag', () => {
     expect(sanitize('<div><b>a</div>c</b></div></p>', ['b', 'div', 'p'])).toBe('<div><b>a</b></div>c');
   });

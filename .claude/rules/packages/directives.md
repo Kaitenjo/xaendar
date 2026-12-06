@@ -24,6 +24,7 @@ The built-in directives (`@@animation`, `@@innerHtml` with `sanitizeHtml`/`trust
 - `@@portal`, `@@rovingFocus`, `@@focusTrap` do nothing on the server: they start in `afterRender`.
 - `@@componentOutlet`: a new `options` object recreates the component.
 - `sanitizeHtml` needs no DOM, so server and browser write the same HTML: `HtmlTokenizer` tokenizes as the HTML parser does and `HtmlSanitization` writes back only what the policy keeps, well formed, so a different tokenization can only lose content.
+  - Linear in the HTML, which may come from a user (the server renders it at each request): at most `MAX_DEPTH` (512) elements open, the innermost closed before a deeper one opens; `_openCounts` skips the searches for an element not open; a tag's attribute names go in a set past 16; a comment's end is found from its first `--`.
   - URLs are checked after decoding references that can hide a scheme. `assertSafeOptions` rejects what always runs code (`script`/`base`/`meta`, `on*`/`srcdoc`, `javascript`/`vbscript`, matching prefixes included); a kept SVG animation never targets `href`.
   - A resource URL is kept only from the application or a project `trustedOrigins`, as the templates check it (`_SECURITY` of core read once; `null` when `resourceUrls` is `'off'`).
   - Application options (`setHtmlSanitizerOptions`, which empties the policy cache) are set in code, not in `xaendar.json`; they join a use's options (lists added, `urlSchemes` replaced).
