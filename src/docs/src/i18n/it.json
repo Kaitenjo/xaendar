@@ -2903,7 +2903,7 @@
           "title": "Casi limite",
           "callout2": {
             "heading": "Osservare due volte lancia un errore",
-            "body": "<code>watch()</code> su un signal già osservato dallo stesso watcher lancia <code>Cannot watch a signal that is already being watched</code>; <code>unwatch()</code> su un signal che non osserva lancia <code>Cannot unwatch a signal that is not being watched</code>. Entrambi lanciano un errore anche mentre i signal sono congelati."
+            "body": "<code>watch()</code> passa oltre un signal che lo stesso watcher osserva già, come fa la proposta, riarmando soltanto il watcher; <code>unwatch()</code> su un signal che non osserva lancia <code>Cannot unwatch a signal that is not being watched</code>. Entrambi lanciano un errore mentre i signal sono congelati."
           }
         },
         "summary": {

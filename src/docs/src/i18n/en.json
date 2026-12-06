@@ -2903,7 +2903,7 @@
           "title": "Edge cases",
           "callout2": {
             "heading": "Watching twice throws",
-            "body": "<code>watch()</code> on a signal already watched by the same watcher throws <code>Cannot watch a signal that is already being watched</code>; <code>unwatch()</code> on a signal it does not watch throws <code>Cannot unwatch a signal that is not being watched</code>. Both throw while signals are frozen too."
+            "body": "<code>watch()</code> passes over a signal the same watcher already watches, as the proposal does, only re-arming the watcher; <code>unwatch()</code> on a signal it does not watch throws <code>Cannot unwatch a signal that is not being watched</code>. Both throw while signals are frozen."
           }
         },
         "summary": {
