@@ -2,7 +2,8 @@
 @import { DocsSearchComponent } from '../docs-search/docs-search.xd.component.ts'
 
 <header class="bar">
-  <button class="icon menu" type="button" aria-label="{i18n.translations().topbar.menu}" (click)="toggleMenu()">
+  <button class="icon menu" type="button" aria-label="{i18n.translations().topbar.menu}"
+    aria-expanded="{menuOpen() ? 'true' : 'false'}" (click)="toggleMenu()">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
       <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
     </svg>

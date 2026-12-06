@@ -1,7 +1,9 @@
-import { CustomElement, WebComponent } from '@xaendar/core';
+import { CustomElement, HostListener, Query, WebComponent } from '@xaendar/core';
+import type { QuerySignal } from '@xaendar/core/signals';
 import { signal, untracked } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
 import { RouterService } from '../../core/router/router.service';
+import type { DocsTopbarComponent } from '../docs-topbar/docs-topbar.xd.component';
 
 /**
  * The root of the documentation: top bar, navigation and the page being read.
@@ -21,6 +23,11 @@ export class DocsAppComponent extends CustomElement {
    * Whether the navigation drawer is open, on narrow screens.
    */
   public readonly navOpen = signal(false);
+  /**
+   * The top bar, holding the button of the navigation drawer.
+   */
+  @Query<DocsTopbarComponent>('docs-topbar')
+  public accessor topbar!: QuerySignal<DocsTopbarComponent | null>;
 
   /**
    * Closes the navigation drawer whenever another page is displayed.
@@ -44,5 +51,20 @@ export class DocsAppComponent extends CustomElement {
    */
   public closeNav(): void {
     this.navOpen.set(false);
+  }
+
+  /**
+   * Closes the navigation drawer when Escape is pressed while it is open, giving the focus back to its button: the
+   * focus may be in the drawer, hidden once closed.
+   *
+   * @param event - The `keydown` event.
+   */
+  @HostListener('keydown.escape')
+  public onEscape(event: KeyboardEvent): void {
+    if (this.navOpen()) {
+      event.preventDefault();
+      this.navOpen.set(false);
+      this.topbar()?.focusMenu();
+    }
   }
 }

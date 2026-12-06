@@ -1,5 +1,6 @@
 import type { Output } from '@xaendar/core';
-import { CustomElement, Event, WebComponent } from '@xaendar/core';
+import { CustomElement, Event, Property, Query, WebComponent } from '@xaendar/core';
+import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -39,6 +40,16 @@ export class DocsTopbarComponent extends CustomElement {
   @Event()
   public accessor menuToggle!: Output;
   /**
+   * Whether the navigation the menu button opens is open, which the button tells assistive technologies.
+   */
+  @Property(false)
+  public accessor menuOpen!: InputSignal<boolean>;
+  /**
+   * The menu button.
+   */
+  @Query<HTMLButtonElement>('.menu')
+  public accessor menuButton!: QuerySignal<HTMLButtonElement | null>;
+  /**
    * The languages the reader can switch to.
    */
   public readonly langs = LANGS.map(lang => {
@@ -58,6 +69,13 @@ export class DocsTopbarComponent extends CustomElement {
    */
   public toggleMenu(): void {
     this.menuToggle.dispatch();
+  }
+
+  /**
+   * Gives the focus to the menu button.
+   */
+  public focusMenu(): void {
+    this.menuButton()?.focus();
   }
 
   /**

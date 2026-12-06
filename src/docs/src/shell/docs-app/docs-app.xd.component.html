@@ -3,7 +3,7 @@
 @import { DocsSidenavComponent } from '../docs-sidenav/docs-sidenav.xd.component.ts'
 @import { DocsTopbarComponent } from '../docs-topbar/docs-topbar.xd.component.ts'
 
-<docs-topbar class="topbar" (menuToggle)="toggleNav()" />
+<docs-topbar class="topbar" menuOpen="{navOpen()}" (menuToggle)="toggleNav()" />
 <div class="layout">
   <aside class="nav" class.nav--open="{navOpen()}">
     <docs-sidenav />
