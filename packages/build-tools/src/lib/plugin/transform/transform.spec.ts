@@ -496,13 +496,15 @@ describe('createTransformHook()', () => {
     expect(registerShim).not.toHaveBeenCalled();
   });
 
-  it('compiles the module of static components for the browser to the imports of what they render, once checked', async () => {
-    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+  it('compiles the module of static components for the browser to the imports of what they render and their classes, once checked', async () => {
+    const metadata = createMetadata();
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
     const state = { ...createState(), staticComponents: { modules: new Map([[COMPONENT_PATH, ['/src/bar.ts']]]) } } as unknown as XaendarPluginState;
     const hook = createTransformHook(state);
 
     expect(await hook.call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, {} as never)).toEqual({ code: 'static: /src/bar.ts', map: { mappings: '' } });
     expect(compile).toHaveBeenCalled();
+    expect([...vi.mocked(generateStaticModule).mock.calls[0][1]!]).toEqual([metadata]);
   });
 
   it('compiles a module that is not of static components as any other one', async () => {

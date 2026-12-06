@@ -326,7 +326,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
     const renderedModules = strategy.server ? undefined : state.staticComponents?.modules.get(componentPath);
     if (renderedModules) {
-      return { code: generateStaticModule(renderedModules), map: { mappings: '' } };
+      return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
     fixDecoratorExport(magicString, code);

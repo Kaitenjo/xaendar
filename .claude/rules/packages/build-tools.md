@@ -29,7 +29,7 @@ The Vite plugin (`xaendarPlugin`) and `buildLibrary`.
 
 ## Static components
 
-Only with `ssr.staticComponents`: `findStaticComponents` spreads interactivity through the templates until nothing changes (a component the browser may create makes interactive everything it renders, at any depth). The module of an interactive template imports by name what it needs besides the components (a directive, a function, a constant, an enum; not `@import lazy`): the components of the module declaring it are interactive (`ComponentNode.imports`), since a static module is replaced. Never in the dev server (a save would change other components and lose HMR); specs and the server entry are ignored.
+Only with `ssr.staticComponents`: `findStaticComponents` spreads interactivity through the templates until nothing changes (a component the browser may create makes interactive everything it renders, at any depth). The module of an interactive template imports by name what it needs besides the components (a directive, a function, a constant, an enum; not `@import lazy`): the components of the module declaring it are interactive (`ComponentNode.imports`), since a static module is replaced. Never in the dev server (a save would change other components and lose HMR); specs and the server entry are ignored. A static module (`generateStaticModule`) imports the modules of what its components render and exports each of its classes as `undefined`, by name or as `default`: the template of an interactive component rendering one imports it for `_checkGlobals`, and the bundler rejects a missing export even where the check is dropped.
 
 ## Libraries
 

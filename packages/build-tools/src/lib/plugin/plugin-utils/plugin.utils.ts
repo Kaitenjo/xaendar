@@ -155,13 +155,24 @@ export function generateTemplateModule(compiledFunctions: string, dependencyPath
 
 /**
  * Generates the module of static components for the browser: only the modules of the components they render, so that
- * the interactive ones among them are loaded.
+ * the interactive ones among them are loaded, and each class it declares as `undefined`, under the name it exports it
+ * by: the module of the template of an interactive component rendering one imports its class by name, for the check of
+ * the global elements of development (`_checkGlobals` of core, which finds no element defined for it), and the bundler
+ * rejects the import of a name the module does not export, even where the check is left out.
  *
  * @param renderedModules - The absolute paths of the modules of the components they render.
+ * @param components - The components the module declares.
  * @returns The source code of the module.
  */
-export function generateStaticModule(renderedModules: readonly string[]): string {
-  return `${renderedModules.map(path => `import ${JSON.stringify(path)};`).concat('export {};').join('\n')}\n`;
+export function generateStaticModule(renderedModules: readonly string[], components: Iterable<ComponentOrDirectiveMetadata> = []): string {
+  const lines = renderedModules.map(path => `import ${JSON.stringify(path)};`);
+  for (const metadata of components) {
+    // Imported as the check imports it (see `getGlobalChecks` of the compiler): `default`, else the name of the class
+    const isDefault = 'typescriptNodes' in metadata && metadata.typescriptNodes?.klass.modifiers?.some(({ kind }) => kind === SyntaxKind.DefaultKeyword);
+    lines.push(isDefault ? 'export default undefined;' : `export const ${metadata.className} = undefined;`);
+  }
+
+  return `${lines.concat('export {};').join('\n')}\n`;
 }
 
 /**

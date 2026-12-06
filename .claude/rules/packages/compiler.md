@@ -49,7 +49,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 - Element scopes (`createScope`):
   - `<legacy:acme-button>` → `ElementNode.scope` plus tag name (a scope only before a custom element name); a directive keeps its selector as written (`splitScopedSelector`).
   - An imported symbol gets the `scope` its module exports (`readScopeExport`, read statically); `resolveTemplateImports` resolves its entries into metadata copies keyed by the qualified selector, holding `scope`, and rejects two scopes of the same name. The client generator reads them through `withScopedMetadatas`.
-  - The client generator ends a module with the development check of unscoped classes (`getGlobalChecks` → `_checkGlobals` inside `if (typeof __XAENDAR_DEV__ !== 'boolean' || __XAENDAR_DEV__)`, which production drops with its imports). Left out: scoped selectors, customized built-ins, `@import lazy`, what only a `@hydrate`/`@defer` renders, metadata without module.
+  - The client generator ends a module with the development check of unscoped classes (`getGlobalChecks` → `_checkGlobals` inside `if (typeof __XAENDAR_DEV__ !== 'boolean' || __XAENDAR_DEV__)`, which production drops with its imports, though the bundler still checks they are exported: the static module of build-tools exports each class it replaces). Left out: scoped selectors, customized built-ins, `@import lazy`, what only a `@hydrate`/`@defer` renders, metadata without module.
 - `getDeferredModules` gives each `@hydrate`/`@defer` the modules only its content renders (not a `@defer`'s `@placeholder`/`@loading`/`@error`), emitted as `load`; build-tools drops their static imports.
 
 ## Blocks
