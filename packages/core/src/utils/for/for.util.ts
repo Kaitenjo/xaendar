@@ -212,8 +212,7 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   }
 
   if (!items.length && config.empty) {
-    parentContext[container + KEYS] = null;
-    parentContext[container + CONTENT] = config.empty(parentNode, parentContext, blockAnchor(position), getNodeStrategy(parentContext));
+    renderEmpty(parentContext, config.empty, container, parentNode, blockAnchor(position));
     return;
   }
 
@@ -267,6 +266,37 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
+}
+
+/**
+ * Renders the content of the `@empty` of a later run, once the rows are destroyed. Until it is rendered, the `@for`
+ * shows no row: when its render throws, the `@for` stays so, its nodes rendered meanwhile removed, and its next run
+ * renders the items as rows, instead of reading the rows in place of the scope of the `@empty` (or the reverse) at
+ * every later run.
+ *
+ * @param parentContext - The context holding the `@for`.
+ * @param empty - The function rendering the content of the `@empty`.
+ * @param container - The first slot of the container of the `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param anchor - The anchor of the `@for`, `null` for the last block of its parent.
+ * @throws The error of the render of the content.
+ */
+function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empty']>, container: number, parentNode: HTMLElement, anchor: Comment | null): void {
+  parentContext[container + CONTENT] = NO_ROWS;
+  parentContext[container + KEYS] = NO_KEYS;
+  // The content is inserted before the anchor, after what is there now: the rows still leaving, if any
+  const before = anchor ? anchor.previousSibling : parentNode.lastChild;
+  try {
+    parentContext[container + CONTENT] = empty(parentNode, parentContext, anchor, getNodeStrategy(parentContext));
+  } catch (error) {
+    for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== anchor; node = before ? before.nextSibling : parentNode.firstChild) {
+      parentNode.removeChild(node);
+    }
+
+    throw error;
+  }
+
+  parentContext[container + KEYS] = null;
 }
 
 /**

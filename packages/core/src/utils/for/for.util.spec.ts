@@ -808,6 +808,75 @@ describe('_for with @empty', () => {
     expect(parent.querySelector('p')).toBeNull();
   });
 
+  it('shows no row when the content of the @empty throws, its nodes removed, and renders the next items as rows', async () => {
+    const failure = new Error('not loaded');
+    let fails = true;
+    const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      const emptyContext = renderEmpty(parentNode, parentContext, reference);
+      if (fails) {
+        throw failure;
+      }
+
+      return emptyContext;
+    });
+    const { parent, change, texts } = setup(['a', 'b'], { empty });
+    // The error of an effect escapes its microtask: it is collected instead
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      await change([]);
+      expect(errors).toEqual([failure]);
+      expect(nodeTexts(parent)).toEqual(['for']);
+
+      await change(['c', 'd']);
+      expect(texts()).toEqual(['c', 'd']);
+
+      fails = false;
+      await change([]);
+      expect(nodeTexts(parent)).toEqual(['none', 'for']);
+      await change(['e']);
+      expect(nodeTexts(parent)).toEqual(['e', 'for']);
+      expect(errors).toEqual([failure]);
+    } finally {
+      queue.mockRestore();
+    }
+  });
+
+  it('removes the nodes of the content of the @empty of the last node of its parent that throws, keeping the ones before', async () => {
+    const failure = new Error('not loaded');
+    const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      renderEmpty(parentNode, parentContext, reference);
+      throw failure;
+    });
+    const { parent, change } = setup(['a'], { empty, last: true });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      await change([]);
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(errors).toEqual([failure]);
+    expect(nodeTexts(parent)).toEqual(['i']);
+  });
+
   it('renders nothing without @empty while there are no items', async () => {
     const { parent, change, texts } = setup(['a']);
     await change([]);
