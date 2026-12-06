@@ -183,6 +183,47 @@ export function getCoreImport({ text }: Identifier, sourceFile: SourceFile): str
 }
 
 /**
+ * Reads the names of a decorator of `@xaendar/core` as exported, through the imports of its file: `Prop.required` of
+ * `Property as Prop` reads `['Property', 'required']`, `xd.Query.contentTemplate` of `import * as xd` reads
+ * `['Query', 'contentTemplate']`. A name not imported from `@xaendar/core` is read as written.
+ *
+ * @param expression - The expression called by the decorator.
+ * @param sourceFile - The file of the decorator.
+ * @returns The names, `undefined` for an expression that is neither a name nor a property access on one.
+ */
+export function readDecoratorPath(expression: Expression, sourceFile: SourceFile): string[] | undefined {
+  if (isIdentifier(expression)) {
+    return [getCoreImport(expression, sourceFile) ?? expression.text];
+  }
+
+  if (!isPropertyAccessExpression(expression)) {
+    return undefined;
+  }
+
+  const { expression: object, name } = expression;
+  if (isIdentifier(object) && isCoreNamespace(object, sourceFile)) {
+    return [name.text];
+  }
+
+  const path = readDecoratorPath(object, sourceFile);
+  return path && [...path, name.text];
+}
+
+/**
+ * Tells whether an identifier is a namespace import of `@xaendar/core` (`import * as xd from '@xaendar/core'`).
+ *
+ * @param identifier - The identifier.
+ * @param sourceFile - The file of the identifier.
+ * @returns `true` for such a namespace.
+ */
+function isCoreNamespace({ text }: Identifier, sourceFile: SourceFile): boolean {
+  return sourceFile.statements.some(statement => {
+    const bindings = isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text.startsWith('@xaendar/core') ? statement.importClause?.namedBindings : undefined;
+    return !!bindings && isNamespaceImport(bindings) && bindings.name.text === text;
+  });
+}
+
+/**
  * Resolves the declaration an expression of `sourceFile` refers to: a local name
  * (`Base`, `count`) or a member of a namespace import (`ns.Base`, `store.count`).
  *

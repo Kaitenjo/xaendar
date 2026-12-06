@@ -4,7 +4,7 @@ import { isBrowserOnlyGlobal } from '../../generator/utils/generator/generator.u
 import type { ComponentDeclaration } from '../../types/component-declaration.type';
 import type { ResolvedClass } from '../../types/resolved-class.type';
 import { isModuleSignal, readsModuleSignal } from '../extract-component-members/extract-component-members.utils';
-import { DEFAULT_COMPILER_OPTIONS, getCoreImport, resolveBaseClassOf } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, getCoreImport, readDecoratorPath, resolveBaseClassOf } from '../resolve-declaration/resolve-declaration.utils';
 
 /**
  * The hooks of a component running in the browser: `onInit` runs there too, and its code cannot be told from one that
@@ -229,7 +229,9 @@ function findBrowserDecorator(member: ClassElement, sourceFile: SourceFile): str
       const { expression } = decorators[i];
       const callee = isCallExpression(expression) ? expression.expression : expression;
       const root = isPropertyAccessExpression(callee) ? callee.expression : callee;
-      if (!SERVER_DECORATORS.has(root.getText(sourceFile))) {
+      // Imported under another name or through a namespace too
+      const [name] = readDecoratorPath(callee, sourceFile) ?? [];
+      if (!name || !SERVER_DECORATORS.has(name)) {
         return `@${root.getText(sourceFile)}`;
       }
     }

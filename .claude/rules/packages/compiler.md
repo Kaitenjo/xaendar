@@ -39,6 +39,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 ## Metadata and imported modules
 
+- Decorators are matched by the name `@xaendar/core` exports them with (`readDecoratorPath`): imported under another name (`Property as Prop`) or through a namespace (`xd.Property.required`, `xd.Query.contentTemplate`) too; a name not imported from core is read as written.
 - `modulePath` is the file declaring the class, also through a barrel (`resolveExportedClass`): the generated code imports it and the type-check references the class through it (`getOwnerType`), never `typescriptNodes`. A compiled-library class (`library` set) has no `typescriptNodes`/`templateUrl`: `modulePath` is its declaration file, the code imports `importPath ?? modulePath`.
 - Inputs are emitted by property name, never alias; binding an aliased input by its property name is a type-check error (`assertNotAliasedProperty`). An input a host directive exposes is emitted by its exposed name through the `ExposedInput` setters, in `ssr-compiler` too.
 - An input declaring `attribute` of `@Property` has `ComponentPropertyMetadata.attribute` (`findAttributeName`, named as the runtime does; `false` none), carried by the library manifest, never by an exposure. Its static value is not type-checked (bare allowed); both generators write it with `_setAttributeInput`.

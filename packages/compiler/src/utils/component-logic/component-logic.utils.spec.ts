@@ -10,6 +10,7 @@ import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 
 const IMPORTS = [
   'import { CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
+  'import * as xd from \'@xaendar/core\';',
   'import { computed, effect, signal } from \'@xaendar/core/signals\';'
 ].join('\n');
 
@@ -44,6 +45,7 @@ describe('findComponentLogic', () => {
     ['an input', '@Property(\'\') public accessor label!: InputSignal<string>;'],
     ['a required input', '@Property.required() public accessor label!: InputSignal<string>;'],
     ['a host attribute', '@HostAttribute(\'class.on\') public get on(): boolean { return true; }'],
+    ['an input of a namespace of @xaendar/core', '@xd.Property(\'\') public accessor label!: InputSignal<string>;'],
     ['a field without a value', 'public a?: string;'],
     ['a constructor only calling super', 'constructor() { super(); }'],
     ['a constructor without a body', 'constructor();'],
@@ -102,6 +104,7 @@ describe('findComponentLogic', () => {
     ['@Query', '@Query(\'a\') public accessor a!: QuerySignal<Element>;', 'declares @Query'],
     ['@HostListener', '@HostListener(\'click\') public onClick(): void { }', 'declares @HostListener'],
     ['a decorator without arguments', '@Marked public a = 1;', 'declares @Marked'],
+    ['a decorator read from an expression', '@(decorators[0])() public a = 1;', 'declares @(decorators[0])'],
     ['onInit', 'public onInit(): void { }', 'declares onInit'],
     ['afterRender', 'public afterRender(): void { }', 'declares afterRender'],
     ['onDestroy', 'public onDestroy(): void { }', 'declares onDestroy'],

@@ -23,6 +23,39 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(unreadable).not.toHaveProperty('styleUrls');
     });
 
+    it.each([
+      ['a namespace', 'import * as xd from \'@xaendar/core\';', 'xd.WebComponent', 'xd.Property', 'xd.Property.required', 'xd.Model', 'xd.Event', 'xd.Query.contentTemplate'],
+      ['other names', 'import { WebComponent as Component, Property as Prop, Model as M, Event as Ev, Query as Q } from \'@xaendar/core\';', 'Component', 'Prop', 'Prop.required', 'M', 'Ev', 'Q.contentTemplate']
+    ])('extracts the inputs, the events and the content templates of decorators imported through %s', async (_name, imports, webComponent, property, required, model, event, contentTemplate) => {
+      const metadata = (await extract(`${imports}\n${component([
+        `@${property}('') accessor label!: InputSignal<string>;`,
+        `@${required}() accessor size!: InputSignal<number>;`,
+        `@${model}(0) accessor value!: ModelSignal<number>;`,
+        `@${event}() accessor picked!: Output<string>;`,
+        `@${contentTemplate}('row') accessor row!: QuerySignal<TemplateRef<[]> | null>;`
+      ].join('\n'), `@${webComponent}({ selector: 'my-el', templateUrl: './t' })`)}`))?.get('MyEl');
+
+      expect([...metadata!.properties.keys()]).toEqual(['label', 'size', 'value']);
+      expect(metadata!.properties.get('size')!.required).toBe(true);
+      expect([...metadata!.events.keys()]).toEqual(['valueChange', 'picked']);
+      expect([...metadata!.contentTemplates!.keys()]).toEqual(['row']);
+    });
+
+    it('reads no input from a decorator of another namespace, or with another variant than required', async () => {
+      const metadata = (await extract(`import * as other from './other';\n${component([
+        '@other.Property(\'\') accessor label!: InputSignal<string>;',
+        '@Property.optional() accessor size!: InputSignal<number>;',
+        '@Property.required.deep() accessor deep!: InputSignal<number>;',
+        '@Query.contentTemplate.deep(\'row\') accessor row!: QuerySignal<TemplateRef<[]> | null>;',
+        '@other.Event() accessor picked!: Output<string>;',
+        '@(decorators[0])() accessor computed!: InputSignal<string>;'
+      ].join('\n'))}`))?.get('MyEl');
+
+      expect(metadata!.properties.size).toBe(0);
+      expect(metadata!.events.size).toBe(0);
+      expect(metadata!.contentTemplates?.size ?? 0).toBe(0);
+    });
+
     it('extracts selector, template and style urls', async () => {
       const metadata = (await extract(component('', '@WebComponent({ selector: \'a-b\', templateUrl: \'./t.xaendar\', styleUrl: \'./s.css\' })')))?.get('MyEl');
 

@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAccessExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteral, SyntaxKind, TypeNode } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -26,7 +26,7 @@ import type { WebComponentError } from '../../types/web-component-error.type';
 import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom-members/dom-members.utils';
 import { addHostDirectiveBindings, checkHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
 import { readLibraryClass } from '../package-libraries/package-libraries.utils';
-import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getCoreImport, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
 import { toTypeCheckModuleSpecifier } from '../symbol-imports/symbol-imports.utils';
 
 /**
@@ -123,7 +123,7 @@ export function findReflectedInputs(sourceFile: SourceFile): WebComponentError[]
 
       let required = false;
       const decorator = member.modifiers?.find((modifier): modifier is PropertyDecorator => {
-        const result = isPropertyDecorator(modifier);
+        const result = isPropertyDecorator(modifier, sourceFile);
         required = !!result.required;
         return result.decorator;
       });
@@ -529,7 +529,7 @@ function addAncestorSources(klass: ResolvedClass, compilerOptions: CompilerOptio
 
   visitedClasses.add(base.declaration);
   addAncestorSources(base, compilerOptions, visitedClasses, sources);
-  const decorator = findClassDecorator<WebComponentDecorator>(base.declaration, 'WebComponent');
+  const decorator = findClassDecorator<WebComponentDecorator>(base.declaration, 'WebComponent', base.sourceFile);
   if (decorator) {
     sources.push({ sourceFile: base.sourceFile, decorator, own: false });
   }
@@ -819,7 +819,7 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
     let required = false;
     let model = false;
     const propDecorator = Array.from(memberModifiers).find((member): member is PropertyDecorator => {
-      const result = isPropertyDecorator(member);
+      const result = isPropertyDecorator(member, sourceFile);
       required = !!result.required;
       model = !!result.model;
       return result.decorator
@@ -859,7 +859,7 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
       continue;
     }
 
-    const eventDecorator = Array.from(memberModifiers).find(member => isEventDecorator(member));
+    const eventDecorator = Array.from(memberModifiers).find(member => isEventDecorator(member, sourceFile));
     if (eventDecorator) {
       const nameNode = getNameOfDeclaration(member);
       if (nameNode && isIdentifier(nameNode)) {
@@ -905,14 +905,15 @@ function collectContentTemplate(member: PropertyDeclaration, modifiers: NonNulla
   for (let i = 0; i < modifiers.length; i++) {
     const modifier = modifiers[i];
     const call = isDecorator(modifier) && isCallExpression(modifier.expression) ? modifier.expression : undefined;
-    const callee = call?.expression;
-    if (!call || !callee || !isPropertyAccessExpression(callee) || !isIdentifier(callee.expression) || callee.expression.text !== 'Query' || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, callee.name.text)) {
+    // Imported under another name or through a namespace too
+    const [decorator, query, ...rest] = (call && readDecoratorPath(call.expression, sourceFile)) ?? [];
+    if (decorator !== 'Query' || query === undefined || rest.length || !Object.hasOwn(CONTENT_TEMPLATE_QUERIES, query)) {
       continue;
     }
 
-    const [name] = call.arguments;
+    const [name] = call!.arguments;
     if (name && isStringLiteralLike(name)) {
-      const kind = CONTENT_TEMPLATE_QUERIES[callee.name.text];
+      const kind = CONTENT_TEMPLATE_QUERIES[query];
       contentTemplates.set(name.text, { type: extractContentTemplateType(member, nameNode.text, accessorOwner, kind), kind, declaration: toMemberDeclaration(nameNode, sourceFile) });
     }
 
@@ -960,7 +961,7 @@ function getDecoratedClassDeclarations<D extends ClassDecoratorNode>(sourceFile:
   for (let i = 0; i < statements.length; i++) {
     const node = statements[i];
     if (classDeclarationHasName(node)) {
-      const decorator = findClassDecorator<D>(node, decoratorName);
+      const decorator = findClassDecorator<D>(node, decoratorName, sourceFile);
       if (decorator) {
         found.push({ klass: node, decorator });
       }
@@ -1001,13 +1002,15 @@ function extractHostDirectiveBindings({ declaration, sourceFile }: ResolvedClass
 /**
  * Finds the call decorator with the given name applied to a class declaration.
  *
- * Supports both direct usage (`@WebComponent(...)`) and namespaced usage (`@xaendar.WebComponent(...)`).
+ * Supports both direct usage (`@WebComponent(...)`) and namespaced usage (`@xaendar.WebComponent(...)`), and a decorator
+ * of `@xaendar/core` imported under another name.
  *
  * @param classDecl - Class declaration whose decorators should be inspected.
  * @param decoratorName - Name of the decorator to look for.
+ * @param sourceFile - The file of the class, whose imports give the names of the decorators.
  * @returns The matching decorator node, or `undefined` when the class is not decorated with it.
  */
-function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassDeclaration, decoratorName: D['expression']['expression']['text']): D | undefined {
+function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassDeclaration, decoratorName: D['expression']['expression']['text'], sourceFile: SourceFile): D | undefined {
   const decorators = getDecorators(classDecl);
   if (!decorators?.length) {
     return undefined;
@@ -1023,10 +1026,9 @@ function findClassDecorator<D extends ClassDecoratorNode>(classDecl: ClassDeclar
       continue;
     }
 
-    const callExpression = decorator.expression;
-    // supports a namespaced usage too, e.g. @xaendar.WebComponent(...)
-    const callee = isPropertyAccessExpression(callExpression.expression) ? callExpression.expression.name : callExpression.expression;
-    const isSearchedDecorator = (_decorator: Decorator): _decorator is D => isIdentifier(callee) && callee.text === decoratorName;
+    // Imported under another name (`WebComponent as Component`) or through a namespace (`@xd.WebComponent(...)`) too
+    const path = readDecoratorPath(decorator.expression.expression, sourceFile);
+    const isSearchedDecorator = (_decorator: Decorator): _decorator is D => path?.at(-1) === decoratorName;
 
     if (isSearchedDecorator(decorator)) {
       found = decorator;
@@ -1131,12 +1133,14 @@ function extractClientOnly(ssr: Expression): ComponentMetadata['clientOnly'] {
 }
 
 /**
- * Checks if a modifier is a decorator declaring an input: `@Property`, `@Property.required`, `@Model` or `@Model.required`.
+ * Checks if a modifier is a decorator declaring an input: `@Property`, `@Property.required`, `@Model` or `@Model.required`,
+ * also imported under another name or through a namespace of `@xaendar/core`.
  *
  * @param modifier - The modifier of the accessor.
+ * @param sourceFile - The file of the accessor.
  * @returns Whether the modifier is one of them, whether it declares a required input and whether it declares a model.
  */
-function isPropertyDecorator(modifier: ModifierLike): { decorator: boolean, required?: true, model?: true } {
+function isPropertyDecorator(modifier: ModifierLike, sourceFile: SourceFile): { decorator: boolean, required?: true, model?: true } {
   if (!isDecorator(modifier)) {
     return {
       decorator: false
@@ -1150,16 +1154,12 @@ function isPropertyDecorator(modifier: ModifierLike): { decorator: boolean, requ
     }
   }
 
-  const subExpr = expr.expression
+  // Imported under another name or through a namespace too
+  const [name, variant, ...rest] = readDecoratorPath(expr.expression, sourceFile) ?? [];
 
-  // @Property(... or @Model(...
-  if (isIdentifier(subExpr) && isInputDecoratorName(subExpr.text)) {
-    return toInputDecorator(subExpr.text, false);
-  }
-
-  // @Property.required(... or @Model.required(...
-  if (isPropertyAccessExpression(subExpr) && isIdentifier(subExpr.expression) && isInputDecoratorName(subExpr.expression.text) && subExpr.name.text === 'required') {
-    return toInputDecorator(subExpr.expression.text, true);
+  // @Property(... or @Model(..., @Property.required(... or @Model.required(...
+  if (name && isInputDecoratorName(name) && (variant === undefined || (variant === 'required' && !rest.length))) {
+    return toInputDecorator(name, variant !== undefined);
   }
 
   return {
@@ -1457,15 +1457,21 @@ function resolveModuleSpecifier(specifier: string, fileName: string): string {
 }
 
 /**
- * Checks if a modifier is an @Event decorator.
+ * Checks if a modifier is an @Event decorator, also imported under another name or through a namespace of
+ * `@xaendar/core`.
+ *
+ * @param modifier - The modifier of the accessor.
+ * @param sourceFile - The file of the accessor.
+ * @returns `true` for an @Event decorator.
  */
-function isEventDecorator(modifier: ModifierLike): modifier is EventDecorator {
+function isEventDecorator(modifier: ModifierLike, sourceFile: SourceFile): modifier is EventDecorator {
   if (modifier.kind !== SyntaxKind.Decorator) {
     return false;
   }
 
   const expr = isCallExpression(modifier.expression) ? modifier.expression.expression : modifier.expression;
-  return isIdentifier(expr) && expr.text === 'Event';
+  const path = readDecoratorPath(expr, sourceFile);
+  return path?.length === 1 && path[0] === 'Event';
 }
 
 /**
