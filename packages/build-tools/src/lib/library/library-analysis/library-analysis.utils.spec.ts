@@ -104,6 +104,13 @@ describe('analyzeLibrary()', () => {
     expect(analysis.selectors).toEqual(['ui-card']);
   });
 
+  it('throws on an entry that is not a file of the program, such as a path without its extension', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n' });
+    const extensionless = Object.assign({}, library, { entry: `${library.root}/src/public-api` });
+
+    await expect(analyzeLibrary(extensionless, createLibraryProgram(extensionless, '/out'))).rejects.toThrow(`The entry ${library.root}/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`);
+  });
+
   it('throws on a component declared outside of the folder of the entry', async () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'other/card.xd.component.ts': component('CardComponent', 'ui-card') });
 

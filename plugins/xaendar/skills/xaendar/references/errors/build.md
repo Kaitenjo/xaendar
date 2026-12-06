@@ -139,6 +139,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The dev server rendering a page with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
+### `Error: The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
+
+- **Cause:** xd build of a library whose `entry` in `libs` of xaendar.json is written without its extension, or names a file its tsconfig.json leaves out: the package would export nothing.
+- **Fix:** Write the path of the entry with its extension, and include the file in tsconfig.json.
+
 ### `Error: <path>/other/card.xd.component.ts declares a component or a directive outside of <path>/src, the folder of the entry of @acme/ui.`
 
 - **Cause:** xd build of a library whose program holds a component or a directive outside the folder of its entry: the package keeps the paths of the modules relative to that folder.

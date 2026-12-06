@@ -51,11 +51,17 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  * @param library - The library.
  * @param program - The program of the library (see {@link createLibraryProgram}).
  * @returns The analysis.
- * @throws If a module declares a component or a directive outside of the folder of the entry, or, when the library
+ * @throws If the entry is not a file of the program (a path without its extension, a file its `tsconfig.json` leaves
+ *   out), whose exports would be read as none, if a module declares a component or a directive outside of the folder of
+ *   the entry, or, when the library
  *   renders on the server, in its folder `server`, where the build for the server goes, or two of them define the same
  *   selector.
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
+  if (!program.getSourceFile(library.entry)) {
+    throw new Error(`The entry ${library.entry} of ${library.name} is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`);
+  }
+
   const base = posix.dirname(library.entry);
   const entry = toEntryName(base, library.entry);
   const entries: Record<string, string> = { [entry]: library.entry };
