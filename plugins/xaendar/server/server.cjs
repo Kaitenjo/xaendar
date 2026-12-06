@@ -27597,6 +27597,16 @@ function resolveModulePath(moduleName, containingFile, compilerOptions) {
 function resolveBaseClassOf(klass, compilerOptions = DEFAULT_COMPILER_OPTIONS) {
   return resolveBaseClass(klass, { compilerOptions, dependencies: /* @__PURE__ */ new Set(), visitedClasses: /* @__PURE__ */ new Set() });
 }
+function findInheritanceFiles(klass, compilerOptions = DEFAULT_COMPILER_OPTIONS) {
+  const context = { compilerOptions, dependencies: /* @__PURE__ */ new Set(), visitedClasses: /* @__PURE__ */ new Set() };
+  let current = klass;
+  while (current && !context.visitedClasses.has(current.declaration)) {
+    context.visitedClasses.add(current.declaration);
+    current = resolveBaseClass(current, context);
+  }
+  context.dependencies.delete(klass.sourceFile.fileName);
+  return [...context.dependencies];
+}
 function resolveClassReference(sourceFile, expression, compilerOptions = DEFAULT_COMPILER_OPTIONS) {
   return resolveReference(sourceFile, expression, CLASS_FINDER, { compilerOptions, dependencies: /* @__PURE__ */ new Set(), visitedClasses: /* @__PURE__ */ new Set() }, /* @__PURE__ */ new Set());
 }
@@ -33586,7 +33596,8 @@ var TemplateMetadataCache = class {
     this._selectors.set(selector, value);
   }
   /**
-   * Discards the metadata extracted from a file, e.g. when it changes on disk.
+   * Discards the metadata extracted from a file, e.g. when it changes on disk, and the ones of the files whose
+   * components and directives inherit from a class it declares.
    *
    * @param fileName - The path of the file.
    */
@@ -33594,6 +33605,21 @@ var TemplateMetadataCache = class {
     const key = normalizeFileName2(fileName);
     this._entries.delete(key);
     this._withoutDeclarations.delete(key);
+    for (const [entryKey, { dependencies }] of this._entries) {
+      if (dependencies.has(key)) {
+        this._entries.delete(entryKey);
+      }
+    }
+  }
+  /**
+   * Returns the other files the metadata of a file were read from: the ones declaring the base classes of its
+   * components and directives.
+   *
+   * @param fileName - The path of the file.
+   * @returns Their normalized paths, none when the metadata of the file were not extracted.
+   */
+  getDependencies(fileName) {
+    return this._entries.get(normalizeFileName2(fileName))?.dependencies ?? /* @__PURE__ */ new Set();
   }
   /**
    * Discards every metadata.
@@ -33645,7 +33671,14 @@ var TemplateMetadataCache = class {
         metadatas.set(className, directive);
       }
     }
-    this._entries.set(key, { text, metadatas });
+    const dependencies = /* @__PURE__ */ new Set();
+    for (const { typescriptNodes: { klass } } of metadatas.values()) {
+      const files = findInheritanceFiles({ sourceFile, declaration: klass }, this._compilerOptions);
+      for (let i2 = 0; i2 < files.length; i2++) {
+        dependencies.add(normalizeFileName2(files[i2]));
+      }
+    }
+    this._entries.set(key, { text, metadatas, dependencies });
     return metadatas;
   }
 };
@@ -33823,7 +33856,7 @@ async function analyze(templatePath, source, components, shimName) {
       shimPath: shim.path,
       bodyLineOffset: shim.bodyLineOffset,
       languageService,
-      dependencies: /* @__PURE__ */ new Set([...dependencies, ...metadatas.map(({ modulePath }) => normalizeFileName2(modulePath)), ...symbols.map(({ modulePath }) => normalizeFileName2(modulePath))])
+      dependencies: /* @__PURE__ */ new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName2(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName2(modulePath))])
     };
     return { analysis, error: void 0, ast };
   } catch (error) {
