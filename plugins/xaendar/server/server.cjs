@@ -28623,8 +28623,8 @@ function extractBindingsMetadata(klass, sourceFile, kind, compilerOptions) {
   const bindings = { properties: /* @__PURE__ */ new Map(), events: /* @__PURE__ */ new Map(), contentTemplates: /* @__PURE__ */ new Map() };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, /* @__PURE__ */ new Set([klass]), bindings);
   const mappedProperties = /* @__PURE__ */ new Map();
-  for (const [propName, { name, type, required, alias, declaration, attribute }] of bindings.properties.entries()) {
-    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, attribute }));
+  for (const [propName, { name, type, required, alias, declaration, exposed, attribute }] of bindings.properties.entries()) {
+    mappedProperties.set(propName, new ComponentPropertyMetadata(name, type, { required, alias, declaration, exposed, attribute }));
   }
   const metadata = {
     properties: mappedProperties,
@@ -28639,9 +28639,47 @@ function collectBindingsMetadata(klass, kind, accessorOwner, compilerOptions, vi
   const base = resolveBaseClassOf(klass, compilerOptions);
   if (base && !visitedClasses.has(base.declaration)) {
     visitedClasses.add(base.declaration);
-    collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
+    const library = base.declaration.name && readLibraryClass(base.sourceFile.fileName, base.declaration.name.text);
+    if (library) {
+      collectLibraryBindings(library, klass, bindings);
+    } else {
+      collectBindingsMetadata(base, kind, accessorOwner, compilerOptions, visitedClasses, bindings);
+    }
   }
   collectOwnBindingsMetadata(klass, kind, accessorOwner, bindings);
+}
+function collectLibraryBindings(library, subclass, { properties: properties2, events, contentTemplates }) {
+  const bind = bindTypeArguments(library.typeParameters, subclass);
+  for (const [name, { name: property, type, required, alias, exposed, attribute }] of library.properties) {
+    properties2.set(name, new ComponentPropertyMetadata(property, bind(type), { required, alias, exposed, attribute }));
+  }
+  for (const [name, { type }] of library.events) {
+    events.set(name, { type: bind(type) });
+  }
+  const templates = library.contentTemplates;
+  if (templates) {
+    for (const [name, { type, kind }] of templates) {
+      contentTemplates.set(name, { type: bind(type), kind });
+    }
+  }
+}
+var TYPE_NAME = /(['"`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$])/g;
+function bindTypeArguments(typeParameters, { declaration, sourceFile }) {
+  if (!typeParameters?.length) {
+    return (type) => type;
+  }
+  const typeArguments = declaration.heritageClauses.find((clause) => clause.token === import_typescript19.SyntaxKind.ExtendsKeyword).types[0].typeArguments;
+  const replacements = /* @__PURE__ */ new Map();
+  for (let i2 = 0; i2 < typeParameters.length; i2++) {
+    const argument = typeArguments?.[i2];
+    replacements.set(typeParameters[i2].name, argument ? qualifyType(argument, sourceFile) : "any");
+  }
+  return (type) => type.replace(TYPE_NAME, (match, _quote, name, offset) => {
+    if (name === void 0 || !replacements.has(name) || /^\s*\??:/.test(type.slice(offset + name.length)) && /[{;,([]\s*$/.test(type.slice(0, offset))) {
+      return match;
+    }
+    return replacements.get(name);
+  });
 }
 function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorOwner, { properties: properties2, events, contentTemplates }) {
   const members = declaration.members;
@@ -28670,7 +28708,7 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorO
         if (overridden) {
           properties2.delete(overridden[0]);
           const change = toModelChangeEvent(overridden[0]);
-          if (events.get(change)?.declaration === overridden[1].declaration) {
+          if (overridden[1].declaration && events.get(change)?.declaration === overridden[1].declaration) {
             events.delete(change);
           }
         }
@@ -28683,7 +28721,7 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }, kind, accessorO
             events.set(toModelChangeEvent(actualPropName), { type: metadata.type, declaration: metadata.declaration });
           }
         } else {
-          const { span: { start, end }, sourceFile: conflictingSourceFile } = conflictingProperty;
+          const { span: { start, end }, sourceFile: conflictingSourceFile } = conflictingProperty instanceof ComponentPropertyMetadataWithSpan ? conflictingProperty : metadata;
           const { line: line2, character } = conflictingSourceFile.getLineAndCharacterOfPosition(start);
           const { fileName, text } = conflictingSourceFile;
           throw `Failed to extract metadata from an imported ${kind} in the template - ${fileName}
