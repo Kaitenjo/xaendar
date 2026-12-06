@@ -54,9 +54,10 @@ jobs:
             package-lock.json
             src/docs/package-lock.json
 
-      # Trusted publishing needs npm 11.5.1 or later, the engines of package.json npm 12
+      # Trusted publishing needs npm 11.5.1 or later, the engines of package.json npm 12. An exact version: the npm
+      # publishing through OIDC is never whatever is the latest at that minute
       - name: Update npm
-        run: npm install --global npm@latest
+        run: npm install --global npm@12.2.3
 
       - name: Install
         run: |
