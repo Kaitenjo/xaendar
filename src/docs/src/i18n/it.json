@@ -1442,7 +1442,7 @@
         },
         "trustedTypes": {
           "title": "Trusted Types",
-          "p1": "Dove il browser supporta i Trusted Types, l’HTML sanificato dalla direttiva viene scritto con la policy <code>xaendar#inner-html</code>, quello fidato o sanificato dall’applicazione con <code>xaendar#inner-html-unsafe</code>. Una <code>Content-Security-Policy</code> che richiede i Trusted Types elenca i nomi che consente: lasciando fuori il secondo consente solo l’HTML sanificato dalla direttiva."
+          "p1": "Dove il browser supporta i Trusted Types, l’HTML sanificato dalla direttiva viene scritto con la policy <code>xaendar#inner-html</code>, quello fidato o sanificato dall’applicazione con <code>xaendar#inner-html-unsafe</code>. Una <code>Content-Security-Policy</code> che richiede i Trusted Types elenca i nomi che consente: lasciando fuori il secondo consente solo l’HTML sanificato dalla direttiva. Un HTML vuoto, <code>null</code> o <code>undefined</code> svuota l’elemento con il primo."
         },
         "edgeCases": {
           "title": "Casi limite",

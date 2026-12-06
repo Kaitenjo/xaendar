@@ -1442,7 +1442,7 @@
         },
         "trustedTypes": {
           "title": "Trusted Types",
-          "p1": "Where the browser supports Trusted Types, the HTML sanitized by the directive is written with the policy <code>xaendar#inner-html</code>, the one trusted or sanitized by the application with <code>xaendar#inner-html-unsafe</code>. A <code>Content-Security-Policy</code> requiring Trusted Types lists the names it allows: leaving the second one out allows only the HTML the directive sanitizes."
+          "p1": "Where the browser supports Trusted Types, the HTML sanitized by the directive is written with the policy <code>xaendar#inner-html</code>, the one trusted or sanitized by the application with <code>xaendar#inner-html-unsafe</code>. A <code>Content-Security-Policy</code> requiring Trusted Types lists the names it allows: leaving the second one out allows only the HTML the directive sanitizes. An empty HTML, <code>null</code> or <code>undefined</code> empties the element with the first one."
         },
         "edgeCases": {
           "title": "Edge cases",
