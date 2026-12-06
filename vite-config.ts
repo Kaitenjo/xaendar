@@ -76,8 +76,21 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           }
         }
 
-        for (const entryPoint of Object.keys(secondaryEntryPoints)) {
-          importFromSecondaryEntryPoint(join(distDir, `${fileName}.d.ts`), join(distDir, `${entryPoint}.d.ts`), `${name}/${entryPoint}`);
+        const mainPath = join(distDir, `${fileName}.d.ts`);
+        const secondaryFiles = Object.keys(secondaryEntryPoints).map(entryPoint => ({ path: join(distDir, `${entryPoint}.d.ts`), specifier: `${name}/${entryPoint}` }));
+        for (const { path, specifier } of secondaryFiles) {
+          importFromEntryPoint(mainPath, path, specifier);
+        }
+
+        // Then each secondary entry point imports what it copies of the main one and of the others: a component typed
+        // with the CustomElement of @xaendar/core must match the one createFixture of @xaendar/core/testing expects
+        for (const { path } of secondaryFiles) {
+          importFromEntryPoint(path, mainPath, name);
+          for (const other of secondaryFiles) {
+            if (other.path !== path) {
+              importFromEntryPoint(path, other.path, other.specifier);
+            }
+          }
         }
 
         if (options?.removeGlobalDeclarations) {
@@ -245,31 +258,47 @@ type Declaration = {
 };
 
 /**
- * Replaces, in the declaration file of the main entry point, the copies of the declarations exported by the declaration file
- * of a secondary entry point with an import from the secondary entry point.
+ * Replaces, in the declaration file of an entry point, the copies of the declarations exported by the declaration file of
+ * another entry point with an import from that entry point.
  *
  * The declaration files are bundled one per entry point, and each one inlines its own copy of the declarations it uses: a copy
- * of a nominal type, such as one keyed by a `unique symbol`, is a type of its own, so a value typed through the secondary entry
- * point would not match the same type used by the main one. Only the declarations the main file does not export and whose text is
- * identical to the one exported by the secondary file are replaced.
+ * of a nominal type, such as one keyed by a `unique symbol`, is a type of its own, so a value typed through one entry point
+ * would not match the same type used by another (`createFixture(MyComponent)` of `@xaendar/core/testing` rejected a component
+ * extending the `CustomElement` of `@xaendar/core`). Only the declarations the file does not export and whose text is identical
+ * to the one exported by the other file are replaced; the ones they alone used are removed.
  *
- * @param mainPath Path of the declaration file of the main entry point.
- * @param secondaryPath Path of the declaration file of the secondary entry point.
- * @param specifier The module specifier of the secondary entry point (for example, `@xaendar/core/signals`).
+ * @param mainPath Path of the declaration file importing.
+ * @param secondaryPath Path of the declaration file of the entry point imported.
+ * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/signals`).
  */
-function importFromSecondaryEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
+function importFromEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
   const content = readFileSync(mainPath, 'utf-8');
   const main = readDeclarations(mainPath, content);
-  const secondary = new Map<string, Declaration>();
+  // The texts of the declarations exported, by name: a name can declare several, merged (a class and an interface)
+  const secondary = new Map<string, Set<string>>();
   const secondaryDeclarations = readDeclarations(secondaryPath, readFileSync(secondaryPath, 'utf-8'));
   for (let i = 0; i < secondaryDeclarations.length; i++) {
     const declaration = secondaryDeclarations[i];
     if (declaration.exported) {
-      secondary.set(declaration.name, declaration);
+      let texts = secondary.get(declaration.name);
+      if (!texts) {
+        secondary.set(declaration.name, texts = new Set());
+      }
+
+      texts.add(normalizeNames(declaration.text));
     }
   }
 
-  const copies = main.filter(declaration => !declaration.exported && secondary.get(declaration.name)?.text === declaration.text);
+  // A name is imported only when each of its declarations is a copy, or one left would clash with the import
+  const kept = new Set<string>();
+  for (let i = 0; i < main.length; i++) {
+    const { name, exported, text } = main[i];
+    if (exported || !secondary.get(name)?.has(normalizeNames(text))) {
+      kept.add(name);
+    }
+  }
+
+  const copies = main.filter(declaration => !kept.has(declaration.name));
   if (!copies.length) {
     return;
   }
@@ -281,13 +310,25 @@ function importFromSecondaryEntryPoint(mainPath: string, secondaryPath: string, 
     result = result.slice(0, statement.getFullStart()) + result.slice(statement.getEnd());
   }
 
-  const names = copies.map(declaration => declaration.name).join(', ');
+  const names = Array.from(new Set(copies.map(declaration => declaration.name))).join(', ');
   writeFileSync(mainPath, removeUnreferencedDeclarations(mainPath, `import { ${names} } from '${specifier}';\n${result}`));
 }
 
 /**
+ * Writes the identifiers of a declaration as the bundler of the declarations writes the source they come from, to compare
+ * the copies of a declaration in two files: it renames a name declared twice in a file with a suffix (`NoArgsVoidFunction_2`),
+ * and an entry point exports some internal declarations under a name starting with `_` (`_DIRECTIVE_ORDER`).
+ *
+ * @param text The text of the declaration.
+ * @returns The text, each identifier without leading `_` nor numeric suffix.
+ */
+function normalizeNames(text: string): string {
+  return text.replace(/\b_*([A-Za-z$][\w$]*?)(?:_\d+)?\b/g, '$1');
+}
+
+/**
  * Removes the declarations a declaration file does not export and does not reference any more, such as the ones only the copies
- * replaced by `importFromSecondaryEntryPoint` used: the bundler writes only the declarations an entry point reaches, so one left
+ * replaced by `importFromEntryPoint` used: the bundler writes only the declarations an entry point reaches, so one left
  * without references belonged to a removed copy. Repeated until none is left, since removing one can leave another without references.
  *
  * @param path Path of the declaration file.
