@@ -329,6 +329,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/reusable-templates'
   },
   {
+    phase: 'Parser',
+    message: '[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case',
+    page: 'templates/reusable-templates'
+  },
+  {
     phase: 'Generator',
     message: '[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it',
     page: 'templates/reusable-templates'

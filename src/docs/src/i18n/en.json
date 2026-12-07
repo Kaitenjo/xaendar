@@ -5680,8 +5680,12 @@
       "fix": "Write only static attributes in the content, or declare a template with a name and its parameters and render it with @render."
     },
     "[Parser] A <template> cannot declare a shadow root with \"shadowrootmode\": the server writes the shadow root of each component": {
-      "cause": "A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable: only the parser of the browser reads them, and the shadow root of a component is written by the server.",
+      "cause": "A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable, in any case, also written with attr.: only the parser of the browser reads them, and the shadow root of a component is written by the server.",
       "fix": "Remove the attribute: a component has its own shadow root, written by the server when it renders it."
+    },
+    "[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case": {
+      "cause": "A <template> of HTML written with an upper case letter: the parser of the browser reads it as a <template>, whose children are its content, while the browser would create an element holding them.",
+      "fix": "Write it in lower case, <template>."
     },
     "[Generator] <my-list> cannot receive the template \"row\" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it": {
       "cause": "A template declared among the children of a component a structural directive is applied to: its content is a scope created with the element, after the component receives its templates.",

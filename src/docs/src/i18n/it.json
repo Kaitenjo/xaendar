@@ -5680,8 +5680,12 @@
       "fix": "Scrivi solo attributi statici nel contenuto, oppure dichiara un template con un nome e i suoi parametri e renderizzalo con @render."
     },
     "[Parser] A <template> cannot declare a shadow root with \"shadowrootmode\": the server writes the shadow root of each component": {
-      "cause": "Un elemento <template> standard con shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus o shadowrootserializable: solo il parser del browser li legge, e la shadow root di un componente la scrive il server.",
+      "cause": "Un elemento <template> standard con shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus o shadowrootserializable, in maiuscolo o in minuscolo, anche scritti con attr.: solo il parser del browser li legge, e la shadow root di un componente la scrive il server.",
       "fix": "Togli l’attributo: un componente ha la sua shadow root, che il server scrive quando lo renderizza."
+    },
+    "[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case": {
+      "cause": "Un <template> di HTML scritto con una lettera maiuscola: il parser del browser lo legge come un <template>, i cui figli sono il suo contenuto, mentre il browser creerebbe un elemento che li contiene.",
+      "fix": "Scrivilo in minuscolo, <template>."
     },
     "[Generator] <my-list> cannot receive the template \"row\" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it": {
       "cause": "Un template dichiarato tra i figli di un componente a cui è applicata una direttiva strutturale: il suo contenuto è uno scope creato con l’elemento, dopo che il componente riceve i suoi template.",
