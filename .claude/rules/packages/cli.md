@@ -8,6 +8,7 @@ paths:
 The `xd` CLI (`commander`, `src/commands/`).
 
 - `start`, `build`, `test`, `prerender` first `chdir` into the project holding the working directory (`enterProject`), as npm runs a script, so they work from any of its folders, a workspace library included.
+- `new` and `generate library` check the folder of the project (`checkProjectDirectory`: empty or missing, its closest existing parent a folder) before asking anything, then create it with its missing parents (`createProjectDirectory`).
 - `createBabelPlugin` imports nothing of build-tools: the root `vitest.config.ts` uses it too. Babel-transpiled modules import the decorator helpers from `virtual:xaendar-babel-helpers`, so a bundle holds one copy.
 - A library has no `security` (the project using it sets it) and no `styles` (`assertNoLibraryStyles` rejects them in `libs`); without `strictEvents` it inherits the workspace's.
 
