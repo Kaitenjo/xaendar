@@ -2,7 +2,7 @@ import { type ASTNode, ASTNodeType, type ContextCache, type ImportNode, parseTem
 import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
-import { shareStyleDependency } from '../../registry/style-registry/style-registry';
+import { setFailedStyleModule, shareStyleDependency } from '../../registry/style-registry/style-registry';
 import type { LoadHook } from '../../types/load-hook.type';
 import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
@@ -33,7 +33,7 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
   return async function load(this, id) {
     const stylePath = parseStyleModuleId(id);
     if (stylePath !== undefined) {
-      return loadStyleModule(this, stylePath, state.strategies[this.environment.config.consumer]);
+      return loadStyleModule(this, id, stylePath, state.strategies[this.environment.config.consumer]);
     }
 
     const request = parseTemplateModuleId(id);
@@ -46,16 +46,21 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
 
 /**
  * Compiles a style file into the module exporting its stylesheet, watching every file the
- * compiled CSS depends on: editing any of them invalidates the module.
+ * compiled CSS depends on: editing any of them invalidates the module. A module failing to load watches no file: it is
+ * registered (see `setFailedStyleModule`), so that the `hotUpdate` hook loads it again once a stylesheet changes, the
+ * one it imports maybe, created or fixed.
  *
  * @param context - The context of the hook.
+ * @param id - The id of the module.
  * @param stylePath - The path of the style file.
  * @param strategy - The functions generating the module: for the browser, exporting a `CSSStyleSheet`, or for the
  * server rendering, exporting the text of the CSS.
  * @returns The module.
  * @throws The error of `context.error` when the style file cannot be found or compiled.
  */
-async function loadStyleModule(context: ThisParameterType<LoadHook>, stylePath: string, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
+async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string, stylePath: string, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
+  const environment = context.environment.name;
+  setFailedStyleModule(environment, id, stylePath);
   let styleResult: StyleCompileResult;
   try {
     styleResult = await compileStyle(stylePath, state.host);
@@ -83,6 +88,8 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, stylePath: 
   for (let i = 0; i < styleResult.dependencyPaths.length; i++) {
     context.addWatchFile(styleResult.dependencyPaths[i]);
   }
+
+  setFailedStyleModule(environment, id, undefined);
 
   // See the template module about the empty mappings map.
   return {

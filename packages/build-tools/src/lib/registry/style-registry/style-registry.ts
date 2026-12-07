@@ -18,6 +18,12 @@ const styleDependencyToComponentPaths = new Map<string, Set<string>>();
 const componentPathToStyleDependencies = new Map<string, Set<string>>();
 
 /**
+ * The style modules whose `load` failed, by environment: their ids, and the path of their stylesheet. A module failing
+ * to load watches no file, so any stylesheet changing may be the one it needs (see the `hotUpdate` hook).
+ */
+const failedStyleModules = new Map<string, Map<string, string>>();
+
+/**
  * Registers that `componentPath` depends on `dependencyPath`.
  *
  * @param dependencyPath - Absolute path of the style file.
@@ -78,9 +84,35 @@ export function clearStyleDependenciesForComponent(componentPath: string): void 
 }
 
 /**
+ * Registers a style module whose `load` failed, or forgets it once its `load` succeeds.
+ *
+ * @param environment - The name of the environment loading the module.
+ * @param id - The id of the module.
+ * @param stylePath - Absolute path of its stylesheet, `undefined` once the module loads.
+ */
+export function setFailedStyleModule(environment: string, id: string, stylePath: string | undefined): void {
+  if (stylePath !== undefined) {
+    failedStyleModules.getOrInsert(environment, new Map()).set(id, stylePath);
+  } else {
+    failedStyleModules.get(environment)?.delete(id);
+  }
+}
+
+/**
+ * Returns the style modules of an environment whose `load` failed.
+ *
+ * @param environment - The name of the environment.
+ * @returns The paths of their stylesheets, by the ids of the modules, `undefined` if none failed.
+ */
+export function findFailedStyleModules(environment: string): ReadonlyMap<string, string> | undefined {
+  return failedStyleModules.get(environment);
+}
+
+/**
  * Resets the entire style registry. Called on dev server shutdown.
  */
 export function clearStyleRegistry(): void {
   styleDependencyToComponentPaths.clear();
   componentPathToStyleDependencies.clear();
+  failedStyleModules.clear();
 }

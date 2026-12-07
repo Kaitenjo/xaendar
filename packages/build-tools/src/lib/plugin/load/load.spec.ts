@@ -38,7 +38,7 @@ import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
-import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency, registerStyleDependency } from '../../registry/style-registry/style-registry';
+import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, findFailedStyleModules, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
 import { createLoadHook } from './load';
 
@@ -85,7 +85,7 @@ function createPluginContext(consumer: 'client' | 'server' = 'client'): PluginCo
       throw new Error(message);
     }),
     warn: vi.fn(),
-    environment: { config: { consumer } }
+    environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } }
   } as unknown as PluginContext;
 }
 
@@ -368,6 +368,24 @@ describe('createLoadHook()', () => {
     } finally {
       clearStyleDependenciesForComponent('/src/foo/foo.xd.component.ts');
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('registers a style module failing to load in its environment, which watches no file, and forgets it once it loads', async () => {
+    const failing = `\0${createStyleModuleSpecifier('/src/foo/foo.unknown')}`;
+    clearStyleRegistry();
+    try {
+      await expect(load(createState({}), createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
+      await expect(load(createState({ '/src/foo/foo.unknown': '' }), createPluginContext('server'), failing)).rejects.toThrow('Failed to compile style - /src/foo/foo.unknown');
+
+      expect(findFailedStyleModules('client')).toEqual(new Map([[STYLE_MODULE_ID, STYLE_PATH]]));
+      expect(findFailedStyleModules('ssr')).toEqual(new Map([[failing, '/src/foo/foo.unknown']]));
+
+      await load(createState({ [STYLE_PATH]: '.a {}' }), createPluginContext(), STYLE_MODULE_ID);
+
+      expect(findFailedStyleModules('client')).toEqual(new Map());
+    } finally {
+      clearStyleRegistry();
     }
   });
 

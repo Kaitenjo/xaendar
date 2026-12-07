@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, registerStyleDependency, shareStyleDependency } from './style-registry';
+import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, findFailedStyleModules, registerStyleDependency, setFailedStyleModule, shareStyleDependency } from './style-registry';
 
 beforeEach(() => {
   clearStyleRegistry();
@@ -47,11 +47,25 @@ describe('style-registry', () => {
     expect(findComponentPathsForStyleDependency('/src/shared.css')).toEqual(new Set(['/src/a.xd.component.ts']));
   });
 
+  it('registers the style modules failing to load by environment, forgetting one once it loads', () => {
+    setFailedStyleModule('client', 'a', '/src/a.scss');
+    setFailedStyleModule('client', 'b', '/src/b.scss');
+    setFailedStyleModule('ssr', 'a', '/src/a.scss');
+    setFailedStyleModule('client', 'a', undefined);
+    setFailedStyleModule('other', 'a', undefined);
+
+    expect(findFailedStyleModules('client')).toEqual(new Map([['b', '/src/b.scss']]));
+    expect(findFailedStyleModules('ssr')).toEqual(new Map([['a', '/src/a.scss']]));
+    expect(findFailedStyleModules('other')).toBeUndefined();
+  });
+
   it('resets every mapping', () => {
     registerStyleDependency('/src/shared.css', '/src/a.xd.component.ts');
+    setFailedStyleModule('client', 'a', '/src/a.scss');
 
     clearStyleRegistry();
 
     expect(findComponentPathsForStyleDependency('/src/shared.css')).toBeUndefined();
+    expect(findFailedStyleModules('client')).toBeUndefined();
   });
 });

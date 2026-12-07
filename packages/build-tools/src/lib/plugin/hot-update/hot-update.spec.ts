@@ -13,14 +13,15 @@ vi.mock('../../registry/template-registry/template-registry', () => ({
 }));
 
 vi.mock('../../registry/style-registry/style-registry', () => ({
-  findComponentPathsForStyleDependency: vi.fn()
+  findComponentPathsForStyleDependency: vi.fn(),
+  findFailedStyleModules: vi.fn()
 }));
 
 import type { EnvironmentModuleNode, HookHandler, HotUpdateOptions, Plugin } from 'vite';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
-import { findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
+import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createHotUpdateHook } from './hot-update';
@@ -63,11 +64,14 @@ const barModule = { id: '/src/bar.xd.component.ts' } as EnvironmentModuleNode;
  * @returns The mocked hook context.
  */
 function createContext(modulesByFile: Record<string, EnvironmentModuleNode[]>, consumer: 'client' | 'server' = 'client'): HotUpdateContext {
+  const modules = Object.values(modulesByFile).flat();
   return {
     environment: {
+      name: consumer === 'client' ? 'client' : 'ssr',
       config: { consumer },
       moduleGraph: {
         getModulesByFile: vi.fn((file: string) => modulesByFile[file] ? new Set(modulesByFile[file]) : undefined),
+        getModuleById: vi.fn((id: string) => modules.find(module => module.id === id)),
         invalidateModule: vi.fn()
       }
     }
@@ -151,6 +155,54 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     vi.mocked(findComponentPathsForStyleDependency).mockClear();
     expect(await hook.call(createContext({}), createOptions([styleModule], 'update', stylePath))).toBeUndefined();
     expect(findComponentPathsForStyleDependency).not.toHaveBeenCalled();
+  });
+
+  describe('a style module that failed to load', () => {
+    /**
+     * The id of the module of a stylesheet whose load failed.
+     */
+    const STYLE_ID = '\0virtual:xaendar-style?path=/src/foo.scss&lang.js';
+
+    /**
+     * The module of the stylesheet whose load failed, in the graph of the environment.
+     */
+    const failedModule = { id: STYLE_ID } as EnvironmentModuleNode;
+
+    beforeEach(() => {
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+      vi.mocked(findComponentPathsForStyleDependency).mockImplementation(path => path === '/src/foo.scss' ? new Set(['/src/foo.xd.component.ts']) : undefined);
+      // The second one of a stylesheet no component holds any more, nor the graph
+      vi.mocked(findFailedStyleModules).mockImplementation(environment => environment === 'client' ? new Map([[STYLE_ID, '/src/foo.scss'], ['\0virtual:xaendar-style?path=/src/old.scss&lang.js', '/src/old.scss']]) : undefined);
+    });
+
+    it.each([
+      ['created', [] as EnvironmentModuleNode[], 'create' as const, '/src/_vars.scss'],
+      ['fixed, imported by a module of another stylesheet', [{ id: '/src/_a.scss' } as EnvironmentModuleNode], 'update' as const, '/src/_a.scss'],
+      ['deleted', [], 'delete' as const, '/src/_old.less']
+    ])('loads it again with its components once a stylesheet is %s, the one it imports maybe', async (_, modules, type, file) => {
+      const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule], [STYLE_ID]: [failedModule] });
+
+      const result = await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions(modules, type, file));
+
+      expect(findFailedStyleModules).toHaveBeenCalledWith('client');
+      expect(result).toEqual([...modules, failedModule, fooModule]);
+      expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(failedModule, new Set(), 42, true);
+      expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
+    });
+
+    it('loads again the components of a module the graph of the environment does not hold', async () => {
+      const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule] });
+
+      expect(await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([], 'create', '/src/_vars.scss'))).toEqual([fooModule]);
+    });
+
+    it('leaves it as it is when a file other than a stylesheet changes, or in an environment where none failed', async () => {
+      const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule], [STYLE_ID]: [failedModule] });
+
+      expect(await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([], 'create', '/src/vars.ts'))).toBeUndefined();
+      expect(await createHotUpdateHook(CLIENT_STATE).call(createContext({}, 'server'), createOptions([], 'update', '/src/_vars.scss'))).toBeUndefined();
+      expect(findFailedStyleModules).toHaveBeenCalledExactlyOnceWith('ssr');
+    });
   });
 
   it('leaves the update untouched when the file created is not the template of a component', async () => {
