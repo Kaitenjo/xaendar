@@ -1,11 +1,11 @@
 import { Command } from 'commander';
 import { buildLibraries } from '../../utils/build-libraries/build-libraries.utils';
 import { buildProject } from '../../utils/build-project/build-project.utils';
-import { enterProject } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterProject, isWorkspace } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Creates and returns the `build` command (alias `b`), building the project (see {@link buildProject}), or, in a
- * workspace (`libs` in its `xaendar.json`), its libraries (see {@link buildLibraries}).
+ * workspace (a library in the `libs` of its `xaendar.json`), its libraries (see {@link buildLibraries}).
  *
  * @returns The configured `build` {@link Command} instance ready to be added to the root program.
  */
@@ -31,8 +31,8 @@ export function buildCommand(): Command {
 async function build(library: string | undefined, staticReport: boolean | undefined): Promise<void> {
   const directory = process.cwd();
   const project = enterProject();
-  if (project?.config.libs) {
-    await buildLibraries(project, library);
+  if (isWorkspace(project?.config)) {
+    await buildLibraries(project!, library);
   } else if (library === undefined) {
     await buildProject(staticReport);
   } else {

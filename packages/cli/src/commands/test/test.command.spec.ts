@@ -7,7 +7,8 @@ vi.mock('../../utils/plugins', () => ({
   createPlugins: () => PLUGINS
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal => ({
+  ...await importOriginal<typeof import('../../utils/xaendar-config/xaendar-config.utils')>(),
   enterProject,
   readXaendarConfig
 }));
@@ -92,6 +93,15 @@ describe('testCommand()', () => {
     await testCommand(runVitest).parseAsync([], { from: 'user' });
 
     expect(runVitest).toHaveBeenCalledWith([], { environment: 'happy-dom', setupFiles: ['virtual:xaendar-signals-setup'], fsModuleCachePath: FS_MODULE_CACHE_PATH, dir: process.cwd() }, expect.anything());
+  });
+
+  it('looks for the specs under the root of Vite when the libs of the project declare no library', async () => {
+    const { runVitest } = createVitest(false);
+    readXaendarConfig.mockReturnValueOnce({ libs: {} });
+
+    await testCommand(runVitest).parseAsync([], { from: 'user' });
+
+    expect(runVitest).toHaveBeenCalledWith([], { environment: 'happy-dom', setupFiles: ['virtual:xaendar-signals-setup'], fsModuleCachePath: FS_MODULE_CACHE_PATH }, expect.anything());
   });
 
   it('provides the setup module calling loadSignals() as a virtual module', async () => {

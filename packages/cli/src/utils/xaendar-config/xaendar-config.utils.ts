@@ -22,6 +22,17 @@ export function readXaendarConfig(): XaendarConfig | undefined {
 }
 
 /**
+ * Tells whether a project is a workspace: its `xaendar.json` declares a library in `libs`. A project whose `libs` is empty,
+ * its last library removed, is a project again, which `build` builds and whose specs `test` looks for in its root.
+ *
+ * @param config - The configuration of the project, if any.
+ * @returns Whether it declares a library.
+ */
+export function isWorkspace(config: XaendarConfig | undefined): boolean {
+  return !!config?.libs && Object.keys(config.libs).length > 0;
+}
+
+/**
  * Rejects the `styles` a library of the workspace declares in `libs`: the project decides the styles of its application,
  * and a library shares its own with its stylesheets, never adopted by the components of another project.
  *

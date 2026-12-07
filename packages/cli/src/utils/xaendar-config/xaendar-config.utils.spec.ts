@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, readProject, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterProject, findXaendarConfigPath, isWorkspace, readProject, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -65,6 +65,18 @@ describe('enterProject()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     expect(enterProject()).toEqual(expect.objectContaining({ dir: projectDir }));
     expect(chdir).not.toHaveBeenCalled();
+  });
+});
+
+describe('isWorkspace()', () => {
+  it('tells a project declaring a library in its libs, as a workspace', () => {
+    expect(isWorkspace({ libs: { '@acme/ui': { root: 'libraries/ui' } } })).toBe(true);
+  });
+
+  it('tells a project without libs, or whose libs declare no library, as no workspace', () => {
+    expect(isWorkspace(undefined)).toBe(false);
+    expect(isWorkspace({})).toBe(false);
+    expect(isWorkspace({ libs: {} })).toBe(false);
   });
 });
 

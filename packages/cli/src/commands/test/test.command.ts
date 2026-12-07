@@ -5,7 +5,7 @@ import type { CacheKeyIdGeneratorContext, CliOptions, VitestPluginContext } from
 import { startVitest } from 'vitest/node';
 import { findModulesDir } from '../../utils/cache-plugin/cache-plugin.utils';
 import { createPlugins } from '../../utils/plugins';
-import { enterProject, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterProject, isWorkspace, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Id of the virtual module installing the global `Signal` before any spec.
@@ -50,8 +50,8 @@ function createTestPlugin(): Plugin & { configureVitest(context: VitestPluginCon
  *
  * Runs Vitest with the plugins of the project, the ones `start` and `build` use, so that the specs
  * import components as the browser does: in a DOM environment, with the global `Signal` installed
- * by `loadSignals()` before any spec. In a workspace (`libs` in `xaendar.json`), the specs of its libraries run too:
- * Vitest looks for the specs in the whole workspace, not only under the root of Vite (`src`).
+ * by `loadSignals()` before any spec. In a workspace (a library in the `libs` of `xaendar.json`), the specs of its
+ * libraries run too: Vitest looks for the specs in the whole workspace, not only under the root of Vite (`src`).
  *
  * @param runVitest - The function starting Vitest. Vitest does not let its specs mock its own modules,
  *   so the specs of this command pass their own.
@@ -67,7 +67,7 @@ export function testCommand(runVitest: typeof startVitest = startVitest): Comman
       const plugins = [createTestPlugin(), ...createPlugins()];
       // The transformed modules are cached in the node_modules of the project, as the cache of Vite is (see createCachePlugin)
       const options: CliOptions = { environment: 'happy-dom', setupFiles: [SIGNALS_SETUP_ID], fsModuleCachePath: resolve(findModulesDir(process.cwd()), '.vitest-cache') };
-      if (readXaendarConfig()?.libs) {
+      if (isWorkspace(readXaendarConfig())) {
         options.dir = process.cwd();
       }
 
