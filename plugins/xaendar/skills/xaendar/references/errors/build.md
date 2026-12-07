@@ -291,6 +291,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd generate component --library or xd build with a name that is neither the name of the package nor the folder of a library of the libs.
 - **Fix:** Use the key of the library in libs (@acme/ui) or the name of its folder (ui).
 
+### `✖  "ui" is the folder of several libraries in the libs of <path>/xaendar.json: name one by its package (@acme/ui, @acme/legacy-ui).`
+
+- **Cause:** xd generate component --library or xd build with the name of the folder of several libraries, none of whose packages has that name (a package named like the folder wins over the folders).
+- **Fix:** Use the key of the library in libs (@acme/ui).
+
 ### `✖  No workspace holds <path>: xd build ui builds a library of a workspace.`
 
 - **Cause:** xd build with the name of a library, outside of a workspace.
