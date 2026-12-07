@@ -1317,7 +1317,7 @@
           "li2": "a key coming back while its row leaves gets a new row: the old one finishes leaving, since Xaendar never inserts again an element it removed.",
           "li3": "the queries stop finding the element at once, not at the end of the animation.",
           "li4": "only the elements at the top of the block wait: an element inside them, or in a block beside them, leaves with them. A component destroyed, or a block removed with the one holding it, removes its elements at once, the ones still leaving included, without calling their function.",
-          "p2": "A function returning no promise lets the element go at once; one throwing, or rejecting, too, its error reported. A function moving the element out of its place, into a layer above the page or a wrapper, takes charge of it: the block no longer removes it. The runtime never waits more than 5 seconds. A directive of your own can register its exit with <code>onLeave</code>, in its <code>onInit</code>, on its own element:"
+          "p2": "A function returning no promise lets the element go at once; one throwing, or rejecting, too, its error reported. A function wrapping the element where it is lets it leave through the wrapper, which is removed in its place; one moving it elsewhere, into a layer above the page, takes charge of it: the block no longer removes it. The runtime never waits more than 5 seconds. A directive of your own can register its exit with <code>onLeave</code>, in its <code>onInit</code>, on its own element:"
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -3905,7 +3905,7 @@
         "scope": {
           "title": "What it catches",
           "p1": "Only what runs while the content is first rendered: the expressions, the <code>@let</code>, the <code>@render</code>, the directives and the blocks it holds, and the components it renders, whose constructor, <code>onInit</code> and first render are part of it, as the functions a <code>try</code> calls in JavaScript. What runs later is not caught, as a function called later is not caught by a <code>try</code>:",
-          "p2": "An event handler runs at the event; a promise, such as the one of an asynchronous structural directive, settles later. When the content throws, the components it rendered are removed along with the rest, running their <code>onDestroy</code>; not the ones the standalone <code>createComponent</code> created meanwhile, as a toast a service shows, which belong to nothing. An error of the <code>@catch</code> goes on to what holds the block, which a <code>@try</code> around it can catch."
+          "p2": "An event handler runs at the event; a promise, such as the one of an asynchronous structural directive, settles later. When the content throws, the components it rendered are removed along with the rest, running their <code>onDestroy</code>; not the ones created meanwhile for something outside of it, by the standalone <code>createComponent</code> or by a component outside the <code>@try</code>, as a toast a service shows. An error of the <code>@catch</code> goes on to what holds the block, which a <code>@try</code> around it can catch."
         },
         "recovery": {
           "title": "Updates and recovery",
