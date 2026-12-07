@@ -5236,8 +5236,8 @@
       "fix": "Fix the path, relative to the file of the component."
     },
     "Could not find style at <path>": {
-      "cause": "A styleUrl pointing to a missing file.",
-      "fix": "Fix the path, relative to the file of the component."
+      "cause": "A styleUrl pointing to a missing file, or a style file deleted while the dev server runs: its component would lose its styles.",
+      "fix": "Fix the path, relative to the file of the component, or create the file again: its components compile again."
     },
     "The templateUrl option of XCard must be a string literal - <path>": {
       "cause": "A selector, templateUrl or styleUrl given as a constant or a computed value, or a required option missing: the plugin reads them from the source code (a template literal without substitutions, as const and satisfies are read).",

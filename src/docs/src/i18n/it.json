@@ -5236,8 +5236,8 @@
       "fix": "Correggi il percorso, relativo al file del componente."
     },
     "Could not find style at <path>": {
-      "cause": "Uno styleUrl che punta a un file inesistente.",
-      "fix": "Correggi il percorso, relativo al file del componente."
+      "cause": "Uno styleUrl che punta a un file inesistente, o un file di stile cancellato mentre il dev server è attivo: il suo componente perderebbe gli stili.",
+      "fix": "Correggi il percorso, relativo al file del componente, o crea di nuovo il file: i suoi componenti vengono compilati di nuovo."
     },
     "The templateUrl option of XCard must be a string literal - <path>": {
       "cause": "Un selector, templateUrl o styleUrl dato come costante o valore calcolato, oppure un’opzione obbligatoria mancante: il plugin li legge dal codice sorgente (un template literal senza sostituzioni, as const e satisfies vengono letti).",
