@@ -304,7 +304,7 @@ function assertTemplateCase(tagName: string, parentNamespace: ElementNamespace, 
  * @throws If the element is void.
  */
 function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
-  if (getElementNamespace(tagName, parentNamespace) === 'html' && isVoidElement(tagName.toLowerCase())) {
+  if (getElementNamespace(tagName, parentNamespace) === 'html' && isVoidElement(tagName)) {
     throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
   }
 }

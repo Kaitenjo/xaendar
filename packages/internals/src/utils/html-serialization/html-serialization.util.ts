@@ -86,32 +86,35 @@ export function escapeRawTextPiece(value: string, tagName: string): string {
 }
 
 /**
- * Tells whether an element of the HTML namespace is a void element, whose end tag is never written.
+ * Tells whether an element of the HTML namespace is a void element, whose end tag is never written. The name is read in
+ * any case, as the parser of the browser reads it.
  *
  * @param tagName - The tag name of the element.
  * @returns `true` for a void element, `false` otherwise.
  */
 export function isVoidElement(tagName: string): boolean {
-  return VOID_ELEMENTS.has(tagName);
+  return VOID_ELEMENTS.has(tagName.toLowerCase());
 }
 
 /**
- * Tells whether the text of an element of the HTML namespace is written as it is (see {@link escapeRawText}).
+ * Tells whether the text of an element of the HTML namespace is written as it is (see {@link escapeRawText}). The name is
+ * read in any case, as the parser of the browser reads it.
  *
  * @param tagName - The tag name of the element.
  * @returns `true` for an element whose content the parser does not decode, `false` otherwise.
  */
 export function isRawTextElement(tagName: string): boolean {
-  return RAW_TEXT_ELEMENTS.has(tagName);
+  return RAW_TEXT_ELEMENTS.has(tagName.toLowerCase());
 }
 
 /**
  * Tells whether the parser drops a line feed right after the start tag of an element of the HTML namespace: a line feed
- * is then always written after it, so that a content starting with one keeps it.
+ * is then always written after it, so that a content starting with one keeps it. The name is read in any case, as the
+ * parser of the browser reads it.
  *
  * @param tagName - The tag name of the element.
  * @returns `true` for `pre`, `textarea` and `listing`, `false` otherwise.
  */
 export function dropsLeadingNewline(tagName: string): boolean {
-  return LEADING_NEWLINE_ELEMENTS.has(tagName);
+  return LEADING_NEWLINE_ELEMENTS.has(tagName.toLowerCase());
 }

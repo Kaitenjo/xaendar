@@ -32,6 +32,11 @@ describe('generateServerText', () => {
     expect(generateServerText(parseContent('/xmp>'), { id: 'xmp0', tag: 'xmp' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: '\\/xmp>' }] });
   });
 
+  it('reads the name of the element in any case, as the parser of the browser reads it', () => {
+    expect(generateServerText(parseContent('/XMP> a &gt; b'), { id: 'XMP0', tag: 'XMP' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: '\\/XMP> a > b' }] });
+    expect(generateServerText(parseContent('a &lt; b'), { id: 'NOSCRIPT0', tag: 'NOSCRIPT' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: 'a &lt; b' }] });
+  });
+
   it('escapes the text of a <noscript>, which an agent without scripts parses as HTML, as the browser renders it as text', () => {
     expect(generateServerText(parseContent('a &lt; b'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({ pieces: [{ html: 'a &lt; b' }] });
     expect(generateServerText(parseContent('{ value }'), { id: 'noscript0', tag: 'noscript' }, '0', new GeneratorContext(cache))).toEqual({

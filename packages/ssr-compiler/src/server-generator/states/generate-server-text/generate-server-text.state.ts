@@ -19,7 +19,7 @@ import { SERVER_RESOLVE_OPTIONS } from '../../utils/server-code/server-code.util
  * @returns The code of the node.
  */
 export function generateServerText(node: TextNode | InterpolationNode, parent: ServerParent, _index: string, generatorContext: GeneratorContext): ServerTransitionResult {
-  const rawTextTag = parent.tag && parent.tag !== 'noscript' && generatorContext.namespace === 'html' && isRawTextElement(parent.tag) ? parent.tag : undefined;
+  const rawTextTag = parent.tag && parent.tag.toLowerCase() !== 'noscript' && generatorContext.namespace === 'html' && isRawTextElement(parent.tag) ? parent.tag : undefined;
   if (node.type === ASTNodeType.Text) {
     return { pieces: [{ html: rawTextTag ? escapeRawTextPiece(node.value, rawTextTag) : escapeText(node.value) }] };
   }

@@ -49,6 +49,7 @@ describe('generateServerElement', () => {
 
   it('writes no end tag for a void element, and a line feed after the start tag of an element dropping it', () => {
     expect(generate('<input value="a" />').code).toEqual(['out.push(\'<input value="a">\');']);
+    expect(generate('<BR />').code).toEqual(['out.push(\'<BR>\');']);
     expect(generate('<pre>x</pre>').code).toEqual(['out.push(\'<pre>\\n{children of pre0}</pre>\');']);
   });
 

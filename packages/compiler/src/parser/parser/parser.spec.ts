@@ -39,17 +39,20 @@ describe('Parser', () => {
     ['a @render in a <textarea>', '<textarea>@render row()</textarea>', '@render row()'],
     ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
     ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }'],
-    ['a block nested in an element of a <noscript>', '<noscript><p><b>@if (a) { x }</b></p></noscript>', '@if (a) { x }']
+    ['a block nested in an element of a <noscript>', '<noscript><p><b>@if (a) { x }</b></p></noscript>', '@if (a) { x }'],
+    ['an @if in a <TEXTAREA>, its name read in any case', '<TEXTAREA>@if (a) { x }</TEXTAREA>', '@if (a) { x }'],
+    ['a @for in a <Title>', '<Title>@for (item of items; track item) { { item } }</Title>', '@for (item of items; track item) { { item } }']
   ])('rejects %s, whose content the HTML parser reads as text, the markers of the server included', (_description, template, block) => {
     expect(() => parse(template)).toThrow(expect.objectContaining({
-      detail: expect.stringMatching(/^A block, a @render or an element with a structural directive cannot be written inside <(textarea|title|xmp|noscript)>/),
+      detail: expect.stringMatching(/^A block, a @render or an element with a structural directive cannot be written inside <(textarea|title|xmp|noscript|TEXTAREA|Title)>/),
       span: { start: template.indexOf(block), end: template.indexOf(block) + block.length }
     }));
   });
 
   it.each([
     ['a <b> in a <textarea>', '<textarea><b>@if (a) { x }</b></textarea>', 'textarea', 'b'],
-    ['a <span> in a <title>', '<title>Hi <span>{ name }</span></title>', 'title', 'span']
+    ['a <span> in a <title>', '<title>Hi <span>{ name }</span></title>', 'title', 'span'],
+    ['a <b> in a <TEXTAREA>', '<TEXTAREA><b>x</b></TEXTAREA>', 'TEXTAREA', 'b']
   ])('rejects %s, which the HTML of the server would show as text', (_description, template, tagName, child) => {
     expect(() => parse(template)).toThrow(expect.objectContaining({
       detail: `<${child}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`,
@@ -60,6 +63,7 @@ describe('Parser', () => {
   it.each([
     ['text and interpolations in a <textarea>', '<textarea>Hello { name }</textarea>'],
     ['elements in a <noscript>, which an agent without scripts reads as HTML', '<noscript><p>Enable <b>{ feature }</b></p></noscript>'],
+    ['elements in a <NOSCRIPT>', '<NOSCRIPT><p>Enable</p></NOSCRIPT>'],
     ['a block in the <title> of an <svg>', '<svg><title>@if (a) { x }</title></svg>'],
     ['a block in a <div> of a <foreignObject>', '<svg><foreignObject><div>@if (a) { x }</div></foreignObject></svg>']
   ])('accepts %s', (_description, template) => {

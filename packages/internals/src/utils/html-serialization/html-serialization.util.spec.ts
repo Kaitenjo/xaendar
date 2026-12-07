@@ -33,6 +33,12 @@ describe('html serialization', () => {
     expect(isVoidElement('div')).toBe(false);
   });
 
+  it('reads the name of an element in any case, as the parser of the browser reads it', () => {
+    expect(isVoidElement('BR')).toBe(true);
+    expect(isRawTextElement('XMP')).toBe(true);
+    expect(dropsLeadingNewline('TextArea')).toBe(true);
+  });
+
   it('tells the elements whose text is written as it is', () => {
     expect(isRawTextElement('script')).toBe(true);
     expect(isRawTextElement('style')).toBe(true);
