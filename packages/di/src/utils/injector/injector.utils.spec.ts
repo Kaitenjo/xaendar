@@ -1401,6 +1401,24 @@ describe('provideInitializer', () => {
       expect(reasons.map(reason => (reason as Error).message)).toEqual([`The initializers of <x-element-${tags - 1}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`]);
     });
 
+    it('neither connects nor disconnects an element without initializers when the root starting with it throws at once', async () => {
+      const log = new Array<string>();
+      let calls = 0;
+      await provideRoot([provideInitializer(() => {
+        if (calls++) {
+          throw new Error('root at once');
+        }
+      })]);
+      // The root of the document starts again with its next element
+      disposeProviders(document);
+      const Waiting = defineLogged(log, []);
+      const waiting = new Waiting();
+
+      expect(() => document.body.append(waiting)).toThrow('root at once');
+      waiting.remove();
+      expect(log).toEqual([]);
+    });
+
     it('connects the elements below an injector ended while pending once it is over again, without failing', async () => {
       const pending = new Array<PromiseWithResolvers<void>>();
       const initializer = (): Promise<void> => {

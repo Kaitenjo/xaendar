@@ -817,26 +817,27 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
     configurable: true,
     writable: true,
     value: function connectedCallback(this: InjectionNode & Partial<ConnectedElement>): void {
-      const started = startHeld(this);
       const callback = ownConnected ?? parent.connectedCallback;
-      if (waits(this)) {
-        checkHeldCallbacks(this, prototype);
-        // A connection held before is replaced: the one forwarded is the last one
-        const waiting = readiness(this, started);
-        this[DEFERRED] = waiting;
-        if (waiting) {
-          // Rejected, the connection is never forwarded, and the error is reported as unhandled
-          waiting.then(() => {
-            if (this[DEFERRED] === waiting) {
-              this[DEFERRED] = undefined;
-              callback?.call(this);
-            }
-          });
-          return;
-        }
+      if (!waits(this)) {
+        startInjector(this);
+        callback?.call(this);
+        return;
       }
 
-      callback?.call(this);
+      // A connection held before is replaced: the one forwarded is the last one
+      const waiting = this[DEFERRED] = startHeld(this, prototype);
+      if (!waiting) {
+        callback?.call(this);
+        return;
+      }
+
+      // Rejected, the connection is never forwarded, and the error is reported as unhandled
+      waiting.then(() => {
+        if (this[DEFERRED] === waiting) {
+          this[DEFERRED] = undefined;
+          callback?.call(this);
+        }
+      });
     }
   });
   
@@ -862,22 +863,24 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
 }
 
 /**
- * Starts the injector of an element as it is connected (see {@link startInjector}). The connection of an element waiting
- * for its injectors whose initializer throws at once is held for good, as after a later failure: its
+ * Starts the injector of an element waiting for its injectors as it is connected (see {@link startInjector}), and gives
+ * what its connection waits for (see {@link readiness}). An initializer throwing at once, its own or one of an injector
+ * above it starting with it (the root of its document), holds its connection for good, as after a later failure: its
  * `disconnectedCallback` is not forwarded, since its `connectedCallback` never was.
  *
  * @param element - The element.
- * @returns The promise of its initializers when they do not all run at once.
- * @throws What an initializer called at once throws.
+ * @param holding - The prototype of the class whose `connectedCallback` holds the connection (see
+ *   {@link checkHeldCallbacks}).
+ * @returns What its connection waits for, `undefined` when its injectors are over.
+ * @throws What an initializer called at once throws, and the `TypeError` of {@link checkHeldCallbacks}.
  */
-function startHeld(element: InjectionNode & Partial<ConnectedElement>): Promise<void> | undefined {
+function startHeld(element: InjectionNode & Partial<ConnectedElement>, holding: object): Promise<void> | undefined {
   try {
-    return startInjector(element);
+    const started = startInjector(element);
+    checkHeldCallbacks(element, holding);
+    return readiness(element, started);
   } catch (error) {
-    if (waits(element)) {
-      element[DEFERRED] = NEVER_READY;
-    }
-
+    element[DEFERRED] = NEVER_READY;
     throw error;
   }
 }
