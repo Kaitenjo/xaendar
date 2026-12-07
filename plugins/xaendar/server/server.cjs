@@ -20531,12 +20531,27 @@ function validateExpression(source, templateOffset) {
   };
 }
 function validateHandler(handler, templateOffset) {
-  const keyword = (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
-  if (keyword !== void 0 && keyword !== import_typescript2.SyntaxKind.ThisKeyword && keyword !== import_typescript2.SyntaxKind.SuperKeyword && keyword >= import_typescript2.SyntaxKind.FirstReservedWord && keyword <= import_typescript2.SyntaxKind.LastReservedWord) {
-    validateExpression(`x.${handler}`, templateOffset - 2);
-  } else {
+  if (handlerKeyword(handler) === import_typescript2.SyntaxKind.SuperKeyword) {
+    throw new Error(describeKeyword("super"), { cause: { start: templateOffset, end: templateOffset + "super".length } });
+  }
+  if (!parseReservedHandler(handler, templateOffset)) {
     validateExpression(handler, templateOffset);
   }
+}
+function parseReservedHandler(handler, templateOffset) {
+  const keyword = handlerKeyword(handler);
+  if (keyword === void 0 || keyword === import_typescript2.SyntaxKind.ThisKeyword || keyword < import_typescript2.SyntaxKind.FirstReservedWord || keyword > import_typescript2.SyntaxKind.LastReservedWord) {
+    return void 0;
+  }
+  validateExpression(`x.${handler}`, templateOffset === void 0 ? void 0 : templateOffset - "x.".length);
+  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, `this.${handler}`, "", templateOffset === void 0 ? void 0 : templateOffset - "this.".length);
+  return sourceFile.statements[0].declarationList.declarations[0].initializer;
+}
+function handlerKeyword(handler) {
+  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
+}
+function describeKeyword(keyword) {
+  return `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
 }
 function parseTemplateCode(prefix, text, suffix, templateOffset) {
   try {
@@ -20557,7 +20572,8 @@ function assertNestingDepth(node, start) {
   visitDepth = 0;
   const nested = findNestedTooDeep(node);
   if (nested) {
-    const span = getTemplateSpan(nested);
+    const nestedSpan = getTemplateSpan(nested);
+    const span = nestedSpan && nestedSpan.end <= start ? getTemplateSpan(node) : nestedSpan;
     throw new Error(TOO_DEEP_MESSAGE, { cause: span && { start: Math.max(span.start, start), end: span.end } });
   }
 }
@@ -20774,7 +20790,7 @@ function buildDisallowedMessage(node) {
       return (0, import_typescript2.isOptionalChain)(node.tag) ? "An optional chain cannot tag a template literal, e.g. a?.b`text`." : "A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).";
     case import_typescript2.SyntaxKind.ThisKeyword:
     case import_typescript2.SyntaxKind.SuperKeyword:
-      return `'${node.kind === import_typescript2.SyntaxKind.ThisKeyword ? "this" : "super"}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
+      return describeKeyword(node.kind === import_typescript2.SyntaxKind.ThisKeyword ? "this" : "super");
     case import_typescript2.SyntaxKind.AsExpression:
       return `A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)="select($event as MouseEvent)".`;
     default:
@@ -21751,6 +21767,23 @@ var CompilerContext = class {
     return this._identifiers.has(name) || this._unresolvableIdentifiers.has(name);
   }
   /**
+   * Tells whether the expressions of this scope can write a name of the module: the expression an identifier of this
+   * scope or of an ancestor scope is read through (a template, `template_row_12$template`).
+   *
+   * N.B. A name the template imports is read through `__import_<name>`, which no name of the template starts with.
+   *
+   * @param name - The name.
+   * @returns `true` when an identifier is read through that name.
+   */
+  writesModuleName(name) {
+    for (const { expression } of this._identifiers.values()) {
+      if (expression === name) {
+        return true;
+      }
+    }
+    return this.parent?.writesModuleName(name) ?? false;
+  }
+  /**
    * Returns an identifier declared in this scope or in the closest ancestor scope declaring it.
    *
    * @param name - The name of the identifier.
@@ -22191,9 +22224,6 @@ function declareVariable(scopeVariables, variables, name) {
   return scopeVariables;
 }
 
-// ../packages/compiler/src/generator/states/generate-element/generate-element.state.ts
-var import_typescript7 = require("typescript");
-
 // ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
 var import_typescript6 = require("typescript");
 var HANDLER_EVENT = /(?<![\p{ID_Continue}$.])\$event(?![\p{ID_Continue}$])/u;
@@ -22214,11 +22244,11 @@ function readsEvent(node) {
 }
 
 // ../packages/compiler/src/utils/render-target/render-target.utils.ts
-var import_typescript8 = require("typescript");
+var import_typescript7 = require("typescript");
 var NAMESPACE_NAMES = { html: "HTML", svg: "SVG", mathml: "MathML" };
 function getRenderedTemplate(node, context, namespace) {
   const { callee, calleeSpan } = node;
-  const templateNamespace = (0, import_typescript8.isIdentifier)(node.calleeExpression) ? context.getTemplateNamespace(callee) : void 0;
+  const templateNamespace = (0, import_typescript7.isIdentifier)(node.calleeExpression) ? context.getTemplateNamespace(callee) : void 0;
   if (!templateNamespace) {
     return void 0;
   }
@@ -22230,7 +22260,7 @@ function getRenderedTemplate(node, context, namespace) {
 }
 
 // ../packages/compiler/src/generator/utils/global-checks/global-checks.utils.ts
-var import_typescript9 = require("typescript");
+var import_typescript8 = require("typescript");
 
 // ../packages/compiler/src/generator/utils/text-separators/text-separators.utils.ts
 var WRITES_TEXT = /* @__PURE__ */ new Set([3 /* Text */, 4 /* Interpolation */, 18 /* Render */]);
@@ -24666,10 +24696,12 @@ var ParserCursor = class extends Cursor {
     this._depth++;
   }
   /**
-   * Stops counting the node or the conditional binding `enter` counted last, once it is parsed.
+   * Stops counting the nodes or the conditional bindings `enter` counted last, once they are parsed.
+   *
+   * @param count - How many: the branches of a conditional binding are left together.
    */
-  leave() {
-    this._depth--;
+  leave(count = 1) {
+    this._depth -= count;
   }
   /**
    * Advances the cursor by the specified number of tokens.
@@ -24928,17 +24960,17 @@ function parseBlockParameters(source, offset, block, names) {
 }
 
 // ../packages/compiler/src/parser/utils/identifier/identifier.utils.ts
-var import_typescript10 = require("typescript");
+var import_typescript9 = require("typescript");
 var RESERVED_NAMES2 = /* @__PURE__ */ new Set(["root", "$event"]);
 var STRICT_MODE_RESERVED_NAMES = /* @__PURE__ */ new Set(["implements", "interface", "let", "package", "private", "protected", "public", "static", "yield", "await", "eval", "arguments"]);
-var RESERVED_WORDS = new Set(Array.from({ length: import_typescript10.SyntaxKind.LastReservedWord - import_typescript10.SyntaxKind.FirstReservedWord + 1 }, (_value, index) => (0, import_typescript10.tokenToString)(import_typescript10.SyntaxKind.FirstReservedWord + index)));
+var RESERVED_WORDS = new Set(Array.from({ length: import_typescript9.SyntaxKind.LastReservedWord - import_typescript9.SyntaxKind.FirstReservedWord + 1 }, (_value, index) => (0, import_typescript9.tokenToString)(import_typescript9.SyntaxKind.FirstReservedWord + index)));
 function isValidIdentifier(name) {
   if (!name.length || RESERVED_WORDS.has(name)) {
     return false;
   }
   for (let i2 = 0; i2 < name.length; i2++) {
     const codePoint = name.codePointAt(i2);
-    if (!(i2 ? (0, import_typescript10.isIdentifierPart)(codePoint, import_typescript10.ScriptTarget.ESNext) : (0, import_typescript10.isIdentifierStart)(codePoint, import_typescript10.ScriptTarget.ESNext))) {
+    if (!(i2 ? (0, import_typescript9.isIdentifierPart)(codePoint, import_typescript9.ScriptTarget.ESNext) : (0, import_typescript9.isIdentifierStart)(codePoint, import_typescript9.ScriptTarget.ESNext))) {
       return false;
     }
     if (codePoint > 65535) {
@@ -24978,7 +25010,7 @@ function readErrorName(cursor, node, kind) {
 }
 
 // ../packages/compiler/src/parser/utils/triggers/triggers.utils.ts
-var import_typescript11 = require("typescript");
+var import_typescript10 = require("typescript");
 var DEFER_TRIGGER_KEYWORDS = ["load", "idle", "timer", "visible", "interaction", "hover"];
 var HYDRATE_TRIGGER_KEYWORDS = ["load", "idle", "timer", "visible", "interaction", "hover", "never"];
 var PREFETCH = /^prefetch\b\s*/;
@@ -25084,14 +25116,14 @@ function parseTarget({ text, span }, block) {
     throw new Error("A trigger of @hydrate watches the elements of its content: it takes no element ref", { cause: span });
   }
   const node = IDENTIFIER.test(text) ? validateExpression(text, span.start).node : void 0;
-  if (!node || !(0, import_typescript11.isIdentifier)(node)) {
+  if (!node || !(0, import_typescript10.isIdentifier)(node)) {
     throw new Error(`Expected the element ref naming the element to watch, got "${text}"`, { cause: span });
   }
   return { name: text, expressionNode: node, span };
 }
 function parseOptions({ text, span }) {
   const { node } = validateExpression(text, span.start);
-  if (!(0, import_typescript11.isObjectLiteralExpression)(node)) {
+  if (!(0, import_typescript10.isObjectLiteralExpression)(node)) {
     throw new Error(`Expected the options of the observer as an object literal, such as { rootMargin: '200px' }, got "${text}"`, { cause: span });
   }
   return { expression: text, expressionNode: node, span };
@@ -25213,12 +25245,12 @@ function serializeElement(element) {
 }
 
 // ../packages/compiler/src/parser/utils/template-parameters/template-parameters.utils.ts
-var import_typescript12 = require("typescript");
+var import_typescript11 = require("typescript");
 var FUNCTION_PREFIX = "function __template(";
 function parseTemplateParameters(text, offset, template) {
   const sourceFile = parseTemplateCode(FUNCTION_PREFIX, text, ") {}", offset);
   const declaration = sourceFile.statements[0];
-  if (sourceFile.statements.length !== 1 || !(0, import_typescript12.isFunctionDeclaration)(declaration) || !isParameterList(sourceFile, declaration.parameters, FUNCTION_PREFIX.length + text.length)) {
+  if (sourceFile.statements.length !== 1 || !(0, import_typescript11.isFunctionDeclaration)(declaration) || !isParameterList(sourceFile, declaration.parameters, FUNCTION_PREFIX.length + text.length)) {
     throw new Error(`The parameters of a template are declared like the ones of a function, each one with its type, e.g. <template ${template}(item: Item, index: number)>`, { cause: toTemplateSpan2(offset, FUNCTION_PREFIX.length, FUNCTION_PREFIX.length + text.length) });
   }
   const parameters = new Array();
@@ -25227,7 +25259,7 @@ function parseTemplateParameters(text, offset, template) {
   for (let i2 = 0; i2 < declaration.parameters.length; i2++) {
     const parameter = declaration.parameters[i2];
     const { name, type, dotDotDotToken, questionToken, initializer, modifiers } = parameter;
-    if (!(0, import_typescript12.isIdentifier)(name)) {
+    if (!(0, import_typescript11.isIdentifier)(name)) {
       throw invalidParameter(parameter, sourceFile, template, offset, "cannot destructure its value: name it, and read its properties in the content of the template");
     }
     if (dotDotDotToken) {
@@ -25283,10 +25315,10 @@ function isParameterList(sourceFile, parameters, end) {
   return trailing === 0 || trailing === 1 && !!parameters.length;
 }
 function countCommas(text, start, end) {
-  const scanner = (0, import_typescript12.createScanner)(import_typescript12.ScriptTarget.ESNext, true, import_typescript12.LanguageVariant.Standard, text.slice(start, end));
+  const scanner = (0, import_typescript11.createScanner)(import_typescript11.ScriptTarget.ESNext, true, import_typescript11.LanguageVariant.Standard, text.slice(start, end));
   let commas = 0;
-  for (let token = scanner.scan(); token !== import_typescript12.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (token !== import_typescript12.SyntaxKind.CommaToken) {
+  for (let token = scanner.scan(); token !== import_typescript11.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token !== import_typescript11.SyntaxKind.CommaToken) {
       return void 0;
     }
     commas++;
@@ -25301,6 +25333,8 @@ function invalidParameter(parameter, sourceFile, template, offset, reason) {
 }
 
 // ../packages/compiler/src/parser/utils/type-arguments/type-arguments.utils.ts
+var import_typescript12 = require("typescript");
+var TYPE_PREFIX = "type T = ";
 function parseTypeArguments(text, offset) {
   const parts = splitTopLevel(text, ",", true);
   if (!parts[parts.length - 1].text) {
@@ -25310,7 +25344,11 @@ function parseTypeArguments(text, offset) {
     if (!type) {
       throw "A type argument cannot be empty";
     }
-    return { text: type, span: { start: offset + start, end: offset + start + type.length } };
+    const span = { start: offset + start, end: offset + start + type.length };
+    for (const statement of parseTemplateCode(TYPE_PREFIX, type, "", span.start).statements) {
+      assertNestingDepth((0, import_typescript12.isTypeAliasDeclaration)(statement) ? statement.type : statement, span.start);
+    }
+    return { text: type, span };
   });
 }
 
@@ -26112,6 +26150,148 @@ function parseEvent(cursor, _parseNode, token) {
   return node;
 }
 
+// ../packages/compiler/src/parser/states/parse-if/parse-if.state.ts
+function parseIfControlFlow(cursor, parseNode, token) {
+  return parseIfOrElseIf(cursor, parseNode, token);
+}
+function parseOrphanElse(_cursor, _parseNode, token) {
+  const keyword = token.type === 13 /* ELSE */ ? "@else" : "@else if";
+  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
+}
+function parseElseIfRecursively(cursor, parseNode, token) {
+  switch (token.type) {
+    case 14 /* ELSE_IF */:
+      return parseIfOrElseIf(cursor, parseNode, token);
+    case 13 /* ELSE */:
+      const startOffset = token.span.start;
+      cursor.advance(2);
+      const elseChildren = parseBlockChildren(cursor, parseNode);
+      return {
+        type: 6 /* Else */,
+        children: elseChildren,
+        span: {
+          start: startOffset,
+          end: cursor.getCurrentToken().value.span.end
+        }
+      };
+  }
+}
+function parseIfOrElseIf(cursor, parseNode, token) {
+  const startOffset = token.span.start;
+  cursor.advance();
+  const conditionToken = cursor.peek();
+  if (conditionToken.type !== 18 /* CONDITION */) {
+    throw `Expected CONDITION after ${TokenType[token.type]}, got ${TokenType[conditionToken.type]}`;
+  }
+  cursor.advance(2);
+  const condition = conditionToken.parts[0];
+  const validationResult = validateExpression(condition, cursor.findConditionSpan(conditionToken).start);
+  const consequent = parseBlockChildren(cursor, parseNode);
+  let alternate = null;
+  const nextToken = cursor.peek();
+  if (nextToken.type === 14 /* ELSE_IF */ || nextToken.type === 13 /* ELSE */) {
+    cursor.enter(nextToken.span);
+    alternate = parseElseIfRecursively(cursor, parseNode, nextToken);
+    cursor.leave();
+  }
+  return {
+    type: token.type === 11 /* IF */ ? 5 /* If */ : 7 /* ElseIf */,
+    condition,
+    conditionNode: validationResult.node,
+    children: consequent,
+    alternate,
+    span: {
+      start: startOffset,
+      end: cursor.getCurrentToken().value.span.end
+    }
+  };
+}
+
+// ../packages/compiler/src/parser/states/parse-switch/parse-switch.state.ts
+function parseSwitchControlFlow(cursor, parseNode, _token) {
+  cursor.advance();
+  const conditionToken = cursor.peek();
+  if (conditionToken.type !== 18 /* CONDITION */) {
+    throw `Expected CONDITION after SWITCH, got ${TokenType[conditionToken.type]}`;
+  }
+  const expression = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
+  cursor.advance(2);
+  const cases = new Array();
+  let exhaustive;
+  while (cursor.peek().type !== 20 /* BLOCK_CLOSE */) {
+    const token = cursor.peek();
+    switch (token.type) {
+      case 16 /* CASE */:
+        const caseStartOffset = token.span.start;
+        const condition = new Array();
+        const conditionSpans = new Array();
+        do {
+          cursor.advance();
+          const caseCondition = cursor.peek();
+          if (caseCondition.type !== 18 /* CONDITION */) {
+            throw "Expected CONDITION after CASE";
+          }
+          readCaseValues(caseCondition.parts[0], cursor.findConditionSpan(caseCondition), condition, conditionSpans);
+          cursor.advance();
+        } while (cursor.peek().type === 16 /* CASE */);
+        if (cursor.peek().type !== 19 /* BLOCK_OPEN */) {
+          throw "Expected BLOCK_OPEN after CASE condition";
+        }
+        cursor.advance();
+        const caseChildren = parseBlockChildren(cursor, parseNode);
+        cases.push({
+          type: 10 /* Case */,
+          condition,
+          conditionSpans,
+          children: caseChildren,
+          span: {
+            start: caseStartOffset,
+            end: cursor.getCurrentToken().value.span.end
+          }
+        });
+        break;
+      case 17 /* DEFAULT */:
+        if (token.never) {
+          exhaustive = parseDefaultNever(cursor, token.span, cases.some(({ condition: condition2 }) => condition2 === null));
+          break;
+        }
+        if (cases.some(({ condition: condition2 }) => condition2 === null)) {
+          throw new Error("A @switch can declare only one @default", { cause: token.span });
+        }
+        const defaultStartOffset = token.span.start;
+        cursor.advance(2);
+        const defaultChildren = parseBlockChildren(cursor, parseNode);
+        cases.push({
+          type: 10 /* Case */,
+          condition: null,
+          conditionSpans: [],
+          children: defaultChildren,
+          span: {
+            start: defaultStartOffset,
+            end: cursor.getCurrentToken().value.span.end
+          }
+        });
+        break;
+      default:
+        throw `Unexpected ${TokenType[token.type]} inside SWITCH, expected CASE or DEFAULT`;
+    }
+  }
+  cursor.advance();
+  const node = {
+    type: 9 /* Switch */,
+    expression,
+    children: cases
+  };
+  if (exhaustive) {
+    node.exhaustive = exhaustive;
+  }
+  return node;
+}
+function parseOrphanCase(_cursor, _parseNode, token) {
+  const keyword = token.type === 16 /* CASE */ ? "@case" : "@default";
+  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
+}
+
 // ../packages/compiler/src/parser/states/parse-two-way-binding/parse-two-way-binding.state.ts
 var import_typescript14 = require("typescript");
 var TWO_WAY_BINDING_RE = /^\[\(([^\s()[\]]+)\)\]$/;
@@ -26198,6 +26378,13 @@ function parseDirective(cursor, parseNode, token) {
         cursor.advance();
         read = false;
         break;
+      // A keyword going on with a block, among arguments where no conditional binding goes on with it
+      case 13 /* ELSE */:
+      case 14 /* ELSE_IF */:
+        return parseOrphanElse(cursor, parseNode, cursor.peek());
+      case 16 /* CASE */:
+      case 17 /* DEFAULT */:
+        return parseOrphanCase(cursor, parseNode, cursor.peek());
       default:
         throw new Error("Unexpected token in directive");
     }
@@ -26276,11 +26463,15 @@ function parseIfBinding(cursor, parseNode, token) {
     const condition = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
     branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, []));
     branchToken = cursor.peek();
+    if (branchToken.type === 14 /* ELSE_IF */ || branchToken.type === 13 /* ELSE */) {
+      cursor.enter(branchToken.span);
+    }
   } while (branchToken.type === 14 /* ELSE_IF */);
   if (branchToken.type === 13 /* ELSE */) {
     cursor.advance();
     branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, []));
   }
+  cursor.leave(branches.length - 1);
   return {
     type: 12 /* IfBinding */,
     branches,
@@ -26437,148 +26628,6 @@ function parseElementRef(cursor, token) {
   const nameSpan = cursor.findSpan(name, token.span.start);
   assertDeclaredName(name, nameSpan, "element ref");
   return { name, nameSpan, span: { start: nameSpan.start - 1, end: nameSpan.end } };
-}
-
-// ../packages/compiler/src/parser/states/parse-if/parse-if.state.ts
-function parseIfControlFlow(cursor, parseNode, token) {
-  return parseIfOrElseIf(cursor, parseNode, token);
-}
-function parseOrphanElse(_cursor, _parseNode, token) {
-  const keyword = token.type === 13 /* ELSE */ ? "@else" : "@else if";
-  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
-}
-function parseElseIfRecursively(cursor, parseNode, token) {
-  switch (token.type) {
-    case 14 /* ELSE_IF */:
-      return parseIfOrElseIf(cursor, parseNode, token);
-    case 13 /* ELSE */:
-      const startOffset = token.span.start;
-      cursor.advance(2);
-      const elseChildren = parseBlockChildren(cursor, parseNode);
-      return {
-        type: 6 /* Else */,
-        children: elseChildren,
-        span: {
-          start: startOffset,
-          end: cursor.getCurrentToken().value.span.end
-        }
-      };
-  }
-}
-function parseIfOrElseIf(cursor, parseNode, token) {
-  const startOffset = token.span.start;
-  cursor.advance();
-  const conditionToken = cursor.peek();
-  if (conditionToken.type !== 18 /* CONDITION */) {
-    throw `Expected CONDITION after ${TokenType[token.type]}, got ${TokenType[conditionToken.type]}`;
-  }
-  cursor.advance(2);
-  const condition = conditionToken.parts[0];
-  const validationResult = validateExpression(condition, cursor.findConditionSpan(conditionToken).start);
-  const consequent = parseBlockChildren(cursor, parseNode);
-  let alternate = null;
-  const nextToken = cursor.peek();
-  if (nextToken.type === 14 /* ELSE_IF */ || nextToken.type === 13 /* ELSE */) {
-    cursor.enter(nextToken.span);
-    alternate = parseElseIfRecursively(cursor, parseNode, nextToken);
-    cursor.leave();
-  }
-  return {
-    type: token.type === 11 /* IF */ ? 5 /* If */ : 7 /* ElseIf */,
-    condition,
-    conditionNode: validationResult.node,
-    children: consequent,
-    alternate,
-    span: {
-      start: startOffset,
-      end: cursor.getCurrentToken().value.span.end
-    }
-  };
-}
-
-// ../packages/compiler/src/parser/states/parse-switch/parse-switch.state.ts
-function parseSwitchControlFlow(cursor, parseNode, _token) {
-  cursor.advance();
-  const conditionToken = cursor.peek();
-  if (conditionToken.type !== 18 /* CONDITION */) {
-    throw `Expected CONDITION after SWITCH, got ${TokenType[conditionToken.type]}`;
-  }
-  const expression = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
-  cursor.advance(2);
-  const cases = new Array();
-  let exhaustive;
-  while (cursor.peek().type !== 20 /* BLOCK_CLOSE */) {
-    const token = cursor.peek();
-    switch (token.type) {
-      case 16 /* CASE */:
-        const caseStartOffset = token.span.start;
-        const condition = new Array();
-        const conditionSpans = new Array();
-        do {
-          cursor.advance();
-          const caseCondition = cursor.peek();
-          if (caseCondition.type !== 18 /* CONDITION */) {
-            throw "Expected CONDITION after CASE";
-          }
-          readCaseValues(caseCondition.parts[0], cursor.findConditionSpan(caseCondition), condition, conditionSpans);
-          cursor.advance();
-        } while (cursor.peek().type === 16 /* CASE */);
-        if (cursor.peek().type !== 19 /* BLOCK_OPEN */) {
-          throw "Expected BLOCK_OPEN after CASE condition";
-        }
-        cursor.advance();
-        const caseChildren = parseBlockChildren(cursor, parseNode);
-        cases.push({
-          type: 10 /* Case */,
-          condition,
-          conditionSpans,
-          children: caseChildren,
-          span: {
-            start: caseStartOffset,
-            end: cursor.getCurrentToken().value.span.end
-          }
-        });
-        break;
-      case 17 /* DEFAULT */:
-        if (token.never) {
-          exhaustive = parseDefaultNever(cursor, token.span, cases.some(({ condition: condition2 }) => condition2 === null));
-          break;
-        }
-        if (cases.some(({ condition: condition2 }) => condition2 === null)) {
-          throw new Error("A @switch can declare only one @default", { cause: token.span });
-        }
-        const defaultStartOffset = token.span.start;
-        cursor.advance(2);
-        const defaultChildren = parseBlockChildren(cursor, parseNode);
-        cases.push({
-          type: 10 /* Case */,
-          condition: null,
-          conditionSpans: [],
-          children: defaultChildren,
-          span: {
-            start: defaultStartOffset,
-            end: cursor.getCurrentToken().value.span.end
-          }
-        });
-        break;
-      default:
-        throw `Unexpected ${TokenType[token.type]} inside SWITCH, expected CASE or DEFAULT`;
-    }
-  }
-  cursor.advance();
-  const node = {
-    type: 9 /* Switch */,
-    expression,
-    children: cases
-  };
-  if (exhaustive) {
-    node.exhaustive = exhaustive;
-  }
-  return node;
-}
-function parseOrphanCase(_cursor, _parseNode, token) {
-  const keyword = token.type === 16 /* CASE */ ? "@case" : "@default";
-  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
 }
 
 // ../packages/compiler/src/parser/states/parse-template-declaration/parse-template-declaration.state.ts
@@ -29783,7 +29832,7 @@ function recordCall(context, callee) {
 }
 function mappedCaseValue(value, span, context) {
   const { node } = validateExpression(value, span.start);
-  return isConstantExpression(node) ? mapped(value, span) : mappedExpression(node, context, span);
+  return isConstantExpression(node) ? mapped(node.getText(), getTemplateSpan(node)) : mappedExpression(node, context, span);
 }
 
 // ../packages/compiler/src/type-checker/utils/triggers/triggers.utils.ts
@@ -30434,13 +30483,19 @@ function typeCheckNativeEvent(event, nativeEvents, context) {
   return [line(mappedEventName(`'${name}' satisfies keyof ${nativeEvents.eventMap};`, event)), ...lines];
 }
 function resolveHandler(handler, handlerSpan, context, segments) {
-  const head = handler.split(/\?\.|[.[]/)[0];
-  const keyword = (0, import_typescript21.identifierToKeywordKind)(import_typescript21.factory.createIdentifier(head));
-  if (keyword !== void 0 && keyword >= import_typescript21.SyntaxKind.FirstReservedWord && keyword <= import_typescript21.SyntaxKind.LastReservedWord) {
-    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: ROOT_RECEIVER.length + handler.length, original: handlerSpan });
-    return `${ROOT_RECEIVER}${handler}`;
-  }
   const handlerSegments = new Array();
+  const reserved = parseReservedHandler(handler, handlerSpan.start);
+  if (reserved) {
+    const resolved2 = `${ROOT_NODE}${resolveExpression(reserved, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression.slice("this".length)}`;
+    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: resolved2.length, original: handlerSpan });
+    for (let i2 = 0; i2 < handlerSegments.length; i2++) {
+      if (handlerSegments[i2].original.start >= handlerSpan.start) {
+        segments.push(handlerSegments[i2]);
+      }
+    }
+    return resolved2;
+  }
+  const head = handler.split(/\?\.|[.[]/)[0];
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
   if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
