@@ -371,6 +371,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An increment or a decrement in an expression, as in { count++ } or (click)="pick(index++)": it assigns, which an expression may not, and a template variable cannot be assigned at all.
 - **Fix:** Write the new value in a method of the class: (click)="next()" with next() { this.count.update(count => count + 1); }.
 
+### `[Parser] 'this' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`
+
+- **Cause:** An expression or a handler reading a member through this or super, as in { this.label() } or (click)="this.save()": a template reads the members of the component by their name, and a handler headed by this was read as a member named this.
+- **Fix:** Drop this: { label() }, (click)="save()". To call the method of the parent class, override it in the class and call super there.
+
 ### `[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.`
 
 - **Cause:** ?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.
@@ -413,7 +418,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] 'FirstAssignment' is not allowed inside template expressions.`
 
-- **Cause:** A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'ThisKeyword', 'RegularExpressionLiteral', 'CommaToken'.
+- **Cause:** A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'RegularExpressionLiteral', 'CommaToken'.
 - **Fix:** Move the logic into a method or a computed signal of the class.
 
 ### `[Parser] A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)="select($event as MouseEvent)".`
