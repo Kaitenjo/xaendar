@@ -21,6 +21,26 @@ const MISSING_EXPRESSION_CODES: ReadonlySet<number> = new Set([1109, 1135]);
 const LOGICAL_OPERATORS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken]);
 
 /**
+ * How many nodes of an expression can be nested into one another (`a.b.c`, `f(g(x))`, `a + b + c` nest two each).
+ *
+ * N.B. Every stage of the compiler, and the editor, walks the nodes of an expression recursively: an expression nesting
+ * thousands of them exhausted the stack with a `RangeError` pointing nowhere, in the generators too, once the parser
+ * accepted it. The stages read 400 levels inside the deepest nodes of a template (`MAX_DEPTH`): do not remove the
+ * limit, nor raise it past what they read without exhausting the stack.
+ */
+const MAX_EXPRESSION_DEPTH = 256;
+
+/**
+ * The error of an expression nesting more than {@link MAX_EXPRESSION_DEPTH} nodes into one another.
+ */
+const TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH} operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`;
+
+/**
+ * How many nodes enclose the one {@link visitNode} visits, from the expression validated.
+ */
+let visitDepth = 0;
+
+/**
  * Offset to add to a position in the source file of an expression to get its offset in the template,
  * for the expressions validated together with their offset (see {@link validateExpression}).
  */
@@ -84,7 +104,8 @@ const TRAILING_SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVarian
  * @param source - The raw expression string extracted from the template.
  * @param templateOffset - The offset of `source` in the template, if known.
  * @returns A {@link ExpressionValidationResult} containing the parsed AST node.
- * @throws An `Error` describing the first disallowed construct found.
+ * @throws An `Error` describing the first disallowed construct found, or an expression nesting more than
+ *   {@link MAX_EXPRESSION_DEPTH} nodes.
  *
  * @example
  * const { node } = validateExpression('user.hasRole("admin") && isVerified');
@@ -94,12 +115,11 @@ const TRAILING_SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVarian
  * // throws "'await' is not allowed inside template expressions."
  */
 export function validateExpression(source: string, templateOffset?: number): ExpressionValidationResult {
-  /*
-    N.B. Deliberate, for speed: the parents are set by setParents, not by the `setParentNodes` option of TypeScript,
-    which cost a third of the parse of an expression. Do not pass `true` for it
-  */
-  const sourceFile = createSourceFile('expression.ts', `${EXPRESSION_PREFIX}${source}`, ScriptTarget.ESNext, false);
-  setParents(sourceFile);
+  const sourceFile = parseSource(`${EXPRESSION_PREFIX}${source}`);
+  if (!sourceFile) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === undefined ? undefined : { start: templateOffset, end: templateOffset + source.length } });
+  }
+
   if (templateOffset !== undefined) {
     templateOffsets.set(sourceFile, templateOffset - EXPRESSION_PREFIX.length);
   }
@@ -141,6 +161,8 @@ export function validateExpression(source: string, templateOffset?: number): Exp
     throw new Error(`'${source.trim()}' is not a valid expression: ${flattenDiagnosticMessageText(invalid.messageText, ' ')}`, { cause: toTemplateSpan(sourceFile, invalid.start!, invalid.start! + invalid.length!) });
   }
 
+  // Reset: an expression rejected by visitNode leaves the depth it reached
+  visitDepth = 0;
   visitNode(expression);
 
   return {
@@ -162,6 +184,31 @@ export function validateHandler(handler: string, templateOffset: number): void {
     validateExpression(`x.${handler}`, templateOffset - 2);
   } else {
     validateExpression(handler, templateOffset);
+  }
+}
+
+/**
+ * Parses the source file of an expression, setting the parents of its nodes.
+ *
+ * @param text - The expression, prefixed to be parsed as the initializer of a declaration.
+ * @returns The source file, or `undefined` when the expression nests so many nodes that parsing it exhausts the stack:
+ *   the parser of TypeScript and `setParents` recurse too.
+ */
+function parseSource(text: string): SourceFile | undefined {
+  /*
+    N.B. Deliberate, for speed: the parents are set by setParents, not by the `setParentNodes` option of TypeScript,
+    which cost a third of the parse of an expression. Do not pass `true` for it
+  */
+  try {
+    const sourceFile = createSourceFile('expression.ts', text, ScriptTarget.ESNext, false);
+    setParents(sourceFile);
+    return sourceFile;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return undefined;
+    }
+
+    throw error;
   }
 }
 
@@ -204,7 +251,7 @@ function toTemplateSpan(sourceFile: SourceFile, start: number, end: number): Spa
 
 /**
  * Recursively visits an AST node, throwing as soon as a node kind outside
- * the permitted expression subset is found.
+ * the permitted expression subset is found, or a node nested deeper than {@link MAX_EXPRESSION_DEPTH}.
  *
  * @param node - The AST node to inspect.
  * @throws An `Error` describing the disallowed node, carrying its span in the template as `cause` when known.
@@ -214,8 +261,14 @@ function visitNode(node: Node): void {
     throw new Error(buildDisallowedMessage(node), { cause: getTemplateSpan(node) });
   }
 
+  if (visitDepth === MAX_EXPRESSION_DEPTH) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: getTemplateSpan(node) });
+  }
+
+  visitDepth++;
   // The type of a cast is not visited: TypeScript checks it
   forEachExpressionChild(node, visitNode);
+  visitDepth--;
 }
 
 /**

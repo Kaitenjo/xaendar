@@ -1,6 +1,11 @@
-import type { BinaryExpression } from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { type BinaryExpression, createSourceFile } from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
 import { getTemplateSpan, validateExpression } from './expression-validator';
+
+vi.mock('typescript', async importOriginal => {
+  const actual = await importOriginal<typeof import('typescript')>();
+  return { ...actual, createSourceFile: vi.fn(actual.createSourceFile) };
+});
 
 const capture = (fn: () => void): Error => {
   try {
@@ -219,6 +224,49 @@ describe('validateExpression', () => {
 
     it('carries no span when the offset is not known', () => {
       expect(capture(() => validateExpression('a = 1')).cause).toBeUndefined();
+    });
+  });
+
+  describe('nesting', () => {
+    const TOO_DEEP = 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component';
+
+    it.each([
+      ['accesses', (count: number) => `a${'.b'.repeat(count)}`, 0],
+      ['groups', (count: number) => `${'('.repeat(count)}a${')'.repeat(count)}`, 256],
+      ['operations', (count: number) => `${'a + '.repeat(count)}a`, 0],
+      ['conditions', (count: number) => `${'a ? b : '.repeat(count)}c`, 255 * 'a ? b : '.length]
+    ])('accepts nesting 256 %s, rejecting one more on the node nested deeper', (_description, nest, deepest) => {
+      expect(() => validateExpression(nest(255), 4)).not.toThrow();
+
+      const error = capture(() => validateExpression(nest(256), 4));
+      expect(error.message).toBe(TOO_DEEP);
+      expect(error.cause).toEqual(expect.objectContaining({ start: 4 + deepest }));
+    });
+
+    it('rejects again an expression nested too deeply after another one', () => {
+      capture(() => validateExpression(`${'('.repeat(300)}a${')'.repeat(300)}`));
+
+      expect(() => validateExpression(`${'('.repeat(255)}a${')'.repeat(255)}`)).not.toThrow();
+    });
+
+    it.each([
+      ['groups', `${'('.repeat(20000)}a${')'.repeat(20000)}`],
+      ['operations', `${'a + '.repeat(20000)}a`]
+    ])('rejects nesting thousands of %s, which exhaust the stack of the parser, on the whole expression', (_description, source) => {
+      const error = capture(() => validateExpression(source, 4));
+
+      expect(error.message).toBe(TOO_DEEP);
+      expect(error.cause).toEqual({ start: 4, end: 4 + source.length });
+      expect(capture(() => validateExpression(source)).cause).toBeUndefined();
+    });
+
+    it('rethrows an error of the parser of TypeScript other than the stack exhausted', () => {
+      const failure = new TypeError('failure');
+      vi.mocked(createSourceFile).mockImplementationOnce(() => {
+        throw failure;
+      });
+
+      expect(capture(() => validateExpression('a'))).toBe(failure);
     });
   });
 });

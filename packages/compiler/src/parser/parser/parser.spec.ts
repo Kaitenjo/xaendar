@@ -43,6 +43,16 @@ describe('Parser', () => {
   });
 
   it.each([
+    ['an interpolation', `<p>{ ${'a + '.repeat(1500)}a }</p>`],
+    ['an event handler', `<p (click)="f(${'('.repeat(20000)}a${')'.repeat(20000)})"></p>`],
+    ['a @let', `@let v = a${'.b'.repeat(3000)};`]
+  ])('rejects an expression of %s nested too deeply to be compiled, which exhausted the stack', (_description, template) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component'
+    }));
+  });
+
+  it.each([
     ['a missing argument of @render', '@render row(, item)', 'misses an expression'],
     ['an empty condition of @if', '@if () { x }', 'Expected an expression'],
     ['a missing argument of an event handler', '<button (click)="a(, 1)"></button>', 'Expected an expression'],
