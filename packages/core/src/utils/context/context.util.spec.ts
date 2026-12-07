@@ -1377,6 +1377,55 @@ describe('leaving', () => {
     expect(holder[CLEANUP]).toBeNull();
   });
 
+  it('removes at once a node whose handler returns a value that is not a promise, as an Animation instead of its finished', () => {
+    const { holder, scope, element } = render(() => ({ finished: Promise.resolve() }) as unknown as Promise<void>);
+
+    clear(scope, true, holder);
+
+    expect(element.parentNode).toBeNull();
+    expect(isLeaving(element)).toBe(false);
+    expect(holder[CLEANUP]).toBeNull();
+  });
+
+  it('leaves a node its handler moved, or wrapped, to the handler, clearing the rest of the scope, its rejection reported', async () => {
+    const layer = document.createElement('section');
+    const { promise, reject } = deferred();
+    const moved = render(element => {
+      layer.appendChild(element);
+      return promise;
+    });
+    const wrapped = render(element => {
+      element.replaceWith(layer.ownerDocument.createElement('div'));
+      layer.appendChild(element);
+    });
+    const thrown = render(element => {
+      layer.appendChild(element);
+      throw new Error('moved, then thrown');
+    });
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    for (const { scope, holder } of [moved, wrapped, thrown]) {
+      expect(() => clear(scope, true, holder)).not.toThrow();
+      expect(holder[CLEANUP]).toBeNull();
+    }
+
+    expect([...layer.children]).toEqual([moved.element, wrapped.element, thrown.element]);
+    expect(isLeaving(moved.element)).toBe(false);
+    reject(new Error('rejected'));
+    await flush();
+    await flush();
+    vi.restoreAllMocks();
+    expect(errors).toEqual([new Error('moved, then thrown'), new Error('rejected')]);
+  });
+
   it('removes at once a node whose handler throws, reporting the error in a microtask', () => {
     const { holder, scope, element } = render(() => {
       throw new Error('boom');

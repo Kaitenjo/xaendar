@@ -1141,14 +1141,16 @@ function scopeLeaves(scope: _Context): boolean {
  * queries stop finding it at once (see {@link wakeQueries}).
  *
  * An error the handler throws, or a promise it rejects with, is reported as the one of an effect, in a microtask of its
- * own, and the node leaves anyway.
+ * own, and the node leaves anyway. A value that is not a promise lets it go at once, as none. A handler moving the node
+ * that `removed` stands for (or `removed` itself) out of `parentNode`, into a layer above the page or a wrapper, takes
+ * charge of it: the block no longer removes it.
  *
  * @param node - The node.
  * @param removed - The node removed once it left: the node, or the one standing for it elsewhere (see
  *   {@link _placeNode}).
  * @param parentNode - The node `removed` is inserted into.
  * @param holder - The scope holding the block the node belonged to.
- * @returns `true` when the node stays, leaving; `false` when it has to be removed at once.
+ * @returns `true` when the node stays, leaving or moved by the handler; `false` when it has to be removed at once.
  */
 function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holder: _Context): boolean {
   const handler = (node as Partial<Record<typeof LEAVE_HANDLER, LeaveHandler>>)[LEAVE_HANDLER];
@@ -1156,15 +1158,21 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
     return false;
   }
 
-  let result: Promise<void> | void;
+  let result: unknown;
   try {
     result = handler(node);
   } catch (error) {
     throwLater(error);
-    return false;
   }
 
-  if (!result) {
+  // Only a promise keeps the node: anything else lets it go at once
+  const promise = typeof (result as Partial<Promise<void>> | null | undefined)?.then === 'function' ? result as Promise<void> : undefined;
+  if (removed.parentNode !== parentNode) {
+    promise?.then(undefined, throwLater);
+    return true;
+  }
+
+  if (!promise) {
     return false;
   }
 
@@ -1172,7 +1180,7 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
   leavingNodes.add(node);
   pushCleanup(holder, CLEANUP, leaving);
   leaving.timer = setTimeout(finishLeaving, LEAVE_TIMEOUT, leaving, false);
-  result.then(() => finishLeaving(leaving, false), (error: unknown) => {
+  promise.then(() => finishLeaving(leaving, false), (error: unknown) => {
     throwLater(error);
     finishLeaving(leaving, false);
   });
