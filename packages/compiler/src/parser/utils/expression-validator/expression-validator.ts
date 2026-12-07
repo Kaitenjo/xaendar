@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type BinaryExpression, type Diagnostic, type Expression, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isOptionalChain } from 'typescript';
+import { type BinaryExpression, type Diagnostic, type Expression, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, type TemplateLiteral, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isNoSubstitutionTemplateLiteral, isOptionalChain } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
@@ -16,7 +16,8 @@ const EXPRESSION_PREFIX = 'const x = ';
 const MISSING_EXPRESSION_CODES: ReadonlySet<number> = new Set([1109, 1135]);
 
 /**
- * A line break of a literal, which a tagged template cannot hold (see {@link isAllowedNode}).
+ * A line break of a literal, which the strings of a tagged template cannot hold (see {@link isAllowedNode}): the code
+ * generated is split into lines on it. `U+2028` and `U+2029` are copied as they are.
  */
 const LINE_BREAK = /[\r\n]/;
 
@@ -393,13 +394,14 @@ function isAllowedNode(node: Node): boolean {
     }
 
     /*
-      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. A tagged template is written on one
-      line: the generated code is indented line by line, and the line breaks its tag reads as written cannot be
-      written otherwise (an untagged literal is written on one line by the generators, with the same value)
+      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. The strings of a tagged template are
+      written on one line: the generated code is indented line by line, and the line breaks its tag reads as written
+      cannot be written otherwise (an untagged literal is written on one line by the generators, with the same value).
+      Its substitutions are code, which may go on several lines
     */
     case SyntaxKind.TaggedTemplateExpression: {
       const { tag, template } = node as TaggedTemplateExpression;
-      return !isOptionalChain(tag) && !LINE_BREAK.test(template.getText());
+      return !isOptionalChain(tag) && !stringsHoldLineBreak(template);
     }
 
     // ---- Literals ----
@@ -537,6 +539,21 @@ function isLogicalExpression(node: Node): boolean {
  */
 function isNullishExpression(node: Node): boolean {
   return isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.QuestionQuestionToken;
+}
+
+/**
+ * Tells whether the strings of a template literal hold a line break, the substitutions left out (see
+ * {@link isAllowedNode}).
+ *
+ * @param template - The template literal of a tagged template.
+ * @returns `true` when one of its strings holds a line break.
+ */
+function stringsHoldLineBreak(template: TemplateLiteral): boolean {
+  if (isNoSubstitutionTemplateLiteral(template)) {
+    return LINE_BREAK.test(template.getText());
+  }
+
+  return LINE_BREAK.test(template.head.getText()) || template.templateSpans.some(span => LINE_BREAK.test(span.literal.getText()));
 }
 
 /**

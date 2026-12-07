@@ -144,7 +144,7 @@ describe('validateExpression', () => {
       expect(() => validateExpression(source, 10)).toThrow(expect.objectContaining({ message, cause: { start, end: 10 + source.length } }));
     });
 
-    it.each(['String.raw`a\\nb`', 'tag`a\u2028b`', '`a\nb` + `c\\\nd`', 'tag // a comment\n`a`'])('accepts the template literal %j, untagged or written on one line', source => {
+    it.each(['String.raw`a\\nb`', 'tag`a\u2028b`', 'tag`a\\\u2028b`', '`a\nb` + `c\\\nd`', 'tag // a comment\n`a`', 'String.raw`<b>${\n  x\n}</b>`', 'tag`a${x // a comment\n}b`', 'tag`a${`b\nc`}d`'])('accepts the template literal %j, untagged, or whose strings are written on one line', source => {
       expect(() => validateExpression(source)).not.toThrow();
     });
 
