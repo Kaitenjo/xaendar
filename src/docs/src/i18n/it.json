@@ -4039,7 +4039,7 @@
         },
         "try": {
           "title": "Errori del contenuto",
-          "p1": "Il contenuto viene renderizzato dopo il primo render del template: un <code>@try</code> attorno al <code>@defer</code> non ne cattura niente. Metti il <code>@try</code> dentro, dove viene renderizzato con il contenuto:"
+          "p1": "Il contenuto viene renderizzato dopo il primo render del template: un <code>@try</code> attorno al <code>@defer</code> non ne cattura niente. Senza, una parte che lancia un errore durante il render non lascia nessuno dei suoi nodi, e l’errore resta non gestito. Metti il <code>@try</code> dentro, dove viene renderizzato con il contenuto:"
         },
         "ssr": {
           "title": "Con il rendering lato server",

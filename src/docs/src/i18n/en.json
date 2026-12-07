@@ -4039,7 +4039,7 @@
         },
         "try": {
           "title": "Errors of the content",
-          "p1": "The content is rendered after the first render of the template: a <code>@try</code> around the <code>@defer</code> catches nothing of it. Put the <code>@try</code> inside, where it is rendered with the content:"
+          "p1": "The content is rendered after the first render of the template: a <code>@try</code> around the <code>@defer</code> catches nothing of it. Without one, a part throwing while it renders leaves none of its nodes, and its error stays uncaught. Put the <code>@try</code> inside, where it is rendered with the content:"
         },
         "ssr": {
           "title": "With server-side rendering",
