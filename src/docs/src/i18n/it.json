@@ -4963,6 +4963,14 @@
       "cause": "Il percorso di un @import senza la virgoletta di chiusura sulla stessa riga, perché una stringa di JavaScript non può contenere un a capo.",
       "fix": "Chiudi la virgoletta del percorso; fai l’escape di una virgoletta che contiene ('./o\\'brien')."
     },
+    "[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }": {
+      "cause": "Un import chiamato con una parola riservata di JavaScript, come in @import { A as class } o @import { default }: nessuna espressione potrebbe leggerlo, e il modulo generato non potrebbe importarlo.",
+      "fix": "Chiama l’import con un identificatore: @import { A as Klass }, o @import { default as Card } per un export di default."
+    },
+    "[Parser] 'Card' is already imported: import it once, or give this import another name with as, e.g. { Card as other }": {
+      "cause": "Due import del template con lo stesso nome, in uno stesso @import o in due: il modulo generato dichiarerebbe il nome due volte.",
+      "fix": "Importa il simbolo una volta sola, o dai a uno degli import un altro nome con as: @import { Card as LegacyCard } from './legacy'."
+    },
     "[Lexer] Directives cannot be declared inside another directive": {
       "cause": "Una direttiva scritta tra le parentesi di un’altra.",
       "fix": "Scrivi le direttive una dopo l’altra sul tag."

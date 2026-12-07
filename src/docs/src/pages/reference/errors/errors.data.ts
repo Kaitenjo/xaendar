@@ -94,6 +94,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/imports'
   },
   {
+    phase: 'Parser',
+    message: "[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }",
+    page: 'templates/imports'
+  },
+  {
+    phase: 'Parser',
+    message: "[Parser] 'Card' is already imported: import it once, or give this import another name with as, e.g. { Card as other }",
+    page: 'templates/imports'
+  },
+  {
     phase: 'Lexer',
     message: '[Lexer] Directives cannot be declared inside another directive',
     page: 'directives/conditional'
