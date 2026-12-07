@@ -76,7 +76,8 @@ describe('TypeChecker', () => {
     expect(text).toBe([
       'type __Template<Params extends unknown[]> = { readonly __template: (...params: Params) => void };',
       'type __Arguments<Params extends unknown[], Count extends number> = Params[\'length\'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;',
-      'declare function __render<Params extends unknown[], Count extends number>(template: __Template<Params> | null | undefined, count: Count): (...args: Count extends Params[\'length\'] ? __Arguments<Required<Params>, Count> : Params) => void;',
+      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
+      'declare function __render<Params extends unknown[], Count extends number>(template: __Template<Params> | null | undefined, count: Count): (...args: Count extends Params[\'length\'] ? __Passed<Params, Count> : Params) => void;',
       'function typeCheck() {',
       `  type __Params${start} = Parameters<typeof __template${start}>;`,
       `  let row!: __Template<__Params${start}>;`,
@@ -87,7 +88,7 @@ describe('TypeChecker', () => {
       '}'
     ].join('\n'));
     // The name of the template, the @render, the parameters and the content are mapped onto the template
-    expect([...mappingTable.keys()]).toEqual([5, 6, 7, 8]);
+    expect([...mappingTable.keys()]).toEqual([6, 7, 8, 9]);
   });
 
   it('writes no template helper for a template declaring no template', async () => {

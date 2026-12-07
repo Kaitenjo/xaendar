@@ -15,8 +15,9 @@ export const TEMPLATE = '__Template';
 /**
  * The function each `@render` is checked through: called with the template and the number of arguments the `@render`
  * passes, it returns a function taking them, so that their number and their types are checked like the ones of a
- * function call. A parameter whose argument is passed takes its type as declared: `undefined` is not an argument left
- * out. The template may be `null` or `undefined`, the value of an expression giving none, for which nothing renders.
+ * function call. A parameter whose argument is passed takes its type as declared, `undefined` too for an optional one
+ * or one with a default value, which takes its default value for it, as a JavaScript function does (`__Passed`). The
+ * template may be `null` or `undefined`, the value of an expression giving none, for which nothing renders.
  */
 export const RENDER = '__render';
 
@@ -24,14 +25,15 @@ export const RENDER = '__render';
  * Returns the declarations of the types and of the functions the type-check code of templates is written with, at the
  * top level of the type-check code.
  *
- * @returns The lines declaring {@link TEMPLATE} and {@link RENDER}, with the type turning the parameters of a template
+ * @returns The lines declaring {@link TEMPLATE} and {@link RENDER}, with the types turning the parameters of a template
  *   into the arguments of a `@render`.
  */
 export function getTemplateHelpers(): Line[] {
   return [
     plain(`type ${TEMPLATE}<Params extends unknown[]> = { readonly __template: (...params: Params) => void };`),
     plain('type __Arguments<Params extends unknown[], Count extends number> = Params[\'length\'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;'),
-    plain(`declare function ${RENDER}<Params extends unknown[], Count extends number>(template: ${TEMPLATE}<Params> | null | undefined, count: Count): (...args: Count extends Params['length'] ? __Arguments<Required<Params>, Count> : Params) => void;`)
+    plain('type __Passed<Params extends unknown[], Count extends number> = __Arguments<Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;'),
+    plain(`declare function ${RENDER}<Params extends unknown[], Count extends number>(template: ${TEMPLATE}<Params> | null | undefined, count: Count): (...args: Count extends Params['length'] ? __Passed<Params, Count> : Params) => void;`)
   ];
 }
 

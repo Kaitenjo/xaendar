@@ -318,12 +318,13 @@ describe('getTemplateDiagnostics', () => {
     ]);
   }, TIMEOUT);
 
-  it('lets a @render leave out the arguments of the optional parameters and of the ones with a default value, typed by it or as declared', async () => {
+  it('lets a @render leave out or pass undefined the arguments of the optional parameters and of the ones with a default value, typed by it or as declared', async () => {
     const source = [
       '@import { Row } from \'./utils\';',
       '@render row(items[0])',
       '@render row(items[0], \'x\', true, 2)',
-      '@render row(items[0], undefined)',
+      '@render row(items[0], undefined, title ? true : undefined, undefined)',
+      '@render row(undefined)',
       '@render row(items[0], \'x\', 1)',
       '@render row()',
       '<template row(item: Row, label = \'#\' + item.id, dense: boolean = title === \'\', count?: number)>',
@@ -333,8 +334,8 @@ describe('getTemplateDiagnostics', () => {
     ].join('\n');
 
     expect(await diagnose(source)).toEqual([
-      ['undefined', 'Argument of type \'undefined\' is not assignable to parameter of type \'string\'.', DiagnosticCategory.Error],
-      ['1', 'Argument of type \'number\' is not assignable to parameter of type \'boolean\'.', DiagnosticCategory.Error],
+      ['undefined', 'Argument of type \'undefined\' is not assignable to parameter of type \'Row\'.', DiagnosticCategory.Error],
+      ['1', 'Argument of type \'1\' is not assignable to parameter of type \'boolean | undefined\'.', DiagnosticCategory.Error],
       ['@render row()', 'Expected 1-4 arguments, but got 0.', DiagnosticCategory.Error],
       ['count', '\'count\' is possibly \'undefined\'.', DiagnosticCategory.Error],
       ['nope', 'Property \'nope\' does not exist on type \'string\'.', DiagnosticCategory.Error],

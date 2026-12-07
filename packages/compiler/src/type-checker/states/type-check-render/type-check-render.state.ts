@@ -12,8 +12,9 @@ import { RENDER } from '../../utils/template-types/template-types.utils';
 /**
  * Type-checks a `@render` like a function call: a template called by name must create its content in the namespace of
  * the `@render`, then the number and the types of the arguments are checked against its parameters. The number of the
- * arguments is passed too, so that each argument passed is checked against the type of its parameter as declared, even
- * when the parameter is optional: an argument passed as `undefined` is not left out. A `@render` calling an expression
+ * arguments is passed too, so that each argument passed is checked against the type of its parameter as declared, or
+ * `undefined` for an optional parameter or one with a default value, as in a call of a JavaScript function, which gives
+ * it its default value. A `@render` calling an expression
  * (`@render rowTemplate()(item)`) is checked the same way against the template it gives, a `TemplateRef`, `null` or
  * `undefined`.
  *
