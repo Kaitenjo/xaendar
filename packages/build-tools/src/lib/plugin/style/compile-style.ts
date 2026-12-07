@@ -81,24 +81,31 @@ function normalizeCss(css: string | undefined): string | undefined {
 const NAME_CHAR = /[\w\-\u0080-\uffff]/;
 
 /**
- * The line breaks of CSS, ending a string never closed.
+ * The line breaks of CSS, `\r\n`, `\r` and `\f`, which it reads as `\n` before anything else.
  */
-const LINE_BREAKS = '\n\r\f';
+const LINE_BREAK = /\r\n?|\f/g;
 
 /**
- * The whitespace of CSS, which may precede the argument of a `url(`.
+ * The whitespace of CSS, which may precede the argument of a `url(`, once its line breaks read as `\n`.
  */
-const WHITESPACE = ' \t\n\r\f';
+const WHITESPACE = ' \t\n';
 
 /**
- * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them: a string
- * (`content: "/*"`), up to its closing quote or the end of its line, and an unquoted URL (`url(a/*b)`), up to its `)`,
- * hold none. A comment never closed runs to the end of the stylesheet.
+ * A hexadecimal digit, of an escape of CSS.
+ */
+const HEX_DIGIT = /[0-9a-f]/i;
+
+/**
+ * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them, its line breaks
+ * read as `\n`: a string (`content: "/*"`), up to its closing quote or the end of its line (an escape going on past it),
+ * and an unquoted URL (`url(a/*b)`), up to its `)`, hold none. A comment never closed runs to the end of the
+ * stylesheet.
  *
  * @param css - The stylesheet.
  * @returns The stylesheet without comments.
  */
 function stripCssComments(css: string): string {
+  css = css.replace(LINE_BREAK, '\n');
   let stripped = '';
   let kept = 0;
   for (let i = 0; i < css.length; i++) {
@@ -124,19 +131,39 @@ function stripCssComments(css: string): string {
 /**
  * Finds the end of a string.
  *
- * @param css - The stylesheet.
+ * @param css - The stylesheet, its line breaks read as `\n`.
  * @param start - The offset after the opening quote.
  * @param quote - The opening quote.
  * @returns The offset of the closing quote, or of the line break ending a string never closed.
  */
 function skipString(css: string, start: number, quote: string): number {
   let i = start;
-  while (i < css.length && css[i] !== quote && !LINE_BREAKS.includes(css[i])) {
-    // An escape, a line break too, which goes on with the string
-    i += css[i] === '\\' ? 2 : 1;
+  while (i < css.length && css[i] !== quote && css[i] !== '\n') {
+    i = css[i] === '\\' ? skipEscape(css, i + 1) : i + 1;
   }
 
   return i;
+}
+
+/**
+ * Finds the end of an escape: the character after the `\\`, a line break too, which goes on with the string, or up to
+ * six hexadecimal digits and the whitespace after them, a line break too (`"\\2014\n…"`).
+ *
+ * @param css - The stylesheet, its line breaks read as `\n`.
+ * @param start - The offset after the `\\`.
+ * @returns The offset after the escape.
+ */
+function skipEscape(css: string, start: number): number {
+  let i = start;
+  while (i < start + 6 && HEX_DIGIT.test(css[i] ?? '')) {
+    i++;
+  }
+
+  if (i === start) {
+    return start + 1;
+  }
+
+  return i < css.length && WHITESPACE.includes(css[i]) ? i + 1 : i;
 }
 
 /**

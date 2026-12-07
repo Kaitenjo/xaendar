@@ -36,6 +36,20 @@ describe('compileStyle()', () => {
     expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
   });
 
+  it.each([
+    ['an escaped CRLF', '.a::before { content: "a\\\r\n/* b */"; }/* c */', '.a::before { content: "a\\\n/* b */"; }'],
+    ['an escaped form feed', '.a::before { content: "a\\\f/* b */"; }/* c */', '.a::before { content: "a\\\n/* b */"; }'],
+    ['a hexadecimal escape followed by its line break', '.a::before { content: "\\2014\n/* b */"; }/* c */', '.a::before { content: "\\2014\n/* b */"; }'],
+    ['a hexadecimal escape of six digits followed by its CRLF', '.a::before { content: "\\00002A\r\n/* b */"; }/* c */', '.a::before { content: "\\00002A\n/* b */"; }']
+  ])('reads a string going on past %s, its line breaks read as \\n', async (_, css, cssText) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
+  });
+
+  it('ends a string at a line break after a hexadecimal escape followed by a character', async () => {
+    expect((await compileStyle('/src/a.css', createHost('.a { content: "\\2014x\n/* b */.c {}'))).cssText).toBe('.a { content: "\\2014x\n.c {}');
+    expect((await compileStyle('/src/a.css', createHost('.a { content: "\\2014'))).cssText).toBe('.a { content: "\\2014');
+  });
+
   it('reads the comments in the argument of a function named otherwise than url, and a comment never closed to the end', async () => {
     expect((await compileStyle('/src/a.css', createHost('.a { b: my-url(/* c */1); } .b {} /* c'))).cssText).toBe('.a { b: my-url(1); } .b {}');
     expect((await compileStyle('/src/a.css', createHost('.a { b: url('))).cssText).toBe('.a { b: url(');
