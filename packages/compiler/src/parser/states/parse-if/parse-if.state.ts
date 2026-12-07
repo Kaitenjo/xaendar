@@ -105,7 +105,10 @@ function parseIfOrElseIf(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode
 
   const nextToken = cursor.peek<ElseIfToken | ElseToken>();
   if (nextToken.type === TokenType.ELSE_IF || nextToken.type === TokenType.ELSE) {
+    // A branch is nested in the one before it, and every stage walks the chain recursively: it counts as a level
+    cursor.enter(nextToken.span);
     alternate = parseElseIfRecursively(cursor, parseNode, nextToken);
+    cursor.leave();
   }
 
   return {

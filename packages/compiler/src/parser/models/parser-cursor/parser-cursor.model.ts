@@ -76,10 +76,11 @@ export class ParserCursor extends Cursor {
   }
 
   /**
-   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called.
+   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called. A branch
+   * of an `@if` counts too: it is nested in the one before it.
    *
-   * @param span - Where the error points: the keyword of a conditional binding; left out for a node, which the parser
-   *   locates itself.
+   * @param span - Where the error points: the keyword of a conditional binding or of a branch; left out for a node,
+   *   which the parser locates itself.
    * @throws When `MAX_DEPTH` nodes and conditional bindings already enclose it.
    */
   public enter(span?: Span): void {

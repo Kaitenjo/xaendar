@@ -42,6 +42,18 @@ describe('Parser', () => {
     }));
   });
 
+  it('counts each branch of an @if, nested into the one before it, so that a chain of thousands stops at the depth', () => {
+    const chain = (count: number): string => `@if (a) { x }${' @else if (b) { y }'.repeat(count)} @else { z }`;
+    expect(() => parse(chain(509))).not.toThrow();
+
+    // The content of the 511th branch, nested into the @if and the branches before it, is nested deeper than 512
+    const start = '@if (a) { x }'.length + 510 * ' @else if (b) { y }'.length + ' @else if (b) {'.length;
+    expect(() => parse(chain(3000))).toThrow(expect.objectContaining({
+      detail: 'The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+      span: expect.objectContaining({ start })
+    }));
+  });
+
   it.each([
     ['an interpolation', `<p>{ ${'a + '.repeat(1500)}a }</p>`],
     ['an event handler', `<p (click)="f(${'('.repeat(20000)}a${')'.repeat(20000)})"></p>`],
