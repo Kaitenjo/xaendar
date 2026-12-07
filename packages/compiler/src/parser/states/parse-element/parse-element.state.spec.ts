@@ -22,7 +22,9 @@ describe('parseElement', () => {
     ['a <style>', '<style>p { color: red }</style>', '<style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)'],
     ['a <SCRIPT> in upper case', '<SCRIPT src="a.js"></SCRIPT>', '<SCRIPT> cannot be written in a template'],
     ['a <style> in an <svg>', '<svg><style>{ css }</style></svg>', '<style> cannot be written in a template'],
-    ['a <script> in a standard <template>', '<template><script>run()</script></template>', '<script> cannot be written in a template']
+    ['a <script> in a standard <template>', '<template><script>run()</script></template>', '<script> cannot be written in a template'],
+    ['a <plaintext>', '<plaintext>x</plaintext><p>y</p>', '<plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>'],
+    ['a <PLAINTEXT> in an <svg>', '<svg><PLAINTEXT>x</PLAINTEXT></svg>', '<PLAINTEXT> cannot be written in a template: the parser of the browser never closes it']
   ])('throws for %s, wherever it is', (_description, template, message) => {
     expect(() => parse(template)).toThrow(message);
   });

@@ -257,7 +257,9 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
 
 /**
  * Ensures an element can be written in a template: a `<script>` or a `<style>` cannot, wherever it is (in an `<svg>`, in
- * the content of a standard `<template>`), with any case, since HTML and SVG run and apply them alike.
+ * the content of a standard `<template>`), with any case, since HTML and SVG run and apply them alike, nor a
+ * `<plaintext>`, which the parser of the browser never closes: whatever follows its start tag in the HTML of the server
+ * would be its text, the rest of the page included.
  *
  * N.B. The code of a component goes in its class and its styles in its stylesheet: a `<script>` in a template runs code
  * the compiler does not check, and its bindings, or the ones of a `<style>`, would write code or styles from the values
@@ -265,7 +267,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
  *
  * @param tagName - The tag name of the element.
  * @param nameSpan - The span of the tag name.
- * @throws If the element is a `<script>` or a `<style>`.
+ * @throws If the element is a `<script>`, a `<style>` or a `<plaintext>`.
  */
 function assertAllowedTag(tagName: string, nameSpan: Span): void {
   switch (tagName.toLowerCase()) {
@@ -274,6 +276,9 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'style':
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+
+    case 'plaintext':
+      throw new Error(`<${tagName}> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`, { cause: nameSpan });
   }
 }
 
