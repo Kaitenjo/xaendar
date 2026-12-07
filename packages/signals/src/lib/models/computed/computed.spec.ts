@@ -327,6 +327,37 @@ describe('Computed', () => {
       expect(top.get()).toBe(16); // (2*2) + (2+10)
     });
 
+    it('evaluates a node a source changed before its other stale sources, which a guard may no longer read', () => {
+      const user = new State<{ name: string } | null>({ name: 'Ada' });
+      const hasUser = new Computed(() => user.get() !== null);
+      const nameCb = vi.fn(() => user.get()!.name);
+      const name = new Computed(nameCb);
+      const view = new Computed(() => hasUser.get() ? name.get() : 'anon');
+      const watcher = makeMockWatcher();
+      view.addSink(watcher, PRIVATE);
+      expect(view.get()).toBe('Ada');
+
+      user.set(null);
+
+      expect(view.get()).toBe('anon');
+      expect(nameCb).toHaveBeenCalledOnce();
+      expect(view.getSources(PRIVATE)).toEqual([hasUser]);
+    });
+
+    it('evaluates itself a checked node none of whose sources is stale', () => {
+      const state = new State(1);
+      const callback = vi.fn(() => state.get());
+      const computed = new Computed(callback);
+      computed.addSink(makeMockWatcher(), PRIVATE);
+      computed.get();
+
+      computed.setState('checked', PRIVATE);
+
+      expect(computed.get()).toBe(1);
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(computed.getState(PRIVATE)).toBe('clean');
+    });
+
     it('skips re-evaluation of checked nodes whose sources did not change', () => {
       // a → b → c
       //       ↘

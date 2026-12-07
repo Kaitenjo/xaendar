@@ -471,12 +471,22 @@ export class Computed<T = any> {
    * the core of glitch-free evaluation.
    *
    * Cuts off the search when hitting a `~clean~` `Computed` source, since
-   * its subtree is guaranteed to be up-to-date.
+   * its subtree is guaranteed to be up-to-date, and stops at a `~dirty~` one,
+   * evaluated itself: it reads again only the sources it still needs.
    *
    * @returns The deepest stale `Computed` found, or `node` itself if none of
    *   its sources are stale.
    */
   #findDeepestStale(): Computed {
+    /*
+      ~dirty~, a source it read changed value: it is evaluated itself, as the reference polyfill does, reading again only
+      the sources it still needs. Its other stale sources evaluated first ran even when the change made them unread (a
+      guard excluding them), with a state their callback may not expect
+    */
+    if (this.#state === 'dirty') {
+      return this;
+    }
+
     const unclearNode = findInSmallSet(this.#sources, Computed.#isStale, undefined) as Computed | undefined;
     return unclearNode ? unclearNode.#findDeepestStale() : this;
   }
