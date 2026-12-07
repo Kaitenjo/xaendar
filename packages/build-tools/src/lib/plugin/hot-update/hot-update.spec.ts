@@ -318,6 +318,25 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
+    it('reloads the page for a component only the server evaluates, compiled again for a file it does not evaluate', async () => {
+      const { state, send } = createServerState({});
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
+
+      const result = await createHotUpdateHook(state).call(createContext({ '/src/foo.xd.component.ts': [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
+
+      expect(result).toEqual([fooModule]);
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+    });
+
+    it('leaves the reload to the browser for a component it evaluates too', async () => {
+      const { state, send } = createServerState({ '/src/foo.xd.component.ts': [fooModule] });
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
+
+      await createHotUpdateHook(state).call(createContext({ '/src/foo.xd.component.ts': [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
     it('does not reload the page for a file the server does not evaluate, nor in the environment of the browser', async () => {
       const { state, send } = createServerState({});
 

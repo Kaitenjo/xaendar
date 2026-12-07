@@ -31,16 +31,18 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * update as well, since the changed file might not be part of the module graph at all (e.g. a `.d.ts` file).
  *
  * The hook runs for each environment, invalidating the modules of its own graph: the ones of the server are evaluated
- * again by the next page the server renders. A file the environment evaluates is handed to the `hotUpdate` of its
- * strategy too: the one of the server rendering reloads the page when the browser does not evaluate the file.
+ * again by the next page the server renders. A file the environment evaluates, and a component it invalidates, are
+ * handed to the `hotUpdate` of its strategy too: the one of the server rendering reloads the page when the browser does
+ * not evaluate the file, such as a component the browser loads only to hydrate it.
  *
  * @param state - The shared plugin state, holding the dev server.
  * @returns The `hotUpdate` hook handler.
  */
 export function createHotUpdateHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['hotUpdate']>> {
   return function hotUpdate({ type, file, modules, timestamp }) {
+    const strategy = state.strategies[this.environment.config.consumer];
     if (modules.length) {
-      state.strategies[this.environment.config.consumer].hotUpdate?.(file, state.server!);
+      strategy.hotUpdate?.(file, state.server!);
     }
 
     const componentPaths = new Set(findComponentPathsForDependency(file));
@@ -119,6 +121,9 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
           moduleGraph.invalidateModule(componentModule, new Set(), timestamp, true);
           updatedModules.add(componentModule);
         }
+
+        // A component the environment evaluates, the changed file maybe not: one only the server evaluates reloads the page
+        strategy.hotUpdate?.(componentPath, state.server!);
       }
     }
 
