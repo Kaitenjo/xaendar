@@ -7,8 +7,9 @@ vi.mock('node:child_process', () => ({
 }));
 
 vi.mock('../../../utils/scaffold/scaffold.utils', () => ({
-  checkAndCreateProjectDirectory: vi.fn(),
+  checkProjectDirectory: vi.fn(),
   createFiles: vi.fn(),
+  createProjectDirectory: vi.fn(),
   resolveStyle: vi.fn(async (style?: string) => style ?? 'css')
 }));
 
@@ -20,7 +21,7 @@ vi.mock('../../new/structure/structure', () => ({
   buildStructure: vi.fn(() => [])
 }));
 
-import { checkAndCreateProjectDirectory, createFiles } from '../../../utils/scaffold/scaffold.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
 import { readProject } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { CLIENT_RENDERING, SERVER_RENDERING } from '../../new/rendering/rendering';
 import { buildStructure } from '../../new/structure/structure';
@@ -41,7 +42,9 @@ describe('generateLibrary()', () => {
     const directory = resolve('/projects', 'ui');
 
     expect(readProject).toHaveBeenCalledWith(resolve('/projects'));
-    expect(checkAndCreateProjectDirectory).toHaveBeenCalledWith(directory);
+    expect(checkProjectDirectory).toHaveBeenCalledWith(directory);
+    expect(vi.mocked(checkProjectDirectory).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(resolveStyle).mock.invocationCallOrder[0]);
+    expect(createProjectDirectory).toHaveBeenCalledWith(directory);
     expect(buildStructure).toHaveBeenCalledWith({ name: 'ui', style: 'scss', rendering: CLIENT_RENDERING, library: { name: '@acme/ui', folder: 'ui', ssr: false } });
     expect(createFiles).toHaveBeenCalledWith([], directory, 'scss');
     expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: directory });
@@ -50,7 +53,7 @@ describe('generateLibrary()', () => {
   it('renders the project on the server, and compiles the library for it, with --ssr, in the working directory by default', async () => {
     await generateLibrary('charts', { ssr: true });
 
-    expect(checkAndCreateProjectDirectory).toHaveBeenCalledWith(resolve(process.cwd(), 'charts'));
+    expect(createProjectDirectory).toHaveBeenCalledWith(resolve(process.cwd(), 'charts'));
     expect(buildStructure).toHaveBeenCalledWith({ name: 'charts', style: 'css', rendering: SERVER_RENDERING, library: { name: 'charts', folder: 'charts', ssr: true } });
   });
 

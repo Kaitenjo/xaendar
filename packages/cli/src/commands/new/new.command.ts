@@ -2,7 +2,7 @@ import { isValidCustomElementName } from '@xaendar/internals';
 import { Command } from 'commander';
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { checkAndCreateProjectDirectory, createFiles, resolveStyle } from '../../utils/scaffold/scaffold.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../utils/scaffold/scaffold.utils';
 import { STYLES } from '../../utils/style/style';
 import { CLIENT_RENDERING, SERVER_RENDERING } from './rendering/rendering';
 import { buildStructure } from './structure/structure';
@@ -11,9 +11,11 @@ import { buildStructure } from './structure/structure';
  * Creates and returns the `new` command.
  *
  * Scaffolds a new Xaendar project by generating the base directory structure
- * and initial component files. The stylesheet format is asked on the terminal
- * when `--style` is not given. With `--ssr`, the project renders its pages on
- * the server, with a server of its own and the entry rendering a page.
+ * and initial component files, in the folder named after it in `--path`, whose
+ * missing folders it creates. The stylesheet format is asked on the terminal
+ * when `--style` is not given, once the folder is known to be usable. With
+ * `--ssr`, the project renders its pages on the server, with a server of its
+ * own and the entry rendering a page.
  *
  * @returns The configured `new` {@link Command} instance ready to be
  *   added to the root program.
@@ -34,8 +36,9 @@ export function newCommand(): Command {
         process.exit(1);
       }
 
+      checkProjectDirectory(projectDirectory);
       const style = await resolveStyle(options.style);
-      checkAndCreateProjectDirectory(projectDirectory);
+      createProjectDirectory(projectDirectory);
       createFiles(buildStructure({ name, style, rendering: options.ssr ? SERVER_RENDERING : CLIENT_RENDERING }), projectDirectory, style);
       execSync('npm i', { stdio: 'inherit', cwd: projectDirectory });
     });

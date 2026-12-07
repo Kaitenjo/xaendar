@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { generateComponent } from '../../commands/generate/component/component.command';
 import { promptStyle } from '../../commands/new/prompt-style/prompt-style';
 import type { Entry } from '../../types/entry.type';
@@ -29,22 +29,37 @@ export async function resolveStyle(style: string | undefined): Promise<Style> {
 }
 
 /**
- * Checks whether the target project directory exists and is empty.
- * Creates the directory if it does not exist, or exits the process with an
- * error if it exists and is not empty.
+ * Checks, before anything is asked or written, that a project can be created in a folder: the folder must be empty or
+ * missing, and the closest of its parents that exists must be a folder (its missing parents are created with it).
  *
- * @param path - The absolute path to the project directory to check and create.
+ * Exits the process with code `1` otherwise.
+ *
+ * @param path - The absolute path of the folder of the project.
  */
-export function checkAndCreateProjectDirectory(path: string): void {
-  const exists = existsSync(path);
-  if (exists && readdirSync(path).length) {
-    console.error(`✖  Cannot create project: target directory is not empty: ${path}`);
+export function checkProjectDirectory(path: string): void {
+  let existing = path;
+  while (!existsSync(existing) && dirname(existing) !== existing) {
+    existing = dirname(existing);
+  }
+
+  if (!statSync(existing, { throwIfNoEntry: false })?.isDirectory()) {
+    console.error(`✖  Cannot create project: ${existing} is not a directory`);
     process.exit(1);
   }
 
-  if (!exists) {
-    mkdirSync(path);
+  if (existing === path && readdirSync(path).length) {
+    console.error(`✖  Cannot create project: target directory is not empty: ${path}`);
+    process.exit(1);
   }
+}
+
+/**
+ * Creates the folder of a project checked by {@link checkProjectDirectory}, with its missing parents.
+ *
+ * @param path - The absolute path of the folder of the project.
+ */
+export function createProjectDirectory(path: string): void {
+  mkdirSync(path, { recursive: true });
 }
 
 /**
