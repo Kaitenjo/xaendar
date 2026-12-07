@@ -118,7 +118,7 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
     return lines;
   }
 
-  const childrenNamespace = getChildrenNamespace(tagName, namespace);
+  const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
   const childrenContext = childrenNamespace === context.namespace ? context : new TypeCheckContext(context, childrenNamespace);
   const children = node.children;
   if (isStructuralElement(node)) {

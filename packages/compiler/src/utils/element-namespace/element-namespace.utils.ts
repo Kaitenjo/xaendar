@@ -1,3 +1,4 @@
+import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
 import type { ElementNamespace } from '../../types/element-namespace.type';
 
 /**
@@ -7,6 +8,29 @@ import type { ElementNamespace } from '../../types/element-namespace.type';
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
  */
 const SVG_TAG_NAMES: ReadonlyMap<string, string> = new Map(['altGlyph', 'altGlyphDef', 'altGlyphItem', 'animateColor', 'animateMotion', 'animateTransform', 'clipPath', 'feBlend', 'feColorMatrix', 'feComponentTransfer', 'feComposite', 'feConvolveMatrix', 'feDiffuseLighting', 'feDisplacementMap', 'feDistantLight', 'feDropShadow', 'feFlood', 'feFuncA', 'feFuncB', 'feFuncG', 'feFuncR', 'feGaussianBlur', 'feImage', 'feMerge', 'feMergeNode', 'feMorphology', 'feOffset', 'fePointLight', 'feSpecularLighting', 'feSpotLight', 'feTile', 'feTurbulence', 'foreignObject', 'glyphRef', 'linearGradient', 'radialGradient', 'textPath'].map(name => [name.toLowerCase(), name]));
+
+/**
+ * The SVG elements whose children the parser of the browser creates as HTML elements: the HTML integration points of SVG.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
+ */
+const SVG_HTML_INTEGRATION_POINTS: ReadonlySet<string> = new Set(['foreignObject', 'desc', 'title']);
+
+/**
+ * The MathML elements whose children the parser of the browser creates as HTML elements: the MathML text integration
+ * points.
+ *
+ * N.B. The parser keeps an `<mglyph>` and an `<malignmark>` written there in MathML, which MathML Core does not define:
+ * they are created as HTML elements.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point
+ */
+const MATHML_TEXT_INTEGRATION_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+
+/**
+ * The encodings making an `<annotation-xml>` an HTML integration point, compared in lower case.
+ */
+const HTML_ENCODINGS: ReadonlySet<string> = new Set(['text/html', 'application/xhtml+xml']);
 
 /**
  * Returns the namespace an element is created in, exactly like the generated render code creates it: an `<svg>` and a
@@ -29,16 +53,23 @@ export function getElementNamespace(tagName: string, namespace: ElementNamespace
 
 /**
  * Returns the namespace the children of an element are created in: the one of the element, except for the children of
- * a `<foreignObject>`, which embeds HTML in an SVG.
+ * the elements the parser of the browser reads HTML in, an SVG `<foreignObject>`, `<desc>` or `<title>`, a MathML
+ * `<mi>`, `<mo>`, `<mn>`, `<ms>` or `<mtext>`, an `<annotation-xml>` whose static `encoding` is `text/html` or
+ * `application/xhtml+xml`.
  *
  * @param tagName - Tag name of the element.
  * @param namespace - The namespace of the element (see {@link getElementNamespace}).
+ * @param attributes - The attributes of the element, whose `encoding` an `<annotation-xml>` reads.
  * @returns The namespace of the children of the element.
  */
-export function getChildrenNamespace(tagName: string, namespace: ElementNamespace): ElementNamespace {
-  switch (tagName) {
-    case 'foreignObject':
-      return 'html';
+export function getChildrenNamespace(tagName: string, namespace: ElementNamespace, attributes?: readonly AttributeNode[]): ElementNamespace {
+  switch (namespace) {
+    case 'svg':
+      return SVG_HTML_INTEGRATION_POINTS.has(tagName) ? 'html' : namespace;
+
+    case 'mathml':
+      return MATHML_TEXT_INTEGRATION_POINTS.has(tagName) || (tagName === 'annotation-xml' && readsHtmlEncoding(attributes)) ? 'html' : namespace;
+
     default:
       return namespace;
   }
@@ -55,4 +86,15 @@ export function getChildrenNamespace(tagName: string, namespace: ElementNamespac
 export function readTagName(tagName: string, namespace: ElementNamespace): string {
   const name = tagName.toLowerCase();
   return getElementNamespace(name, namespace) === 'svg' ? SVG_TAG_NAMES.get(name) ?? name : name;
+}
+
+/**
+ * Tells whether the static `encoding` of an `<annotation-xml>` makes it an HTML integration point.
+ *
+ * @param attributes - The attributes of the element.
+ * @returns `true` for `text/html` and `application/xhtml+xml`, in any case.
+ */
+function readsHtmlEncoding(attributes: readonly AttributeNode[] | undefined): boolean {
+  const encoding = attributes?.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === 'encoding')?.value;
+  return typeof encoding === 'string' && HTML_ENCODINGS.has(encoding.toLowerCase());
 }

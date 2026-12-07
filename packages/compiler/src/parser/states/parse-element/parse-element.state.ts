@@ -154,6 +154,9 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
   assertUniqueDirectives(tagName, directives, conditionalBindings, branch => branch.directives);
   assertUniqueDirectives(tagName, structuralDirectives, conditionalBindings, branch => branch.structuralDirectives);
+  if (tagName === 'annotation-xml' && getElementNamespace(tagName, cursor.namespace) === 'mathml') {
+    assertStaticEncoding(attributes, conditionalBindings);
+  }
 
   // The type arguments follow the tag name, after the `(` opening them
   const typeArguments = token.parts[1] === undefined ? undefined : parseTypeArguments(token.parts[1], nameSpan.end + 1);
@@ -232,7 +235,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
-  cursor.namespace = getChildrenNamespace(tagName, namespace);
+  cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
@@ -315,6 +318,52 @@ function assertTagCase(tagName: string, parentNamespace: ElementNamespace, nameS
   if (name !== tagName) {
     throw new Error(`<${tagName}> is read by the parser of the browser as <${name}>: write <${name}>`, { cause: nameSpan });
   }
+}
+
+/**
+ * Ensures the `encoding` of an `<annotation-xml>` is static: it decides whether the parser of the browser reads its
+ * content as HTML or as MathML (see `getChildrenNamespace`), when it parses the HTML of the server, while the code
+ * rendering the template creates the content in a namespace chosen when the template is compiled.
+ *
+ * @param attributes - The attributes of the element.
+ * @param conditionalBindings - The conditional bindings of the element, whose branches cannot write `encoding`.
+ * @throws If `encoding` is bound, or written by a branch.
+ */
+function assertStaticEncoding(attributes: readonly AttributeNode[], conditionalBindings: readonly ConditionalBindingNode[]): void {
+  const bound = attributes.find(attribute => isEncoding(attribute) && typeof attribute.value !== 'string') ?? findBranchEncoding(conditionalBindings);
+  if (bound) {
+    throw new Error('The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"', { cause: bound.span });
+  }
+}
+
+/**
+ * Finds the `encoding` a branch of the conditional bindings of an element writes, nested branches included.
+ *
+ * @param conditionalBindings - The conditional bindings of the element, or of a branch.
+ * @returns The attribute, `undefined` when no branch writes one.
+ */
+function findBranchEncoding(conditionalBindings: readonly ConditionalBindingNode[]): AttributeNode | undefined {
+  for (let i = 0; i < conditionalBindings.length; i++) {
+    const { branches } = conditionalBindings[i];
+    for (let j = 0; j < branches.length; j++) {
+      const encoding = branches[j].attributes.find(isEncoding) ?? findBranchEncoding(branches[j].conditionalBindings);
+      if (encoding) {
+        return encoding;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Tells whether an attribute writes the `encoding` of an element, its name in any case, `attr.` included.
+ *
+ * @param attribute - The attribute.
+ * @returns `true` for `encoding`.
+ */
+function isEncoding({ name, attribute }: AttributeNode): boolean {
+  return (attribute ?? name).toLowerCase() === 'encoding';
 }
 
 /**

@@ -51,7 +51,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
 export function generateServerElement(node: ElementNode, parent: ServerParent, index: string, generatorContext: GeneratorContext, generateChildren: GenerateChildren, last = false): ServerTransitionResult {
   const { tagName } = node;
   const id = getElementIdentifier(node, parent.id, index);
-  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, generatorContext.namespace));
+  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, generatorContext.namespace), node.attributes);
   const childrenParent: ServerParent = { id, tag: tagName, end: true };
   const { content } = node;
   if (!isStructuralElement(node)) {

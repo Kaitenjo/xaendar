@@ -38,7 +38,11 @@ describe('Parser', () => {
     ['a @switch in an <xmp>', '<xmp>@switch (a) { @case (1) { x } }</xmp>', '@switch (a) { @case (1) { x } }'],
     ['a @render in a <textarea>', '<textarea>@render row()</textarea>', '@render row()'],
     ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
-    ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }']
+    ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }'],
+    ['an @if in a <textarea> of an SVG <title>, whose children the parser of the browser reads as HTML', '<svg><title><textarea>@if (a) { x }</textarea></title></svg>', '@if (a) { x }'],
+    ['an @if in an <xmp> of an SVG <desc>', '<svg><desc><xmp>@if (a) { x }</xmp></desc></svg>', '@if (a) { x }'],
+    ['an @if in a <textarea> of a MathML <mtext>', '<math><mtext><textarea>@if (a) { x }</textarea></mtext></math>', '@if (a) { x }'],
+    ['an @if in a <textarea> of an <annotation-xml> of HTML', '<math><annotation-xml encoding="text/html"><textarea>@if (a) { x }</textarea></annotation-xml></math>', '@if (a) { x }']
   ])('rejects %s, whose content the HTML parser reads as text, the markers of the server included', (_description, template, block) => {
     expect(() => parse(template)).toThrow(expect.objectContaining({
       detail: expect.stringMatching(/^A block, a @render or an element with a structural directive cannot be written inside <(textarea|title|xmp|noscript)>/),
@@ -61,6 +65,7 @@ describe('Parser', () => {
     ['text and interpolations in a <textarea>', '<textarea>Hello { name }</textarea>'],
     ['text and interpolations in a <noscript>', '<noscript>Enable { feature }</noscript>'],
     ['a block in the <title> of an <svg>', '<svg><title>@if (a) { x }</title></svg>'],
+    ['a block in a <textarea> of an <annotation-xml> of MathML', '<math><annotation-xml encoding="MathML-Content"><textarea>@if (a) { x }</textarea></annotation-xml></math>'],
     ['a block in a <div> of a <foreignObject>', '<svg><foreignObject><div>@if (a) { x }</div></foreignObject></svg>']
   ])('accepts %s', (_description, template) => {
     expect(() => parse(template)).not.toThrow();

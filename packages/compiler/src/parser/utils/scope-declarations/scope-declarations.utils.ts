@@ -31,7 +31,7 @@ export function visitScopeDeclarations(nodes: readonly ASTNode[], namespace: Ele
         }
 
         if (!isStructuralElement(node)) {
-          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace), visitor);
+          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace, node.attributes), visitor);
         }
         break;
       }

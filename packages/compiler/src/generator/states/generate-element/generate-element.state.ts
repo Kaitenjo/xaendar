@@ -166,7 +166,7 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
   if (hasChildren) {
-    const childrenNamespace = getChildrenNamespace(tagName, namespace);
+    const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
     retVal.functionsToProcess!.set(`${nodeName}Children`, {
       fn: {
         node,

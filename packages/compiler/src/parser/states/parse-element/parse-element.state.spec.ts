@@ -55,6 +55,35 @@ describe('parseElement', () => {
     }));
   });
 
+  it('parses the children of the elements the parser of the browser reads HTML in as HTML elements', () => {
+    const [svg, math] = parse('<svg><desc><b>x</b></desc></svg><math><mtext><b>y</b></mtext><annotation-xml encoding="text/html"><p>z</p></annotation-xml><annotation-xml><mi>w</mi></annotation-xml></math>') as ElementNode[];
+    const [mtext, html, mathml] = math.children as ElementNode[];
+
+    expect(((svg.children[0] as ElementNode).children[0] as ElementNode).tagName).toBe('b');
+    expect(() => parse('<svg><title><textarea><b>x</b></textarea></title></svg>')).toThrow('<b> cannot be written inside <textarea>');
+    expect((mtext.children[0] as ElementNode).tagName).toBe('b');
+    expect(() => parse('<math><mtext><BR /></mtext></math>')).toThrow('<BR> is read by the parser of the browser as <br>');
+    expect((html.children[0] as ElementNode).tagName).toBe('p');
+    expect(() => parse('<math><annotation-xml encoding="text/html"><input></input></annotation-xml></math>')).toThrow('<input> is a void element');
+    expect((mathml.children[0] as ElementNode).tagName).toBe('mi');
+  });
+
+  it.each([
+    ['bound', '<math><annotation-xml encoding="{ encoding }"></annotation-xml></math>'],
+    ['written by a branch', '<math><annotation-xml @if (html) { encoding="text/html" }></annotation-xml></math>'],
+    ['written by a nested branch, with attr.', '<math><annotation-xml @if (a) { @if (b) { attr.encoding="text/html" } }></annotation-xml></math>']
+  ])('rejects the encoding of an <annotation-xml> %s, which decides how the browser reads its content', (_description, template) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: 'The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"',
+      span: expect.objectContaining({ start: template.indexOf('encoding') - (template.includes('attr.encoding') ? 5 : 0) })
+    }));
+  });
+
+  it('accepts a bound encoding on an element of HTML, and a static one on an <annotation-xml> with branches writing other attributes', () => {
+    expect(() => parse('<div encoding="{ encoding }"></div>')).not.toThrow();
+    expect(() => parse('<math><annotation-xml encoding="text/html" @if (a) { @if (b) { title="x" } }></annotation-xml></math>')).not.toThrow();
+  });
+
   it('parses the elements of an SVG by the names holding upper-case letters', () => {
     const [svg] = parse('<svg><clipPath id="c"><foreignObject><p>x</p></foreignObject></clipPath><linearGradient /></svg>') as ElementNode[];
 
