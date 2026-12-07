@@ -22,6 +22,20 @@ const text: Token = { type: TokenType.TEXT, parts: ['x'], span: { start: 24, end
 
 describe('parseConditionalBinding', () => {
   describe('@if', () => {
+    it('counts each branch, nested in the one before it in the type-check, so that a chain of thousands stops at the depth', () => {
+      const chain = (count: number): string => `<div @if (a) { title="0" }${' @else if (b) { title="1" }'.repeat(count)} @else { title="2" }></div>`;
+      expect(() => parse(chain(509))).not.toThrow();
+
+      // The element, the binding and the branches before it enclose the 511th @else if
+      const start = '<div @if (a) { title="0" }'.length + 510 * ' @else if (b) { title="1" }'.length + 1;
+      expect(() => parse(chain(3000))).toThrow(expect.objectContaining({
+        detail: 'The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+        span: { start, end: start + '@else if '.length }
+      }));
+      // Once the binding is parsed, its branches no longer count: the elements after it nest as deep as at the start
+      expect(() => parse(`${chain(509)}${'<b>'.repeat(512)}${'</b>'.repeat(512)}`)).not.toThrow();
+    });
+
     it('parses the attributes, events and nested conditional bindings of a branch', () => {
       const [node] = parse('<div @if (cond()) { title="x" (click)="f()" @if (inner()) { id="y" } }></div>');
       const [binding] = node.conditionalBindings as IfBindingNode[];

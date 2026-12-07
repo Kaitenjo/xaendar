@@ -92,10 +92,12 @@ export class ParserCursor extends Cursor {
   }
 
   /**
-   * Stops counting the node or the conditional binding `enter` counted last, once it is parsed.
+   * Stops counting the nodes or the conditional bindings `enter` counted last, once they are parsed.
+   *
+   * @param count - How many: the branches of a conditional binding are left together.
    */
-  public leave(): void {
-    this._depth--;
+  public leave(count = 1): void {
+    this._depth -= count;
   }
 
   /**

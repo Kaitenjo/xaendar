@@ -73,6 +73,10 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
     const condition = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
     branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, []));
     branchToken = cursor.peek<ElseIfToken | ElseToken>();
+    // A branch is nested in the one before it in the type-check, an `else if` chain its parser walks recursively
+    if (branchToken.type === TokenType.ELSE_IF || branchToken.type === TokenType.ELSE) {
+      cursor.enter(branchToken.span);
+    }
   } while (branchToken.type === TokenType.ELSE_IF);
 
   if (branchToken.type === TokenType.ELSE) {
@@ -80,6 +84,8 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
     cursor.advance();
     branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, []));
   }
+
+  cursor.leave(branches.length - 1);
 
   return {
     type: ASTNodeType.IfBinding,
