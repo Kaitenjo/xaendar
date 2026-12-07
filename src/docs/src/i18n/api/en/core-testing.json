@@ -19,7 +19,7 @@
   },
   "destroyFixtures": {
     "summary": "Destroys every fixture no test destroyed yet.",
-    "description": "<p>What an <code>afterEach</code> calls, so that no component of a test is left in the document, nor its effects running, when the next one starts: each fixture is destroyed as by its <code>destroy</code>, once.</p>"
+    "description": "<p>What an <code>afterEach</code> calls, so that no component of a test is left in the document, nor its effects running, when the next one starts: each fixture is destroyed as by its <code>destroy</code>, once. When one throws, the others are destroyed all the same, then the first error is thrown.</p>"
   },
   "whenStable": {
     "summary": "Waits for the effects, the template updates and the queries the changes made so far scheduled.",

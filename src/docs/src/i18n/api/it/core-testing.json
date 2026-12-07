@@ -19,7 +19,7 @@
   },
   "destroyFixtures": {
     "summary": "Distrugge ogni fixture che nessun test ha ancora distrutto.",
-    "description": "<p>Ciò che chiama un <code>afterEach</code>, così che nessun componente di un test resti nel documento, né i suoi effect in esecuzione, quando parte il successivo: ogni fixture è distrutta come dal suo <code>destroy</code>, una volta sola.</p>"
+    "description": "<p>Ciò che chiama un <code>afterEach</code>, così che nessun componente di un test resti nel documento, né i suoi effect in esecuzione, quando parte il successivo: ogni fixture è distrutta come dal suo <code>destroy</code>, una volta sola. Quando una lancia un errore, le altre vengono distrutte comunque, poi viene lanciato il primo errore.</p>"
   },
   "whenStable": {
     "summary": "Aspetta gli effect, gli aggiornamenti dei template e le query che i cambiamenti fatti finora hanno programmato.",
