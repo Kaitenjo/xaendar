@@ -170,7 +170,7 @@ function renderBranch(context: _Context, config: BlockConfig, container: number,
   if (branch.base === undefined) {
     // The scope of the branch, held by the container only once rendered (see `startBlockRender`)
     const outer = startBlockRender();
-    let scope: _Context;
+    let scope: _Context | undefined;
     try {
       scope = branch.block(parentNode, context, anchor, nodeStrategy);
     } catch (error) {
