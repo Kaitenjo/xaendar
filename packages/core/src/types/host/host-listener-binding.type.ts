@@ -12,9 +12,9 @@ export type HostListenerBinding = {
    */
   readonly name: string,
   /**
-   * The target listened to instead of the host element: `window` or `document`, left out for the host element.
+   * The target listened to instead of the host element: `window`, `document` or `visualViewport`, left out for the host element.
    */
-  readonly target?: 'window' | 'document',
+  readonly target?: 'window' | 'document' | 'visualViewport',
   /**
    * The options the listener is added with.
    */

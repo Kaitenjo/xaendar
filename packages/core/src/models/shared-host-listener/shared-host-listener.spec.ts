@@ -52,6 +52,35 @@ describe('SharedHostListener', () => {
     expect(SharedHostListener.of(createBinding('other'))).not.toBe(shared);
   });
 
+  it('listens once its target exists, a visualViewport missing at the first owner', () => {
+    const binding = createBinding('resize', { target: 'visualViewport' });
+    const viewport = new EventTarget();
+    const first = vi.fn();
+    const second = vi.fn();
+    vi.stubGlobal('visualViewport', undefined);
+
+    listen(binding, first);
+    vi.stubGlobal('visualViewport', viewport);
+    listen(binding, second);
+    viewport.dispatchEvent(new Event('resize'));
+
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    for (let i = 0; i < added.length; i++) {
+      added[i].dispose();
+    }
+
+    added.length = 0;
+    viewport.dispatchEvent(new Event('resize'));
+    expect(second).toHaveBeenCalledOnce();
+
+    vi.stubGlobal('visualViewport', null);
+    listen(binding);
+    expect(() => added[0].dispose()).not.toThrow();
+    added.length = 0;
+    vi.unstubAllGlobals();
+  });
+
   it('gives a listener the shared listener it found for it before', () => {
     const binding = createBinding('cached');
 

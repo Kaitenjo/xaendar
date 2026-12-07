@@ -117,14 +117,19 @@ export class SharedHostListener {
   }
 
   /**
-   * Adds an entry, called from the next event on: the first one registers the native listener.
+   * Adds an entry, called from the next event on: the first one registers the native listener, or the next one once
+   * the target exists (`visualViewport` is `null` in a document not fully active, missing in some environments).
    *
    * @param run - The entry.
    */
   public add(run: SharedHostListenerRun): void {
-    if (this._count++ === 0) {
-      this._listening = globalThis[this._target];
-      this._listening.addEventListener(this._name, this, this._options);
+    this._count++;
+    if (!this._listening) {
+      const target = globalThis[this._target] as EventTarget | null | undefined;
+      if (target) {
+        target.addEventListener(this._name, this, this._options);
+        this._listening = target;
+      }
     }
 
     const runs = this._runs;
@@ -152,7 +157,7 @@ export class SharedHostListener {
     run.index = -1;
     this._runs[index] = null;
     if (--this._count === 0) {
-      this._listening!.removeEventListener(this._name, this, this._options);
+      this._listening?.removeEventListener(this._name, this, this._options);
       this._listening = null;
       this._empty();
     }
