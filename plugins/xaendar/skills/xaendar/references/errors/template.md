@@ -163,13 +163,13 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
-- **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512.
-- **Fix:** Move part of the content into a child component or a <template> rendered with @render.
+- **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512, or an @if followed by more than 512 @else if, each branch being nested in the one before it.
+- **Fix:** Move part of the content into a child component or a <template> rendered with @render; write a long chain of @else if as a @switch.
 
 ### `[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`
 
-- **Cause:** An expression so deeply nested (thousands of chained operators, calls or parentheses, often generated) that compiling it would exhaust the stack.
-- **Fix:** Split it into several @let, or compute it in a member of the component.
+- **Cause:** An expression, or the type of a cast or of a parameter of a template, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.
+- **Fix:** Split it into several @let, compute it in a member of the component, or name a part of the type with a type alias.
 
 ### `[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.`
 
@@ -196,14 +196,19 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An end tag with no element of that name open where it is written: a stray one, one written twice, or one closing a void element.
 - **Fix:** Remove it, or open the element before it: elements close in the order they are opened.
 
+### ``[Parser] '}' closes the block holding <p>, which is still open: write </p> before it, or the brace as text, &rbrace; or { '}' }``
+
+- **Cause:** A } in the content of an element written in a block: there it closes the block, while the element opened in the block is still open. Outside of blocks a } in a text is text.
+- **Fix:** Close the element before the }, or write the brace as text: &rbrace; or { '}' }.
+
 ### `[Parser] @else must follow the block of an @if or of an @else if`
 
-- **Cause:** An @else or @else if not following the block of an @if: text or an element between them, or a second @else.
+- **Cause:** An @else or @else if not following the block of an @if: text or an element between them, a second @else, or one among the attributes of an element following no conditional binding.
 - **Fix:** Put it right after the closing brace of the @if or of the @else if.
 
 ### `[Parser] @case must be written inside the braces of a @switch`
 
-- **Cause:** A @case or @default outside of a @switch, or after its closing brace.
+- **Cause:** A @case or @default outside of a @switch, after its closing brace, or among the attributes of an element outside of a conditional @switch.
 - **Fix:** Move it inside the braces of the @switch it belongs to.
 
 ### `[Parser] Attribute "title" is bound more than once on <p>`
