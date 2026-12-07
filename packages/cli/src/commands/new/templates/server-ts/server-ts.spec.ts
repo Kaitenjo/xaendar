@@ -1,6 +1,35 @@
 import { isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { ScriptTarget, transpileModule } from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { serverTs } from './server-ts';
+
+/**
+ * The folder of the build of the browser the server reads.
+ */
+const CLIENT_DIR = resolve('/app/dist/client');
+
+/**
+ * Runs the function of the generated server reading the files of the build, as the server runs it.
+ *
+ * @param files - The files the build holds, relative to its folder: reading one gives its path.
+ * @returns A function reading the file the path of a URL names.
+ */
+function createReadBuildFile(files: string[]): (url: string) => Promise<string | undefined> {
+  const source = /async function readBuildFile[\s\S]+?\n}\n/.exec(serverTs('my-app-root'))![0];
+  const { outputText } = transpileModule(source, { compilerOptions: { target: ScriptTarget.ES2022 } });
+  const paths = new Set(files.map(file => join(CLIENT_DIR, file)));
+  const readFile = async (path: string): Promise<string> => {
+    if (!paths.has(path)) {
+      throw new Error(`ENOENT: ${path}`);
+    }
+
+    return path;
+  };
+  const readBuildFile = new Function('CLIENT_DIR', 'INDEX', 'join', 'normalize', 'relative', 'isAbsolute', 'sep', 'readFile', `${outputText}\nreturn readBuildFile;`)(
+    CLIENT_DIR, join(CLIENT_DIR, 'index.html'), join, normalize, relative, isAbsolute, sep, readFile
+  ) as (pathname: string) => Promise<string | undefined>;
+  return url => readBuildFile(new URL(url, 'http://localhost').pathname);
+}
 
 describe('serverTs()', () => {
   it('renders the pages with the entry built for the server, in place of the outlet of the index.html of the build', () => {
@@ -51,24 +80,32 @@ describe('serverTs()', () => {
     expect(serverTs('my-app-root')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
   });
 
-  it('serves the files of the build, never one outside of it', () => {
+  it('serves the files of the build, a 404 for a missing one, and renders a page for any other path', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('throw new Error(`${pathname} is outside of the build`);');
+    expect(content).toContain('const content = await readBuildFile(pathname);');
+    expect(content).toContain('if (extension !== \'.html\' && Object.hasOwn(CONTENT_TYPES, extension)) {\n    response.writeHead(404).end();');
+    expect(content).toContain('\'.html\': \'text/html; charset=utf-8\'');
     expect(content).toContain('}).listen(port, () => console.log(`Listening on http://localhost:${port}`));');
   });
 
-  it('refuses a path going up out of the build, also encoded so that the URL keeps it, and serves the others', () => {
-    // The code reading the path of a file and refusing it outside of the build, run as the server runs it
-    const check = /(const path = [^\n]+\n[\s\S]+?\n\s+if \(([^\n]+)\) \{)/.exec(serverTs('my-app-root'))!;
-    const readPath = new Function('CLIENT_DIR', 'pathname', 'join', 'normalize', 'relative', 'isAbsolute', 'sep', `${check[1]} return null; } return path;`) as (...args: unknown[]) => string | null;
-    const clientDir = resolve('/app/dist/client');
-    const serve = (url: string): string | null => readPath(clientDir, new URL(url, 'http://localhost').pathname, join, normalize, relative, isAbsolute, sep);
+  it('reads the files of the build, a dot in their path or not, never index.html, a folder or a path that cannot be decoded', async () => {
+    const read = createReadBuildFile(['assets/index.js', 'legal/terms.html', 'index.html', 'LICENSE']);
 
-    expect(serve('/assets/index.js')).toBe(join(clientDir, 'assets', 'index.js'));
-    expect(serve('/%2e%2e/client-old/secret.js')).toBe(join(clientDir, 'client-old', 'secret.js'));
-    expect(serve('/..%2Fclient-old%2Fsecret.js')).toBeNull();
-    expect(serve('/..%2F..%2Fetc%2Fpasswd.txt')).toBeNull();
-    expect(serve('/..%2Fclient.js')).toBeNull();
+    expect(await read('/assets/index.js')).toBe(join(CLIENT_DIR, 'assets', 'index.js'));
+    expect(await read('/legal/terms.html')).toBe(join(CLIENT_DIR, 'legal', 'terms.html'));
+    expect(await read('/LICENSE')).toBe(join(CLIENT_DIR, 'LICENSE'));
+    expect(await read('/users/john.doe')).toBeUndefined();
+    expect(await read('/index.html')).toBeUndefined();
+    expect(await read('/%E0%A4%A')).toBeUndefined();
+  });
+
+  it('refuses a path going up out of the build, also encoded so that the URL keeps it, and serves the others', async () => {
+    const read = createReadBuildFile(['client-old/secret.js', '../client-old/secret.js', '../../etc/passwd.txt', '../client.js']);
+
+    expect(await read('/%2e%2e/client-old/secret.js')).toBe(join(CLIENT_DIR, 'client-old', 'secret.js'));
+    expect(await read('/..%2Fclient-old%2Fsecret.js')).toBeUndefined();
+    expect(await read('/..%2F..%2Fetc%2Fpasswd.txt')).toBeUndefined();
+    expect(await read('/..%2Fclient.js')).toBeUndefined();
   });
 });

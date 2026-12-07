@@ -6,7 +6,9 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * dependency.
  *
  * It serves the files of the build of the browser as they are, and renders every other page with the entry built for the
- * server, in place of `<!--xd-ssr-->` in `index.html`, giving it the path of the request with its query string, which
+ * server, in place of `<!--xd-ssr-->` in `index.html`: a path naming no file of the build is a page, a dot in it
+ * included (`/users/john.doe`), but for the extensions of the files of a build (`.js`, `.css`…), which get a 404. The
+ * entry receives the path of the request with its query string, which
  * keeps the origin of any base it is resolved against: a request for `//evil.com/x` is not a URL of `evil.com`, and a
  * target that cannot be parsed is the root rather than an error stopping the server. A page the server fails to render
  * gets the root component without content, which the browser renders. An entry built without `render` stops the server
@@ -39,10 +41,17 @@ const SERVER_ENTRY = new URL('./dist/server/entry-server.js', import.meta.url).h
 const FALLBACK = '<${componentName}></${componentName}>';
 
 /**
- * The content type of the files of the build, by extension.
+ * The template of the pages, never served as it is.
+ */
+const INDEX = join(CLIENT_DIR, 'index.html');
+
+/**
+ * The content type of the files of the build, by extension: a path ending with one of them, \`.html\` aside, names a
+ * file, missing when the build holds none, rather than a page.
  */
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css',
+  '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
   '.jpg': 'image/jpeg',
   '.js': 'text/javascript',
@@ -61,26 +70,42 @@ if (!render) {
 
 const port = Number(process.env.PORT ?? 3000);
 
+/**
+ * Reads the file of the build of the browser a path names, never one outside of the build: one its path reaches going
+ * up (an encoded ..%2F), or on another root.
+ *
+ * @param pathname - The path of the request, still encoded.
+ * @returns The content of the file, \`undefined\` when the path names none, a folder or \`index.html\`.
+ */
+async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
+  try {
+    const path = normalize(join(CLIENT_DIR, decodeURIComponent(pathname)));
+    const inside = relative(CLIENT_DIR, path);
+    if (path === INDEX || inside === '..' || inside.startsWith(\`..\${sep}\`) || isAbsolute(inside)) {
+      return undefined;
+    }
+
+    return await readFile(path);
+  } catch {
+    // A path that cannot be decoded, a missing file or a folder
+    return undefined;
+  }
+}
+
 createServer(async (request, response) => {
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
   const { pathname } = new URL(url, 'http://localhost');
   const extension = extname(pathname);
-  if (extension && extension !== '.html') {
-    try {
-      const path = normalize(join(CLIENT_DIR, decodeURIComponent(pathname)));
-      // Never a file outside of the build: one its path reaches going up (an encoded ..%2F), or on another root
-      const inside = relative(CLIENT_DIR, path);
-      if (inside === '..' || inside.startsWith(\`..\${sep}\`) || isAbsolute(inside)) {
-        throw new Error(\`\${pathname} is outside of the build\`);
-      }
+  const content = await readBuildFile(pathname);
+  if (content) {
+    response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' });
+    response.end(content);
+    return;
+  }
 
-      const content = await readFile(path);
-      response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' });
-      response.end(content);
-    } catch {
-      response.writeHead(404).end();
-    }
+  if (extension !== '.html' && Object.hasOwn(CONTENT_TYPES, extension)) {
+    response.writeHead(404).end();
     return;
   }
 
