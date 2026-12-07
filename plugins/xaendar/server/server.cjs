@@ -20492,6 +20492,7 @@ function forEachExpressionChild(node, callback) {
 // ../packages/compiler/src/parser/utils/expression-validator/expression-validator.ts
 var EXPRESSION_PREFIX = "const x = ";
 var MISSING_EXPRESSION_CODES = /* @__PURE__ */ new Set([1109, 1135]);
+var LINE_BREAK = /[\r\n]/;
 var LOGICAL_OPERATORS = /* @__PURE__ */ new Set([import_typescript2.SyntaxKind.BarBarToken, import_typescript2.SyntaxKind.AmpersandAmpersandToken]);
 var MAX_EXPRESSION_DEPTH = 256;
 var TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH} operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`;
@@ -20613,9 +20614,15 @@ function isAllowedNode(node) {
       const { operator } = node;
       return operator !== import_typescript2.SyntaxKind.PlusPlusToken && operator !== import_typescript2.SyntaxKind.MinusMinusToken;
     }
-    // An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error
-    case import_typescript2.SyntaxKind.TaggedTemplateExpression:
-      return !(0, import_typescript2.isOptionalChain)(node.tag);
+    /*
+      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. A tagged template is written on one
+      line: the generated code is indented line by line, and the line breaks its tag reads as written cannot be
+      written otherwise (an untagged literal is written on one line by the generators, with the same value)
+    */
+    case import_typescript2.SyntaxKind.TaggedTemplateExpression: {
+      const { tag, template } = node;
+      return !(0, import_typescript2.isOptionalChain)(tag) && !LINE_BREAK.test(template.getText());
+    }
     // ---- Literals ----
     case import_typescript2.SyntaxKind.StringLiteral:
     case import_typescript2.SyntaxKind.NumericLiteral:
@@ -20764,7 +20771,7 @@ function buildDisallowedMessage(node) {
     case import_typescript2.SyntaxKind.PostfixUnaryExpression:
       return "'++' and '--' are not allowed inside template expressions: they assign.";
     case import_typescript2.SyntaxKind.TaggedTemplateExpression:
-      return "An optional chain cannot tag a template literal, e.g. a?.b`text`.";
+      return (0, import_typescript2.isOptionalChain)(node.tag) ? "An optional chain cannot tag a template literal, e.g. a?.b`text`." : "A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).";
     case import_typescript2.SyntaxKind.ThisKeyword:
     case import_typescript2.SyntaxKind.SuperKeyword:
       return `'${node.kind === import_typescript2.SyntaxKind.ThisKeyword ? "this" : "super"}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
@@ -20805,9 +20812,9 @@ var LINE_LITERALS = /* @__PURE__ */ new Set([
   import_typescript4.SyntaxKind.TemplateMiddle,
   import_typescript4.SyntaxKind.TemplateTail
 ]);
-var LINE_BREAK = /[\r\n]/;
+var LINE_BREAK2 = /[\r\n]/;
 var LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
-var LITERAL_LINE_BREAKS = /\\(?:\r\n|[^])|\r\n?|\n/g;
+var LITERAL_LINE_BREAKS = /(\\0)(?=(?:\\(?:\r\n|[\r\n\u2028\u2029]))+\d)|\\(?:\r\n|[^])|\r\n?|\n/g;
 var ROOT_NODE = "root";
 function isBrowserOnlyGlobal(name) {
   return BROWSER_GLOBAL_IDENTIFIERS.has(name) && (!Object.hasOwn(import_globals.default.node, name) || USER_AGENT_GLOBALS.has(name));
@@ -20953,13 +20960,24 @@ function containsTypeScriptSyntax(node) {
   return (0, import_typescript4.isNonNullExpression)(node) || (0, import_typescript4.isAsExpression)(node) || ((0, import_typescript4.forEachChild)(node, containsTypeScriptSyntax) ?? false);
 }
 function containsLiteralOnLines(node) {
-  return LINE_BREAK.test(node.getText()) && hasLiteralOnLines(node);
+  return LINE_BREAK2.test(node.getText()) && hasLiteralOnLines(node);
 }
 function hasLiteralOnLines(node) {
-  return LINE_LITERALS.has(node.kind) ? LINE_BREAK.test(node.getText()) : (0, import_typescript4.forEachChild)(node, hasLiteralOnLines) ?? false;
+  return LINE_LITERALS.has(node.kind) ? LINE_BREAK2.test(node.getText()) : (0, import_typescript4.forEachChild)(node, hasLiteralOnLines) ?? false;
 }
 function writeOnOneLine(text) {
-  return text.replace(LITERAL_LINE_BREAKS, (match) => match[0] !== "\\" ? "\\n" : LINE_TERMINATOR.test(match[1]) ? "" : match);
+  return text.replace(LITERAL_LINE_BREAKS, (match, nul, offset) => {
+    if (nul) {
+      return "\\x00";
+    }
+    if (match[0] !== "\\") {
+      return "\\n";
+    }
+    if (!LINE_TERMINATOR.test(match[1])) {
+      return match;
+    }
+    return text[offset + match.length] === "{" ? "\\" : "";
+  });
 }
 function needsResolution(node, parent, generatorContext, options) {
   const { text } = node;
@@ -29702,7 +29720,7 @@ function typeCheckBlock(children, processNode, context) {
 
 // ../packages/compiler/src/type-checker/utils/cast/cast.utils.ts
 var CAST_OPENING = "((";
-var LINE_BREAK2 = /[\n\r\u2028\u2029]/;
+var LINE_BREAK3 = /[\n\r\u2028\u2029]/;
 function castExpression(expression, resolved, segments, { text, span }) {
   for (let i2 = 0; i2 < segments.length; i2++) {
     const { columnStart, columnEnd, original } = segments[i2];
@@ -29737,7 +29755,7 @@ function blankComments(text) {
 function blank(comment) {
   let blanked = "";
   for (let i2 = 0; i2 < comment.length; i2++) {
-    blanked = `${blanked}${LINE_BREAK2.test(comment[i2]) ? comment[i2] : " "}`;
+    blanked = `${blanked}${LINE_BREAK3.test(comment[i2]) ? comment[i2] : " "}`;
   }
   return blanked;
 }
