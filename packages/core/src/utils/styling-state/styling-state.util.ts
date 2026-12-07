@@ -18,6 +18,12 @@ import { hostKeys, hostString, templateKeys, templateString } from '../styling-o
 const TOKEN_SEPARATOR = /[\t\n\f\r ]+/;
 
 /**
+ * What a value may hold that does not end with it inside the text of the declarations: a `;` ending its declaration, a
+ * quote, a bracket or a comment left open, an escape.
+ */
+const OPEN_IN_TEXT = /[;"'([{\\]|\/\*/;
+
+/**
  * Gives the state merging the sources of an attribute of an element, if two of them had an opinion on the same key.
  *
  * @param element - The element.
@@ -272,10 +278,12 @@ export function applyDirectStyling(element: Element, attribute: StylingAttribute
  * Writes the whole attribute of an element not holding it yet, written by a single source: the classes present, or the
  * declarations, by the opinions of the source, the keys bound one by one winning over the string.
  *
- * N.B. A value holding a `;` is set alone with `setProperty`, after the attribute, as every later change sets it: a
- * value bound to a single key (`[style.color]="{ color }"`) may come from a user, and joined into the text of the
- * attribute it would end its declaration and add others (`red; position: fixed; inset: 0`), which `setProperty` rejects
- * along with the value. Do not write such a value into the text of the attribute.
+ * N.B. A value holding a `;`, a quote, a bracket, a backslash or a `/*` is set alone with `setProperty`, after the
+ * attribute, as every later change sets it: a value bound to a single key (`[style.color]="{ color }"`) may come from a
+ * user, and joined into the text of the attribute a `;` would end its declaration and add others (`red; position:
+ * fixed; inset: 0`), which `setProperty` rejects along with the value, while a quote, a bracket or a comment left open
+ * (`"Open Sans`, `calc(10px`), which `setProperty` closes, would take the declarations after it. Do not write such a
+ * value into the text of the attribute.
  *
  * @param element - The element, without the attribute.
  * @param attribute - The attribute.
@@ -291,7 +299,7 @@ export function writeStylingAttribute(element: Element, attribute: StylingAttrib
     if (value === true) {
       text = text ? `${text} ${key}` : key;
     } else if (typeof value === 'string') {
-      if (value.includes(';')) {
+      if (OPEN_IN_TEXT.test(value)) {
         separate ? separate.push(key, value) : separate = [key, value];
       } else {
         text = text ? `${text} ${key}: ${value};` : `${key}: ${value};`;

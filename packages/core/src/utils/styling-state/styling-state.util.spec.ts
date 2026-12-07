@@ -376,6 +376,17 @@ describe('writeStylingAttribute', () => {
     expect(element.style.getPropertyValue('background-image')).toBe('url("a;b")');
   });
 
+  it('sets alone a value leaving a quote, a bracket or a comment open, which takes no declaration after it', () => {
+    const element = document.createElement('div');
+    const values = ['"Open Sans', "'abc", 'calc(10px', 'a[b', 'a{b', 'a /* b', 'a\\'];
+    const setProperty = vi.spyOn(element.style, 'setProperty');
+    writeStylingAttribute(element, 'style', ['color', 'red', ...values.flatMap((value, i) => [`--k${i}`, value]), 'width', '1px'], null);
+
+    expect(setProperty.mock.calls.map(([key, value]) => [key, value])).toEqual(values.map((value, i) => [`--k${i}`, value]));
+    expect(element.style.getPropertyValue('color')).toBe('red');
+    expect(element.style.getPropertyValue('width')).toBe('1px');
+  });
+
   it('writes nothing without opinions present', () => {
     const element = document.createElement('div');
     writeStylingAttribute(element, 'class', ['a', false], null);
