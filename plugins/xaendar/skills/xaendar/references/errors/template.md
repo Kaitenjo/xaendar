@@ -168,7 +168,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`
 
-- **Cause:** An expression, or the type of a cast or of a parameter of a template, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.
+- **Cause:** An expression, or the type of a cast, of a parameter of a template or a type argument of an element or a directive, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.
 - **Fix:** Split it into several @let, compute it in a member of the component, or name a part of the type with a type alias.
 
 ### `[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.`
