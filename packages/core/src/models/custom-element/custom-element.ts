@@ -468,12 +468,16 @@ export class CustomElement extends HTMLElement {
     }
 
     this._state = 'destroyed';
-    // The component is disposed also when `onDestroy` throws, whose error the browser then reports
+    // The component is disposed also when `onDestroy` throws, whose error is reported as the browser reports the one of
+    // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,
+    // which stops halfway
     try {
       this.onDestroy?.();
-    } finally {
-      this._dispose();
+    } catch (error) {
+      reportError(error);
     }
+
+    this._dispose();
   }
 
   /**

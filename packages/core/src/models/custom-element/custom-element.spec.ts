@@ -634,22 +634,35 @@ describe('CustomElement', () => {
       expect(calls).toEqual(['onDestroy', 'clear', 'dispose']);
     });
 
-    it('does not keep the component from being disposed when it throws, its error thrown afterwards', () => {
+    it('does not keep the component from being disposed when it throws, nor the removal from going on, its error reported in a microtask', () => {
       const calls = new Array<string>();
+      const error = new Error('destroy');
       const { element } = createWithHooks({
         onInit: element => {
           element.effect(() => undefined, { onCleanup: () => calls.push('dispose') });
         },
         onDestroy: () => {
-          throw new Error('destroy');
+          throw error;
         },
         onClear: () => calls.push('clear')
       });
-      document.body.appendChild(element);
+      const holder = document.body.appendChild(document.createElement('div'));
+      const parent = holder.appendChild(document.createElement('div'));
+      parent.appendChild(element);
+      parent.appendChild(document.createElement('b'));
+      const queued = new Array<() => void>();
+      const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => queued.push(callback));
 
-      expect(() => element.disconnectedCallback()).toThrow('destroy');
+      try {
+        parent.replaceChildren();
+      } finally {
+        queue.mockRestore();
+      }
+
+      expect(parent.childNodes).toHaveLength(0);
       expect(calls).toEqual(['clear', 'dispose']);
-      element.remove();
+      expect(() => queued.forEach(callback => callback())).toThrow(error);
+      holder.remove();
       expect(calls).toEqual(['clear', 'dispose']);
     });
   });
