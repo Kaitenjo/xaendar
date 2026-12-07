@@ -311,17 +311,30 @@ function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameS
 
 /**
  * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements)
- * holds no block, `@render` or element with a structural directive: the comments marking them in the HTML rendered on
- * the server would be text there, shown and submitted, and the browser would find none of them to hydrate.
+ * holds no block, `@render` or element with a structural directive, however deep: the comments marking them in the HTML
+ * rendered on the server would be text there, shown and submitted, and the browser would find none of them to hydrate.
+ * Nor does it hold an element, which the HTML of the server would show as text, but in a `<noscript>`, whose content
+ * an agent without scripts reads as HTML.
  *
  * @param tagName - The tag name of the element.
  * @param children - The nodes of its content.
- * @throws If one of the nodes is a block, a `@render` or an element with a structural directive.
+ * @throws If one of the nodes is a block, a `@render` or an element with a structural directive, or an element out of a
+ *   `<noscript>`.
  */
 function assertTextContent(tagName: string, children: readonly ASTNode[]): void {
-  const block = children.find(child => MARKED_NODES.has(child.type) || (child.type === ASTNodeType.Element && isStructuralElement(child)));
-  if (block) {
-    throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: block.span });
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (MARKED_NODES.has(child.type) || (child.type === ASTNodeType.Element && isStructuralElement(child))) {
+      throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: child.span });
+    }
+
+    if (child.type === ASTNodeType.Element) {
+      if (tagName.toLowerCase() !== 'noscript') {
+        throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`, { cause: child.nameSpan });
+      }
+
+      assertTextContent(tagName, child.children);
+    }
   }
 }
 
