@@ -26328,6 +26328,7 @@ function parseElement(cursor, parseNode, token) {
   switch (peekedTokenType) {
     // Consume TAG_OPEN_END if present: <div>
     case 3 /* TAG_OPEN_END */:
+      assertNotVoid(tagName, cursor.namespace, nameSpan);
       cursor.advance();
       break;
     // Handle self-closing tags: <div />
@@ -26365,6 +26366,11 @@ function assertAllowedTag(tagName, nameSpan) {
       throw new Error(`<${tagName}> cannot be written in a template: the code of a component goes in its class, the scripts of the page in its HTML`, { cause: nameSpan });
     case "style":
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+  }
+}
+function assertNotVoid(tagName, parentNamespace, nameSpan) {
+  if (getElementNamespace(tagName, parentNamespace) === "html" && isVoidElement(tagName.toLowerCase())) {
+    throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
   }
 }
 function assertTextContent(tagName, children) {
