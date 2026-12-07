@@ -408,8 +408,13 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] A <template> cannot declare a shadow root with "shadowrootmode": the server writes the shadow root of each component`
 
-- **Cause:** A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable.
+- **Cause:** A standard <template> element with shadowrootmode, shadowrootclonable, shadowrootdelegatesfocus or shadowrootserializable, in any case, also written with `attr.`.
 - **Fix:** Remove the attribute: a component has its own shadow root, written by the server when it renders it.
+
+### `[Parser] <TEMPLATE> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`
+
+- **Cause:** A <template> of HTML written with an upper case letter: the parser of the browser reads it as a <template>, whose children are its content, while the browser would create an element holding them.
+- **Fix:** Write it in lower case, `<template>`.
 
 ### `[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it`
 
