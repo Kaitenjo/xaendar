@@ -165,6 +165,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] '}' closes the block holding <p>, which is still open: write </p> before it, or the brace as text, &rbrace; or { '}' }",
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.",
     page: 'templates/element-refs'
   },
@@ -232,6 +237,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'Lexer',
     message: '[Lexer] The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"',
     page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+    page: 'templates/overview'
   },
   {
     phase: 'Parser',

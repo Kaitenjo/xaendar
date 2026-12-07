@@ -4999,12 +4999,16 @@
       "cause": "Un tag di chiusura senza un elemento con quel nome aperto dove è scritto: uno di troppo, uno scritto due volte, o uno che chiude un elemento void.",
       "fix": "Rimuovilo, oppure apri l’elemento prima di esso: gli elementi si chiudono nell’ordine in cui sono aperti."
     },
+    "[Parser] '}' closes the block holding <p>, which is still open: write </p> before it, or the brace as text, &rbrace; or { '}' }": {
+      "cause": "Una } nel contenuto di un elemento scritto in un blocco: lì chiude il blocco, mentre l’elemento aperto nel blocco è ancora aperto. Fuori dai blocchi una } in un testo è testo.",
+      "fix": "Chiudi l’elemento prima della }, o scrivi la graffa come testo: &rbrace; o { '}' }."
+    },
     "[Parser] @else must follow the block of an @if or of an @else if": {
-      "cause": "Un @else o un @else if che non segue il blocco di un @if: testo o un elemento in mezzo, o un secondo @else.",
+      "cause": "Un @else o un @else if che non segue il blocco di un @if: testo o un elemento in mezzo, un secondo @else, o uno tra gli attributi di un elemento che non segue nessun binding condizionale.",
       "fix": "Mettilo subito dopo la graffa di chiusura dell’@if o dell’@else if."
     },
     "[Parser] @case must be written inside the braces of a @switch": {
-      "cause": "Un @case o un @default fuori da uno @switch, o dopo la sua graffa di chiusura.",
+      "cause": "Un @case o un @default fuori da uno @switch, dopo la sua graffa di chiusura, o tra gli attributi di un elemento fuori da uno @switch condizionale.",
       "fix": "Spostalo dentro le graffe dello @switch a cui appartiene."
     },
     "[Parser] Attribute \"title\" is bound more than once on <p>": {
@@ -5567,9 +5571,13 @@
       "cause": "Un valore che inizia con un’espressione seguita da testo o da una seconda espressione, es. title=\"{ name } b\".",
       "fix": "Lega una sola espressione: un template literal unisce testo e valori, es. title=\"{ `${name} b` }\". Un valore che non inizia con una graffa è statico, e le sue graffe restano testo."
     },
+    "[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template": {
+      "cause": "Un template che annida più di 512 livelli di elementi, blocchi e binding condizionali (il parser HTML smette di annidare elementi oltre 512), o un @if seguito da più di 512 @else if, ogni ramo annidato in quello prima.",
+      "fix": "Sposta parte del contenuto in un componente figlio o in un <template> mostrato con @render; scrivi una lunga catena di @else if come uno @switch."
+    },
     "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
-      "cause": "Un’espressione annidata così a fondo (migliaia di operatori, chiamate o parentesi in catena, spesso generate) che compilarla esaurirebbe lo stack.",
-      "fix": "Dividila in più @let, oppure calcolala in un membro del componente."
+      "cause": "Un’espressione, o il tipo di un cast o di un parametro di un template, annidata così a fondo (migliaia di operatori, chiamate, cast o parentesi concatenati, spesso generati) che compilarla esaurirebbe lo stack.",
+      "fix": "Dividila in più @let, calcolala in un membro del componente, o dai un nome a una parte del tipo con un type alias."
     },
     "[TypeChecker] Template \"row\" is declared among HTML elements, and its content cannot be rendered among SVG elements: declare it in the namespace it is rendered in": {
       "cause": "Un @render dentro un <svg> (o un <math>) di un template dichiarato tra elementi HTML, o viceversa: il contenuto viene creato nel namespace della dichiarazione. La build lo segnala anche come [Generator].",
