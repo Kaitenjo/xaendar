@@ -7,8 +7,9 @@ import type { DeferRun } from '../../types/defer-run.type';
 import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fixture.type';
 import type { DeferBlockState } from '../../types/defer-testing/defer-block-state.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
+import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
-import { addCleanup, blockAnchor, blockParent, clear, containerSlot, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup } from '../context/context.util';
+import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTriggers, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
@@ -88,7 +89,7 @@ export function _defer(parentNode: HTMLElement, parentContext: _Context, referen
 
   // The placeholder the server rendered is adopted
   if (block.placeholder) {
-    parentContext[slot + CONTENT] = block.placeholder(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, ''));
+    renderPart(parentContext, slot, block.placeholder, parentNode, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, ''));
   }
   nodeStrategy.close(parentNode, nodeBlock);
   // Without a minimum the time stays 0, already passed: no number is allocated for the time it is rendered at
@@ -263,9 +264,37 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
       clear(shown);
     }
 
-    const position = parentContext[slot + POSITION] as Node;
-    parentContext[slot + CONTENT] = part ? part(blockParent(position) as HTMLElement, parentContext, blockAnchor(position), CREATE_NODES, failure) : null;
+    parentContext[slot + CONTENT] = null;
+    if (part) {
+      const position = parentContext[slot + POSITION] as Node;
+      renderPart(parentContext, slot, part, blockParent(position) as HTMLElement, blockAnchor(position), CREATE_NODES, failure);
+    }
   });
+}
+
+/**
+ * Renders a part of a block into its container. A part throwing halfway is cleared, its nodes removed (see
+ * `startBlockRender`), and the container holds none: its nodes would stay when the block is removed.
+ *
+ * @param parentContext - The scope holding the block.
+ * @param slot - The first slot of the container of the block.
+ * @param part - Renders the part.
+ * @param parentNode - The node the part is rendered into.
+ * @param anchor - The node the nodes of the part are inserted before, `null` to append them.
+ * @param nodeStrategy - How the nodes of the part are got.
+ * @param failure - The error the modules failed to load with, for the `@error`.
+ */
+function renderPart(parentContext: _Context, slot: number, part: NonNullable<DeferBlock['error']>, parentNode: HTMLElement, anchor: Node | null, nodeStrategy: NodeStrategy, failure?: unknown): void {
+  const outer = startBlockRender();
+  try {
+    parentContext[slot + CONTENT] = part(parentNode, parentContext, anchor, nodeStrategy, failure);
+  } catch (error) {
+    parentContext[slot + CONTENT] = null;
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
 }
 
 /**

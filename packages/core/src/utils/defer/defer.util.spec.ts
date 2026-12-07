@@ -89,6 +89,15 @@ const part = (tagName: string, events?: RenderElementEvent[]) => vi.fn((parentNo
 });
 
 /**
+ * A part rendering an element, then throwing.
+ */
+const throwingPart = (tagName: string) => (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy): Context => {
+  const context = _scope(parentContext, STRUCTURAL_LAYOUT, nodeStrategy);
+  _renderElement(parentNode, context, anchor as Comment | null, { tagName, slot: HEADER });
+  throw new Error(`<${tagName}> failed`);
+};
+
+/**
  * A part rendering a text alone.
  */
 const textPart = (text: string) => (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy) => {
@@ -407,6 +416,16 @@ describe('_defer', () => {
       expect(reportError).toHaveBeenCalledWith(failure);
     });
 
+    it('removes the nodes of a @placeholder throwing halfway, the block holding none of them', () => {
+      const element = parent();
+      const root = createRoot();
+
+      expect(() => _defer(element, root, null, { triggers: ['interaction'], content: part('b'), placeholder: throwingPart('i') })).toThrow('<i> failed');
+      expect(element.innerHTML).toBe('<!--defer-->');
+      clear(root);
+      expect(element.innerHTML).toBe('<!--defer-->');
+    });
+
     it('renders the last block of its parent without anchor, each part replacing the previous one at the end of the parent', async () => {
       const element = parent('<p></p>');
       const root = createRoot();
@@ -721,6 +740,25 @@ describe('_defer', () => {
       await expect(block.render('complete')).rejects.toThrow('The @defer is destroyed: it can no longer render its content');
     });
 
+    it('removes the nodes of a part throwing halfway, the block holding none of them, then shows the next part', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], content: throwingPart('b'), placeholder: part('i'), loading: throwingPart('progress'), error: throwingPart('s') });
+      const [block] = getDeferBlocks(element);
+
+      await expect(block.render('loading')).rejects.toThrow('<progress> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      await expect(block.render('error')).rejects.toThrow('<s> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      await block.render('placeholder');
+      expect(shadowRoot.innerHTML).toBe('<i></i><!--defer-->');
+      await expect(block.render('complete')).rejects.toThrow('<b> failed');
+      expect(shadowRoot.innerHTML).toBe('<!--defer-->');
+      expect(block.state).toBe('complete');
+    });
+
     it('finds a block by the component whose template declares it, rendered in the root of another, as by @@portal', async () => {
       setDeferBlockBehavior('manual');
       const element = document.body.appendChild(document.createElement('x-host'));
@@ -773,6 +811,13 @@ describe('_defer', () => {
       expect(clicked).toHaveBeenCalledOnce();
       expect(element.innerHTML).toBe('<b></b><!--/xd-d--><p></p>');
       expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves the nodes of the server to a @placeholder throwing halfway while it adopts them', () => {
+      const element = parent('<!--xd-d--><i></i><!--/xd-d--><p></p>');
+
+      expect(() => _defer(element, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], content: part('b'), placeholder: throwingPart('i') })).toThrow('<i> failed');
+      expect(element.innerHTML).toBe('<i></i><!--/xd-d--><p></p>');
     });
 
     it('removes what the server rendered in the block without a @placeholder, with a warning', () => {
