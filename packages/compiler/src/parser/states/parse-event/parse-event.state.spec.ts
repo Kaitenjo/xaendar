@@ -99,6 +99,18 @@ describe('parseEvent', () => {
     expect(() => run('<a (click)="delete.(1)">')).toThrow(expect.objectContaining({ message: expect.stringContaining('Identifier expected.'), cause: { start: 19, end: 19 } }));
   });
 
+  it.each([
+    ['this', 'this.save', { start: 12, end: 16 }],
+    ['this', 'this', { start: 12, end: 16 }],
+    ['this', 'this[0]', { start: 12, end: 16 }],
+    ['super', 'super.save', { start: 12, end: 17 }]
+  ])('rejects %s heading a handler, where it is written: it read a member named so', (keyword, handler, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({
+      message: `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`,
+      cause
+    }));
+  });
+
   it('throws when the event is not followed by a handler', () => {
     expect(() => runTokens([{ type: TokenType.EVENT, parts: ['click'], span: { start: 0, end: 5 } }])).toThrow('Invalid event format for click');
   });

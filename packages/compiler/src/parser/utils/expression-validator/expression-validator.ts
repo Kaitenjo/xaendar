@@ -180,7 +180,8 @@ export function validateExpression(source: string, templateOffset?: number): Exp
  */
 export function validateHandler(handler: string, templateOffset: number): void {
   const keyword = identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
-  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
+  // `this` and `super` are rejected as in any expression: read as members, `this.save` became `this.this.save`
+  if (keyword !== undefined && keyword !== SyntaxKind.ThisKeyword && keyword !== SyntaxKind.SuperKeyword && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
     validateExpression(`x.${handler}`, templateOffset - 2);
   } else {
     validateExpression(handler, templateOffset);
@@ -467,6 +468,10 @@ function buildDisallowedMessage(node: Node): string {
 
     case SyntaxKind.TaggedTemplateExpression:
       return 'An optional chain cannot tag a template literal, e.g. a?.b`text`.';
+
+    case SyntaxKind.ThisKeyword:
+    case SyntaxKind.SuperKeyword:
+      return `'${node.kind === SyntaxKind.ThisKeyword ? 'this' : 'super'}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
 
     case SyntaxKind.AsExpression:
       return "A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)=\"select($event as MouseEvent)\".";

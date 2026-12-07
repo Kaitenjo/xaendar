@@ -227,6 +227,13 @@ describe('validateExpression', () => {
     });
   });
 
+  it.each([['this', 'this.label'], ['super', 'super.label']])('rejects %s, the members being read by their name', (keyword, source) => {
+    const error = capture(() => validateExpression(`a + ${source}`, 4));
+
+    expect(error.message).toBe(`'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`);
+    expect(error.cause).toEqual({ start: 8, end: 8 + keyword.length });
+  });
+
   describe('nesting', () => {
     const TOO_DEEP = 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component';
 
