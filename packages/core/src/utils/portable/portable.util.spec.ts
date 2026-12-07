@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
-import { _assertPortable } from './portable.util';
+import { _assertPortable, _creatingRow } from './portable.util';
 
 /**
  * Creates a scope holding one container, its parent node and its parent given.
@@ -39,6 +39,23 @@ describe('_assertPortable', () => {
     const message = '<li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row';
     expect(() => _assertPortable(directiveOf(item, row))).toThrow(message);
     expect(() => _assertPortable(directiveOf(item, branch))).toThrow(message);
+  });
+
+  it('throws for an element inserted into the node of a @for creating a row, which its container holds only once rendered', () => {
+    const list = document.createElement('ul');
+    const item = list.appendChild(document.createElement('li'));
+    const inner = item.appendChild(document.createElement('span'));
+    const row = scopeOf(list, scopeOf(list));
+
+    expect(_creatingRow(list)).toBeNull();
+    try {
+      expect(() => _assertPortable(directiveOf(item, row))).toThrow('<li> applies @@portal at the top of a row of a @for');
+      expect(() => _assertPortable(directiveOf(inner, row))).not.toThrow();
+    } finally {
+      expect(_creatingRow(null)).toBe(list);
+    }
+
+    expect(() => _assertPortable(directiveOf(item, row))).not.toThrow();
   });
 
   it('accepts an element inside a row, at the top of a branch of an @if, or of a scope without containers', () => {

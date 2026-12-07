@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { ForConfig } from '../../types/for-config.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -19,6 +20,7 @@ const { _for, _iterationVariables } = forModule;
 const { _if } = await import('../if/if.util');
 const { _bindEffect } = await import('../../signals/effect/effect');
 const { signal } = await import('../../signals');
+const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
@@ -1112,5 +1114,135 @@ describe('_for with rows leaving', () => {
     expect(texts()).toEqual(['none', 'a']);
     await exit('none');
     expect(texts()).toEqual(['a']);
+  });
+});
+
+describe('_for with @@portal in its rows', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  /**
+   * A directive connected in a context, applied to an element, as `@@portal` checks it once rendered.
+   */
+  const directiveOf = (element: Element, context: Context) => ({ element, _context: context }) as unknown as CustomDirective;
+
+  /**
+   * Reads the node marked as the one of a @for creating a row, leaving it marked.
+   */
+  function markedNode(creatingRow = _creatingRow): Node | null {
+    const marked = creatingRow(null);
+    creatingRow(marked);
+    return marked;
+  }
+
+  /**
+   * Renders the item into an `<li>` holding a `<span>`, both checked by `_assertPortable` as they render, as a directive
+   * applied to them would be: the messages of the checks of the `<li>` are kept, by item, and the ones of the `<span>`.
+   */
+  function checkingBody(checks: string[]): Body {
+    return (parentNode, itemContext, text, reference) => {
+      renderItemWithChildren(parentNode, itemContext, text, reference);
+      const li = parentNode.querySelector(`li:nth-child(${[...parentNode.children].findIndex(child => child.textContent === text) + 1})`)!;
+      for (const element of [li, li.appendChild(document.createElement('span'))]) {
+        try {
+          _assertPortable(directiveOf(element, element === li ? itemContext : itemContext[containerSlot(itemContext)] as Context));
+          checks.push(`${text}: ${element.localName} accepted`);
+        } catch (error) {
+          checks.push(`${text}: ${(error as Error).message.slice(0, 50)}`);
+        }
+      }
+    };
+  }
+
+  it('rejects an element at the top of a row as the row renders, in its first run and in a later one, the elements inside it accepted', async () => {
+    const checks = new Array<string>();
+    const { change } = setup(['a'], { body: checkingBody(checks) });
+
+    await change(['a', 'b']);
+
+    expect(checks).toEqual([
+      'a: <li> applies @@portal at the top of a row of a @fo',
+      'a: span accepted',
+      'b: <li> applies @@portal at the top of a row of a @fo',
+      'b: span accepted'
+    ]);
+    // Once the rows are created, the node of the @for is no longer marked
+    expect(markedNode()).toBeNull();
+  });
+
+  it('marks the node of the @for creating a row again once a @for of the row created its own', () => {
+    const marks = new Array<Node | null>();
+    const body: Body = (parentNode, itemContext, _text, reference) => {
+      const li = document.createElement('li');
+      mountNode(li, parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+      _for(li, itemContext, null, {
+        items: () => ['inner'],
+        track: (_context, item) => item as string,
+        block: (_innerParent, innerContext) => {
+          marks.push(markedNode());
+          return itemScope(innerContext);
+        },
+        last: true
+      });
+      marks.push(markedNode());
+    };
+    const { parent } = setup(['a'], { body, variables: null });
+
+    expect(marks).toEqual([parent.firstElementChild, parent]);
+  });
+
+  it('leaves the node of the @for marked no longer once a row throws', async () => {
+    const failing: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text === 'x') {
+        throw new Error('x');
+      }
+    };
+    expect(() => setup(['x'], { body: failing })).toThrow('x');
+    expect(markedNode()).toBeNull();
+
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    const { change } = setup(['a'], { body: failing });
+    await change(['a', 'x']);
+
+    expect(errors).toEqual([new Error('x')]);
+    expect(markedNode()).toBeNull();
+  });
+
+  it('marks nothing in production', async () => {
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    const production = await import('./for.util');
+    const portable = await import('../portable/portable.util');
+    const context = await import('../context/context.util');
+    const signals = await import('../../signals');
+    const parent = document.createElement('ul');
+    const items = signals.signal(['a']);
+    const marks = new Array<Node | null>();
+    const root = context._scope(null, layoutOf(0, 1, 1));
+    production._for(parent, root, null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (_parentNode, parentContext) => {
+        marks.push(markedNode(portable._creatingRow));
+        return context._scope(parentContext, layoutOf(0, 2, 1));
+      },
+      slot: HEADER
+    });
+
+    items.set(['a', 'b']);
+    await flush();
+
+    expect(marks).toEqual([null, null]);
   });
 });

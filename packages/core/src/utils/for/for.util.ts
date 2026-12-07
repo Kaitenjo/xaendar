@@ -8,7 +8,9 @@ import type { IterationVariable } from '../../types/iteration-variable.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import { blockAnchor, blockParent, clear, containerSlot, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, update } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
+import { _creatingRow } from '../portable/portable.util';
 
 /**
  * The block a `@for` opened, read by its first run, which adopts the items of the server (see `renderItems`).
@@ -179,8 +181,16 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
     context[container + CONTENT] = config.empty(parentNode, context, block.anchor, itemNodeStrategy);
   } else {
     const rows = new Array<_Context>(items.length);
-    for (let i = 0; i < items.length; i++) {
-      rows[i] = config.block(parentNode, context, items, i, block.anchor, itemNodeStrategy);
+    // In development, the directives at the top of a row check it as it renders, before the container holds it
+    const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+    try {
+      for (let i = 0; i < items.length; i++) {
+        rows[i] = config.block(parentNode, context, items, i, block.anchor, itemNodeStrategy);
+      }
+    } finally {
+      if (DEV_MODE) {
+        _creatingRow(outer);
+      }
     }
 
     context[container + CONTENT] = rows;
@@ -300,11 +310,16 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
     } else {
       // The nodes the row inserts go between the ones before the reference and the reference
       const before = nextReference ? nextReference.previousSibling : parentNode.lastChild;
+      const outer = DEV_MODE ? _creatingRow(parentNode) : null;
       try {
         row = config.block(parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
       } catch (error) {
         abandonUpdate(parentContext, container, parentNode, before, nextReference, rows, i, sources, oldRows);
         throw error;
+      } finally {
+        if (DEV_MODE) {
+          _creatingRow(outer);
+        }
       }
 
       findItemBounds(parentNode, row);

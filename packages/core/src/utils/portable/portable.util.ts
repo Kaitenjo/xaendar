@@ -4,6 +4,24 @@ import type { _Context } from '../../types/context.type';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
+ * In development, the node a `@for` renders its rows into while it creates one, `null` otherwise (see `_creatingRow`).
+ */
+let rowParentNode: Node | null = null;
+
+/**
+ * Tells, in development, the node a `@for` renders its rows into while it creates one: its container holds a row only
+ * once it is rendered, while the directives at its top check it as it renders (see {@link _assertPortable}).
+ *
+ * @param parentNode - The node the `@for` renders its rows into, or the one given before once the row is created.
+ * @returns The node given before: a row may hold a `@for` creating its own rows.
+ */
+export function _creatingRow(parentNode: Node | null): Node | null {
+  const outer = rowParentNode;
+  rowParentNode = parentNode;
+  return outer;
+}
+
+/**
  * Ensures, in development, that a directive moving its element elsewhere in the DOM (`@@portal` of
  * `@xaendar/directives`) is not applied to an element at the top of a row of a `@for`: the `@for` moves the nodes of a
  * row when the items change, and would put the element back, or take the place of the row from it. An element inside
@@ -21,18 +39,24 @@ export function _assertPortable(directive: CustomDirective): void {
   // The context the template runtime connected the directive with (see `DIRECTIVE_CONNECT`)
   const context = (directive as unknown as { _context: _Context })._context;
   const parentNode = element.parentNode;
-  // A node at the top of the row of the `@for` is inserted into the node the `@for` renders its rows into
-  for (let scope: _Context | null = context; scope && scope[PARENT_NODE] === parentNode; scope = scope[PARENT]) {
+  /*
+    A node at the top of the row of the `@for` is inserted into the node the `@for` renders its rows into: while it
+    creates a row, every node inserted there is at the top of the row
+  */
+  let atTop = rowParentNode !== null && parentNode === rowParentNode;
+  for (let scope: _Context | null = context; !atTop && scope && scope[PARENT_NODE] === parentNode; scope = scope[PARENT]) {
     const parent = scope[PARENT];
-    if (parent && isForRow(parent, scope)) {
-      throw new Error(`<${element.localName}> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row`);
-    }
+    atTop = !!parent && isForRow(parent, scope);
+  }
+
+  if (atTop) {
+    throw new Error(`<${element.localName}> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row`);
   }
 }
 
 /**
- * Tells whether a scope is a row of a `@for` of another one: a container of the other one holds it among its rows, its
- * keys an array (see `_for`).
+ * Tells whether a scope is a row of a `@for` of another one, rendered: a container of the other one holds it among its
+ * rows, its keys an array (see `_for`).
  *
  * @param parent - The scope that may hold the `@for`.
  * @param scope - The scope.
