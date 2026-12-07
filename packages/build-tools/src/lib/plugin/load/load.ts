@@ -53,7 +53,7 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
  * @param strategy - The functions generating the module: for the browser, exporting a `CSSStyleSheet`, or for the
  * server rendering, exporting the text of the CSS.
  * @returns The module.
- * @throws The error of `context.error` when the style file cannot be compiled.
+ * @throws The error of `context.error` when the style file cannot be found or compiled.
  */
 async function loadStyleModule(context: ThisParameterType<LoadHook>, stylePath: string, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
   let styleResult: StyleCompileResult;
@@ -73,6 +73,11 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, stylePath: 
     }
 
     return context.error(`Failed to compile style - ${stylePath}\n${err}`);
+  }
+
+  // A style file deleted once its component compiled: the component would lose its styles silently
+  if (styleResult.cssText === undefined) {
+    return context.error(`Could not find style at ${stylePath}`);
   }
 
   for (let i = 0; i < styleResult.dependencyPaths.length; i++) {

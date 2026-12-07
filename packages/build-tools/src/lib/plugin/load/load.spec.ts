@@ -349,21 +349,9 @@ describe('createLoadHook()', () => {
     expect(result).toEqual({ code: expect.stringContaining('sheet.replaceSync(".a{color:red}");'), map: { mappings: '' }, moduleType: 'js' });
   });
 
-  it('does not minify an unreadable style file even when style minification is enabled', async () => {
-    const ctx = createPluginContext();
-
-    const result = await load({ ...createState({}), minifyStyles: true }, ctx, STYLE_MODULE_ID);
-
-    expect(result).toEqual({ code: 'export const sheet = undefined;\n', map: { mappings: '' }, moduleType: 'js' });
-  });
-
-  it('exports an undefined stylesheet when the style file cannot be read, still watching it', async () => {
-    const ctx = createPluginContext();
-
-    const result = await load(createState({}), ctx, STYLE_MODULE_ID);
-
-    expect(result).toEqual({ code: 'export const sheet = undefined;\n', map: { mappings: '' }, moduleType: 'js' });
-    expect(ctx.addWatchFile).toHaveBeenCalledWith(STYLE_PATH);
+  it.each([false, true])('raises an error when the style file cannot be read, deleted once its component compiled (minified: %s)', async (minifyStyles) => {
+    await expect(load({ ...createState({}), minifyStyles }, createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
+    await expect(load(createState({}), createPluginContext('server'), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
   });
 
   it('gives the components of a stylesheet failing to compile the file its error points at, which no module watches', async () => {
