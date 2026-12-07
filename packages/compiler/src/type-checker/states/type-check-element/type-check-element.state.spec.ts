@@ -1175,7 +1175,7 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toContainEqual({ columnStart: 19, columnEnd: 23, original: at(template, 'kind') });
     });
 
-    it('reads on root a handler named like a reserved word, resolving its keys, mapping it and each name read, not its receiver', () => {
+    it('reads on root a handler named like a reserved word, resolving its keys, mapping it, its head and each name read, not its receiver', () => {
       const template = '<div (click)="delete[kind]()"></div>';
       const [call] = run(template);
 
@@ -1183,10 +1183,19 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toEqual([
         { columnStart: 0, columnEnd: 25, original: at(template, '(click)="delete[kind]()"') },
         { columnStart: 5, columnEnd: 22, original: at(template, 'delete[kind]') },
+        { columnStart: 5, columnEnd: 11, original: at(template, 'delete') },
         { columnStart: 11, columnEnd: 12, original: at(template, '[') },
         { columnStart: 17, columnEnd: 21, original: at(template, 'kind') },
         { columnStart: 21, columnEnd: 22, original: at(template, ']') }
       ]);
+    });
+
+    it('maps one to one the members before the first key of a handler named like a reserved word', () => {
+      const template = '<div (click)="delete.items[kind]()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.delete.items[root.kind]();');
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 17, original: at(template, 'delete.items') });
     });
 
     it('reads on the component a handler named like a global, a member inherited from the element shadowing it or not', () => {

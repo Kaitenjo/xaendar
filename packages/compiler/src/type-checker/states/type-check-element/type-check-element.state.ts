@@ -1170,10 +1170,10 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
     const resolved = `${ROOT_NODE}${resolveExpression(reserved, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression.slice('this'.length)}`;
     segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: resolved.length, original: handlerSpan });
     for (let i = 0; i < handlerSegments.length; i++) {
-      // The receiver is not written in the template
-      if (handlerSegments[i].original.start >= handlerSpan.start) {
-        segments.push(handlerSegments[i]);
-      }
+      const { columnStart, columnEnd, original } = handlerSegments[i];
+      // The receiver is not written in the template: a segment starting with it maps what follows it, the head first
+      const receiver = handlerSpan.start - original.start;
+      segments.push(receiver > 0 ? { columnStart: columnStart + receiver, columnEnd, original: { start: handlerSpan.start, end: original.end } } : handlerSegments[i]);
     }
 
     return resolved;
