@@ -31,9 +31,9 @@ import { collectFileDiagnostics, formatTypeDiagnostics } from '../../utils/type-
 import { TypeCheckQueue } from './type-check-queue.model';
 
 /**
- * The program of the mocked language service.
+ * The program of the mocked language service, holding every shim.
  */
-const PROGRAM = { program: true };
+const PROGRAM = { getSourceFile: vi.fn<(fileName: string) => object | undefined>(() => ({})) };
 
 /**
  * The mocked language service.
@@ -171,6 +171,21 @@ describe('TypeCheckQueue', () => {
     expect(collectProjectDependencies).toHaveBeenCalledWith(PROGRAM, '/src/a.ts.__typecheck__.ts', state.compilerOptions);
     expect(state.server!.watcher.add).toHaveBeenCalledExactlyOnceWith('/src/value.type.ts');
     expect(registerDependency).toHaveBeenCalledExactlyOnceWith('/src/value.type.ts', '/src/a.ts');
+  });
+
+  it('passes over the template of a shim removed since its check was queued, checking the others', () => {
+    const state = createState();
+    PROGRAM.getSourceFile.mockReturnValueOnce(undefined);
+    const queue = new TypeCheckQueue(state);
+    queue.queueTemplate(check('/src/a.ts'));
+    queue.queueTemplate(check('/src/b.ts'));
+
+    vi.runAllTimers();
+
+    expect(PROGRAM.getSourceFile.mock.calls).toEqual([['/src/a.ts.__typecheck__.ts'], ['/src/b.ts.__typecheck__.ts']]);
+    expect(vi.mocked(reportTemplateDiagnostics).mock.calls.map(([, , , templateCheck]) => templateCheck.componentPath)).toEqual(['/src/b.ts']);
+    expect(collectProjectDependencies).toHaveBeenCalledExactlyOnceWith(PROGRAM, '/src/b.ts.__typecheck__.ts', state.compilerOptions);
+    expect(state.logError).not.toHaveBeenCalled();
   });
 
   it('reports to the console without a dev server', () => {

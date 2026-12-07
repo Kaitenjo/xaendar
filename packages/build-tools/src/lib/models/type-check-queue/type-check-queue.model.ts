@@ -136,14 +136,20 @@ export class TypeCheckQueue {
       }
     }
 
+    const program = languageService.getProgram()!;
     for (let i = 0; i < templates.length; i++) {
       const { componentPath, shimPath } = templates[i];
+      // A shim removed since its check was queued (a file deleted): TypeScript would throw, ending the run
+      if (!program.getSourceFile(shimPath)) {
+        continue;
+      }
+
       const templateErrors = reportTemplateDiagnostics(message => logger.warn(`[plugin xaendar] ${message}`), this._state, languageService, templates[i]);
       if (templateErrors?.length) {
         errors.push(...templateErrors);
       }
 
-      const dependencies = collectProjectDependencies(languageService.getProgram()!, shimPath, compilerOptions);
+      const dependencies = collectProjectDependencies(program, shimPath, compilerOptions);
       for (let j = 0; j < dependencies.length; j++) {
         const dependency = dependencies[j];
         if (dependency !== componentPath) {
