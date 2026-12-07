@@ -374,6 +374,21 @@ describe('_defer', () => {
       expect(again.innerHTML).toBe('<b></b><!--defer-->');
     });
 
+    it('loads the content when its @loading throws as it is shown at once, the error thrown to the trigger', async () => {
+      let loaded!: () => void;
+      const load = vi.fn(() => new Promise<void>(resolve => loaded = resolve));
+      const element = parent();
+      _defer(element, createRoot(), null, { triggers: ['interaction'], load, content: part('b'), placeholder: part('button'), loading: throwingPart('progress') });
+      await armed();
+
+      expect(() => element.querySelector('button')!.click()).toThrow('<progress> failed');
+      expect(load).toHaveBeenCalledOnce();
+      expect(element.innerHTML).toBe('<!--defer-->');
+      loaded();
+      await flush();
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('keeps the @placeholder while the modules load without a @loading', async () => {
       const element = parent();
       let loaded!: () => void;

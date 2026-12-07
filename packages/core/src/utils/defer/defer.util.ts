@@ -364,11 +364,11 @@ function fire(run: DeferRun): void {
     return;
   }
 
+  // Started first: a @loading throwing as it is shown at once throws to the trigger, the content still coming
+  load(run).then(() => settle(run, () => complete(run)), (failure: unknown) => settle(run, () => fail(run, failure)));
   if (block.loading) {
     at(run, Math.max(run.placeholderEnd, performance.now() + (block.loadingAfter ?? 0)), () => showLoading(run));
   }
-
-  load(run).then(() => settle(run, () => complete(run)), (failure: unknown) => settle(run, () => fail(run, failure)));
 }
 
 /**
