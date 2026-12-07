@@ -685,8 +685,25 @@ describe('provideInitializer', () => {
   it('rejects a class holding initializers already defined, whose connectedCallback was read', () => {
     const Element = class extends HTMLElement {};
     customElements.define(`x-element-${tags++}`, Element);
+    expect(() => defineClassProviders(Element, [{ token: API_URL, value: '/api' }, provideInitializer(vi.fn())])).toThrow(`holds initializers or waits for them, and is already defined as <x-element-${tags - 1}>`);
+  });
+
+  it('rejects a second list of providers for a class, which would replace the first one', () => {
+    const Element = class extends HTMLElement {};
     defineClassProviders(Element, [{ token: API_URL, value: '/api' }]);
-    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(`holds initializers or waits for them, and is already defined as <x-element-${tags - 1}>`);
+
+    expect(() => defineClassProviders(Element, [provideInitializer(vi.fn())])).toThrow(new TypeError(`${Element.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`));
+  });
+
+  it('rejects the providers of a class given once an element of a subclass was looked up, which keeps the ones it read', () => {
+    const Parent = class extends HTMLElement {};
+    const Child = class extends Parent {};
+    customElements.define(`x-element-${tags++}`, Child);
+    const child = new Child();
+    document.body.append(child);
+    expect(inject(child, API_URL, { optional: true })).toBeUndefined();
+
+    expect(() => defineClassProviders(Parent, [{ token: API_URL, value: '/api' }])).toThrow(new TypeError(`${Parent.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`));
   });
 
   it('calls them again at the next connection once the providers are disposed of', () => {

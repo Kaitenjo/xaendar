@@ -558,9 +558,15 @@ export function disposeProviders(node: Node): void {
  * @param target - The class.
  * @param providers - The providers and the initializers.
  * @param options - Whether its elements connect once their injectors are over.
- * @throws A `TypeError` for a class holding initializers or waiting already defined as a custom element.
+ * @throws A `TypeError` for a class whose providers are already known, given by a `@Provide` before or read by a
+ *   lookup passing by an element of it or of a subclass (the lookups keep them for the class and its subclasses), and
+ *   for a class holding initializers or waiting already defined as a custom element.
  */
 export function defineClassProviders(target: CustomElementConstructor, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
+  if (CLASS_PROVIDERS.has(target)) {
+    throw new TypeError(`${target.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`);
+  }
+
   const merged = mergeProviders(classProvidersOf(Object.getPrototypeOf(target)), providers);
   const wait = options?.waitForConnection === true;
   // A subclass of a class waiting holds its own callbacks too
