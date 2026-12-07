@@ -243,7 +243,7 @@ function filterKind(properties: readonly HostAttributeBinding[], kind: HostAttri
 
 /**
  * Binds the host attributes of `class` or of `style` of an owner as one source of the attribute, registered among the
- * sources of the element, then run in an effect and disposed with the context.
+ * sources of the element and disposed with the context, then run in an effect.
  *
  * @param owner - The web component or the custom directive.
  * @param element - Its host element.
@@ -254,8 +254,9 @@ function filterKind(properties: readonly HostAttributeBinding[], kind: HostAttri
 function bindStyling(owner: EventHost, element: Element, context: _Context, attribute: StylingAttribute, bindings: readonly HostAttributeBinding[]): void {
   const run = createRun(owner, element, attribute, bindings);
   registerHostStyling(run);
-  _bindEffect(context, applyHostStyling, run);
+  // A cleanup before its first run, which may throw: registered, the run would outlive its owner
   addCleanup(context, run);
+  _bindEffect(context, applyHostStyling, run);
 }
 
 /**
@@ -276,8 +277,8 @@ function createRun(owner: EventHost, element: Element, attribute: StylingAttribu
 
 /**
  * Binds the host attributes of the attributes of an owner, other than `class` and `style`, as one source of each
- * attribute, registered among the sources of the element, then each one run in an effect of its own, and disposed with
- * the context.
+ * attribute, registered among the sources of the element and disposed with the context, then each one run in an effect
+ * of its own.
  *
  * @param owner - The web component or the custom directive.
  * @param element - Its host element.
@@ -287,11 +288,11 @@ function createRun(owner: EventHost, element: Element, attribute: StylingAttribu
 function bindAttributes(owner: EventHost, element: Element, context: _Context, bindings: readonly HostAttributeBinding[]): void {
   const run = createAttributeRun(owner, element, bindings);
   registerHostAttributes(run);
+  // A cleanup before the first runs, which may throw: registered, the run would outlive its owner
+  addCleanup(context, run);
   for (let i = 0; i < bindings.length; i++) {
     _bindEffect(context, applyHostAttribute, run, i);
   }
-
-  addCleanup(context, run);
 }
 
 /**

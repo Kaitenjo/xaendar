@@ -167,6 +167,22 @@ describe('_bindHost', () => {
     expect(element.hasAttribute('aria-label')).toBe(false);
   });
 
+  it('removes what the members before a member throwing wrote when the context is cleared, the runs registered as its cleanups', () => {
+    const element = document.createElement('div');
+    const context = _scope(null, EMPTY_LAYOUT);
+    const throwing = { get: () => { throw new Error('not ready'); }, enumerable: true };
+    const attributes = createOwner(Object.defineProperties({ label: 'One' }, { broken: throwing }), { label: 'data-label', broken: 'data-broken' });
+    const styling = createOwner(Object.defineProperties({}, { on: { value: true, enumerable: true }, broken: throwing }), { on: 'class.on', broken: 'class.broken' });
+
+    expect(() => _bindHost(attributes, element, context)).toThrow('not ready');
+    expect(() => _bindHost(styling, element, context)).toThrow('not ready');
+    expect(element.getAttribute('data-label')).toBe('One');
+    clear(context);
+
+    expect(element.hasAttribute('data-label')).toBe(false);
+    expect(element.getAttribute('class')).toBeFalsy();
+  });
+
   it('listens to the events with the decorated methods, called on the owner with the event, until the context is cleared', () => {
     const calls = new Array<[unknown, Event]>();
     const owner = createOwner({ handle(this: unknown, event: Event) { calls.push([this, event]); } }, {}, { handle: ['ping'] });
