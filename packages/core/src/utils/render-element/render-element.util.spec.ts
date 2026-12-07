@@ -503,6 +503,22 @@ describe('property setters', () => {
       expect(element.hasAttribute('label')).toBe(false);
     });
 
+    it('keep an input named like a property of the native element in an own property of an element whose class is not defined yet, writing no attribute', () => {
+      const element = document.createElement('x-not-defined-native') as HTMLElement;
+      const button = document.createElement('button', { is: 'x-not-defined-button' } as ElementCreationOptions);
+
+      _setInput(createRoot(), element, attributeOf('title', 'Hello'));
+      _setInput(createRoot(), element, attributeOf('hidden', 'until-found'));
+      _setInput(createRoot(), button, attributeOf('type', 'button-kind'));
+
+      expect(Object.getOwnPropertyDescriptor(element, 'title')).toEqual({ value: 'Hello', writable: true, enumerable: true, configurable: true });
+      expect(Object.hasOwn(element, 'hidden')).toBe(true);
+      expect(Object.hasOwn(button, 'type')).toBe(true);
+      expect(element.hasAttribute('title')).toBe(false);
+      expect(element.hasAttribute('hidden')).toBe(false);
+      expect(button.hasAttribute('type')).toBe(false);
+    });
+
     it('assign the property of an element whose class is not defined yet, as is, not as an attribute', async () => {
       const element = document.createElement('x-not-defined-input') as HTMLElement & { items?: unknown, count?: unknown };
       const items = [1, 2];

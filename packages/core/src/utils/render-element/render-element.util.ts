@@ -1013,8 +1013,10 @@ function evaluate(attribute: RenderElementAttributeTemplateValue, context: _Cont
 
 /**
  * Updates an input of a component or of a directive: when the class of the component is defined the value is set into
- * the input signal, otherwise it is assigned to the property of the element, which `@Property` recovers once the class
- * is defined. The setters of the inputs of the templates and `renderToString` of `@xaendar/ssr` set inputs through it,
+ * the input signal, otherwise it is kept in an own property of the element, which `@Property` recovers once the class
+ * is defined. The property is defined, never assigned: an input named like a property of the native element (`title`,
+ * `hidden`, `id`, the `type` of a customized built-in) would run its setter, which writes the attribute and creates no
+ * own property, so the input kept its default and the attribute stayed. The setters of the inputs of the templates and `renderToString` of `@xaendar/ssr` set inputs through it,
  * so they check the names the same way (see `inputOf`).
  *
  * @param target - The element of the component, or the directive.
@@ -1026,8 +1028,7 @@ export function _updateInput(target: Element | BindingHost, name: string, newVal
   const input = inputOf(target, name, true);
   input
     ? input.set(newValue, INPUT_SIGNAL_SET_SYMBOL)
-    // @ts-ignore
-    : target[name] = newValue;
+    : Object.defineProperty(target, name, { value: newValue, writable: true, enumerable: true, configurable: true });
 }
 
 /**
@@ -1060,8 +1061,8 @@ function updateProperty(target: Element | BindingHost, attribute: RenderElementA
  * It is the one check of the names the inputs are set by: the templates, `createComponent` and `renderToString` set
  * them through the setters of the inputs, which ask for an input (`input`), so a name that is not an input of a
  * directive, or of a component already constructed, is rejected the same way by all of them. An element whose class is
- * not a component constructed yet gets the value as a property instead: a custom element not defined yet, whose
- * `@Property` takes it once the class is defined, or one of another library. The attributes ask whether the name is an
+ * not a component constructed yet gets the value as an own property instead: a custom element not defined yet, whose
+ * `@Property` takes it once the class is defined. The attributes ask whether the name is an
  * input of the element, which a component may well not have.
  *
  * @param target - The HTML element or the directive owning the property.
