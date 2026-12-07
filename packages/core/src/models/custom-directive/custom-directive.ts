@@ -1,5 +1,5 @@
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_STAGE, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
@@ -95,6 +95,18 @@ export abstract class CustomDirective<T extends Element = Element> {
    * the component.
    */
   public afterRender?(): void;
+
+  /**
+   * Moves what the directive created before its connection into the context it will be connected to, invoked by the
+   * component it is a host directive of once it is created: cleared with that context when the component is removed
+   * before it connects them, while it waits for its hydration. Its connection to the same context keeps it.
+   *
+   * @param context - The context of the host directives of the component.
+   */
+  public [DIRECTIVE_STAGE](context: _Context): void {
+    moveTo(this._context, context);
+    this._context = context;
+  }
 
   /**
    * Starts the directive, invoked by the template runtime once its inputs have been bound.

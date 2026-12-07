@@ -97,6 +97,12 @@ export const DIRECTIVE_ORDER = Symbol('DirectiveOrder');
  */
 export const DIRECTIVE_CONNECT = Symbol('DirectiveConnect');
 /**
+ * Key of the internal method a component invokes on each of its host directives once they are created, moving what
+ * their constructors created into the context of its host directives: a component removed while it waits for its
+ * hydration, never connecting them, disposes it with that context (see `CustomDirective`).
+ */
+export const DIRECTIVE_STAGE = Symbol('DirectiveStage');
+/**
  * Key of the internal method that invokes the `afterRender` hook of a directive, once the element it is applied to has
  * rendered: the component invokes it on its host directives at the end of its render, the template runtime on the
  * directives of a template right after `DIRECTIVE_CONNECT` (see `CustomDirective`).

@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_STAGE, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
@@ -35,6 +35,17 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
  * The options of the shadow root of a component declaring none, shared by all of them.
  */
 const OPEN_SHADOW_ROOT: ShadowRootInit = Object.freeze({ mode: 'open' });
+
+/**
+ * Moves what a host directive of a component created into the context the component gives its host directives, which
+ * the function is called on (see `HostDirectives.forEach`): a function of the module, as {@link connectHostDirective}.
+ *
+ * @param this - The context of the host directives.
+ * @param directive - The directive.
+ */
+function stageHostDirective(this: _Context, directive: CustomDirective): void {
+  directive[DIRECTIVE_STAGE](this);
+}
 
 /**
  * Starts a host directive of a component in the context the component gives its host directives, which the function is
@@ -331,6 +342,8 @@ export class CustomElement extends HTMLElement {
     this.hostDirectives = hostDirectives;
     if (hostDirectives.size) {
       this._hostDirectivesContext = _scope(null, EMPTY_LAYOUT);
+      // Disposed with it by a removal before the connection, as the ones of the component (see `disconnectedCallback`)
+      hostDirectives.forEach(stageHostDirective, this._hostDirectivesContext);
     }
   }
 

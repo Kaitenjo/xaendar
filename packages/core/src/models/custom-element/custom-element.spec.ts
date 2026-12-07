@@ -1163,6 +1163,33 @@ describe('CustomElement', () => {
       element.remove();
     });
 
+    it('disposes the effects the constructors of its host directives created, removed before it hydrates', async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const Directive = class extends CustomDirective {
+        public readonly stop = this.effect(() => spy(state.get()));
+      };
+      const klass = class extends CustomElement { };
+      Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { hostDirectives: [Directive] } });
+      _defineRender(klass, () => createContext());
+      const name = `x-base-${counter++}`;
+      const host = document.createElement('div');
+      const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(name)) as unknown as TestElement;
+      // Upgraded holding the mark of an element the server rendered, inside a shadow root no component adopted
+      element.setAttribute('data-xd-client', '');
+      customElements.define(name, klass);
+
+      // Waiting for the component holding it, then removed
+      document.body.appendChild(host);
+      element.remove();
+      host.remove();
+      expect(spy.mock.calls).toEqual([[0]]);
+      state.set(1);
+      await flush();
+
+      expect(spy.mock.calls).toEqual([[0]]);
+    });
+
     it('can be created in onInit, before the first render', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
