@@ -20537,7 +20537,7 @@ function validateExpression(source, templateOffset) {
 }
 function validateHandler(handler, templateOffset) {
   const keyword = (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
-  if (keyword !== void 0 && keyword >= import_typescript2.SyntaxKind.FirstReservedWord && keyword <= import_typescript2.SyntaxKind.LastReservedWord) {
+  if (keyword !== void 0 && keyword !== import_typescript2.SyntaxKind.ThisKeyword && keyword !== import_typescript2.SyntaxKind.SuperKeyword && keyword >= import_typescript2.SyntaxKind.FirstReservedWord && keyword <= import_typescript2.SyntaxKind.LastReservedWord) {
     validateExpression(`x.${handler}`, templateOffset - 2);
   } else {
     validateExpression(handler, templateOffset);
@@ -20747,6 +20747,9 @@ function buildDisallowedMessage(node) {
       return "'++' and '--' are not allowed inside template expressions: they assign.";
     case import_typescript2.SyntaxKind.TaggedTemplateExpression:
       return "An optional chain cannot tag a template literal, e.g. a?.b`text`.";
+    case import_typescript2.SyntaxKind.ThisKeyword:
+    case import_typescript2.SyntaxKind.SuperKeyword:
+      return `'${node.kind === import_typescript2.SyntaxKind.ThisKeyword ? "this" : "super"}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
     case import_typescript2.SyntaxKind.AsExpression:
       return `A cast with 'as' only closes a whole interpolation or an argument of a call, e.g. { value() as string }, { format(value() as Date) } or (click)="select($event as MouseEvent)".`;
     default:
