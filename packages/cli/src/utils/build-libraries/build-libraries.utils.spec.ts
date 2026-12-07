@@ -113,6 +113,22 @@ describe('buildLibraries()', () => {
     expect(buildLibrary).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: '@acme/ui', outDir: resolve(dir, 'dist/ui') }));
   });
 
+  it('builds the library named by its package before the one whose folder has the name', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui' }, {}],
+      ui: [{ root: 'libraries/ui-legacy' }, {}]
+    });
+
+    await buildLibraries(project);
+    await buildLibraries(project, 'ui');
+
+    expect(vi.mocked(buildLibrary).mock.calls.map(([{ name, root }]) => [name, root])).toEqual([
+      ['@acme/ui', resolve(dir, 'libraries/ui')],
+      ['ui', resolve(dir, 'libraries/ui-legacy')],
+      ['ui', resolve(dir, 'libraries/ui-legacy')]
+    ]);
+  });
+
   it('builds a library after the libraries of the workspace it depends on, which it reads from their builds', async () => {
     const project = writeWorkspace({
       dashboard: [{ root: 'libraries/dashboard' }, { dependencies: { charts: '^1.0.0', '@acme/ui': '^1.0.0' } }],

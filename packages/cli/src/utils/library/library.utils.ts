@@ -176,10 +176,11 @@ export function getLibraryPaths({ name, folder }: WorkspaceLibrary): Record<stri
 }
 
 /**
- * Finds a library of the workspace of a project: the one named, by the name of its package or of its folder, or else
- * the one holding a directory.
+ * Finds a library of the workspace of a project: the one named, by the name of its package, or else of its folder (a
+ * folder may be named after the package of another library), or else the one holding a directory.
  *
- * Exits the process with code `1` when no library has the name given.
+ * Exits the process with code `1` when no library has the name given, or when it is not the name of a package but the
+ * one of the folder of several libraries.
  *
  * @param project - The project.
  * @param dir - The directory, looked up when no name is given.
@@ -187,25 +188,35 @@ export function getLibraryPaths({ name, folder }: WorkspaceLibrary): Record<stri
  * @returns The library with its paths resolved, `undefined` when no name is given and the directory belongs to none.
  */
 export function findProjectLibrary(project: XaendarProject, dir: string, name?: string): ResolvedLibrary | undefined {
-  const libs = project.config.libs;
-  if (libs) {
-    const names = Object.keys(libs);
-    for (let i = 0; i < names.length; i++) {
-      const { root, entry = DEFAULT_LIBRARY_ENTRY } = libs[names[i]];
-      const libraryRoot = resolve(project.dir, root);
-      const found = name === undefined ? isInside(dir, libraryRoot) : name === names[i] || name === basename(libraryRoot);
-      if (found) {
-        return { name: names[i], root: libraryRoot, entry: resolve(libraryRoot, entry) };
-      }
-    }
+  const libs = project.config.libs ?? {};
+  const names = Object.keys(libs);
+  if (name === undefined) {
+    const found = names.find(key => isInside(dir, resolve(project.dir, libs[key].root)));
+    return found === undefined ? undefined : resolveLibrary(project, found);
   }
 
-  if (name !== undefined) {
-    console.error(`✖  No library "${name}" in the libs of ${project.configPath}.`);
-    process.exit(1);
+  const found = Object.hasOwn(libs, name) ? [name] : names.filter(key => basename(resolve(project.dir, libs[key].root)) === name);
+  if (found.length === 1) {
+    return resolveLibrary(project, found[0]);
   }
 
-  return undefined;
+  console.error(found.length
+    ? `✖  "${name}" is the folder of several libraries in the libs of ${project.configPath}: name one by its package (${found.join(', ')}).`
+    : `✖  No library "${name}" in the libs of ${project.configPath}.`);
+  process.exit(1);
+}
+
+/**
+ * Resolves the paths of a library of the workspace of a project.
+ *
+ * @param project - The project.
+ * @param name - The name of the package of the library, a key of its `libs`.
+ * @returns The library with its paths resolved.
+ */
+function resolveLibrary(project: XaendarProject, name: string): ResolvedLibrary {
+  const { root, entry = DEFAULT_LIBRARY_ENTRY } = project.config.libs![name];
+  const libraryRoot = resolve(project.dir, root);
+  return { name, root: libraryRoot, entry: resolve(libraryRoot, entry) };
 }
 
 /**

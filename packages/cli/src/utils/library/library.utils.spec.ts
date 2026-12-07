@@ -144,6 +144,21 @@ describe('findProjectLibrary()', () => {
     expect(findProjectLibrary({ ...WORKSPACE, config: {} }, resolve('/ws/libraries/ui'))).toBeUndefined();
   });
 
+  it('finds the library named by its package before the one whose folder has the name', () => {
+    const project = { ...WORKSPACE, config: { libs: { '@acme/ui': { root: 'libraries/ui' }, ui: { root: 'libraries/ui-legacy' } } } };
+
+    expect(findProjectLibrary(project, resolve('/elsewhere'), 'ui')).toEqual({ name: 'ui', root: resolve('/ws/libraries/ui-legacy'), entry: resolve('/ws/libraries/ui-legacy/src/public-api.ts') });
+    expect(findProjectLibrary(project, resolve('/elsewhere'), '@acme/ui')?.root).toBe(resolve('/ws/libraries/ui'));
+  });
+
+  it('exits when the name is the folder of several libraries', () => {
+    const error = stopOnExit();
+    const project = { ...WORKSPACE, config: { libs: { '@acme/ui': { root: 'libraries/ui' }, '@acme/legacy-ui': { root: 'legacy/ui' } } } };
+
+    expect(() => findProjectLibrary(project, resolve('/ws'), 'ui')).toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith(`✖  "ui" is the folder of several libraries in the libs of ${WORKSPACE.configPath}: name one by its package (@acme/ui, @acme/legacy-ui).`);
+  });
+
   it('exits when no library has the name given', () => {
     const error = stopOnExit();
 
