@@ -419,7 +419,9 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
  * @returns A promise settled once the initializers of the root of the document are over, the asynchronous ones
  *   included, rejected with what one throws or rejects with: await it before defining the components relying on them.
  *   Fulfilled at once without a document, on the server.
- * @throws An `Error` when the root already has its providers, out of the development server.
+ * @throws An `Error` when the root already has its providers, out of the development server, and a `TypeError` when the
+ *   root of the document already has a value of one of their tokens, which the factory of a `DIToken` or
+ *   `@ProvideIn('root')` created before: the providers are not given.
  *
  * @example
  * ```ts
@@ -438,11 +440,38 @@ export function provideRoot<const Values extends readonly unknown[]>(providers: 
     throw new Error('provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
   }
 
-  rootProviders = mergeProviders(null, providers);
+  const merged = mergeProviders(null, providers);
+  assertNoRootValue(merged);
+  rootProviders = merged;
   try {
     return Promise.resolve(typeof document === 'undefined' ? undefined : startRoot(document));
   } catch (error) {
     return Promise.reject(error);
+  }
+}
+
+/**
+ * Checks that the root of the document of the browser has no value of a token of the providers given to it, created
+ * before them by the factory of a `DIToken` or by `@ProvideIn('root')`: the document would keep that value for good, the
+ * other documents creating the one of the provider, which would judge it when disposing of it.
+ *
+ * N.B. The roots of the other documents are not read: a `WeakMap` keeps them, listing none. Only the browser creates a
+ * value before the application gives its providers, and only in its document.
+ *
+ * @param providers - The providers given to the root, merged.
+ * @throws A `TypeError` naming the first token holding a value.
+ */
+function assertNoRootValue(providers: readonly GivenProvider[]): void {
+  const values = typeof document === 'undefined' ? undefined : rootValues.get(document);
+  if (!values) {
+    return;
+  }
+
+  for (let i = 0; i < providers.length; i++) {
+    const token = tokenOf(providers[i]);
+    if (values.has(token)) {
+      throw new TypeError(`${nameOf(token)} has a value at the root of the document already, created before provideRoot() gave its provider: call provideRoot() before anything injects it, as the application starts`);
+    }
   }
 }
 

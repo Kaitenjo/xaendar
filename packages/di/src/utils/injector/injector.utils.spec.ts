@@ -287,6 +287,26 @@ describe('root', () => {
     expect(inject(document, THEME)).toBe('dark');
   });
 
+  it('rejects providers of a token whose value the document created before, giving none of them', () => {
+    class RootService {}
+    defineRootClass(RootService);
+    const THEME = new DIToken('THEME', { factory: () => 'light' });
+    const other = document.implementation.createHTMLDocument('other');
+    inject(other, THEME);
+    inject(document, API_URL, { optional: true });
+    provideRoot([{ token: THEME, value: 'dark' }]);
+    expect(inject(document, THEME)).toBe('dark');
+    resetRoot();
+    expect(inject(document, THEME)).toBe('light');
+    expect(inject(document, RootService)).toBeInstanceOf(RootService);
+    const service = { token: RootService, value: new RootService() };
+    const message = (name: string) => `${name} has a value at the root of the document already, created before provideRoot() gave its provider: call provideRoot() before anything injects it, as the application starts`;
+    expect(() => provideRoot([{ token: API_URL, value: '/api' }, service, { token: THEME, value: 'dark' }])).toThrow(new TypeError(message('RootService')));
+    expect(() => provideRoot([{ token: THEME, value: 'dark' }])).toThrow(message('DIToken(THEME)'));
+    expect(inject(document, API_URL, { optional: true })).toBeUndefined();
+    expect(inject(document, THEME)).toBe('light');
+  });
+
   it('creates the values of the root once per document', () => {
     provideRoot([Counter]);
     const other = document.implementation.createHTMLDocument('other');
