@@ -78,7 +78,7 @@ describe('_client', () => {
     _client(parent, createRoot(new ClaimNodes('x-host')), null, content('b'));
 
     expect(parent.innerHTML).toBe('<b></b><!--client--><p></p>');
-    expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <p> where the browser renders <!--xd-c-->, which it creates');
+    expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <p> where the browser renders <!--xd-c-->, which it creates, as what follows it');
   });
 
   it('renders the last block of its parent without anchor, appending the content, in a page rendered in the browser', () => {

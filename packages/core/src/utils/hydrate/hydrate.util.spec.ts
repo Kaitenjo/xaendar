@@ -230,7 +230,7 @@ describe('_hydrate', () => {
       _hydrate(parent, createRoot(new ClaimNodes('x-host')), null, { triggers: ['interaction'], content: block('b') });
 
       expect(parent.innerHTML).toBe('<b></b><!--hydrate--><i></i>');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <i> where the browser renders <!--xd-h-->, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <i> where the browser renders <!--xd-h-->, which it creates, as what follows it');
     });
 
     it('hydrates at the first interaction, which is replayed with the next ones, loading the modules first', async () => {

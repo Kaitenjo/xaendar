@@ -51,6 +51,13 @@ export class ClaimNodes implements NodeStrategy {
    * The next node to adopt among the children of each node, `null` once every child is adopted.
    */
   private readonly _positions = new Map<Node, Node | null>();
+  /**
+   * The nodes whose children no longer match the template from a node the browser had to create on: the nodes after it
+   * may be shifted (comments a proxy stripped, a block the server did not render), so an element of the same tag would be
+   * adopted with the attributes of another one. Their next children are created, what the server rendered there
+   * removed with what is left, until the anchor of a block the server rendered brings the position back in line.
+   */
+  private readonly _shifted = new Set<Node>();
 
   /**
    * Creates the strategy adopting the content of the shadow root of a component, or the one of a `@hydrate`.
@@ -83,12 +90,18 @@ export class ClaimNodes implements NodeStrategy {
    */
   public element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element {
     const node = this._next(parentNode);
-    if (node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
+    const shifted = this._shifted.has(parentNode);
+    if (!shifted && node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
       this._positions.set(parentNode, node.nextSibling);
       return node as Element;
     }
 
-    this._warn(`${describe(node)} where the browser renders <${is === undefined ? tagName : `${tagName} is="${is}"`}>, which it creates`);
+    // Once: the next children of the node are created too
+    if (!shifted) {
+      this._warn(`${describe(node)} where the browser renders <${is === undefined ? tagName : `${tagName} is="${is}"`}>, which it creates, as what follows it`);
+      this._shifted.add(parentNode);
+    }
+
     const element = createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry);
     this._created.add(element);
     return element;
@@ -147,7 +160,7 @@ export class ClaimNodes implements NodeStrategy {
   public text(context: _Context, parentNode: Node, _referenceNode: Node | null, value: string, separated: boolean, slot?: number): Text {
     this.separator(parentNode, separated);
     let node = this._next(parentNode);
-    if (node?.nodeType === Node.TEXT_NODE) {
+    if (node?.nodeType === Node.TEXT_NODE && !this._shifted.has(parentNode)) {
       this._positions.set(parentNode, node.nextSibling);
     } else {
       node = document.createTextNode(value);
@@ -187,7 +200,8 @@ export class ClaimNodes implements NodeStrategy {
    */
   public block(context: _Context, parentNode: Node, _referenceNode: Node | null, label: string, kind: string, last = false, slot?: number): NodeBlock {
     const open = this._next(parentNode);
-    const opens = isMarker(open, kind) || isMarker(open, `${kind}:`, true);
+    const shifted = this._shifted.has(parentNode);
+    const opens = !shifted && (isMarker(open, kind) || isMarker(open, `${kind}:`, true));
     const close = opens && !last ? findClose(open!, kind) : null;
     if (opens && (last || close)) {
       const marker = (open as Comment).data.slice(kind.length + 1);
@@ -200,7 +214,11 @@ export class ClaimNodes implements NodeStrategy {
       return { anchor: close, marker, kind, previous };
     }
 
-    this._warn(`${describe(open)} where the browser renders <!--${kind}-->, which it creates`);
+    if (!shifted) {
+      this._warn(`${describe(open)} where the browser renders <!--${kind}-->, which it creates, as what follows it`);
+      this._shifted.add(parentNode);
+    }
+
     if (last) {
       this._empty(parentNode, null);
       return CREATE_NODES.block(context, parentNode, null, label, kind, true);
@@ -336,6 +354,8 @@ export class ClaimNodes implements NodeStrategy {
     if (block.marker !== undefined) {
       this._removeRest(parentNode, end);
       this._positions.set(parentNode, end?.nextSibling ?? null);
+      // The anchor the server rendered: what follows it is in line again
+      this._shifted.delete(parentNode);
     }
   }
 
@@ -360,6 +380,7 @@ export class ClaimNodes implements NodeStrategy {
   public end(root: ShadowRoot, context: _Context): void {
     this._removeRest(root, null);
     this._positions.clear();
+    this._shifted.clear();
     setNodeStrategy(context, CREATE_NODES);
   }
 

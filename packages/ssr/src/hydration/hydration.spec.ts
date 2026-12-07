@@ -648,7 +648,23 @@ describe('hydration', () => {
     card.define();
 
     expect(root.innerHTML).toBe('<p>a</p><p>b</p>');
-    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'card')}> <div> where the browser renders <p>, which it creates`);
+    expect(console.warn).toHaveBeenCalledWith(`Xaendar: the server rendered in <${tag('client', 'card')}> <div> where the browser renders <p>, which it creates, as what follows it`);
+  });
+
+  it('creates what follows a block whose markers a proxy stripped, so that no element keeps the attributes of another one', async () => {
+    class Profile extends CustomElement {
+      public show = signal(true);
+    }
+    const profile = await register('stripped', Profile, () => '@if (show()) {<p class="a" title="first">x</p>}<p class="b" id="second">y</p><span>z</span>', ['show']);
+    const host = load(await renderToString(profile.Server));
+    const root = host.shadowRoot!;
+    for (const comment of Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE)) {
+      comment.remove();
+    }
+
+    profile.define();
+
+    expect(root.innerHTML).toBe('<p class="a" title="first">x</p><!--if--><p class="b" id="second">y</p><span>z</span>');
   });
 
   it('removes what the server rendered in an element the browser adopts and does not adopt itself, with a warning', async () => {

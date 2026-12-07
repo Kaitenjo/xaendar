@@ -77,22 +77,38 @@ describe('ClaimNodes', () => {
 
       expect(created).not.toBe(other);
       expect(created.getAttribute('is')).toBe('x-paste');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <button> where the browser renders <button is="x-paste">, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <button> where the browser renders <button is="x-paste">, which it creates, as what follows it');
     });
 
-    it('creates an element where the node does not match, inserting it there, its children created, with a warning', () => {
-      const parent = parse('<div></div><b></b>');
+    it('creates an element where the node does not match, inserting it there, its children created, and what follows it, with one warning', () => {
+      const parent = parse('<div title="server"></div><b></b>');
       const [div] = Array.from(parent.children);
 
       const p = nodeStrategy.element(context, parent, 'p');
       nodeStrategy.mount(p, parent);
       const span = nodeStrategy.element(context, parent, 'span');
       nodeStrategy.mount(span, parent);
+      const created = nodeStrategy.element(context, parent, 'div');
+      nodeStrategy.mount(created, parent);
+      const text = nodeStrategy.text(context, parent, null, 'x', false);
 
-      expect(parent.innerHTML).toBe('<p></p><span></span><div></div><b></b>');
+      expect(created).not.toBe(div);
+      expect(parent.innerHTML).toBe('<p></p><span></span><div></div>x<div title="server"></div><b></b>');
       expect(nodeStrategy.children(p)).toBe(CREATE_NODES);
-      expect(nodeStrategy.element(context, parent, 'div')).toBe(div);
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <div> where the browser renders <p>, which it creates');
+      expect(text.parentNode).toBe(parent);
+      expect(console.warn).toHaveBeenCalledExactlyOnceWith('Xaendar: the server rendered in <x-host> <div> where the browser renders <p>, which it creates, as what follows it');
+    });
+
+    it('adopts again what follows the anchor of a block the server rendered, once the block closes', () => {
+      const parent = parse('<!--xd-if:0--><i></i><!--/xd-if--><b></b>');
+      const block = nodeStrategy.block(context, parent, null, 'if', 'xd-if', false, HEADER);
+      const strategy = nodeStrategy.adopt(parent, block, '0');
+
+      nodeStrategy.mount(strategy.element(context, parent, 'p'), parent);
+      nodeStrategy.close(parent, block);
+
+      expect(nodeStrategy.element(context, parent, 'b')).toBe(parent.lastChild);
+      expect(parent.innerHTML).toBe('<p></p><!--/xd-if--><b></b>');
     });
 
     it('creates an element where the node does not match in the namespace it is given, HTML without one', () => {
@@ -108,9 +124,9 @@ describe('ClaimNodes', () => {
       nodeStrategy.element(context, parse('text'), 'p');
       nodeStrategy.element(context, parse(''), 'p');
 
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <!--c--> where the browser renders <p>, which it creates');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> the text "text" where the browser renders <p>, which it creates');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <!--c--> where the browser renders <p>, which it creates, as what follows it');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> the text "text" where the browser renders <p>, which it creates, as what follows it');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates, as what follows it');
     });
 
     it('starts the hydration of an element adopted, marking it as adopted', () => {
@@ -197,7 +213,7 @@ describe('ClaimNodes', () => {
 
       expect(nodeStrategy.skip(parent, block)).toEqual([p, text]);
       nodeStrategy.element(context, parent, 'b');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates, as what follows it');
     });
 
     it('starts at the end of the parent the content of a block that has no node and closes its parent', () => {
@@ -206,7 +222,7 @@ describe('ClaimNodes', () => {
       nodeStrategy.startAt(parent, null);
       nodeStrategy.element(context, parent, 'p');
 
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates, as what follows it');
     });
   });
 
@@ -222,13 +238,17 @@ describe('ClaimNodes', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
-    it('leaves the position where it is for a block created in place of a missing one', () => {
+    it('leaves the position where it is for a block created in place of a missing one, creating what follows it', () => {
       const parent = parse('<p></p>');
       const p = parent.firstElementChild;
       const block = nodeStrategy.block(context, parent, null, 'client', 'xd-c');
 
       expect(nodeStrategy.replace(parent, block)).toBe(CREATE_NODES);
-      expect(nodeStrategy.element(context, parent, 'p')).toBe(p);
+      const created = nodeStrategy.element(context, parent, 'p');
+      nodeStrategy.mount(created, parent);
+      expect(created).not.toBe(p);
+      expect(parent.innerHTML).toBe('<!--client--><p></p><p></p>');
+      expect(parent.children[0]).toBe(created);
     });
 
     it('removes what the server rendered in the last block of its parent, to the end of the parent', () => {
@@ -241,7 +261,7 @@ describe('ClaimNodes', () => {
       expect(parent.innerHTML).toBe('<p></p>');
       expect(console.warn).not.toHaveBeenCalled();
       nodeStrategy.element(context, parent, 'b');
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates, as what follows it');
     });
   });
 
@@ -328,7 +348,7 @@ describe('ClaimNodes', () => {
       expect(parent.innerHTML).toBe('<p></p>');
       expect(nodesOf(context)).toEqual([]);
       expect(nodeStrategy.adopt(parent, block, '0')).toBe(CREATE_NODES);
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <b> where the browser renders <!--xd-if-->, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <b> where the browser renders <!--xd-if-->, which it creates, as what follows it');
       expect(console.warn).toHaveBeenCalledOnce();
     });
 
@@ -339,7 +359,7 @@ describe('ClaimNodes', () => {
 
       expect(block).toEqual({ anchor: null, marker: undefined });
       expect(parent.childNodes.length).toBe(0);
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <!--xd-if-->, which it creates');
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <!--xd-if-->, which it creates, as what follows it');
     });
 
     it('names the last block of its parent by its kind, emptying it to the end of the parent, when the server rendered it differently', () => {
@@ -363,7 +383,7 @@ describe('ClaimNodes', () => {
       expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <i> the browser does not render, which it removes along with what follows it');
       expect(console.warn).toHaveBeenCalledOnce();
       nodeStrategy.element(context, parent, 'b');
-      expect(console.warn).toHaveBeenLastCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates');
+      expect(console.warn).toHaveBeenLastCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <b>, which it creates, as what follows it');
     });
 
     it('empties a block the server rendered differently, with a warning, its content created', () => {
@@ -394,8 +414,9 @@ describe('ClaimNodes', () => {
       expect(nodeStrategy.adopt(parent, block, '')).toBe(CREATE_NODES);
       expect(nodeStrategy.adoptItems(parent, block, [])).toBe(CREATE_NODES);
       nodeStrategy.close(parent, block);
-      expect(nodeStrategy.element(context, parent, 'b')).toBe(parent.lastChild);
-      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <b> where the browser renders <!--xd-if-->, which it creates');
+      expect(nodeStrategy.element(context, parent, 'b')).not.toBe(parent.lastChild);
+      expect(nodeStrategy.block(context, parent, null, 'if', 'xd-if', false, HEADER).marker).toBeUndefined();
+      expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> <b> where the browser renders <!--xd-if-->, which it creates, as what follows it');
       expect(console.warn).toHaveBeenCalledTimes(2);
     });
 
