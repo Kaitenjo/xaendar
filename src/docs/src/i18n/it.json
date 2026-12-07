@@ -5727,6 +5727,10 @@
       "cause": "xd prerender con un’entry del server che non esporta render: l’export è stato tolto o rinominato.",
       "fix": "Esporta dall’entry la funzione render(url), che restituisce l’HTML della pagina di un URL."
     },
+    "✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.": {
+      "cause": "xd build o xd prerender con uno ssr.outDir che contiene l’outDir della configurazione di Vite (\"outDir\": \"dist\" con il browser in dist/client): la build del server svuota la sua cartella, e cancellerebbe la build del browser. Non viene costruito niente.",
+      "fix": "Dai a ssr.outDir una cartella sua, dist/server di default."
+    },
     "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.": {
       "cause": "xd prerender con un index.html senza l’outlet dove il server scrive la pagina: ogni pagina verrebbe scritta senza il suo contenuto. Nessuna pagina viene scritta.",
       "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice."
