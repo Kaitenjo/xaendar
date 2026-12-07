@@ -166,6 +166,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         @Property(0, { attribute: true }) accessor showValue!: InputSignal<number>;
         @Property('', { alias: 'userId', attribute: value => value }) accessor id!: InputSignal<string>;
         @Property('', { attribute: 'data-label' }) accessor label!: InputSignal<string>;
+        @Property('', { attribute: 'groupId' }) accessor group!: InputSignal<string>;
         @Property('', { attribute: false }) accessor none!: InputSignal<string>;
         @Property.required({ attribute(value: string) { return value; } }) accessor level!: InputSignal<string>;
       `)))?.get('MyEl')?.properties;
@@ -173,6 +174,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(properties?.get('showValue')?.attribute).toBe('show-value');
       expect(properties?.get('userId')?.attribute).toBe('user-id');
       expect(properties?.get('label')?.attribute).toBe('data-label');
+      expect(properties?.get('group')?.attribute).toBe('groupid');
       expect(properties?.get('none')?.attribute).toBeUndefined();
       expect(properties?.get('level')?.attribute).toBe('level');
     });

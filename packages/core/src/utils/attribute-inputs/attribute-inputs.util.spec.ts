@@ -54,6 +54,11 @@ describe('attributeNameOf', () => {
     expect(attributeNameOf(true, 'showValue', undefined)).toBe('show-value');
     expect(attributeNameOf(() => 1, 'size', 'userSize')).toBe('user-size');
   });
+
+  it('writes the string given in lowercase, as an HTML document writes the name of an attribute', () => {
+    expect(attributeNameOf('userId', 'user', undefined)).toBe('userid');
+    expect(attributeNameOf('Data-Ä', 'user', undefined)).toBe('data-Ä');
+  });
 });
 
 describe('converters', () => {

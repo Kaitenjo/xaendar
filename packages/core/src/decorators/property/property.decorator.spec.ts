@@ -405,6 +405,12 @@ describe('types of @Property', () => {
       expect(named).toEqual({ 'data-label': { property: 'label', convert: expect.any(Function), reflects: false } });
     });
 
+    it('registers the input under the string given in lowercase, the name an HTML document gives the attribute, reflecting on it', () => {
+      const named = reflected(Property('', { attribute: 'userId', reflect: 'userId' })).metadata[INTERNAL_ATTRIBUTE_INPUTS];
+
+      expect(named).toEqual({ userid: { property: 'label', convert: expect.any(Function), reflects: true } });
+    });
+
     it('takes the conversion of a required input or of an input with a transform from the function given', () => {
       const convert = (value: string) => value.length;
       const required = reflected(Property.required({ attribute: convert }), 'level').metadata[INTERNAL_ATTRIBUTE_INPUTS];

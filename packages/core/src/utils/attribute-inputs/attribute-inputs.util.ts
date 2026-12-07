@@ -17,7 +17,9 @@ const FRAMEWORK_CALLBACKS = new WeakSet<AttributeChangedCallback>();
 
 /**
  * The name of the attribute an input reflects on or is written by, `reflect` or `attribute` of `@Property`: the string
- * given, or the alias of the input, or the name of its property, in kebab-case.
+ * given, in lowercase, or the alias of the input, or the name of its property, in kebab-case. An HTML document writes
+ * the name of an attribute in lowercase (`<x-a userId="7">` holds `userid`), and the browser tells the attributes a
+ * class observes by that name: `userId` would never be heard.
  *
  * @param option - The option.
  * @param propertyKey - The name of the property of the input.
@@ -25,7 +27,7 @@ const FRAMEWORK_CALLBACKS = new WeakSet<AttributeChangedCallback>();
  * @returns The name of the attribute.
  */
 export function attributeNameOf(option: unknown, propertyKey: string, alias: string | undefined): string {
-  return typeof option === 'string' ? option : toKebabCase(alias ?? propertyKey);
+  return typeof option === 'string' ? option.replace(/[A-Z]/g, letter => letter.toLowerCase()) : toKebabCase(alias ?? propertyKey);
 }
 
 /**

@@ -1398,7 +1398,7 @@ function reportInputOptions(errors: WebComponentError[], sourceFile: SourceFile,
 
 /**
  * Finds the name of the attribute writing an input, declared by `attribute` of `@Property` as the runtime reads it: a
- * string literal names it, `false` declares none, any other value (`true`, a function converting the text) names it
+ * string literal names it, in lowercase as an HTML document writes it, `false` declares none, any other value (`true`, a function converting the text) names it
  * after the alias of the input or the name of its property, in kebab-case.
  *
  * @param options - The options object literal of the decorator.
@@ -1417,7 +1417,7 @@ function findAttributeName(options: ObjectLiteralExpression, name: string, alias
     return undefined;
   }
 
-  return getStringOption(value)?.text ?? toKebabCase(alias ?? name);
+  return getStringOption(value)?.text.replace(/[A-Z]/g, letter => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
 }
 
 /**
