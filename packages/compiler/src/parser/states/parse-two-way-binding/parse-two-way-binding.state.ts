@@ -9,7 +9,7 @@ import { ASTNodeType } from '../../types/node.enum';
 import type { AttributeNode } from '../../types/nodes/attribute-node.type';
 import type { EventNode } from '../../types/nodes/event-node.type';
 import type { TwoWayBinding } from '../../types/two-way-binding.type';
-import { validateExpression } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan, validateExpression } from '../../utils/expression-validator/expression-validator';
 import { parseAttribute } from '../parse-attribute/parse-attribute.state';
 
 /**
@@ -33,8 +33,9 @@ export function isTwoWayBinding(token: AttributeToken): boolean {
  * writing the detail into the signal (`(valueChange)="signal.set($event.detail)"`).
  *
  * The signal is named as Angular names the target of a two-way binding: a member, a variable of the template or a
- * property of theirs (`count`, `form.name`, `item.quantity`, `rows[0]`), without call. Both nodes are marked `twoWay`;
- * the name of the input is the span of both names, the signal the span of the handler.
+ * property of theirs (`count`, `form.name`, `item.quantity`, `rows[0]`), without call, written without the comments
+ * around it, since a `//` would comment out the call written after it. Both nodes are marked `twoWay`; the name of the
+ * input is the span of both names, the signal the span of the handler.
  *
  * @param cursor - Parser cursor; advanced past the binding and its value.
  * @param parseNode - Parser function for recursive child parsing.
@@ -59,9 +60,13 @@ export function parseTwoWayBinding(cursor: ParserCursor, parseNode: NoArgsFuncti
   }
 
   const nameSpan = { start: bracketedSpan.start + 2, end: bracketedSpan.end - 2 };
-  const target = value.trim();
-  const targetSpan = cursor.findSpan(target, bracketedSpan.end);
-  assertSignalReference(validateExpression(target, targetSpan.start).node, name, targetSpan);
+  const trimmed = value.trim();
+  const valueSpan = cursor.findSpan(trimmed, bracketedSpan.end);
+  const reference = validateExpression(trimmed, valueSpan.start).node;
+  assertSignalReference(reference, name, valueSpan);
+  // The signal without the comments around it: a `//` after it would comment out the call written after it
+  const target = reference.getText();
+  const targetSpan = getTemplateSpan(reference)!;
   const attribute: AttributeNode = {
     type: ASTNodeType.Attribute,
     name,
