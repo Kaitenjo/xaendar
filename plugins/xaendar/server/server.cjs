@@ -20547,8 +20547,11 @@ function parseReservedHandler(handler, templateOffset) {
   const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, `this.${handler}`, "", templateOffset === void 0 ? void 0 : templateOffset - "this.".length);
   return sourceFile.statements[0].declarationList.declarations[0].initializer;
 }
+function readHandlerHead(handler) {
+  return handler.split(/\?\.|[.[!]/)[0];
+}
 function handlerKeyword(handler) {
-  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[!]/)[0]));
+  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(readHandlerHead(handler)));
 }
 function describeKeyword(keyword) {
   return `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
@@ -30522,7 +30525,7 @@ function resolveHandler(handler, handlerSpan, context, segments) {
     }
     return resolved2;
   }
-  const head = handler.split(/\?\.|[.[]/)[0];
+  const head = readHandlerHead(handler);
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
   if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
@@ -35622,7 +35625,7 @@ function getTemplateSemanticTokens({ ast, metadatas }) {
       if (owner?.events.has(node.name)) {
         addToken(tokens, node.nameSpan, "event");
       }
-      const head = node.handler.split(/\?\.|[.[]/)[0];
+      const head = readHandlerHead(node.handler);
       if (variables.has(head)) {
         addToken(tokens, { start: node.handlerSpan.start, end: node.handlerSpan.start + head.length }, "variable", ["readonly"]);
       }
