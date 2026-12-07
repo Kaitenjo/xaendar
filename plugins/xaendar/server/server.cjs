@@ -20499,13 +20499,7 @@ var visitDepth = 0;
 var templateOffsets = /* @__PURE__ */ new WeakMap();
 var TRAILING_SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
 function validateExpression(source, templateOffset) {
-  const sourceFile = parseSource(`${EXPRESSION_PREFIX}${source}`);
-  if (!sourceFile) {
-    throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === void 0 ? void 0 : { start: templateOffset, end: templateOffset + source.length } });
-  }
-  if (templateOffset !== void 0) {
-    templateOffsets.set(sourceFile, templateOffset - EXPRESSION_PREFIX.length);
-  }
+  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, source, "", templateOffset);
   const statement = sourceFile.statements[0];
   const expression = statement.declarationList.declarations[0].initializer;
   if ((0, import_typescript2.isIdentifier)(expression) && !expression.text) {
@@ -20543,17 +20537,37 @@ function validateHandler(handler, templateOffset) {
     validateExpression(handler, templateOffset);
   }
 }
-function parseSource(text) {
+function parseTemplateCode(prefix, text, suffix, templateOffset) {
   try {
-    const sourceFile = (0, import_typescript2.createSourceFile)("expression.ts", text, import_typescript2.ScriptTarget.ESNext, false);
+    const sourceFile = (0, import_typescript2.createSourceFile)("template.ts", `${prefix}${text}${suffix}`, import_typescript2.ScriptTarget.ESNext, false);
     setParents(sourceFile);
+    if (templateOffset !== void 0) {
+      templateOffsets.set(sourceFile, templateOffset - prefix.length);
+    }
     return sourceFile;
   } catch (error) {
-    if (error instanceof RangeError) {
-      return void 0;
+    if (!(error instanceof RangeError) || text.length <= MAX_EXPRESSION_DEPTH) {
+      throw error;
     }
-    throw error;
   }
+  throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === void 0 ? void 0 : { start: templateOffset, end: templateOffset + text.length } });
+}
+function assertNestingDepth(node, start) {
+  visitDepth = 0;
+  const nested = findNestedTooDeep(node);
+  if (nested) {
+    const span = getTemplateSpan(nested);
+    throw new Error(TOO_DEEP_MESSAGE, { cause: span && { start: Math.max(span.start, start), end: span.end } });
+  }
+}
+function findNestedTooDeep(node) {
+  if (visitDepth === MAX_EXPRESSION_DEPTH) {
+    return node;
+  }
+  visitDepth++;
+  const nested = (0, import_typescript2.forEachChild)(node, findNestedTooDeep);
+  visitDepth--;
+  return nested;
 }
 function setParents(node) {
   (0, import_typescript2.forEachChild)(node, (child) => {
@@ -20578,6 +20592,10 @@ function visitNode(node) {
   }
   visitDepth++;
   forEachExpressionChild(node, visitNode);
+  const nested = (0, import_typescript2.isAsExpression)(node) ? findNestedTooDeep(node.type) : void 0;
+  if (nested) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: getTemplateSpan(nested) });
+  }
   visitDepth--;
 }
 function isAllowedNode(node) {
@@ -24593,10 +24611,11 @@ var ParserCursor = class extends Cursor {
     return this._depth;
   }
   /**
-   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called.
+   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called. A branch
+   * of an `@if` counts too: it is nested in the one before it.
    *
-   * @param span - Where the error points: the keyword of a conditional binding; left out for a node, which the parser
-   *   locates itself.
+   * @param span - Where the error points: the keyword of a conditional binding or of a branch; left out for a node,
+   *   which the parser locates itself.
    * @throws When `MAX_DEPTH` nodes and conditional bindings already enclose it.
    */
   enter(span) {
@@ -25156,7 +25175,7 @@ function serializeElement(element) {
 var import_typescript12 = require("typescript");
 var FUNCTION_PREFIX = "function __template(";
 function parseTemplateParameters(text, offset, template) {
-  const sourceFile = (0, import_typescript12.createSourceFile)("__template.ts", `${FUNCTION_PREFIX}${text}) {}`, import_typescript12.ScriptTarget.ESNext, true);
+  const sourceFile = parseTemplateCode(FUNCTION_PREFIX, text, ") {}", offset);
   const declaration = sourceFile.statements[0];
   if (sourceFile.statements.length !== 1 || !(0, import_typescript12.isFunctionDeclaration)(declaration) || !isParameterList(sourceFile, declaration.parameters, FUNCTION_PREFIX.length + text.length)) {
     throw new Error(`The parameters of a template are declared like the ones of a function, each one with its type, e.g. <template ${template}(item: Item, index: number)>`, { cause: toTemplateSpan2(offset, FUNCTION_PREFIX.length, FUNCTION_PREFIX.length + text.length) });
@@ -25196,6 +25215,7 @@ function parseTemplateParameters(text, offset, template) {
     names.add(name.text);
     const node = { name: name.text, nameSpan };
     if (typed) {
+      assertNestingDepth(typed, offset);
       node.type = typed.getText(sourceFile);
       node.typeSpan = toTemplateSpan2(offset, typed.getStart(sourceFile), typed.getEnd());
     }
@@ -25724,7 +25744,7 @@ function parseCast(cursor) {
   return { text, span };
 }
 function validateCastType(text, span) {
-  const sourceFile = (0, import_typescript13.createSourceFile)("cast.ts", `${CAST_PREFIX}${text}`, import_typescript13.ScriptTarget.ESNext, false);
+  const sourceFile = parseTemplateCode(CAST_PREFIX, text, "", span.start);
   const [diagnostic] = sourceFile.parseDiagnostics;
   if (diagnostic) {
     const start = span.start + diagnostic.start - CAST_PREFIX.length;
@@ -25732,6 +25752,7 @@ function validateCastType(text, span) {
   }
   const [statement, ...others] = sourceFile.statements;
   const { declarations } = statement.declarationList;
+  assertNestingDepth(declarations[0].initializer, span.start);
   if (others.length || declarations.length !== 1 || !isCastOfValue(declarations[0].initializer)) {
     const start = span.start + text.length - text.trimStart().length;
     throw new Error(`'${text.trim()}' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.`, { cause: { start, end: span.start + text.trimEnd().length } });
@@ -26377,6 +26398,148 @@ function parseElementRef(cursor, token) {
   return { name, nameSpan, span: { start: nameSpan.start - 1, end: nameSpan.end } };
 }
 
+// ../packages/compiler/src/parser/states/parse-if/parse-if.state.ts
+function parseIfControlFlow(cursor, parseNode, token) {
+  return parseIfOrElseIf(cursor, parseNode, token);
+}
+function parseOrphanElse(_cursor, _parseNode, token) {
+  const keyword = token.type === 13 /* ELSE */ ? "@else" : "@else if";
+  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
+}
+function parseElseIfRecursively(cursor, parseNode, token) {
+  switch (token.type) {
+    case 14 /* ELSE_IF */:
+      return parseIfOrElseIf(cursor, parseNode, token);
+    case 13 /* ELSE */:
+      const startOffset = token.span.start;
+      cursor.advance(2);
+      const elseChildren = parseBlockChildren(cursor, parseNode);
+      return {
+        type: 6 /* Else */,
+        children: elseChildren,
+        span: {
+          start: startOffset,
+          end: cursor.getCurrentToken().value.span.end
+        }
+      };
+  }
+}
+function parseIfOrElseIf(cursor, parseNode, token) {
+  const startOffset = token.span.start;
+  cursor.advance();
+  const conditionToken = cursor.peek();
+  if (conditionToken.type !== 18 /* CONDITION */) {
+    throw `Expected CONDITION after ${TokenType[token.type]}, got ${TokenType[conditionToken.type]}`;
+  }
+  cursor.advance(2);
+  const condition = conditionToken.parts[0];
+  const validationResult = validateExpression(condition, cursor.findConditionSpan(conditionToken).start);
+  const consequent = parseBlockChildren(cursor, parseNode);
+  let alternate = null;
+  const nextToken = cursor.peek();
+  if (nextToken.type === 14 /* ELSE_IF */ || nextToken.type === 13 /* ELSE */) {
+    cursor.enter(nextToken.span);
+    alternate = parseElseIfRecursively(cursor, parseNode, nextToken);
+    cursor.leave();
+  }
+  return {
+    type: token.type === 11 /* IF */ ? 5 /* If */ : 7 /* ElseIf */,
+    condition,
+    conditionNode: validationResult.node,
+    children: consequent,
+    alternate,
+    span: {
+      start: startOffset,
+      end: cursor.getCurrentToken().value.span.end
+    }
+  };
+}
+
+// ../packages/compiler/src/parser/states/parse-switch/parse-switch.state.ts
+function parseSwitchControlFlow(cursor, parseNode, _token) {
+  cursor.advance();
+  const conditionToken = cursor.peek();
+  if (conditionToken.type !== 18 /* CONDITION */) {
+    throw `Expected CONDITION after SWITCH, got ${TokenType[conditionToken.type]}`;
+  }
+  const expression = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
+  cursor.advance(2);
+  const cases = new Array();
+  let exhaustive;
+  while (cursor.peek().type !== 20 /* BLOCK_CLOSE */) {
+    const token = cursor.peek();
+    switch (token.type) {
+      case 16 /* CASE */:
+        const caseStartOffset = token.span.start;
+        const condition = new Array();
+        const conditionSpans = new Array();
+        do {
+          cursor.advance();
+          const caseCondition = cursor.peek();
+          if (caseCondition.type !== 18 /* CONDITION */) {
+            throw "Expected CONDITION after CASE";
+          }
+          readCaseValues(caseCondition.parts[0], cursor.findConditionSpan(caseCondition), condition, conditionSpans);
+          cursor.advance();
+        } while (cursor.peek().type === 16 /* CASE */);
+        if (cursor.peek().type !== 19 /* BLOCK_OPEN */) {
+          throw "Expected BLOCK_OPEN after CASE condition";
+        }
+        cursor.advance();
+        const caseChildren = parseBlockChildren(cursor, parseNode);
+        cases.push({
+          type: 10 /* Case */,
+          condition,
+          conditionSpans,
+          children: caseChildren,
+          span: {
+            start: caseStartOffset,
+            end: cursor.getCurrentToken().value.span.end
+          }
+        });
+        break;
+      case 17 /* DEFAULT */:
+        if (token.never) {
+          exhaustive = parseDefaultNever(cursor, token.span, cases.some(({ condition: condition2 }) => condition2 === null));
+          break;
+        }
+        if (cases.some(({ condition: condition2 }) => condition2 === null)) {
+          throw new Error("A @switch can declare only one @default", { cause: token.span });
+        }
+        const defaultStartOffset = token.span.start;
+        cursor.advance(2);
+        const defaultChildren = parseBlockChildren(cursor, parseNode);
+        cases.push({
+          type: 10 /* Case */,
+          condition: null,
+          conditionSpans: [],
+          children: defaultChildren,
+          span: {
+            start: defaultStartOffset,
+            end: cursor.getCurrentToken().value.span.end
+          }
+        });
+        break;
+      default:
+        throw `Unexpected ${TokenType[token.type]} inside SWITCH, expected CASE or DEFAULT`;
+    }
+  }
+  cursor.advance();
+  const node = {
+    type: 9 /* Switch */,
+    expression,
+    children: cases
+  };
+  if (exhaustive) {
+    node.exhaustive = exhaustive;
+  }
+  return node;
+}
+function parseOrphanCase(_cursor, _parseNode, token) {
+  const keyword = token.type === 16 /* CASE */ ? "@case" : "@default";
+  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
+}
+
 // ../packages/compiler/src/parser/states/parse-template-declaration/parse-template-declaration.state.ts
 function parseTemplateDeclaration(cursor, token) {
   cursor.advance();
@@ -26523,6 +26686,13 @@ function parseElement(cursor, parseNode, token) {
       cursor.advance();
       setTemplateContent(node, cursor.namespace);
       return node;
+    // A keyword going on with a block, among attributes where no conditional binding goes on with it
+    case 13 /* ELSE */:
+    case 14 /* ELSE_IF */:
+      return parseOrphanElse(cursor, parseNode, cursor.peek());
+    case 16 /* CASE */:
+    case 17 /* DEFAULT */:
+      return parseOrphanCase(cursor, parseNode, cursor.peek());
     default:
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
   }
@@ -26739,6 +26909,9 @@ function isTagClose(cursor, tagName, written) {
   switch (nextToken.type) {
     case 42 /* EOF */:
       throw new Error(`Expected closing tag ${tagName} while file is over`);
+    // In a block, a `}` closes it: the elements opened in the block close before it. The token spans the text before it
+    case 20 /* BLOCK_CLOSE */:
+      throw new Error(`'}' closes the block holding <${tagName}>, which is still open: write </${tagName}> before it, or the brace as text, &rbrace; or { '}' }`, { cause: { start: nextToken.span.end - 1, end: nextToken.span.end } });
     case 4 /* TAG_CLOSE_NAME */:
       const tokenTagName = nextToken.parts[0];
       if (tokenTagName === tagName || tokenTagName === written) {
@@ -26917,61 +27090,6 @@ function parseHydrate(cursor, parseNode, token) {
   };
 }
 
-// ../packages/compiler/src/parser/states/parse-if/parse-if.state.ts
-function parseIfControlFlow(cursor, parseNode, token) {
-  return parseIfOrElseIf(cursor, parseNode, token);
-}
-function parseOrphanElse(_cursor, _parseNode, token) {
-  const keyword = token.type === 13 /* ELSE */ ? "@else" : "@else if";
-  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
-}
-function parseElseIfRecursively(cursor, parseNode, token) {
-  switch (token.type) {
-    case 14 /* ELSE_IF */:
-      return parseIfOrElseIf(cursor, parseNode, token);
-    case 13 /* ELSE */:
-      const startOffset = token.span.start;
-      cursor.advance(2);
-      const elseChildren = parseBlockChildren(cursor, parseNode);
-      return {
-        type: 6 /* Else */,
-        children: elseChildren,
-        span: {
-          start: startOffset,
-          end: cursor.getCurrentToken().value.span.end
-        }
-      };
-  }
-}
-function parseIfOrElseIf(cursor, parseNode, token) {
-  const startOffset = token.span.start;
-  cursor.advance();
-  const conditionToken = cursor.peek();
-  if (conditionToken.type !== 18 /* CONDITION */) {
-    throw `Expected CONDITION after ${TokenType[token.type]}, got ${TokenType[conditionToken.type]}`;
-  }
-  cursor.advance(2);
-  const condition = conditionToken.parts[0];
-  const validationResult = validateExpression(condition, cursor.findConditionSpan(conditionToken).start);
-  const consequent = parseBlockChildren(cursor, parseNode);
-  let alternate = null;
-  const nextToken = cursor.peek();
-  if (nextToken.type === 14 /* ELSE_IF */ || nextToken.type === 13 /* ELSE */) {
-    alternate = parseElseIfRecursively(cursor, parseNode, nextToken);
-  }
-  return {
-    type: token.type === 11 /* IF */ ? 5 /* If */ : 7 /* ElseIf */,
-    condition,
-    conditionNode: validationResult.node,
-    children: consequent,
-    alternate,
-    span: {
-      start: startOffset,
-      end: cursor.getCurrentToken().value.span.end
-    }
-  };
-}
-
 // ../packages/compiler/src/parser/states/parse-import/parse-import.state.ts
 function parseImport(cursor, _parseNode, _token) {
   const specifiers = new Array();
@@ -27087,91 +27205,6 @@ function parseRender(cursor, _parseNode, token) {
     arguments: call.arguments,
     span: { start: token.span.start, end: callToken.span.end }
   };
-}
-
-// ../packages/compiler/src/parser/states/parse-switch/parse-switch.state.ts
-function parseSwitchControlFlow(cursor, parseNode, _token) {
-  cursor.advance();
-  const conditionToken = cursor.peek();
-  if (conditionToken.type !== 18 /* CONDITION */) {
-    throw `Expected CONDITION after SWITCH, got ${TokenType[conditionToken.type]}`;
-  }
-  const expression = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
-  cursor.advance(2);
-  const cases = new Array();
-  let exhaustive;
-  while (cursor.peek().type !== 20 /* BLOCK_CLOSE */) {
-    const token = cursor.peek();
-    switch (token.type) {
-      case 16 /* CASE */:
-        const caseStartOffset = token.span.start;
-        const condition = new Array();
-        const conditionSpans = new Array();
-        do {
-          cursor.advance();
-          const caseCondition = cursor.peek();
-          if (caseCondition.type !== 18 /* CONDITION */) {
-            throw "Expected CONDITION after CASE";
-          }
-          readCaseValues(caseCondition.parts[0], cursor.findConditionSpan(caseCondition), condition, conditionSpans);
-          cursor.advance();
-        } while (cursor.peek().type === 16 /* CASE */);
-        if (cursor.peek().type !== 19 /* BLOCK_OPEN */) {
-          throw "Expected BLOCK_OPEN after CASE condition";
-        }
-        cursor.advance();
-        const caseChildren = parseBlockChildren(cursor, parseNode);
-        cases.push({
-          type: 10 /* Case */,
-          condition,
-          conditionSpans,
-          children: caseChildren,
-          span: {
-            start: caseStartOffset,
-            end: cursor.getCurrentToken().value.span.end
-          }
-        });
-        break;
-      case 17 /* DEFAULT */:
-        if (token.never) {
-          exhaustive = parseDefaultNever(cursor, token.span, cases.some(({ condition: condition2 }) => condition2 === null));
-          break;
-        }
-        if (cases.some(({ condition: condition2 }) => condition2 === null)) {
-          throw new Error("A @switch can declare only one @default", { cause: token.span });
-        }
-        const defaultStartOffset = token.span.start;
-        cursor.advance(2);
-        const defaultChildren = parseBlockChildren(cursor, parseNode);
-        cases.push({
-          type: 10 /* Case */,
-          condition: null,
-          conditionSpans: [],
-          children: defaultChildren,
-          span: {
-            start: defaultStartOffset,
-            end: cursor.getCurrentToken().value.span.end
-          }
-        });
-        break;
-      default:
-        throw `Unexpected ${TokenType[token.type]} inside SWITCH, expected CASE or DEFAULT`;
-    }
-  }
-  cursor.advance();
-  const node = {
-    type: 9 /* Switch */,
-    expression,
-    children: cases
-  };
-  if (exhaustive) {
-    node.exhaustive = exhaustive;
-  }
-  return node;
-}
-function parseOrphanCase(_cursor, _parseNode, token) {
-  const keyword = token.type === 16 /* CASE */ ? "@case" : "@default";
-  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
 }
 
 // ../packages/compiler/src/parser/states/parse-text/parse-text.state.ts
