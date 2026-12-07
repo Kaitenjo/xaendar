@@ -26320,7 +26320,7 @@ function parseElement(cursor, parseNode, token) {
       assertNameableElement(node, ref);
       node.ref = ref;
     }
-    if (tagName === "template") {
+    if (tagName === "template" && cursor.namespace === "html") {
       assertStandardTemplate(node);
     }
   }
@@ -26333,7 +26333,7 @@ function parseElement(cursor, parseNode, token) {
     // Handle self-closing tags: <div />
     case 2 /* TAG_SELF_CLOSE */:
       cursor.advance();
-      setTemplateContent(node);
+      setTemplateContent(node, cursor.namespace);
       return node;
     default:
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
@@ -26356,7 +26356,7 @@ function parseElement(cursor, parseNode, token) {
   const closing = cursor.getCurrentToken().value;
   const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
   node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
-  setTemplateContent(node);
+  setTemplateContent(node, cursor.namespace);
   return node;
 }
 function assertAllowedTag(tagName, nameSpan) {
@@ -26373,8 +26373,8 @@ function assertTextContent(tagName, children) {
     throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: block.span });
   }
 }
-function setTemplateContent(node) {
-  if (node.type === 0 /* Element */ && node.tagName === "template") {
+function setTemplateContent(node, namespace) {
+  if (node.type === 0 /* Element */ && node.tagName === "template" && namespace === "html") {
     node.content = serializeTemplateContent(node.children);
   }
 }
