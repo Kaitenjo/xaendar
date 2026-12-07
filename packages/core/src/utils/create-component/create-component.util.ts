@@ -46,7 +46,8 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * @returns The element of the component, along with the function destroying it.
  * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a required input
  * of the component or of a directive is not bound by a group without condition, when a directive is not a custom
- * directive, when it is already a host directive of the component, or when the scope given does not hold the component.
+ * directive, when it is already a host directive of the component, when the scope given does not hold the component, or
+ * when no scope is given and another class holds its selector globally.
  */
 export function _createComponent<
   Component extends CustomElement, 
@@ -60,6 +61,12 @@ export function _createComponent<
   }
 
   const selector = scopedName ?? getSelector(component);
+  // `@WebComponent` leaves a selector to the class holding it already: the global element would be one of that class
+  const defined = scope ? undefined : customElements.get(selector);
+  if (defined && defined !== component) {
+    throw new Error(`<${selector}> is an element of ${defined.name}, which defined it first: create ${component.name} through a scope holding it, createComponent(${component.name}, { scope, … })`);
+  }
+
   // A customized built-in element is created with the tag it extends, and its selector as `is`: none is in a scope
   const extended = scope ? undefined : getExtendedTagName(component);
   const bindings = collectBindings(component, options.properties, options.events);

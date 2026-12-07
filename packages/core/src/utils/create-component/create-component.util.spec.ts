@@ -228,6 +228,15 @@ describe('_createComponent', () => {
     createElement.mockRestore();
   });
 
+  it('throws for a component whose selector another class holds globally, which only a scope creates', () => {
+    class Shadowed extends CustomElement { }
+    Object.defineProperty(Shadowed, Symbol.for('Symbol.metadata'), { value: { selector: customElements.getName(Card) } });
+    const target = document.createElement('div');
+
+    expect(() => _createComponent(owner, Shadowed, { target })).toThrow(`<${customElements.getName(Card)}> is an element of Card, which defined it first: create Shadowed through a scope holding it, createComponent(Shadowed, { scope, … })`);
+    expect(target.childNodes).toHaveLength(0);
+  });
+
   it('sets the inputs before the component is initialized', () => {
     const { element } = _createComponent(owner, Card, { target: document.body, properties: [{ heading: () => 'Hello', size: () => '21' }] });
 
