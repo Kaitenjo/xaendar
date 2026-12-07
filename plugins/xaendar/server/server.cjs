@@ -29094,7 +29094,7 @@ function findAttributeName(options, name, alias) {
   if (value?.kind === import_typescript20.SyntaxKind.FalseKeyword) {
     return void 0;
   }
-  return getStringOption(value)?.text ?? toKebabCase(alias ?? name);
+  return getStringOption(value)?.text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
 }
 function extractPropertyMetadata(property, nameNode, name, decorator, required, accessorOwner, sourceFile) {
   const args = decorator.expression.arguments;
