@@ -1317,7 +1317,7 @@
           "li2": "una chiave che ritorna mentre la sua riga esce ottiene una riga nuova: la vecchia completa l’uscita, perché Xaendar non reinserisce mai un elemento che ha rimosso.",
           "li3": "le query smettono subito di trovare l’elemento, non alla fine dell’animazione.",
           "li4": "aspettano solo gli elementi al primo livello del blocco: un elemento al loro interno, o in un blocco accanto, esce con loro. Un componente distrutto, o un blocco rimosso insieme a quello che lo contiene, rimuove subito i suoi elementi, compresi quelli ancora in uscita, senza chiamarne la funzione.",
-          "p2": "Una funzione che non restituisce una promessa lascia uscire l’elemento subito; anche una che lancia un errore, o la cui promessa viene rifiutata, e l’errore viene segnalato. Il runtime non aspetta mai più di 5 secondi. Una tua direttiva può registrare la sua uscita con <code>onLeave</code>, nel suo <code>onInit</code>, sul proprio elemento:"
+          "p2": "Una funzione che non restituisce una promessa lascia uscire l’elemento subito; anche una che lancia un errore, o la cui promessa viene rifiutata, e l’errore viene segnalato. Una funzione che sposta l’elemento dal suo posto, in un livello sopra la pagina o in un contenitore, se ne fa carico: il blocco non lo rimuove più. Il runtime non aspetta mai più di 5 secondi. Una tua direttiva può registrare la sua uscita con <code>onLeave</code>, nel suo <code>onInit</code>, sul proprio elemento:"
         },
         "edgeCases": {
           "title": "Casi limite",

@@ -1317,7 +1317,7 @@
           "li2": "a key coming back while its row leaves gets a new row: the old one finishes leaving, since Xaendar never inserts again an element it removed.",
           "li3": "the queries stop finding the element at once, not at the end of the animation.",
           "li4": "only the elements at the top of the block wait: an element inside them, or in a block beside them, leaves with them. A component destroyed, or a block removed with the one holding it, removes its elements at once, the ones still leaving included, without calling their function.",
-          "p2": "A function returning no promise lets the element go at once; one throwing, or rejecting, too, its error reported. The runtime never waits more than 5 seconds. A directive of your own can register its exit with <code>onLeave</code>, in its <code>onInit</code>, on its own element:"
+          "p2": "A function returning no promise lets the element go at once; one throwing, or rejecting, too, its error reported. A function moving the element out of its place, into a layer above the page or a wrapper, takes charge of it: the block no longer removes it. The runtime never waits more than 5 seconds. A directive of your own can register its exit with <code>onLeave</code>, in its <code>onInit</code>, on its own element:"
         },
         "edgeCases": {
           "title": "Edge cases",
