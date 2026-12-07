@@ -96,6 +96,75 @@ export function addLibraryPaths(text: string, library: WorkspaceLibrary): string
 }
 
 /**
+ * Tells whether a `tsconfig.json` leads the name of a library to its sources already, read as TypeScript reads it,
+ * comments and trailing commas included: the paths of a file {@link addLibraryPaths} cannot rewrite, added by hand.
+ *
+ * @param text - The content of the `tsconfig.json`.
+ * @param library - The library.
+ * @returns Whether its `compilerOptions.paths` maps the name of the library, and the name followed by a path; `false`
+ *   when it cannot be read.
+ */
+export function hasLibraryPaths(text: string, library: WorkspaceLibrary): boolean {
+  let tsconfig: { compilerOptions?: { paths?: object } } | null;
+  try {
+    tsconfig = JSON.parse(toPlainJson(text));
+  } catch {
+    return false;
+  }
+
+  const paths = tsconfig?.compilerOptions?.paths;
+  return !!paths && Object.keys(getLibraryPaths(library)).every(key => Object.hasOwn(paths, key));
+}
+
+/**
+ * Turns the content of a JSON file with comments and trailing commas, as a `tsconfig.json` may be, into plain JSON:
+ * what goes outside its strings is read, a `//` comment up to the end of its line, a `/* *\/` one up to its end, and a
+ * comma followed by nothing but a `}` or a `]`, whitespace and comments aside.
+ *
+ * @param text - The content.
+ * @returns The plain JSON.
+ */
+function toPlainJson(text: string): string {
+  let json = '';
+  // The index of a comma kept out until the next significant character tells whether it ends a list
+  let comma = -1;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) {
+      const end = text[i + 1] === '/' ? text.indexOf('\n', i) : text.indexOf('*/', i + 2) + 1;
+      i = end <= 0 ? text.length : end;
+      continue;
+    }
+
+    if (/\s/.test(char)) {
+      json += char;
+      continue;
+    }
+
+    if (comma !== -1 && char !== '}' && char !== ']') {
+      json += ',';
+    }
+
+    comma = -1;
+    if (char === ',') {
+      comma = i;
+    } else if (char === '"') {
+      let end = i + 1;
+      while (end < text.length && text[end] !== '"') {
+        end += text[end] === '\\' ? 2 : 1;
+      }
+
+      json += text.slice(i, end + 1);
+      i = end;
+    } else {
+      json += char;
+    }
+  }
+
+  return json;
+}
+
+/**
  * Builds the paths of `tsconfig.json` leading the name of a library to its sources.
  *
  * @param library - The library.

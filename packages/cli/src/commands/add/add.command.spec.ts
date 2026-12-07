@@ -102,4 +102,15 @@ describe('addCommand()', () => {
     expect(existsSync(join(workspace, 'libraries'))).toBe(false);
     expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toBeUndefined();
   });
+
+  it('adds the library to a tsconfig.json holding comments once its paths were added by hand, leaving the file as it is', () => {
+    const tsconfig = '{\n  // Added by hand\n  "compilerOptions": { "paths": { "@acme/ui": ["./libraries/ui/src/public-api.ts"], "@acme/ui/*": ["./libraries/ui/src/*"], } }\n}\n';
+    writeFileSync(join(workspace, 'tsconfig.json'), tsconfig);
+
+    addCommand().parse(['library', '@acme/ui'], { from: 'user' });
+
+    expect(readFileSync(join(workspace, 'tsconfig.json'), 'utf-8')).toBe(tsconfig);
+    expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toEqual({ '@acme/ui': { root: 'libraries/ui' } });
+    expect(createFiles).toHaveBeenCalled();
+  });
 });

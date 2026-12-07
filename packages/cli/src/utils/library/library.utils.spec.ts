@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { addLibraryExport, addLibraryPaths, addLibraryToConfig, findProjectLibrary, getExampleComponentName, getLibraryPaths, toWorkspaceLibrary } from './library.utils';
+import { addLibraryExport, addLibraryPaths, addLibraryToConfig, findProjectLibrary, getExampleComponentName, getLibraryPaths, hasLibraryPaths, toWorkspaceLibrary } from './library.utils';
 
 /**
  * A library of a workspace.
@@ -96,6 +96,35 @@ describe('addLibraryPaths()', () => {
 
   it('throws on a tsconfig.json holding comments', () => {
     expect(() => addLibraryPaths('{ /* options */ }', UI)).toThrow();
+  });
+});
+
+describe('hasLibraryPaths()', () => {
+  it('reads the paths of a tsconfig.json as TypeScript does, comments and trailing commas included, strings kept', () => {
+    const tsconfig = `{
+      // The options
+      "compilerOptions": {
+        "baseUrl": "./a//b/*c*/", /* a comment, ] */
+        "paths": {
+          "@/*": ["./src/*",], // the sources
+          "@acme/ui": ["./libraries/ui/src/public-api.ts"],
+          "@acme/ui/*": ["./libraries/ui/src/*"] /* last , */,
+        },
+      }
+    }`;
+
+    expect(hasLibraryPaths(tsconfig, UI)).toBe(true);
+    expect(hasLibraryPaths(tsconfig.replace('"@acme/ui/*"', '"@acme/x/*"'), UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { "paths": { "\\"@acme/ui": [], "@acme/ui/*": [] } } }', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { "paths": { "@acme/ui": [], "@acme/ui/*": [] } } } // end', UI)).toBe(true);
+  });
+
+  it('tells no paths for a tsconfig.json without them, or that cannot be read', () => {
+    expect(hasLibraryPaths('{ /* none */ }', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": {} }', UI)).toBe(false);
+    expect(hasLibraryPaths('null', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "compilerOptions": { /* not closed', UI)).toBe(false);
+    expect(hasLibraryPaths('{ "a": "not closed', UI)).toBe(false);
   });
 });
 
