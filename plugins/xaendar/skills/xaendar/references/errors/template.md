@@ -34,6 +34,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An attribute value in single quotes, or without quotes.
 - **Fix:** Use double quotes for every attribute value.
 
+### ``[Lexer] The value of an attribute bound with { } is one expression, closed by '"' right after its '}': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"``
+
+- **Cause:** A value starting with an expression followed by text or by a second expression, e.g. title="{ name } b".
+- **Fix:** Bind one expression: a template literal joins text and values, e.g. title="{ `${name} b` }". A value not starting with a brace is static, its braces kept as text.
+
 ### `[Lexer] Event must be included in Double Quotes`
 
 - **Cause:** A listener with more than one statement, such as (click)="save(); close()".
