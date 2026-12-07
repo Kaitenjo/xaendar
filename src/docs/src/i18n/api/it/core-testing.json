@@ -78,7 +78,7 @@
     "description": "<p>È ciò che <a href=\"#/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> restituisce per ogni blocco: la parte che il blocco mostra, e la funzione che ne mostra subito un’altra, qualunque siano i suoi trigger e i suoi tempi.</p>",
     "members": {
       "state": "<p>La parte che il blocco mostra:</p><ul><li><code>'placeholder'</code> prima che scatti un trigger;</li><li><code>'loading'</code> mentre i moduli del contenuto si caricano;</li><li><code>'complete'</code> una volta renderizzato il contenuto;</li><li><code>'error'</code> quando i moduli non si caricano.</li></ul>",
-      "render": "<p>Mostra subito una parte del blocco, fermando i suoi trigger e i suoi tempi: <code>'complete'</code> una volta caricati i moduli del contenuto, <code>'error'</code> con l’errore dato, che l’<code>@error</code> riceve con il suo nome. La promise viene rifiutata quando il blocco non dichiara la parte, o i moduli non si caricano.</p>"
+      "render": "<p>Mostra subito una parte del blocco, fermando i suoi trigger e i suoi tempi: <code>'complete'</code> una volta caricati i moduli del contenuto, <code>'error'</code> con l’errore dato, che l’<code>@error</code> riceve con il suo nome. La promise viene rifiutata quando il blocco non dichiara la parte, quando è distrutto (il suo componente rimosso, o un blocco che lo contiene non lo renderizza più), o quando i moduli non si caricano; un blocco distrutto mentre si caricano non mostra nulla.</p>"
     }
   },
   "DeferBlockState": {

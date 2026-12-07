@@ -78,7 +78,7 @@
     "description": "<p>It is what <a href=\"#/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> returns for each block: the part the block shows, and the function showing another one at once, whatever its triggers and its times.</p>",
     "members": {
       "state": "<p>The part the block shows:</p><ul><li><code>'placeholder'</code> before a trigger fires;</li><li><code>'loading'</code> while the modules of the content load;</li><li><code>'complete'</code> once the content is rendered;</li><li><code>'error'</code> when the modules fail to load.</li></ul>",
-      "render": "<p>Shows a part of the block at once, stopping its triggers and its times: <code>'complete'</code> once the modules of the content are loaded, <code>'error'</code> with the error given, which the <code>@error</code> receives under its name. The promise is rejected when the block does not declare the part, or the modules fail to load.</p>"
+      "render": "<p>Shows a part of the block at once, stopping its triggers and its times: <code>'complete'</code> once the modules of the content are loaded, <code>'error'</code> with the error given, which the <code>@error</code> receives under its name. The promise is rejected when the block does not declare the part, when it is destroyed (its component removed, or a block holding it no longer rendering it), or when the modules fail to load; a block destroyed while they load shows nothing.</p>"
     }
   },
   "DeferBlockState": {
