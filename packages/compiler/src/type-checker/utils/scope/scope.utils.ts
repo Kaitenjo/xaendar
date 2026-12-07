@@ -1,4 +1,3 @@
-import type { IdentifierKind } from '../../../generator/types/identifier-kind.type';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import type { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import type { LetNode } from '../../../parser/types/nodes/let-node.type';
@@ -36,8 +35,8 @@ export function getInstantiationSuffix(element: Pick<ElementNode, 'span'>): stri
  * Type-checks the nodes of a scope in its context, together with the declarations of the element refs, of the
  * templates and of the `@let` it declares, which the expressions and the `@render`s of the whole scope read as written,
  * the ones written before their declaration too. The names are registered in the context before the nodes are checked,
- * and declared once they are, when it is known whether the generic components the variables name were instantiated. A
- * name declared twice in the scope is registered once: TypeScript reports both its declarations. A name several
+ * and declared once they are, when it is known whether the generic components the variables name were instantiated.
+ * Two names of a scope differ, the parser rejecting a name declared twice (`assertUniqueDeclarations`), but a name several
  * templates are declared with, the templates given as content to components may be, is declared once and registered as
  * repeated, which an expression reading it is an error of (see `assertSingleTemplate`).
  *
@@ -54,7 +53,7 @@ export function typeCheckScope(nodes: readonly ASTNode[], context: TypeCheckCont
   // The first template declared with each name: the ones declared after it with its name are read by no expression
   let templates: Map<string, TemplateNode> | undefined;
   visitScopeDeclarations(nodes, context.namespace, {
-    ref: (_element, { name }) => register(context, name, 'value'),
+    ref: (_element, { name }) => context.addUnresolvableIdentifier(name, 'value'),
     template: (template, namespace) => {
       const { name } = template.declaration;
       if (templates?.has(name)) {
@@ -63,14 +62,14 @@ export function typeCheckScope(nodes: readonly ASTNode[], context: TypeCheckCont
       }
 
       (templates ??= new Map()).set(name, template);
-      register(context, name, 'value');
+      context.addUnresolvableIdentifier(name, 'value');
       context.addTemplate(name, namespace);
     },
     let: node => lets.push(node)
   });
 
   for (let i = 0; i < lets.length; i++) {
-    register(context, lets[i].name, 'variable');
+    context.addUnresolvableIdentifier(lets[i].name, 'variable');
   }
 
   const lines = nodes.flatMap(node => processNode(node, context));
@@ -132,17 +131,4 @@ function getVariableType(element: ElementNode, namespace: ElementNamespace, cont
   }
 
   return context.hasInstantiation(element.span.start) ? `${INSTANCE}${getInstantiationSuffix(element)}` : 'any';
-}
-
-/**
- * Registers a name a scope declares in its context, unless it is registered already.
- *
- * @param context - The context of the scope.
- * @param name - The name.
- * @param kind - What the name holds: a value, or a variable of the template.
- */
-function register(context: TypeCheckContext, name: string, kind: IdentifierKind): void {
-  if (!context.declaresIdentifier(name)) {
-    context.addUnresolvableIdentifier(name, kind);
-  }
 }

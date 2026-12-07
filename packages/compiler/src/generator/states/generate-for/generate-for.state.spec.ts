@@ -295,7 +295,7 @@ describe('generateFor', () => {
     });
 
     it('creates a variable whose name a nested @for or a @let declares again', async () => {
-      const { created } = await generateBody('@for (item of items(); track item.id) { @let $odd = 1; { $odd } @for (cell of cells(); track $index) { { $index } } }');
+      const { created } = await generateBody('@for (item of items(); track item.id) { @if (open) { @let $odd = 1; { $odd } } @for (cell of cells(); track $index) { { $index } } }');
       expect(created).toBe('\'$index\', \'$odd\'');
     });
   });

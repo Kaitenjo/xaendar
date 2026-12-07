@@ -149,6 +149,31 @@ describe('parseForExpression', () => {
     expect(() => parseForExpression(source)).toThrow(message);
   });
 
+  it.each([
+    ['the item and an alias', 'item of items; track item; item = $index', 'item', 'the item of the @for', 'the alias of $index', 'item'],
+    ['two aliases', 'item of items; track item; i = $index, i = $count', 'i', 'the alias of $index', 'the alias of $count', 'i'],
+    ['an alias and an implicit variable keeping its name', 'item of items; track item; $count = $index', '$count', 'the alias of $index', 'the implicit variable $count of the @for', '$count'],
+    ['the item and an implicit variable keeping its name', '$index of items; track $index', '$index', 'the item of the @for', 'the implicit variable $index of the @for', '$index of']
+  ])('rejects %s sharing a name, on the name written last', (_description, source, name, first, second, located) => {
+    const start = 10 + source.lastIndexOf(located);
+    let error: Error | undefined;
+    try {
+      parseForExpression(source, 10);
+    } catch (thrown) {
+      error = thrown as Error;
+    }
+
+    expect(error?.message).toBe(`'${name}' is declared twice in the same scope, as ${first} and as ${second}: give one of them another name.`);
+    expect(error?.cause).toEqual({ start, end: start + name.length });
+  });
+
+  it.each([
+    ['an item named like an implicit variable that has an alias', '$index of items; track $index; i = $index'],
+    ['an alias named like an implicit variable that has an alias', 'item of items; track item; $count = $index, c = $count']
+  ])('accepts %s', (_description, source) => {
+    expect(() => parseForExpression(source)).not.toThrow();
+  });
+
   it('reads the item alias, its of and the track keyword separated by tabs and line breaks too', () => {
     const result = parseForExpression('item\n  of\titems();\ntrack\n  item.id', 10);
 

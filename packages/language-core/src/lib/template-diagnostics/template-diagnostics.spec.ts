@@ -243,8 +243,7 @@ describe('getTemplateDiagnostics', () => {
     ]);
 
     expect(await diagnose('<input #field />\n<select #field />')).toEqual([
-      ['field', 'Cannot redeclare block-scoped variable \'field\'.', DiagnosticCategory.Error],
-      ['field', 'Cannot redeclare block-scoped variable \'field\'.', DiagnosticCategory.Error]
+      ['field', '\'field\' is declared twice in the same scope, as an element ref and as an element ref: give one of them another name.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 

@@ -44,9 +44,8 @@ describe('checkVariableOrder', () => {
     expect(errorsOf('<p>{ format(value as field) }</p><input #field />')).toBeUndefined();
   });
 
-  it('keeps the first declaration of a name declared twice in a scope, which TypeScript reports', () => {
-    expect(errorsOf('<input #field /><p>{ field.value }</p><select #field />')).toBeUndefined();
-    expect(errorsOf('@for (item of items(); track item) { <p>{ item }</p><input #item /> }')).toBeUndefined();
+  it('accepts templates sharing a name, as the columns given to a table do', () => {
+    expect(errorsOf('<a-table><template column()>{ a }</template><template column()>{ a }</template></a-table>@let a = 1;')).toBeUndefined();
   });
 
   it('reports a read in a shorthand property', () => {
@@ -109,7 +108,6 @@ describe('checkVariableOrder', () => {
         [readBefore('other'), 'other']
       ]);
       expect(errorsOf('@try { } @catch { <input #inner /><p>{ inner.value }</p> }')).toBeUndefined();
-      expect(errorsOf('@try { } @catch (error) { <p>{ error }</p><input #error /> }')).toBeUndefined();
     });
 
     it('checks the expression of when of a @hydrate in the enclosing scope, and its content in a scope of its own', () => {

@@ -4,7 +4,13 @@ import type { ASTNode } from '../../types/ast.type';
 import { ASTNodeType } from '../../types/node.enum';
 import type { ConditionalBindingBranchNode } from '../../types/nodes/conditional-binding-branch-node.type';
 import type { ConditionalBindingNode } from '../../types/nodes/conditional-binding-node.type';
+import type { ElseIfNode } from '../../types/nodes/else-if-node.type';
+import type { ElseNode } from '../../types/nodes/else-node.type';
+import type { ForNode } from '../../types/nodes/for-node.type';
+import type { IfNode } from '../../types/nodes/if-node.type';
 import type { ScopeDeclarationVisitor } from '../../types/scope-declaration-visitor.type';
+import type { Span } from '../../../types/span.type';
+import { FOR_IMPLICIT_VARIABLES } from '../for-variables/for-variables.utils';
 
 /**
  * Visits the names a scope of a template declares, in the order they are written, which are visible in the whole of it,
@@ -45,6 +51,188 @@ export function visitScopeDeclarations(nodes: readonly ASTNode[], namespace: Ele
         break;
     }
   }
+}
+
+/**
+ * Rejects a name declared twice in one scope of a template, which would name two values there: two `@let`, two element
+ * refs, a ref and a `@let`, a declaration named like a variable of the block or of the template opening the scope (the
+ * item, the aliases and the implicit variables of a `@for`, the parameters of a template, the error of a `@catch` or
+ * of an `@error`). Templates may share a name, as the columns given to a table do: reading it is an error of the
+ * type-check. A scope nested into another one may declare a name of it again, hiding it.
+ *
+ * @param nodes - The top-level nodes of the template.
+ * @throws When a name is declared twice in one scope, on the second declaration.
+ */
+export function assertUniqueDeclarations(nodes: readonly ASTNode[]): void {
+  assertUniqueInScope(nodes, new Map());
+}
+
+/**
+ * Describes a name declared twice in one scope (see {@link assertUniqueDeclarations}).
+ *
+ * @param name - The name.
+ * @param first - What declares it first, e.g. `a @let`.
+ * @param second - What declares it again, e.g. `an element ref`.
+ * @returns The message of the error.
+ */
+export function describeDuplicate(name: string, first: string, second: string): string {
+  return `'${name}' is declared twice in the same scope, as ${first} and as ${second}: give one of them another name.`;
+}
+
+/**
+ * Checks the declarations of a scope, then the scopes nested into it (see {@link assertUniqueDeclarations}).
+ *
+ * @param nodes - The nodes of the scope.
+ * @param declared - What the block or the template opening the scope declares, by name.
+ */
+function assertUniqueInScope(nodes: readonly ASTNode[], declared: Map<string, string>): void {
+  // The namespaces of the elements don't matter here
+  visitScopeDeclarations(nodes, 'html', {
+    ref: (_element, { name, nameSpan }) => declare(declared, name, 'an element ref', nameSpan),
+    template: ({ declaration: { name, nameSpan } }) => declare(declared, name, 'a template', nameSpan),
+    let: ({ name, nameSpan }) => declare(declared, name, 'a @let', nameSpan)
+  });
+
+  assertUniqueInNested(nodes);
+}
+
+/**
+ * Records a name a scope declares (see {@link assertUniqueDeclarations}).
+ *
+ * @param declared - What the scope declares, by name.
+ * @param name - The name.
+ * @param role - What declares it, e.g. `a @let`.
+ * @param span - The span of the name.
+ * @throws When the scope already declares the name, unless both are templates.
+ */
+function declare(declared: Map<string, string>, name: string, role: string, span: Span): void {
+  const first = declared.get(name);
+  if (first && (first !== role || role !== 'a template')) {
+    throw new Error(describeDuplicate(name, first, role), { cause: span });
+  }
+
+  declared.set(name, role);
+}
+
+/**
+ * Checks the scopes nested into the nodes of a scope, in the blocks, in the templates and in the content of the
+ * elements a structural directive is applied to, each one with what opens it declares (see
+ * {@link assertUniqueDeclarations}).
+ *
+ * @param nodes - The nodes.
+ */
+function assertUniqueInNested(nodes: readonly ASTNode[]): void {
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    switch (node.type) {
+      case ASTNodeType.Element:
+        if (isStructuralElement(node)) {
+          assertUniqueInScope(node.children, new Map());
+        } else {
+          assertUniqueInNested(node.children);
+        }
+        break;
+
+      case ASTNodeType.If:
+        assertUniqueInBranches(node);
+        break;
+
+      case ASTNodeType.For:
+        assertUniqueInScope(node.children, declareForVariables(node));
+        if (node.empty) {
+          assertUniqueInScope(node.empty.children, new Map());
+        }
+        break;
+
+      case ASTNodeType.Switch:
+        for (let j = 0; j < node.children.length; j++) {
+          assertUniqueInScope(node.children[j].children, new Map());
+        }
+        break;
+
+      case ASTNodeType.Hydrate:
+        assertUniqueInScope(node.children, new Map());
+        break;
+
+      case ASTNodeType.Client:
+        assertUniqueInScope(node.children, new Map());
+        if (node.placeholder) {
+          assertUniqueInScope(node.placeholder.children, new Map());
+        }
+        break;
+
+      case ASTNodeType.Try:
+        assertUniqueInScope(node.children, new Map());
+        assertUniqueInScope(node.catch.children, declareError(node.catch.name, '@catch'));
+        break;
+
+      case ASTNodeType.Defer:
+        assertUniqueInScope(node.children, new Map());
+        for (const part of [node.placeholder, node.loading]) {
+          if (part) {
+            assertUniqueInScope(part.children, new Map());
+          }
+        }
+
+        if (node.error) {
+          assertUniqueInScope(node.error.children, declareError(node.error.name, '@error'));
+        }
+        break;
+
+      case ASTNodeType.Template:
+        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, 'a parameter of the template'])));
+        break;
+
+      default:
+        // The other nodes open no scope
+        break;
+    }
+  }
+}
+
+/**
+ * Checks the branches of an `@if` chain, each one a scope of its own (see {@link assertUniqueDeclarations}).
+ *
+ * @param node - The `@if`, `@else if` or `@else` branch, followed by the next ones.
+ */
+function assertUniqueInBranches(node: IfNode | ElseIfNode | ElseNode): void {
+  assertUniqueInScope(node.children, new Map());
+  if (node.type !== ASTNodeType.Else && node.alternate) {
+    assertUniqueInBranches(node.alternate);
+  }
+}
+
+/**
+ * Lists the variables a `@for` declares in its body, whether the body reads them or not: the item, the aliases and the
+ * implicit variables keeping their own name.
+ *
+ * @param node - The `@for`.
+ * @returns What declares each variable, by name.
+ */
+function declareForVariables({ itemAlias, implicitAliases }: ForNode): Map<string, string> {
+  const declared = new Map<string, string>();
+  if (itemAlias) {
+    declared.set(itemAlias, 'the item of the @for');
+  }
+
+  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i];
+    const alias = implicitAliases.get(implicit);
+    declared.set(alias ?? implicit, alias ? `the alias of ${implicit}` : `the implicit variable ${implicit} of the @for`);
+  }
+
+  return declared;
+}
+
+/**
+ * Lists the variable a block receiving an error declares: the error, under the name it gives it.
+ *
+ * @param name - The name of the error, `undefined` for a block not naming it.
+ * @param keyword - The keyword of the block, `@catch` or `@error`.
+ * @returns What declares the error, by name.
+ */
+function declareError(name: string | undefined, keyword: string): Map<string, string> {
+  return new Map(name ? [[name, `the error of ${keyword}`]] : []);
 }
 
 /**

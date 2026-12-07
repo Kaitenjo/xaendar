@@ -3,6 +3,7 @@ import { TokenType } from '../../lexer/types/token-type.enum.js';
 import { Token } from '../../lexer/types/token.type.js';
 import { isImportSeparator } from '../../lexer/utils/import-header/import-header.utils.js';
 import { TemplateError } from '../../models/template-error/template-error.model.js';
+import type { Span } from '../../types/span.type.js';
 import { isSpan } from '../../utils/span/span.utils.js';
 import { ParserCursor } from '../models/parser-cursor/parser-cursor.model.js';
 import { parseClient, parseOrphanPlaceholder } from '../states/parse-client/parse-client.state.js';
@@ -21,6 +22,7 @@ import { parseOrphanCatch, parseTry } from '../states/parse-try/parse-try.state.
 import { ASTNode } from '../types/ast.type.js';
 import { ASTNodeType } from '../types/node.enum.js';
 import { ParserStates } from '../types/parser-states.type.js';
+import { assertUniqueDeclarations } from '../utils/scope-declarations/scope-declarations.utils.js';
 
 /**
  * Parser class that transforms a stream of tokens (from the Lexer)
@@ -104,6 +106,7 @@ export class Parser {
    * Entry point for parsing the token stream into AST nodes.
    *
    * @returns Array of top-level AST nodes.
+   * @throws A `TemplateError` when the template is not valid, e.g. when a name is declared twice in one scope.
    */
   public parse(): ASTNode[] {
     const nodes = new Array<ASTNode>;
@@ -114,6 +117,14 @@ export class Parser {
         nodes.push(parseNode);
         this._isHeader = this._isHeader && (parseNode.type === ASTNodeType.Import || parseNode.type === ASTNodeType.Text && isImportSeparator(parseNode.value));
       }
+    }
+
+    // Once the whole template is parsed: a scope may declare a name after the scopes nested into it
+    try {
+      assertUniqueDeclarations(nodes);
+    } catch (err) {
+      const { message, cause: span } = err as Error & { cause: Span };
+      throw this._templateError(message, span, span.start, span.end);
     }
 
     return nodes;
@@ -163,7 +174,20 @@ export class Parser {
       const stateEndIndex = currentToken.type !== TokenType.EOF ? currentToken.span.end : this._input.length;
       // An error raised with its own span (e.g. an invalid expression, a duplicated attribute) points to it
       const span = err instanceof Error && isSpan(err.cause) ? err.cause : { start: startOffset, end: stateEndIndex };
-      throw new TemplateError(`[Parser] ${this._cursor.getPositionFromCharacterIndex(span.start)} - ${message}\n ---> ${slice(this._input, startOffset, stateEndIndex)}`, span, message);
+      throw this._templateError(message, span, startOffset, stateEndIndex);
     }
+  }
+
+  /**
+   * Creates the error of an invalid template, giving the position of what is not valid and quoting the template around it.
+   *
+   * @param message - What is not valid.
+   * @param span - Where it is in the template.
+   * @param start - Where the quoted part of the template starts.
+   * @param end - Where the quoted part of the template ends.
+   * @returns The error.
+   */
+  private _templateError(message: string, span: Span, start: number, end: number): TemplateError {
+    return new TemplateError(`[Parser] ${this._cursor.getPositionFromCharacterIndex(span.start)} - ${message}\n ---> ${slice(this._input, start, end)}`, span, message);
   }
 }

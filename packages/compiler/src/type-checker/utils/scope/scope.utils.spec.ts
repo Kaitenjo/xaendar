@@ -68,25 +68,6 @@ describe('typeCheckScope', () => {
     expect(text(typeCheckScope(parse('<b></b><my-el #list></my-el>'), new TypeCheckContext(context), () => []).declarations)).toEqual(['let list!: any;']);
   });
 
-  it('registers a name declared twice once, declaring it twice so that TypeScript reports both declarations', () => {
-    const context = new TypeCheckContext();
-    const { declarations } = typeCheckScope(parse('<input #field /><select #field />'), context, processNode);
-
-    expect(text(declarations)).toEqual([
-      'let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
-      'let field!: (HTMLElementTagNameMap extends { \'select\': infer Type } ? Type : HTMLElement);'
-    ]);
-    expect(context.declaresIdentifier('field')).toBe(true);
-  });
-
-  it('leaves a name the scope already declares, e.g. an item of a @for, as it is registered', () => {
-    const context = new TypeCheckContext();
-    context.addUnresolvableIdentifier('item', 'variable');
-
-    expect(text(typeCheckScope(parse('<input #item />'), context, processNode).declarations)).toHaveLength(1);
-    expect(context.getUnresolvableIdentifierKind('item')).toBe('variable');
-  });
-
   it('declares the templates of the scope, however deeply nested, with the parameters of the functions their content is checked in', () => {
     const template = '<div><template row(item: Item, index: number) /></div><svg><template empty() /></svg>';
     const context = new TypeCheckContext();

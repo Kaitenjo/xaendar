@@ -413,10 +413,6 @@ describe('Generator', () => {
       expect(code).toContain('const for0$let_name$binding = { value: for0$let_name, variable: 6, id: 2, reads: _reads0, update: _runLet, effect: 0 };');
       expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5, 'let'\);\n {2}context\[5\] = 1;/);
     });
-
-    it('throws for a @let declared twice in a scope', async () => {
-      await expect(generate('@let total = 1;<p>@let total = 2;</p>')).rejects.toThrow('[Generator] Identifier "total" is already declared in this scope.');
-    });
   });
 
   it('reads the class members named like a global from the component', async () => {

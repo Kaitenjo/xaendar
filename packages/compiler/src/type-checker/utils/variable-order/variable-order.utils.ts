@@ -65,8 +65,8 @@ function checkScope(nodes: readonly ASTNode[], check: OrderCheck): void {
 }
 
 /**
- * Adds the element refs, the templates and the `@let` a scope declares to its names, the first one of a name
- * declared twice only.
+ * Adds the element refs, the templates and the `@let` a scope declares to its names: the parser rejects a name declared
+ * twice in a scope (`assertUniqueDeclarations`), but for the templates, the first one of a name several share only.
  *
  * @param nodes - The nodes of the scope.
  * @param names - The names of the scope.
@@ -85,7 +85,7 @@ function declareNames(nodes: readonly ASTNode[], names: ScopeNames, level: Level
 }
 
 /**
- * Adds a name to the names of a scope, unless the scope declares it already.
+ * Adds a name to the names of a scope, unless the scope declares it already: a name several templates share.
  *
  * @param names - The names of the scope.
  * @param name - The name.
