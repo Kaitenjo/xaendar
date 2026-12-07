@@ -138,7 +138,7 @@ function collectComponents(nodes: readonly ASTNode[], position: Pick<ComponentUs
         }
 
         // The content of a standard <template> is written as it is, and only the browser creates its components, cloning it
-        collectComponents(node.children, node.tagName === 'template' ? { ...position, dynamic: true } : position, metadatas, reactive, components);
+        collectComponents(node.children, node.content !== undefined ? { ...position, dynamic: true } : position, metadatas, reactive, components);
         break;
       }
 

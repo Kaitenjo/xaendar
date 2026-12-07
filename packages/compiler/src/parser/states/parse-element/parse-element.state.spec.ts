@@ -375,6 +375,15 @@ describe('parseElement', () => {
         expect(node.content).toBe('<button is="copy-button" title="Copy">x</button>');
       });
 
+      it('parses a <template> of an <svg> or of a <math> as an element of that namespace, without content, its children bound as any', () => {
+        const [svg, math] = parse('<svg><template shadowrootmode="open"><g>{ label() }</g></template><foreignObject><template><b></b></template></foreignObject></svg><math><template /></math>') as ElementNode[];
+        const [foreign, object] = svg.children as ElementNode[];
+        expect(foreign).toMatchObject({ tagName: 'template', children: [{ tagName: 'g', children: [{ type: ASTNodeType.Interpolation }] }] });
+        expect(foreign.content).toBeUndefined();
+        expect((object.children[0] as ElementNode).content).toBe('<b></b>');
+        expect((math.children[0] as ElementNode).content).toBeUndefined();
+      });
+
       it('serializes a nested standard <template>', () => {
         const [node] = parse('<template><template id="inner"><b>x</b></template></template>') as ElementNode[];
         expect(node.content).toBe('<template id="inner"><b>x</b></template>');

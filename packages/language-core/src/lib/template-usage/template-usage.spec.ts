@@ -140,7 +140,8 @@ describe('getTemplateUsage', () => {
       ['a constant @for', '@for (item of items; track item) { <x-child></x-child> }'],
       ['a constant @switch', '@switch (kind) { @case (1) { <x-child></x-child> } }'],
       ['a constant @switch with constant values', '@switch (kind) { @case (1, LIMIT) { <x-child></x-child> } @default { } }'],
-      ['a @hydrate', '@hydrate (idle) { <x-child></x-child> }']
+      ['a @hydrate', '@hydrate (idle) { <x-child></x-child> }'],
+      ['a <template> of an <svg>, which has no content', '<svg><template><foreignObject><x-child></x-child></foreignObject></template></svg>']
     ])('tells the server is the only one rendering a component in %s', (_case, source) => {
       expect(firstUsage(source).dynamic).toBe(false);
     });

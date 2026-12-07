@@ -278,6 +278,14 @@ describe('Generator', () => {
       expect(code.match(/return context;/g)).toHaveLength(1);
     });
 
+    it('renders the children of a <template> of an <svg>, an element of that namespace without content', async () => {
+      const code = await generate('<svg><template><g>{ label }</g></template></svg>', ['label']);
+
+      expect(code).toContain('const svg0__template0$element = { tagName: \'template\', namespace: 1, children: svg0__template0Children };');
+      expect(code).toContain('function svg0__template0__g0Children(svg0__template0__g0, context) {');
+      expect(code).not.toContain('content:');
+    });
+
     it('names the namespace of the elements of the blocks in an <svg>, and of the HTML ones in a <foreignObject>', async () => {
       const code = await generate('<svg>@if (a) { @for (item of items; track item) { <circle /> } }<foreignObject>@if (a) { <p /> }</foreignObject></svg>');
 

@@ -21,6 +21,7 @@ import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type
 import type { TemplateDeclarationNode } from '../../types/nodes/template-declaration-node.type';
 import type { TemplateNode } from '../../types/nodes/template-node.type';
 import { readsContentAsText } from '../../../generator/utils/text-separators/text-separators.utils';
+import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
@@ -202,7 +203,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       node.ref = ref;
     }
 
-    if (tagName === 'template') {
+    if (tagName === 'template' && cursor.namespace === 'html') {
       assertStandardTemplate(node);
     }
   }
@@ -217,7 +218,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
     // Handle self-closing tags: <div />
     case TokenType.TAG_SELF_CLOSE:
       cursor.advance();
-      setTemplateContent(node);
+      setTemplateContent(node, cursor.namespace);
       return node;
 
     default:
@@ -247,7 +248,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const closeSpan = cursor.findSpan(closing.parts[0], closing.span.start);
   // `</legacy:acme-button>` closes the element too: the span is the one of the tag name
   node.closeNameSpan = closing.parts[0] === tagName ? closeSpan : { start: closeSpan.end - tagName.length, end: closeSpan.end };
-  setTemplateContent(node);
+  setTemplateContent(node, cursor.namespace);
 
   return node;
 }
@@ -292,13 +293,16 @@ function assertTextContent(tagName: string, children: readonly ASTNode[]): void 
 
 /**
  * Sets the HTML of the content of a standard `<template>` element, once its children are parsed (see
- * `ElementNode.content`): any other node is left as it is.
+ * `ElementNode.content`): any other node is left as it is. A `<template>` of an `<svg>` or of a `<math>` is an element
+ * of that namespace, which has no content: the browser parses its children as the ones of any element, and so they
+ * render.
  *
  * @param node - The node parsed.
+ * @param namespace - The namespace of the node.
  * @throws If the content of a standard `<template>` binds anything (see `serializeTemplateContent`).
  */
-function setTemplateContent(node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>): void {
-  if (node.type === ASTNodeType.Element && node.tagName === 'template') {
+function setTemplateContent(node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNodeWithSpan<TemplateNode>, namespace: ElementNamespace): void {
+  if (node.type === ASTNodeType.Element && node.tagName === 'template' && namespace === 'html') {
     node.content = serializeTemplateContent(node.children);
   }
 }

@@ -340,6 +340,12 @@ describe('ServerGenerator', () => {
     expect(code).toContain('\'<textarea>\\na\' + _escapeText(this.x) + \'</textarea><title>\' + _escapeText(this.x) + \'</title><xmp>\' + _escapeRawText(this.x, \'xmp\') + \'</xmp><svg><xmp><!---->\' + _escapeText(this.x) + \'</xmp></svg>\'');
   });
 
+  it('writes the children of a <template> of an <svg> as the ones of any element, which the browser parses so', () => {
+    const code = generate('<svg><template><g>{ x }</g></template></svg>');
+
+    expect(code).toContain('\'<svg><template><g><!---->\' + _escapeText(this.x) + \'</g></template></svg>\'');
+  });
+
   it('throws a template error naming the server generator when the code of a node cannot be generated', () => {
     const template = '<template note() /><svg>@render note()</svg>';
     expect(() => generate(template)).toThrow(TemplateError);
