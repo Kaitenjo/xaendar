@@ -24,6 +24,25 @@ describe('compileStyle()', () => {
     });
   });
 
+  it.each([
+    ['a string', '.a::before { content: "/*"; } .b { color: red; } /* c */', '.a::before { content: "/*"; } .b { color: red; }'],
+    ['a string holding its quote escaped', '.a::before { content: \'\\\'/*\'; } /* c */.b {}', '.a::before { content: \'\\\'/*\'; } .b {}'],
+    ['a string ended by its line', '.a { content: "a\n/* c */.b {}', '.a { content: "a\n.b {}'],
+    ['an unquoted URL', '.a { background: url(http://a.b/*c.png); } /* c */.b {}', '.a { background: url(http://a.b/*c.png); } .b {}'],
+    ['an unquoted URL in upper case, its ) escaped', '.a { background: URL( a\\)/*b.png); }/* c */', '.a { background: URL( a\\)/*b.png); }'],
+    ['a quoted URL', '.a { background: url( "/*.png" ); }/* c */', '.a { background: url( "/*.png" ); }'],
+    ['an escape', '.a\\"/* c */ {}', '.a\\" {}']
+  ])('keeps a comment opening in %s, removing the comments after it', async (_, css, cssText) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
+  });
+
+  it('reads the comments in the argument of a function named otherwise than url, and a comment never closed to the end', async () => {
+    expect((await compileStyle('/src/a.css', createHost('.a { b: my-url(/* c */1); } .b {} /* c'))).cssText).toBe('.a { b: my-url(1); } .b {}');
+    expect((await compileStyle('/src/a.css', createHost('.a { b: url('))).cssText).toBe('.a { b: url(');
+    expect((await compileStyle('/src/a.css', createHost('url(/*.png)'))).cssText).toBe('url(/*.png)');
+    expect((await compileStyle('/src/a.css', createHost('.a { b: "\\'))).cssText).toBe('.a { b: "\\');
+  });
+
   it('returns undefined cssText when the stylesheet file could not be read', async () => {
     const host = createHost(undefined);
 

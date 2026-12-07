@@ -76,11 +76,89 @@ function normalizeCss(css: string | undefined): string | undefined {
 }
 
 /**
- * Removes the block comments (`/* ... *\/`) of a stylesheet.
+ * A character of a name in CSS: a name going on before `url(` (`my-url(`) makes a function of it, not a URL.
+ */
+const NAME_CHAR = /[\w\-\u0080-\uffff]/;
+
+/**
+ * The line breaks of CSS, ending a string never closed.
+ */
+const LINE_BREAKS = '\n\r\f';
+
+/**
+ * The whitespace of CSS, which may precede the argument of a `url(`.
+ */
+const WHITESPACE = ' \t\n\r\f';
+
+/**
+ * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them: a string
+ * (`content: "/*"`), up to its closing quote or the end of its line, and an unquoted URL (`url(a/*b)`), up to its `)`,
+ * hold none. A comment never closed runs to the end of the stylesheet.
  *
  * @param css - The stylesheet.
  * @returns The stylesheet without comments.
  */
 function stripCssComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+  let stripped = '';
+  let kept = 0;
+  for (let i = 0; i < css.length; i++) {
+    const char = css[i];
+    if (char === '\\') {
+      // An escape: the next character is part of a name
+      i++;
+    } else if (char === '"' || char === '\'') {
+      i = skipString(css, i + 1, char);
+    } else if (char === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      stripped += css.slice(kept, i);
+      kept = end === -1 ? css.length : end + 2;
+      i = kept - 1;
+    } else if ((char === 'u' || char === 'U') && css.slice(i, i + 4).toLowerCase() === 'url(' && !NAME_CHAR.test(css[i - 1] ?? '')) {
+      i = skipUrl(css, i + 4);
+    }
+  }
+
+  return stripped + css.slice(kept);
+}
+
+/**
+ * Finds the end of a string.
+ *
+ * @param css - The stylesheet.
+ * @param start - The offset after the opening quote.
+ * @param quote - The opening quote.
+ * @returns The offset of the closing quote, or of the line break ending a string never closed.
+ */
+function skipString(css: string, start: number, quote: string): number {
+  let i = start;
+  while (i < css.length && css[i] !== quote && !LINE_BREAKS.includes(css[i])) {
+    // An escape, a line break too, which goes on with the string
+    i += css[i] === '\\' ? 2 : 1;
+  }
+
+  return i;
+}
+
+/**
+ * Finds the end of the argument of a `url(`: an unquoted URL, up to its `)`, or a string, left to the caller.
+ *
+ * @param css - The stylesheet.
+ * @param start - The offset after `url(`.
+ * @returns The offset of the last character read, the caller going on after it.
+ */
+function skipUrl(css: string, start: number): number {
+  let i = start;
+  while (i < css.length && WHITESPACE.includes(css[i])) {
+    i++;
+  }
+
+  if (css[i] === '"' || css[i] === '\'') {
+    return i - 1;
+  }
+
+  while (i < css.length && css[i] !== ')') {
+    i += css[i] === '\\' ? 2 : 1;
+  }
+
+  return i;
 }
