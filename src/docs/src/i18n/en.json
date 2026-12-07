@@ -485,7 +485,7 @@
           "title": "Edge cases",
           "callout1": {
             "heading": "The condition key is reserved",
-            "body": "In a group, <code>condition</code> is the condition of the group: an input named <code>condition</code> cannot be bound by <code>createComponent</code>, and is left out of the names a group accepts."
+            "body": "In a group, <code>condition</code> is the condition of the group: an input bound as <code>condition</code> cannot be bound by <code>createComponent</code>, and is left out of the names a group accepts: giving one a <code>condition</code> throws, so give the input an alias. An event named <code>condition</code> throws the same way: listen to it with <code>addEventListener</code>."
           },
           "callout2": {
             "heading": "Literal types in the inputs of a directive",

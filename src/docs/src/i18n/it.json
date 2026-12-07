@@ -485,7 +485,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "La chiave condition è riservata",
-            "body": "In un gruppo, <code>condition</code> è la condizione del gruppo: un input chiamato <code>condition</code> non può essere legato da <code>createComponent</code>, ed è escluso dai nomi che un gruppo accetta."
+            "body": "In un gruppo, <code>condition</code> è la condizione del gruppo: un input legato come <code>condition</code> non può essere legato da <code>createComponent</code>, ed è escluso dai nomi che un gruppo accetta: dare una <code>condition</code> a un gruppo lancia un errore, quindi dai un alias all’input. Un evento chiamato <code>condition</code> lancia allo stesso modo: ascoltalo con <code>addEventListener</code>."
           },
           "callout2": {
             "heading": "Tipi letterali negli input di una direttiva",
