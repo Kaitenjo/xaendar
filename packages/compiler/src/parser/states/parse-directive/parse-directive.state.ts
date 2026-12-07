@@ -47,7 +47,7 @@ export function parseDirective(cursor: ParserCursor, parseNode: NoArgsFunction<A
   let read = true;
 
   while (read) {
-    const token = cursor.peek<AttributeToken | EventToken | IfToken | SwitchToken | DirectiveCloseToken>();
+    const token = cursor.peek<AttributeToken | EventToken | IfToken | SwitchToken | DirectiveCloseToken | ElseToken | ElseIfToken | CaseToken | DefaultToken>();
     switch (token.type) {
       case TokenType.ATTRIBUTE:
         if (isTwoWayBinding(token)) {
@@ -76,11 +76,11 @@ export function parseDirective(cursor: ParserCursor, parseNode: NoArgsFunction<A
       // A keyword going on with a block, among arguments where no conditional binding goes on with it
       case TokenType.ELSE:
       case TokenType.ELSE_IF:
-        return parseOrphanElse(cursor, parseNode, cursor.peek<ElseToken | ElseIfToken>());
+        return parseOrphanElse(cursor, parseNode, token);
 
       case TokenType.CASE:
       case TokenType.DEFAULT:
-        return parseOrphanCase(cursor, parseNode, cursor.peek<CaseToken | DefaultToken>());
+        return parseOrphanCase(cursor, parseNode, token);
 
       default:
         throw new Error('Unexpected token in directive');
