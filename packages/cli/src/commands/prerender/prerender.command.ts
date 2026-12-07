@@ -47,7 +47,8 @@ async function prerender(): Promise<void> {
 
   await buildProject();
 
-  const { root, build } = await resolveConfig({}, 'build');
+  // In the mode of the build, whose configuration may name another folder
+  const { root, build } = await resolveConfig({}, 'build', 'production');
   const clientDir = resolve(root, build.outDir);
   const template = await readFile(resolve(clientDir, 'index.html'), 'utf-8');
   const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(resolveSsrPaths(ssr).builtEntry).href)).render;
