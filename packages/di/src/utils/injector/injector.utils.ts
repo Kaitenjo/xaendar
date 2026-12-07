@@ -229,6 +229,19 @@ let rootProviders: readonly GivenProvider[] | null = null;
 let rootValues = new WeakMap<InjectionNode, Map<Token<unknown>, unknown>>();
 
 /**
+ * The elements of a multiple token of the root created before one of them threw, kept in the values of the root in
+ * place of the array: as a node keeps each element in its slot, the next injection creates only the ones left, and
+ * `disposeProviders` disposes of the ones created.
+ */
+class PartialElements {
+  /**
+   * @param elements - The elements, the ones created first.
+   * @param created - How many are created.
+   */
+  constructor(public readonly elements: unknown[], public created: number) {}
+}
+
+/**
  * The documents whose root started (see {@link startRoot}), with whether their initializers are over (see `Started`).
  */
 let rootStarts = new WeakMap<InjectionNode, Started>();
@@ -1215,9 +1228,9 @@ function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number)
  */
 function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
   let values = rootValues.get(root);
-  if (values?.has(token)) {
-    const value = values.get(token);
-    return value === CREATING ? throwCircular(token) : value;
+  const known = values?.get(token);
+  if (values?.has(token) && !(known instanceof PartialElements)) {
+    return known === CREATING ? throwCircular(token) : known;
   }
 
   const provider = rootProviderOf(token);
@@ -1230,38 +1243,49 @@ function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
     rootValues.set(root, values);
   }
 
+  const multiple = rootMultipleOf(token);
+  const partial = multiple ? (known as PartialElements | undefined) ?? new PartialElements(new Array<unknown>(countOfToken(multiple, token)), 0) : undefined;
   values.set(token, CREATING);
   try {
-    const multiple = rootMultipleOf(token);
-    const created = multiple ? collectAtRoot(root, multiple, token) : create(root, provider, token);
+    const created = partial ? collectAtRoot(root, multiple!, token, partial) : create(root, provider, token);
     values.set(token, created);
     return created;
   } catch (error) {
-    values.delete(token);
+    if (partial?.created) {
+      values.set(token, partial);
+    } else {
+      values.delete(token);
+    }
+
     throw error;
   }
 }
 
 /**
  * Creates the array of a multiple token the root gives: the value of each provider of the token given to the root, in
- * their order.
+ * their order, the ones created before an injection that threw kept.
  *
  * @param root - The document.
  * @param providers - The providers of the root.
  * @param token - The token.
+ * @param partial - The elements, the ones created first, counted as each one is created.
  * @returns The array, frozen.
  * @throws What creating a value throws.
  */
-function collectAtRoot(root: InjectionNode, providers: readonly GivenProvider[], token: Token<unknown>): readonly unknown[] {
-  const values = new Array<unknown>(countOfToken(providers, token));
-  let next = 0;
+function collectAtRoot(root: InjectionNode, providers: readonly GivenProvider[], token: Token<unknown>, partial: PartialElements): readonly unknown[] {
+  let index = 0;
   for (let i = 0; i < providers.length; i++) {
     if (tokenOf(providers[i]) === token) {
-      values[next++] = create(root, providers[i], token);
+      if (index === partial.created) {
+        partial.elements[index] = create(root, providers[i], token);
+        partial.created++;
+      }
+
+      index++;
     }
   }
 
-  return Object.freeze(values);
+  return Object.freeze(partial.elements);
 }
 
 /**
@@ -1300,9 +1324,11 @@ function disposeRootValue(token: Token<unknown>, value: unknown, errors: unknown
     return createsValue(rootProviderOf(token) as GivenProvider | ProviderRecord) ? disposeValue(value, errors) : errors;
   }
 
-  const elements = value as readonly unknown[];
+  // Only the elements created before one threw, when it did
+  const elements = value instanceof PartialElements ? value.elements : value as readonly unknown[];
+  const created = value instanceof PartialElements ? value.created : elements.length;
   let next = 0;
-  for (let i = 0; i < providers.length; i++) {
+  for (let i = 0; i < providers.length && next < created; i++) {
     const provider = providers[i];
     if (tokenOf(provider) === token) {
       if (createsValue(provider)) {

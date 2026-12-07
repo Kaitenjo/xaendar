@@ -526,6 +526,65 @@ describe('multiple tokens', () => {
     disposeProviders(document);
     expect([fromFactory.disposed, received.disposed]).toEqual([1, 0]);
   });
+
+  it('keeps the elements of the root created before one threw, creating only the next ones at the next injection', () => {
+    class Resource {
+      public disposed = 0;
+
+      public [Symbol.dispose](): void {
+        this.disposed++;
+      }
+    }
+
+    const RESOURCES = new DIToken<readonly Resource[], true>('RESOURCES', { multi: true });
+    const first = vi.fn(() => new Resource());
+    let fails = 2;
+    const second = vi.fn(() => {
+      if (fails-- > 0) {
+        throw new Error('Not yet');
+      }
+
+      return new Resource();
+    });
+    provideRoot([{ token: RESOURCES, factory: first }, { token: RESOURCES, factory: second }]);
+    expect(() => inject(document, RESOURCES)).toThrow('Not yet');
+    expect(() => inject(document, RESOURCES)).toThrow('Not yet');
+    const values = inject(document, RESOURCES);
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 3]);
+    expect(values).toEqual([first.mock.results[0].value, second.mock.results[2].value]);
+    expect(Object.isFrozen(values)).toBe(true);
+    expect(inject(document, RESOURCES)).toBe(values);
+  });
+
+  it('disposes of the elements of the root created before one threw', () => {
+    class Resource {
+      public disposed = 0;
+
+      public [Symbol.dispose](): void {
+        this.disposed++;
+      }
+    }
+
+    const RESOURCES = new DIToken<readonly Resource[], true>('RESOURCES', { multi: true });
+    const received = new Resource();
+    const created = new Resource();
+    provideRoot([{ token: RESOURCES, value: received }, { token: API_URL, value: 'url' }, { token: RESOURCES, factory: () => created }, { token: RESOURCES, factory: () => { throw new Error('Unavailable'); } }]);
+    expect(() => inject(document, RESOURCES)).toThrow('Unavailable');
+    disposeProviders(document);
+    expect([received.disposed, created.disposed]).toEqual([0, 1]);
+    expect(() => inject(document, RESOURCES)).toThrow('Unavailable');
+  });
+
+  it('forgets an element of the root whose creation threw first', () => {
+    const fails = vi.fn(() => {
+      throw new Error('Unavailable');
+    });
+    provideRoot([{ token: VALIDATORS, factory: fails }, { token: VALIDATORS, value: 'other' }]);
+    expect(() => inject(document, VALIDATORS)).toThrow('Unavailable');
+    expect(() => inject(document, VALIDATORS)).toThrow('Unavailable');
+    expect(fails).toHaveBeenCalledTimes(2);
+    disposeProviders(document);
+  });
 });
 
 describe('merge', () => {
