@@ -20243,6 +20243,10 @@ var ASTNodeType = /* @__PURE__ */ ((ASTNodeType2) => {
 })(ASTNodeType || {});
 
 // ../packages/compiler/src/utils/element-namespace/element-namespace.utils.ts
+var SVG_TAG_NAMES = new Map(["altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath"].map((name) => [name.toLowerCase(), name]));
+var SVG_HTML_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["foreignObject", "desc", "title"]);
+var MATHML_TEXT_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["mi", "mo", "mn", "ms", "mtext"]);
+var HTML_ENCODINGS = /* @__PURE__ */ new Set(["text/html", "application/xhtml+xml"]);
 function getElementNamespace(tagName, namespace) {
   switch (tagName) {
     case "svg":
@@ -20253,13 +20257,23 @@ function getElementNamespace(tagName, namespace) {
       return namespace;
   }
 }
-function getChildrenNamespace(tagName, namespace) {
-  switch (tagName) {
-    case "foreignObject":
-      return "html";
+function getChildrenNamespace(tagName, namespace, attributes) {
+  switch (namespace) {
+    case "svg":
+      return SVG_HTML_INTEGRATION_POINTS.has(tagName) ? "html" : namespace;
+    case "mathml":
+      return MATHML_TEXT_INTEGRATION_POINTS.has(tagName) || tagName === "annotation-xml" && readsHtmlEncoding(attributes) ? "html" : namespace;
     default:
       return namespace;
   }
+}
+function readTagName(tagName, namespace) {
+  const name = tagName.toLowerCase();
+  return getElementNamespace(name, namespace) === "svg" ? SVG_TAG_NAMES.get(name) ?? name : name;
+}
+function readsHtmlEncoding(attributes) {
+  const encoding = attributes?.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === "encoding")?.value;
+  return typeof encoding === "string" && HTML_ENCODINGS.has(encoding.toLowerCase());
 }
 
 // ../packages/compiler/src/parser/utils/scope-declarations/scope-declarations.utils.ts
@@ -20273,7 +20287,7 @@ function visitScopeDeclarations(nodes, namespace, visitor) {
           visitor.ref?.(node, node.ref, elementNamespace);
         }
         if (!isStructuralElement(node)) {
-          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace), visitor);
+          visitScopeDeclarations(node.children, getChildrenNamespace(node.tagName, elementNamespace, node.attributes), visitor);
         }
         break;
       }
@@ -26225,6 +26239,7 @@ function parseElement(cursor, parseNode, token) {
   const scopeSpan = scope === void 0 ? void 0 : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
   assertTemplateCase(tagName, cursor.namespace, nameSpan);
+  assertTagCase(tagName, cursor.namespace, nameSpan);
   if (scope !== void 0) {
     assertScopedTag(scope, tagName, scopeSpan, nameSpan);
   }
@@ -26290,6 +26305,9 @@ function parseElement(cursor, parseNode, token) {
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
   assertUniqueDirectives(tagName, directives, conditionalBindings, (branch) => branch.directives);
   assertUniqueDirectives(tagName, structuralDirectives, conditionalBindings, (branch) => branch.structuralDirectives);
+  if (tagName === "annotation-xml" && getElementNamespace(tagName, cursor.namespace) === "mathml") {
+    assertStaticEncoding(attributes, conditionalBindings);
+  }
   const typeArguments = token.parts[1] === void 0 ? void 0 : parseTypeArguments(token.parts[1], nameSpan.end + 1);
   let node;
   if (tagName === "template" && declaration) {
@@ -26353,7 +26371,7 @@ function parseElement(cursor, parseNode, token) {
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
-  cursor.namespace = getChildrenNamespace(tagName, namespace);
+  cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
@@ -26377,12 +26395,41 @@ function assertAllowedTag(tagName, nameSpan) {
       throw new Error(`<${tagName}> cannot be written in a template: the code of a component goes in its class, the scripts of the page in its HTML`, { cause: nameSpan });
     case "style":
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+    case "plaintext":
+      throw new Error(`<${tagName}> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`, { cause: nameSpan });
   }
 }
 function assertTemplateCase(tagName, parentNamespace, nameSpan) {
   if (tagName !== "template" && tagName.toLowerCase() === "template" && getElementNamespace(tagName, parentNamespace) === "html") {
     throw new Error(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`, { cause: nameSpan });
   }
+}
+function assertTagCase(tagName, parentNamespace, nameSpan) {
+  const name = readTagName(tagName, parentNamespace);
+  if (name !== tagName) {
+    throw new Error(`<${tagName}> is read by the parser of the browser as <${name}>: write <${name}>`, { cause: nameSpan });
+  }
+}
+function assertStaticEncoding(attributes, conditionalBindings) {
+  const bound = attributes.find((attribute) => isEncoding(attribute) && typeof attribute.value !== "string") ?? findBranchEncoding(conditionalBindings);
+  if (bound) {
+    throw new Error('The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"', { cause: bound.span });
+  }
+}
+function findBranchEncoding(conditionalBindings) {
+  for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
+    const { branches } = conditionalBindings[i2];
+    for (let j = 0; j < branches.length; j++) {
+      const encoding = branches[j].attributes.find(isEncoding) ?? findBranchEncoding(branches[j].conditionalBindings);
+      if (encoding) {
+        return encoding;
+      }
+    }
+  }
+  return void 0;
+}
+function isEncoding({ name, attribute }) {
+  return (attribute ?? name).toLowerCase() === "encoding";
 }
 function assertNotVoid(tagName, parentNamespace, nameSpan) {
   if (getElementNamespace(tagName, parentNamespace) === "html" && isVoidElement(tagName)) {
@@ -26396,10 +26443,7 @@ function assertTextContent(tagName, children) {
       throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: child.span });
     }
     if (child.type === 0 /* Element */) {
-      if (tagName.toLowerCase() !== "noscript") {
-        throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`, { cause: child.nameSpan });
-      }
-      assertTextContent(tagName, child.children);
+      throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`, { cause: child.nameSpan });
     }
   }
 }
@@ -29598,7 +29642,7 @@ function typeCheckElement(node, processNode, context) {
   if (node.content !== void 0) {
     return lines;
   }
-  const childrenNamespace = getChildrenNamespace(tagName, namespace);
+  const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
   const childrenContext = childrenNamespace === context.namespace ? context : new TypeCheckContext(context, childrenNamespace);
   const children = node.children;
   if (isStructuralElement(node)) {
