@@ -20548,7 +20548,7 @@ function parseReservedHandler(handler, templateOffset) {
   return sourceFile.statements[0].declarationList.declarations[0].initializer;
 }
 function handlerKeyword(handler) {
-  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
+  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(handler.split(/\?\.|[.[!]/)[0]));
 }
 function describeKeyword(keyword) {
   return `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
@@ -20631,13 +20631,14 @@ function isAllowedNode(node) {
       return operator !== import_typescript2.SyntaxKind.PlusPlusToken && operator !== import_typescript2.SyntaxKind.MinusMinusToken;
     }
     /*
-      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. A tagged template is written on one
-      line: the generated code is indented line by line, and the line breaks its tag reads as written cannot be
-      written otherwise (an untagged literal is written on one line by the generators, with the same value)
+      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. The strings of a tagged template are
+      written on one line: the generated code is indented line by line, and the line breaks its tag reads as written
+      cannot be written otherwise (an untagged literal is written on one line by the generators, with the same value).
+      Its substitutions are code, which may go on several lines
     */
     case import_typescript2.SyntaxKind.TaggedTemplateExpression: {
       const { tag, template } = node;
-      return !(0, import_typescript2.isOptionalChain)(tag) && !LINE_BREAK.test(template.getText());
+      return !(0, import_typescript2.isOptionalChain)(tag) && !stringsHoldLineBreak(template);
     }
     // ---- Literals ----
     case import_typescript2.SyntaxKind.StringLiteral:
@@ -20770,6 +20771,12 @@ function isLogicalExpression(node) {
 function isNullishExpression(node) {
   return (0, import_typescript2.isBinaryExpression)(node) && node.operatorToken.kind === import_typescript2.SyntaxKind.QuestionQuestionToken;
 }
+function stringsHoldLineBreak(template) {
+  if ((0, import_typescript2.isNoSubstitutionTemplateLiteral)(template)) {
+    return LINE_BREAK.test(template.getText());
+  }
+  return LINE_BREAK.test(template.head.getText()) || template.templateSpans.some((span) => LINE_BREAK.test(span.literal.getText()));
+}
 function buildDisallowedMessage(node) {
   switch (node.kind) {
     case import_typescript2.SyntaxKind.AwaitExpression:
@@ -20888,7 +20895,7 @@ function emitResolvedNode(node, parent, generatorContext, options) {
   if (!options.preserveTypeScript && ((0, import_typescript4.isNonNullExpression)(node) || (0, import_typescript4.isAsExpression)(node))) {
     return emitNode(node.expression, node, generatorContext, options);
   }
-  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind)) {
+  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind) && !isTaggedString(node)) {
     const expression = writeOnOneLine(node.getText());
     return { expression, segments: segmentOf(expression, span) };
   }
@@ -20980,6 +20987,19 @@ function containsLiteralOnLines(node) {
 }
 function hasLiteralOnLines(node) {
   return LINE_LITERALS.has(node.kind) ? LINE_BREAK2.test(node.getText()) : (0, import_typescript4.forEachChild)(node, hasLiteralOnLines) ?? false;
+}
+function isTaggedString(node) {
+  switch (node.kind) {
+    case import_typescript4.SyntaxKind.NoSubstitutionTemplateLiteral:
+      return (0, import_typescript4.isTaggedTemplateExpression)(node.parent);
+    case import_typescript4.SyntaxKind.TemplateHead:
+      return (0, import_typescript4.isTaggedTemplateExpression)(node.parent.parent);
+    case import_typescript4.SyntaxKind.TemplateMiddle:
+    case import_typescript4.SyntaxKind.TemplateTail:
+      return (0, import_typescript4.isTaggedTemplateExpression)(node.parent.parent.parent);
+    default:
+      return false;
+  }
 }
 function writeOnOneLine(text) {
   return text.replace(LITERAL_LINE_BREAKS, (match, nul, offset) => {
@@ -26381,10 +26401,10 @@ function parseDirective(cursor, parseNode, token) {
       // A keyword going on with a block, among arguments where no conditional binding goes on with it
       case 13 /* ELSE */:
       case 14 /* ELSE_IF */:
-        return parseOrphanElse(cursor, parseNode, cursor.peek());
+        return parseOrphanElse(cursor, parseNode, token2);
       case 16 /* CASE */:
       case 17 /* DEFAULT */:
-        return parseOrphanCase(cursor, parseNode, cursor.peek());
+        return parseOrphanCase(cursor, parseNode, token2);
       default:
         throw new Error("Unexpected token in directive");
     }
@@ -26583,6 +26603,13 @@ function parseBranch(cursor, parseNode, start, condition, conditionSpans) {
         cursor.advance();
         read = false;
         break;
+      // A keyword going on with a block, among the bindings of a branch, where no conditional binding goes on with it
+      case 13 /* ELSE */:
+      case 14 /* ELSE_IF */:
+        return parseOrphanElse(cursor, parseNode, token);
+      case 16 /* CASE */:
+      case 17 /* DEFAULT */:
+        return parseOrphanCase(cursor, parseNode, token);
       default:
         throw new Error(`Unexpected ${TokenType[token.type]} in conditional binding`);
     }
@@ -30489,9 +30516,9 @@ function resolveHandler(handler, handlerSpan, context, segments) {
     const resolved2 = `${ROOT_NODE}${resolveExpression(reserved, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression.slice("this".length)}`;
     segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: resolved2.length, original: handlerSpan });
     for (let i2 = 0; i2 < handlerSegments.length; i2++) {
-      if (handlerSegments[i2].original.start >= handlerSpan.start) {
-        segments.push(handlerSegments[i2]);
-      }
+      const { columnStart, columnEnd, original } = handlerSegments[i2];
+      const receiver = handlerSpan.start - original.start;
+      segments.push(receiver > 0 ? { columnStart: columnStart + receiver, columnEnd, original: { start: handlerSpan.start, end: original.end } } : handlerSegments[i2]);
     }
     return resolved2;
   }
