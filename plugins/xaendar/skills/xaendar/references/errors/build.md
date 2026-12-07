@@ -46,8 +46,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Could not find style at <path>`
 
-- **Cause:** A styleUrl pointing to a missing file.
-- **Fix:** Fix the path, relative to the file of the component.
+- **Cause:** A styleUrl pointing to a missing file, or a style file deleted while the dev server runs: its component would lose its styles.
+- **Fix:** Fix the path, relative to the file of the component, or create the file again: its components compile again.
 
 ### `<button> accepts no shadow root: CopyButton, extending it, renders no template and has no stylesheet, its content being the one its tag holds. Remove templateUrl - <path>`
 
