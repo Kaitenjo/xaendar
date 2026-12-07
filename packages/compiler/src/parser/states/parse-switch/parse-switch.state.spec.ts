@@ -103,4 +103,19 @@ describe('parseSwitchControlFlow', () => {
     expect(node.children[0].conditionSpans.map(span => textOf(template, span))).toEqual(['\'a\'', 'Kind.B']);
     expect(node.children[1].conditionSpans).toEqual([]);
   });
+
+  it.each([
+    ['@case', '@case (1) { a }'],
+    ['@default', '@default { a }'],
+    ['@default', 'a @default never;'],
+    ['@case', '@switch (a) { @case (1) { b } } @case (2) { c }'],
+    ['@case', '<div> @case (1) { x } </div>']
+  ])('rejects an orphan %s, on the keyword', (keyword, template) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `${keyword} must be written inside the braces of a @switch`,
+      span: { start, end: expect.any(Number) }
+    }));
+  });
 });

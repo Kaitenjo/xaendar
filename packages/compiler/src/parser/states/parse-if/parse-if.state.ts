@@ -26,6 +26,20 @@ export function parseIfControlFlow(cursor: ParserCursor, parseNode: NoArgsFuncti
 }
 
 /**
+ * Rejects an `@else` or an `@else if` that does not follow the block of an `@if` or of an `@else if`, which reads it
+ * with its own branches.
+ *
+ * @param _cursor - The parser cursor (unused).
+ * @param _parseNode - The child parser (unused).
+ * @param token - The ELSE or ELSE_IF token.
+ * @throws Always, on the keyword.
+ */
+export function parseOrphanElse(_cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, token: ElseToken | ElseIfToken): never {
+  const keyword = token.type === TokenType.ELSE ? '@else' : '@else if';
+  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
+}
+
+/**
  * Recursively parses `@else if` and `@else` branches following an `@if` or `@else if` block.
  * Dispatches to the appropriate handler based on the token type.
  *

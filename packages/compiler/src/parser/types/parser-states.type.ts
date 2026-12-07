@@ -1,7 +1,11 @@
 import { TokenType } from '../../lexer/types/token-type.enum'
+import type { CaseToken } from '../../lexer/types/tokens/case-token.type'
 import type { CatchToken } from '../../lexer/types/tokens/catch-token.type'
 import type { ClientToken } from '../../lexer/types/tokens/client-token.type'
 import type { DeferToken } from '../../lexer/types/tokens/defer-token.type'
+import type { DefaultToken } from '../../lexer/types/tokens/default-token.type'
+import type { ElseIfToken } from '../../lexer/types/tokens/else-if-token.type'
+import type { ElseToken } from '../../lexer/types/tokens/else-token.type'
 import type { EmptyToken } from '../../lexer/types/tokens/empty-token.type'
 import type { ErrorToken } from '../../lexer/types/tokens/error-token.type'
 import { ForToken } from '../../lexer/types/tokens/for-token.type'
@@ -14,6 +18,7 @@ import type { LoadingToken } from '../../lexer/types/tokens/loading-token.type'
 import type { PlaceholderToken } from '../../lexer/types/tokens/placeholder-token.type'
 import type { RenderToken } from '../../lexer/types/tokens/render-token.type'
 import { SwitchToken } from '../../lexer/types/tokens/switch-token.type'
+import type { TagCloseNameToken } from '../../lexer/types/tokens/tag-close-name-token.type'
 import { TagOpenNameToken } from '../../lexer/types/tokens/tag-open-name-token.type'
 import { TextToken } from '../../lexer/types/tokens/text-token.type'
 import type { TryToken } from '../../lexer/types/tokens/try-token.type'
@@ -34,9 +39,14 @@ export type ParserStates = {
   [TokenType.TEXT]: ParserTransitionFunction<TextToken>,
   [TokenType.INTERPOLATION_EXPRESSION]: ParserTransitionFunction<InterpolationExpressionToken>,
   [TokenType.TAG_OPEN_NAME]: ParserTransitionFunction<TagOpenNameToken>,
+  [TokenType.TAG_CLOSE_NAME]: ParserTransitionFunction<TagCloseNameToken>,
   [TokenType.IF]: ParserTransitionFunction<IfToken>,
+  [TokenType.ELSE]: ParserTransitionFunction<ElseToken>,
+  [TokenType.ELSE_IF]: ParserTransitionFunction<ElseIfToken>,
   [TokenType.FOR]: ParserTransitionFunction<ForToken>,
-  [TokenType.SWITCH]: ParserTransitionFunction<SwitchToken>
+  [TokenType.SWITCH]: ParserTransitionFunction<SwitchToken>,
+  [TokenType.CASE]: ParserTransitionFunction<CaseToken>,
+  [TokenType.DEFAULT]: ParserTransitionFunction<DefaultToken>,
   [TokenType.HYDRATE]: ParserTransitionFunction<HydrateToken>,
   [TokenType.CLIENT]: ParserTransitionFunction<ClientToken>,
   [TokenType.PLACEHOLDER]: ParserTransitionFunction<PlaceholderToken>,

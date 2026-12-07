@@ -100,7 +100,8 @@ describe('Parser', () => {
   });
 
   it('throws for a token with no registered transition function', () => {
-    expect(() => parse('<div></div></span>')).toThrow('No transition function for token of type TAG_CLOSE_NAME');
+    const tokens: Token[] = [{ type: TokenType.BLOCK_CLOSE, span: { start: 0, end: 1 } }];
+    expect(() => new Parser('}', tokens).parse()).toThrow('No transition function for token of type BLOCK_CLOSE');
   });
 
   it('formats errors with the position and source excerpt', () => {

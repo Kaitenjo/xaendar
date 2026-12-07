@@ -585,6 +585,21 @@ describe('parseElement', () => {
     expect(() => parse('<div></span>')).toThrow('Expected closing tag div, found span');
   });
 
+  it.each([
+    ['span', '</span>'],
+    ['div', 'a </div> b'],
+    ['p', '<p>{ a }</p></p>'],
+    ['br', '<br/></br>'],
+    ['DIV', '@if (a) { b </DIV> }']
+  ])('rejects an end tag closing no element, on the end tag: </%s>', (name, template) => {
+    const start = template.lastIndexOf(`</${name}>`);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `</${name}> closes no element: no <${name}> is open where it is written`,
+      span: { start, end: expect.any(Number) }
+    }));
+  });
+
   it('locates the tag name in the opening and in the closing tag', () => {
     const template = '<docs-search a="b"><i /></docs-search>';
     const [node] = parse(template) as ElementNode[];

@@ -7,15 +7,15 @@ import { isSpan } from '../../utils/span/span.utils.js';
 import { ParserCursor } from '../models/parser-cursor/parser-cursor.model.js';
 import { parseClient, parseOrphanPlaceholder } from '../states/parse-client/parse-client.state.js';
 import { parseDefer, parseOrphanError, parseOrphanLoading } from '../states/parse-defer/parse-defer.state.js';
-import { parseElement } from '../states/parse-element/parse-element.state.js';
+import { parseElement, parseOrphanEndTag } from '../states/parse-element/parse-element.state.js';
 import { parseForControlFlow, parseOrphanEmpty } from '../states/parse-for/parse-for.state.js';
 import { parseHydrate } from '../states/parse-hydrate/parse-hydrate.state.js';
-import { parseIfControlFlow } from '../states/parse-if/parse-if.state.js';
+import { parseIfControlFlow, parseOrphanElse } from '../states/parse-if/parse-if.state.js';
 import { parseImport } from '../states/parse-import/parse-import.state.js';
 import { parseInterpolation } from '../states/parse-interpolation/parse-interpolation.state.js';
 import { parseLet } from '../states/parse-let/parse-let.state.js';
 import { parseRender } from '../states/parse-render/parse-render.state.js';
-import { parseSwitchControlFlow } from '../states/parse-switch/parse-switch.state.js';
+import { parseOrphanCase, parseSwitchControlFlow } from '../states/parse-switch/parse-switch.state.js';
 import { parseText } from '../states/parse-text/parse-text.state.js';
 import { parseOrphanCatch, parseTry } from '../states/parse-try/parse-try.state.js';
 import { ASTNode } from '../types/ast.type.js';
@@ -56,9 +56,14 @@ export class Parser {
     [TokenType.TEXT]: parseText,
     [TokenType.INTERPOLATION_EXPRESSION]: parseInterpolation,
     [TokenType.TAG_OPEN_NAME]: parseElement,
+    [TokenType.TAG_CLOSE_NAME]: parseOrphanEndTag,
     [TokenType.IF]: parseIfControlFlow,
+    [TokenType.ELSE]: parseOrphanElse,
+    [TokenType.ELSE_IF]: parseOrphanElse,
     [TokenType.FOR]: parseForControlFlow,
     [TokenType.SWITCH]: parseSwitchControlFlow,
+    [TokenType.CASE]: parseOrphanCase,
+    [TokenType.DEFAULT]: parseOrphanCase,
     [TokenType.HYDRATE]: parseHydrate,
     [TokenType.CLIENT]: parseClient,
     [TokenType.PLACEHOLDER]: parseOrphanPlaceholder,

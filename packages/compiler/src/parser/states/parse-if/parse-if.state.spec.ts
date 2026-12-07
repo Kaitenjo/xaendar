@@ -39,4 +39,19 @@ describe('parseIfControlFlow', () => {
     expect(textOf(template, getTemplateSpan(node.conditionNode))).toBe('a()');
     expect(textOf(template, getTemplateSpan((node.alternate as ElseIfNode).conditionNode))).toBe('(b)');
   });
+
+  it.each([
+    ['@else', '@else { a }'],
+    ['@else if', 'a @else if (b) { c }'],
+    ['@else', '@if (a) { b } c @else { d }'],
+    ['@else', '@if (a) { b } @else { c } @else { d }'],
+    ['@else if', '<p>@else if (a) { b }</p>']
+  ])('rejects an orphan %s, on the keyword', (keyword, template) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `${keyword} must follow the block of an @if or of an @else if`,
+      span: { start, end: expect.any(Number) }
+    }));
+  });
 });

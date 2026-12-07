@@ -259,6 +259,20 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   return node;
 }
 
+
+/**
+ * Rejects an end tag closing no element: the elements of a template close in the order they are opened, each with
+ * the end tag named like it.
+ *
+ * @param _cursor - The parser cursor (unused).
+ * @param _parseNode - The child parser (unused).
+ * @param token - The TAG_CLOSE_NAME token.
+ * @throws Always, on the end tag.
+ */
+export function parseOrphanEndTag(_cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, token: TagCloseNameToken): never {
+  const [name] = token.parts;
+  throw new Error(`</${name}> closes no element: no <${name}> is open where it is written`, { cause: token.span });
+}
 /**
  * Ensures an element can be written in a template: a `<script>` or a `<style>` cannot, wherever it is (in an `<svg>`, in
  * the content of a standard `<template>`), with any case, since HTML and SVG run and apply them alike, nor a
