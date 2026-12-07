@@ -10,6 +10,16 @@ import { findSpan } from '../../../utils/span/span.utils';
 import { CurrentToken } from '../../types/current-token.type';
 
 /**
+ * How many nodes and conditional bindings a node of a template can be nested into: the parser of HTML stops nesting
+ * elements at 512 too.
+ *
+ * N.B. Every stage of the compiler, and the editor, walks the nodes and the conditional bindings recursively: a
+ * template nesting thousands of them (5,000 `<div>`) exhausted the stack with a `RangeError` pointing nowhere. Do not
+ * remove the limit, nor raise it past what the stages read without exhausting the stack.
+ */
+export const MAX_DEPTH = 512;
+
+/**
  * Cursor abstraction used by the Parser to navigate
  * through a sequence of tokens produced by the Lexer.
  *
@@ -32,6 +42,10 @@ export class ParserCursor extends Cursor {
    */
   public readonly importedNames = new Set<string>();
   /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  private _depth = 0;
+  /**
    * Representation of the current token.
    *
    * - `index`: absolute index within the token array
@@ -52,6 +66,35 @@ export class ParserCursor extends Cursor {
    */
   public getCurrentToken<TokenType extends Exclude<Token, EOFToken>>(): Readonly<CurrentToken<TokenType>> {
     return this._currentToken as Readonly<CurrentToken<TokenType>>;
+  }
+
+  /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  public get depth(): number {
+    return this._depth;
+  }
+
+  /**
+   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called.
+   *
+   * @param span - Where the error points: the keyword of a conditional binding; left out for a node, which the parser
+   *   locates itself.
+   * @throws When `MAX_DEPTH` nodes and conditional bindings already enclose it.
+   */
+  public enter(span?: Span): void {
+    if (this._depth === MAX_DEPTH) {
+      throw new Error(`The template nests more than ${MAX_DEPTH} elements, blocks and bindings into one another: move part of it into a component or a template`, { cause: span });
+    }
+
+    this._depth++;
+  }
+
+  /**
+   * Stops counting the node or the conditional binding `enter` counted last, once it is parsed.
+   */
+  public leave(): void {
+    this._depth--;
   }
 
   /**

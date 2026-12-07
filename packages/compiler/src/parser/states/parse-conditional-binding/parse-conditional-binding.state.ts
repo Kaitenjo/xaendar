@@ -40,10 +40,15 @@ import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/pa
  * @param token - The IF or SWITCH token opening the conditional binding.
  * @returns The parsed `ConditionalBindingNode`.
  * @throws If a condition is missing or is not a valid expression, a block is not opened, a `@switch` declares anything
- *   but `@case` and `@default` branches or a branch after the `@default` one, or an unexpected token is found in a branch.
+ *   but `@case` and `@default` branches or a branch after the `@default` one, an unexpected token is found in a branch,
+ *   or `MAX_DEPTH` nodes and conditional bindings already enclose it.
  */
 export function parseConditionalBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: IfToken | SwitchToken): ConditionalBindingNode {
-  return token.type === TokenType.IF ? parseIfBinding(cursor, parseNode, token) : parseSwitchBinding(cursor, parseNode, token);
+  // Counted with the nodes: every stage walks the conditional bindings nested into one another recursively too
+  cursor.enter(token.span);
+  const node = token.type === TokenType.IF ? parseIfBinding(cursor, parseNode, token) : parseSwitchBinding(cursor, parseNode, token);
+  cursor.leave();
+  return node;
 }
 
 /**

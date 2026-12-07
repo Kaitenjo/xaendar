@@ -24,6 +24,25 @@ describe('Parser', () => {
   });
 
   it.each([
+    ['in an element', (count: number) => `<p ${'@if (a) { '.repeat(count)}title="x"${' }'.repeat(count)}></p>`, 511],
+    ['in an element nested into others', (count: number) => `${'<div>'.repeat(100)}<p ${'@switch (a) { @default { '.repeat(count)}title="x"${' } }'.repeat(count)}></p>${'</div>'.repeat(100)}`, 411]
+  ])('counts the conditional bindings nested into one another %s among the nodes, on the binding nested deeper', (_description, nest, most) => {
+    expect(() => parse(nest(most))).not.toThrow();
+
+    const template = nest(most + 1);
+    const keyword = template.includes('@if') ? '@if' : '@switch';
+    let start = -1;
+    for (let i = 0; i <= most; i++) {
+      start = template.indexOf(keyword, start + 1);
+    }
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: 'The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template',
+      span: expect.objectContaining({ start })
+    }));
+  });
+
+  it.each([
     ['a missing argument of @render', '@render row(, item)', 'misses an expression'],
     ['an empty condition of @if', '@if () { x }', 'Expected an expression'],
     ['a missing argument of an event handler', '<button (click)="a(, 1)"></button>', 'Expected an expression'],
