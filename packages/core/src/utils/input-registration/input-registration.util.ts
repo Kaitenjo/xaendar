@@ -28,3 +28,28 @@ export function registerInput(metadata: Partial<WebComponentMetadata>, propertyK
     required ? metadata[INTERNAL_REQUIRED_INPUTS]!.add(propertyKey) : metadata[INTERNAL_REQUIRED_INPUTS]!.delete(propertyKey);
   }
 }
+
+/**
+ * Tells whether an accessor of an input, `@Property` or `@Model`, takes the value assigned to the element before its
+ * upgrade: an own property of the element, which the most derived accessor of its name takes. Every accessor of the
+ * chain declaring the input runs its `init`, the parent's first: the parent taking it, the accessor of the subclass
+ * declaring the input again, the one the element reads, created its input with its default.
+ *
+ * @param element - The element.
+ * @param propertyKey - The name of the property of the input.
+ * @param get - The getter of the accessor.
+ * @returns `true` when the element holds an own property of that name and the accessor is the one it reads.
+ */
+export function takesPreUpgradeValue(element: object, propertyKey: string, get: () => unknown): boolean {
+  if (!Object.hasOwn(element, propertyKey)) {
+    return false;
+  }
+
+  let prototype = Object.getPrototypeOf(element) as object | null;
+  let descriptor: PropertyDescriptor | undefined;
+  while (prototype && !(descriptor = Object.getOwnPropertyDescriptor(prototype, propertyKey))) {
+    prototype = Object.getPrototypeOf(prototype) as object | null;
+  }
+
+  return descriptor?.get === get;
+}

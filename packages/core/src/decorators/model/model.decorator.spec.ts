@@ -67,6 +67,13 @@ function setup<Value>(value?: Value, options?: ModelDecoratorOptions<Value>, nam
   };
 }
 
+/**
+ * Puts the accessor of a model on the prototype chain of a host, before the ones it holds: the accessor the host reads.
+ */
+function readThrough(host: Host, { get, set }: Decorated<unknown>): void {
+  Object.setPrototypeOf(host, Object.create(Object.getPrototypeOf(host) as object, { value: { get, set, configurable: true } }));
+}
+
 describe('Model decorator', () => {
   it('throws for symbol properties', () => {
     expect(() => setup(undefined, undefined, Symbol('value'))).toThrow('Symbol properties are not supported');
@@ -149,13 +156,26 @@ describe('Model decorator', () => {
 
   it('writes the value assigned before the upgrade into a model created at once, quietly, removing the own property', () => {
     const decorated = setup(0);
-    decorated.host.value = 7;
+    readThrough(decorated.host, decorated);
+    Object.defineProperty(decorated.host, 'value', { value: 7, configurable: true, writable: true, enumerable: true });
     const value = decorated.init.call(decorated.host, undefined)!;
 
     expect(isModelSignal(value)).toBe(true);
     expect(value()).toBe(7);
     expect(Object.hasOwn(decorated.host, 'value')).toBe(false);
     expect(decorated.host.events).toEqual([]);
+  });
+
+  it('leaves the value assigned before the upgrade to the accessor of a subclass declaring the model again', () => {
+    const parent = setup(0);
+    const child = setup(1);
+    readThrough(child.host, parent);
+    readThrough(child.host, child);
+    Object.defineProperty(child.host, 'value', { value: 7, configurable: true, writable: true, enumerable: true });
+
+    expect(parent.init.call(child.host, undefined)).toBeUndefined();
+    expect(child.init.call(child.host, undefined)!()).toBe(7);
+    expect(Object.hasOwn(child.host, 'value')).toBe(false);
   });
 
   describe('required', () => {

@@ -13,7 +13,7 @@ import type { PropertyOptionsArgument } from '../../types/property/property-opti
 import type { WithAlias } from '../../types/property/with-alias.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { registerEvent } from '../../utils/event-registration/event-registration.util';
-import { registerInput } from '../../utils/input-registration/input-registration.util';
+import { registerInput, takesPreUpgradeValue } from '../../utils/input-registration/input-registration.util';
 
 /**
  * Creates the decorator of a model, for `@Model` and `@Model.required`.
@@ -55,14 +55,15 @@ function createModelDecorator<Value extends ModelSignal<ActualValue>, ActualValu
     const equals = (options?.equals ?? Object.is) as unknown as ModelChange['equals'];
     const prototype = createModelPrototype(value, { name: event, event: options?.event, equals });
 
-    return {
+    const accessor: ModelDecoratorReturnType<EventHost, Value, ActualValue> = {
       init(value: Value): Value {
         /*
           A value assigned to the element before its upgrade is an own property, which would shadow the accessor until
           the model is created: the model is created at once, only then, and the value written into it quietly, as any
-          later assignment
+          later assignment. Only by the accessor the element reads, a subclass declaring the input again overriding the
+          one of its parent.
         */
-        if (!Object.hasOwn(this, propertyKey)) {
+        if (!takesPreUpgradeValue(this, propertyKey, accessor.get)) {
           return value;
         }
 
@@ -88,6 +89,8 @@ function createModelDecorator<Value extends ModelSignal<ActualValue>, ActualValu
         signal.set(newValue, INPUT_SIGNAL_SET_SYMBOL);
       }
     };
+
+    return accessor;
   };
 }
 

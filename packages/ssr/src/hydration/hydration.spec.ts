@@ -63,10 +63,8 @@ function declareInput(klass: object, name: string, value: unknown, alias?: strin
   const target = accessorStorage();
   const access = { get: (element: object) => decorated.get.call(element) };
   const decorated = ((alias ? Property(value, { alias }) : Property(value)) as unknown as (target: unknown, context: unknown) => { init(this: object, value: unknown): unknown, get(this: object): unknown, set(this: object, value: unknown): void })(target, { name, metadata, access });
-  Object.defineProperty((klass as { prototype: object }).prototype, name, {
-    get(this: object) { return decorated.get.call(this); },
-    set(this: object, newValue: unknown) { decorated.set.call(this, newValue); }
-  });
+  // The accessor the decorator returns, as a decorated accessor holds it: its `init` takes the value of the accessor read
+  Object.defineProperty((klass as { prototype: object }).prototype, name, { get: decorated.get, set: decorated.set });
   return (element: object) => {
     const input = decorated.init.call(element, undefined);
     if (input) {

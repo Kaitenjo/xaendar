@@ -209,40 +209,70 @@ describe('Property decorator', () => {
   });
 
   describe('value assigned before the upgrade', () => {
+    /**
+     * Gives an element the own properties assigned before its upgrade, its prototype holding the accessors given, the
+     * one of its class first, then the ones of its parents.
+     */
+    function upgraded(own: Record<string, unknown>, ...accessors: Decorated<unknown, unknown>[]): Record<string, unknown> {
+      const prototype = accessors.reduceRight<object>((parent, { get, set }) => Object.create(parent, { label: { get, set, configurable: true } }) as object, {});
+      // Defined, not assigned: an assignment would run the setter of the accessor
+      return Object.create(prototype, Object.getOwnPropertyDescriptors(own)) as Record<string, unknown>;
+    }
+
     it('becomes the initial value of the input, in place of the default', () => {
-      const element = { label: 7 };
-      expect(setup(5).init.call(element, undefined)!()).toBe(7);
+      const decorated = setup(5);
+      expect(decorated.init.call(upgraded({ label: 7 }, decorated), undefined)!()).toBe(7);
     });
 
     it('goes through the transform of the input', () => {
-      const element = { label: '4' };
-      expect(setup<number, string>(0, { transform: Number }).init.call(element, undefined)!()).toBe(4);
+      const decorated = setup<number, string>(0, { transform: Number });
+      expect(decorated.init.call(upgraded({ label: '4' }, decorated as Decorated<unknown, unknown>), undefined)!()).toBe(4);
     });
 
     it('leaves the default as the value a reset goes back to', () => {
-      const signal = setup(5).init.call({ label: 7 }, undefined)!;
+      const decorated = setup(5);
+      const signal = decorated.init.call(upgraded({ label: 7 }, decorated), undefined)!;
       resetValue(signal);
       expect(signal()).toBe(5);
     });
 
     it('is removed from the element, so the accessor is no longer shadowed', () => {
-      const element = { label: 7 };
-      setup(5).init.call(element, undefined);
+      const decorated = setup(5);
+      const element = upgraded({ label: 7 }, decorated);
+      decorated.init.call(element, undefined);
       expect(Object.hasOwn(element, 'label')).toBe(false);
     });
 
     it('is read from the name of the property, not from its alias', () => {
-      const element = { label: 7, 'my-label': 9 };
-      expect(setup(5, { alias: 'my-label' }).init.call(element, undefined)!()).toBe(7);
-      expect(element).toEqual({ 'my-label': 9 });
+      const decorated = setup(5, { alias: 'my-label' });
+      const element = upgraded({ label: 7, 'my-label': 9 }, decorated);
+      expect(decorated.init.call(element, undefined)!()).toBe(7);
+      expect({ ...element }).toEqual({ 'my-label': 9 });
     });
 
     it('leaves the other inputs to their default, created lazily', () => {
-      const element = { other: 7 };
       const decorated = setup(5);
+      const element = upgraded({ other: 7 }, decorated);
       expect(decorated.init.call(element, undefined)).toBeUndefined();
       expect(decorated.get.call(element)()).toBe(5);
-      expect(element).toEqual({ other: 7 });
+      expect({ ...element }).toEqual({ other: 7 });
+    });
+
+    it('is taken by the accessor of a subclass declaring the input again, not by the one of its parent', () => {
+      const parent = setup(5);
+      const child = setup(6);
+      const element = upgraded({ label: 7 }, child, parent);
+
+      expect(parent.init.call(element, undefined)).toBeUndefined();
+      expect(child.init.call(element, undefined)!()).toBe(7);
+      expect(Object.hasOwn(element, 'label')).toBe(false);
+    });
+
+    it('is left to an element reading no accessor of the input', () => {
+      const decorated = setup(5);
+      const element = { label: 7 };
+      expect(decorated.init.call(element, undefined)).toBeUndefined();
+      expect(element).toEqual({ label: 7 });
     });
   });
 

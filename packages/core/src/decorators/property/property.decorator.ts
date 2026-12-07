@@ -17,7 +17,7 @@ import { PropertyDecoratorReturnType } from '../../types/property/property-retur
 import type { WithAlias } from '../../types/property/with-alias.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { attributeNameOf, registerAttributeInput } from '../../utils/attribute-inputs/attribute-inputs.util';
-import { registerInput } from '../../utils/input-registration/input-registration.util';
+import { registerInput, takesPreUpgradeValue } from '../../utils/input-registration/input-registration.util';
 import { _reflectAttribute } from '../host-attribute/host-attribute.decorator';
 
 /**
@@ -153,14 +153,15 @@ function createPropertyDecorator<
       readFromAttribute(context, name, attribute, actualValue, !!transform, !!reflect && attributeNameOf(reflect, propertyKey, alias) === name);
     }
 
-    return {
+    const accessor: PropertyDecoratorReturnType<Class, Value, IncomingValue> = {
       init(value: Value): Value {
         /*
           A value assigned to the element before its upgrade is an own property, which would shadow the accessor until
           the input is created: the input is created at once, only then, and the value written into it as any later
-          assignment, so the transform applies to it and the default stays the initial value a reset goes back to.
+          assignment, so the transform applies to it and the default stays the initial value a reset goes back to. Only
+          by the accessor the element reads, a subclass declaring the input again overriding the one of its parent.
         */
-        if (!Object.hasOwn(this, propertyKey)) {
+        if (!takesPreUpgradeValue(this, propertyKey, accessor.get)) {
           return value;
         }
 
@@ -186,6 +187,8 @@ function createPropertyDecorator<
         signal.set(newValue, INPUT_SIGNAL_SET_SYMBOL);
       }
     };
+
+    return accessor;
   };
 }
 
