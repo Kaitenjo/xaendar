@@ -75,6 +75,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const nameSpan = scope === undefined ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
   const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  assertTemplateCase(tagName, cursor.namespace, nameSpan);
   if (scope !== undefined) {
     assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
   }
@@ -273,6 +274,22 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'style':
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures a `<template>` of HTML is written in lower case: the parser of the browser reads a `<TEMPLATE>` as a
+ * `<template>`, its children as its content, while the browser would create an element holding them, never checked as
+ * the content of a `<template>`.
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the tag names a `<template>` in another case.
+ */
+function assertTemplateCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  if (tagName !== 'template' && tagName.toLowerCase() === 'template' && getElementNamespace(tagName, parentNamespace) === 'html') {
+    throw new Error(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`, { cause: nameSpan });
   }
 }
 

@@ -399,6 +399,18 @@ describe('parseElement', () => {
         expect((math.children[0] as ElementNode).content).toBeUndefined();
       });
 
+      it.each([
+        ['<TEMPLATE shadowrootmode="open"><p>{ a }</p></TEMPLATE>', 'TEMPLATE'],
+        ['<p><Template></Template></p>', 'Template']
+      ])('throws for %s, which the browser reads as a <template>', (template, tagName) => {
+        expect(() => parse(template)).toThrow(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`);
+      });
+
+      it('parses a <TEMPLATE> of an <svg> as any element of the namespace', () => {
+        const [svg] = parse('<svg><TEMPLATE><text>{ a }</text></TEMPLATE></svg>') as ElementNode[];
+        expect((svg.children[0] as ElementNode).tagName).toBe('TEMPLATE');
+      });
+
       it('serializes a nested standard <template>', () => {
         const [node] = parse('<template><template id="inner"><b>x</b></template></template>') as ElementNode[];
         expect(node.content).toBe('<template id="inner"><b>x</b></template>');
@@ -407,7 +419,9 @@ describe('parseElement', () => {
       it.each([
         ['shadowrootmode', '<template shadowrootmode="open"></template>'],
         ['shadowrootclonable', '<template shadowrootclonable></template>'],
-        ['shadowrootslotassignment', '<template shadowrootslotassignment="manual"></template>']
+        ['shadowrootslotassignment', '<template shadowrootslotassignment="manual"></template>'],
+        ['ShadowRootMode', '<template ShadowRootMode="open"></template>'],
+        ['attr.shadowrootmode', '<template attr.shadowrootmode="open"><p>x</p></template>']
       ])('throws for a <template> declaring a shadow root with %s, pointing to it', (name, template) => {
         expect(() => parse(template)).toThrow(`A <template> cannot declare a shadow root with "${name}": the server writes the shadow root of each component`);
         expect(() => parse(template)).toThrow(expect.objectContaining({ span: expect.objectContaining({ start: template.indexOf(name) }) }));
