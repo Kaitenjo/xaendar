@@ -112,4 +112,19 @@ describe('createFixture()', () => {
     expect(destroy).toHaveBeenCalledOnce();
     expect(document.body.children).toHaveLength(0);
   });
+
+  it('destroys every fixture when one throws as it is removed, its <div> removed too, then throws the first error', () => {
+    customElements.define('x-fixture-throwing', class extends HTMLElement {
+      public disconnectedCallback(): void {
+        throw new Error('disconnected');
+      }
+    });
+    createFixture(Badge, { content: [document.createElement('x-fixture-throwing')] });
+    createFixture(Badge, { content: [document.createElement('x-fixture-throwing')] });
+    const last = createFixture(Badge);
+
+    expect(() => destroyFixtures()).toThrow('disconnected');
+    expect(last.element.isConnected).toBe(false);
+    expect(document.body.children).toHaveLength(0);
+  });
 });

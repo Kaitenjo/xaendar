@@ -82,9 +82,14 @@ export function createFixture<Component extends CustomElement, const Directives 
 
   const fixture: ComponentFixture<Component> = new ComponentFixture(ref.element, inputs, () => {
     fixtures.delete(fixture);
-    ref.destroy();
-    if (!givenTarget) {
-      target.remove();
+    // A node throwing as it is removed (happy-dom throws the error of a reaction to the code removing the element) leaves
+    // no <div> behind
+    try {
+      ref.destroy();
+    } finally {
+      if (!givenTarget) {
+        target.remove();
+      }
     }
   });
 
@@ -102,7 +107,17 @@ export function createFixture<Component extends CustomElement, const Directives 
  * ```
  */
 export function destroyFixtures(): void {
+  // One fixture throwing as it is destroyed leaves none of the others to the next tests
+  let failure: { readonly error: unknown } | undefined;
   for (const fixture of Array.from(fixtures)) {
-    fixture.destroy();
+    try {
+      fixture.destroy();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+
+  if (failure) {
+    throw failure.error;
   }
 }
