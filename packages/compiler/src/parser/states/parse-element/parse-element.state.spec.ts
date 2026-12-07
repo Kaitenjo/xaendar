@@ -553,10 +553,29 @@ describe('parseElement', () => {
     });
   });
 
-  it('throws on a flow-control keyword not belonging to a conditional binding', () => {
-    expect(() => parse('<div @else { title="x" }></div>')).toThrow('Unexpected token ELSE');
-    expect(() => parse('<div @if (cond()) { title="x" } id="y" @else { title="z" }></div>')).toThrow('Unexpected token ELSE');
-    expect(() => parse('<div hidden @case (1) { title="x" }></div>')).toThrow('Unexpected token CASE');
+  it.each([
+    ['@else', '<div @else { title="x" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<div @if (cond()) { title="x" } id="y" @else { title="z" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<p @if (a) { title="x" } @else { title="y" } @else { title="z" }></p>', 'must follow the block of an @if or of an @else if'],
+    ['@else if', '<div @else if (b) { title="x" }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@case', '<div hidden @case (1) { title="x" }></div>', 'must be written inside the braces of a @switch'],
+    ['@default', '<div @default { title="x" }></div>', 'must be written inside the braces of a @switch']
+  ])('rejects %s among the attributes, going on with no conditional binding, on the keyword', (keyword, template, reason) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: `${keyword} ${reason}`, span: { start, end: start + keyword.length + 1 } }));
+  });
+
+  it.each([
+    ['p', '@if (a) { <p>a } b</p> }'],
+    ['li', '@for (item of items; track item) { <ul><li>} </li></ul> }']
+  ])('rejects a } closing the block holding <%s> while it is open, on the brace', (name, template) => {
+    const start = template.indexOf('}');
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `'}' closes the block holding <${name}>, which is still open: write </${name}> before it, or the brace as text, &rbrace; or { '}' }`,
+      span: { start, end: start + 1 }
+    }));
   });
 
   it('skips children for which parseNode returns nothing', () => {

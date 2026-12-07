@@ -1,6 +1,10 @@
 import { describeInvalidScopeName, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { CaseToken } from '../../../lexer/types/tokens/case-token.type';
+import type { DefaultToken } from '../../../lexer/types/tokens/default-token.type';
+import type { ElseIfToken } from '../../../lexer/types/tokens/else-if-token.type';
+import type { ElseToken } from '../../../lexer/types/tokens/else-token.type';
 import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagOpenNameToken } from '../../../lexer/types/tokens/tag-open-name-token.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
@@ -36,7 +40,9 @@ import { parseConditionalBinding } from '../parse-conditional-binding/parse-cond
 import { parseDirective } from '../parse-directive/parse-directive.state';
 import { parseElementRef } from '../parse-element-ref/parse-element-ref.state';
 import { parseEvent } from '../parse-event/parse-event.state';
+import { parseOrphanElse } from '../parse-if/parse-if.state';
 import { parseStructuralDirective } from '../parse-structural-directive/parse-structural-directive.state';
+import { parseOrphanCase } from '../parse-switch/parse-switch.state';
 import { parseTemplateDeclaration } from '../parse-template-declaration/parse-template-declaration.state';
 import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/parse-two-way-binding.state';
 
@@ -226,6 +232,15 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       cursor.advance();
       setTemplateContent(node, cursor.namespace);
       return node;
+
+    // A keyword going on with a block, among attributes where no conditional binding goes on with it
+    case TokenType.ELSE:
+    case TokenType.ELSE_IF:
+      return parseOrphanElse(cursor, parseNode, cursor.peek<ElseToken | ElseIfToken>());
+
+    case TokenType.CASE:
+    case TokenType.DEFAULT:
+      return parseOrphanCase(cursor, parseNode, cursor.peek<CaseToken | DefaultToken>());
 
     default:
       throw new Error(`Unexpected token ${TokenType[peekedTokenType]}`);
@@ -729,6 +744,10 @@ function isTagClose(cursor: ParserCursor, tagName: string, written: string): boo
   switch (nextToken.type) {
     case TokenType.EOF:
       throw new Error(`Expected closing tag ${tagName} while file is over`);
+
+    // In a block, a `}` closes it: the elements opened in the block close before it. The token spans the text before it
+    case TokenType.BLOCK_CLOSE:
+      throw new Error(`'}' closes the block holding <${tagName}>, which is still open: write </${tagName}> before it, or the brace as text, &rbrace; or { '}' }`, { cause: { start: nextToken.span.end - 1, end: nextToken.span.end } });
     
     case TokenType.TAG_CLOSE_NAME:
       const tokenTagName = nextToken.parts[0]; 
