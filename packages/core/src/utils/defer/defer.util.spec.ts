@@ -721,6 +721,22 @@ describe('_defer', () => {
       await expect(block.render('complete')).rejects.toThrow('The @defer is destroyed: it can no longer render its content');
     });
 
+    it('finds a block by the component whose template declares it, rendered in the root of another, as by @@portal', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      element.attachShadow({ mode: 'open' });
+      const portal = document.body.appendChild(document.createElement('x-portal'));
+      const overlay = portal.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+      const root = _scope(null, STRUCTURAL_LAYOUT, undefined, element);
+      roots.push(root);
+      _defer(overlay, root, null, { triggers: ['interaction'], content: part('b'), placeholder: part('button') });
+      const [block] = getDeferBlocks(element);
+
+      expect(getDeferBlocks(portal)).toEqual([]);
+      await block.render('complete');
+      expect(overlay.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('lets the blocks play through, finding them in the order they render, until destroyed', async () => {
       setDeferBlockBehavior('playthrough');
       const element = document.body.appendChild(document.createElement('x-host'));

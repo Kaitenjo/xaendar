@@ -1,6 +1,7 @@
 import type { _Context } from '../../types/context.type';
 import type { DeferBlockBehavior } from '../../types/defer-testing/defer-block-behavior.type';
 import type { DeferBlockFixture } from '../../types/defer-testing/defer-block-fixture.type';
+import { COMPONENT } from '../../costants';
 import { addCleanup } from '../context/context.util';
 
 /**
@@ -10,7 +11,8 @@ import { addCleanup } from '../context/context.util';
 let behavior: DeferBlockBehavior | undefined;
 
 /**
- * The `@defer` blocks the tests can drive, by the root node they are rendered in, in the order they are rendered.
+ * The `@defer` blocks the tests can drive, in the order they are rendered, by the shadow root of the component whose
+ * template declares them, or by the root node they are rendered in outside of any component.
  */
 const blocks = new WeakMap<Node, DeferBlockFixture[]>();
 
@@ -42,9 +44,10 @@ export function testsDeferBlocks(): boolean {
 }
 
 /**
- * Registers a `@defer` block in the tests, which find it by the component whose shadow root holds it, until its context
- * is destroyed. Called only in the tests (see {@link testsDeferBlocks}): outside of them a block creates nothing to
- * register.
+ * Registers a `@defer` block in the tests, which find it by the component whose template declares it, until its context
+ * is destroyed: wherever it renders, in the shadow root of the component, in an element `@@portal` moved into another
+ * root, or in another component rendering a template of the first one. Called only in the tests (see
+ * {@link testsDeferBlocks}): outside of them a block creates nothing to register.
  *
  * @param parentNode - The node the block is rendered into.
  * @param parentContext - The context owning the block.
@@ -52,7 +55,8 @@ export function testsDeferBlocks(): boolean {
  * @returns `true` when the tests drive the blocks by hand, so that the triggers of the block are never armed.
  */
 export function registerDeferBlock(parentNode: Node, parentContext: _Context, fixture: DeferBlockFixture): boolean {
-  const root = parentNode.getRootNode();
+  // N.B. The root node of the parent node is the one of the element @@portal moved, already moved when the block renders
+  const root = (parentContext[COMPONENT] as Partial<Element> | undefined)?.shadowRoot ?? parentNode.getRootNode();
   const registered = blocks.get(root);
   registered ? registered.push(fixture) : blocks.set(root, [fixture]);
   addCleanup(parentContext, () => {
@@ -64,9 +68,10 @@ export function registerDeferBlock(parentNode: Node, parentContext: _Context, fi
 }
 
 /**
- * Finds the `@defer` blocks a component renders in its shadow root, in the order they are rendered, the ones rendered by
- * the content of other blocks included once rendered, and the ones destroyed left out. Only the blocks rendered once
- * `@xaendar/core/testing` is imported are found.
+ * Finds the `@defer` blocks of the template of a component, in the order they are rendered, wherever they render (an
+ * element `@@portal` moved, another component rendering one of its templates), the ones rendered by the content of other
+ * blocks included once rendered, and the ones destroyed left out. Only the blocks rendered once `@xaendar/core/testing`
+ * is imported are found.
  *
  * @param host - The element of the component.
  * @returns The blocks, each one with the part it shows and the function showing another one.
