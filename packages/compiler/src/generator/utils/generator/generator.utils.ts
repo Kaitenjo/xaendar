@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTypeNode, Node } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTypeNode, Node, SyntaxKind } from 'typescript';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
@@ -45,6 +45,34 @@ const BROWSER_GLOBAL_IDENTIFIERS: ReadonlySet<string> = new Set(Object.keys(glob
  * and the agent.
  */
 const USER_AGENT_GLOBALS: ReadonlySet<string> = new Set(['localStorage', 'sessionStorage', 'navigator']);
+
+/**
+ * The kinds of the literals that can be written on several lines: the parts of a template literal, and a string
+ * continuing on the next line after a `\`.
+ */
+const LINE_LITERALS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.StringLiteral,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.TemplateHead,
+  SyntaxKind.TemplateMiddle,
+  SyntaxKind.TemplateTail
+]);
+
+/**
+ * A line break the generated code is split on into lines.
+ */
+const LINE_BREAK = /[\r\n]/;
+
+/**
+ * A line terminator a `\` before it makes a line continuation of a literal.
+ */
+const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
+
+/**
+ * What {@link writeOnOneLine} rewrites in a literal: an escape sequence (a line continuation among them, `\` then
+ * `\r\n` taken as one), read first so that the `\` of `\\` escapes nothing after it, and a line break.
+ */
+const LITERAL_LINE_BREAKS = /\\(?:\r\n|[^])|\r\n?|\n/g;
 
 export const ROOT_NODE = 'root';
 
@@ -246,8 +274,17 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
     return emitNode(node.expression, node, generatorContext, options);
   }
 
-  // No resolvable identifiers nor TypeScript syntax to drop in this subtree — emit verbatim
-  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || !containsTypeScriptSyntax(node))) {
+  /*
+    A literal written on several lines is written on one: the generated code is indented line by line, which would
+    change the value of the literal (the server writes each statement as lines, the client each item of a constant)
+  */
+  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind)) {
+    const expression = writeOnOneLine(node.getText());
+    return { expression, segments: segmentOf(expression, span) };
+  }
+
+  // No resolvable identifiers nor TypeScript syntax to drop nor literal on several lines in this subtree — emit verbatim
+  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || (!containsTypeScriptSyntax(node) && !containsLiteralOnLines(node)))) {
     const expression = node.getText();
     return { expression, segments: segmentOf(expression, span) };
   }
@@ -424,6 +461,41 @@ function containsResolvableIdentifier(node: Node, parent: Node, generatorContext
  */
 function containsTypeScriptSyntax(node: Node): boolean {
   return isNonNullExpression(node) || isAsExpression(node) || (forEachChild(node, containsTypeScriptSyntax) ?? false);
+}
+
+/**
+ * Tells whether a subtree of an expression holds a literal written on several lines (a template literal, or a string
+ * continuing on the next line after a `\`), which {@link writeOnOneLine} writes on one.
+ *
+ * @param node - The root of the subtree.
+ * @returns `true` when a literal of the subtree holds a line terminator.
+ */
+function containsLiteralOnLines(node: Node): boolean {
+  // Most expressions are written on one line: nothing to look for
+  return LINE_BREAK.test(node.getText()) && hasLiteralOnLines(node);
+}
+
+/**
+ * Tells whether a subtree holds a literal written on several lines, its text being known to hold a line terminator.
+ *
+ * @param node - The root of the subtree.
+ * @returns `true` when a literal of the subtree holds a line terminator.
+ */
+function hasLiteralOnLines(node: Node): boolean {
+  return LINE_LITERALS.has(node.kind) ? LINE_BREAK.test(node.getText()) : (forEachChild(node, hasLiteralOnLines) ?? false);
+}
+
+/**
+ * Writes the text of a literal on one line, with the same value: a line break of a template literal becomes `\n`,
+ * as its value reads one (a `\r\n` or a `\r` too), and a line continuation (`\` before a line terminator), which adds
+ * nothing to the value of a string or of a template literal, is dropped. A tag reading the raw strings of a template
+ * reads the `\n` as written, the value it receives being the same.
+ *
+ * @param text - The text of the literal, as written.
+ * @returns The text of the literal on one line.
+ */
+function writeOnOneLine(text: string): string {
+  return text.replace(LITERAL_LINE_BREAKS, match => match[0] !== '\\' ? '\\n' : LINE_TERMINATOR.test(match[1]) ? '' : match);
 }
 
 /**

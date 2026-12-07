@@ -147,6 +147,33 @@ describe('resolveExpression', () => {
     expect(resolve('Math.max(1 as number)', undefined, { preserveTypeScript: true })).toEqual({ expression: 'Math.max(1 as number)' });
   });
 
+  describe('literals written on several lines', () => {
+    it.each([
+      ['a line break of a template literal', '`a\n  b`', '`a\\n  b`'],
+      ['a \\r\\n and a \\r of a template literal, read as \\n', '`a\r\n  b\rc`', '`a\\n  b\\nc`'],
+      ['the line breaks of every part of a template literal', '`a\n${1}\n${2}\nb`', '`a\\n${1}\\n${2}\\nb`'],
+      ['a line continuation of a template literal', '`a\\\n  b`', '`a  b`'],
+      ['a line continuation of a string', '\'a\\\r\n  b\'', '\'a  b\''],
+      ['a line continuation after an escaped \\', '\'a\\\\\\\u2028b\'', '\'a\\\\b\''],
+      ['a line break after an escaped \\', '`a\\\\\n`', '`a\\\\\\n`']
+    ])('writes on one line %s, keeping its value: the code is indented line by line', (_description, source, expression) => {
+      expect(resolve(source)).toEqual({ expression });
+      expect(eval(expression)).toBe(eval(source));
+    });
+
+    it('writes on one line the literals of a subtree resolving no identifier, the rest as written', () => {
+      expect(resolve('[`a\nb`, 1 + // one\n 2, \'c\']')).toEqual({ expression: '[`a\\nb`, 1 + // one\n 2, \'c\']' });
+    });
+
+    it('writes on one line the literals of a subtree resolving identifiers', () => {
+      expect(resolve('`a\n${label}`')).toEqual({ expression: '`a\\n${this.label}`' });
+    });
+
+    it('keeps the literals as written when asked to keep the TypeScript, for the type-check, mapped line by line', () => {
+      expect(resolve('`a\n  b`', undefined, { preserveTypeScript: true })).toEqual({ expression: '`a\n  b`' });
+    });
+  });
+
   it('resolves signal class fields as reactive this-members', () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('count');

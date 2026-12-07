@@ -33,6 +33,20 @@ describe('generateSwitch', () => {
     expect([...functionsToProcess!.keys()]).toEqual(['case0_0', 'case0_1', 'default0']);
   });
 
+  it('writes on one line a value of a @case written on several, which the constant would indent', async () => {
+    const context = new GeneratorContext(cache);
+    await generateSwitch(parse('@switch (x) { @case (`a\n  b`) { <a #ref></a> } }'), 'root', '0', context, null);
+
+    expect(context.constantDeclarations).toEqual([[
+      'const switch0$switch = {',
+      '  expression: switch0$expression,',
+      '  update: _runIf,',
+      '  effect: 0,',
+      '  branches: [{ condition: [`a\\n  b`], block: case0_0 }]',
+      '};'
+    ].join('\n')]);
+  });
+
   it('lists the variables of the template the expression reads in the configuration', async () => {
     const context = new GeneratorContext(cache);
     context.addIdentifier('col', 'variable');

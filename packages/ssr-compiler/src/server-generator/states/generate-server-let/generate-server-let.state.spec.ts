@@ -25,4 +25,12 @@ describe('generateServerLet', () => {
       pieces: [{ statement: '_set(context, 0, 6, globalThis.innerWidth);' }]
     });
   });
+  it('writes on one line a value written on several, which the statements of the server would indent', () => {
+    const context = new GeneratorContext(cache);
+    context.addIdentifier('text', 'variable');
+
+    expect(generateServerLet(parseTemplate('@let text = `a\n  b`;')[0] as LetNode, { id: 'root' }, '0', context)).toEqual({
+      pieces: [{ statement: '_set(context, 0, 5, `a\\n  b`);' }]
+    });
+  });
 });
