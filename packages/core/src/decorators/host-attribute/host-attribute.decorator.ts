@@ -107,11 +107,12 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
     }
 
     checkMember(name, context);
-    if (context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(({ kind, name: bound }) => kind === binding.kind && bound === binding.name)) {
-      throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
+    const member = context.name;
+    if (context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
+      throw new Error(`@HostAttribute('${name}') on ${String(member)} binds ${describe(binding)}, which another member binds already`);
     }
 
-    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
     context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
   };
 }
@@ -143,9 +144,10 @@ export function _reflectAttribute(name: string, context: HostAttributeMemberCont
  * @param binding - The binding of the attribute, without the member reading it.
  * @throws If the member is static.
  */
-function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'read'>): void {
+function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'member' | 'read'>): void {
   checkMember(name, context);
-  _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ read: context.access.get }, binding));
+  const member = context.name;
+  _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
   context.metadata[INTERNAL_BIND_HOST_ATTRIBUTES] = _bindHostAttributes;
 }
 
@@ -172,7 +174,7 @@ function checkMember(name: string, context: HostAttributeMemberContext): void {
  *   `part.` by no part or by a name `exportparts` could not forward, or
  *   it names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of `xaendar.json` asks.
  */
-function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
+function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   switch (name) {
     case 'class':
     case 'style':
@@ -217,7 +219,7 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'read'> {
  * @throws If the name is empty, or names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
  *   `xaendar.json` asks.
  */
-function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'read'> {
+function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   if (!name) {
     throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
@@ -238,7 +240,7 @@ function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'read'> {
  * @returns The binding, without the member reading it.
  * @throws If the property is not valid, or its unit is not one of CSS.
  */
-function toStyleBinding(name: string, property: string): Omit<HostAttributeBinding, 'read'> {
+function toStyleBinding(name: string, property: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   // A custom property is set as it is written, without unit
   if (property.startsWith('--')) {
     return { name: property, kind: 'style' };
@@ -254,7 +256,7 @@ function toStyleBinding(name: string, property: string): Omit<HostAttributeBindi
     throw new Error(`@HostAttribute('${name}') sets ${written} in "${unit}", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh`);
   }
 
-  const binding: Omit<HostAttributeBinding, 'read'> = { name: toCssPropertyName(written), kind: 'style' };
+  const binding: Omit<HostAttributeBinding, 'member' | 'read'> = { name: toCssPropertyName(written), kind: 'style' };
   return unit ? Object.assign(binding, { unit }) : binding;
 }
 
@@ -264,7 +266,7 @@ function toStyleBinding(name: string, property: string): Omit<HostAttributeBindi
  * @param binding - The binding.
  * @returns The description.
  */
-function describe({ name, kind }: Omit<HostAttributeBinding, 'read'>): string {
+function describe({ name, kind }: Omit<HostAttributeBinding, 'member' | 'read'>): string {
   if (!name) {
     return `the string of ${kind}`;
   }
@@ -279,4 +281,16 @@ function describe({ name, kind }: Omit<HostAttributeBinding, 'read'>): string {
     default:
       return `the style property ${name}`;
   }
+}
+
+/**
+ * Tells whether two bindings bind the same attribute, class, style property or part, or the same string of `class`,
+ * `style` or `part`, whatever their unit.
+ *
+ * @param binding - A binding.
+ * @param other - The other one.
+ * @returns `true` when they bind the same.
+ */
+function bindsAlike(binding: Omit<HostAttributeBinding, 'member' | 'read'>, other: Omit<HostAttributeBinding, 'member' | 'read'>): boolean {
+  return binding.kind === other.kind && binding.name === other.name;
 }

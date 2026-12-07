@@ -19,7 +19,7 @@ const templateOf = (name: StylingAttribute, keys: string[] = []): _RenderStyling
  */
 function hostOf(element: Element, attribute: StylingAttribute, tier: 1 | 2, order: number, keys: string[] = []): HostStylingRun {
   const read = () => undefined;
-  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, read }, ...keys.map(name => ({ name, kind: attribute, read }))], toRank(tier, order));
+  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, member: attribute, read }, ...keys.map(name => ({ name, kind: attribute, member: name, read }))], toRank(tier, order));
 }
 
 /**

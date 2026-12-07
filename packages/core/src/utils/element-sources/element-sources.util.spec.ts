@@ -6,7 +6,7 @@ import { addHostRun, ensureElementSources, getElementSources, getHostRuns, remov
 /**
  * Creates a run of host attributes on an element.
  */
-const runOf = (element: Element) => new HostAttributeRun({} as never, element, [{ name: 'id', kind: 'attribute', read: () => 'a' }], 0x10000);
+const runOf = (element: Element) => new HostAttributeRun({} as never, element, [{ name: 'id', kind: 'attribute', member: 'id', read: () => 'a' }], 0x10000);
 
 describe('element sources', () => {
   it('keeps nothing for an element without sources, and a single host run as it is', () => {

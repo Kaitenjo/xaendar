@@ -21,7 +21,7 @@ const attributeOf = (name: string): RenderElementAttribute => ({ name, value: ''
  */
 function runOf(element: Element, rank: number, values: Record<string, unknown>): HostAttributeRun {
   const names = Object.keys(values);
-  const run = new HostAttributeRun({} as never, element, names.map(name => ({ name, kind: 'attribute' as const, read: () => values[name] })), rank);
+  const run = new HostAttributeRun({} as never, element, names.map(name => ({ name, kind: 'attribute' as const, member: name, read: () => values[name] })), rank);
   run.values = names.length === 1 ? values[names[0]] : names.map(name => values[name]);
   return run;
 }
@@ -169,7 +169,7 @@ describe('attribute state', () => {
     const component = runOf(element, COMPONENT, { id: 'c', role: null });
     const directive = runOf(element, FIRST, { title: 't' });
     addHostRun(component);
-    addHostRun(new HostStylingRun({} as never, element, 'class', [{ name: 'id', kind: 'class', read: () => true }], FIRST));
+    addHostRun(new HostStylingRun({} as never, element, 'class', [{ name: 'id', kind: 'class', member: 'id', read: () => true }], FIRST));
     addHostRun(directive);
     expect([hostWritesAttribute(element, 'id'), hostWritesAttribute(element, 'title'), hostWritesAttribute(element, 'lang')]).toEqual([true, true, false]);
 

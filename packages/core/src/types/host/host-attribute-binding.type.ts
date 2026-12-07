@@ -20,6 +20,11 @@ export type HostAttributeBinding = {
    */
   readonly unit?: string,
   /**
+   * The name of the member decorated, which reads it: a subclass decorating its override alike replaces the binding of
+   * its parent, which would read the override too.
+   */
+  readonly member: string | symbol,
+  /**
    * Reads the decorated member of an instance: a field, a getter or an accessor.
    */
   readonly read: (owner: EventHost) => unknown

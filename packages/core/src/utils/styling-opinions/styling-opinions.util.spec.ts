@@ -71,11 +71,11 @@ describe('templateString and templateKeys', () => {
 describe('hostString and hostKeys', () => {
   it('read the values of a run, a single one kept as it is', () => {
     const read = () => undefined;
-    const single = new HostStylingRun({} as never, document.createElement('div'), 'class', [{ name: 'on', kind: 'class', read }], 0x10000);
+    const single = new HostStylingRun({} as never, document.createElement('div'), 'class', [{ name: 'on', kind: 'class', member: 'on', read }], 0x10000);
     expect(hostKeys(single, 1)).toEqual(['on', true]);
     expect(hostString(single, 1)).toBeNull();
 
-    const many = new HostStylingRun({} as never, document.createElement('div'), 'style', [{ name: '', kind: 'style', read }, { name: 'width', kind: 'style', unit: 'px', read }, { name: 'top', kind: 'style', read }], 0x20000);
+    const many = new HostStylingRun({} as never, document.createElement('div'), 'style', [{ name: '', kind: 'style', member: 'layout', read }, { name: 'width', kind: 'style', unit: 'px', member: 'width', read }, { name: 'top', kind: 'style', member: 'top', read }], 0x20000);
     expect(hostString(many, ['gap: 1px', 3, null])).toEqual(['gap', '1px']);
     expect(hostKeys(many, ['gap: 1px', 3, null])).toEqual(['width', '3px']);
     expect(hostKeys(many, undefined)).toBeNull();

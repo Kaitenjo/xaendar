@@ -9,8 +9,8 @@ import { HostListener } from './host-listener.decorator';
  * Applies `@HostListener(name, options)` to a method, as the decorators of a class do, storing the listener in
  * `metadata`.
  */
-function decorate(name: string, options?: AddEventListenerOptions, metadata: DecoratorMetadataObject = {}, isStatic = false): WebComponentMetadata {
-  const context = { kind: 'method', name: 'handle', static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner['handle'] } };
+function decorate(name: string, options?: AddEventListenerOptions, metadata: DecoratorMetadataObject = {}, isStatic = false, member = 'handle'): WebComponentMetadata {
+  const context = { kind: 'method', name: member, static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
   (HostListener(name, options) as unknown as (value: unknown, context: unknown) => void)(() => undefined, context);
 
   return metadata as WebComponentMetadata;
@@ -21,28 +21,58 @@ describe('HostListener decorator', () => {
     const handle = () => undefined;
     const [listener] = decorate('keydown', { passive: true })[INTERNAL_HOST_LISTENERS]!;
 
-    expect(listener).toEqual({ name: 'keydown', options: { passive: true }, read: expect.any(Function) });
+    expect(listener).toEqual({ name: 'keydown', options: { passive: true }, member: 'handle', read: expect.any(Function) });
     expect(listener.read({ handle } as never)).toBe(handle);
   });
 
   it('stores a listener of the window or of the document for a name prefixed by window: or document:', () => {
-    expect(decorate('window:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'window', options: undefined, read: expect.any(Function) }]);
-    expect(decorate('document:keydown')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', target: 'document', options: undefined, read: expect.any(Function) }]);
-    expect(decorate('visualViewport:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'visualViewport', options: undefined, read: expect.any(Function) }]);
-    expect(decorate('htmx:load')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'htmx:load', options: undefined, read: expect.any(Function) }]);
+    expect(decorate('window:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'window', options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('document:keydown')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', target: 'document', options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('visualViewport:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'visualViewport', options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('htmx:load')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'htmx:load', options: undefined, member: 'handle', read: expect.any(Function) }]);
   });
 
   it('stores the key of a key event, listening to its event', () => {
-    expect(decorate('keydown.enter')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'enter', modifiers: 0 }, read: expect.any(Function) }]);
+    expect(decorate('keydown.enter')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'enter', modifiers: 0 }, member: 'handle', read: expect.any(Function) }]);
     expect(decorate('document:keyup.shift.esc', { capture: true })[INTERNAL_HOST_LISTENERS]).toEqual([
-      { name: 'keyup', target: 'document', options: { capture: true }, key: { event: 'keyup', key: 'escape', modifiers: 8 }, read: expect.any(Function) }
+      { name: 'keyup', target: 'document', options: { capture: true }, key: { event: 'keyup', key: 'escape', modifiers: 8 }, member: 'handle', read: expect.any(Function) }
     ]);
-    expect(decorate('keydown.code.keyA')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'keya', modifiers: 0, code: true }, read: expect.any(Function) }]);
+    expect(decorate('keydown.code.keyA')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'keya', modifiers: 0, code: true }, member: 'handle', read: expect.any(Function) }]);
   });
 
   it('throws for a key event naming no key or a modifier that does not exist', () => {
     expect(() => HostListener('keydown.')).toThrow('@HostListener(\'keydown.\'): The key event "keydown." names no key: write it after the last dot, e.g. keydown.enter');
     expect(() => HostListener('window:keydown.ctrl.s')).toThrow('@HostListener(\'window:keydown.ctrl.s\'): "ctrl" is not a modifier of the key event "keydown.ctrl.s": alt, control, meta, shift or code');
+  });
+
+  it('replaces the listener of its parent a class declares again on the method it overrides, which both would call', () => {
+    const parent = decorate('click');
+    decorate('document:keydown.enter', { once: true }, parent);
+    const child = decorate('click', undefined, Object.create(parent));
+    decorate('document:keydown.enter', { once: true }, child);
+
+    expect(child[INTERNAL_HOST_LISTENERS]).toHaveLength(2);
+    expect(child[INTERNAL_HOST_LISTENERS]![0]).not.toBe(parent[INTERNAL_HOST_LISTENERS]![0]);
+    expect(child[INTERNAL_HOST_LISTENERS]![1]).not.toBe(parent[INTERNAL_HOST_LISTENERS]![1]);
+    expect(parent[INTERNAL_HOST_LISTENERS]).toHaveLength(2);
+  });
+
+  it('keeps the listener of its parent a class declares on another method, or with another event, target, key or options', () => {
+    const parent = decorate('click');
+    const child = Object.create(parent) as DecoratorMetadataObject;
+    decorate('click', undefined, child, false, 'other');
+    decorate('click', { capture: true }, child);
+    decorate('click', { once: true }, child);
+    decorate('click', { passive: true }, child);
+    decorate('document:click', undefined, child);
+    decorate('dblclick', undefined, child);
+    decorate('keydown.enter', undefined, child);
+    decorate('keydown.escape', undefined, child);
+    decorate('keydown.shift.escape', undefined, child);
+    decorate('keydown.code.escape', undefined, child);
+    decorate('keydown.escape', { once: true }, child);
+
+    expect((child as WebComponentMetadata)[INTERNAL_HOST_LISTENERS]).toHaveLength(12);
   });
 
   it('adds the listeners of a class to the ones of its parent, leaving the parent untouched', () => {

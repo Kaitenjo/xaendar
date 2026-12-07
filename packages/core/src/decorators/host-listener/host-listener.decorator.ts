@@ -69,7 +69,8 @@ export function HostListener<const Name extends string, This extends EventHost =
       throw new Error(`@HostListener('${name}') cannot decorate the static method ${String(context.name)}`);
     }
 
-    _addHostMetadata(context.metadata, INTERNAL_HOST_LISTENERS, Object.assign({ read: context.access.get }, binding));
+    const member = context.name;
+    _addHostMetadata(context.metadata, INTERNAL_HOST_LISTENERS, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && listensAlike(other, binding));
     context.metadata[INTERNAL_BIND_HOST_LISTENERS] = _bindHostListeners;
   };
 }
@@ -84,7 +85,7 @@ export function HostListener<const Name extends string, This extends EventHost =
  * @throws If the name, or what follows its prefix, is empty, or if it is a key event naming no key or a modifier that
  *   does not exist.
  */
-function toBinding(name: string, options: HostListenerBinding['options']): Omit<HostListenerBinding, 'read'> {
+function toBinding(name: string, options: HostListenerBinding['options']): Omit<HostListenerBinding, 'member' | 'read'> {
   const target = TARGETS.find(prefix => name.startsWith(`${prefix}:`));
   const event = target ? name.slice(target.length + 1) : name;
   if (!event) {
@@ -98,7 +99,7 @@ function toBinding(name: string, options: HostListenerBinding['options']): Omit<
     throw new Error(`@HostListener('${name}'): ${(error as Error).message}`, { cause: error });
   }
 
-  let binding: Omit<HostListenerBinding, 'read'>;
+  let binding: Omit<HostListenerBinding, 'member' | 'read'>;
   if (!key) {
     binding = { name: event, options };
   } else if (options?.once) {
@@ -110,4 +111,19 @@ function toBinding(name: string, options: HostListenerBinding['options']): Omit<
   }
 
   return target ? Object.assign(binding, { target }) : binding;
+}
+
+/**
+ * Tells whether two listeners listen alike: the same event of the same target, filtered by the same key, with the same
+ * options.
+ *
+ * @param listener - A listener.
+ * @param other - The other one.
+ * @returns `true` when they listen alike.
+ */
+function listensAlike(listener: Omit<HostListenerBinding, 'member' | 'read'>, other: Omit<HostListenerBinding, 'member' | 'read'>): boolean {
+  const { options, key } = listener;
+  return listener.name === other.name && listener.target === other.target && listener.keyOnce === other.keyOnce
+    && options?.capture === other.options?.capture && options?.once === other.options?.once && options?.passive === other.options?.passive
+    && key?.key === other.key?.key && key?.modifiers === other.key?.modifiers && key?.code === other.key?.code;
 }

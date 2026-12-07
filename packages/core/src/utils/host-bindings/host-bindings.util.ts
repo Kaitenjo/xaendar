@@ -25,20 +25,24 @@ const groupsCache = new WeakMap<readonly HostAttributeBinding[], HostAttributeGr
 /**
  * Adds a binding or a listener to the metadata of the class being decorated. The metadata of a subclass inherits from
  * the one of its parent class: the list of the parent is copied into the metadata of the class, so the bindings of the
- * parent stay and the ones of the class do not reach the parent.
+ * parent stay and the ones of the class do not reach the parent. An entry the new one replaces, a parent's binding of
+ * the member the class decorates again alike, which reads the override as well, takes its place: kept, the override
+ * would run twice.
  *
  * @param metadata - The metadata of the class being decorated, holding the list under `key`.
  * @param key - The key of the list.
  * @param entry - The binding or the listener to add.
+ * @param replaces - Tells whether the entry replaces one already in the list.
  */
-export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | typeof INTERNAL_HOST_LISTENERS, Entry>(metadata: { [K in Key]?: NoInfer<Entry>[] }, key: Key, entry: Entry): void {
+export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | typeof INTERNAL_HOST_LISTENERS, Entry>(metadata: { [K in Key]?: NoInfer<Entry>[] }, key: Key, entry: Entry, replaces: (other: NoInfer<Entry>) => boolean): void {
   let entries = metadata[key];
   if (!entries || !Object.hasOwn(metadata, key)) {
     entries = entries ? entries.slice() : new Array<Entry>();
     metadata[key] = entries;
   }
 
-  entries.push(entry);
+  const index = entries.findIndex(replaces);
+  index === -1 ? entries.push(entry) : entries[index] = entry;
 }
 
 /**

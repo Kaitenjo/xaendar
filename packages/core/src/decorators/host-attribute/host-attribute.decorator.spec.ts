@@ -19,24 +19,24 @@ describe('HostAttribute decorator', () => {
   it('stores an attribute binding, reading the decorated member', () => {
     const [binding] = decorate('aria-label')[INTERNAL_HOST_ATTRIBUTES]!;
 
-    expect(binding).toEqual({ name: 'aria-label', kind: 'attribute', read: expect.any(Function) });
+    expect(binding).toEqual({ name: 'aria-label', kind: 'attribute', member: 'value', read: expect.any(Function) });
     expect(binding.read({ value: 'Close' } as never)).toBe('Close');
   });
 
   it('stores a class binding for a name starting with class.', () => {
-    expect(decorate('class.is-active')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'is-active', kind: 'class', read: expect.any(Function) }]);
+    expect(decorate('class.is-active')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'is-active', kind: 'class', member: 'value', read: expect.any(Function) }]);
   });
 
   it('stores a style binding for a name starting with style., in kebab-case or camelCase, with its unit, or a custom property', () => {
-    expect(decorate('style.width.px')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'width', kind: 'style', unit: 'px', read: expect.any(Function) }]);
-    expect(decorate('style.backgroundColor')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'background-color', kind: 'style', read: expect.any(Function) }]);
-    expect(decorate('style.--accent')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '--accent', kind: 'style', read: expect.any(Function) }]);
+    expect(decorate('style.width.px')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'width', kind: 'style', unit: 'px', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style.backgroundColor')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'background-color', kind: 'style', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style.--accent')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '--accent', kind: 'style', member: 'value', read: expect.any(Function) }]);
   });
 
   it('stores a vendor-prefixed style property written in kebab-case or in camelCase, its prefix starting with a hyphen', () => {
-    expect(decorate('style.-webkit-line-clamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', read: expect.any(Function) }]);
-    expect(decorate('style.webkitLineClamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', read: expect.any(Function) }]);
-    expect(decorate('style.-moz-tab-size.px')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-moz-tab-size', kind: 'style', unit: 'px', read: expect.any(Function) }]);
+    expect(decorate('style.-webkit-line-clamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style.webkitLineClamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style.-moz-tab-size.px')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-moz-tab-size', kind: 'style', unit: 'px', member: 'value', read: expect.any(Function) }]);
   });
 
   it('adds the bindings of a class to the ones of its parent, leaving the parent untouched', () => {
@@ -48,9 +48,28 @@ describe('HostAttribute decorator', () => {
     expect(child[INTERNAL_HOST_ATTRIBUTES]!.map(({ name }) => name)).toEqual(['role', 'title', 'on']);
   });
 
+  it('replaces the binding of its parent a class declares again on the member it overrides, whatever the unit', () => {
+    const parent = decorate('role');
+    decorate('style.width.px', parent);
+    const child = decorate('role', Object.create(parent));
+    decorate('style.width.%', child);
+
+    expect(child[INTERNAL_HOST_ATTRIBUTES]!.map(({ name, unit }) => [name, unit])).toEqual([['role', undefined], ['width', '%']]);
+    expect(child[INTERNAL_HOST_ATTRIBUTES]![0]).not.toBe(parent[INTERNAL_HOST_ATTRIBUTES]![0]);
+    expect(parent[INTERNAL_HOST_ATTRIBUTES]!.map(({ name, unit }) => [name, unit])).toEqual([['role', undefined], ['width', 'px']]);
+  });
+
+  it('keeps the binding of its parent a class declares on another member, or of another attribute', () => {
+    const parent = decorate('role');
+    const child = decorate('role', Object.create(parent), 'other');
+    decorate('title', child);
+
+    expect(child[INTERNAL_HOST_ATTRIBUTES]!.map(({ name, member }) => [name, member])).toEqual([['role', 'value'], ['role', 'other'], ['title', 'value']]);
+  });
+
   it('stores a part binding for a name starting with part., and the string of part without name', () => {
-    expect(decorate('part.selected')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'selected', kind: 'part', read: expect.any(Function) }]);
-    expect(decorate('part')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'part', read: expect.any(Function) }]);
+    expect(decorate('part.selected')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: 'selected', kind: 'part', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('part')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'part', member: 'value', read: expect.any(Function) }]);
   });
 
   it('throws for a part naming nothing, or a name exportparts could not forward', () => {
@@ -77,8 +96,8 @@ describe('HostAttribute decorator', () => {
   });
 
   it('stores the strings of class and style, without name', () => {
-    expect(decorate('class')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'class', read: expect.any(Function) }]);
-    expect(decorate('style')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'style', read: expect.any(Function) }]);
+    expect(decorate('class')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'class', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'style', member: 'value', read: expect.any(Function) }]);
   });
 
   it('throws for a unit CSS does not have', () => {

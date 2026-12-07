@@ -384,7 +384,7 @@ describe('types of @Property', () => {
       const element = {};
       const [binding] = metadata[INTERNAL_HOST_ATTRIBUTES]!;
 
-      expect(binding).toEqual({ name: 'show-value', kind: 'attribute', read: expect.any(Function) });
+      expect(binding).toEqual({ name: 'show-value', kind: 'attribute', member: 'showValue', read: expect.any(Function) });
       expect(binding.read(element as never)).toBe(decorated.get.call(element));
     });
 
