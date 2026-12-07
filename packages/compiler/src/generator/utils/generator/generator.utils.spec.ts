@@ -155,7 +155,12 @@ describe('resolveExpression', () => {
       ['a line continuation of a template literal', '`a\\\n  b`', '`a  b`'],
       ['a line continuation of a string', '\'a\\\r\n  b\'', '\'a  b\''],
       ['a line continuation after an escaped \\', '\'a\\\\\\\u2028b\'', '\'a\\\\b\''],
-      ['a line break after an escaped \\', '`a\\\\\n`', '`a\\\\\\n`']
+      ['a line break after an escaped \\', '`a\\\\\n`', '`a\\\\\\n`'],
+      ['a $ and a { a line continuation separates, the { escaped', '`a $\\\n{x}`', '`a $\\{x}`'],
+      ['a $ and a { line continuations of a string separate', '\'$\\\r\n\\\n{\'', '\'$\\{\''],
+      ['a \\0 and a digit a line continuation separates, the \\0 written \\x00', '\'\\0\\\n1\'', '\'\\x001\''],
+      ['a \\0 and a digit line continuations of a template literal separate', '`\\0\\\n\\\u20288`', '`\\x008`'],
+      ['a 0 after an escaped \\ and a digit', '`\\\\0\\\n1`', '`\\\\01`']
     ])('writes on one line %s, keeping its value: the code is indented line by line', (_description, source, expression) => {
       expect(resolve(source)).toEqual({ expression });
       expect(eval(expression)).toBe(eval(source));

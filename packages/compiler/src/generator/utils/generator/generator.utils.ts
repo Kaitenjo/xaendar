@@ -69,10 +69,11 @@ const LINE_BREAK = /[\r\n]/;
 const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
 
 /**
- * What {@link writeOnOneLine} rewrites in a literal: an escape sequence (a line continuation among them, `\` then
- * `\r\n` taken as one), read first so that the `\` of `\\` escapes nothing after it, and a line break.
+ * What {@link writeOnOneLine} rewrites in a literal: a `\0` before line continuations then a digit (captured), an escape
+ * sequence (a line continuation among them, `\` then `\r\n` taken as one), read first so that the `\` of `\\` escapes
+ * nothing after it, and a line break.
  */
-const LITERAL_LINE_BREAKS = /\\(?:\r\n|[^])|\r\n?|\n/g;
+const LITERAL_LINE_BREAKS = /(\\0)(?=(?:\\(?:\r\n|[\r\n\u2028\u2029]))+\d)|\\(?:\r\n|[^])|\r\n?|\n/g;
 
 export const ROOT_NODE = 'root';
 
@@ -488,14 +489,32 @@ function hasLiteralOnLines(node: Node): boolean {
 /**
  * Writes the text of a literal on one line, with the same value: a line break of a template literal becomes `\n`,
  * as its value reads one (a `\r\n` or a `\r` too), and a line continuation (`\` before a line terminator), which adds
- * nothing to the value of a string or of a template literal, is dropped. A tag reading the raw strings of a template
- * reads the `\n` as written, the value it receives being the same.
+ * nothing to the value of a string or of a template literal, is dropped. What it separated is kept apart: a `{` after
+ * it keeps the `\` (`\{`, so that a `$` before does not open a substitution), and a `\0` before it and a digit becomes
+ * `\x00` (`\01` is an octal escape, which a module rejects).
+ *
+ * N.B. A tagged template is never written on several lines (`validateExpression`): its tag would read the raw strings
+ * written otherwise.
  *
  * @param text - The text of the literal, as written.
  * @returns The text of the literal on one line.
  */
 function writeOnOneLine(text: string): string {
-  return text.replace(LITERAL_LINE_BREAKS, match => match[0] !== '\\' ? '\\n' : LINE_TERMINATOR.test(match[1]) ? '' : match);
+  return text.replace(LITERAL_LINE_BREAKS, (match: string, nul: string | undefined, offset: number) => {
+    if (nul) {
+      return '\\x00';
+    }
+
+    if (match[0] !== '\\') {
+      return '\\n';
+    }
+
+    if (!LINE_TERMINATOR.test(match[1])) {
+      return match;
+    }
+
+    return text[offset + match.length] === '{' ? '\\' : '';
+  });
 }
 
 /**
