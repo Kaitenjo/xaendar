@@ -24930,8 +24930,8 @@ var SHADOW_ROOT_ATTRIBUTES = /* @__PURE__ */ new Set(["shadowrootmode", "shadowr
 function assertStandardTemplate(element) {
   const { attributes } = element;
   for (let i2 = 0; i2 < attributes.length; i2++) {
-    const { name, span } = attributes[i2];
-    if (SHADOW_ROOT_ATTRIBUTES.has(name)) {
+    const { name, attribute, span } = attributes[i2];
+    if (SHADOW_ROOT_ATTRIBUTES.has((attribute ?? name).toLowerCase())) {
       throw new Error(`A <template> cannot declare a shadow root with "${name}": the server writes the shadow root of each component`, { cause: span });
     }
   }
@@ -26214,6 +26214,7 @@ function parseElement(cursor, parseNode, token) {
   const nameSpan = scope === void 0 ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
   const scopeSpan = scope === void 0 ? void 0 : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  assertTemplateCase(tagName, cursor.namespace, nameSpan);
   if (scope !== void 0) {
     assertScopedTag(scope, tagName, scopeSpan, nameSpan);
   }
@@ -26366,6 +26367,11 @@ function assertAllowedTag(tagName, nameSpan) {
       throw new Error(`<${tagName}> cannot be written in a template: the code of a component goes in its class, the scripts of the page in its HTML`, { cause: nameSpan });
     case "style":
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+  }
+}
+function assertTemplateCase(tagName, parentNamespace, nameSpan) {
+  if (tagName !== "template" && tagName.toLowerCase() === "template" && getElementNamespace(tagName, parentNamespace) === "html") {
+    throw new Error(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`, { cause: nameSpan });
   }
 }
 function assertNotVoid(tagName, parentNamespace, nameSpan) {
