@@ -57,14 +57,16 @@ export function parseAttribute(cursor: ParserCursor, parseNode: NoArgsFunction<A
   }
 
   const attribute = name.slice(ATTRIBUTE_PREFIX.length);
-  switch (attribute) {
+  // An attribute of HTML is named in any case: attr.IS writes the attribute is
+  const key = attribute.toLowerCase();
+  switch (key) {
     case '':
       throw new Error(`${name} names no attribute: write attr. followed by the name of the attribute, e.g. attr.title="…"`, { cause: nameSpan });
 
     case 'class':
     case 'style':
     case 'part':
-      throw new Error(`${name} cannot be written: ${attribute} is merged with the directives and the component writing it, bound with ${attribute}="…" and ${attribute}.name="{ expression }"`, { cause: nameSpan });
+      throw new Error(`${name} cannot be written: ${key} is merged with the directives and the component writing it, bound with ${key}="…" and ${key}.name="{ expression }"`, { cause: nameSpan });
 
     case 'is':
       throw new Error(`${name} cannot be written: is decides the class of a customized built-in element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: nameSpan });

@@ -356,21 +356,27 @@ function setTemplateContent(node: MaybeASTNodeWithSpan<ElementNode> | MaybeASTNo
 
 /**
  * Takes the `is` attribute of a customized built-in element out of the attributes of an element (see `ElementNode.is`):
- * it names the component the element is, and decides its class when it is created, so it is written as a static custom
- * element name, on a native element, never bound nor written by a branch.
+ * it names the component the element is, and decides its class when it is created, so it is written once as a static
+ * custom element name, on a native element, never bound nor written by a branch. Its name is read in any case, as the
+ * parser of the browser reads it.
  *
  * @param tagName - The tag name of the element.
  * @param attributes - The attributes of the element, the `is` attribute removed.
  * @param conditionalBindings - The conditional bindings of the element, whose branches cannot write `is`.
  * @returns The `is` attribute, `undefined` when the element has none.
- * @throws If the attribute is bound, has no value or a value that is not a valid custom element name, is written on a
- *   custom element or by a branch of a conditional binding.
+ * @throws If the attribute is written twice, bound, has no value or a value that is not a valid custom element name, is
+ *   written on a custom element or by a branch of a conditional binding.
  */
 function takeIs(tagName: string, attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[]): (AttributeNode & { value: string }) | undefined {
   assertNoBranchIs(tagName, conditionalBindings);
-  const index = attributes.findIndex(({ name }) => name === 'is');
+  const index = attributes.findIndex(isIsAttribute);
   if (index === -1) {
     return undefined;
+  }
+
+  const last = attributes.findLast(isIsAttribute)!;
+  if (last !== attributes[index]) {
+    throw new Error(`Attribute "is" is bound more than once on <${tagName}>`, { cause: last.span });
   }
 
   const attribute = attributes[index];
@@ -404,7 +410,7 @@ function assertNoBranchIs(tagName: string, conditionalBindings: ConditionalBindi
     const { branches } = conditionalBindings[i];
     for (let j = 0; j < branches.length; j++) {
       const branch = branches[j];
-      const is = branch.attributes.find(({ name }) => name === 'is');
+      const is = branch.attributes.find(isIsAttribute);
       if (is) {
         throw new Error(`The is attribute of <${tagName}> cannot be written by a branch: it decides the class of the element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: is.span });
       }
@@ -412,6 +418,16 @@ function assertNoBranchIs(tagName: string, conditionalBindings: ConditionalBindi
       assertNoBranchIs(tagName, branch.conditionalBindings);
     }
   }
+}
+
+/**
+ * Tells whether an attribute is the `is` attribute, whose name the parser of the browser reads in any case.
+ *
+ * @param attribute - The attribute.
+ * @returns `true` for `is`, `IS`…
+ */
+function isIsAttribute({ name }: AttributeNode): boolean {
+  return name.toLowerCase() === 'is';
 }
 
 /**

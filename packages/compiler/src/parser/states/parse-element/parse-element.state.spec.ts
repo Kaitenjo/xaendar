@@ -167,8 +167,9 @@ describe('parseElement', () => {
     it.each([
       ['attr.', 'attr. names no attribute: write attr. followed by the name of the attribute'],
       ['attr.class', 'attr.class cannot be written: class is merged with the directives and the component writing it, bound with class="…" and class.name="{ expression }"'],
-      ['attr.style', 'attr.style cannot be written: style is merged']
-    ])('rejects %s', (name, message) => {
+      ['attr.style', 'attr.style cannot be written: style is merged'],
+      ['attr.Class', 'attr.Class cannot be written: class is merged with the directives and the component writing it, bound with class="…" and class.name="{ expression }"']
+    ])('rejects %s, whose name is read in any case', (name, message) => {
       expect(() => parse(`<div ${name}="x"></div>`)).toThrow(message);
     });
 
@@ -201,6 +202,13 @@ describe('parseElement', () => {
       expect(node.attributes.map(({ name }) => name)).toEqual(['title', 'type']);
     });
 
+    it('reads the name of the is attribute in any case, as the parser of the browser reads it', () => {
+      const [node] = parse('<button IS="copy-button">Copy</button>') as ElementNode[];
+
+      expect(node.is).toBe('copy-button');
+      expect(node.attributes).toEqual([]);
+    });
+
     it('tells x and attr.x apart on a customized built-in element, whose x may be an input', () => {
       expect(() => parse('<button is="copy-button" title="a" attr.title="b"></button>')).not.toThrow();
       expect(() => parse('<button title="a" attr.title="b"></button>')).toThrow('Attribute "title" is bound more than once on <button>');
@@ -214,6 +222,12 @@ describe('parseElement', () => {
       ['in a branch', '<button @if (cond()) { is="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch: it decides the class of the element when it is created'],
       ['in a nested branch', '<button @if (cond()) { @if (other()) { is="copy-button" } }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['written with attr.', '<button attr.is="copy-button"></button>', 'attr.is cannot be written: is decides the class of a customized built-in element when it is created'],
+      ['written with attr. in upper case', '<button attr.IS="copy-button"></button>', 'attr.IS cannot be written: is decides the class of a customized built-in element when it is created'],
+      ['written twice', '<button is="copy-button" is="paste-button"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['written twice, the second one bound', '<button is="copy-button" is="{ name() }"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['written twice in another case', '<button is="copy-button" IS="paste-button"></button>', 'Attribute "is" is bound more than once on <button>'],
+      ['bound in upper case', '<button IS="{ name() }"></button>', 'The is attribute of <button> must be a static selector'],
+      ['in upper case in a branch', '<button @if (cond()) { IS="copy-button" }></button>', 'The is attribute of <button> cannot be written by a branch'],
       ['on a <template> declaring a template', '<template row() is="copy-button"></template>', 'A <template> declares only its name, its parameters and static attributes']
     ])('rejects an is attribute %s', (_description, template, message) => {
       expect(() => parse(template)).toThrow(message);
