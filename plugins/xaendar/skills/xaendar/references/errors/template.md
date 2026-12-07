@@ -381,6 +381,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An expression or a handler reading a member through this or super, as in { this.label() } or (click)="this.save()": a template reads the members of the component by their name, and a handler headed by this was read as a member named this.
 - **Fix:** Drop this: { label() }, (click)="save()". To call the method of the parent class, override it in the class and call super there.
 
+### `[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \n, or as ${'\n'} where the tag reads the raw strings (String.raw).`
+
+- **Cause:** A tagged template literal going on to a new line, as in { String.raw`a<new line>b` } or { dedent`<new line>text` }: the generated code is indented line by line, which would add spaces to its strings, and its tag reads them as written, so it cannot be written on one line with the same value either. An untagged literal on several lines is fine: it is written on one line with the same value.
+- **Fix:** Write the line breaks as \n in the literal, or as ${'\n'} where the tag reads the raw strings, as String.raw does: { String.raw`a${'\n'}b` }. A longer text goes in a member of the class.
+
 ### `[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.`
 
 - **Cause:** ?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.
