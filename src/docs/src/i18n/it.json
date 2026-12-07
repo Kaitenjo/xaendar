@@ -5056,7 +5056,7 @@
       "fix": "Togli this: { label() }, (click)=\"save()\". Per chiamare il metodo della classe padre, sovrascrivilo nella classe e chiama super lì."
     },
     "[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).": {
-      "cause": "Un template literal con tag che va a capo, come in { String.raw`a<a capo>b` } o { dedent`<a capo>testo` }: il codice generato è indentato riga per riga, il che aggiungerebbe spazi alle sue stringhe, e il suo tag le legge come scritte, quindi non può nemmeno essere scritto su una riga con lo stesso valore. Un literal senza tag su più righe va bene: viene scritto su una riga con lo stesso valore.",
+      "cause": "Un template literal con tag che va a capo, come in { String.raw`a<a capo>b` } o { dedent`<a capo>testo` }: il codice generato è indentato riga per riga, il che aggiungerebbe spazi alle sue stringhe, e il suo tag le legge come scritte, quindi non può nemmeno essere scritto su una riga con lo stesso valore. Un literal senza tag su più righe va bene: viene scritto su una riga con lo stesso valore; così una sostituzione che va su più righe (${<a capo>x<a capo>}), che è codice, non una stringa letta dal tag.",
       "fix": "Scrivi gli a capo come \\n nel literal, o come ${'\\n'} dove il tag legge le stringhe raw, come fa String.raw: { String.raw`a${'\\n'}b` }. Un testo più lungo va in un membro della classe."
     },
     "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.": {
