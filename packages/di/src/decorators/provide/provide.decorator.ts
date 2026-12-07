@@ -11,7 +11,9 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * depending on the element is created by a `factory`, which receives it. The initializers among them (see
  * `provideInitializer`) are called as each element is connected, before the `connectedCallback` of the class: a
  * subclass overriding it calls `super.connectedCallback()`. Without decorators, call the decorator on the class before
- * defining it: `Provide([...])(MyElement)`, then `customElements.define(...)`.
+ * defining it or any subclass of it: `Provide([...])(MyElement)`, then `customElements.define(...)`. The browser reads
+ * the callbacks of a class when it is defined: the initializers given to a class after a subclass of it was defined
+ * never run for the elements of that subclass, which nothing can tell.
  *
  * With `waitForConnection`, an element connects once its initializers, and the ones of the injectors above it, are
  * over: its `connectedCallback`, and for a Xaendar component its `onInit` and its render, run then, never when one
