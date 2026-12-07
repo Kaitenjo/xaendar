@@ -236,6 +236,21 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
+### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
+
+- **Cause:** xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.
+- **Fix:** Write <!--xd-ssr--> in the <body> of index.html, where the root component goes.
+
+### `✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.`
+
+- **Cause:** A route of ssr.prerender whose decoded path leads outside of the folder of the build of the browser. No page is written.
+- **Fix:** Write the path of a page of the application.
+
+### `✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.`
+
+- **Cause:** A route of ssr.prerender naming a file of the build of the browser (/index.html, /favicon.ico), or a folder holding a folder named index.html: its page cannot be written. No page is written.
+- **Fix:** Write the path of a page of the application, or remove the route.
+
 ### `✖  Invalid library name "Acme UI": use the name of an npm package, lowercase, with an optional scope (@acme/ui).`
 
 - **Cause:** xd generate library or xd add library with a name that is not the one of an npm package.
