@@ -24,6 +24,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** createComponent received a scope not holding the component.
 - **Fix:** Add the class to the elements of the scope, or leave out scope.
 
+### `Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })`
+
+- **Cause:** createComponent received no scope for a component whose selector another class (another library or version) holds globally.
+- **Fix:** Pass a scope holding the component (createScope), or create the class defined globally.
+
 ### `XCard does not seem to have a Render Function`
 
 - **Cause:** The component did not compile, or the class is a subclass without its own @WebComponent.
