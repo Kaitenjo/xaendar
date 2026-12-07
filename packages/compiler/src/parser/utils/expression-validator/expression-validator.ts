@@ -16,6 +16,11 @@ const EXPRESSION_PREFIX = 'const x = ';
 const MISSING_EXPRESSION_CODES: ReadonlySet<number> = new Set([1109, 1135]);
 
 /**
+ * A line break of a literal, which a tagged template cannot hold (see {@link isAllowedNode}).
+ */
+const LINE_BREAK = /[\r\n]/;
+
+/**
  * The operators that cannot share an operand with `??` without parentheses: `a ?? b || c` is a syntax error.
  */
 const LOGICAL_OPERATORS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.BarBarToken, SyntaxKind.AmpersandAmpersandToken]);
@@ -340,9 +345,15 @@ function isAllowedNode(node: Node): boolean {
       return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken;
     }
 
-    // An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error
-    case SyntaxKind.TaggedTemplateExpression:
-      return !isOptionalChain((node as TaggedTemplateExpression).tag);
+    /*
+      An optional chain cannot tag a template literal: `a?.b`x`` is a syntax error. A tagged template is written on one
+      line: the generated code is indented line by line, and the line breaks its tag reads as written cannot be
+      written otherwise (an untagged literal is written on one line by the generators, with the same value)
+    */
+    case SyntaxKind.TaggedTemplateExpression: {
+      const { tag, template } = node as TaggedTemplateExpression;
+      return !isOptionalChain(tag) && !LINE_BREAK.test(template.getText());
+    }
 
     // ---- Literals ----
     case SyntaxKind.StringLiteral:
@@ -511,7 +522,9 @@ function buildDisallowedMessage(node: Node): string {
       return "'++' and '--' are not allowed inside template expressions: they assign.";
 
     case SyntaxKind.TaggedTemplateExpression:
-      return 'An optional chain cannot tag a template literal, e.g. a?.b`text`.';
+      return isOptionalChain((node as TaggedTemplateExpression).tag)
+        ? 'An optional chain cannot tag a template literal, e.g. a?.b`text`.'
+        : "A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).";
 
     case SyntaxKind.ThisKeyword:
     case SyntaxKind.SuperKeyword:

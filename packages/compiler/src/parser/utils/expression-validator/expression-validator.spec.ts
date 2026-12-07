@@ -138,6 +138,16 @@ describe('validateExpression', () => {
       expect(() => validateExpression('a.b`x`')).not.toThrow();
     });
 
+    it.each(['String.raw`a\nb`', 'tag`a\\\r\nb`', 'tag`a${b}c\rd`', 'x + format`a ${b}\u2028\n`'])('rejects the tagged template %j, written on several lines, on the template', source => {
+      const message = "A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).";
+      const start = source.startsWith('x + ') ? 14 : 10;
+      expect(() => validateExpression(source, 10)).toThrow(expect.objectContaining({ message, cause: { start, end: 10 + source.length } }));
+    });
+
+    it.each(['String.raw`a\\nb`', 'tag`a\u2028b`', '`a\nb` + `c\\\nd`', 'tag // a comment\n`a`'])('accepts the template literal %j, untagged or written on one line', source => {
+      expect(() => validateExpression(source)).not.toThrow();
+    });
+
     it('rejects a disallowed node nested inside an allowed one', () => {
       expect(() => validateExpression('items.map(() => 1)')).toThrow();
     });
