@@ -164,6 +164,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** When rows render, a row writes the signal the items read (adding or replacing an item from a child component or a directive's onInit), and every render changes them again: the @for renders again after each write, and stops after 16 renders.
 - **Fix:** Compute the items in the component, before the @for renders them: a row should not write the list it belongs to.
 
+### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
+
+- **Cause:** When a branch of a conditional binding of a tag is applied, one of its directives writes a signal the conditions read (in its onInit), and the branch it selects then writes them back: the branch is selected again after each write, and stops after 16 branches applied.
+- **Fix:** Decide the condition outside the branches, in the component: a directive of a branch should not write what selects it.
+
 ### `Error: ToastComponent does not seem to be decorated with @WebComponent`
 
 - **Cause:** createComponent, or @Query(Class), given a class that is not decorated with @WebComponent itself: a base class, or a subclass of a component without its own decorator.
