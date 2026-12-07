@@ -5047,6 +5047,10 @@
       "cause": "A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.",
       "fix": "Compute the text with an interpolation, or move the block around the element."
     },
+    "[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only": {
+      "cause": "An element inside <textarea>, <title> or a raw text element (<xmp>, <iframe>…), whose content the HTML parser reads as text: the browser rendering the template creates the element, while the HTML of the server would show its tags as text. Only a <noscript> may hold elements, which an agent without scripts reads as HTML.",
+      "fix": "Write text and interpolations only, computing the text with an expression, e.g. <textarea>{ bold ? '*' + text + '*' : text }</textarea>, or move the element out."
+    },
     "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
       "cause": "A @for with a fourth section, as in track item; i = $index; c = $count: it would be ignored, its aliases with it.",
       "fix": "Write the aliases in the third section, separated by commas: track item; i = $index, c = $count."

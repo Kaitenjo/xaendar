@@ -245,6 +245,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.",
     page: 'templates/for'
   },
