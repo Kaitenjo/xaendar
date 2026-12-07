@@ -151,6 +151,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A <style>, or a <script> (`… the code of a component goes in its class, the scripts of the page in its HTML`), anywhere in a template, in an <svg> or a standard <template> too.
 - **Fix:** Move the styles into the stylesheet of the component (styleUrl), the code into its class.
 
+### `[Parser] <plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`
+
+- **Cause:** A <plaintext> in a template: the parser of the browser never closes it, so whatever follows its start tag in the HTML of the server, the rest of the component and of the page included, would be its text.
+- **Fix:** Show a preformatted text with <pre>, whose text { value } escapes.
+
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
 - **Cause:** A template nesting more than 512 levels, as the HTML parser stops nesting elements at 512.
@@ -361,10 +366,20 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A block, a @render or an element with a structural directive inside <textarea>, <title> or a raw text element (<xmp>, <noscript>…), whose content the HTML parser reads as text: the comments marking it in the HTML of the server would be shown, and submitted with a form.
 - **Fix:** Compute the text with an interpolation, or move the block around the element.
 
-### `[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`
+### `[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`
 
-- **Cause:** An element inside <textarea>, <title> or a raw text element (<xmp>, <iframe>…), whose content the HTML parser reads as text: the browser rendering the template creates the element, while the HTML of the server would show its tags as text. Only a <noscript> may hold elements, which an agent without scripts reads as HTML.
+- **Cause:** An element inside <textarea>, <title>, a raw text element (<xmp>, <iframe>…) or a <noscript>, whose content the HTML parser reads as text (a <noscript> in the browser running the scripts, the one hydrating the page): the browser rendering the template creates the element, while the HTML of the server holds its tags as text, which hydration cannot adopt.
 - **Fix:** Write text and interpolations only, computing the text with an expression, e.g. <textarea>{ bold ? '*' + text + '*' : text }</textarea>, or move the element out.
+
+### `[Parser] <DIV> is read by the parser of the browser as <div>: write <div>`
+
+- **Cause:** A tag written otherwise than the parser of the browser names the element: an HTML or MathML element not in lower case (<DIV>, <SVG>, <My-Card>), an SVG element not named as the parser names it (<clippath> for <clipPath>, <foreignobject>). The browser gives its own name to the element the server writes, while the code rendering the template would create the element as written, which no style, query or hydration finds, or an HTML element drawing nothing for an <SVG>.
+- **Fix:** Write the tag as the message says: in lower case, but for the SVG elements holding upper-case letters (clipPath, foreignObject, linearGradient, feGaussianBlur…).
+
+### `[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"`
+
+- **Cause:** An <annotation-xml> whose encoding is bound or written by a branch of a conditional binding: the parser of the browser reads its content as HTML for text/html or application/xhtml+xml, as MathML otherwise, while the code rendering the template creates its content in a namespace chosen when it is compiled.
+- **Fix:** Write the encoding as a static attribute, e.g. <annotation-xml encoding="text/html">, and render two elements with @if if it varies.
 
 ### `[Parser] @for has at most three sections, separated by ";": write its aliases in the third one, separated by ",", e.g. 'i = $index, c = $count'.`
 
