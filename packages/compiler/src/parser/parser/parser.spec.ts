@@ -39,7 +39,6 @@ describe('Parser', () => {
     ['a @render in a <textarea>', '<textarea>@render row()</textarea>', '@render row()'],
     ['an element with a structural directive in a <textarea>', '<textarea><span *shown>x</span></textarea>', '<span *shown>x</span>'],
     ['a block in a <noscript>', '<noscript>@defer { x }</noscript>', '@defer { x }'],
-    ['a block nested in an element of a <noscript>', '<noscript><p><b>@if (a) { x }</b></p></noscript>', '@if (a) { x }'],
     ['an @if in a <TEXTAREA>, its name read in any case', '<TEXTAREA>@if (a) { x }</TEXTAREA>', '@if (a) { x }'],
     ['a @for in a <Title>', '<Title>@for (item of items; track item) { { item } }</Title>', '@for (item of items; track item) { { item } }']
   ])('rejects %s, whose content the HTML parser reads as text, the markers of the server included', (_description, template, block) => {
@@ -52,18 +51,18 @@ describe('Parser', () => {
   it.each([
     ['a <b> in a <textarea>', '<textarea><b>@if (a) { x }</b></textarea>', 'textarea', 'b'],
     ['a <span> in a <title>', '<title>Hi <span>{ name }</span></title>', 'title', 'span'],
+    ['a <p> in a <noscript>, which the browser running the scripts reads as text', '<noscript><p>Enable <b>{ feature }</b></p></noscript>', 'noscript', 'p'],
     ['a <b> in a <TEXTAREA>', '<TEXTAREA><b>x</b></TEXTAREA>', 'TEXTAREA', 'b']
-  ])('rejects %s, which the HTML of the server would show as text', (_description, template, tagName, child) => {
+  ])('rejects %s, whose tags would be text in the HTML of the server', (_description, template, tagName, child) => {
     expect(() => parse(template)).toThrow(expect.objectContaining({
-      detail: `<${child}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`,
+      detail: `<${child}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`,
       span: { start: template.indexOf(`<${child}`) + 1, end: template.indexOf(`<${child}`) + 1 + child.length }
     }));
   });
 
   it.each([
     ['text and interpolations in a <textarea>', '<textarea>Hello { name }</textarea>'],
-    ['elements in a <noscript>, which an agent without scripts reads as HTML', '<noscript><p>Enable <b>{ feature }</b></p></noscript>'],
-    ['elements in a <NOSCRIPT>', '<NOSCRIPT><p>Enable</p></NOSCRIPT>'],
+    ['text and interpolations in a <noscript>', '<noscript>Enable { feature }</noscript>'],
     ['a block in the <title> of an <svg>', '<svg><title>@if (a) { x }</title></svg>'],
     ['a block in a <div> of a <foreignObject>', '<svg><foreignObject><div>@if (a) { x }</div></foreignObject></svg>']
   ])('accepts %s', (_description, template) => {

@@ -315,16 +315,15 @@ function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameS
 }
 
 /**
- * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements)
- * holds no block, `@render` or element with a structural directive, however deep: the comments marking them in the HTML
- * rendered on the server would be text there, shown and submitted, and the browser would find none of them to hydrate.
- * Nor does it hold an element, which the HTML of the server would show as text, but in a `<noscript>`, whose content
- * an agent without scripts reads as HTML.
+ * Ensures the content of an element the HTML parser reads as text (`<textarea>`, `<title>`, the raw text elements, a
+ * `<noscript>` in the browser running the scripts) holds only text and interpolations: the comments marking a block, a
+ * `@render` or an element with a structural directive in the HTML rendered on the server would be text there, shown and
+ * submitted, and so would the tags of an element, where the template renders the element, which hydration would find
+ * nowhere.
  *
  * @param tagName - The tag name of the element.
  * @param children - The nodes of its content.
- * @throws If one of the nodes is a block, a `@render` or an element with a structural directive, or an element out of a
- *   `<noscript>`.
+ * @throws If one of the nodes is a block, a `@render` or an element.
  */
 function assertTextContent(tagName: string, children: readonly ASTNode[]): void {
   for (let i = 0; i < children.length; i++) {
@@ -334,11 +333,7 @@ function assertTextContent(tagName: string, children: readonly ASTNode[]): void 
     }
 
     if (child.type === ASTNodeType.Element) {
-      if (tagName.toLowerCase() !== 'noscript') {
-        throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`, { cause: child.nameSpan });
-      }
-
-      assertTextContent(tagName, child.children);
+      throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only`, { cause: child.nameSpan });
     }
   }
 }
