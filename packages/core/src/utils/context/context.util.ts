@@ -297,9 +297,9 @@ export function renderComponent(component: CustomElement, render: RenderFunction
 /**
  * Starts the render of a block whose scope its container receives only once the render returns it, as an instance of a
  * template: the first scope the render creates, its own (the function rendering a block creates it first), is held
- * until {@link endBlockRender}, which clears it when the render throws halfway, removing its nodes and stopping its
- * effects, its listeners and the components it holds so far, instead of leaving them in the DOM and alive for good,
- * referenced by nothing. The scopes of the blocks inside it not registered in their containers yet are not reached.
+ * until {@link endBlockRender}, which clears it when the render throws halfway, removing its nodes (unless it adopted the
+ * nodes of the server) and stopping its effects, its listeners and the components it holds so far, instead of leaving
+ * them in the DOM and alive for good, referenced by nothing. The scopes of the blocks inside it not registered in their containers yet are not reached.
  *
  * N.B. Deliberate, to save memory: the scope is kept in a variable of the module for the time of the render, the one of
  * the render holding it restored at its end, instead of a list of the scopes created or a closure per render. Do not
@@ -315,7 +315,8 @@ export function startBlockRender(): _Context | null | undefined {
 
 /**
  * Ends the render of a block started by {@link startBlockRender}: when it threw, the scope it created, if any, is
- * cleared, its nodes removed.
+ * cleared, its nodes removed, unless it adopted the nodes of the server: a hydration throwing leaves the DOM as it is,
+ * as {@link renderComponent} does, the nodes of the scope with the server nodes it did not reach.
  *
  * @param outer - What {@link startBlockRender} returned.
  * @param failed - Whether the render threw.
@@ -324,7 +325,7 @@ export function endBlockRender(outer: _Context | null | undefined, failed: boole
   const scope = blockScope;
   blockScope = outer;
   if (failed && scope) {
-    clear(scope);
+    clear(scope, getNodeStrategy(scope) === CREATE_NODES);
   }
 }
 

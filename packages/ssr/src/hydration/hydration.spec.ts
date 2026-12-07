@@ -2505,6 +2505,34 @@ describe('template parameters with a default value', () => {
   });
 });
 
+describe('a template rendered by @render throwing', () => {
+  it('leaves the server HTML of its instance as it is when it throws in the browser only, outside of a @try, as the rest of the component', async () => {
+    /**
+     * A card whose label cannot be read in the browser.
+     */
+    class Flaky extends CustomElement {
+      public label(): string {
+        if (!onServer) {
+          throw new Error('Browser failed');
+        }
+
+        return 'B';
+      }
+    }
+
+    const flaky = await register('flaky-render', Flaky, () => '<h2>Head</h2><template t()><p>A</p><span>{ label() }</span><em>tail</em></template><div>@render t()</div><footer>end</footer>');
+    const root = load(await renderToString(flaky.Server)).shadowRoot!;
+    const nodes = ['p', 'span', 'em'].map(name => root.querySelector(name));
+    onServer = false;
+
+    // The root of the page is upgraded by the definition
+    expect(() => flaky.define()).toThrow('Browser failed');
+
+    expect(['p', 'span', 'em'].map(name => root.querySelector(name))).toEqual(nodes);
+    expect(root.querySelector('div')!.textContent).toBe('ABtail');
+  });
+});
+
 describe('@for over iterables, with @empty', () => {
   it('renders the entries of a Map with $count, or the content of the @empty, on the server, and adopts them in the browser', async () => {
     /**

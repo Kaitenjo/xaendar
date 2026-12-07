@@ -138,8 +138,8 @@ describe('startBlockRender', () => {
   /**
    * Creates the scope of a block holding a node in a parent, with an effect counting its runs.
    */
-  function renderBlock(parentNode: Element, counter: { runs: number, source: () => number }): _Context {
-    const scope = _scope(null, layoutOf([], 1));
+  function renderBlock(parentNode: Element, counter: { runs: number, source: () => number }, nodeStrategy?: NodeStrategy): _Context {
+    const scope = _scope(null, layoutOf([], 1), nodeStrategy);
     mountNode(document.createElement('span'), parentNode, scope, null, HEADER);
     _bindEffect(scope, () => {
       counter.source();
@@ -166,6 +166,22 @@ describe('startBlockRender', () => {
     await flush();
     expect(counter.runs).toBe(3);
     expect(kept[PARENT_NODE]).toBe(parentNode);
+  });
+
+  it('keeps the nodes of a scope adopting the ones of the server, stopping its effects: a hydration throwing leaves the DOM as it is', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter, { name: 'claim' } as unknown as NodeStrategy);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('<span></span>');
+    expect(block[PARENT_NODE]).toBeNull();
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(1);
   });
 
   it('keeps the scope of a render that ended, and holds the scope of each render nested in another one', () => {
