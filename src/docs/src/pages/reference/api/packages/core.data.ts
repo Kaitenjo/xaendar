@@ -613,7 +613,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'ShadowRootOptions',
       kind: 'type',
-      signature: 'type ShadowRootOptions = Pick<ShadowRootInit, \'clonable\' | \'delegatesFocus\' | \'serializable\' | \'slotAssignment\'>;',
+      signature: 'type ShadowRootOptions = Pick<ShadowRootInit, \'delegatesFocus\' | \'serializable\' | \'slotAssignment\'>;',
       members: [
         {
           name: 'delegatesFocus',
@@ -631,11 +631,6 @@ export const CORE_API: ApiPackage = {
           name: 'serializable',
           group: 'properties',
           signature: 'serializable?: boolean'
-        },
-        {
-          name: 'clonable',
-          group: 'properties',
-          signature: 'clonable?: boolean'
         }
       ],
       guides: ['components/anatomy']
