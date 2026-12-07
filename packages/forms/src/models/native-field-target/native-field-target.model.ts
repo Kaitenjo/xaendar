@@ -2,7 +2,7 @@ import { signal } from '@xaendar/core/signals';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { NativeFormField } from '../../types/native-form-field.type';
-import { readNativeErrors, readNativeValue } from '../../utils/form-field/form-field.utils';
+import { readNativeErrors, readNativeValue, validityMessage } from '../../utils/form-field/form-field.utils';
 
 /**
  * The attributes changing the value or the validity of a native field without an event: the value and the checked state
@@ -108,12 +108,13 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Gives the field the first of the errors as its custom error, or none.
+   * Gives the field the first of the errors as its custom error (see `validityMessage`, the field reading an empty
+   * message as no error), or none.
    *
    * @param errors - The errors of the validators.
    */
   public setCustomErrors(errors: readonly FormError[]): void {
-    this._field.setCustomValidity(errors.length ? errors[0].message : '');
+    this._field.setCustomValidity(errors.length ? validityMessage(errors) : '');
   }
 
   /**

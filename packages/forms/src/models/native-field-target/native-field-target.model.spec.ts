@@ -65,6 +65,8 @@ describe('NativeFieldTarget', () => {
     expect(setCustomValidity).toHaveBeenLastCalledWith('Sunday');
     target.setCustomErrors([]);
     expect(setCustomValidity).toHaveBeenLastCalledWith('');
+    target.setCustomErrors([{ name: 'odd', message: '' }]);
+    expect(setCustomValidity).toHaveBeenLastCalledWith('This value is not valid.');
   });
 
   it('reads its value and its validity again when an attribute changing them changes without an event, until destroyed', async () => {
