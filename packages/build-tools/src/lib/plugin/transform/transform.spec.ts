@@ -485,7 +485,7 @@ describe('createTransformHook()', () => {
     expect(removeShims).toHaveBeenCalledWith(COMPONENT_PATH);
   });
 
-  it('keeps the shims of the file in the environment of the server, which checks no template', async () => {
+  it('keeps the shims and the dependencies of the file in the environment of the server, which checks no template', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const state = { ...createState(), strategies: { client: SERVER_STRATEGY, server: SERVER_STRATEGY } } as unknown as XaendarPluginState;
@@ -494,6 +494,7 @@ describe('createTransformHook()', () => {
 
     expect(removeShims).not.toHaveBeenCalled();
     expect(registerShim).not.toHaveBeenCalled();
+    expect(clearDependenciesForComponent).not.toHaveBeenCalled();
   });
 
   it('compiles the module of static components for the browser to the imports of what they render and their classes, once checked', async () => {

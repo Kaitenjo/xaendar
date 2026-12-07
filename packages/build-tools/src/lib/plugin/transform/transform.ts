@@ -123,10 +123,14 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
     clearMetadataForFile(componentPath);
     clearComponentToImports(componentPath);
     clearStyleDependenciesForComponent(componentPath);
-    clearDependenciesForComponent(componentPath);
     removeComponentPath(componentPath);
-    // The shims of the classes the file no longer declares, the environment of the server checking none
+    /*
+      The shims of the classes the file no longer declares, and the dependencies of the component: the environment of
+      the server checks no template, so it keeps the ones the check of the browser registered (the files of the types
+      it reads), which it would not register again; the files of the base classes it registers are the same
+    */
     if (strategy.typeCheck) {
+      clearDependenciesForComponent(componentPath);
       removeShims(componentPath);
     }
 
