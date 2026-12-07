@@ -32,6 +32,16 @@ const NOT_SPACE = /\S/g;
 const LINE_BREAK = /\r\n?/g;
 
 /**
+ * The name {@link scanElements} gives the doctype of a page.
+ */
+const DOCTYPE = '!doctype';
+
+/**
+ * The attributes of the doctype, none.
+ */
+const NO_ATTRIBUTES: ReadonlySet<string> = new Set();
+
+/**
  * An element of a page, as its start tag gives it (see {@link scanElements}).
  */
 interface ScannedElement {
@@ -55,8 +65,10 @@ interface ScannedElement {
 
 /**
  * Writes the `Content-Security-Policy` of a project into a prerendered page, as a
- * `<meta http-equiv="Content-Security-Policy">` first in its `<head>` (or first in the page without one), so that it
- * covers every element after it. The policy is the project's, extended by the hashes of the inline elements of the
+ * `<meta http-equiv="Content-Security-Policy">` first in its `<head>`, so that it covers every element after it: after
+ * a `<meta charset>` heading it, which the browser reads in the first 1024 bytes of the page only, and, in a page
+ * without `<head>`, after its `<html>` or its doctype, before which the page would render in quirks mode (see
+ * {@link findPolicyIndex}). The policy is the project's, extended by the hashes of the inline elements of the
  * page: `script-src` with the `'sha256-…'` of each inline `<script>` (the ones without `src`), `style-src` with the one
  * of each `<style>`, shadow roots included, and `script-src-elem` / `style-src-elem` too when the policy declares them,
  * since the browser then checks the elements against them only. A page thus needs no `'unsafe-inline'`, and no nonce, which a static file,
@@ -69,8 +81,34 @@ interface ScannedElement {
  */
 export function writeContentSecurityPolicy(html: string, policy: string): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(addInlineHashes(policy, html))}">`;
-  const head = scanElements(html).find(element => element.name === 'head');
-  return head ? `${html.slice(0, head.end)}${meta}${html.slice(head.end)}` : `${meta}${html}`;
+  const index = findPolicyIndex(scanElements(html));
+  return `${html.slice(0, index)}${meta}${html.slice(index)}`;
+}
+
+/**
+ * Finds where the policy of a page goes: after its `<head>`, else its `<html>`, else its doctype, else first, and after
+ * a `<meta charset>` following it, which the browser reads in the first 1024 bytes of the page only: a policy holding
+ * many hashes before it would leave it out.
+ *
+ * @param elements The elements of the page (see {@link scanElements}).
+ * @returns The index of the page where the policy goes.
+ */
+function findPolicyIndex(elements: readonly ScannedElement[]): number {
+  let anchor = elements.findIndex(element => element.name === 'head');
+  if (anchor === -1) {
+    anchor = elements.findIndex(element => element.name === 'html');
+  }
+
+  if (anchor === -1) {
+    anchor = elements.findIndex(element => element.name === DOCTYPE);
+  }
+
+  const next = elements[anchor + 1];
+  if (next?.name === 'meta' && next.attributes.has('charset')) {
+    return next.end;
+  }
+
+  return anchor === -1 ? 0 : elements[anchor].end;
 }
 
 /**
@@ -100,8 +138,8 @@ export function addInlineHashes(policy: string, html: string): string {
 }
 
 /**
- * Reads the elements of a page as the HTML parser does, in order, as far as the start tags go: comments, doctypes and
- * end tags are passed over, an attribute value may hold any character (a `>`, another attribute written as text), a
+ * Reads the elements of a page as the HTML parser does, in order, as far as the start tags go, its doctype included
+ * (named {@link DOCTYPE}): comments and end tags are passed over, an attribute value may hold any character (a `>`, another attribute written as text), a
  * tag is named by its whole name (`<style-guide>` is no `<style>`), and the text of a raw-text element (a `<script>`, a
  * `<style>`, a `<textarea>`…) runs up to its end tag, or to the end of the page without one. A regular expression
  * matching the elements would take what a comment or an attribute value holds for an element, and a custom element
@@ -121,9 +159,13 @@ function scanElements(html: string): ScannedElement[] {
     }
 
     const next = html.charAt(index + 1);
-    // An end tag, a doctype or a processing instruction is passed over up to its >
+    // An end tag, a doctype or a processing instruction is passed over up to its >, the doctype kept
     if (next === '/' || next === '!' || next === '?') {
       const close = html.indexOf('>', index + 2);
+      if (close !== -1 && html.slice(index + 1, index + 1 + DOCTYPE.length).toLowerCase() === DOCTYPE) {
+        elements.push({ name: DOCTYPE, attributes: NO_ATTRIBUTES, end: close + 1 });
+      }
+
       index = close === -1 ? html.length : close + 1;
       continue;
     }
