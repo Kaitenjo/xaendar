@@ -53,6 +53,12 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  */
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return async function transform(this, code, componentPath) {
+    // A module of another plugin, virtual (`\0virtual:thing.ts`) or read with a query (`App.vue?vue&lang.ts`), is no
+    // file of the project: its source cannot be read from the disk
+    if (componentPath.startsWith('\0') || componentPath.includes('?')) {
+      return null;
+    }
+
     const strategy = state.strategies[this.environment.config.consumer];
     // The dev server serves the file at once, its type-check reporting the errors a moment later (see TypeCheckQueue)
     if (!state.isBuild && strategy.typeCheck && TS_FILE_RE.test(componentPath)) {

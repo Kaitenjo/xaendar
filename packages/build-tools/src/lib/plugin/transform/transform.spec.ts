@@ -270,6 +270,19 @@ describe('createTransformHook()', () => {
     expect(state.logError).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['virtual', '\0virtual:thing.ts'],
+    ['read with a query', '/src/App.vue?vue&type=script&lang.ts']
+  ])('leaves a module of another plugin %s untouched, reading nothing from the disk', async (_, id) => {
+    const state = createState();
+    const hook = createTransformHook(state);
+
+    expect(await hook.call(createPluginContext(), 'export class A extends WebComponent {} export class B extends Directive {}', id, undefined)).toBeNull();
+    expect(readFile).not.toHaveBeenCalled();
+    expect(TypeCheckQueue).not.toHaveBeenCalled();
+    expect(state.logError).not.toHaveBeenCalled();
+  });
+
   it('logs each component declared outside the component convention and returns null', async () => {
     vi.mocked(readFile).mockResolvedValue('@WebComponent({}) class A {}');
     vi.mocked(findWebComponentErrors).mockReturnValue([{ message: 'A must be declared in a file ending with .xd.component.ts', span: SPAN }, { message: 'B must be declared in a file ending with .xd.component.ts', span: SPAN }]);
