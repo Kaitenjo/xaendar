@@ -184,6 +184,26 @@ describe('startBlockRender', () => {
     expect(counter.runs).toBe(1);
   });
 
+  it('leaves the scope of a render throwing in the first render of a @try to the @try, which clears it with its nodes', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+
+    const scope = openTryScope();
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter, { name: 'claim' } as unknown as NodeStrategy);
+    endBlockRender(outer, true);
+    closeTryScope(scope);
+
+    expect(block[PARENT_NODE]).toBe(parentNode);
+    expect(scope.contexts).toEqual([block]);
+    clear(block);
+    expect(parentNode.innerHTML).toBe('');
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(1);
+  });
+
   it('keeps the scope of a render that ended, and holds the scope of each render nested in another one', () => {
     const parentNode = document.createElement('div');
     const outer = startBlockRender();

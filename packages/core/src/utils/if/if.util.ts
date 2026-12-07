@@ -9,6 +9,7 @@ import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { blockAnchor, blockParent, clear, clearInline, containerSlot, endBlockRender, getNodeStrategy, renderInline, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
+import { isInTryScope } from '../try-scope/try-scope.util';
 import { _selectBranchIndex } from '../select-branch/select-branch.util';
 
 /**
@@ -138,8 +139,8 @@ function showBranch(context: _Context, config: BlockConfig, selected: number | n
  * context, or the branch itself when it renders inline, is held by the container of the block.
  *
  * A branch whose render throws halfway is cleared, its nodes removed (unless they are the ones of the server it adopts:
- * a hydration throwing leaves the DOM as it is), and the block shows none: the next run selecting it renders it again,
- * instead of keeping what it rendered so far, alive and held by nothing, as the branch shown.
+ * a hydration throwing leaves the DOM as it is; see `clearAbandoned`), and the block shows none: the next run selecting
+ * it renders it again, instead of keeping what it rendered so far, alive and held by nothing, as the branch shown.
  *
  * @param context - The context holding the block.
  * @param config - The block.
@@ -187,9 +188,13 @@ function renderBranch(context: _Context, config: BlockConfig, container: number,
     try {
       renderInline(context, branch as Branch & InlineBranch, parentNode, anchor, nodeStrategy);
     } catch (error) {
-      context[container + BRANCH] = null;
-      context[container + CONTENT] = null;
-      clearInline(context, branch as Branch & InlineBranch, nodeStrategy === CREATE_NODES, parentNode);
+      // In the first render of a @try, the branch is cleared with the scope holding it, its nodes removed by the @try
+      if (!isInTryScope()) {
+        context[container + BRANCH] = null;
+        context[container + CONTENT] = null;
+        clearInline(context, branch as Branch & InlineBranch, nodeStrategy === CREATE_NODES, parentNode);
+      }
+
       throw error;
     }
   }

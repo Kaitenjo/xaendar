@@ -18,7 +18,7 @@ import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { reportError } from '../report-error/report-error.util';
-import { captureContext } from '../try-scope/try-scope.util';
+import { captureContext, isInTryScope } from '../try-scope/try-scope.util';
 
 /**
  * The value of a variable declared before it is initialized (see {@link _declare}), by what declares it.
@@ -297,8 +297,8 @@ export function renderComponent(component: CustomElement, render: RenderFunction
 /**
  * Starts the render of a block whose scope its container receives only once the render returns it, as an instance of a
  * template: the first scope the render creates, its own (the function rendering a block creates it first), is held
- * until {@link endBlockRender}, which clears it when the render throws halfway, removing its nodes (unless it adopted the
- * nodes of the server) and stopping its effects, its listeners and the components it holds so far, instead of leaving
+ * until {@link endBlockRender}, which clears it when the render throws halfway, removing its nodes (see
+ * {@link clearAbandoned}) and stopping its effects, its listeners and the components it holds so far, instead of leaving
  * them in the DOM and alive for good, referenced by nothing. The scopes of the blocks inside it not registered in their containers yet are not reached.
  *
  * N.B. Deliberate, to save memory: the scope is kept in a variable of the module for the time of the render, the one of
@@ -315,8 +315,7 @@ export function startBlockRender(): _Context | null | undefined {
 
 /**
  * Ends the render of a block started by {@link startBlockRender}: when it threw, the scope it created, if any, is
- * cleared, its nodes removed, unless it adopted the nodes of the server: a hydration throwing leaves the DOM as it is,
- * as {@link renderComponent} does, the nodes of the scope with the server nodes it did not reach.
+ * cleared (see {@link clearAbandoned}).
  *
  * @param outer - What {@link startBlockRender} returned.
  * @param failed - Whether the render threw.
@@ -325,6 +324,20 @@ export function endBlockRender(outer: _Context | null | undefined, failed: boole
   const scope = blockScope;
   blockScope = outer;
   if (failed && scope) {
+    clearAbandoned(scope);
+  }
+}
+
+/**
+ * Clears a scope a block rendered before its render threw, which its container does not hold: its nodes are removed,
+ * unless it adopted the ones of the server, since a hydration throwing leaves the DOM as it is (see
+ * {@link renderComponent}). In the first render of the content of a `@try`, which clears every scope created meanwhile,
+ * the nodes the server rendered included, the scope is left to it: cleared before, it would no longer know its nodes.
+ *
+ * @param scope - The scope.
+ */
+export function clearAbandoned(scope: _Context): void {
+  if (!isInTryScope()) {
     clear(scope, getNodeStrategy(scope) === CREATE_NODES);
   }
 }

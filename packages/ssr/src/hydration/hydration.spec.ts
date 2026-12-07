@@ -1178,6 +1178,22 @@ describe('hydration', () => {
       expect(host.shadowRoot!.innerHTML).toBe(`${before}<i>Browser failed</i><!--/xd-t--><footer>end</footer>`);
     });
 
+    it.each([
+      ['a branch of an @if rendered inline', '@if (clicks === 0) {<b>x</b>{ city() }<s>y</s>}'],
+      ['a branch of an @if with a scope', '@if (clicks === 0) {@let z = 1;<b>x{ z }</b>{ city() }<s>y</s>}'],
+      ['a branch of a @switch', '@switch (clicks) {@case (0) {<b>x</b>{ city() }<s>y</s>}}'],
+      ['a row of a @for', '@for (name of [\'Ann\', \'Bo\']; track name) {<b>{ name }</b>{ name === \'Bo\' ? city() : \'\' }<s>y</s>}'],
+      ['an instance of a template', '@render row()']
+    ])('renders the @catch when %s throws in the browser only before other nodes, removing the ones the server rendered', async (_block, nested) => {
+      const profile = await register('nested-profile', Profile, () => `<template row()><b>x</b>{ city() }<s>y</s></template><h2>H</h2>@try {${nested}<span>after</span>} @catch (error) {<i>{ error.message }</i>}<footer>end</footer>`);
+      Profile.failOn = ['client'];
+      const host = load(await renderToString(profile.Server));
+      onServer = false;
+      profile.define();
+
+      expect(host.shadowRoot!.innerHTML).toBe('<h2>H</h2><i>Browser failed</i><!--/xd-t--><footer>end</footer>');
+    });
+
     it('renders the content again from scratch, without warnings, where the server rendered the @catch, whose error does not reach the browser', async () => {
       const { html, host, root, server } = await hydrateProfile('server');
 
