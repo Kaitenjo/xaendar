@@ -1,9 +1,10 @@
-import { type Diagnostic, type Expression, flattenDiagnosticMessageText, isAsExpression, isIdentifier, ScriptTarget, createSourceFile, type VariableStatement } from 'typescript';
+import { type Diagnostic, type Expression, flattenDiagnosticMessageText, isAsExpression, isIdentifier, type VariableStatement } from 'typescript';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import type { CastToken } from '../../../lexer/types/tokens/cast-token.type';
 import type { Span } from '../../../types/span.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import type { CastNode } from '../../types/nodes/cast-node.type';
+import { assertNestingDepth, parseTemplateCode } from '../../utils/expression-validator/expression-validator';
 
 /**
  * Text the type of a cast is prefixed with to be parsed as the cast of a value: `as const` and `as unknown as Date`
@@ -39,10 +40,11 @@ export function parseCast(cursor: ParserCursor): CastNode | undefined {
  *
  * @param text - The text after `as`.
  * @param span - Its span in the template.
- * @throws If the text does not parse as a type, or holds something after its type.
+ * @throws If the text does not parse as a type, holds something after its type, or nests more nodes than an
+ *   expression may.
  */
 function validateCastType(text: string, span: Span): void {
-  const sourceFile = createSourceFile('cast.ts', `${CAST_PREFIX}${text}`, ScriptTarget.ESNext, false);
+  const sourceFile = parseTemplateCode(CAST_PREFIX, text, '', span.start);
   const [diagnostic] = (sourceFile as unknown as { parseDiagnostics: readonly Diagnostic[] }).parseDiagnostics;
   if (diagnostic) {
     const start = span.start + diagnostic.start! - CAST_PREFIX.length;
@@ -52,6 +54,8 @@ function validateCastType(text: string, span: Span): void {
   const [statement, ...others] = sourceFile.statements;
   // The prefix declares a variable, whatever follows it
   const { declarations } = (statement as VariableStatement).declarationList;
+  // Casts chained or types nested deeper than an expression may be: every stage reads them recursively
+  assertNestingDepth(declarations[0].initializer!, span.start);
   if (others.length || declarations.length !== 1 || !isCastOfValue(declarations[0].initializer!)) {
     const start = span.start + text.length - text.trimStart().length;
     throw new Error(`'${text.trim()}' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.`, { cause: { start, end: span.start + text.trimEnd().length } });

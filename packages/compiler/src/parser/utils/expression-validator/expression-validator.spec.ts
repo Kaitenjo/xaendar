@@ -267,6 +267,36 @@ describe('validateExpression', () => {
       expect(capture(() => validateExpression(source)).cause).toBeUndefined();
     });
 
+    it.each([['b', 1], ['a + b', 256]])('rethrows the stack exhausted on %s, too short to nest that deep: what exhausted it was outside of it', (source, length) => {
+      const exhausted = new RangeError('Maximum call stack size exceeded');
+      vi.mocked(createSourceFile).mockImplementationOnce(() => {
+        throw exhausted;
+      });
+
+      expect(capture(() => validateExpression(source.padEnd(length), 4))).toBe(exhausted);
+    });
+
+    it('rejects the stack exhausted on an expression long enough to nest that deep', () => {
+      vi.mocked(createSourceFile).mockImplementationOnce(() => {
+        throw new RangeError('Maximum call stack size exceeded');
+      });
+
+      const error = capture(() => validateExpression('a'.padEnd(257), 4));
+      expect(error.message).toBe(TOO_DEEP);
+      expect(error.cause).toEqual({ start: 4, end: 261 });
+    });
+
+    it('counts the types of the casts, which the stages after the parser walk too', () => {
+      const cast = (count: number): string => `f(a as ${'('.repeat(count)}B${')'.repeat(count)})`;
+      expect(() => validateExpression(cast(252), 4)).not.toThrow();
+
+      const error = capture(() => validateExpression(cast(253), 4));
+      expect(error.message).toBe(TOO_DEEP);
+      // The call, the cast, 253 groups of the type and the reference to B: the name of B is nested too deep
+      const start = 4 + 'f(a as '.length + 253;
+      expect(error.cause).toEqual({ start, end: start + 1 });
+    });
+
     it('rethrows an error of the parser of TypeScript other than the stack exhausted', () => {
       const failure = new TypeError('failure');
       vi.mocked(createSourceFile).mockImplementationOnce(() => {

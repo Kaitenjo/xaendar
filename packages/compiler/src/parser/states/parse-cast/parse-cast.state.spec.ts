@@ -37,6 +37,32 @@ describe('parseCast', () => {
     expect(() => parseCast(cursorAt(`{ count as ${type} }`, TokenType.INTERPOLATION_EXPRESSION))).toThrow(expect.objectContaining({ message: `'${type}' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.`, cause }));
   });
 
+  describe('nesting', () => {
+    const TOO_DEEP = 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component';
+    const parse = (type: string) => () => parseCast(cursorAt(`{ value as ${type} }`, TokenType.INTERPOLATION_EXPRESSION));
+
+    it('rejects a type nesting more nodes than an expression may, which every stage reads recursively, on the node nested too deep', () => {
+      const nest = (count: number): string => `${'('.repeat(count)}B${')'.repeat(count)}`;
+      expect(parse(nest(253))).not.toThrow();
+
+      // The cast of the value, then the groups of the type: the 256th is nested too deep
+      const start = '{ value as '.length + 255;
+      expect(parse(nest(300))).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start, end: start + 2 * 45 + 1 } }));
+    });
+
+    it('rejects casts chained more than an expression may nest, from the start of the type', () => {
+      const type = `${'unknown as '.repeat(299)}B`;
+
+      expect(parse(type)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: '{ value as '.length, end: '{ value as '.length + 'unknown as '.repeat(43).length + 'unknown'.length } }));
+    });
+
+    it('rejects a type exhausting the stack of the parser of TypeScript, on the whole type', () => {
+      const type = `${'('.repeat(100000)}B${')'.repeat(100000)}`;
+
+      expect(parse(type)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: '{ value as '.length, end: '{ value as '.length + type.length } }));
+    });
+  });
+
   it('rejects a text that is not a type, where the error is', () => {
     expect(() => parseCast(cursorAt('{ a as number); alert(1); (0 }', TokenType.INTERPOLATION_EXPRESSION))).toThrow(expect.objectContaining({ message: '\'number); alert(1); (0\' is not a valid type: \',\' expected.', cause: { start: 13, end: 14 } }));
   });

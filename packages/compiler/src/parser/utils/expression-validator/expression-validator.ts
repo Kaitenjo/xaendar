@@ -115,15 +115,7 @@ const TRAILING_SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVarian
  * // throws "'await' is not allowed inside template expressions."
  */
 export function validateExpression(source: string, templateOffset?: number): ExpressionValidationResult {
-  const sourceFile = parseSource(`${EXPRESSION_PREFIX}${source}`);
-  if (!sourceFile) {
-    throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === undefined ? undefined : { start: templateOffset, end: templateOffset + source.length } });
-  }
-
-  if (templateOffset !== undefined) {
-    templateOffsets.set(sourceFile, templateOffset - EXPRESSION_PREFIX.length);
-  }
-
+  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, source, '', templateOffset);
   const statement = sourceFile.statements[0] as VariableStatement;
   const expression = statement.declarationList.declarations[0].initializer!;
   // Nothing but whitespace and comments: the parser gives a missing identifier, which would be written as nothing
@@ -189,28 +181,75 @@ export function validateHandler(handler: string, templateOffset: number): void {
 }
 
 /**
- * Parses the source file of an expression, setting the parents of its nodes.
+ * Parses with the parser of TypeScript the code holding a text of the template (an expression, the type of a cast, the
+ * parameters of a template), setting the parents of its nodes. Given the offset of the text in the template, its nodes
+ * are mapped onto it (see {@link getTemplateSpan}).
  *
- * @param text - The expression, prefixed to be parsed as the initializer of a declaration.
- * @returns The source file, or `undefined` when the expression nests so many nodes that parsing it exhausts the stack:
- *   the parser of TypeScript and `setParents` recurse too.
+ * @param prefix - The code before the text, making it parse as what it is (`const x = `).
+ * @param text - The text of the template.
+ * @param suffix - The code after the text.
+ * @param templateOffset - The offset of the text in the template.
+ * @returns The source file of the code.
+ * @throws The error of an expression nesting too deep when the parser exhausts the stack on a text long enough to nest
+ *   more than {@link MAX_EXPRESSION_DEPTH} nodes (the parser of TypeScript and `setParents` recurse); every node nested
+ *   holds a character of the text at least, so a shorter text is not what exhausted it, and its `RangeError` is thrown.
  */
-function parseSource(text: string): SourceFile | undefined {
+export function parseTemplateCode(prefix: string, text: string, suffix: string, templateOffset?: number): SourceFile {
   /*
     N.B. Deliberate, for speed: the parents are set by setParents, not by the `setParentNodes` option of TypeScript,
     which cost a third of the parse of an expression. Do not pass `true` for it
   */
   try {
-    const sourceFile = createSourceFile('expression.ts', text, ScriptTarget.ESNext, false);
+    const sourceFile = createSourceFile('template.ts', `${prefix}${text}${suffix}`, ScriptTarget.ESNext, false);
     setParents(sourceFile);
-    return sourceFile;
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return undefined;
+    if (templateOffset !== undefined) {
+      templateOffsets.set(sourceFile, templateOffset - prefix.length);
     }
 
-    throw error;
+    return sourceFile;
+  } catch (error) {
+    if (!(error instanceof RangeError) || text.length <= MAX_EXPRESSION_DEPTH) {
+      throw error;
+    }
   }
+
+  throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === undefined ? undefined : { start: templateOffset, end: templateOffset + text.length } });
+}
+
+/**
+ * Checks that no node of a tree parsed by {@link parseTemplateCode} is nested deeper than {@link MAX_EXPRESSION_DEPTH},
+ * as for an expression: the stages after the parser walk the types a template writes recursively too.
+ *
+ * @param node - The root of the tree.
+ * @param start - The offset of the template the text starts at, which the error points at for a node starting before
+ *   it, in the code around the text (the value of `x as A as B`, whose casts start with it).
+ * @throws An `Error` carrying the span in the template of the first node nested too deep as `cause`, when known.
+ */
+export function assertNestingDepth(node: Node, start: number): void {
+  visitDepth = 0;
+  const nested = findNestedTooDeep(node);
+  if (nested) {
+    const span = getTemplateSpan(nested);
+    throw new Error(TOO_DEEP_MESSAGE, { cause: span && { start: Math.max(span.start, start), end: span.end } });
+  }
+}
+
+/**
+ * Finds the first node of a tree nested deeper than {@link MAX_EXPRESSION_DEPTH}, counting from the depth the tree is
+ * at, as {@link visitNode} does without checking what the nodes are.
+ *
+ * @param node - The root of the tree.
+ * @returns The first node nested too deep, `undefined` if none.
+ */
+function findNestedTooDeep(node: Node): Node | undefined {
+  if (visitDepth === MAX_EXPRESSION_DEPTH) {
+    return node;
+  }
+
+  visitDepth++;
+  const nested = forEachChild(node, findNestedTooDeep);
+  visitDepth--;
+  return nested;
 }
 
 /**
@@ -267,8 +306,13 @@ function visitNode(node: Node): void {
   }
 
   visitDepth++;
-  // The type of a cast is not visited: TypeScript checks it
+  // The type of a cast is not visited, TypeScript checks it: only its depth counts
   forEachExpressionChild(node, visitNode);
+  const nested = isAsExpression(node) ? findNestedTooDeep(node.type) : undefined;
+  if (nested) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: getTemplateSpan(nested) });
+  }
+
   visitDepth--;
 }
 

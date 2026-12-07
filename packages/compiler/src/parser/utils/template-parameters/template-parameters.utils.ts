@@ -1,7 +1,7 @@
-import { createScanner, createSourceFile, isFunctionDeclaration, isIdentifier, LanguageVariant, ScriptTarget, SyntaxKind, type NodeArray, type ParameterDeclaration, type SourceFile } from 'typescript';
+import { createScanner, isFunctionDeclaration, isIdentifier, LanguageVariant, ScriptTarget, SyntaxKind, type NodeArray, type ParameterDeclaration, type SourceFile } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import type { TemplateParameterNode } from '../../types/nodes/template-parameter-node.type';
-import { validateExpression } from '../expression-validator/expression-validator';
+import { assertNestingDepth, parseTemplateCode, validateExpression } from '../expression-validator/expression-validator';
 import { assertDeclaredName } from '../identifier/identifier.utils';
 
 /**
@@ -27,11 +27,11 @@ const FUNCTION_PREFIX = 'function __template(';
  * @returns The parameters, with their spans in the template.
  * @throws If the text is not a list of parameters, or a parameter destructures its value, is a rest parameter, is
  *   both optional and with a default value, has a modifier, is optional without a type or has a colon without a type,
- *   is required after an optional one or one with a default value, its default value is not a valid
- *   expression, or its name is not valid or is declared twice.
+ *   is required after an optional one or one with a default value, its type nests more nodes than an expression may,
+ *   its default value is not a valid expression, or its name is not valid or is declared twice.
  */
 export function parseTemplateParameters(text: string, offset: number, template: string): TemplateParameterNode[] {
-  const sourceFile = createSourceFile('__template.ts', `${FUNCTION_PREFIX}${text}) {}`, ScriptTarget.ESNext, true);
+  const sourceFile = parseTemplateCode(FUNCTION_PREFIX, text, ') {}', offset);
   const declaration = sourceFile.statements[0];
 
   if (sourceFile.statements.length !== 1 || !isFunctionDeclaration(declaration) || !isParameterList(sourceFile, declaration.parameters, FUNCTION_PREFIX.length + text.length)) {
@@ -83,6 +83,8 @@ export function parseTemplateParameters(text: string, offset: number, template: 
     names.add(name.text);
     const node: TemplateParameterNode = { name: name.text, nameSpan };
     if (typed) {
+      // Nested deeper than an expression may be, the type would exhaust the stack of the type-check
+      assertNestingDepth(typed, offset);
       node.type = typed.getText(sourceFile);
       node.typeSpan = toTemplateSpan(offset, typed.getStart(sourceFile), typed.getEnd());
     }
