@@ -189,6 +189,11 @@ Messages thrown or logged in the browser or on the server, signals included.
 - **Cause:** The same directive listed twice in hostDirectives, or listed by the component and by a class it extends, whose host directives it inherits. Reported by the build, thrown when the class is registered.
 - **Fix:** List it once: drop it from the subclass, which already has the one of its parent.
 
+### `Error: XCard declares RepeatDirective among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`
+
+- **Cause:** A class in hostDirectives that does not extend CustomDirective, such as a StructuralDirective. Thrown when the class is registered.
+- **Fix:** Apply a structural directive in the template; make a host directive extend CustomDirective.
+
 ### `Error: TipDirective does not declare an input named "text"`
 
 - **Cause:** A name in the properties of a host directive that is not the name one of its inputs is bound with (its alias, when it declares one); does not declare an event named "…" is the same for events. Reported by the build, thrown when the class is registered.
