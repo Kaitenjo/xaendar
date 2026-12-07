@@ -22793,7 +22793,7 @@ function closeInterpolation(cursor, context) {
   switch (previousState) {
     case "attribute" /* ATTRIBUTE */:
       if (cursor.peek() !== DOUBLE_QUOTE) {
-        throw `Interpolation must end with double quotes '"', found '${String.fromCharCode(cursor.peek())}'`;
+        throw "The value of an attribute bound with { } is one expression, closed by '\"' right after its '}': to join text and values, bind a template literal, e.g. title=\"{ `Hello ${name}` }\"";
       }
       cursor.advance();
       return resolveTagBodyState(context.history.at(-2));
