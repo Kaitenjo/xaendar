@@ -1065,6 +1065,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one',
+    page: 'templates/conditional-bindings'
+  },
+  {
+    phase: 'Runtime',
     message: 'ReferenceError: HTMLElement is not defined',
     page: 'tools/ssr/overview'
   },

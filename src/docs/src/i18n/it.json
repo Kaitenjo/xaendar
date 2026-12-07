@@ -5563,6 +5563,10 @@
       "cause": "Quando un ramo viene renderizzato, il suo contenuto scrive un signal letto dalle condizioni (un input impostato da un componente figlio, l’onInit di una direttiva), e il ramo che ne viene selezionato le riscrive a sua volta: il blocco renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
       "fix": "Decidi la condizione fuori dai rami, nel componente: un ramo non dovrebbe scrivere ciò che lo seleziona."
     },
+    "Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one": {
+      "cause": "Quando viene applicato un ramo di un conditional binding di un tag, una delle sue direttive scrive un signal letto dalle condizioni (nel suo onInit), e il ramo che ne viene selezionato le riscrive a sua volta: il ramo viene selezionato di nuovo dopo ogni scrittura e si ferma dopo 16 rami applicati.",
+      "fix": "Decidi la condizione fuori dai rami, nel componente: una direttiva di un ramo non dovrebbe scrivere ciò che lo seleziona."
+    },
     "Error: A @for rendered 16 times in a row: its rows keep changing its items": {
       "cause": "Quando le righe vengono renderizzate, una riga scrive il signal letto dagli elementi (aggiungendo o sostituendo un elemento da un componente figlio o dall’onInit di una direttiva), e ogni render li cambia ancora: il @for renderizza di nuovo dopo ogni scrittura e si ferma dopo 16 render.",
       "fix": "Calcola gli elementi nel componente, prima che il @for li renderizzi: una riga non dovrebbe scrivere la lista a cui appartiene."
