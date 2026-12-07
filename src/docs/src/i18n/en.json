@@ -4979,6 +4979,10 @@
       "cause": "An element never closed: a void element without />, or a string or template literal never closed in an interpolation.",
       "fix": "Self-close void elements (<input />), and close every string and template literal."
     },
+    "[Parser] <br> is a void element, which holds no content: close it with />, as <br />": {
+      "cause": "A void element of HTML (<br>, <input>, <img>…) written with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.",
+      "fix": "Self-close the element (<br />) and move its content after it."
+    },
     "[Parser] Expected closing tag div, found DIV": {
       "cause": "A closing tag written with a different case.",
       "fix": "Write opening and closing tags the same way."

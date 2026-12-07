@@ -4979,6 +4979,10 @@
       "cause": "Un elemento mai chiuso: un elemento void senza />, o una stringa o un template literal mai chiusi in un’interpolazione.",
       "fix": "Chiudi gli elementi void (<input />), e chiudi ogni stringa e template literal."
     },
+    "[Parser] <br> is a void element, which holds no content: close it with />, as <br />": {
+      "cause": "Un elemento void di HTML (<br>, <input>, <img>…) scritto con un contenuto o con un tag di chiusura: non contiene niente, quindi il browser non lo mostrerebbe mai, e l’HTML scritto dal server lo metterebbe accanto all’elemento.",
+      "fix": "Chiudi l’elemento con /> (<br />) e sposta il suo contenuto dopo."
+    },
     "[Parser] Expected closing tag div, found DIV": {
       "cause": "Un tag di chiusura scritto con maiuscole diverse.",
       "fix": "Scrivi allo stesso modo il tag di apertura e quello di chiusura."

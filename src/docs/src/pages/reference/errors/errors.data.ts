@@ -140,6 +140,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] <br> is a void element, which holds no content: close it with />, as <br />',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] Expected closing tag div, found DIV',
     page: 'templates/overview'
   },
