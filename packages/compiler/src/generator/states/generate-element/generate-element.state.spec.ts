@@ -421,6 +421,16 @@ describe('generateElement', () => {
     expectValidJavascript(result);
   });
 
+  it('reads on the component a handler named like a reserved word asserted non-null, the assertion dropped', async () => {
+    const result = await run('<div (click)="delete!()" (focus)="new!.run()"></div>');
+
+    expect(result.functions).toEqual([
+      'function div0$on_click(context) {\n  this.delete();\n}',
+      'function div0$on_focus(context) {\n  this.new.run();\n}'
+    ]);
+    expectValidJavascript(result);
+  });
+
   it('appends a number to the name of the handler of an event listened to twice', async () => {
     const { constants, functions } = await run('<div (click)="f()" (click)="g()"></div>');
 

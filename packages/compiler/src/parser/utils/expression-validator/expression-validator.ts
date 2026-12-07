@@ -211,13 +211,14 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
 }
 
 /**
- * Tells the keyword heading the handler of an event, if any.
+ * Tells the keyword heading the handler of an event, if any: the name before its first member, key or non-null
+ * assertion (`delete!()`, `delete!.run()`).
  *
  * @param handler - The handler, as written before the `(` of its call.
  * @returns The kind of the keyword, `undefined` for a handler headed by a name.
  */
 function handlerKeyword(handler: string): SyntaxKind | undefined {
-  return identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
+  return identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[!]/)[0]));
 }
 
 /**

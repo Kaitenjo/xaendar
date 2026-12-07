@@ -1198,6 +1198,14 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 17, original: at(template, 'delete.items') });
     });
 
+    it('reads on root a handler named like a reserved word asserted non-null, mapping its head', () => {
+      const template = '<div (click)="delete!.run()"></div>';
+      const [call] = run(template);
+
+      expect(call.text).toBe('root.delete!.run();');
+      expect(call.mappings).toContainEqual({ columnStart: 5, columnEnd: 16, original: at(template, 'delete!.run') });
+    });
+
     it('reads on the component a handler named like a global, a member inherited from the element shadowing it or not', () => {
       const createContext = (...shadowingMembers: string[]) => {
         const context = new TypeCheckContext();

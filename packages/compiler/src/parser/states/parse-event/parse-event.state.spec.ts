@@ -96,6 +96,7 @@ describe('parseEvent', () => {
 
   it('reads a handler named like a reserved word as a member, throwing where it is written', () => {
     expect(run('<a (click)="delete(1)">').handler).toBe('delete');
+    expect(run('<a (click)="delete!.run(1)">').handler).toBe('delete!.run');
     expect(() => run('<a (click)="delete.(1)">')).toThrow(expect.objectContaining({ message: expect.stringContaining('Identifier expected.'), cause: { start: 19, end: 19 } }));
   });
 
@@ -105,7 +106,8 @@ describe('parseEvent', () => {
     ['this', 'this[0]', { start: 12, end: 16 }],
     ['super', 'super.save', { start: 12, end: 17 }],
     ['super', 'super', { start: 12, end: 17 }],
-    ['super', 'super?.save', { start: 12, end: 17 }]
+    ['super', 'super?.save', { start: 12, end: 17 }],
+    ['super', 'super!.save', { start: 12, end: 17 }]
   ])('rejects %s heading a handler, where it is written: it read a member named so', (keyword, handler, cause) => {
     expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({
       message: `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`,
