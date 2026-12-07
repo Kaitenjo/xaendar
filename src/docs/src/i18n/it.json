@@ -5047,6 +5047,10 @@
       "cause": "Un incremento o un decremento in un’espressione, come { count++ } o (click)=\"pick(index++)\": assegna, cosa che un’espressione non può fare, e una variabile di template non si può assegnare affatto.",
       "fix": "Scrivi il nuovo valore in un metodo della classe: (click)=\"next()\" con next() { this.count.update(count => count + 1); }."
     },
+    "[Parser] 'this' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)=\"save()\".": {
+      "cause": "Un’espressione o un handler che legge un membro tramite this o super, come in { this.label() } o (click)=\"this.save()\": un template legge i membri del componente per nome, e un handler che inizia con this veniva letto come un membro chiamato this.",
+      "fix": "Togli this: { label() }, (click)=\"save()\". Per chiamare il metodo della classe padre, sovrascrivilo nella classe e chiama super lì."
+    },
     "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.": {
       "cause": "?? che condivide un operando con || o && senza parentesi, come in { a ?? b || c }, che JavaScript rifiuta.",
       "fix": "Aggiungi le parentesi che dicono l’ordine: { a ?? (b || c) } o { (a ?? b) || c }."
@@ -5080,7 +5084,7 @@
       "fix": "Scrivi gli alias nella terza sezione, separati da virgole: track item; i = $index, c = $count."
     },
     "[Parser] 'FirstAssignment' is not allowed inside template expressions.": {
-      "cause": "Un costrutto vietato nelle espressioni. Lo stesso messaggio nomina gli altri: 'new', function expression, 'ThisKeyword', 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
+      "cause": "Un costrutto vietato nelle espressioni. Lo stesso messaggio nomina gli altri: 'new', function expression, 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
       "fix": "Sposta la logica in un metodo o in un computed della classe."
     },
     "[Parser] 'let i' is not a valid alias identifier.": {

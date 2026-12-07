@@ -5047,6 +5047,10 @@
       "cause": "An increment or a decrement in an expression, as in { count++ } or (click)=\"pick(index++)\": it assigns, which an expression may not, and a template variable cannot be assigned at all.",
       "fix": "Write the new value in a method of the class: (click)=\"next()\" with next() { this.count.update(count => count + 1); }."
     },
+    "[Parser] 'this' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)=\"save()\".": {
+      "cause": "An expression or a handler reading a member through this or super, as in { this.label() } or (click)=\"this.save()\": a template reads the members of the component by their name, and a handler headed by this was read as a member named this.",
+      "fix": "Drop this: { label() }, (click)=\"save()\". To call the method of the parent class, override it in the class and call super there."
+    },
     "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.": {
       "cause": "?? sharing an operand with || or && without parentheses, as in { a ?? b || c }, which JavaScript rejects.",
       "fix": "Add the parentheses that tell the order: { a ?? (b || c) } or { (a ?? b) || c }."
@@ -5080,7 +5084,7 @@
       "fix": "Write the aliases in the third section, separated by commas: track item; i = $index, c = $count."
     },
     "[Parser] 'FirstAssignment' is not allowed inside template expressions.": {
-      "cause": "A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'ThisKeyword', 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
+      "cause": "A construct forbidden in expressions. The same message names the others: 'new', function expressions, 'AsExpression', 'RegularExpressionLiteral', 'CommaToken'.",
       "fix": "Move the logic into a method or a computed signal of the class."
     },
     "[Parser] 'let i' is not a valid alias identifier.": {

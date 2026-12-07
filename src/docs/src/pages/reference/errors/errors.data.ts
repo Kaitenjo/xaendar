@@ -260,6 +260,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] \'this\' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".',
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.",
     page: 'templates/expressions'
   },
