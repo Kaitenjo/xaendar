@@ -21,9 +21,9 @@ import { _getComponentRuntime } from '../component-runtime/component-runtime.uti
  *   at once.
  *
  * A function returning no promise lets the element go at once. One throwing, or returning a promise that rejects, lets
- * it go too, its error reported as the one of an effect. One moving the element out of its place (into a layer above the
- * page, or a wrapper) takes charge of it: the block no longer removes it. One never settling keeps the element at most
- * `LEAVE_TIMEOUT` milliseconds (5 seconds). On the server it does nothing, and the hydration is not affected.
+ * it go too, its error reported as the one of an effect. One wrapping the element where it is lets it leave through the
+ * wrapper, removed in its place; one moving it elsewhere (into a layer above the page) takes charge of it: the block no
+ * longer removes it. One never settling keeps the element at most `LEAVE_TIMEOUT` milliseconds (5 seconds). On the server it does nothing, and the hydration is not affected.
  *
  * @example
  * ```ts
