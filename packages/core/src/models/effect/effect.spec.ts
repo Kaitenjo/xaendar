@@ -76,7 +76,7 @@ describe('createEffect', () => {
       expect(callback).toHaveBeenCalledTimes(2);
     });
 
-    it('runs the effects in the order they were notified, in a single microtask (rule 2)', async () => {
+    it('runs the effects in the order they were created, whatever order notified them, in a single microtask (rule 2)', async () => {
       const states = [new Signal.State(0), new Signal.State(0), new Signal.State(0)];
       const order = new Array<number>();
       for (let i = 0; i < states.length; i++) {
@@ -95,7 +95,53 @@ describe('createEffect', () => {
       queueSpy.mockRestore();
       await flush();
 
-      expect(order).toEqual([2, 0, 1]);
+      expect(order).toEqual([0, 1, 2]);
+    });
+
+    it('runs the effect of a block before the bindings of its content, though they subscribed first, so that it removes them first', async () => {
+      const flag = new Signal.State(true);
+      const user = new Signal.State<{ name: string } | null>({ name: 'Ada' });
+      const names = new Array<string>();
+      let child: Effect | null = null;
+      _runBinding(() => {
+        if (flag.get() || user.get()) {
+          child ??= _runBinding(() => names.push(user.get()?.name ?? 'no user'), null);
+        } else {
+          child?.dispose();
+          child = null;
+        }
+      }, null);
+
+      flag.set(false);
+      await flush();
+      user.set(null);
+      await flush();
+
+      expect(names).toEqual(['Ada']);
+      expect(child).toBeNull();
+    });
+
+    it('runs an effect notified while the queue runs after the entries already run, and after an update queued', async () => {
+      const { queueUpdate } = await import('../../utils/effect-queue/effect-queue.util');
+      const [first, second] = [new Signal.State(0), new Signal.State(0)];
+      const order = new Array<string>();
+      createEffect(() => first.get() && order.push('first'));
+      createEffect(() => {
+        if (second.get()) {
+          order.push('second');
+          first.set(second.get());
+        }
+      });
+
+      second.set(1);
+      queueUpdate((label: string) => order.push(label), 'update');
+      await flush();
+      expect(order).toEqual(['second', 'update', 'first']);
+
+      order.length = 0;
+      second.set(2);
+      await flush();
+      expect(order).toEqual(['second', 'first']);
     });
 
     it('runs, in the same round, an effect notified while the queue runs by a signal another effect writes (rule 1)', async () => {

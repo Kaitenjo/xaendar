@@ -1,7 +1,7 @@
 import type { EffectOptions } from '../../signals/types/effect-options.type';
 import type { EffectCallback } from '../../types/effect-callback.type';
 import type { Effect } from '../../types/effect.type';
-import { queueWatcher } from '../../utils/effect-queue/effect-queue.util';
+import { createEffectWatcher, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
 
 /**
  * The class of the effects, defined by the first effect created (see {@link defineEffectClass}).
@@ -142,7 +142,7 @@ function defineEffectClass() {
      * @throws The exception thrown by the first run: the effect is no longer watched.
      */
     public start(): void {
-      const watcher = this._watcher = new Signal.subtle.Watcher(queueWatcher);
+      const watcher = this._watcher = createEffectWatcher(nextEffectOrder());
       watcher.watch(this);
       try {
         Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
@@ -168,12 +168,14 @@ function defineEffectClass() {
      *   watched.
      */
     public track(): boolean {
+      // Taken before the run: the effects it creates, the bindings of the content of a block, come after it
+      const order = nextEffectOrder();
       this.get();
       if (!Signal.subtle.hasSources(this)) {
         return false;
       }
 
-      const watcher = this._watcher = new Signal.subtle.Watcher(queueWatcher);
+      const watcher = this._watcher = createEffectWatcher(order);
       watcher.watch(this);
       try {
         // Returns at once when the effect is clean

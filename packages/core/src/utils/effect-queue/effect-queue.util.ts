@@ -18,15 +18,64 @@ let position = 0;
 let scheduled = false;
 
 /**
+ * The key of the creation number of the watcher of an effect (see {@link createEffectWatcher}).
+ */
+const ORDER = Symbol('order');
+
+/**
+ * The watcher of an effect, holding the number telling when the effect was created.
+ */
+type OrderedWatcher = Signal.subtle.Watcher & { [ORDER]?: number };
+
+/**
+ * The number of the last effect created (see {@link nextEffectOrder}).
+ */
+let created = 0;
+
+/**
+ * Gives an effect being created its creation number, taken before its first run: the effects its run creates, the
+ * bindings of the content a block renders, come after it.
+ *
+ * @returns The number.
+ */
+export function nextEffectOrder(): number {
+  return ++created;
+}
+
+/**
+ * Creates the watcher of an effect, queued by {@link queueWatcher}.
+ *
+ * @param order - The creation number of the effect (see {@link nextEffectOrder}).
+ * @returns The watcher.
+ */
+export function createEffectWatcher(order: number): Signal.subtle.Watcher {
+  const watcher: OrderedWatcher = new Signal.subtle.Watcher(queueWatcher);
+  watcher[ORDER] = order;
+  return watcher;
+}
+
+/**
  * The `notify` callback of the watcher of every effect: the watcher is `this`. It queues the watcher, and schedules the
  * microtask running the queue unless it already is. A watcher notifies once, then waits until it runs and is re-armed,
  * so each effect is queued once however many changes arrive meanwhile; one notified while the queue runs, as by a signal
  * another effect writes, runs in the same round.
  *
+ * Effects run in the order they were created, not notified: a watcher goes before the watchers queued after an effect
+ * created after its own, so that the effect of a block (an `@if` reading a signal again after its content) runs before
+ * the bindings of its content, which it may remove, and which would run with a state it rules out. An update queued
+ * (see {@link queueUpdate}) stays in place: the effects queued before it run before it.
+ *
  * @param this - The watcher of the effect.
  */
-export function queueWatcher(this: Signal.subtle.Watcher): void {
-  queue.push(this);
+export function queueWatcher(this: OrderedWatcher): void {
+  const order = this[ORDER];
+  let index = queue.length;
+  // Notified mostly in creation order: most watchers are appended without a step back
+  while (index > position && order !== undefined && orderOf(queue[index - 1]) > order) {
+    index--;
+  }
+
+  index === queue.length ? queue.push(this) : queue.splice(index, 0, this);
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(runQueue);
@@ -79,6 +128,17 @@ function runQueue(): void {
   }
 
   resetQueue();
+}
+
+/**
+ * Returns the creation number of the effect of an entry of the queue: 0 for an update and its argument, which no watcher
+ * passes before.
+ *
+ * @param entry - The entry.
+ * @returns The number.
+ */
+function orderOf(entry: unknown): number {
+  return (entry as OrderedWatcher | null | undefined)?.[ORDER] ?? 0;
 }
 
 /**
