@@ -28,7 +28,9 @@ import { parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseDirective } from '../parse-directive/parse-directive.state';
 import { parseEvent } from '../parse-event/parse-event.state';
+import { parseOrphanElse } from '../parse-if/parse-if.state';
 import { parseStructuralDirective } from '../parse-structural-directive/parse-structural-directive.state';
+import { parseOrphanCase } from '../parse-switch/parse-switch.state';
 import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/parse-two-way-binding.state';
 
 /**
@@ -267,6 +269,15 @@ function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<
         cursor.advance();
         read = false;
         break;
+
+      // A keyword going on with a block, among the bindings of a branch, where no conditional binding goes on with it
+      case TokenType.ELSE:
+      case TokenType.ELSE_IF:
+        return parseOrphanElse(cursor, parseNode, token);
+
+      case TokenType.CASE:
+      case TokenType.DEFAULT:
+        return parseOrphanCase(cursor, parseNode, token);
 
       default:
         throw new Error(`Unexpected ${TokenType[token.type]} in conditional binding`);

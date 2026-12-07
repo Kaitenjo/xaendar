@@ -204,9 +204,17 @@ describe('parseConditionalBinding', () => {
     expect(() => parseTokens(ifToken, condition, blockOpen)).toThrow('Unexpected EOF in conditional binding');
   });
 
-  it('throws on a misplaced flow-control keyword', () => {
-    expect(() => parse('<div @if (a()) { @else { title="x" } }></div>')).toThrow('Unexpected ELSE in conditional binding');
-    expect(() => parse('<div @if (a()) { @case (1) { title="x" } }></div>')).toThrow('Unexpected CASE in conditional binding');
+  it.each([
+    ['@else', '<div @if (a()) { @else { title="x" } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else if', '<div @if (a()) { title="x" @else if (b) { title="y" } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@else', '<div @switch (a) { @case (1) { @if (b) { x="1" } y="2" @else { x="2" } } }></div>', 'must follow the block of an @if or of an @else if'],
+    ['@case', '<div @if (a()) { @case (1) { title="x" } }></div>', 'must be written inside the braces of a @switch'],
+    ['@default', '<div @switch (a) { @case (1) { @default { title="x" } } }></div>', 'must be written inside the braces of a @switch'],
+    ['@else', '<div @@dir(@if (a) { @else { x="2" } })></div>', 'must follow the block of an @if or of an @else if']
+  ])('rejects %s among the bindings of a branch, going on with no conditional binding, on the keyword', (keyword, template, reason) => {
+    const start = template.lastIndexOf(keyword);
+
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail: `${keyword} ${reason}`, span: { start, end: start + keyword.length + 1 } }));
   });
 
   it('locates the conditions and the matched values in the template', () => {
