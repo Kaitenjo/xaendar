@@ -19,7 +19,8 @@ const { CustomDirective } = await import('../../models/custom-directive/custom-d
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
-const { _scope, forEachChild, EMPTY_LAYOUT, clear, moveTo } = await import('../context/context.util');
+const { _scope, forEachChild, EMPTY_LAYOUT, STRUCTURAL_LAYOUT, clear, moveTo } = await import('../context/context.util');
+const { _try } = await import('../try/try.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
 const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
 
@@ -544,6 +545,29 @@ describe('_createComponent', () => {
       expect(element.destroyed).toHaveBeenCalledOnce();
       expect(lastTooltip().destroyed).toHaveBeenCalledOnce();
       expect(element.heading()).toBe('first');
+    });
+
+    it('keeps out of a @try a component created without owner while its content renders, as a toast a service shows', () => {
+      const parentContext = _scope(null, STRUCTURAL_LAYOUT);
+      const parentNode = document.body.appendChild(document.createElement('div'));
+      const created: Array<InstanceType<typeof Card>> = [];
+
+      _try(parentNode, parentContext, null, {
+        container: 0,
+        content: (_parentNode, context) => {
+          const scope = _scope(context, EMPTY_LAYOUT);
+          created.push(_createComponent(null, Card, { target: document.body }).element);
+          created.push(_createComponent(() => scope, Card, { target: document.body }).element);
+          throw new Error('boom');
+        },
+        catch: (_parentNode, context) => _scope(context, EMPTY_LAYOUT)
+      });
+
+      const [toast, owned] = created;
+      expect(toast.isConnected).toBe(true);
+      expect(toast.destroyed).not.toHaveBeenCalled();
+      expect(owned.isConnected).toBe(false);
+      expect(owned.destroyed).toHaveBeenCalledOnce();
     });
   });
 

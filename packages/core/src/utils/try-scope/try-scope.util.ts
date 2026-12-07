@@ -48,6 +48,28 @@ export function isInTryScope(): boolean {
 }
 
 /**
+ * Suspends the `@try`s whose content renders for the first time, for code bound to no lifecycle running meanwhile (a
+ * component `createComponent` creates without owner): the contexts it creates are not collected, so a content throwing
+ * later does not clear them, and its components report their errors, as the ones other code inserts.
+ *
+ * @returns The scope of the innermost `@try`, for {@link resumeTryScope}.
+ */
+export function suspendTryScope(): TryScope | undefined {
+  const scope = current;
+  current = undefined;
+  return scope;
+}
+
+/**
+ * Ends what {@link suspendTryScope} started.
+ *
+ * @param scope - What {@link suspendTryScope} returned.
+ */
+export function resumeTryScope(scope: TryScope | undefined): void {
+  current = scope;
+}
+
+/**
  * Collects a context created in the first render of the content of a `@try`, and of the ones holding it.
  *
  * @param context - The context.

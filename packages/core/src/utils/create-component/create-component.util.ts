@@ -22,6 +22,7 @@ import { _resolveHostDirectives } from '../host-directives/host-directives.util'
 import { _toPropertyName } from '../input-names/input-names.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
+import { resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
 
 /**
  * What binds the inputs of a component `createComponent` creates, for the error of a required input left out.
@@ -95,6 +96,10 @@ export function _createComponent<
     }
   }
 
+  // Bound to no lifecycle, a component without owner is out of the @try whose content renders meanwhile, which would
+  // destroy it when a later part of the content throws: its errors are reported, as the ones of a component other code
+  // inserts
+  const tryScope = owner ? null : suspendTryScope();
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
@@ -104,17 +109,24 @@ export function _createComponent<
   }
 
   const { attributes, events, conditionalBindings, directives } = bindings;
-  const element = untracked(() => {
-    _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
-    // The element is the first node tracked by the context, the only one rendered in it
-    const element = context[HEADER] as Component;
-    // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
-    if (options.content?.length) {
-      element.append(...options.content);
-    }
+  let element: Component;
+  try {
+    element = untracked(() => {
+      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER });
+      // The element is the first node tracked by the context, the only one rendered in it
+      const element = context[HEADER] as Component;
+      // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
+      if (options.content?.length) {
+        element.append(...options.content);
+      }
 
-    return element;
-  });
+      return element;
+    });
+  } finally {
+    if (tryScope !== null) {
+      resumeTryScope(tryScope);
+    }
+  }
 
   return {
     element,
