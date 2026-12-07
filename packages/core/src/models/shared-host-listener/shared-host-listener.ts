@@ -174,6 +174,11 @@ export class SharedHostListener {
     // The entries joining from now on are not called for this event, as a listener added while one is handled
     const { length } = runs;
     event.stopImmediatePropagation = stopImmediately;
+    /*
+      Left by a previous dispatch of the same event, which the browser ends clearing its own flag: one stopped during
+      this dispatch, by another listener, would not reach this one
+    */
+    event[STOPPED] = false;
     this._handling++;
     try {
       for (let i = 0; i < length && !event[STOPPED]; i++) {

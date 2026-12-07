@@ -194,6 +194,26 @@ describe('SharedHostListener', () => {
     expect(after).not.toHaveBeenCalled();
   });
 
+  it('calls every owner when an event stopped by one of them is dispatched again', () => {
+    const binding = createBinding('redispatched');
+    const calls = new Array<string>();
+    let stop = true;
+    listen(binding, event => {
+      calls.push('first');
+      if (stop) {
+        event.stopImmediatePropagation();
+      }
+    });
+    listen(binding, () => calls.push('second'));
+    const event = new Event('redispatched');
+
+    window.dispatchEvent(event);
+    stop = false;
+    window.dispatchEvent(event);
+
+    expect(calls).toEqual(['first', 'first', 'second']);
+  });
+
   it('reports the error a method throws, and calls the others anyway', () => {
     const binding = createBinding('throw');
     const error = new Error('handle');
