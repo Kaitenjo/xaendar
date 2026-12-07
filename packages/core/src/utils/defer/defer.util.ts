@@ -381,14 +381,19 @@ function fail(run: DeferRun, failure: unknown): void {
 }
 
 /**
- * Shows a part of a block a test asks for, disarming its triggers: the content once its modules are loaded.
+ * Shows a part of a block a test asks for, disarming its triggers: the content once its modules are loaded, unless the
+ * block is destroyed meanwhile (the test over, its component removed), which then shows nothing.
  *
  * @param run - The block.
  * @param next - The part to show.
  * @param failure - The error the `@error` is rendered with.
- * @throws When the block does not declare the part.
+ * @throws When the block does not declare the part, or is destroyed: its scope cleared, it has no place to show it.
  */
 async function renderByHand(run: DeferRun, next: DeferBlockState, failure: unknown): Promise<void> {
+  if (!run.active) {
+    throw new Error(`The @defer is destroyed: it can no longer render its ${next === 'complete' ? 'content' : `@${next}`}`);
+  }
+
   run.fired = true;
   disarm(run);
   const { block } = run;
@@ -408,6 +413,9 @@ async function renderByHand(run: DeferRun, next: DeferBlockState, failure: unkno
     default:
       if (block.load) {
         await load(run);
+        if (!run.active) {
+          return;
+        }
       }
 
       show(run, next, block.content);

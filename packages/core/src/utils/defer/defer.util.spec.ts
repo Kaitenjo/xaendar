@@ -672,6 +672,27 @@ describe('_defer', () => {
       expect(block.state).toBe('complete');
     });
 
+    it('rejects a part of a block destroyed, and shows nothing once the block is destroyed while its modules load', async () => {
+      setDeferBlockBehavior('manual');
+      let loaded!: () => void;
+      const load = vi.fn(() => new Promise<void>(resolve => loaded = resolve));
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      const content = part('b');
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], load, content, placeholder: part('i') });
+      const [block] = getDeferBlocks(element);
+
+      const rendering = block.render('complete');
+      clear(root);
+      loaded();
+      await rendering;
+
+      expect(content).not.toHaveBeenCalled();
+      await expect(block.render('placeholder')).rejects.toThrow('The @defer is destroyed: it can no longer render its @placeholder');
+      await expect(block.render('complete')).rejects.toThrow('The @defer is destroyed: it can no longer render its content');
+    });
+
     it('lets the blocks play through, finding them in the order they render, until destroyed', async () => {
       setDeferBlockBehavior('playthrough');
       const element = document.body.appendChild(document.createElement('x-host'));
