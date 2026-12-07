@@ -17,7 +17,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 - Names the template writes (tags, attributes, directive selectors, event names except a key event's key) reject what HTML rejects, plus `\` and control characters (`isForbiddenNameChar`); element refs are JavaScript names. Both generators write names as they are, `'${name}'`: never escape a name in a generator, reject it at the source.
 - Values (texts, static attribute values, keys of key events, module paths in the `import`s of generated and type-check code) go through `toStringLiteral`; `import()` types are read back with an escape-aware regex and `fromStringLiteral`.
-- `<script>` and `<style>` are parser errors anywhere, any case (`assertAllowedTag`); specs of raw text elements use `<xmp>`.
+- `<script>` and `<style>` are parser errors anywhere, any case (`assertAllowedTag`); specs of raw text elements use `<xmp>`. A void element of HTML is written self-closed: one holding content or an end tag is a parser error (`assertNotVoid`), since the server writes no end tag for it.
 - The parser nests at most `MAX_DEPTH` (512) nodes: every stage walks the AST recursively.
 
 ## Expressions and variables
