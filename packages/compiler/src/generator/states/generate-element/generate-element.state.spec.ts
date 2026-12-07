@@ -22,7 +22,9 @@ const cacheWith = (properties: Record<string, ComponentPropertyMetadata>): Conte
  * the functions it declares in the module.
  */
 const run = async (template: string, context = new GeneratorContext(cache), anchor: string | null = null) => {
-  const { code, functionsToProcess } = await generateElement(parse(template), 'root', '0', context, anchor);
+  // An element of an SVG is parsed in an <svg>, which names its elements as the browser does
+  const node = context.namespace === 'svg' ? parse(`<svg>${template}</svg>`).children[0] as ElementNode : parse(template);
+  const { code, functionsToProcess } = await generateElement(node, 'root', '0', context, anchor);
   return { code, functionsToProcess, constants: context.constantDeclarations, functions: context.functionDeclarations, reads: context.readsDeclarations };
 };
 

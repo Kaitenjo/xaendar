@@ -31,10 +31,34 @@ describe('parseElement', () => {
 
   it.each([
     ['holding a text', '<br>x</br>', 'br'],
-    ['holding nothing', '<input></input>', 'input'],
-    ['in upper case', '<p><IMG></IMG></p>', 'IMG']
+    ['holding nothing', '<input></input>', 'input']
   ])('throws for a void element %s, which only closes with />', (_description, template, tagName) => {
     expect(() => parse(template)).toThrow(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`);
+  });
+
+  it.each([
+    ['an HTML element in upper case', '<DIV>x</DIV>', 'DIV', 'div'],
+    ['a void element', '<p><IMG /></p>', 'IMG', 'img'],
+    ['an element reading its content as text', '<TEXTAREA>@if (a) { x }</TEXTAREA>', 'TEXTAREA', 'textarea'],
+    ['a custom element', '<My-Card></My-Card>', 'My-Card', 'my-card'],
+    ['a custom element of a scope', '<legacy:Acme-Button></legacy:Acme-Button>', 'Acme-Button', 'acme-button'],
+    ['an <svg>', '<SVG><circle /></SVG>', 'SVG', 'svg'],
+    ['an SVG element', '<svg><TITLE>t</TITLE></svg>', 'TITLE', 'title'],
+    ['an SVG element holding upper-case letters', '<svg><clippath id="c" /></svg>', 'clippath', 'clipPath'],
+    ['a <foreignObject>', '<svg><foreignobject><p>x</p></foreignobject></svg>', 'foreignobject', 'foreignObject'],
+    ['a MathML element', '<math><MI>x</MI></math>', 'MI', 'mi'],
+    ['an element named like an SVG element in HTML', '<clipPath></clipPath>', 'clipPath', 'clippath']
+  ])('throws for %s written otherwise than the parser of the browser names it, as the server writes it', (_description, template, written, name) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: `<${written}> is read by the parser of the browser as <${name}>: write <${name}>`,
+      span: { start: template.indexOf(written), end: template.indexOf(written) + written.length }
+    }));
+  });
+
+  it('parses the elements of an SVG by the names holding upper-case letters', () => {
+    const [svg] = parse('<svg><clipPath id="c"><foreignObject><p>x</p></foreignObject></clipPath><linearGradient /></svg>') as ElementNode[];
+
+    expect(svg.children.map(child => (child as ElementNode).tagName)).toEqual(['clipPath', 'linearGradient']);
   });
 
   it('parses an element named as a void one of HTML holding content in an <svg>, and a void element self-closed', () => {
@@ -427,9 +451,10 @@ describe('parseElement', () => {
         expect(() => parse(template)).toThrow(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`);
       });
 
-      it('parses a <TEMPLATE> of an <svg> as any element of the namespace', () => {
-        const [svg] = parse('<svg><TEMPLATE><text>{ a }</text></TEMPLATE></svg>') as ElementNode[];
-        expect((svg.children[0] as ElementNode).tagName).toBe('TEMPLATE');
+      it('parses a <template> of an <svg> as any element of the namespace', () => {
+        const [svg] = parse('<svg><template><text>{ a }</text></template></svg>') as ElementNode[];
+        expect(svg.children[0]).toMatchObject({ tagName: 'template', children: [{ tagName: 'text' }] });
+        expect((svg.children[0] as ElementNode).content).toBeUndefined();
       });
 
       it('serializes a nested standard <template>', () => {

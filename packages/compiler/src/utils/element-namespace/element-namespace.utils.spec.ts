@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getChildrenNamespace, getElementNamespace } from './element-namespace.utils';
+import { getChildrenNamespace, getElementNamespace, readTagName } from './element-namespace.utils';
 
 describe('getElementNamespace', () => {
   it.each([
@@ -20,5 +20,18 @@ describe('getChildrenNamespace', () => {
   it('creates the children of any other element in the namespace of the element', () => {
     expect(getChildrenNamespace('g', 'svg')).toBe('svg');
     expect(getChildrenNamespace('mi', 'mathml')).toBe('mathml');
+  });
+});
+
+describe('readTagName', () => {
+  it.each([
+    ['an HTML element in lower case', 'DIV', 'html', 'div'],
+    ['an <svg>', 'SVG', 'html', 'svg'],
+    ['a <math> and its elements', 'MI', 'mathml', 'mi'],
+    ['an SVG element in lower case', 'CIRCLE', 'svg', 'circle'],
+    ['an SVG element holding upper-case letters by its name', 'clippath', 'svg', 'clipPath'],
+    ['an element named like an SVG element in HTML in lower case', 'clipPath', 'html', 'clippath']
+  ] as const)('names %s', (_description, tagName, namespace, expected) => {
+    expect(readTagName(tagName, namespace)).toBe(expected);
   });
 });

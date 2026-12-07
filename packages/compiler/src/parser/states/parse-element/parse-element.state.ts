@@ -23,7 +23,7 @@ import type { TemplateNode } from '../../types/nodes/template-node.type';
 import { readsContentAsText } from '../../../generator/utils/text-separators/text-separators.utils';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import type { Span } from '../../../types/span.type';
-import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
+import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 import { splitScopedSelector } from '../../../utils/element-selector/element-selector.utils';
 import { isStructuralElement } from '../../utils/scope-declarations/scope-declarations.utils';
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
@@ -76,6 +76,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
   assertTemplateCase(tagName, cursor.namespace, nameSpan);
+  assertTagCase(tagName, cursor.namespace, nameSpan);
   if (scope !== undefined) {
     assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
   }
@@ -295,6 +296,24 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 function assertTemplateCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
   if (tagName !== 'template' && tagName.toLowerCase() === 'template' && getElementNamespace(tagName, parentNamespace) === 'html') {
     throw new Error(`<${tagName}> is written in lower case, <template>: the parser of the browser reads it as a <template> whatever its case`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures a tag names an element as the parser of the browser names it: in lower case, but for the SVG elements holding
+ * upper-case letters (`clipPath`, `foreignObject`…), since the browser gives this name to the element the server writes,
+ * while the code rendering the template creates the element as written (a `<DIV>` would be an element no style, query or
+ * hydration finds as a `<div>`, an `<SVG>` an HTML element drawing nothing).
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the tag names the element otherwise.
+ */
+function assertTagCase(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  const name = readTagName(tagName, parentNamespace);
+  if (name !== tagName) {
+    throw new Error(`<${tagName}> is read by the parser of the browser as <${name}>: write <${name}>`, { cause: nameSpan });
   }
 }
 

@@ -33,8 +33,8 @@ describe('getTextSeparators()', () => {
   });
 
   it('reads the name of the element in any case, as the parser of the browser reads it', () => {
-    const [textarea] = parseTemplate('<TEXTAREA>a{ b }c</TEXTAREA>') as ElementNode[];
-    const [title] = parseTemplate('<Title>a{ b }</Title>') as ElementNode[];
+    const [textarea] = parseTemplate('<textarea>a{ b }c</textarea>') as ElementNode[];
+    const [title] = parseTemplate('<title>a{ b }</title>') as ElementNode[];
 
     expect(getTextSeparators(textarea.children, 'TEXTAREA', 'html')).toEqual([false, false, false]);
     expect(getTextSeparators(title.children, 'Title', 'html')).toEqual([false, false]);
