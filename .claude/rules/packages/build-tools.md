@@ -16,6 +16,7 @@ The Vite plugin (`xaendarPlugin`) and `buildLibrary`.
   - dev server: `TypeCheckQueue` runs every queued check on one program once served files pause (300 ms, deliberate, see its JSDoc);
   - build: `state.pendingTypeChecks`, all checked in `buildEnd`, then the whole program;
   - watch mode: each template in `transform`.
+  - only the environment type-checking clears the shims and the dependencies of a component it compiles again (`clearDependenciesForComponent`): the server's would drop the files of the types its check read, which only the check of the browser registers;
   - each component has its shim, named after its file and class (`createShim`: `pair.ts.Second.__typecheck__.ts`), so two components of one file are both checked: the queue is keyed by shim, the shims of a file are registered (`registerShim`) and removed together (`removeShims`) when it is compiled again or a file it depends on is deleted. The shim imports each class by the name its module exports it as (`findExportName` of `language-core`: `export default`, `export { X as Y }`), under the name of the class.
 - `transform`:
   - styles: the project's `styles` (empty for `buildLibrary`, never for a workspace library component), then each `styleUrl` file, one style module per file; a missing `styleUrl` file fails (it would otherwise give no stylesheet silently);
