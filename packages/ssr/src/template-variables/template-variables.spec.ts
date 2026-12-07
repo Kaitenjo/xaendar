@@ -429,6 +429,49 @@ describe('the variables of a template', () => {
     expect(root.querySelector('p')!.innerHTML).toBe('<b>ok</b>');
   });
 
+  it('removes the branch of an @if whose render throws halfway, which stops following the signals it read, and renders it again once selected again', async () => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Toggle extends CustomElement {
+      public show = signal(false);
+      public count = signal(1);
+      public user = signal<{ name: string } | null>(null);
+      public marks = 0;
+
+      public mark(value: number): number {
+        this.marks++;
+        return value;
+      }
+    }
+    for (const branch of ['<i>{ mark(count()) }</i><u>{ user()!.name }</u>', '@let name = user()!.name;<i>{ mark(count()) }</i><u>{ name }</u>']) {
+      const { element, root } = await mount(`<p>@if (show()) {${branch}}</p>`, Toggle, ['show', 'count', 'user']);
+      errors.length = 0;
+
+      element.show.set(true);
+      await flush();
+      expect(errors).toHaveLength(1);
+      expect(root.querySelector('p')!.innerHTML).toBe('');
+
+      element.count.set(2);
+      await flush();
+      expect(element.marks).toBe(branch.startsWith('@let') ? 0 : 1);
+
+      element.user.set({ name: 'Ada' });
+      element.show.set(false);
+      await flush();
+      element.show.set(true);
+      await flush();
+      expect(root.querySelector('p')!.innerHTML).toBe('<i>2</i><u>Ada</u>');
+    }
+  });
+
   it('gives an event handler the current value of a variable, after the row is reused', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }]);

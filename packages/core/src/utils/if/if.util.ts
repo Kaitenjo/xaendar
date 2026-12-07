@@ -7,7 +7,8 @@ import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearInline, containerSlot, getNodeStrategy, renderInline } from '../context/context.util';
+import { blockAnchor, blockParent, clear, clearInline, containerSlot, endBlockRender, getNodeStrategy, renderInline, startBlockRender } from '../context/context.util';
+import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { _selectBranchIndex } from '../select-branch/select-branch.util';
 
 /**
@@ -136,11 +137,16 @@ function showBranch(context: _Context, config: BlockConfig, selected: number | n
  * Destroys the active branch, if any, and renders the selected one, if any, getting its nodes with a strategy: its
  * context, or the branch itself when it renders inline, is held by the container of the block.
  *
+ * A branch whose render throws halfway is cleared, its nodes removed (unless they are the ones of the server it adopts:
+ * a hydration throwing leaves the DOM as it is), and the block shows none: the next run selecting it renders it again,
+ * instead of keeping what it rendered so far, alive and held by nothing, as the branch shown.
+ *
  * @param context - The context holding the block.
  * @param config - The block.
  * @param container - The first slot of the container of the block.
  * @param selected - The index of the branch to render, `null` to render none.
  * @param nodeStrategy - The strategy the branch gets its nodes with.
+ * @throws The error of the render of the branch.
  */
 function renderBranch(context: _Context, config: BlockConfig, container: number, selected: number | null, nodeStrategy: NodeStrategy): void {
   const position = context[container + POSITION] as Node;
@@ -162,10 +168,29 @@ function renderBranch(context: _Context, config: BlockConfig, container: number,
   const branch: Branch = config.branches[selected];
   const anchor = blockAnchor(position);
   if (branch.base === undefined) {
-    context[container + CONTENT] = branch.block(parentNode, context, anchor, nodeStrategy);
+    // The scope of the branch, held by the container only once rendered (see `startBlockRender`)
+    const outer = startBlockRender();
+    let scope: _Context;
+    try {
+      scope = branch.block(parentNode, context, anchor, nodeStrategy);
+    } catch (error) {
+      context[container + BRANCH] = null;
+      endBlockRender(outer, true);
+      throw error;
+    }
+
+    endBlockRender(outer, false);
+    context[container + CONTENT] = scope;
   } else {
     // Held before it renders, so that clearing the context empties what a render failing halfway leaves
     context[container + CONTENT] = branch;
-    renderInline(context, branch as Branch & InlineBranch, parentNode, anchor, nodeStrategy);
+    try {
+      renderInline(context, branch as Branch & InlineBranch, parentNode, anchor, nodeStrategy);
+    } catch (error) {
+      context[container + BRANCH] = null;
+      context[container + CONTENT] = null;
+      clearInline(context, branch as Branch & InlineBranch, nodeStrategy === CREATE_NODES, parentNode);
+      throw error;
+    }
   }
 }

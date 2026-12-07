@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LEAVE_HANDLER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { BlockConfig } from '../../types/if/block-config.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
+import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 
 await vi.hoisted(async () => {
@@ -11,6 +12,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+const { _bindEffect } = await import('../../signals/effect/effect');
 const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, mountNode, refresh, update } = await import('../context/context.util');
 const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
@@ -453,6 +455,133 @@ describe('_if with a branch writing its conditions', () => {
     expect(() => _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
       .toThrow(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
   });
+});
+
+describe('_if with a branch throwing', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * Captures the errors the effects throw, which escape their microtask.
+   */
+  function captureErrors(): unknown[] {
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    return errors;
+  }
+
+  /**
+   * The layout of a scope holding a branch rendered inline, of one node and its cleanups, and the block of the branch.
+   */
+  const INLINE_LAYOUT: _ScopeLayout = { size: HEADER + 2 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, containers: HEADER + 2 };
+
+  /**
+   * A branch rendering a `<span>` whose text an effect writes from a signal, counting its runs, then throwing while
+   * `failing` says so: in a scope of its own, or inline.
+   */
+  function throwing(label: string, condition: () => boolean, state: { failing: boolean, runs: number, source: () => number }, inline = false) {
+    const render = (parent: HTMLElement, context: Context, reference: Node | null) => {
+      const element = document.createElement('span');
+      element.textContent = label;
+      mountNode(element, parent, context, reference as Comment | null, inline ? 0 : HEADER);
+      _bindEffect(context, () => {
+        state.source();
+        state.runs++;
+      }, undefined);
+      if (state.failing) {
+        throw new Error(`${label} failed`);
+      }
+    };
+
+    return inline ? {
+      condition,
+      base: HEADER,
+      size: 2,
+      nodes: [0],
+      cleanup: 1,
+      block: (parent: HTMLElement, context: Context, reference: Node | null) => {
+        render(parent, context, reference);
+        return undefined;
+      }
+    } : {
+      condition,
+      block: (parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = _scope(parentContext, ELEMENT_LAYOUT);
+        render(parent, context, reference);
+        return context;
+      }
+    };
+  }
+
+  for (const inline of [false, true]) {
+    it(`clears a branch ${inline ? 'rendered inline' : 'in a scope of its own'} whose render throws in an update, showing none until a run selects it again`, async () => {
+      const errors = captureErrors();
+      const { signal: create } = await import('../../signals');
+      const state = { failing: true, runs: 0, source: create(0) };
+      const selected = signal('b');
+      const parent = document.createElement('div');
+      _if(parent, _scope(null, INLINE_LAYOUT), null, { branches: [throwing('a', () => selected() === 'a', state, inline), branch('b')] });
+
+      selected.set('a');
+      await flush();
+      expect(errors).toEqual([new Error('a failed')]);
+      expect(text(parent)).toEqual([]);
+      // Its effect no longer runs
+      state.source.set(1);
+      await flush();
+      expect(state.runs).toBe(1);
+
+      // Selected again once another branch was shown, it renders again
+      state.failing = false;
+      selected.set('b');
+      await flush();
+      selected.set('a');
+      await flush();
+      expect(text(parent)).toEqual(['a']);
+    });
+
+    it(`renders again a branch ${inline ? 'rendered inline' : 'in a scope of its own'} which threw when the next run selects it again`, async () => {
+      const errors = captureErrors();
+      const state = { failing: true, runs: 0, source: () => 0 };
+      const selected = signal('b');
+      const other = signal(0);
+      const parent = document.createElement('div');
+      _if(parent, _scope(null, INLINE_LAYOUT), null, { branches: [throwing('a', () => selected() === 'a' && other() >= 0, state, inline), branch('b')] });
+
+      selected.set('a');
+      await flush();
+      expect(text(parent)).toEqual([]);
+      state.failing = false;
+      other.set(1);
+      await flush();
+
+      expect(errors).toEqual([new Error('a failed')]);
+      expect(text(parent)).toEqual(['a']);
+    });
+
+    it(`keeps the nodes of a branch ${inline ? 'rendered inline' : 'in a scope of its own'} adopting the ones of the server whose render throws, stopping its effects`, async () => {
+      const { signal: create } = await import('../../signals');
+      const state = { failing: true, runs: 0, source: create(0) };
+      // The strategy of a hydration, which the branch adopts its nodes with
+      const claim: NodeStrategy = Object.assign(Object.create(CREATE_NODES) as NodeStrategy, { adopt: () => claim });
+      const parent = document.createElement('div');
+
+      expect(() => _if(parent, _scope(null, INLINE_LAYOUT, claim), null, { branches: [throwing('a', () => true, state, inline)] })).toThrow('a failed');
+
+      expect(text(parent)).toEqual(['a']);
+      state.source.set(1);
+      await flush();
+      expect(state.runs).toBe(1);
+    });
+  }
 });
 
 describe('_if with branches leaving', () => {
