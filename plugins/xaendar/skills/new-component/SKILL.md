@@ -31,7 +31,7 @@ The first argument is the selector (for example `app-user-card`). The optional s
    ```
    A `.scss`/`.sass` stylesheet needs `sass` in the devDependencies, a `.less` one `less`.
 
-   In a workspace (`libs` in `xaendar.json`), a component of a library is generated with `npx xd g c <selector> --library <package or folder>`, or from inside `libraries/<folder>`: it goes beside the entry of the library (`src`) unless `-p` says otherwise, and the command adds `export * from './<selector>/<selector>.xd.component';` to the entry (`src/public-api.ts`). By hand, add that export too.
+   In a workspace (`libs` in `xaendar.json`), a component of a library is generated with `npx xd g c <selector> --library <package or folder>`, or from inside `libraries/<folder>` (or `-p` a folder inside it, from anywhere): it goes beside the entry of the library (`src`) unless `-p` says otherwise, and the command adds `export * from './<selector>/<selector>.xd.component';` to the entry (`src/public-api.ts`). By hand, add that export too.
 
 3. **Implement it**, if a description was given, following the `xaendar` skill: inputs as `@Property` accessors typed `InputSignal<T>`, outputs as `@Event` accessors typed `Output<T>`, attributes, classes and listeners of its own element as `@HostAttribute` / `@HostListener` members, state in signals, and a template that follows the template-syntax rules. Avoid member names that clash with `HTMLElement`. Apply the code conventions of the `xaendar` skill: member order, a `_` prefix on private members, `computed` callbacks in private `_computeX()` methods, and constants used only by this component kept as its members.
 
