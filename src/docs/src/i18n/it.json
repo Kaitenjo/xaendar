@@ -4023,7 +4023,7 @@
           },
           "loading": {
             "title": "<code>@loading</code>",
-            "p1": "Il <code>@loading</code> viene mostrato dal trigger finché i moduli non sono caricati. Quando non c’è niente da caricare, perché ogni componente del contenuto viene caricato anche con la pagina, il contenuto arriva subito e il <code>@loading</code> non compare.",
+            "p1": "Il <code>@loading</code> viene mostrato dal trigger finché i moduli non sono caricati. Quando non c’è niente da caricare, perché ogni componente del contenuto viene caricato anche con la pagina, il contenuto arriva subito e il <code>@loading</code> non compare; né quando un <code>prefetch</code>, o lo stesso blocco mostrato prima, li ha già caricati.",
             "p2": "Il suo <code>after</code> lo mostra solo quando i moduli si stanno caricando da almeno quel tempo, mai quando arrivano prima; il suo <code>minimum</code> lo tiene visibile almeno per quel tempo, e il contenuto, o l’<code>@error</code>, lo aspetta. Qui il report sta in un chunk a parte, caricato al click, e il <code>@loading</code> resta per un secondo:",
             "example": "Report caricato al click, mentre il messaggio di caricamento resta per un secondo"
           },

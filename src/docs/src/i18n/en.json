@@ -4023,7 +4023,7 @@
           },
           "loading": {
             "title": "<code>@loading</code>",
-            "p1": "The <code>@loading</code> is shown from the trigger until the modules are loaded. When there is nothing to load, because every component of the content is loaded with the page too, the content arrives at once and the <code>@loading</code> never shows.",
+            "p1": "The <code>@loading</code> is shown from the trigger until the modules are loaded. When there is nothing to load, because every component of the content is loaded with the page too, the content arrives at once and the <code>@loading</code> never shows; nor when a <code>prefetch</code>, or the same block shown before, already loaded them.",
             "p2": "Its <code>after</code> shows it only once the modules have loaded for that time, never when they arrive sooner; its <code>minimum</code> keeps it shown at least for that time, and the content, or the <code>@error</code>, waits for it. Here the report is in a chunk of its own, loaded at the click, and the <code>@loading</code> stays for a second:",
             "example": "Report loaded at the click, while the loading message is shown for a second"
           },
