@@ -140,6 +140,19 @@ describe('prerenderCommand()', () => {
     expect(buildProject).not.toHaveBeenCalled();
   });
 
+  it('exits when the index.html of the build holds no outlet, rendering no page', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/team'] } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><app-root></app-root></body>');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  ${join(projectDir, 'dist', 'client', 'index.html')} holds no <!--xd-ssr-->: write it where the page renders its root component.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'team'))).toBe(false);
+  });
+
   it('exits when the entry of the server does not export render, writing no page', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
     writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export const page = \'<app-root></app-root>\';');

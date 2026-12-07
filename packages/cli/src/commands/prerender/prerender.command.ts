@@ -32,8 +32,8 @@ export function prerenderCommand(): Command {
  * with the hashes of its inline `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no
  * `'unsafe-inline'`.
  *
- * Exits the process with code `1` when the project does not render on the server, a route leads outside of the build
- * of the browser, or its entry does not export `render`.
+ * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
+ * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser, or its entry does not export `render`.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -50,7 +50,13 @@ async function prerender(): Promise<void> {
   // In the mode of the build, whose configuration may name another folder
   const { root, build } = await resolveConfig({}, 'build', 'production');
   const clientDir = resolve(root, build.outDir);
-  const template = await readFile(resolve(clientDir, 'index.html'), 'utf-8');
+  const templatePath = resolve(clientDir, 'index.html');
+  const template = await readFile(templatePath, 'utf-8');
+  if (!template.includes(SSR_OUTLET)) {
+    console.error(`✖  ${templatePath} holds no ${SSR_OUTLET}: write it where the page renders its root component.`);
+    process.exit(1);
+  }
+
   const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(resolveSsrPaths(ssr).builtEntry).href)).render;
   if (!render) {
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
