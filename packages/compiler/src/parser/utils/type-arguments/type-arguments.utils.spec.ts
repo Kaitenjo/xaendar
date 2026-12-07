@@ -24,4 +24,24 @@ describe('parseTypeArguments', () => {
   it('throws for an empty type argument', () => {
     expect(() => parseTypeArguments('A,, B', 0)).toThrow('A type argument cannot be empty');
   });
+
+  describe('nesting', () => {
+    const TOO_DEEP = 'The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component';
+    const nest = (count: number): string => `${'A<'.repeat(count)}B${'>'.repeat(count)}`;
+
+    it('rejects a type nesting more nodes than an expression may, which the type-check reads recursively, on the node nested too deep', () => {
+      expect(() => parseTypeArguments(`string, ${nest(254)}`, 10)).not.toThrow();
+
+      // The name of the 256th reference is nested too deep
+      const start = 10 + 'string, '.length + 255 * 'A<'.length;
+      expect(() => parseTypeArguments(`string, ${nest(300)}`, 10)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start, end: start + 1 } }));
+    });
+
+    it('rejects what follows a ; in a type argument nesting too deep too, and a type exhausting the stack of the parser of TypeScript on the whole type', () => {
+      expect(() => parseTypeArguments(`string; ${'('.repeat(300)}a${')'.repeat(300)}`, 0)).toThrow(TOO_DEEP);
+
+      const type = nest(100000);
+      expect(() => parseTypeArguments(type, 10)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: 10, end: 10 + type.length } }));
+    });
+  });
 });
