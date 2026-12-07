@@ -133,6 +133,13 @@ describe('createTemplateModuleSpecifier()', () => {
     expect(createTemplateModuleSpecifier('/foo.html', ['count'], [])).toBe('virtual:xaendar-template:/foo.html?signals=count&lang.js');
   });
 
+  it('escapes the % of the template path, which the URL decoding of the dev server would change, and ~ escaping it', () => {
+    const specifier = createTemplateModuleSpecifier('/a%zz/b%41~/foo.html', []);
+
+    expect(specifier).toBe('virtual:xaendar-template:/a~25zz/b~2541~7E/foo.html?signals=&lang.js');
+    expect(decodeURI(specifier)).toBe(specifier);
+  });
+
   it('does not mutate the given signals', () => {
     const signals = ['b', 'a'];
     createTemplateModuleSpecifier('/foo.html', signals);
@@ -146,6 +153,12 @@ describe('parseTemplateModuleId()', () => {
     const id = `\0${createTemplateModuleSpecifier('/src/foo/foo.xd.component.html', ['$count', 'items'])}`;
 
     expect(parseTemplateModuleId(id)).toEqual({ templatePath: '/src/foo/foo.xd.component.html', signals: ['$count', 'items'], shadowingMembers: [] });
+  });
+
+  it('reads back the escaped template path', () => {
+    for (const path of ['/a%zz/b%41~/foo.html', '/a~25/b~7E%25/foo.html']) {
+      expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier(path, ['a'])}`)).toEqual({ templatePath: path, signals: ['a'], shadowingMembers: [] });
+    }
   });
 
   it('decodes an empty signal list', () => {
@@ -232,8 +245,10 @@ describe('createStyleModuleSpecifier()', () => {
     expect(createStyleModuleSpecifier('C:\\my src\\foo.css')).toBe('virtual:xaendar-style?path=C:/my src/foo.css&lang.js');
   });
 
-  it('keeps the path unchanged by the URL decoding of the dev server', () => {
-    const specifier = createStyleModuleSpecifier('C:/my src/foo.css');
+  it('keeps the path unchanged by the URL decoding of the dev server, its % escaped and ~ escaping it', () => {
+    const specifier = createStyleModuleSpecifier('C:/my src/a%zz/b%41~/foo.css');
+
+    expect(specifier).toBe('virtual:xaendar-style?path=C:/my src/a~25zz/b~2541~7E/foo.css&lang.js');
     expect(decodeURI(specifier)).toBe(specifier);
   });
 
@@ -245,6 +260,7 @@ describe('createStyleModuleSpecifier()', () => {
 describe('parseStyleModuleId()', () => {
   it('decodes the style path of a resolved style module id', () => {
     expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('C:/my src/foo&bar.css')}`)).toBe('C:/my src/foo&bar.css');
+    expect(parseStyleModuleId(`\0${createStyleModuleSpecifier('/a%zz/b~25~7E%41~/foo.css')}`)).toBe('/a%zz/b~25~7E%41~/foo.css');
   });
 
   it('returns undefined for ids of other modules', () => {

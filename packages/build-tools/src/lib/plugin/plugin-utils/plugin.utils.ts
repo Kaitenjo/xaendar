@@ -76,7 +76,7 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
 export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = []): string {
-  const path = toPosixPath(templatePath);
+  const path = escapeModulePath(toPosixPath(templatePath));
   const encode = (names: readonly string[]) => [...names].sort().map(encodeURIComponent).join(',');
   const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
   return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}&lang.js`;
@@ -99,7 +99,7 @@ export function parseTemplateModuleId(id: string): TemplateModuleRequest | undef
   const signals = query.get('signals');
   const shadowingMembers = query.get('shadowing');
   return {
-    templatePath: slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex),
+    templatePath: unescapeModulePath(slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex)),
     // An empty list is encoded as `signals=`, which `split` would turn into `['']`
     signals: signals ? signals.split(',') : [],
     // Omitted from the id when there are none
@@ -216,13 +216,14 @@ export function generateServerTemplateModule(compiledFunctions: string, dependen
  *
  * The path is not percent-encoded, as in the template module specifier: the dev server decodes the
  * URL requested by the browser before looking its module up, so an encoded character (e.g. `%20`) would
- * resolve to a second module, never invalidated when the style file changes.
+ * resolve to a second module, never invalidated when the style file changes. Only its `%` is escaped (see
+ * {@link escapeModulePath}).
  *
  * @param stylePath - Absolute path of the style file.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */
 export function createStyleModuleSpecifier(stylePath: string): string {
-  const path = toPosixPath(stylePath);
+  const path = escapeModulePath(toPosixPath(stylePath));
   return `${STYLE_MODULE_PREFIX}${STYLE_PATH_PARAM}${path}${LANG_JS_FLAG}`;
 }
 
@@ -239,7 +240,30 @@ export function parseStyleModuleId(id: string): string | undefined {
   }
 
   // The path is taken as is, since it may contain characters with a meaning in a query (e.g. `&`)
-  return slice(id, pathPrefix.length, -LANG_JS_FLAG.length);
+  return unescapeModulePath(slice(id, pathPrefix.length, -LANG_JS_FLAG.length));
+}
+
+/**
+ * Escapes the path of a file for the id of a virtual module, which holds no `%`: the browser requests the URL of the
+ * module with the `%` as it is, and the dev server decodes it before looking the module up (`%zz` is malformed, `%41`
+ * reads as `A`). `~` escapes it, `~25`, and itself, `~7E`; any other character is written as it is (see
+ * {@link createStyleModuleSpecifier}).
+ *
+ * @param path - The path of the file.
+ * @returns The path escaped.
+ */
+function escapeModulePath(path: string): string {
+  return path.replace(/[%~]/g, char => char === '%' ? '~25' : '~7E');
+}
+
+/**
+ * Reads back a path escaped by {@link escapeModulePath}.
+ *
+ * @param path - The path escaped.
+ * @returns The path of the file.
+ */
+function unescapeModulePath(path: string): string {
+  return path.replace(/~(25|7E)/g, (_, code: string) => code === '25' ? '%' : '~');
 }
 
 /**
