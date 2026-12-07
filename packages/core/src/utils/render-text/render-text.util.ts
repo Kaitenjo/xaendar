@@ -38,7 +38,8 @@ export function _renderText(parentNode: HTMLElement, context: _Context, binding:
  */
 export function _updateText(context: _Context, node: Text, binding: TextBinding): void {
   const value = binding.value.call(context[COMPONENT], context);
-  const text = value === null || value === undefined ? '' : `${value}`;
+  // `String`, not a template literal, which throws for a symbol: written as an attribute writes it
+  const text = value === null || value === undefined ? '' : String(value);
   if (node.data !== text) {
     node.data = text;
   }

@@ -13,7 +13,8 @@ describe('escape helpers', () => {
     expect(_escapeText(null)).toBe('');
     expect(_escapeText(undefined)).toBe('');
     expect(_escapeText(0)).toBe('0');
-    expect(() => _escapeText(Symbol('x'))).toThrow(TypeError);
+    expect(_escapeText(Symbol('x'))).toBe('Symbol(x)');
+    expect(_escapeRawText(Symbol('x'), 'style')).toBe('Symbol(x)');
   });
 
   it('converts the value of an attribute as the client writes it, and escapes it', () => {

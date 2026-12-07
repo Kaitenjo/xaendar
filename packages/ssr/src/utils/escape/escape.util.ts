@@ -64,12 +64,12 @@ export function writeNonceAttribute(nonce: string | undefined): string {
 
 /**
  * Converts the value of an interpolation to the text the browser renders for it: `null` and `undefined` are an empty
- * text, as `textContent` writes them, any other value its string.
+ * text, as `textContent` writes them, any other value its string, a symbol its description (`Symbol(id)`), as an
+ * attribute writes it.
  *
  * @param value - The value.
  * @returns The text.
- * @throws A `TypeError` for a symbol, as a text node throws it.
  */
 function toText(value: unknown): string {
-  return value === null || value === undefined ? '' : `${value}`;
+  return value === null || value === undefined ? '' : String(value);
 }
