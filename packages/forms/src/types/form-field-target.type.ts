@@ -17,6 +17,13 @@ export type FormFieldTarget = {
    */
   value(): unknown;
   /**
+   * Tells whether the browser validates the field, as `willValidate` does: not when it is disabled, by its own
+   * attribute or by a `<fieldset disabled>` holding it. Read from a signal so that the validation follows it.
+   *
+   * @returns `true` when the field is validated.
+   */
+  willValidate(): boolean;
+  /**
    * Gives the errors the field finds itself: the constraints of a native field, the validators of a component.
    *
    * @returns The errors.

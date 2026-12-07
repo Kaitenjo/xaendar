@@ -6,9 +6,15 @@ import { readNativeErrors, readNativeValue } from '../../utils/form-field/form-f
 
 /**
  * The attributes changing the value or the validity of a native field without an event: the value and the checked state
- * a template binds (written as attributes, which a field the user did not edit follows), and the constraints.
+ * a template binds (written as attributes, which a field the user did not edit follows), the constraints, and the ones
+ * leaving it out of the validation.
  */
-const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled'];
+const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled', 'readonly'];
+
+/**
+ * What is observed on a `<fieldset>` holding the field: its `disabled` attribute leaves the field out of the validation.
+ */
+const FIELDSET_OPTIONS: MutationObserverInit = { attributes: true, attributeFilter: ['disabled'] };
 
 /**
  * A native field as `FormFieldDirective` works on it: an `<input>`, a `<select>` or a `<textarea>`. It has no signal of
@@ -18,9 +24,9 @@ const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minl
  * `:user-invalid` for it.
  *
  * Its validity has no signal either: it is read again, with the value, at each event of the user, after the reset, when
- * an attribute changing them changes (a binding writing the value, a constraint), and, for a radio, when another radio
- * of its group changes, which unchecks it with no event of its own. A value written by code as a property is read at
- * the next of them.
+ * an attribute changing them changes (a binding writing the value, a constraint, `disabled` on the field or on a
+ * `<fieldset>` holding it when the directive started), and, for a radio, when another radio of its group changes, which
+ * unchecks it with no event of its own. A value written by code as a property is read at the next of them.
  */
 export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   /**
@@ -62,6 +68,10 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
     this._value.set(readNativeValue(field));
     this._observer = new MutationObserver(() => this.edited());
     this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
+    for (let fieldset = field.parentElement?.closest('fieldset'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset')) {
+      this._observer.observe(fieldset, FIELDSET_OPTIONS);
+    }
+
     this._group = field.type === 'radio' ? field.getRootNode() : null;
     this._group?.addEventListener('change', this, true);
     queueMicrotask(() => this.edited());
@@ -74,6 +84,17 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   public value(): unknown {
     return this._value();
+  }
+
+  /**
+   * Tells whether the browser validates the field (`willValidate`): not when it is disabled, by its own attribute or by
+   * a `<fieldset disabled>`, nor when it is read-only.
+   *
+   * @returns `true` when the field is validated.
+   */
+  public willValidate(): boolean {
+    this._reads();
+    return this._field.willValidate;
   }
 
   /**

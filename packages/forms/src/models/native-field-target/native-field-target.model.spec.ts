@@ -88,6 +88,47 @@ describe('NativeFieldTarget', () => {
     input.remove();
   });
 
+  it('tells whether the browser validates it, following its disabled and readonly attributes and the fieldsets holding it', async () => {
+    const outer = document.body.appendChild(document.createElement('fieldset'));
+    const inner = outer.appendChild(document.createElement('fieldset'));
+    const input = inner.appendChild(document.createElement('input'));
+    // happy-dom leaves the fieldsets out of willValidate, which the browser reads
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'willValidate')!.get!;
+    Object.defineProperty(input, 'willValidate', { get: () => native.call(input) && !outer.disabled && !inner.disabled });
+    const target = new NativeFieldTarget(input);
+    const runs = new Array<boolean>();
+    effect(() => runs.push(target.willValidate()));
+    await flush();
+
+    input.disabled = true;
+    await flush();
+    input.disabled = false;
+    await flush();
+    input.readOnly = true;
+    await flush();
+    input.readOnly = false;
+    await flush();
+    outer.disabled = true;
+    await flush();
+    outer.disabled = false;
+    await flush();
+    inner.disabled = true;
+    await flush();
+    target.destroy();
+    inner.disabled = false;
+    await flush();
+
+    expect(runs).toEqual([true, true, false, true, false, true, false, true, false]);
+    document.body.replaceChildren();
+  });
+
+  it('follows the fieldsets holding it out of a document too', () => {
+    const fieldset = document.createElement('fieldset');
+    const input = fieldset.appendChild(document.createElement('input'));
+
+    expect(new NativeFieldTarget(input).willValidate()).toBe(true);
+  });
+
   it('reads its validity again when the user edits it with its value unchanged', async () => {
     const input = document.createElement('input');
     const target = new NativeFieldTarget(input);

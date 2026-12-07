@@ -122,6 +122,39 @@ describe('FormFieldDirective', () => {
     expect(control.pristine()).toBe(false);
   });
 
+  it('gives a disabled native field no errors, as the browser leaves it out of the validation, until enabled', async () => {
+    const fieldset = document.body.appendChild(document.createElement('fieldset'));
+    const input = fieldset.appendChild(document.createElement('input'));
+    input.required = true;
+    // happy-dom leaves the fieldsets out of willValidate, which the browser reads
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'willValidate')!.get!;
+    Object.defineProperty(input, 'willValidate', { get: () => native.call(input) && !fieldset.disabled });
+    const validator = vi.fn(() => ({ must: 'Must.' }));
+    const control = apply(input, [validator]);
+    expect(control.errors().map(error => error.name)).toEqual(['valueMissing', 'must']);
+
+    input.disabled = true;
+    await flush();
+    expect([control.valid(), control.errors()]).toEqual([true, []]);
+    expect(input.validationMessage).toBe('');
+
+    input.disabled = false;
+    fieldset.disabled = true;
+    await flush();
+    expect([control.valid(), control.errors()]).toEqual([true, []]);
+    validator.mockClear();
+    _setInput(undefined as never, control, { name: 'validators', value: [validator] } as never);
+    await flush();
+    expect(validator).not.toHaveBeenCalled();
+
+    fieldset.disabled = false;
+    await flush();
+    expect(control.valid()).toBe(false);
+    expect(control.errors().map(error => error.name)).toEqual(['valueMissing', 'must']);
+    expect(input.validationMessage).toBe('Must.');
+    control.onDestroy();
+  });
+
   it('follows the validators it is given, and stays dirty when the value goes back', async () => {
     const input = document.createElement('input');
     const control = apply(input, [required('Required.')]);
@@ -168,6 +201,14 @@ describe('FormFieldDirective', () => {
     expect(control.errors()).toEqual([{ name: 'noOne', message: 'Not one.' }]);
     expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'Not one.', undefined);
     expect([...internals.states].sort()).toEqual(['dirty', 'touched']);
+
+    (element as unknown as { formDisabledCallback(disabled: boolean): void }).formDisabledCallback(true);
+    await flush();
+    expect([control.valid(), control.errors()]).toEqual([true, []]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
+    (element as unknown as { formDisabledCallback(disabled: boolean): void }).formDisabledCallback(false);
+    await flush();
+    expect(control.errors()).toEqual([{ name: 'noOne', message: 'Not one.' }]);
 
     control.onDestroy();
     await flush();

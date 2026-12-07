@@ -46,7 +46,9 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   public readonly disabled: ReadonlySignal<boolean>;
   /**
    * The errors the validators of the component find, the ones of `setValidators`: its own constraints, as the
-   * `required` of a native field. The errors of the code using the component join them through `setCustomErrors`.
+   * `required` of a native field. None while the component is {@link disabled}, which the browser leaves out of the
+   * validation, as the `validationMessage` of a disabled native field. The errors of the code using the component join
+   * them through `setCustomErrors`.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
   /**
@@ -237,14 +239,14 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Gives the form the value of the signal, then the errors of the validators for it and the validity: the run of the
-   * effect `afterRender` starts.
+   * Gives the form the value of the signal, then the errors of the validators for it and the validity, none while the
+   * component is disabled: the run of the effect `afterRender` starts.
    */
   private _update(): void {
     const source = this._source();
     const value = source?.();
     this._writeValue(source, value);
-    const errors = findFormErrors(this._validators(), value);
+    const errors = this._disabled() ? NO_FORM_ERRORS : findFormErrors(this._validators(), value);
     this._errors.set(errors);
     this._writeValidity(errors, this._anchor?.());
   }

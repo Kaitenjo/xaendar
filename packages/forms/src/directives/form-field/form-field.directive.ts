@@ -20,7 +20,8 @@ import { FormAssociatedDirective } from '../form-associated/form-associated.dire
  * join the ones the field finds itself, the constraints of a native field (`required`, `minlength`, `type="email"`…,
  * with the message of the browser) or the validators of the component, in `errors`; to the browser they go as the
  * custom error of a native field (`setCustomValidity()`) or as the custom errors of the component, so the form blocks
- * the submission and `:invalid` matches.
+ * the submission and `:invalid` matches. A disabled field, by its own attribute or by a `<fieldset>`, has no errors and
+ * is valid, as the browser leaves it out of the validation.
  *
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
  * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
@@ -61,8 +62,9 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   public readonly valid: ReadonlySignal<boolean>;
   /**
    * Every error of the field: the one of the constraints of a native field or the ones of the validators of a
-   * component first, then the ones of `validators`, each by name with its message; none when the value passes. The
-   * browser shows the message of the first one only.
+   * component first, then the ones of `validators`, each by name with its message; none when the value passes, nor
+   * while the field is disabled, which the browser leaves out of the validation. The browser shows the message of the
+   * first one only.
    */
   public readonly errors: ReadonlySignal<readonly FormError[]>;
   /**
@@ -161,12 +163,14 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Validates the field: its own errors, then the ones of the validators for its value, which it shows the browser
-   * with its own ones.
+   * with its own ones. A field the browser does not validate, disabled by its own attribute or by a `<fieldset>`, has
+   * none, as its `validationMessage` and the errors of Angular's disabled control: it blocks no submission.
    */
   private _validate(): void {
     const target = this._target;
-    const own = target.ownErrors();
-    const found = findFormErrors(this.validators(), target.value());
+    const validated = target.willValidate();
+    const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
+    const found = validated ? findFormErrors(this.validators(), target.value()) : NO_FORM_ERRORS;
     target.setCustomErrors(found);
     const errors = joinFormErrors(own, found);
     this._errors.set(errors);

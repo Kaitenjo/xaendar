@@ -147,6 +147,27 @@ describe('FormAssociatedDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'Sunday', undefined);
   });
 
+  it('has no errors while it is disabled, which the browser leaves out of the validation, and validates again once enabled', async () => {
+    const { element, internals } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }]);
+    });
+    element.value.set('');
+    document.body.appendChild(element);
+    const callbacks = element as unknown as { formDisabledCallback(disabled: boolean): void };
+    expect(element.form.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
+
+    callbacks.formDisabledCallback(true);
+    await flush();
+    expect(element.form.errors()).toEqual([]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
+
+    callbacks.formDisabledCallback(false);
+    await flush();
+    expect(element.form.errors()).toEqual([{ name: 'valueMissing', message: 'Required' }]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required', undefined);
+  });
+
   it('writes the value before the validity, in one run, with no warning and no second run for the custom errors', async () => {
     const calls = new Array<string>();
     const internals = {
