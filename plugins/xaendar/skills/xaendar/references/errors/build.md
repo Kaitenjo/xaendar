@@ -258,8 +258,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Cannot add the paths of "@acme/ui" to <path>/tsconfig.json, which cannot be read as plain JSON: add them to its compilerOptions.paths by hand, then run the command again.`
 
-- **Cause:** xd add library with a tsconfig.json holding comments or trailing commas: the command writes nothing.
-- **Fix:** Add the paths printed after the message to compilerOptions.paths, then run the command again.
+- **Cause:** xd add library with a tsconfig.json holding comments or trailing commas, which the command cannot rewrite without losing them, and lacking the paths of the library: the command writes nothing.
+- **Fix:** Add the paths printed after the message to compilerOptions.paths, then run the command again: it adds the library, leaving tsconfig.json as it is.
 
 ### `✖  No workspace holds <path>: create one with xd generate library @acme/ui.`
 
