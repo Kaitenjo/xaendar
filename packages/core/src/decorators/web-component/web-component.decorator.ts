@@ -44,10 +44,11 @@ import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
  * which calls the one the class declares, if any.
  *
  * `shadowRoot` holds the options of the shadow root the template renders into, the ones of `attachShadow` but `mode`,
- * always `open`: `delegatesFocus`, `slotAssignment`, `serializable` and `clonable`. The server writes them on the
- * declarative shadow root of the component.
+ * always `open`: `delegatesFocus`, `slotAssignment` and `serializable`. The server writes them on the declarative shadow
+ * root of the component. A clone of the element renders its template into a shadow root of its own: `clonable` is not
+ * an option.
  *
- * @throws When the class is registered: a host directive cannot be applied, or a customized built-in element is
+ * @throws When `shadowRoot` declares `clonable`. When the class is registered: a host directive cannot be applied, or a customized built-in element is
  *   form-associated, or declares `shadowRoot` without a template.
  *
  * @example
@@ -93,6 +94,10 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     metadata[INTERNAL_RENDER] = options.ssr?.render === false ? false : undefined;
 
     if (options.shadowRoot) {
+      if ('clonable' in options.shadowRoot) {
+        throw new Error(`${options.selector} declares shadowRoot.clonable: a clone would hold a copy of the rendered shadow root, which the component could not tell from the one of the server. Remove it: a clone renders its template into a shadow root of its own`);
+      }
+
       metadata[INTERNAL_SHADOW_ROOT] = options.shadowRoot;
     }
 

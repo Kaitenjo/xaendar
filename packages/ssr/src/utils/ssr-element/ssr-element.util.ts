@@ -445,7 +445,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
  * @param scoped - Whether the shadow root holds elements of a scope, which leaves it without registry.
  * @returns The start tag.
  */
-function writeShadowRootTemplate(root: Pick<ShadowRoot, 'clonable' | 'delegatesFocus' | 'serializable' | 'slotAssignment'> | null, scoped: boolean): string {
+function writeShadowRootTemplate(root: Pick<ShadowRoot, 'delegatesFocus' | 'serializable' | 'slotAssignment'> | null, scoped: boolean): string {
   let tag = '<template shadowrootmode="open"';
   if (scoped) {
     tag += ' shadowrootcustomelementregistry';
@@ -461,10 +461,6 @@ function writeShadowRootTemplate(root: Pick<ShadowRoot, 'clonable' | 'delegatesF
 
   if (root?.serializable) {
     tag += ' shadowrootserializable';
-  }
-
-  if (root?.clonable) {
-    tag += ' shadowrootclonable';
   }
 
   return tag + '>';

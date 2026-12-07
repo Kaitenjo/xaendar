@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
+import type { ShadowRootOptions } from '../../types/web-component/shadow-root-options.type';
 import type { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
 import { _defineRender, _markTemplate } from '../../utils/render-registry/render-registry.util';
@@ -122,6 +123,14 @@ describe('WebComponent decorator', () => {
     WebComponent({ selector: 'x-delegating', shadowRoot, templateUrl: './x.html' })(class extends CustomElement { }, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
 
     expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-delegating', [INTERNAL_SHADOW_ROOT]: shadowRoot });
+  });
+
+  it('rejects a shadow root declaring clonable, which a clone would copy rendered before its constructor runs', () => {
+    const context = { metadata: {}, addInitializer: () => undefined };
+    const shadowRoot = { clonable: false } as ShadowRootOptions;
+
+    expect(() => WebComponent({ selector: 'x-clonable', shadowRoot, templateUrl: './x.html' })(class extends CustomElement { }, context as unknown as ClassDecoratorContext<Constructor<CustomElement>>))
+      .toThrow('x-clonable declares shadowRoot.clonable: a clone would hold a copy of the rendered shadow root, which the component could not tell from the one of the server. Remove it: a clone renders its template into a shadow root of its own');
   });
 
   it('accepts the options of the shadow root of a customized built-in element with a template', () => {
