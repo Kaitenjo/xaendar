@@ -236,6 +236,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
+### `✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`
+
+- **Cause:** xd build or xd prerender with an ssr.outDir holding the outDir of the Vite configuration ("outDir": "dist" with the browser in dist/client): the build of the server empties its folder, which would remove the build of the browser. Nothing is built.
+- **Fix:** Give ssr.outDir a folder of its own, dist/server by default.
+
 ### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
 
 - **Cause:** xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.
