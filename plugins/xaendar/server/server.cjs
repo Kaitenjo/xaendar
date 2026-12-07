@@ -20965,13 +20965,13 @@ function escapeRawText(value, tagName) {
   return value.replace(new RegExp(`</(${tagName})`, "gi"), "<\\/$1");
 }
 function isVoidElement(tagName) {
-  return VOID_ELEMENTS.has(tagName);
+  return VOID_ELEMENTS.has(tagName.toLowerCase());
 }
 function isRawTextElement(tagName) {
-  return RAW_TEXT_ELEMENTS.has(tagName);
+  return RAW_TEXT_ELEMENTS.has(tagName.toLowerCase());
 }
 function dropsLeadingNewline(tagName) {
-  return LEADING_NEWLINE_ELEMENTS.has(tagName);
+  return LEADING_NEWLINE_ELEMENTS.has(tagName.toLowerCase());
 }
 
 // ../packages/internals/src/utils/key-event/key-event.util.ts
@@ -22038,7 +22038,8 @@ var import_typescript9 = require("typescript");
 var WRITES_TEXT = /* @__PURE__ */ new Set([3 /* Text */, 4 /* Interpolation */, 18 /* Render */]);
 var RENDERS_NOTHING = /* @__PURE__ */ new Set([11 /* Import */, 17 /* Template */, 19 /* Let */]);
 function readsContentAsText(tagName) {
-  return isRawTextElement(tagName) || tagName === "textarea" || tagName === "title";
+  const name = tagName.toLowerCase();
+  return isRawTextElement(name) || name === "textarea" || name === "title";
 }
 
 // ../packages/compiler/src/costants/chars.constant.ts
@@ -26375,14 +26376,22 @@ function assertTemplateCase(tagName, parentNamespace, nameSpan) {
   }
 }
 function assertNotVoid(tagName, parentNamespace, nameSpan) {
-  if (getElementNamespace(tagName, parentNamespace) === "html" && isVoidElement(tagName.toLowerCase())) {
+  if (getElementNamespace(tagName, parentNamespace) === "html" && isVoidElement(tagName)) {
     throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
   }
 }
 function assertTextContent(tagName, children) {
-  const block = children.find((child) => MARKED_NODES.has(child.type) || child.type === 0 /* Element */ && isStructuralElement(child));
-  if (block) {
-    throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: block.span });
+  for (let i2 = 0; i2 < children.length; i2++) {
+    const child = children[i2];
+    if (MARKED_NODES.has(child.type) || child.type === 0 /* Element */ && isStructuralElement(child)) {
+      throw new Error(`A block, a @render or an element with a structural directive cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the comments marking it on the server would be text too. Compute the text with an interpolation instead, e.g. { done() ? 'Done' : 'Pending' }`, { cause: child.span });
+    }
+    if (child.type === 0 /* Element */) {
+      if (tagName.toLowerCase() !== "noscript") {
+        throw new Error(`<${child.tagName}> cannot be written inside <${tagName}>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only`, { cause: child.nameSpan });
+      }
+      assertTextContent(tagName, child.children);
+    }
   }
 }
 function setTemplateContent(node, namespace) {
