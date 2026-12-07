@@ -27,6 +27,11 @@ const ATTRIBUTE_NAME_END = /[\s/>=]/g;
 const NOT_SPACE = /\S/g;
 
 /**
+ * A line break the HTML parser reads as `\n`.
+ */
+const LINE_BREAK = /\r\n?/g;
+
+/**
  * An element of a page, as its start tag gives it (see {@link scanElements}).
  */
 interface ScannedElement {
@@ -255,13 +260,15 @@ function nameOf(directive: string): string {
 }
 
 /**
- * The base64 `sha256` of the text of an element, as a policy names it.
+ * The base64 `sha256` of the text of an element, as a policy names it: the text the browser reads, whose parser turns
+ * each line break (`\r\n`, a lone `\r`) into `\n` before anything else, so that a page written with the line breaks of
+ * Windows gets the hashes the browser computes.
  *
  * @param text The text of the element.
  * @returns Its hash.
  */
 function hash(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('base64');
+  return createHash('sha256').update(text.replace(LINE_BREAK, '\n'), 'utf8').digest('base64');
 }
 
 /**

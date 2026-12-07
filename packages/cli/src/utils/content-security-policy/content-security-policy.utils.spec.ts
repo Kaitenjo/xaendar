@@ -60,6 +60,12 @@ describe('content security policy', () => {
       expect(addInlineHashes('default-src \'self\'', '<style>a{}</style>< p <> </ >')).toBe(`default-src 'self'; style-src 'self' ${sha('a{}')}`);
     });
 
+    it('hashes the text the browser reads, each line break of Windows or a lone carriage return read as a line feed', () => {
+      const html = '<style>\r\np{}\r</style><script>\r\nrun()\r\n</script>';
+
+      expect(addInlineHashes('default-src \'self\'', html)).toBe(`default-src 'self'; script-src 'self' ${sha('\nrun()\n')}; style-src 'self' ${sha('\np{}\n')}`);
+    });
+
     it('leaves the policy as it is for a page without inline elements', () => {
       expect(addInlineHashes('default-src \'self\'', '<script src="/a.js"></script><p></p>')).toBe('default-src \'self\'');
     });
