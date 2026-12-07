@@ -1596,7 +1596,7 @@
           "p2": "A directive receives its inputs <strong>before</strong> <code>onInit</code>: the label is already <code>first</code>, not the default. So does a child component, as shown in <a href=\"#/en/components/inputs\">Inputs</a>.",
           "callout1": {
             "heading": "The element is not there in the constructor",
-            "p1": "The element of the directive is set after the constructor: there, <code>this.element</code> is <code>undefined</code>, and the inputs still hold their defaults. <code>this.effect</code> can be called there, as in a component: the effect runs at once and is disposed with the directive. The setup reading the element or the inputs belongs in <code>onInit</code>."
+            "p1": "The element of the directive is set after the constructor: there, <code>this.element</code> is <code>undefined</code>, and the inputs still hold their defaults. <code>this.effect</code> can be called there, as in a component: the effect starts with the directive, once the element is set and the inputs bound, before <code>onInit</code>, and is disposed with it. The setup reading the element or the inputs at once belongs in <code>onInit</code>."
           },
           "callout2": {
             "heading": "Once per element, and only known inputs",
@@ -3000,7 +3000,7 @@
         },
         "effectsOfAComponent": {
           "title": "Effects of a component",
-          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the component leaves the page. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it runs before the inputs are bound, and is created again when the component is inserted again after its removal. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it. On the server neither runs while a page renders: the code of the components creates no effect there, and the disposer does nothing.",
+          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the component leaves the page. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it is created only when the component is inserted, once the inputs are bound, before <code>onInit</code>, and again when the component is inserted again after its removal: an element never inserted runs nothing. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it. On the server neither runs while a page renders: the code of the components creates no effect there, and the disposer does nothing.",
           "example1": "this.effect() versus effect()",
           "p2": "Add the child, wait a few seconds and remove it: the effect created with <code>this.effect()</code> stops, the standalone one keeps logging — and keeps the clock ticking — until it is disposed."
         },
@@ -4398,7 +4398,7 @@
             "title": "Edge cases",
             "callout1": {
               "heading": "The server and the browser start from the same state",
-              "body": "<p>A block the browser renders otherwise than the server is rendered again when the component hydrates, with a warning. Read the storage, the date or random values in an effect, which runs in the browser only, and give the browser the data of the page through the transfer state: every node is adopted.</p>"
+              "body": "<p>A block the browser renders otherwise than the server is rendered again when the component hydrates, with a warning. Read the storage, the date or random values in an effect created in <code>afterRender</code>, which runs in the browser only, after the hydration, and give the browser the data of the page through the transfer state: every node is adopted.</p>"
             }
           }
         },
@@ -4410,7 +4410,7 @@
           "mismatch": {
             "title": "When the browser renders something else",
             "p1": "The browser renders from its own state. A block it renders otherwise than the server, another branch of an <code>@if</code> or of a <code>@switch</code>, other keys in a <code>@for</code>, is emptied and rendered again, with a warning in the console; the rest of the page stays adopted. A node the server did not render, or rendered in another place (comments a proxy stripped), is created, and so is what follows it in its parent, up to the end of the next block the server rendered: an element of the same tag further on could belong to another part of the template. A text that differs is just written again. A structural directive with an asynchronous outcome keeps the element of the server until its promise settles.",
-            "p2": "<strong>To avoid it</strong>, give the browser the same data, through the <a href=\"#/en/tools/ssr/transfer-state\">transfer state</a>, and read what depends on the browser, such as the clock, the storage or a random value, in an effect, which runs after the hydration:"
+            "p2": "<strong>To avoid it</strong>, give the browser the same data, through the <a href=\"#/en/tools/ssr/transfer-state\">transfer state</a>, and read what depends on the browser, such as the clock, the storage or a random value, in an effect created in <code>afterRender</code>, which runs after the hydration:"
           },
           "fields": {
             "title": "Fields edited before the scripts",

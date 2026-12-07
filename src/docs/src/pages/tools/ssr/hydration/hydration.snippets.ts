@@ -41,9 +41,8 @@ export class GreetingComponent extends CustomElement {
    */
   public readonly morning = signal(false);
 
-  constructor() {
-    super();
-    // An effect runs in the browser only, once the nodes of the server are adopted: the @if then changes as usual
+  public afterRender(): void {
+    // An effect runs in the browser only, here once the nodes of the server are adopted: the @if then changes as usual
     this.effect(() => this.morning.set(new Date().getHours() < 12));
   }
 }`
