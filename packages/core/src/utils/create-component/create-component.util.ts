@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { HEADER } from '../../costants';
+import { HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { untracked } from '../../signals/untracked';
@@ -16,6 +16,7 @@ import type { ExposedEventListener } from '../../types/create-component/exposed-
 import type { ScopeHolder } from '../../types/scope-holder.type';
 import type { TemplateHandler } from '../../types/template-handler.type';
 import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
+import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
 import { _resolveHostDirectives } from '../host-directives/host-directives.util';
 import { _toPropertyName } from '../input-names/input-names.util';
@@ -184,6 +185,11 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
       for (let j = 0; j < names.length; j++) {
         const name = names[j];
         if (name === 'condition') {
+          // Bound as `condition`, an input could not be told from the condition of the group
+          if (Object.hasOwn(getWebComponentMetadata(target)?.[INTERNAL_ALIAS_TO_ATTRIBUTE] ?? {}, name) || exposedInputs?.[name]) {
+            throw new Error(`${target.name} declares an input bound as "condition", which createComponent reads as the condition of its group: give the input an alias to bind it`);
+          }
+
           continue;
         }
 
@@ -221,6 +227,11 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         const name = names[j];
         // The names of the events of change of the models are template literals, which do not index the group as they are
         const listener = group[name as keyof typeof group];
+        // Named `condition`, an event could not be told from the condition of the group
+        if (name === 'condition' && getWebComponentMetadata(target)?.[INTERNAL_EVENTS]?.has(name)) {
+          throw new Error(`${target.name} declares an event named "condition", which createComponent reads as the condition of its group: listen to it with addEventListener`);
+        }
+
         if (name !== 'condition' && typeof name === 'string' && listener) {
           listeners.push({ name, handler: toTemplateHandler(listener as Function<[event: Event], unknown>) });
         }

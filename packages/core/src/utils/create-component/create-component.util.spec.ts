@@ -260,6 +260,20 @@ describe('_createComponent', () => {
     expect([element.heading(), element.count(), element.mode()]).toEqual(['fixed', 0, 'wide']);
   });
 
+  it('throws for an input bound as condition or an event named condition, which it reads as the condition of their group', () => {
+    const Toggle = define(class Toggle extends CustomElement {
+      public readonly condition = input<boolean>(true);
+      public readonly label = input<string>('default');
+    });
+    Object.assign((Toggle as unknown as Record<symbol, object>)[Symbol.for('Symbol.metadata')], { aliasToAttribute: { condition: 'condition', label: 'label' }, events: new Set(['condition']) });
+
+    expect(() => _createComponent(owner, Toggle, { target: document.body, properties: [{ condition: () => false, label: () => 'given' }] }))
+      .toThrow('Toggle declares an input bound as "condition", which createComponent reads as the condition of its group: give the input an alias to bind it');
+    expect(() => _createComponent(owner, Toggle, { target: document.body, events: [{ condition: () => true }] } as never))
+      .toThrow('Toggle declares an event named "condition", which createComponent reads as the condition of its group: listen to it with addEventListener');
+    expect(() => _createComponent(owner, Card, { target: document.body, properties: [{ condition: () => true, count: () => 1 }], events: [{ condition: () => true, closed: () => undefined }] })).not.toThrow();
+  });
+
   it('throws when an input is bound by more than one group', () => {
     expect(() => _createComponent(owner, Card, { target: document.body, properties: [{ count: () => 1 }, { condition: () => true, count: () => 2 }] }))
       .toThrow('Property "count" is bound by more than one group');
