@@ -1,4 +1,4 @@
-import { forEachExpressionChild, getTemplateSpan, type Span, walkTemplate } from '@xaendar/compiler';
+import { forEachExpressionChild, getTemplateSpan, readHandlerHead, type Span, walkTemplate } from '@xaendar/compiler';
 import { isIdentifier, isPropertyAccessExpression, isPropertyAssignment, type Node } from 'typescript';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateSemanticTokenModifier } from '../types/template-semantic-token-modifier.type';
@@ -48,7 +48,7 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
       }
 
       // A handler called on a variable of the template, e.g. `dialog.showModal()`
-      const head = node.handler.split(/\?\.|[.[]/)[0];
+      const head = readHandlerHead(node.handler);
       if (variables.has(head)) {
         addToken(tokens, { start: node.handlerSpan.start, end: node.handlerSpan.start + head.length }, 'variable', ['readonly']);
       }

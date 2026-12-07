@@ -2,7 +2,7 @@ import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeE
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
 import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator/generator.utils';
-import { parseReservedHandler, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
+import { parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -1179,7 +1179,7 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
     return resolved;
   }
 
-  const head = handler.split(/\?\.|[.[]/)[0];
+  const head = readHandlerHead(handler);
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
   if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {

@@ -1,6 +1,6 @@
 import { type BinaryExpression, createSourceFile } from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { getTemplateSpan, validateExpression } from './expression-validator';
+import { getTemplateSpan, readHandlerHead, validateExpression } from './expression-validator';
 
 vi.mock('typescript', async importOriginal => {
   const actual = await importOriginal<typeof import('typescript')>();
@@ -315,5 +315,16 @@ describe('validateExpression', () => {
 
       expect(capture(() => validateExpression('a'))).toBe(failure);
     });
+  });
+});
+
+describe('readHandlerHead', () => {
+  it('reads the name before the first member, key or non-null assertion of a handler', () => {
+    expect(readHandlerHead('save')).toBe('save');
+    expect(readHandlerHead('dialog.showModal')).toBe('dialog');
+    expect(readHandlerHead('dialog?.showModal')).toBe('dialog');
+    expect(readHandlerHead('handlers[kind]')).toBe('handlers');
+    expect(readHandlerHead('item!.select')).toBe('item');
+    expect(readHandlerHead('$event!.preventDefault')).toBe('$event');
   });
 });

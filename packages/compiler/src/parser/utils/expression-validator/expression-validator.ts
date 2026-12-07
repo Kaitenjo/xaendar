@@ -211,14 +211,24 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
 }
 
 /**
- * Tells the keyword heading the handler of an event, if any: the name before its first member, key or non-null
- * assertion (`delete!()`, `delete!.run()`).
+ * Reads the head of the handler of an event: the name before its first member, key or non-null assertion (`dialog` of
+ * `dialog!.showModal`, `delete` of `delete!.run`), the name the handler is called on.
+ *
+ * @param handler - The handler, as written before the `(` of its call.
+ * @returns The head of the handler.
+ */
+export function readHandlerHead(handler: string): string {
+  return handler.split(/\?\.|[.[!]/)[0];
+}
+
+/**
+ * Tells the keyword heading the handler of an event, if any (see {@link readHandlerHead}: `delete!()`, `delete!.run()`).
  *
  * @param handler - The handler, as written before the `(` of its call.
  * @returns The kind of the keyword, `undefined` for a handler headed by a name.
  */
 function handlerKeyword(handler: string): SyntaxKind | undefined {
-  return identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[!]/)[0]));
+  return identifierToKeywordKind(factory.createIdentifier(readHandlerHead(handler)));
 }
 
 /**

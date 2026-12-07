@@ -168,6 +168,20 @@ describe('typeCheckElement', () => {
       expect(text(typeCheckElement(parse('<div (click)="item.set(1)" (input)="items.clear()"></div>'), processNode, context))).toEqual(['item.set(1);', 'root.items.clear();']);
     });
 
+    it('calls a handler on a variable or on $event asserted non-null as written, as the generated code does', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="item!.set(1)" (input)="$event!.preventDefault()"></div>'), processNode, context))).toEqual([
+        'item!.set(1);',
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  $event!.preventDefault();',
+        '}'
+      ]);
+    });
+
     it('type-checks conditional bindings as nested if blocks', () => {
       const lines = run('<div @if (cond()) { title="{heading}" (click)="f($event)" @if (inner) { id="{b}" } }></div>');
 
