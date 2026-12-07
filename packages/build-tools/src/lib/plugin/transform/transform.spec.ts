@@ -976,6 +976,23 @@ describe('createTransformHook()', () => {
     expect(result).toEqual({ code: '@Component()\nexport class FooComponent {}', map: expect.anything() });
   });
 
+  it.each([
+    ['export @A() @B class FooComponent {}', '@A() @B\nexport class FooComponent {}'],
+    ['export default @Component()class FooComponent {}', '@Component()\nexport default class FooComponent {}'],
+    ['export class FooComponent {}\nexport default class {}', 'export class FooComponent {}\nexport default class {}'],
+    [
+      'export const SAMPLE = `\nexport @Component()\nclass A {}\n`; // export @Component() class B {}\nexport class FooComponent {}',
+      'export const SAMPLE = `\nexport @Component()\nclass A {}\n`; // export @Component() class B {}\nexport class FooComponent {}'
+    ]
+  ])('reorders only the decorators the declarations of the module place after an export: %s', async (sourceCode, expected) => {
+    vi.mocked(readFile).mockResolvedValue(sourceCode);
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+
+    const result = await createTransformHook(createState()).call(createPluginContext(), sourceCode, COMPONENT_PATH, undefined);
+
+    expect(result).toEqual({ code: expected, map: expect.anything() });
+  });
+
   describe('in a build', () => {
     it.each<[name: string, arrange: () => unknown, fileExists?: () => boolean]>([
       ['an option of the decorator is not a string literal', () => vi.mocked(findWebComponentErrors).mockReturnValue([{ message: 'The templateUrl option of FooComponent must be a string literal', span: SPAN }])],

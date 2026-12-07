@@ -3,7 +3,7 @@ import { createShim, findExportName, getLanguageService, registerRealFile } from
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { createSourceFile, ScriptKind, ScriptTarget, type SourceFile } from 'typescript';
+import { createSourceFile, isClassDeclaration, isDecorator, ScriptKind, ScriptTarget, SyntaxKind, type SourceFile } from 'typescript';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
@@ -340,7 +340,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
-    fixDecoratorExport(magicString, code);
+    fixDecoratorExport(magicString, jsSourceFile);
 
     return {
       code: magicString.toString(),
@@ -403,22 +403,35 @@ function injectDirectiveDevSources(magicString: MagicString, jsSourceFile: Sourc
 }
 
 /**
- * Reorders a decorator emitted before `export` (`export @Foo class X {}`) to
- * after it (`@Foo\nexport class X {}`). Operates on the shared `MagicString`
- * via `overwrite()`, keyed off offsets found by scanning the ORIGINAL
- * (pre-injection) `code`, so the inserted newline is properly reflected in
- * the final sourcemap instead of silently shifting every following line.
+ * Moves the decorators of a class declared after its `export` (`export @Foo class X {}`, `export default @Foo class`)
+ * before it (`@Foo\nexport class X {}`). Reads the declarations of the module, never its text: a string or a comment
+ * holding such words stays as written. Edits the shared `MagicString` at offsets of the code it wraps, so that the
+ * line inserted is reflected in the source map instead of shifting every following line.
  *
  * @param s - The `MagicString` wrapping the whole component file.
- * @param code - The ORIGINAL (pre-injection) source of the component file.
+ * @param jsSourceFile - The code of the file, transpiled by Babel, which `s` wraps.
  */
-function fixDecoratorExport(s: MagicString, code: string): void {
-  const regex = /^export\s+(@\w+[\s\S]*?)\s+(class\s)/gm;
-  let match: RegExpExecArray | null;
+function fixDecoratorExport(s: MagicString, jsSourceFile: SourceFile): void {
+  const statements = jsSourceFile.statements;
+  for (let i = 0; i < statements.length; i++) {
+    const statement = statements[i];
+    const modifiers = isClassDeclaration(statement) ? statement.modifiers : undefined;
+    if (modifiers?.[0].kind !== SyntaxKind.ExportKeyword) {
+      continue;
+    }
 
-  while ((match = regex.exec(code)) !== null) {
-    const start = match.index;
-    const end = start + match[0].length;
-    s.overwrite(start, end, `${match[1]}\nexport ${match[2]}`);
+    const first = modifiers[1]?.kind === SyntaxKind.DefaultKeyword ? 2 : 1;
+    let last = first;
+    while (last < modifiers.length && isDecorator(modifiers[last])) {
+      last++;
+    }
+
+    if (last > first) {
+      // JavaScript has no other modifier: the `class` keyword follows the decorators
+      const classStart = statement.getChildren(jsSourceFile).find(child => child.kind === SyntaxKind.ClassKeyword)!.getStart(jsSourceFile);
+      s.remove(modifiers[0].getStart(jsSourceFile), modifiers[first].getStart(jsSourceFile));
+      s.remove(modifiers[last - 1].end, classStart);
+      s.prependRight(classStart, first === 2 ? '\nexport default ' : '\nexport ');
+    }
   }
 }
