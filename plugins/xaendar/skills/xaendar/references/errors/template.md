@@ -176,10 +176,20 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A closing tag written with a different case.
 - **Fix:** Write opening and closing tags the same way.
 
-### `[Parser] No transition function for token of type ELSE`
+### `[Parser] </span> closes no element: no <span> is open where it is written`
 
-- **Cause:** An @else not following an @if block.
-- **Fix:** Put the @else right after the closing brace of the @if.
+- **Cause:** An end tag with no element of that name open where it is written: a stray one, one written twice, or one closing a void element.
+- **Fix:** Remove it, or open the element before it: elements close in the order they are opened.
+
+### `[Parser] @else must follow the block of an @if or of an @else if`
+
+- **Cause:** An @else or @else if not following the block of an @if: text or an element between them, or a second @else.
+- **Fix:** Put it right after the closing brace of the @if or of the @else if.
+
+### `[Parser] @case must be written inside the braces of a @switch`
+
+- **Cause:** A @case or @default outside of a @switch, or after its closing brace.
+- **Fix:** Move it inside the braces of the @switch it belongs to.
 
 ### `[Parser] Attribute "title" is bound more than once on <p>`
 
