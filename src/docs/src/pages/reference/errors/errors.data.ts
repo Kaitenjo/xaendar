@@ -1282,5 +1282,20 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'CLI',
     message: '✖  src/entry-server does not export render(url): export the function rendering a page on the server.',
     page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.',
+    page: 'tools/ssr/overview'
   }
 ];
