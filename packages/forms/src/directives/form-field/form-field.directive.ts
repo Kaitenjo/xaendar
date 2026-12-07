@@ -10,6 +10,22 @@ import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_F
 import { FormAssociatedDirective } from '../form-associated/form-associated.directive';
 
 /**
+ * Finds the `FormAssociatedDirective` among the host directives of a component, a subclass of it included.
+ *
+ * @param element - The component.
+ * @returns The directive, `undefined` when it declares none.
+ */
+function findBridge(element: CustomElement): FormAssociatedDirective | undefined {
+  for (const directive of element.hostDirectives.values()) {
+    if (directive instanceof FormAssociatedDirective) {
+      return directive;
+    }
+  }
+
+  return undefined;
+}
+
+/**
  * Gives a field of a form the states and the validators of Angular's `ngModel` and `formControl`: `untouched`,
  * `pristine`, `valid` and every error found, as read-only signals. The code using the field applies it in its template,
  * on a native field (`<input>`, `<select>`, `<textarea>`) or on a component declaring `FormAssociatedDirective`, and
@@ -114,11 +130,12 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   /**
    * Chooses the field the directive works on, starts following its validity and listens to the reset of its form.
    *
-   * @throws When the element is neither a native field nor a component declaring `FormAssociatedDirective`.
+   * @throws When the element is neither a native field nor a component declaring `FormAssociatedDirective`, or a
+   *   subclass of it.
    */
   public onInit(): void {
     const element = this.element;
-    const bridge = element instanceof CustomElement ? element.hostDirectives.get(FormAssociatedDirective) : undefined;
+    const bridge = element instanceof CustomElement ? findBridge(element) : undefined;
     if (bridge) {
       this._target = new ComponentFieldTarget(bridge);
     } else if (isNativeFormField(element)) {

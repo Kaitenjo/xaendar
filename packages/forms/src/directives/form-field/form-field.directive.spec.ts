@@ -215,6 +215,29 @@ describe('FormFieldDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
+  it('takes a component whose host directive extends the bridge', () => {
+    const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null } as unknown as ElementInternals;
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });
+    const selector = `x-extended-field-${counter++}`;
+    class ExtendedAssociated extends FormAssociatedDirective { }
+
+    @WebComponent({ selector, hostDirectives: [ExtendedAssociated], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('');
+
+      public onInit(): void {
+        this.hostDirectives.get(ExtendedAssociated)!.setValue(this.value);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const control = apply(element, [required('Required.')]);
+
+    expect(control.errors()).toEqual([{ name: 'valueMissing', message: 'Required.' }]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Required.', undefined);
+    control.onDestroy();
+  });
+
   it('refuses an element that is neither a native field nor a component with the bridge, whatever methods it has', () => {
     class Impostor extends HTMLElement {
       public setCustomValidity(): void { }
