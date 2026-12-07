@@ -1,8 +1,9 @@
-import { build } from 'vite';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { build, resolveConfig } from 'vite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('vite', () => ({
-  build: vi.fn()
+  build: vi.fn(),
+  resolveConfig: vi.fn()
 }));
 
 const { PLUGINS } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }] }));
@@ -23,6 +24,11 @@ import { buildProject } from './build-project.utils';
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(build).mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof build>>);
+  vi.mocked(resolveConfig).mockResolvedValue({ root: resolve('src'), build: { outDir: '../dist/client' } } as Awaited<ReturnType<typeof resolveConfig>>);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('buildProject()', () => {
@@ -46,6 +52,28 @@ describe('buildProject()', () => {
       plugins: PLUGINS,
       build: { ssr: resolve('src/entry-server'), outDir: resolve('dist/server'), emptyOutDir: true, copyPublicDir: false, watch: null }
     });
+  });
+
+  it.each(['dist', 'dist/client', '.'])('exits, building nothing, when the folder of the build of the server %s holds the one of the browser', async (outDir) => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir } });
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(buildProject()).rejects.toThrow('process.exit called');
+    expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The folder of the build of the server, ${resolve(outDir)}, holds the one of the browser, ${resolve('dist/client')}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it.each(['dist/server', 'dist/client/server', '../dist'])('builds the server into %s, a folder apart from the browser one or inside it', async (outDir) => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+
+    await buildProject();
+
+    expect(build).toHaveBeenCalledTimes(2);
   });
 
   it('finds the entry of the server among several outputs, none without one', async () => {
