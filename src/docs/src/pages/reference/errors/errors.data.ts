@@ -1155,7 +1155,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
-    message: "Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })",
+    message: 'Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })',
     page: 'components/scoped-elements'
   },
   {
