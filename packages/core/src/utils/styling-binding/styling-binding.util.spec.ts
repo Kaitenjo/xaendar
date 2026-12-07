@@ -312,6 +312,15 @@ describe('_prepareStyling', () => {
     expect(getElementSources(element)).toBeUndefined();
   });
 
+  it('marks both attributes on a customized built-in element not defined yet, named by its is', () => {
+    const button = document.createElement('button');
+    button.setAttribute('is', 'x-styling-not-defined-button');
+
+    _prepareStyling(button, elementOf({ styling: 24 }), PREPARE_CONTEXT);
+
+    expect(marksOf(button)).toEqual([true, true]);
+  });
+
   it('marks both attributes on a custom element not defined yet, none on a native element', () => {
     const custom = document.createElement('x-not-defined-yet');
     _prepareStyling(custom, elementOf({ styling: 24 }), PREPARE_CONTEXT);

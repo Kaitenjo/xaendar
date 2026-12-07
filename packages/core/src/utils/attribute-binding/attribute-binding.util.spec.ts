@@ -314,6 +314,15 @@ describe('_prepareAttributes', () => {
     expect(_hasAttributeState(element, 'id')).toBe(false);
   });
 
+  it('creates every state on a customized built-in element not defined yet, named by its is', () => {
+    const button = document.createElement('button');
+    button.setAttribute('is', 'x-attributes-not-defined-button');
+
+    _prepareAttributes(button, elementOf({ shared: ['title'] }), PREPARE_CONTEXT);
+
+    expect(_hasAttributeState(button, 'title')).toBe(true);
+  });
+
   it('creates every state on a custom element not defined yet, the ones its component writes on a defined one', () => {
     const pending = document.createElement('x-attributes-not-defined');
     _prepareAttributes(pending, elementOf({ shared: ['id', 'title'] }), PREPARE_CONTEXT);

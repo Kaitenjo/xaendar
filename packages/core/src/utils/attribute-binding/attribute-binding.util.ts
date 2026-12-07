@@ -14,6 +14,7 @@ import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
 import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
 import { _checkUrl } from '../url-check/url-check.util';
+import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
 
 /**
@@ -141,7 +142,7 @@ function declaresHostAttribute(element: Element, name: string, directives: reado
     if (_hostAttributeNames(element.constructor)?.includes(name)) {
       return true;
     }
-  } else if (element.localName.includes('-') && !(element.customElementRegistry ?? customElements).get(element.localName)) {
+  } else if (isUndefinedCustomElement(element)) {
     return true;
   }
 

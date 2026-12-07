@@ -15,6 +15,7 @@ import { _hostStylingFlags } from '../host-styling/host-styling.util';
 import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
 import { templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
+import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 
 
 /**
@@ -228,7 +229,7 @@ function hostFlags(element: Element): number {
     return _hostStylingFlags(element.constructor);
   }
 
-  return element.localName.includes('-') && !(element.customElementRegistry ?? customElements).get(element.localName) ? 7 : 0;
+  return isUndefinedCustomElement(element) ? 7 : 0;
 }
 
 /**
