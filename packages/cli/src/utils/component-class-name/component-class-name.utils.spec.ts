@@ -13,4 +13,10 @@ describe('toComponentClassName()', () => {
     expect(toComponentClassName('emotion-😍')).toBe('EmotionComponent');
     expect(toComponentClassName('my-élément')).toBe('MyÉlémentComponent');
   });
+
+  it('names the class otherwise than the decorator its module imports', () => {
+    expect(toComponentClassName('web-')).toBe('WebComponentComponent');
+    expect(toComponentClassName('web-😍')).toBe('WebComponentComponent');
+    expect(toComponentClassName('web-x')).toBe('WebXComponent');
+  });
 });
