@@ -20276,6 +20276,20 @@ function readsHtmlEncoding(attributes) {
   return typeof encoding === "string" && HTML_ENCODINGS.has(encoding.toLowerCase());
 }
 
+// ../packages/compiler/src/parser/utils/for-variables/for-variables.utils.ts
+var FOR_IMPLICIT_VARIABLES = ["$index", "$first", "$last", "$even", "$odd", "$count"];
+function getForVariables(node) {
+  const variables = new Array();
+  if (node.itemAlias) {
+    variables.push(node.itemAlias);
+  }
+  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i2];
+    variables.push(node.implicitAliases.get(implicit) ?? implicit);
+  }
+  return variables;
+}
+
 // ../packages/compiler/src/parser/utils/scope-declarations/scope-declarations.utils.ts
 function visitScopeDeclarations(nodes, namespace, visitor) {
   for (let i2 = 0; i2 < nodes.length; i2++) {
@@ -20299,6 +20313,105 @@ function visitScopeDeclarations(nodes, namespace, visitor) {
         break;
     }
   }
+}
+function assertUniqueDeclarations(nodes) {
+  assertUniqueInScope(nodes, /* @__PURE__ */ new Map());
+}
+function describeDuplicate(name, first, second) {
+  return `'${name}' is declared twice in the same scope, as ${first} and as ${second}: give one of them another name.`;
+}
+function assertUniqueInScope(nodes, declared) {
+  visitScopeDeclarations(nodes, "html", {
+    ref: (_element, { name, nameSpan }) => declare(declared, name, "an element ref", nameSpan),
+    template: ({ declaration: { name, nameSpan } }) => declare(declared, name, "a template", nameSpan),
+    let: ({ name, nameSpan }) => declare(declared, name, "a @let", nameSpan)
+  });
+  assertUniqueInNested(nodes);
+}
+function declare(declared, name, role, span) {
+  const first = declared.get(name);
+  if (first && (first !== role || role !== "a template")) {
+    throw new Error(describeDuplicate(name, first, role), { cause: span });
+  }
+  declared.set(name, role);
+}
+function assertUniqueInNested(nodes) {
+  for (let i2 = 0; i2 < nodes.length; i2++) {
+    const node = nodes[i2];
+    switch (node.type) {
+      case 0 /* Element */:
+        if (isStructuralElement(node)) {
+          assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+        } else {
+          assertUniqueInNested(node.children);
+        }
+        break;
+      case 5 /* If */:
+        assertUniqueInBranches(node);
+        break;
+      case 8 /* For */:
+        assertUniqueInScope(node.children, declareForVariables(node));
+        if (node.empty) {
+          assertUniqueInScope(node.empty.children, /* @__PURE__ */ new Map());
+        }
+        break;
+      case 9 /* Switch */:
+        for (let j = 0; j < node.children.length; j++) {
+          assertUniqueInScope(node.children[j].children, /* @__PURE__ */ new Map());
+        }
+        break;
+      case 22 /* Hydrate */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+        break;
+      case 23 /* Client */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+        if (node.placeholder) {
+          assertUniqueInScope(node.placeholder.children, /* @__PURE__ */ new Map());
+        }
+        break;
+      case 25 /* Try */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+        assertUniqueInScope(node.catch.children, declareError(node.catch.name, "@catch"));
+        break;
+      case 27 /* Defer */:
+        assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+        for (const part of [node.placeholder, node.loading]) {
+          if (part) {
+            assertUniqueInScope(part.children, /* @__PURE__ */ new Map());
+          }
+        }
+        if (node.error) {
+          assertUniqueInScope(node.error.children, declareError(node.error.name, "@error"));
+        }
+        break;
+      case 17 /* Template */:
+        assertUniqueInScope(node.children, new Map(node.parameters.map(({ name }) => [name, "a parameter of the template"])));
+        break;
+      default:
+        break;
+    }
+  }
+}
+function assertUniqueInBranches(node) {
+  assertUniqueInScope(node.children, /* @__PURE__ */ new Map());
+  if (node.type !== 6 /* Else */ && node.alternate) {
+    assertUniqueInBranches(node.alternate);
+  }
+}
+function declareForVariables({ itemAlias, implicitAliases }) {
+  const declared = /* @__PURE__ */ new Map();
+  if (itemAlias) {
+    declared.set(itemAlias, "the item of the @for");
+  }
+  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i2];
+    const alias = implicitAliases.get(implicit);
+    declared.set(alias ?? implicit, alias ? `the alias of ${implicit}` : `the implicit variable ${implicit} of the @for`);
+  }
+  return declared;
+}
+function declareError(name, keyword) {
+  return new Map(name ? [[name, `the error of ${keyword}`]] : []);
 }
 function isStructuralElement({ structuralDirectives, conditionalBindings }) {
   return !!structuralDirectives.length || conditionalBindings.some(appliesStructuralDirectives);
@@ -20380,11 +20493,16 @@ function forEachExpressionChild(node, callback) {
 var EXPRESSION_PREFIX = "const x = ";
 var MISSING_EXPRESSION_CODES = /* @__PURE__ */ new Set([1109, 1135]);
 var LOGICAL_OPERATORS = /* @__PURE__ */ new Set([import_typescript2.SyntaxKind.BarBarToken, import_typescript2.SyntaxKind.AmpersandAmpersandToken]);
+var MAX_EXPRESSION_DEPTH = 256;
+var TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH} operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`;
+var visitDepth = 0;
 var templateOffsets = /* @__PURE__ */ new WeakMap();
 var TRAILING_SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
 function validateExpression(source, templateOffset) {
-  const sourceFile = (0, import_typescript2.createSourceFile)("expression.ts", `${EXPRESSION_PREFIX}${source}`, import_typescript2.ScriptTarget.ESNext, false);
-  setParents(sourceFile);
+  const sourceFile = parseSource(`${EXPRESSION_PREFIX}${source}`);
+  if (!sourceFile) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: templateOffset === void 0 ? void 0 : { start: templateOffset, end: templateOffset + source.length } });
+  }
   if (templateOffset !== void 0) {
     templateOffsets.set(sourceFile, templateOffset - EXPRESSION_PREFIX.length);
   }
@@ -20411,6 +20529,7 @@ function validateExpression(source, templateOffset) {
   if (invalid) {
     throw new Error(`'${source.trim()}' is not a valid expression: ${(0, import_typescript2.flattenDiagnosticMessageText)(invalid.messageText, " ")}`, { cause: toTemplateSpan(sourceFile, invalid.start, invalid.start + invalid.length) });
   }
+  visitDepth = 0;
   visitNode(expression);
   return {
     node: expression
@@ -20422,6 +20541,18 @@ function validateHandler(handler, templateOffset) {
     validateExpression(`x.${handler}`, templateOffset - 2);
   } else {
     validateExpression(handler, templateOffset);
+  }
+}
+function parseSource(text) {
+  try {
+    const sourceFile = (0, import_typescript2.createSourceFile)("expression.ts", text, import_typescript2.ScriptTarget.ESNext, false);
+    setParents(sourceFile);
+    return sourceFile;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return void 0;
+    }
+    throw error;
   }
 }
 function setParents(node) {
@@ -20442,7 +20573,12 @@ function visitNode(node) {
   if (!isAllowedNode(node)) {
     throw new Error(buildDisallowedMessage(node), { cause: getTemplateSpan(node) });
   }
+  if (visitDepth === MAX_EXPRESSION_DEPTH) {
+    throw new Error(TOO_DEEP_MESSAGE, { cause: getTemplateSpan(node) });
+  }
+  visitDepth++;
   forEachExpressionChild(node, visitNode);
+  visitDepth--;
 }
 function isAllowedNode(node) {
   switch (node.kind) {
@@ -21573,20 +21709,6 @@ var CompilerContext = class {
 
 // ../packages/compiler/src/utils/template-walker/template-walker.utils.ts
 var import_typescript5 = require("typescript");
-
-// ../packages/compiler/src/parser/utils/for-variables/for-variables.utils.ts
-var FOR_IMPLICIT_VARIABLES = ["$index", "$first", "$last", "$even", "$odd", "$count"];
-function getForVariables(node) {
-  const variables = new Array();
-  if (node.itemAlias) {
-    variables.push(node.itemAlias);
-  }
-  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i2];
-    variables.push(node.implicitAliases.get(implicit) ?? implicit);
-  }
-  return variables;
-}
 
 // ../packages/compiler/src/utils/element-selector/element-selector.utils.ts
 function getElementSelector({ tagName, is, scope }) {
@@ -24414,6 +24536,7 @@ function lexImportHeader(source) {
 }
 
 // ../packages/compiler/src/parser/models/parser-cursor/parser-cursor.model.ts
+var MAX_DEPTH = 512;
 var ParserCursor = class extends Cursor {
   /**
    * Creates a new ParserCursor for the given token array.
@@ -24436,6 +24559,10 @@ var ParserCursor = class extends Cursor {
    */
   importedNames = /* @__PURE__ */ new Set();
   /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  _depth = 0;
+  /**
    * Representation of the current token.
    *
    * - `index`: absolute index within the token array
@@ -24455,6 +24582,31 @@ var ParserCursor = class extends Cursor {
    */
   getCurrentToken() {
     return this._currentToken;
+  }
+  /**
+   * How many nodes and conditional bindings enclose what is being parsed: `0` at the top level.
+   */
+  get depth() {
+    return this._depth;
+  }
+  /**
+   * Counts a node or a conditional binding among those enclosing what is parsed next, until `leave` is called.
+   *
+   * @param span - Where the error points: the keyword of a conditional binding; left out for a node, which the parser
+   *   locates itself.
+   * @throws When `MAX_DEPTH` nodes and conditional bindings already enclose it.
+   */
+  enter(span) {
+    if (this._depth === MAX_DEPTH) {
+      throw new Error(`The template nests more than ${MAX_DEPTH} elements, blocks and bindings into one another: move part of it into a component or a template`, { cause: span });
+    }
+    this._depth++;
+  }
+  /**
+   * Stops counting the node or the conditional binding `enter` counted last, once it is parsed.
+   */
+  leave() {
+    this._depth--;
   }
   /**
    * Advances the cursor by the specified number of tokens.
@@ -25099,17 +25251,17 @@ function parseTypeArguments(text, offset) {
 }
 
 // ../packages/compiler/src/parser/utils/unique-attributes/unique-attributes.utils.ts
-function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate, bound = /* @__PURE__ */ new Set()) {
+function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate2, bound = /* @__PURE__ */ new Set()) {
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const key = keyOf(attributes[i2]);
     if (bound.has(key)) {
-      throw new Error(describeDuplicate(key), { cause: attributes[i2].span });
+      throw new Error(describeDuplicate2(key), { cause: attributes[i2].span });
     }
     bound.add(key);
   }
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate, boundInBranch));
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate2, boundInBranch));
 }
-function assertUniqueInBranches(conditionalBindings, declared, assertUnique) {
+function assertUniqueInBranches2(conditionalBindings, declared, assertUnique) {
   for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
     const { branches } = conditionalBindings[i2];
     const declaredInBranches = /* @__PURE__ */ new Set();
@@ -26045,7 +26197,10 @@ function parseStructuralDirective(cursor, parseNode, token) {
 
 // ../packages/compiler/src/parser/states/parse-conditional-binding/parse-conditional-binding.state.ts
 function parseConditionalBinding(cursor, parseNode, token) {
-  return token.type === 11 /* IF */ ? parseIfBinding(cursor, parseNode, token) : parseSwitchBinding(cursor, parseNode, token);
+  cursor.enter(token.span);
+  const node = token.type === 11 /* IF */ ? parseIfBinding(cursor, parseNode, token) : parseSwitchBinding(cursor, parseNode, token);
+  cursor.leave();
+  return node;
 }
 function parseIfBinding(cursor, parseNode, token) {
   const branches = new Array();
@@ -26389,6 +26544,10 @@ function parseElement(cursor, parseNode, token) {
   setTemplateContent(node, cursor.namespace);
   return node;
 }
+function parseOrphanEndTag(_cursor, _parseNode, token) {
+  const [name] = token.parts;
+  throw new Error(`</${name}> closes no element: no <${name}> is open where it is written`, { cause: token.span });
+}
 function assertAllowedTag(tagName, nameSpan) {
   switch (tagName.toLowerCase()) {
     case "script":
@@ -26506,7 +26665,7 @@ function assertUniqueClassBindings(classBindings, conditionalBindings, tagName, 
     }
     bound.add(className);
   }
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueClassBindings(branch.classBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueClassBindings(branch.classBindings, branch.conditionalBindings, tagName, boundInBranch));
 }
 function assertUniquePartBindings(partBindings, conditionalBindings, tagName, bound = /* @__PURE__ */ new Set()) {
   for (let i2 = 0; i2 < partBindings.length; i2++) {
@@ -26516,7 +26675,7 @@ function assertUniquePartBindings(partBindings, conditionalBindings, tagName, bo
     }
     bound.add(partName);
   }
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniquePartBindings(branch.partBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniquePartBindings(branch.partBindings, branch.conditionalBindings, tagName, boundInBranch));
 }
 function assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName, bound = /* @__PURE__ */ new Set()) {
   for (let i2 = 0; i2 < styleBindings.length; i2++) {
@@ -26526,7 +26685,7 @@ function assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName, 
     }
     bound.add(property);
   }
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueStyleBindings(branch.styleBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueStyleBindings(branch.styleBindings, branch.conditionalBindings, tagName, boundInBranch));
 }
 function assertUniqueDirectives(tagName, directives, conditionalBindings, getDirectives, applied = /* @__PURE__ */ new Set()) {
   for (let i2 = 0; i2 < directives.length; i2++) {
@@ -26539,7 +26698,7 @@ function assertUniqueDirectives(tagName, directives, conditionalBindings, getDir
     applied.add(selector);
     assertUniqueAttributes(attributes, type === 15 /* Directive */ ? directive.conditionalBindings : [], writtenAttributeKey, (name) => `Property "${name}" of ${property} "${selector}" is bound more than once on <${tagName}>`);
   }
-  assertUniqueInBranches(conditionalBindings, applied, (branch, appliedInBranch) => assertUniqueDirectives(tagName, getDirectives(branch), branch.conditionalBindings, getDirectives, appliedInBranch));
+  assertUniqueInBranches2(conditionalBindings, applied, (branch, appliedInBranch) => assertUniqueDirectives(tagName, getDirectives(branch), branch.conditionalBindings, getDirectives, appliedInBranch));
 }
 function toTemplateNode(nameSpan, declaration, parameters) {
   if (parameters === void 0) {
@@ -26653,6 +26812,7 @@ function parseForExpression(source, offset = 0) {
   if (sections.length >= 3 && sections[2] !== void 0) {
     parseImplicitAliases(sections[2], implicitAliases, implicitAliasSpans);
   }
+  assertUniqueForVariables(itemAlias, itemAliasSpan, implicitAliases, implicitAliasSpans);
   const trackSection = sections[1];
   let trackSource = itemAlias ?? implicitAliases.get("$index") ?? "$index";
   let trackOffset;
@@ -26707,6 +26867,28 @@ function parseImplicitAliases({ text, offset }, out, spans) {
     }
   }
 }
+function assertUniqueForVariables(itemAlias, itemAliasSpan, implicitAliases, implicitAliasSpans) {
+  const declared = /* @__PURE__ */ new Map();
+  if (itemAlias) {
+    declared.set(itemAlias, { role: "the item of the @for", span: itemAliasSpan });
+  }
+  for (const [implicit, alias] of implicitAliases) {
+    const role = `the alias of ${implicit}`;
+    const span = implicitAliasSpans.get(implicit);
+    const first = declared.get(alias);
+    if (first) {
+      throw new Error(describeDuplicate(alias, first.role, role), { cause: span });
+    }
+    declared.set(alias, { role, span });
+  }
+  for (let i2 = 0; i2 < FOR_IMPLICIT_VARIABLES.length; i2++) {
+    const implicit = FOR_IMPLICIT_VARIABLES[i2];
+    const first = implicitAliases.has(implicit) ? void 0 : declared.get(implicit);
+    if (first) {
+      throw new Error(describeDuplicate(implicit, first.role, `the implicit variable ${implicit} of the @for`), { cause: first.span });
+    }
+  }
+}
 function trimSection({ text, offset }) {
   const trimmedStart = text.trimStart();
   return { text: trimmedStart.trimEnd(), offset: offset + text.length - trimmedStart.length };
@@ -26735,6 +26917,10 @@ function parseHydrate(cursor, parseNode, token) {
 // ../packages/compiler/src/parser/states/parse-if/parse-if.state.ts
 function parseIfControlFlow(cursor, parseNode, token) {
   return parseIfOrElseIf(cursor, parseNode, token);
+}
+function parseOrphanElse(_cursor, _parseNode, token) {
+  const keyword = token.type === 13 /* ELSE */ ? "@else" : "@else if";
+  throw new Error(`${keyword} must follow the block of an @if or of an @else if`, { cause: token.span });
 }
 function parseElseIfRecursively(cursor, parseNode, token) {
   switch (token.type) {
@@ -26980,6 +27166,10 @@ function parseSwitchControlFlow(cursor, parseNode, _token) {
   }
   return node;
 }
+function parseOrphanCase(_cursor, _parseNode, token) {
+  const keyword = token.type === 16 /* CASE */ ? "@case" : "@default";
+  throw new Error(`${keyword} must be written inside the braces of a @switch`, { cause: token.span });
+}
 
 // ../packages/compiler/src/parser/states/parse-text/parse-text.state.ts
 function parseText(cursor, _parseNode, token) {
@@ -27017,7 +27207,6 @@ function parseOrphanCatch(_cursor, _parseNode, token) {
 }
 
 // ../packages/compiler/src/parser/parser/parser.ts
-var MAX_DEPTH = 512;
 var Parser = class {
   /**
    * Creates a new Parser instance.
@@ -27042,9 +27231,14 @@ var Parser = class {
     [0 /* TEXT */]: parseText,
     [10 /* INTERPOLATION_EXPRESSION */]: parseInterpolation,
     [1 /* TAG_OPEN_NAME */]: parseElement,
+    [4 /* TAG_CLOSE_NAME */]: parseOrphanEndTag,
     [11 /* IF */]: parseIfControlFlow,
+    [13 /* ELSE */]: parseOrphanElse,
+    [14 /* ELSE_IF */]: parseOrphanElse,
     [12 /* FOR */]: parseForControlFlow,
     [15 /* SWITCH */]: parseSwitchControlFlow,
+    [16 /* CASE */]: parseOrphanCase,
+    [17 /* DEFAULT */]: parseOrphanCase,
     [32 /* HYDRATE */]: parseHydrate,
     [33 /* CLIENT */]: parseClient,
     [34 /* PLACEHOLDER */]: parseOrphanPlaceholder,
@@ -27068,10 +27262,6 @@ var Parser = class {
    */
   _isHeader = true;
   /**
-   * How many nodes enclose the one being parsed: `0` for a top-level node.
-   */
-  _depth = 0;
-  /**
    * Parses the next node, given to the states to parse the nodes they hold.
    *
    * N.B. Deliberate, for speed: one function per parser. Binding `parseNode` for every node parsed created a function
@@ -27084,6 +27274,7 @@ var Parser = class {
    * Entry point for parsing the token stream into AST nodes.
    *
    * @returns Array of top-level AST nodes.
+   * @throws A `TemplateError` when the template is not valid, e.g. when a name is declared twice in one scope.
    */
   parse() {
     const nodes = new Array();
@@ -27093,6 +27284,12 @@ var Parser = class {
         nodes.push(parseNode);
         this._isHeader = this._isHeader && (parseNode.type === 11 /* Import */ || parseNode.type === 3 /* Text */ && isImportSeparator(parseNode.value));
       }
+    }
+    try {
+      assertUniqueDeclarations(nodes);
+    } catch (err) {
+      const { message, cause: span } = err;
+      throw this._templateError(message, span, span.start, span.end);
     }
     return nodes;
   }
@@ -27113,15 +27310,12 @@ var Parser = class {
       if (!state) {
         throw `No transition function for token of type ${TokenType[token.type]}`;
       }
-      if (token.type === 21 /* IMPORT */ && (!this._isHeader || this._depth > 0)) {
+      if (token.type === 21 /* IMPORT */ && (!this._isHeader || this._cursor.depth > 0)) {
         throw "An @import statement must be at the beginning of the template, before any other content";
       }
-      if (this._depth === MAX_DEPTH) {
-        throw `The template nests more than ${MAX_DEPTH} elements, blocks and bindings into one another: move part of it into a component or a template`;
-      }
-      this._depth++;
+      this._cursor.enter();
       const node = state(this._cursor, this._parseChild, token);
-      this._depth--;
+      this._cursor.leave();
       const currentToken = this._cursor.getCurrentToken().value;
       const endOffset = "span" in currentToken ? currentToken.span.end : token.span.end;
       node.span ??= { start: startOffset, end: endOffset };
@@ -27135,9 +27329,21 @@ var Parser = class {
       const currentToken = this._cursor.peek();
       const stateEndIndex = currentToken.type !== 42 /* EOF */ ? currentToken.span.end : this._input.length;
       const span = err instanceof Error && isSpan(err.cause) ? err.cause : { start: startOffset, end: stateEndIndex };
-      throw new TemplateError(`[Parser] ${this._cursor.getPositionFromCharacterIndex(span.start)} - ${message}
- ---> ${slice(this._input, startOffset, stateEndIndex)}`, span, message);
+      throw this._templateError(message, span, startOffset, stateEndIndex);
     }
+  }
+  /**
+   * Creates the error of an invalid template, giving the position of what is not valid and quoting the template around it.
+   *
+   * @param message - What is not valid.
+   * @param span - Where it is in the template.
+   * @param start - Where the quoted part of the template starts.
+   * @param end - Where the quoted part of the template ends.
+   * @returns The error.
+   */
+  _templateError(message, span, start, end) {
+    return new TemplateError(`[Parser] ${this._cursor.getPositionFromCharacterIndex(span.start)} - ${message}
+ ---> ${slice(this._input, start, end)}`, span, message);
   }
 };
 
@@ -29376,7 +29582,7 @@ function typeCheckScope(nodes, context, processNode) {
   const lets = new Array();
   let templates;
   visitScopeDeclarations(nodes, context.namespace, {
-    ref: (_element, { name }) => register(context, name, "value"),
+    ref: (_element, { name }) => context.addUnresolvableIdentifier(name, "value"),
     template: (template, namespace) => {
       const { name } = template.declaration;
       if (templates?.has(name)) {
@@ -29384,13 +29590,13 @@ function typeCheckScope(nodes, context, processNode) {
         return;
       }
       (templates ??= /* @__PURE__ */ new Map()).set(name, template);
-      register(context, name, "value");
+      context.addUnresolvableIdentifier(name, "value");
       context.addTemplate(name, namespace);
     },
     let: (node) => lets.push(node)
   });
   for (let i2 = 0; i2 < lets.length; i2++) {
-    register(context, lets[i2].name, "variable");
+    context.addUnresolvableIdentifier(lets[i2].name, "variable");
   }
   const lines = nodes.flatMap((node) => processNode(node, context));
   const declarations = new Array();
@@ -29423,11 +29629,6 @@ function getVariableType(element, namespace, context) {
     return getOwnerType(component, false);
   }
   return context.hasInstantiation(element.span.start) ? `${INSTANCE}${getInstantiationSuffix(element)}` : "any";
-}
-function register(context, name, kind) {
-  if (!context.declaresIdentifier(name)) {
-    context.addUnresolvableIdentifier(name, kind);
-  }
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-client/type-check-client.state.ts
