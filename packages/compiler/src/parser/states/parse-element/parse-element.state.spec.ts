@@ -27,6 +27,21 @@ describe('parseElement', () => {
     expect(() => parse(template)).toThrow(message);
   });
 
+  it.each([
+    ['holding a text', '<br>x</br>', 'br'],
+    ['holding nothing', '<input></input>', 'input'],
+    ['in upper case', '<p><IMG></IMG></p>', 'IMG']
+  ])('throws for a void element %s, which only closes with />', (_description, template, tagName) => {
+    expect(() => parse(template)).toThrow(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`);
+  });
+
+  it('parses an element named as a void one of HTML holding content in an <svg>, and a void element self-closed', () => {
+    const [svg, input] = parse('<svg><track>x</track></svg><input />') as ElementNode[];
+
+    expect((svg.children[0] as ElementNode).children).toHaveLength(1);
+    expect(input.children).toEqual([]);
+  });
+
   it('parses the scope a tag names, closed by its tag name or by the tag as written', () => {
     const template = '<legacy:acme-button>a</acme-button><my-scope:acme-card></my-scope:acme-card>';
     const [node, closed] = parse(template) as ElementNode[];

@@ -22,7 +22,7 @@ const readByTrack = (name: string) => `The track expression of a @for cannot rea
 
 describe('checkVariableOrder', () => {
   it('accepts the reads of an element ref after its element, in its own bindings and in its children', () => {
-    expect(errorsOf('<input value="{ field.placeholder }" #field title="{ field.value }"><b>{ field.value }</b></input><p>{ field.value }</p>')).toBeUndefined();
+    expect(errorsOf('<output name="{ field.name }" #field title="{ field.value }"><b>{ field.value }</b></output><p>{ field.value }</p>')).toBeUndefined();
   });
 
   it('accepts the reads of the event handlers, which run once the template is rendered', () => {

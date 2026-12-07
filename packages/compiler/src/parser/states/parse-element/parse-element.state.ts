@@ -1,4 +1,4 @@
-import { describeInvalidScopeName, isValidCustomElementName } from '@xaendar/internals';
+import { describeInvalidScopeName, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
@@ -212,6 +212,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   switch (peekedTokenType) {
     // Consume TAG_OPEN_END if present: <div>
     case TokenType.TAG_OPEN_END:
+      assertNotVoid(tagName, cursor.namespace, nameSpan);
       cursor.advance();
       break;
 
@@ -272,6 +273,22 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'style':
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Ensures an element holding content is no void element of HTML (`<br>`, `<input>`, `<img>`…), which holds none: the
+ * browser would get the content inside it, never shown, while the server writes no end tag for it, so that the parser
+ * of the page puts the content beside it.
+ *
+ * @param tagName - The name of the tag.
+ * @param parentNamespace - The namespace of the element holding it.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the element is void.
+ */
+function assertNotVoid(tagName: string, parentNamespace: ElementNamespace, nameSpan: Span): void {
+  if (getElementNamespace(tagName, parentNamespace) === 'html' && isVoidElement(tagName.toLowerCase())) {
+    throw new Error(`<${tagName}> is a void element, which holds no content: close it with />, as <${tagName} />`, { cause: nameSpan });
   }
 }
 
