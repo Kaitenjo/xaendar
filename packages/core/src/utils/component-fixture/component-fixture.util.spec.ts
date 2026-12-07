@@ -113,18 +113,24 @@ describe('createFixture()', () => {
     expect(document.body.children).toHaveLength(0);
   });
 
-  it('destroys every fixture when one throws as it is removed, its <div> removed too, then throws the first error', () => {
+  it('destroys every fixture when one throws as it is removed, its <div> removed and its bindings disposed, then throws the first error', async () => {
     customElements.define('x-fixture-throwing', class extends HTMLElement {
       public disconnectedCallback(): void {
         throw new Error('disconnected');
       }
     });
-    createFixture(Badge, { content: [document.createElement('x-fixture-throwing')] });
+    const click = vi.fn();
+    const first = createFixture(Badge, { inputs: { label: 'first' }, events: { click }, content: [document.createElement('x-fixture-throwing')] });
     createFixture(Badge, { content: [document.createElement('x-fixture-throwing')] });
     const last = createFixture(Badge);
 
     expect(() => destroyFixtures()).toThrow('disconnected');
     expect(last.element.isConnected).toBe(false);
     expect(document.body.children).toHaveLength(0);
+    first.setInputs({ label: 'changed' });
+    await whenStable();
+    first.element.click();
+    expect(first.element.label()).toBe('first');
+    expect(click).not.toHaveBeenCalled();
   });
 });

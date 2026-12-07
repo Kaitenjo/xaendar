@@ -82,10 +82,13 @@ export function createFixture<Component extends CustomElement, const Directives 
 
   const fixture: ComponentFixture<Component> = new ComponentFixture(ref.element, inputs, () => {
     fixtures.delete(fixture);
-    // A node throwing as it is removed (happy-dom throws the error of a reaction to the code removing the element) leaves
-    // no <div> behind
+    // A node throwing as it is removed (happy-dom throws the error of a reaction to the code removing the element) stops
+    // the destruction halfway: the element is out, so destroying it again disposes the rest. Nor is the <div> left behind
     try {
       ref.destroy();
+    } catch (error) {
+      ref.destroy();
+      throw error;
     } finally {
       if (!givenTarget) {
         target.remove();
