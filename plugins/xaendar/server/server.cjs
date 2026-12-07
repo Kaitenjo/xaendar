@@ -20798,6 +20798,16 @@ var GLOBAL_IDENTIFIERS = /* @__PURE__ */ new Set([
 ]);
 var BROWSER_GLOBAL_IDENTIFIERS = new Set(Object.keys(import_globals.default.browser).filter((name) => !Object.hasOwn(import_globals.default.builtin, name)));
 var USER_AGENT_GLOBALS = /* @__PURE__ */ new Set(["localStorage", "sessionStorage", "navigator"]);
+var LINE_LITERALS = /* @__PURE__ */ new Set([
+  import_typescript4.SyntaxKind.StringLiteral,
+  import_typescript4.SyntaxKind.NoSubstitutionTemplateLiteral,
+  import_typescript4.SyntaxKind.TemplateHead,
+  import_typescript4.SyntaxKind.TemplateMiddle,
+  import_typescript4.SyntaxKind.TemplateTail
+]);
+var LINE_BREAK = /[\r\n]/;
+var LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
+var LITERAL_LINE_BREAKS = /\\(?:\r\n|[^])|\r\n?|\n/g;
 var ROOT_NODE = "root";
 function isBrowserOnlyGlobal(name) {
   return BROWSER_GLOBAL_IDENTIFIERS.has(name) && (!Object.hasOwn(import_globals.default.node, name) || USER_AGENT_GLOBALS.has(name));
@@ -20855,7 +20865,11 @@ function emitResolvedNode(node, parent, generatorContext, options) {
   if (!options.preserveTypeScript && ((0, import_typescript4.isNonNullExpression)(node) || (0, import_typescript4.isAsExpression)(node))) {
     return emitNode(node.expression, node, generatorContext, options);
   }
-  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || !containsTypeScriptSyntax(node))) {
+  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind)) {
+    const expression = writeOnOneLine(node.getText());
+    return { expression, segments: segmentOf(expression, span) };
+  }
+  if (!containsResolvableIdentifier(node, parent, generatorContext, options) && (options.preserveTypeScript || !containsTypeScriptSyntax(node) && !containsLiteralOnLines(node))) {
     const expression = node.getText();
     return { expression, segments: segmentOf(expression, span) };
   }
@@ -20937,6 +20951,15 @@ function containsResolvableIdentifier(node, parent, generatorContext, options) {
 }
 function containsTypeScriptSyntax(node) {
   return (0, import_typescript4.isNonNullExpression)(node) || (0, import_typescript4.isAsExpression)(node) || ((0, import_typescript4.forEachChild)(node, containsTypeScriptSyntax) ?? false);
+}
+function containsLiteralOnLines(node) {
+  return LINE_BREAK.test(node.getText()) && hasLiteralOnLines(node);
+}
+function hasLiteralOnLines(node) {
+  return LINE_LITERALS.has(node.kind) ? LINE_BREAK.test(node.getText()) : (0, import_typescript4.forEachChild)(node, hasLiteralOnLines) ?? false;
+}
+function writeOnOneLine(text) {
+  return text.replace(LITERAL_LINE_BREAKS, (match) => match[0] !== "\\" ? "\\n" : LINE_TERMINATOR.test(match[1]) ? "" : match);
 }
 function needsResolution(node, parent, generatorContext, options) {
   const { text } = node;
@@ -29679,7 +29702,7 @@ function typeCheckBlock(children, processNode, context) {
 
 // ../packages/compiler/src/type-checker/utils/cast/cast.utils.ts
 var CAST_OPENING = "((";
-var LINE_BREAK = /[\n\r\u2028\u2029]/;
+var LINE_BREAK2 = /[\n\r\u2028\u2029]/;
 function castExpression(expression, resolved, segments, { text, span }) {
   for (let i2 = 0; i2 < segments.length; i2++) {
     const { columnStart, columnEnd, original } = segments[i2];
@@ -29714,7 +29737,7 @@ function blankComments(text) {
 function blank(comment) {
   let blanked = "";
   for (let i2 = 0; i2 < comment.length; i2++) {
-    blanked = `${blanked}${LINE_BREAK.test(comment[i2]) ? comment[i2] : " "}`;
+    blanked = `${blanked}${LINE_BREAK2.test(comment[i2]) ? comment[i2] : " "}`;
   }
   return blanked;
 }
