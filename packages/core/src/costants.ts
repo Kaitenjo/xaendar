@@ -135,6 +135,11 @@ export const QUERIES = Symbol('Queries');
  */
 export const IS_RENDERED = Symbol('IsRendered');
 /**
+ * Key of the method of a `CustomElement` telling whether it has not started yet, waiting for its first connection or
+ * its hydration: the effects its host directives create meanwhile, through its constructor, start with them.
+ */
+export const STARTS_LATER = Symbol('StartsLater');
+/**
  * Key of the method of a `CustomElement` rendered on the server starting its hydration, once the component rendering it
  * has adopted its element and set its inputs, as inserting the element connects a component rendered in the browser.
  */

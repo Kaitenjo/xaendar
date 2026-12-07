@@ -1,16 +1,20 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
+import { EMPTY_LAYOUT, _scope } from '../context/context.util';
 import { _createComponent } from '../create-component/create-component.util';
 import { registerLeave } from '../leave/leave.util';
 import { onLeave } from '../on-leave/on-leave.util';
+import { _defineRender } from '../render-registry/render-registry.util';
 import { _readPageTransferState } from '../transfer-state/transfer-state.util';
 import { _getComponentRuntime, _setComponentRuntime } from './component-runtime.util';
 
 class ProbeElement extends CustomElement { }
+_defineRender(ProbeElement, () => _scope(null, EMPTY_LAYOUT));
 customElements.define('runtime-probe', ProbeElement);
 
 class ProbeDirective extends CustomDirective { }
@@ -65,9 +69,13 @@ describe('component runtime', () => {
     const fn = vi.fn();
     const target = document.createElement('div');
 
+    // Created before the connection, which starts it
     const dispose = element.effect(fn);
+    expect(runtime.effect).not.toHaveBeenCalled();
+    document.body.appendChild(element);
     const created = element.createComponent(ProbeElement, { target });
     dispose();
+    element.remove();
 
     expect(fn).not.toHaveBeenCalled();
     expect(runtime.effect).toHaveBeenCalledWith(fn, undefined);
@@ -80,6 +88,7 @@ describe('component runtime', () => {
     const runtime = createRuntime();
     previous = _setComponentRuntime(runtime);
     const directive = new ProbeDirective();
+    directive[SET_DIRECTIVE_ELEMENT] = document.createElement('div');
     const fn = vi.fn();
     const target = document.createElement('div');
 

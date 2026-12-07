@@ -311,7 +311,7 @@ describe('CustomDirective', () => {
     });
 
     describe('created before the connection', () => {
-      it('can be created in the constructor and in a field initializer, and is disposed on disconnection', async () => {
+      it('can be created in the constructor and in a field initializer, starts at the connection and is disposed on disconnection', async () => {
         const state = new Signal.State(0);
         const runs = new Array<string>();
         const onCleanup = vi.fn();
@@ -324,14 +324,57 @@ describe('CustomDirective', () => {
           }
         });
 
-        expect(runs).toEqual(['field 0', 'constructor 0']);
+        expect(runs).toEqual([]);
         const context = connect(directive);
+        expect(runs).toEqual(['field 0', 'constructor 0']);
         state.set(1);
         await flush();
         expect(runs).toEqual(['field 0', 'constructor 0', 'field 1', 'constructor 1']);
 
         clear(context);
         expect(onCleanup).toHaveBeenCalledTimes(2);
+      });
+
+      it('starts once its element is set, before onInit, and subscribes nothing for a directive never connected', () => {
+        const state = new Signal.State(0);
+        const calls = new Array<string>();
+        class Probe extends TestDirective {
+          constructor() {
+            super();
+            this.effect(() => calls.push(`${this.element.tagName} ${state.get()}`));
+          }
+
+          public override onInit(): void {
+            calls.push('onInit');
+          }
+        }
+        create(Probe);
+        expect(Signal.subtle.hasSinks(state)).toBe(false);
+
+        const context = connect(create(Probe));
+        clear(context);
+
+        expect(calls).toEqual(['DIV 0', 'onInit']);
+      });
+
+      it('is disposed by the disposer its constructor kept, before the connection or after it', async () => {
+        const state = new Signal.State(0);
+        const runs = new Array<string>();
+        class Probe extends TestDirective {
+          public readonly stopFirst = this.effect(() => runs.push(`first ${state.get()}`));
+          public readonly stopSecond = this.effect(() => runs.push(`second ${state.get()}`));
+        }
+        const directive = create(Probe);
+        directive.stopFirst();
+
+        const context = connect(directive);
+        directive.stopSecond();
+        state.set(1);
+        await flush();
+        clear(context);
+
+        expect(runs).toEqual(['second 0']);
+        expect(Signal.subtle.hasSinks(state)).toBe(false);
       });
 
       it('is disposed by its disposer before the connection, and not again on disconnection', () => {

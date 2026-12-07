@@ -1068,15 +1068,19 @@ describe('CustomElement', () => {
   });
 
   describe('effect', () => {
-    it('creates again at a reinsertion an effect created before the first connection, until its disposer is called', async () => {
+    it('starts at the connection an effect created before it, and creates it again at a reinsertion until its disposer is called', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
       const onCleanup = vi.fn();
       const { element } = createWithHooks({});
       const dispose = element.effect(() => spy(state.get()), { onCleanup });
-      expect(spy.mock.calls).toEqual([[0]]);
+      state.set(1);
+      await flush();
+      expect(spy).not.toHaveBeenCalled();
+      state.set(0);
 
       document.body.appendChild(element);
+      expect(spy.mock.calls).toEqual([[0]]);
       element.remove();
       expect(onCleanup).toHaveBeenCalledOnce();
 
@@ -1137,33 +1141,252 @@ describe('CustomElement', () => {
       document.body.appendChild(element);
       element.remove();
 
-      expect(calls).toEqual(['first', 'second', 'onInit', 'second', 'onInit']);
+      expect(calls).toEqual(['second', 'onInit', 'second', 'onInit']);
     });
 
-    it('creates again an effect of an element rendered on the server removed before it hydrates', () => {
+    it('starts an effect created before the first connection once the inputs are set, before onInit', () => {
+      const calls = new Array<string>();
+      const { element } = createWithHooks({ onInit: () => calls.push('onInit') });
+      const values = element as unknown as { value: number };
+      values.value = 0;
+      element.effect(() => calls.push(`effect ${values.value}`));
+
+      values.value = 1;
+      document.body.appendChild(element);
+      element.remove();
+
+      expect(calls).toEqual(['effect 1', 'onInit']);
+    });
+
+    it('stops its connection when an effect created before it removes the element in its first run', () => {
+      const onInit = vi.fn();
+      const { element, render } = createWithHooks({ onInit });
+      element.effect(() => element.remove());
+
+      document.body.appendChild(element);
+
+      expect(element.isConnected).toBe(false);
+      expect(onInit).not.toHaveBeenCalled();
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('creates no other effect, and keeps none, when one created before it removes the element in its first run', async () => {
+      const state = new Signal.State(0);
+      const runs = new Array<string>();
+      const { element } = createWithHooks({});
+      let first = true;
+      element.effect(() => {
+        runs.push(`a ${state.get()}`);
+        if (first) {
+          first = false;
+          element.remove();
+        }
+      });
+      element.effect(() => runs.push(`b ${state.get()}`));
+
+      document.body.appendChild(element);
+      state.set(1);
+      await flush();
+
+      expect(runs).toEqual(['a 0']);
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+
+      // Inserted again, both start
+      document.body.appendChild(element);
+      expect(runs).toEqual(['a 0', 'a 1', 'b 1']);
+      element.remove();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('creates its effects once when one created before it moves the element in its first run, whose disposers dispose them', async () => {
+      const state = new Signal.State(0);
+      const runs = new Array<string>();
+      const { element } = createWithHooks({});
+      const other = document.createElement('div');
+      document.body.appendChild(other);
+      let first = true;
+      element.effect(() => {
+        runs.push(`a ${state.get()}`);
+        if (first) {
+          first = false;
+          other.appendChild(element);
+        }
+      });
+      const disposeSecond = element.effect(() => runs.push(`b ${state.get()}`));
+
+      document.body.appendChild(element);
+      expect(element.parentNode).toBe(other);
+      state.set(1);
+      await flush();
+      expect(runs).toEqual(['a 0', 'a 0', 'b 0', 'a 1', 'b 1']);
+
+      disposeSecond();
+      state.set(2);
+      await flush();
+      expect(runs.slice(5)).toEqual(['a 2']);
+
+      element.remove();
+      other.remove();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('subscribes nothing for an element never inserted, as a clone', () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const { element } = createWithHooks({});
+      element.effect(() => spy(state.get()));
+      const clone = element.cloneNode() as unknown as TestElement;
+      clone.effect(() => spy(state.get()));
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('disposes for good an effect created before the first connection whose first run calls its disposer', async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const onCleanup = vi.fn();
+      const { element } = createWithHooks({});
+      const dispose: NoArgsVoidFunction = element.effect(() => {
+        spy(state.get());
+        dispose();
+      }, { onCleanup });
+
+      document.body.appendChild(element);
+      state.set(1);
+      await flush();
+      expect(spy.mock.calls).toEqual([[0]]);
+      expect(onCleanup).toHaveBeenCalledOnce();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+
+      element.remove();
+      document.body.appendChild(element);
+      expect(spy).toHaveBeenCalledOnce();
+      element.remove();
+    });
+
+    it('does not create an effect created before the first connection that the first run of an earlier one disposed', () => {
+      const calls = new Array<string>();
+      const { element } = createWithHooks({});
+      let disposeSecond: NoArgsVoidFunction = () => undefined;
+      element.effect(() => {
+        calls.push('first');
+        disposeSecond();
+      });
+      disposeSecond = element.effect(() => calls.push('second'));
+
+      document.body.appendChild(element);
+      element.remove();
+      document.body.appendChild(element);
+      element.remove();
+
+      expect(calls).toEqual(['first', 'first']);
+    });
+
+    it('starts at its connection an effect of an element rendered on the server, not while it waits for the component holding it', () => {
       const spy = vi.fn();
       const name = `x-base-${counter++}`;
       const klass = class extends CustomElement { };
       _defineRender(klass, () => createContext());
-      customElements.define(name, klass);
       const host = document.createElement('div');
-      const shadowRoot = host.attachShadow({ mode: 'open' });
-      shadowRoot.innerHTML = `<${name} data-xd-client></${name}>`;
-      const element = shadowRoot.firstChild as unknown as TestElement;
-      element.effect(spy);
-      expect(spy).toHaveBeenCalledOnce();
-
-      // Waiting for the component holding it, then removed
+      const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(name)) as unknown as TestElement;
+      // Upgraded holding the mark of an element the server rendered, inside a shadow root no component adopted: it waits
+      element.setAttribute('data-xd-client', '');
       document.body.appendChild(host);
+      customElements.define(name, klass);
+      element.effect(spy);
+      expect(spy).not.toHaveBeenCalled();
+
+      // Removed while waiting for the component holding it
       host.remove();
       element.remove();
       document.body.appendChild(element);
 
-      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy).toHaveBeenCalledOnce();
       element.remove();
     });
 
-    it('disposes the effects the constructors of its host directives created, removed before it hydrates', async () => {
+    it('starts no host directive, nor itself, once a host directive created before it removes it in its first run', async () => {
+      const state = new Signal.State(0);
+      const calls = new Array<string>();
+      const First = class extends CustomDirective {
+        public readonly stop = this.effect(() => {
+          calls.push(`first ${state.get()}`);
+          this.element.remove();
+        });
+
+        public onInit(): void {
+          calls.push('first onInit');
+        }
+      };
+      const Second = class extends CustomDirective {
+        public readonly stop = this.effect(() => calls.push(`second ${state.get()}`));
+
+        public onInit(): void {
+          calls.push('second onInit');
+        }
+      };
+      const klass = class extends CustomElement {
+        public onInit(): void {
+          calls.push('onInit');
+        }
+      };
+      Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { hostDirectives: [First, Second] } });
+      _defineRender(klass, () => createContext());
+      const name = `x-base-${counter++}`;
+      customElements.define(name, klass);
+      const element = document.createElement(name);
+
+      document.body.appendChild(element);
+      state.set(1);
+      await flush();
+
+      expect(calls).toEqual(['first 0']);
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('starts again the effects its host directives created before it started, at each insertion', async () => {
+      const state = new Signal.State(0);
+      const runs = new Array<string>();
+      const Directive = class extends CustomDirective {
+        constructor() {
+          super();
+          this.effect(() => runs.push(`own ${state.get()}`));
+        }
+
+        public watch(fn: () => void): void {
+          this.effect(fn);
+        }
+      };
+      const klass = class extends CustomElement {
+        constructor() {
+          super();
+          (this.hostDirectives.get(Directive) as InstanceType<typeof Directive>).watch(() => runs.push(`watched ${state.get()}`));
+        }
+      };
+      Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { hostDirectives: [Directive] } });
+      _defineRender(klass, () => createContext());
+      const name = `x-base-${counter++}`;
+      customElements.define(name, klass);
+
+      // Never inserted: nothing runs
+      document.createElement(name);
+      expect(runs).toEqual([]);
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+
+      const element = document.createElement(name);
+      document.body.appendChild(element);
+      element.remove();
+      document.body.appendChild(element);
+      state.set(1);
+      await flush();
+      expect(runs).toEqual(['own 0', 'watched 0', 'own 0', 'watched 0', 'own 1', 'watched 1']);
+
+      element.remove();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('subscribes nothing for the effects the constructors of its host directives created, removed before it hydrates', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
       const Directive = class extends CustomDirective {
@@ -1183,11 +1406,11 @@ describe('CustomElement', () => {
       document.body.appendChild(host);
       element.remove();
       host.remove();
-      expect(spy.mock.calls).toEqual([[0]]);
       state.set(1);
       await flush();
 
-      expect(spy.mock.calls).toEqual([[0]]);
+      expect(spy).not.toHaveBeenCalled();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
     });
 
     it('can be created in onInit, before the first render', async () => {
@@ -1214,11 +1437,24 @@ describe('CustomElement', () => {
       const onBeforeRun = vi.fn();
       const onAfterRun = vi.fn();
       const { element } = createWithHooks({});
+      document.body.appendChild(element);
 
       element.effect(() => undefined, { onBeforeRun, onAfterRun });
 
       expect(onBeforeRun).toHaveBeenCalledOnce();
       expect(onAfterRun).toHaveBeenCalledOnce();
+      element.remove();
+    });
+
+    it('forwards the options to the effect it starts at the connection', () => {
+      const onBeforeRun = vi.fn();
+      const { element } = createWithHooks({});
+      element.effect(() => undefined, { onBeforeRun });
+
+      document.body.appendChild(element);
+
+      expect(onBeforeRun).toHaveBeenCalledOnce();
+      element.remove();
     });
 
     it('is disposed on disconnection', async () => {
@@ -1278,7 +1514,7 @@ describe('CustomElement', () => {
     });
 
     describe('created outside of a connection', () => {
-      it('is disposed by its disposer before the connection', () => {
+      it('is never created once its disposer is called before the connection', () => {
         const onCleanup = vi.fn();
         const run = vi.fn();
         const { element } = createWithHooks({});
@@ -1286,10 +1522,10 @@ describe('CustomElement', () => {
 
         dispose();
         document.body.appendChild(element);
-
-        expect(run).toHaveBeenCalledOnce();
-        expect(onCleanup).toHaveBeenCalledOnce();
         element.remove();
+
+        expect(run).not.toHaveBeenCalled();
+        expect(onCleanup).not.toHaveBeenCalled();
       });
     });
   });

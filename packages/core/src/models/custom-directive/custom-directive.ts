@@ -1,5 +1,5 @@
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_STAGE, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_STAGE, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
@@ -8,6 +8,7 @@ import { _getComponentRuntime } from '../../utils/component-runtime/component-ru
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
+import { keepInstanceEffect, releaseInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
@@ -35,8 +36,9 @@ export abstract class CustomDirective<T extends Element = Element> {
   /**
    * The active template execution context for this directive instance,
    * holding all identifier bindings and registered cleanup functions.
-   * Until the connection it is a staging context, holding the effects created in the constructor or in a field
-   * initializer: they are moved to the context of the element when the directive is connected.
+   * Until the connection it is a staging context, holding the components created in the constructor or in a field
+   * initializer, and the effects created once its element is set: they are moved to the context of the element when
+   * the directive is connected. The effects created before are kept apart until then (see {@link effect}).
    */
   private _context = _scope(null, EMPTY_LAYOUT);
 
@@ -117,10 +119,15 @@ export abstract class CustomDirective<T extends Element = Element> {
    *   and the components created via {@link createComponent} are registered on it, so they are disposed when it is cleared.
    */
   public [DIRECTIVE_CONNECT](context: _Context): void {
-    // The effects and the components created before the connection wait in the staging context: they move to the one of the element
+    // What was created before the connection waits in the staging context: it moves to the one of the element
     const staging = this._context;
     this._context = context;
     moveTo(staging, context);
+    // The effects created before it starts start once its inputs are bound, before `onInit`
+    if (!startInstanceCreations(this, this.constructor.name, context)) {
+      // One of them removed the component it is a host directive of, or moved it, whose nested connection started it
+      return;
+    }
 
     // A handler `onInit` registers with `onLeave` marks the scope of the element
     const previous = startDirective(context);
@@ -167,7 +174,11 @@ export abstract class CustomDirective<T extends Element = Element> {
   /**
    * Creates a signal effect bound to the lifecycle of this directive:
    * it is disposed automatically when the directive is disconnected.
-   * It can be called at any time: in the constructor, in a field initializer, or in `onInit`.
+   * It can be called at any time: in the constructor, in a field initializer, or in `onInit`. One created in the
+   * constructor or in a field initializer starts when the directive starts, once its inputs are bound and its element
+   * set, before `onInit`: the directive of an element never inserted subscribes nothing. So does one a host directive
+   * creates before its component starts, called by the constructor of the component; it starts again each time the
+   * component is inserted again after its removal.
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
@@ -179,6 +190,15 @@ export abstract class CustomDirective<T extends Element = Element> {
     // Code resuming once the directive is disconnected: its context, cleared, would never dispose the effect
     if (this._context === DISCONNECTED_CONTEXT) {
       return disposeNothing;
+    }
+
+    /*
+      Created by its constructor or a field initializer, before the runtime sets its element, or, for a host directive,
+      before its component starts, by the constructor of the component: started by the connection
+    */
+    if (this._element === undefined || (this._exposedEvents !== undefined && (this._element as unknown as CustomElement)[STARTS_LATER]())) {
+      const kept = keepInstanceEffect(this, fn, options);
+      return () => releaseInstanceEffect(this._context, kept);
     }
 
     // The effect itself is the cleanup: no function is created only to dispose it

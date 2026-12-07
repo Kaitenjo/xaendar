@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_STAGE, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_STAGE, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
@@ -20,7 +20,7 @@ import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.u
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
-import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, restartInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
+import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
@@ -48,18 +48,6 @@ function stageHostDirective(this: _Context, directive: CustomDirective): void {
 }
 
 /**
- * Starts a host directive of a component in the context the component gives its host directives, which the function is
- * called on (see `HostDirectives.forEach`): a function of the module, so that starting them allocates neither a closure
- * nor an iterator.
- *
- * @param this - The context of the host directives.
- * @param directive - The directive.
- */
-function connectHostDirective(this: _Context, directive: CustomDirective): void {
-  directive[DIRECTIVE_CONNECT](this);
-}
-
-/**
  * Tells a host directive of a component the component rendered.
  *
  * @param directive - The directive.
@@ -70,7 +58,8 @@ function renderedHostDirective(directive: CustomDirective): void {
 
 /**
  * Stops a host directive of a component being destroyed, its error reported in a microtask so that the other ones stop
- * too.
+ * too. The effects created before it started, which the clearing of its context disposes next, are created again at
+ * the next connection.
  *
  * @param directive - The directive.
  */
@@ -80,6 +69,8 @@ function disconnectHostDirective(directive: CustomDirective): void {
   } catch (error) {
     reportError(error);
   }
+
+  stopInstanceCreations(directive);
 }
 
 /**
@@ -230,15 +221,15 @@ export class CustomElement extends HTMLElement {
    * Creates a signal effect bound to the lifecycle of this component:
    * it is disposed automatically when the component is disconnected.
    * It can be called at any time: in the constructor, in a field initializer, or in `onInit` before the first render.
-   * One created before the first connection, in the constructor or in a field initializer, is created again when the
-   * component is inserted again after its removal, as `onInit` runs again, until its disposer is called.
+   * One created before the first connection, in the constructor or in a field initializer, is created only when the
+   * component is inserted, once its inputs are set, before `onInit`, and again each time it is inserted again after its
+   * removal, as `onInit` runs again, until its disposer is called: an element never inserted, as a clone, subscribes
+   * nothing. Called once the component is removed (code resuming after an `await`), it creates nothing: `onInit` runs
+   * again when the component is inserted again.
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
    * @param options - Optional settings forwarded to the underlying effect.
-   * Called once the component is removed (code resuming after an `await`), it creates nothing: `onInit` runs again when
-   * the component is inserted again.
-   *
    * @returns A function that disposes the effect ahead of the disconnection. It does nothing when the effect is
    *   already disposed: when it is called a second time, or after the disconnection.
    */
@@ -248,15 +239,19 @@ export class CustomElement extends HTMLElement {
       return disposeNothing;
     }
 
-    // The effect itself is the cleanup: no function is created only to dispose it
-    const effect = _getComponentRuntime().effect(fn, options);
-    addOwnCleanup(this._context, effect);
-    // Before its first connection: no code of the component runs again to create it after a removal
+    /*
+      Before its first connection: created by the connection, so that an element never connected (a clone, an element
+      created and dropped) subscribes nothing, and again by the one following a removal, since no code of the component
+      runs again to create it
+    */
     if (this._state === 'idle' || this._state === 'hydrating') {
-      const kept = keepInstanceEffect(this, fn, options, effect);
+      const kept = keepInstanceEffect(this, fn, options);
       return () => releaseInstanceEffect(this._context, kept);
     }
 
+    // The effect itself is the cleanup: no function is created only to dispose it
+    const effect = _getComponentRuntime().effect(fn, options);
+    addOwnCleanup(this._context, effect);
     return () => releaseCleanup(this._context, effect);
   }
 
@@ -381,6 +376,31 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * Tells whether the element has not started yet, waiting for its first connection or for its hydration: the effects
+   * its host directives create meanwhile, called by its constructor, are kept until they start (see `CustomDirective`).
+   *
+   * @returns `true` until it starts.
+   */
+  public [STARTS_LATER](): boolean {
+    return this._state === 'idle' || this._state === 'hydrating';
+  }
+
+  /**
+   * Starts a host directive of a component being connected, the component being the one the function is called on (see
+   * `HostDirectives.forEach`): a function of the class, so that starting them allocates neither a closure nor an
+   * iterator. Does nothing once one started before removed the component (destroyed: its host directives stopped) or
+   * moved it (its nested connection started them).
+   *
+   * @param this - The component.
+   * @param directive - The directive.
+   */
+  private static _connectHostDirective(this: CustomElement, directive: CustomDirective): void {
+    if (this._state === 'rendering') {
+      directive[DIRECTIVE_CONNECT](this._hostDirectivesContext!);
+    }
+  }
+
+  /**
    * Called by the browser engine each time the element is inserted into the DOM.
    *
    * An element rendered on the server inside the shadow root of another component waits for it: that component adopts
@@ -435,6 +455,7 @@ export class CustomElement extends HTMLElement {
       case 'hydrating':
         clear(this._context, false);
         stopInstanceCreations(this);
+        this.hostDirectives.forEach(stopInstanceCreations);
         this._clearHostDirectivesContext();
         // Its trigger would keep the element observed, and held, for good
         if (HYDRATION && this.hasAttribute(_HYDRATE_ATTRIBUTE)) {
@@ -545,8 +566,6 @@ export class CustomElement extends HTMLElement {
       _checkExposedFields(this);
     }
 
-    // Inserted again after its removal: what the constructor created is created again, before `onInit`, as at first
-    restartInstanceCreations(this, this.constructor.name, this._context);
     if (hydrating) {
       restoreServerInputs(this);
       // The root of a page, or a component a static one renders: no component adopting it took its inline style
@@ -650,15 +669,30 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Starts the host directives, then the component, invoking its `onInit`: right before its render, or alone for a
-   * customized built-in element without a template, whose effects and components stay in the context they are created in.
+   * Starts the effects the constructor of the component created, its host directives, then the component, invoking its
+   * `onInit`: right before its render, or alone for a customized built-in element without a template, whose effects and
+   * components stay in the context they are created in.
    *
    * @throws The error of the code of the component.
    */
   private _start(): void {
     this._state = 'rendering';
+    /*
+      The effects its constructor created start once its inputs are set, before its host directives and its `onInit`, and
+      again after a removal: started while it renders, the code they run creates effects and components as `onInit` does
+    */
+    startInstanceCreations(this, this.constructor.name, this._context);
+    // Removed or moved by one of them, as by `onInit` (see `_connect`): destroyed, or started by the nested connection
+    if (this._state !== 'rendering') {
+      return;
+    }
+
     // The host directives are started before the component, so its `onInit` finds them ready, in the context they have
-    this.hostDirectives.forEach(connectHostDirective, this._hostDirectivesContext);
+    this.hostDirectives.forEach(CustomElement._connectHostDirective, this);
+    // Removed or moved by one of them
+    if (this._state !== 'rendering') {
+      return;
+    }
 
     this.onInit?.();
   }
