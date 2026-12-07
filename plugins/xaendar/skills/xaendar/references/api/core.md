@@ -146,7 +146,7 @@ Registers the function called when an `@if`, `@switch`, `@for` or structural dir
 createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component>
 ```
 
-Creates a component outside of any component or directive (the root of an application in `main.ts`, a component mounted from a service), with the same options as the method but `target` required. The component belongs to nothing: it lives until `ref.destroy()`, which removes it and disposes the effects binding its inputs. Inside a component or a directive use `this.createComponent`, which destroys it along with them. On the server it constructs the component without rendering it.
+Creates a component outside of any component or directive (the root of an application in `main.ts`, a component mounted from a service), with the same options as the method but `target` required. The component belongs to nothing: it lives until `ref.destroy()`, which removes it and disposes the effects binding its inputs; created while the content of a `@try` renders, it stays when the content throws, its errors not caught. Inside a component or a directive use `this.createComponent`, which destroys it along with them. On the server it constructs the component without rendering it.
 
 ### createScope (function)
 
