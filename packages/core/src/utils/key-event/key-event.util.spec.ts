@@ -38,6 +38,15 @@ describe('_isKey()', () => {
     expect(_isKey(event, 'keya', 0)).toBe(false);
   });
 
+  it('ignores the modifier a filter by code names, on either side', () => {
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', shiftKey: true }), 'shiftleft', 0, true)).toBe(true);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Control', code: 'ControlRight', ctrlKey: true }), 'controlright', 0, true)).toBe(true);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Alt', code: 'AltLeft', altKey: true }), 'altleft', 0, true)).toBe(true);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Meta', code: 'MetaRight', metaKey: true }), 'metaright', 0, true)).toBe(true);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', shiftKey: true, ctrlKey: true }), 'shiftleft', 0, true)).toBe(false);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', shiftKey: true }), 'arrowleft', 0, true)).toBe(false);
+  });
+
   it('matches no filter for an event without key', () => {
     expect(_isKey(new Event('keydown') as KeyboardEvent, 'enter', 0)).toBe(false);
     expect(_isKey(new KeyboardEvent('keydown'), 'enter', 0, true)).toBe(false);
