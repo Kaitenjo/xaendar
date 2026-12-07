@@ -165,6 +165,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.",
+    page: 'templates/element-refs'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] @else must follow the block of an @if or of an @else if',
     page: 'templates/if'
   },
@@ -221,6 +226,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Parser',
     message: "[Parser] 'user(); as u' must be a single expression, got '; as u' after 'user()'.",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component',
     page: 'templates/expressions'
   },
   {
@@ -936,11 +946,6 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'TypeChecker',
     message: '[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables',
-    page: 'templates/element-refs'
-  },
-  {
-    phase: 'TypeChecker',
-    message: "Cannot redeclare block-scoped variable 'field'.",
     page: 'templates/element-refs'
   },
   {

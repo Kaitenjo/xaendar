@@ -5555,9 +5555,13 @@
       "cause": "Un element ref letto dall’espressione di track di un @for.",
       "fix": "Traccia l’item, una sua proprietà, oppure $index."
     },
-    "Cannot redeclare block-scoped variable 'field'.": {
-      "cause": "Due element ref o template con lo stesso nome nello stesso scope, o uno con il nome di una variabile del @for che lo racchiude.",
-      "fix": "Rinominane uno: uno scope annidato (un blocco, la riga di un @for) può riusare il nome."
+    "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.": {
+      "cause": "Due element ref, due @let o un ref e un @let con lo stesso nome in uno scope, o uno con il nome di una variabile del blocco che lo apre: l’item, un alias o una variabile implicita di un @for, un parametro del template, l’errore di un @catch o di un @error.",
+      "fix": "Rinominane uno: uno scope annidato (un blocco, la riga di un @for, il contenuto di un template) può riusare il nome. Solo i template possono condividere un nome."
+    },
+    "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
+      "cause": "Un’espressione annidata così a fondo (migliaia di operatori, chiamate o parentesi in catena, spesso generate) che compilarla esaurirebbe lo stack.",
+      "fix": "Dividila in più @let, oppure calcolala in un membro del componente."
     },
     "[TypeChecker] Template \"row\" is declared among HTML elements, and its content cannot be rendered among SVG elements: declare it in the namespace it is rendered in": {
       "cause": "Un @render dentro un <svg> (o un <math>) di un template dichiarato tra elementi HTML, o viceversa: il contenuto viene creato nel namespace della dichiarazione. La build lo segnala anche come [Generator].",
