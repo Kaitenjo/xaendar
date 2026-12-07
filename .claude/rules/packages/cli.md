@@ -20,6 +20,6 @@ The `xd` CLI (`commander`, `src/commands/`).
 
 ## Workspaces and libraries
 
-- `libs` of a workspace's `xaendar.json` is keyed by package name. `generate library` is refused inside a workspace; `add library` writes nothing when `tsconfig.json` is not plain JSON. `test` looks for specs in the whole workspace.
+- `libs` of a workspace's `xaendar.json` is keyed by package name. `generate library` is refused inside a workspace; `add library` writes nothing when `tsconfig.json` is not plain JSON, unless it has the paths of the library already (`hasLibraryPaths`, reading comments and trailing commas as TypeScript does): it then leaves the file as it is. `test` looks for specs in the whole workspace.
 - A workspace has one `node_modules`, next to its `xaendar.json`: `createCachePlugin` puts Vite's `cacheDir` there (unless configured) and `test` Vitest's `fsModuleCachePath`, also from a library folder, whose own `package.json` would otherwise get a `node_modules` of caches.
 - `build` in a workspace builds every library in `libs` order, or the one named by package or folder; a library builds after the workspace libraries it depends on (`dependencies`/`peerDependencies`) and receives their builds. Cycles and `build <library>` outside a workspace exit with an error.
