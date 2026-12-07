@@ -19,6 +19,14 @@ import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
  * The elements watched by the triggers of a block none of which watches the elements of its `@placeholder`: none.
  */
 const NO_ELEMENTS: readonly Element[] = Object.freeze([]);
+/**
+ * The blocks whose modules loaded once, by their constant: a block rendered again finds them loaded, and shows no
+ * `@loading` while its load settles.
+ *
+ * N.B. Deliberate, to save memory: one entry per block of a template, never per instance, in a weak set, since the
+ * constant of the block is never written.
+ */
+const loadedBlocks = new WeakSet<DeferBlock>();
 
 /**
  * Renders a `@defer` block: its `@placeholder`, if any, until the first of its triggers fires, then its content, once
@@ -267,7 +275,18 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
  * @returns The load.
  */
 function load(run: DeferRun): Promise<unknown> {
-  return run.loaded ??= run.block.load!();
+  if (!run.loaded) {
+    run.loaded = run.block.load!();
+    // Settled before a trigger renders the content (a prefetch), the load shows no @loading
+    run.loaded.then(() => {
+      run.settled = true;
+      loadedBlocks.add(run.block);
+    }, () => {
+      run.settled = true;
+    });
+  }
+
+  return run.loaded;
 }
 
 /**
@@ -334,12 +353,13 @@ function complete(run: DeferRun): void {
 }
 
 /**
- * Shows the `@loading` of a block, unless its modules have already loaded.
+ * Shows the `@loading` of a block, unless its modules have already loaded, by this block or by another one rendering
+ * the same block before.
  *
  * @param run - The block, which declares a `@loading`.
  */
 function showLoading(run: DeferRun): void {
-  if (!run.settled) {
+  if (!run.settled && !loadedBlocks.has(run.block)) {
     show(run, 'loading', run.block.loading);
     run.loadingEnd = performance.now() + (run.block.loadingMinimum ?? 0);
   }

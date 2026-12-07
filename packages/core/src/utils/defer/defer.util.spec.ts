@@ -337,6 +337,34 @@ describe('_defer', () => {
       expect(element.innerHTML).toBe('<b></b><!--defer-->');
     });
 
+    it('shows no @loading for modules already loaded, by a prefetch or by the block rendered before', async () => {
+      const prefetched = parent();
+      const block = { triggers: ['interaction'], load: () => Promise.resolve(), content: part('b'), placeholder: part('button'), loading: part('progress'), loadingMinimum: 500 } as const;
+      _defer(prefetched, createRoot(), null, { ...block, prefetch: ['load'] });
+      await armed();
+      await flush();
+      prefetched.querySelector('button')!.click();
+      expect(prefetched.innerHTML).toBe('<button></button><!--defer-->');
+      await flush();
+      expect(prefetched.innerHTML).toBe('<b></b><!--defer-->');
+
+      // The same block rendered twice, as by an @if showing it again
+      const first = parent();
+      const again = parent();
+      _defer(first, createRoot(), null, block);
+      await armed();
+      first.querySelector('button')!.click();
+      expect(first.innerHTML).toBe('<progress></progress><!--defer-->');
+      _defer(again, createRoot(), null, block);
+      await armed();
+      await flush();
+      again.querySelector('button')!.click();
+
+      expect(again.innerHTML).toBe('<button></button><!--defer-->');
+      await flush();
+      expect(again.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
     it('keeps the @placeholder while the modules load without a @loading', async () => {
       const element = parent();
       let loaded!: () => void;
