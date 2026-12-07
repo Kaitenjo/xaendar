@@ -65,7 +65,9 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * sharing the same template and signals import the very same module, which is therefore
  * compiled and bundled only once. Signals are sorted so their declaration order doesn't matter.
  * The class members named like a global identifier change the compiled code as well, so they are
- * encoded too, sorted, only when there are any.
+ * encoded too, sorted, only when there are any. The names are identifiers, written as they are: they hold no
+ * character a query reserves, and the browser percent-encodes the others (`größe`), which the dev server decodes back
+ * into the same id, where it would decode a name written encoded into another one, a second module of the template.
  *
  * The trailing `lang.js` query flag makes the id look like a JavaScript request to the
  * extension-based checks of the dev server (same convention used by Vue SFC sub-modules).
@@ -77,7 +79,7 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  */
 export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = []): string {
   const path = escapeModulePath(toPosixPath(templatePath));
-  const encode = (names: readonly string[]) => [...names].sort().map(encodeURIComponent).join(',');
+  const encode = (names: readonly string[]) => [...names].sort().join(',');
   const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
   return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}&lang.js`;
 }

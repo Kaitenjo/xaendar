@@ -140,6 +140,16 @@ describe('createTemplateModuleSpecifier()', () => {
     expect(decodeURI(specifier)).toBe(specifier);
   });
 
+  it('writes the names as they are, which the URL decoding of the dev server keeps, the ones the browser encodes included', () => {
+    const specifier = createTemplateModuleSpecifier('/foo.html', ['größe', '$count'], ['ñame']);
+
+    expect(specifier).toBe('virtual:xaendar-template:/foo.html?signals=$count,größe&shadowing=ñame&lang.js');
+    // The URL the browser requests, which the dev server decodes
+    const requested = new URL(`/@id/__x00__${specifier}`, 'http://localhost');
+    expect(decodeURI(requested.pathname + requested.search)).toBe(`/@id/__x00__${specifier}`);
+    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: ['ñame'] });
+  });
+
   it('does not mutate the given signals', () => {
     const signals = ['b', 'a'];
     createTemplateModuleSpecifier('/foo.html', signals);
