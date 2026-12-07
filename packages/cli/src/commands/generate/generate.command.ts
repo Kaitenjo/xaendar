@@ -42,25 +42,26 @@ export function generateCommand(): Command {
 
 /**
  * Generates a component, in a library of the workspace when one is named or holds the path: in the sources of the
- * library by default, and exported by its entry.
+ * library by default, and exported by its entry. The workspace is the one holding the path, the working directory when
+ * none is given, as the project whose style the component takes.
  *
  * @param name - The name of the component.
  * @param options - The path of the component, whether to replace an existing one, and the library it belongs to.
  */
 function generateWorkspaceComponent(name: string, options: { path?: string, force?: boolean, library?: string }): void {
   const cwd = process.cwd();
-  const project = readProject(cwd);
   let path = options.path ? resolve(options.path) : cwd;
+  const project = readProject(path);
   let library: ResolvedLibrary | undefined;
   if (options.library === undefined) {
     library = project && findProjectLibrary(project, path);
   } else {
     if (!project) {
-      console.error(`✖  No workspace holds ${cwd}: create one with xd generate library ${options.library}.`);
+      console.error(`✖  No workspace holds ${path}: create one with xd generate library ${options.library}.`);
       process.exit(1);
     }
 
-    library = findProjectLibrary(project, cwd, options.library)!;
+    library = findProjectLibrary(project, path, options.library)!;
     // Outside of the folder of the library, the component goes beside its entry
     if (!options.path && findProjectLibrary(project, cwd)?.name !== library.name) {
       path = dirname(library.entry);

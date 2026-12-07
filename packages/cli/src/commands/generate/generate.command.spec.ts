@@ -91,6 +91,19 @@ describe('generateCommand()', () => {
     cwd.mockRestore();
   });
 
+  it('generates a component of the library holding the path, from outside of its workspace', () => {
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(resolve('/elsewhere'));
+    vi.mocked(readProject).mockImplementation(dir => dir.startsWith(WORKSPACE.dir) ? WORKSPACE : undefined);
+
+    generateCommand().parse(['component', 'ui-badge', '-p', SOURCES], { from: 'user' });
+    generateCommand().parse(['component', 'ui-chip', '-p', SOURCES, '-l', 'ui'], { from: 'user' });
+
+    expect(readProject).toHaveBeenCalledWith(SOURCES);
+    expect(addLibraryExport).toHaveBeenNthCalledWith(1, resolve(SOURCES, 'public-api.ts'), resolve(SOURCES, 'ui-badge', 'ui-badge.xd.component.ts'));
+    expect(addLibraryExport).toHaveBeenNthCalledWith(2, resolve(SOURCES, 'public-api.ts'), resolve(SOURCES, 'ui-chip', 'ui-chip.xd.component.ts'));
+    cwd.mockRestore();
+  });
+
   it('generates a component of the project, outside of the libraries of its workspace', () => {
     vi.mocked(readProject).mockReturnValue(WORKSPACE);
 
