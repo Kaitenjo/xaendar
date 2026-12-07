@@ -56,6 +56,13 @@ describe('parseCast', () => {
       expect(parse(type)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: '{ value as '.length, end: '{ value as '.length + 'unknown as '.repeat(43).length + 'unknown'.length } }));
     });
 
+    it('rejects as many casts as an expression may nest on the whole type, the value they cast nested too deep', () => {
+      const type = `${'unknown as '.repeat(255)}B`;
+
+      expect(parse(`${'unknown as '.repeat(254)}B`)).not.toThrow();
+      expect(parse(type)).toThrow(expect.objectContaining({ message: TOO_DEEP, cause: { start: '{ value as '.length, end: '{ value as '.length + type.length } }));
+    });
+
     it('rejects a type exhausting the stack of the parser of TypeScript, on the whole type', () => {
       const type = `${'('.repeat(100000)}B${')'.repeat(100000)}`;
 

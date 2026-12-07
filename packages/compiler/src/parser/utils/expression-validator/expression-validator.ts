@@ -228,13 +228,16 @@ export function parseTemplateCode(prefix: string, text: string, suffix: string, 
  * @param node - The root of the tree.
  * @param start - The offset of the template the text starts at, which the error points at for a node starting before
  *   it, in the code around the text (the value of `x as A as B`, whose casts start with it).
- * @throws An `Error` carrying the span in the template of the first node nested too deep as `cause`, when known.
+ * @throws An `Error` carrying the span in the template of the first node nested too deep as `cause`, when known: the
+ *   whole tree, from the text on, when that node is in the code around the text (the `x` of `x as A as B`, nested in
+ *   every cast).
  */
 export function assertNestingDepth(node: Node, start: number): void {
   visitDepth = 0;
   const nested = findNestedTooDeep(node);
   if (nested) {
-    const span = getTemplateSpan(nested);
+    const nestedSpan = getTemplateSpan(nested);
+    const span = nestedSpan && nestedSpan.end <= start ? getTemplateSpan(node) : nestedSpan;
     throw new Error(TOO_DEEP_MESSAGE, { cause: span && { start: Math.max(span.start, start), end: span.end } });
   }
 }
