@@ -61,4 +61,26 @@ describe('parseImport', () => {
   it('throws for an invalid specifier', () => {
     expect(() => run(['1nvalid'])).toThrow('Invalid import specifier "1nvalid".');
   });
+
+  it.each([
+    ['a reserved word', '@import { A as class } from \'./a\';', 'class'],
+    ['the default export without alias', '@import { default } from \'./a\';', 'default']
+  ])('rejects a local name that is %s, which no expression could read', (_description, template, local) => {
+    expect(() => new Parser(template, new Lexer(template).tokenize()).parse()).toThrow(expect.objectContaining({
+      detail: `'${local}' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`,
+      span: { start: template.lastIndexOf(local), end: template.lastIndexOf(local) + local.length }
+    }));
+  });
+
+  it.each([
+    ['in one statement', '@import { A as B, C as B } from \'./a\';', 'C'],
+    ['in two statements', '@import { A } from \'./a\';\n@import { A } from \'./b\';', 'A']
+  ])('rejects a local name imported twice %s, which the generated module would declare twice', (_description, template, imported) => {
+    const local = template.slice(template.lastIndexOf('{') + 1, template.lastIndexOf('}')).trim().split(' ').pop()!;
+
+    expect(() => new Parser(template, new Lexer(template).tokenize()).parse()).toThrow(expect.objectContaining({
+      detail: `'${local}' is already imported: import it once, or give this import another name with as, e.g. { ${imported} as other }`,
+      span: { start: template.lastIndexOf(local), end: template.lastIndexOf(local) + local.length }
+    }));
+  });
 });

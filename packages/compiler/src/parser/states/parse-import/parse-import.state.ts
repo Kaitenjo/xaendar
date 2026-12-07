@@ -8,16 +8,19 @@ import type { MaybeASTNodeWithSpan } from '../../types/maybe-ast-node-with-span.
 import { ASTNodeType } from '../../types/node.enum';
 import { ImportNode } from '../../types/nodes/import-node.type';
 import { ImportSpecifier } from '../../types/nodes/import-specifier.type';
+import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
 
 /**
  * Parses an `@import` statement.
  *
  * Extracts specifiers with optional aliases and maps them to structured
- * `ImportSpecifier` objects. Supports:
+ * `ImportSpecifier` objects, each local name once in the template. Supports:
  * - `foo` → imported: 'foo', local: 'foo'
  * - `foo as bar` → imported: 'foo', local: 'bar'
  * - `default as D` → imported: 'default', local: 'D'
  * - `* as ns` → imported: '*', local: 'ns'
+ *
+ * @throws If a specifier is not valid, or its local name is already imported.
  */
 export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, _token: ImportPathToken): MaybeASTNodeWithSpan<ImportNode> {
   const specifiers = new Array<ImportSpecifier>();
@@ -28,6 +31,11 @@ export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
     const { parts: [rawSpecifier], span, lazy: lazySpecifier } = cursor.getCurrentToken<ImportToken>().value;
     lazy = lazySpecifier === true;
     const specifier = parseSpecifier(rawSpecifier, cursor.findSpan(rawSpecifier.trim(), span.start).start);
+    if (cursor.importedNames.has(specifier.local)) {
+      throw new Error(`'${specifier.local}' is already imported: import it once, or give this import another name with as, e.g. { ${specifier.imported} as other }`, { cause: specifier.localSpan });
+    }
+
+    cursor.importedNames.add(specifier.local);
     specifiers.push(specifier);
   }
 
@@ -55,9 +63,28 @@ export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
  * @param raw - The raw specifier string (may include 'as' alias).
  * @param offset - The offset of the trimmed specifier in the template.
  * @returns An `ImportSpecifier` with `imported` and `local` fields and their spans.
- * @throws If the specifier format is invalid.
+ * @throws If the specifier format is invalid, or its local name is a reserved word (`class`, `default`…), which no
+ *   expression could read nor the generated module import.
  */
 export function parseSpecifier(raw: string, offset: number): ImportSpecifier {
+  const specifier = matchSpecifier(raw, offset);
+  const { local, localSpan } = specifier;
+  if (!isValidIdentifier(local)) {
+    throw new Error(`'${local}' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`, { cause: localSpan });
+  }
+
+  return specifier;
+}
+
+/**
+ * Reads the names of an import specifier.
+ *
+ * @param raw - The raw specifier string (may include 'as' alias).
+ * @param offset - The offset of the trimmed specifier in the template.
+ * @returns The specifier.
+ * @throws If the specifier format is invalid.
+ */
+function matchSpecifier(raw: string, offset: number): ImportSpecifier {
   const trimmed = raw.trim();
   // Namespace import: `* as ns`
   const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);

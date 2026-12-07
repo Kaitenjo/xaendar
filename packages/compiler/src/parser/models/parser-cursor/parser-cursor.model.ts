@@ -27,6 +27,11 @@ export class ParserCursor extends Cursor {
    */
   public namespace: ElementNamespace = 'html';
   /**
+   * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
+   * module would declare twice.
+   */
+  public readonly importedNames = new Set<string>();
+  /**
    * Representation of the current token.
    *
    * - `index`: absolute index within the token array

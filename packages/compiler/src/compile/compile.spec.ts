@@ -30,11 +30,11 @@ describe('compile', () => {
 
   it('generates only the type-check result when signals are not provided', async () => {
     const cache = createCache();
-    const result = await compile('@import { A, default } from \'./a\'\n{heading}', { baseDir: '/base', cache });
+    const result = await compile('@import { A, default as D } from \'./a\'\n{heading}', { baseDir: '/base', cache });
 
     expect(result).toMatchObject({ text: 'function typeCheck() {\n  root.heading;\n}' });
     expect(cache.getImport).toHaveBeenCalledWith('A', 'A', '/base', './a');
-    expect(cache.getImport).toHaveBeenCalledWith('default', 'default', '/base', './a');
+    expect(cache.getImport).toHaveBeenCalledWith('default', 'D', '/base', './a');
   });
 
   it('compiles the custom elements of other libraries matching the customElements patterns like native elements', async () => {
