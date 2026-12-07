@@ -63,7 +63,7 @@ Resolves in a task of its own, once the effects, template updates and queries (a
 getDeferBlocks(host: Element): DeferBlockFixture[]
 ```
 
-The `@defer` blocks the component of `host` renders in its shadow root, in render order (nested ones once rendered, destroyed ones left out).
+The `@defer` blocks of the template of the component of `host`, in render order, wherever they render: its shadow root, an element `@@portal` moved, another component rendering one of its templates (nested ones once rendered, destroyed ones left out).
 
 ### setDeferBlockBehavior (function)
 
