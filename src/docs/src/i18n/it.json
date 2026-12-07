@@ -5055,9 +5055,17 @@
       "cause": "Un blocco, un @render o un elemento con una direttiva strutturale dentro <textarea>, <title> o un elemento raw text (<xmp>, <noscript>…), il cui contenuto il parser HTML legge come testo: i commenti che lo marcano nell’HTML del server verrebbero mostrati, e inviati con un form.",
       "fix": "Calcola il testo con un’interpolazione, o sposta il blocco attorno all’elemento."
     },
-    "[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only": {
-      "cause": "Un elemento dentro <textarea>, <title> o un elemento raw text (<xmp>, <iframe>…), il cui contenuto il parser HTML legge come testo: il browser che renderizza il template crea l’elemento, mentre l’HTML del server ne mostrerebbe i tag come testo. Solo un <noscript> può contenere elementi, che un agente senza script legge come HTML.",
+    "[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only": {
+      "cause": "Un elemento dentro <textarea>, <title>, un elemento raw text (<xmp>, <iframe>…) o un <noscript>, il cui contenuto il parser HTML legge come testo (un <noscript> nel browser che esegue gli script, quello che idrata la pagina): il browser che renderizza il template crea l’elemento, mentre l’HTML del server ne contiene i tag come testo, che l’idratazione non può adottare.",
       "fix": "Scrivi solo testo e interpolazioni, calcolando il testo con un’espressione, ad esempio <textarea>{ bold ? '*' + text + '*' : text }</textarea>, o sposta l’elemento fuori."
+    },
+    "[Parser] <DIV> is read by the parser of the browser as <div>: write <div>": {
+      "cause": "Un tag scritto diversamente da come il parser del browser chiama l’elemento: un elemento HTML o MathML non in minuscolo (<DIV>, <SVG>, <My-Card>), un elemento SVG non chiamato come lo chiama il parser (<clippath> per <clipPath>, <foreignobject>). Il browser dà il proprio nome all’elemento scritto dal server, mentre il codice che renderizza il template creerebbe l’elemento come è scritto, che nessuno stile, query o idratazione trova, o un elemento HTML che non disegna nulla per un <SVG>.",
+      "fix": "Scrivi il tag come indica il messaggio: in minuscolo, tranne gli elementi SVG con lettere maiuscole (clipPath, foreignObject, linearGradient, feGaussianBlur…)."
+    },
+    "[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding=\"text/html\"": {
+      "cause": "Un <annotation-xml> il cui encoding è in binding o scritto da un ramo di un conditional binding: il parser del browser ne legge il contenuto come HTML per text/html o application/xhtml+xml, come MathML altrimenti, mentre il codice che renderizza il template ne crea il contenuto in un namespace scelto alla compilazione.",
+      "fix": "Scrivi l’encoding come attributo statico, ad esempio <annotation-xml encoding=\"text/html\">, e renderizza due elementi con @if se varia."
     },
     "[Parser] @for has at most three sections, separated by \";\": write its aliases in the third one, separated by \",\", e.g. 'i = $index, c = $count'.": {
       "cause": "Un @for con una quarta sezione, come in track item; i = $index; c = $count: verrebbe ignorata, con i suoi alias.",
@@ -5102,6 +5110,10 @@
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "Uno <style> o uno <script> in un template, ovunque, anche in un <svg> o in un <template> standard.",
       "fix": "Sposta gli stili nello stylesheet del componente (styleUrl), il codice nella sua classe."
+    },
+    "[Parser] <plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>": {
+      "cause": "Un <plaintext> in un template: il parser del browser non lo chiude mai, quindi tutto ciò che segue il suo tag di apertura nell’HTML del server, compreso il resto del componente e della pagina, diventerebbe il suo testo.",
+      "fix": "Mostra un testo preformattato con <pre>, il cui testo { value } esegue l’escape."
     },
     "[TypeChecker] Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set \"security\": { \"rejectUnsafeBindings\": false } in xaendar.json to allow it.": {
       "cause": "Un valore collegato a un attributo che il browser esegue, o che toglie una restrizione: un attributo event handler (on…), srcdoc, sandbox, allow… di un <iframe>, l’attributeName di un’animazione SVG o i valori di una che anima un href, l’http-equiv di un <meta> o il content del suo refresh.",

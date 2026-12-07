@@ -255,7 +255,17 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: the HTML of the server would show it as text. Write text and interpolations only',
+    message: '[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <DIV> is read by the parser of the browser as <div>: write <div>',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"',
     page: 'templates/overview'
   },
   {
@@ -616,6 +626,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <plaintext> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>',
     page: 'templates/binding'
   },
   {
