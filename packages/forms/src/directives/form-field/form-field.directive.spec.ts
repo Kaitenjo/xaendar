@@ -224,4 +224,12 @@ describe('FormFieldDirective', () => {
     expect(() => apply(document.createElement('div'))).toThrow('FormFieldDirective is applied to <div>, which is neither a native field (<input>, <select>, <textarea>) nor a component declaring FormAssociatedDirective among its host directives');
     expect(() => apply(new Impostor())).toThrow('which is neither a native field');
   });
+
+  it('is destroyed without error once onInit threw, as the runtime destroys it all the same', () => {
+    const control = new FormFieldDirective();
+    control[core._SET_DIRECTIVE_ELEMENT] = document.createElement('div');
+    expect(() => control.onInit()).toThrow('which is neither a native field');
+
+    expect(() => control.onDestroy()).not.toThrow();
+  });
 });

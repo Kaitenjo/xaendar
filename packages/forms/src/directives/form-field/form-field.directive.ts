@@ -198,11 +198,17 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Stops listening to the form, and removes the errors the directive gave the field.
+   * Stops listening to the form, and removes the errors the directive gave the field. Nothing to stop when `onInit`
+   * threw, the element being no field: the runtime destroys the directive all the same.
    */
   public onDestroy(): void {
-    this._target.form?.removeEventListener('reset', this._onReset);
-    this._target.setCustomErrors(NO_FORM_ERRORS);
-    this._target.destroy();
+    const target = this._target as FormFieldTarget | undefined;
+    if (!target) {
+      return;
+    }
+
+    target.form?.removeEventListener('reset', this._onReset);
+    target.setCustomErrors(NO_FORM_ERRORS);
+    target.destroy();
   }
 }
