@@ -363,6 +363,30 @@ describe('the variables of a template', () => {
     expect(root.querySelector('b')).toBe(first);
   });
 
+  it('gives a parameter its default value while its argument is undefined, following the signals it reads only then', async () => {
+    class Labels extends CustomElement {
+      public label = signal<string | undefined>(undefined);
+      public suffix = signal('!');
+    }
+    const template = '<template item(value: string, mark: string = \'*\' + suffix())><b>{ value }{ mark }</b></template>@render item(\'a\', label())';
+    const { element, root } = await mount(template, Labels, ['label', 'suffix']);
+    expect(texts(root, 'b')).toEqual(['a*!']);
+
+    element.suffix.set('?');
+    await flush();
+    expect(texts(root, 'b')).toEqual(['a*?']);
+
+    element.label.set('#');
+    await flush();
+    element.suffix.set('.');
+    await flush();
+    expect(texts(root, 'b')).toEqual(['a#']);
+
+    element.label.set(undefined);
+    await flush();
+    expect(texts(root, 'b')).toEqual(['a*.']);
+  });
+
   it('gives an event handler the current value of a variable, after the row is reused', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }]);

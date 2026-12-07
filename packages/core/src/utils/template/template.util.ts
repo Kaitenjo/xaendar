@@ -1,8 +1,9 @@
-import { BRANCH, COMPONENT, CONTENT, HEADER, PARENT, POSITION } from '../../costants';
+import { BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, PARENT, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/effect/effect';
 import { untracked } from '../../signals/untracked';
 import type { _BoundTemplate } from '../../types/bound-template.type';
 import type { _Context } from '../../types/context.type';
+import type { Effect } from '../../types/effect.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';
@@ -22,9 +23,10 @@ const boundTemplates = new WeakMap<_Context, _BoundTemplate | _BoundTemplate[]>(
 
 /**
  * Declares a parameter with a default value in the context of an instance of a template: the value of its argument, or,
- * when the `@render` leaves the argument out, its default value, computed as the value of a `@let` (see `_let`), so that
- * it is computed again when a signal or another parameter it reads changes. An argument passed as `undefined` is not
- * left out: the parameter holds `undefined`.
+ * when the `@render` leaves the argument out or passes `undefined`, as a JavaScript function takes it, and as the
+ * type-check reads it, its default value, computed as the value of a `@let` (see `_let`), so that it is computed again
+ * when a signal or another parameter it reads changes. A later argument giving a value stops it, one giving `undefined`
+ * computes it again (see `updateInstance`).
  *
  * @param context - The context of the instance.
  * @param params - The values of the arguments the `@render` passes, in the order of the parameters.
@@ -34,9 +36,9 @@ const boundTemplates = new WeakMap<_Context, _BoundTemplate | _BoundTemplate[]>(
  */
 export function _parameter(context: _Context, params: readonly unknown[], binding: LetBinding): void {
   const slot = binding.variable;
-  const index = slot - HEADER;
-  if (index < params.length) {
-    context[slot] = params[index];
+  const value = params[slot - HEADER];
+  if (value !== undefined) {
+    context[slot] = value;
     return;
   }
 
@@ -215,7 +217,12 @@ function isWithin(scope: _Context, ancestor: _Context): boolean {
 }
 /**
  * Writes the new values of the arguments into the parameters of an instance, the slots following its header, then
- * refreshes it with the identifiers of the ones that changed, if any.
+ * refreshes it with the identifiers of the ones that changed, if any. A parameter with a default value takes it for an
+ * argument `undefined` (see `writeParameter`).
+ *
+ * N.B. The bindings of the default values are the first ones of the content of the template, in the order of their
+ * parameters, as the compiler writes them first (`_parameter`): each one is found by its slot as the parameters are
+ * visited, with no list of them in the template.
  *
  * @param instance - The context of the instance.
  * @param parameters - The identifiers of the parameters of the template.
@@ -225,10 +232,22 @@ function isWithin(scope: _Context, ancestor: _Context): boolean {
  */
 function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): void {
   let changed: number[] | null = null;
+  const { sites, bindings } = instance[LAYOUT];
+  // The next binding of a default value
+  let next = 0;
   const count = Math.min(values.length, parameters.length);
   for (let i = 0; i < count; i++) {
     const id = parameters[i];
-    if (update(instance, HEADER + i, values[i])) {
+    const site = sites?.[next] as LetBinding | undefined;
+    let written: boolean;
+    if (site?.variable === HEADER + i) {
+      next++;
+      written = writeParameter(instance, site, bindings! + site.effect!, values[i]);
+    } else {
+      written = update(instance, HEADER + i, values[i]);
+    }
+
+    if (written) {
       changed ? changed.push(id) : changed = [id];
     }
   }
@@ -236,4 +255,47 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
   if (changed) {
     refresh(instance, changed);
   }
+}
+
+/**
+ * Writes the new value of the argument of a parameter with a default value, as a JavaScript function takes it: a value
+ * stops the binding of the default value, if it runs, so that a signal or a parameter it reads no longer writes the
+ * parameter; `undefined` starts it, unless it runs already, keeping the parameter up to date.
+ *
+ * N.B. The slot of the effect of the binding tells whether it runs: `undefined` when it is not bound (see `_bindSite`),
+ * which a refresh passes over, as the first render leaves it for an argument given. Do not keep it otherwise.
+ *
+ * @param instance - The context of the instance.
+ * @param site - The binding of the default value.
+ * @param slot - The slot of the effect of the binding.
+ * @param value - The value of the argument.
+ * @returns `true` when the parameter holds another value.
+ * @throws The exception thrown by the default value, the parameter keeping its value.
+ */
+function writeParameter(instance: _Context, site: LetBinding, slot: number, value: unknown): boolean {
+  const effect = instance[slot] as Effect | null | undefined;
+  if (value !== undefined) {
+    if (effect !== undefined) {
+      effect?.dispose();
+      instance[slot] = undefined;
+    }
+
+    return update(instance, site.variable, value);
+  }
+
+  if (effect !== undefined) {
+    return false;
+  }
+
+  const previous = instance[site.variable];
+  // The first run initializes the parameter, which tells no change: the refresh of the instance tells it
+  _declare(instance, site.variable, 'let');
+  try {
+    _let(instance, site);
+  } catch (error) {
+    instance[site.variable] = previous;
+    throw error;
+  }
+
+  return !Object.is(previous, instance[site.variable]);
 }

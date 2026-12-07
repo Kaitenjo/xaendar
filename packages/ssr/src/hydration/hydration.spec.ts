@@ -2473,6 +2473,38 @@ describe('templates passed as content', () => {
   });
 });
 
+describe('template parameters with a default value', () => {
+  it('gives a parameter its default value for an argument undefined, as JavaScript does, on the server and in the browser, which adopts it', async () => {
+    /**
+     * A page passing a label undefined to a parameter with a default value, then a label.
+     */
+    class Page extends CustomElement {
+      public label = signal<string | undefined>(undefined);
+    }
+
+    const page = await register('page', Page, () => '<template row(item: string, label: string = \'default\')><b>{ item }-{ label }</b></template><p>@render row(\'a\', label())</p><p>@render row(\'b\')</p>', ['label']);
+    const host = load(await renderToString(page.Server));
+    const root = host.shadowRoot!;
+    const items = Array.from(root.querySelectorAll('b'));
+    expect(items.map(item => item.textContent)).toEqual(['a-default', 'b-default']);
+
+    onServer = false;
+    page.define();
+    await flush();
+
+    expect(Array.from(root.querySelectorAll('b'))).toEqual(items);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    (host as Page).label.set('x');
+    await flush();
+    expect(items.map(item => item.textContent)).toEqual(['a-x', 'b-default']);
+
+    (host as Page).label.set(undefined);
+    await flush();
+    expect(items.map(item => item.textContent)).toEqual(['a-default', 'b-default']);
+  });
+});
+
 describe('@for over iterables, with @empty', () => {
   it('renders the entries of a Map with $count, or the content of the @empty, on the server, and adopts them in the browser', async () => {
     /**

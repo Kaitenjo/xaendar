@@ -339,6 +339,8 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function template_row_0$label(context) {\n  return _read(context, 0, 5).name + this.suffix();\n}');
       expect(code).toContain('function template_row_0$later(context) {\n  return 1;\n}');
+      // The runtime finds the bindings of the default values among the first ones of the content
+      expect(code).toMatch(/const _layout1 = \{[^}]*sites: \[template_row_0\$label\$binding, template_row_0\$later\$binding, template_row_0\$text0\$binding\]/);
     });
 
     it('declares the element refs and the templates of the content of a template in its scope', async () => {
