@@ -4048,7 +4048,7 @@
         },
         "testing": {
           "title": "In the tests",
-          "p1": "<code>@xaendar/core/testing</code> finds the <code>@defer</code> blocks a component renders: <a href=\"#/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks(element)</code></a> returns them in the order they are rendered, each one with the part it shows, <code>state</code>, and <code>render(state)</code>, which shows another part at once. With <a href=\"#/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a>, called before rendering, the triggers never fire, and the test shows each part by hand:",
+          "p1": "<code>@xaendar/core/testing</code> finds the <code>@defer</code> blocks of the template of a component: <a href=\"#/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks(element)</code></a> returns them in the order they are rendered, the ones inside an element <code>@@portal</code> moved included, each one with the part it shows, <code>state</code>, and <code>render(state)</code>, which shows another part at once. With <a href=\"#/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a>, called before rendering, the triggers never fire, and the test shows each part by hand:",
           "p2": "<code>render('complete')</code> waits for the modules of the content, <code>render('error', error)</code> gives the <code>@error</code> the error. A part the block does not declare rejects the promise. Without <code>'manual'</code>, the blocks play through as in the browser: a test fires their triggers."
         },
         "errors": {

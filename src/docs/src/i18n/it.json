@@ -4048,7 +4048,7 @@
         },
         "testing": {
           "title": "Nei test",
-          "p1": "<code>@xaendar/core/testing</code> trova i blocchi <code>@defer</code> che renderizza un componente: <a href=\"#/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks(element)</code></a> li restituisce nell’ordine in cui vengono renderizzati, ognuno con la parte che mostra, <code>state</code>, e <code>render(state)</code>, che ne mostra subito un’altra. Con <a href=\"#/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a>, chiamata prima del render, i trigger non scattano mai, e il test mostra ogni parte a mano:",
+          "p1": "<code>@xaendar/core/testing</code> trova i blocchi <code>@defer</code> del template di un componente: <a href=\"#/it/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks(element)</code></a> li restituisce nell’ordine in cui vengono renderizzati, compresi quelli dentro un elemento che <code>@@portal</code> ha spostato, ognuno con la parte che mostra, <code>state</code>, e <code>render(state)</code>, che ne mostra subito un’altra. Con <a href=\"#/it/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a>, chiamata prima del render, i trigger non scattano mai, e il test mostra ogni parte a mano:",
           "p2": "<code>render('complete')</code> aspetta i moduli del contenuto, <code>render('error', error)</code> passa l’errore all’<code>@error</code>. Una parte che il blocco non dichiara rifiuta la promise. Senza <code>'manual'</code>, i blocchi funzionano come nel browser: è il test a far scattare i loro trigger."
         },
         "errors": {
