@@ -7,7 +7,8 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { IterationVariable } from '../../types/iteration-variable.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
-import { blockAnchor, blockParent, clear, containerSlot, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, update } from '../context/context.util';
+import type { NodeStrategy } from '../../types/node-strategy.type';
+import { blockAnchor, blockParent, clear, clearAbandoned, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _creatingRow } from '../portable/portable.util';
@@ -183,10 +184,18 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
     const rows = new Array<_Context>(items.length);
     // In development, the directives at the top of a row check it as it renders, before the container holds it
     const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+    let rendered = 0;
     try {
-      for (let i = 0; i < items.length; i++) {
-        rows[i] = config.block(parentNode, context, items, i, block.anchor, itemNodeStrategy);
+      for (; rendered < items.length; rendered++) {
+        rows[rendered] = renderRow(config, parentNode, context, items, rendered, block.anchor, itemNodeStrategy);
       }
+    } catch (error) {
+      // The rows rendered before the one throwing, which the container does not hold, are cleared as it is
+      for (let i = 0; i < rendered; i++) {
+        clearAbandoned(rows[i]);
+      }
+
+      throw error;
     } finally {
       if (DEV_MODE) {
         _creatingRow(outer);
@@ -312,7 +321,7 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
       const before = nextReference ? nextReference.previousSibling : parentNode.lastChild;
       const outer = DEV_MODE ? _creatingRow(parentNode) : null;
       try {
-        row = config.block(parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
+        row = renderRow(config, parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
       } catch (error) {
         abandonUpdate(parentContext, container, parentNode, before, nextReference, rows, i, sources, oldRows);
         throw error;
@@ -334,6 +343,34 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
+}
+
+/**
+ * Renders the row of an item. A row whose render throws halfway is cleared, its nodes removed (see `startBlockRender`),
+ * since the container holds a row only once rendered.
+ *
+ * @param config - The `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param parentContext - The context holding the `@for`.
+ * @param items - The items.
+ * @param index - The index of the item.
+ * @param reference - The node the row is rendered before, `null` to append it.
+ * @param nodeStrategy - The strategy the row gets its nodes with.
+ * @returns The scope of the row.
+ * @throws The error of the render of the row.
+ */
+function renderRow(config: ForConfig, parentNode: HTMLElement, parentContext: _Context, items: unknown[], index: number, reference: Node | null, nodeStrategy: NodeStrategy): _Context {
+  const outer = startBlockRender();
+  let row: _Context;
+  try {
+    row = config.block(parentNode, parentContext, items, index, reference, nodeStrategy);
+  } catch (error) {
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
+  return row;
 }
 
 /**

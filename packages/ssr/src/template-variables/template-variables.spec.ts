@@ -472,6 +472,52 @@ describe('the variables of a template', () => {
     }
   });
 
+  it('removes the rows a @for of a branch rendered before one threw, with the branch, rendering them once when it is selected again', async () => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Rows extends CustomElement {
+      public show = signal(false);
+      public suffix = signal('');
+      public failing = true;
+      public reads = 0;
+
+      public check(value: number): string {
+        this.reads++;
+        if (value === 2 && this.failing) {
+          throw new Error('row failed');
+        }
+
+        return this.suffix();
+      }
+    }
+    const { element, root } = await mount('<p>@if (show()) {<b>head</b>@for (x of [1, 2]; track x) {<i>{ x }{ check(x) }</i>}}</p>', Rows, ['show']);
+
+    element.show.set(true);
+    await flush();
+    expect(errors).toEqual([new Error('row failed')]);
+    expect(root.querySelector('p')!.innerHTML).toBe('');
+
+    // The row rendered no longer follows the signals it read
+    const reads = element.reads;
+    element.suffix.set('!');
+    await flush();
+    expect(element.reads).toBe(reads);
+
+    element.failing = false;
+    element.show.set(false);
+    await flush();
+    element.show.set(true);
+    await flush();
+    expect(root.querySelector('p')!.textContent).toBe('head1!2!');
+  });
+
   it('gives an event handler the current value of a variable, after the row is reused', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }]);

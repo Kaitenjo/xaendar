@@ -1133,6 +1133,104 @@ describe('_for with rows leaving', () => {
   });
 });
 
+describe('_for with a row throwing in its first run', () => {
+  /**
+   * Renders a @for of the items given into a list, each row rendering its item with an effect counting the runs reading
+   * a signal, the row of the item `failing` names throwing once rendered.
+   */
+  function renderFailing(items: string[], failing: string, state: { runs: number, source: () => number }): { list: HTMLElement, render: () => void } {
+    const list = document.createElement('ul');
+    const block: ForConfig['block'] = (parentNode, parentContext, values, index, reference) => {
+      const row = itemScope(parentContext);
+      renderItem(parentNode, row, String(values[index]), reference);
+      _bindEffect(row, () => {
+        state.source();
+        state.runs++;
+      }, undefined);
+      if (values[index] === failing) {
+        throw new Error(`${failing} failed`);
+      }
+
+      return row;
+    };
+    return { list, render: () => _for(list, createRoot(), null, { items: () => items, track: (_context, item) => item as string, block, slot: HEADER }) };
+  }
+
+  it('clears the rows rendered before the one throwing and the one throwing, their nodes removed', async () => {
+    const state = { runs: 0, source: signal(0) };
+    const { list, render } = renderFailing(['a', 'b', 'c'], 'b', state);
+
+    expect(render).toThrow('b failed');
+
+    expect(list.querySelectorAll('li')).toHaveLength(0);
+    state.source.set(1);
+    await flush();
+    expect(state.runs).toBe(2);
+  });
+
+  it('removes the nodes a new row throwing in an update rendered without tracking them, as a block of the row not held yet', async () => {
+    const list = document.createElement('ul');
+    const items = signal(['a']);
+    _for(list, createRoot(), null, {
+      items: () => items(),
+      track: (_context, item) => item as string,
+      block: (parentNode, parentContext, values, index, reference) => {
+        const row = itemScope(parentContext);
+        renderItem(parentNode, row, String(values[index]), reference);
+        if (values[index] === 'x') {
+          parentNode.insertBefore(document.createElement('em'), reference);
+          throw new Error('x failed');
+        }
+
+        return row;
+      },
+      slot: HEADER
+    });
+    const errors = new Array<unknown>();
+    const queue = queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    // The row comes after a row kept, then first in the list
+    items.set(['a', 'x']);
+    await flush();
+    items.set(['x', 'a']);
+    await flush();
+    vi.restoreAllMocks();
+
+    expect(errors).toEqual([new Error('x failed'), new Error('x failed')]);
+    expect(list.querySelector('em')).toBeNull();
+  });
+
+  it('leaves the rows to the @try whose content renders, which clears them with their nodes', async () => {
+    const { closeTryScope, openTryScope } = await import('../try-scope/try-scope.util');
+    const state = { runs: 0, source: signal(0) };
+    const { list, render } = renderFailing(['a', 'b'], 'b', state);
+    const scope = openTryScope();
+    try {
+      expect(render).toThrow('b failed');
+    } finally {
+      closeTryScope(scope);
+    }
+
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    state.source.set(1);
+    await flush();
+    expect(state.runs).toBe(4);
+
+    for (const context of scope.contexts) {
+      clear(context);
+    }
+
+    expect(list.querySelectorAll('li')).toHaveLength(0);
+  });
+});
+
 describe('_for with @@portal in its rows', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
