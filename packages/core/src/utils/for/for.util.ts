@@ -544,7 +544,8 @@ function widenBounds(node: Node | null | undefined): void {
  * block of the item, is no longer part of it: it stays where it is.
  *
  * moveBefore keeps the nodes in the document: the components of the row are not disconnected, so they keep their
- * render, their state and their effects. insertBefore would destroy and render them again.
+ * render, their state and their effects. insertBefore would destroy and render them again: only a browser without
+ * moveBefore moves them so, the rows in their order all the same.
  *
  * @param parentNode - The element the item is rendered into.
  * @param first - The first node of the item.
@@ -552,14 +553,15 @@ function widenBounds(node: Node | null | undefined): void {
  * @param reference - The node to move the item before, `null` to move it to the end.
  */
 function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
+  const move = 'moveBefore' in parentNode ? parentNode.moveBefore : parentNode.insertBefore;
   let node = last;
   let previous = node.previousSibling;
-  parentNode.moveBefore(node, reference);
+  move.call(parentNode, node, reference);
   while (node !== first) {
     const moved: Node = previous!;
     previous = moved.previousSibling;
     if (!isLeaving(moved)) {
-      parentNode.moveBefore(moved, node);
+      move.call(parentNode, moved, node);
       node = moved;
     }
   }

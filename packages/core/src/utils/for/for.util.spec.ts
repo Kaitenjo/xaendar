@@ -479,6 +479,22 @@ describe('_for', () => {
     expect(insertBefore).not.toHaveBeenCalled();
   });
 
+  it('moves the nodes with insertBefore in a browser without moveBefore, keeping their order', async () => {
+    const { parent, texts, change } = setup(['a', 'b', 'c'], { body: nestedIf(1) });
+    const insertBefore = vi.spyOn(parent, 'insertBefore');
+    moveBefore.mockClear();
+    delete (Element.prototype as Partial<Element>).moveBefore;
+    try {
+      await change(['c', 'a', 'b']);
+    } finally {
+      Object.assign(Element.prototype, { moveBefore });
+    }
+
+    expect(texts()).toEqual(['c', 'a', 'b']);
+    expect(insertBefore).toHaveBeenCalledTimes(2);
+    expect(moveBefore).not.toHaveBeenCalled();
+  });
+
   describe('moving as few rows as possible', () => {
     const letters = Array.from('abcdefghij');
 
