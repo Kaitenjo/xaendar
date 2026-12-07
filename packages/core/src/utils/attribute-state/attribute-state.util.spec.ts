@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
@@ -117,6 +117,15 @@ describe('attribute state', () => {
     expect(element.hasAttribute('hidden')).toBe(false);
     expect(element.getAttribute('aria-expanded')).toBe('false');
     expect(element.getAttribute('draggable')).toBe('false');
+  });
+
+  it('writes an xlink: attribute of an element of an <svg> in its namespace', () => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    const setAttributeNS = vi.spyOn(element, 'setAttributeNS');
+    createAttributeState(element, 'xlink:href');
+    opine(element, 'xlink:href', runOf(element, COMPONENT, { 'xlink:href': undefined }), '#icon');
+
+    expect(setAttributeNS).toHaveBeenCalledExactlyOnceWith('http://www.w3.org/1999/xlink', 'xlink:href', '#icon');
   });
 
   it('removes the attribute no source has an opinion on only when the sources gave it a text', () => {

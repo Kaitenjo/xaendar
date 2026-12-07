@@ -92,6 +92,31 @@ describe('writeAttribute', () => {
     expect(element.hasAttribute('aria-expanded')).toBe(false);
   });
 
+  it('writes xlink: and xml: attributes of an element of an <svg> or of a <math> in their namespace, as the HTML parser does', () => {
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    const math = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi');
+    const div = document.createElement('div');
+    const setAttributeNS = vi.spyOn(Element.prototype, 'setAttributeNS');
+    try {
+      writeAttribute(use, 'xlink:href', '#icon');
+      writeAttribute(math, 'xml:lang', 'en');
+      writeAttribute(use, 'href', '#other');
+      writeAttribute(div, 'xml:lang', 'en');
+
+      expect(setAttributeNS.mock.calls).toEqual([
+        ['http://www.w3.org/1999/xlink', 'xlink:href', '#icon'],
+        ['http://www.w3.org/XML/1998/namespace', 'xml:lang', 'en']
+      ]);
+    } finally {
+      setAttributeNS.mockRestore();
+    }
+
+    expect(use.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).toBe('#icon');
+    expect(use.getAttribute('href')).toBe('#other');
+    writeAttribute(use, 'xlink:href', null);
+    expect(use.hasAttribute('xlink:href')).toBe(false);
+  });
+
   it('writes the same attribute in a template and through @HostAttribute, for every value and every kind of attribute', () => {
     const expected: Record<string, Array<string | null>> = {
       'hidden': [null, null, '', null, 'text'],

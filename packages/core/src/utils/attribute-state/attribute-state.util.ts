@@ -7,7 +7,7 @@ import type { RenderElementAttribute } from '../../types/render-element-attribut
 import { ensureElementSources, getElementSources, getHostRuns } from '../element-sources/element-sources.util';
 import { entrySize, findEntry, insertEntry, removeEntry } from '../source-rank/source-rank.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
-import { _attributeValue } from '../write-attribute/write-attribute.util';
+import { _attributeValue, setAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
  * The values of the template of an element whose attributes are all merged, before it binds any (see
@@ -347,6 +347,6 @@ function writeResolved(element: Element, name: string, before: unknown, value: u
 
   const text = _attributeValue(name, value);
   if (element.getAttribute(name) !== text) {
-    text === null ? element.removeAttribute(name) : element.setAttribute(name, text);
+    text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
   }
 }

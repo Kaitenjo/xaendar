@@ -76,6 +76,14 @@ export const SVG_NS = 'http://www.w3.org/2000/svg';
  */
 export const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 /**
+ * Namespace of the XLink attributes of SVG, `xlink:href` among them.
+ */
+export const XLINK_NS = 'http://www.w3.org/1999/xlink';
+/**
+ * Namespace of the `xml:` attributes, `xml:lang` and `xml:space`.
+ */
+export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+/**
  * Key of the internal setter the template runtime invokes to give a directive the
  * element it is applied to, before starting it (see `CustomDirective`).
  */

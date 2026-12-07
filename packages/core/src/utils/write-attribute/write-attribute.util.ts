@@ -1,3 +1,5 @@
+import { MATHML_NS, SVG_NS, XLINK_NS, XML_NS } from '../../costants';
+
 /**
  * The enumerated attributes whose keywords include `false` (lowercase), which a boolean writes as `"true"` or `"false"`
  * instead of adding or removing them: `contenteditable="false"`, `draggable="false"`, `spellcheck="false"` and
@@ -47,8 +49,34 @@ export function _attributeValue(name: string, value: unknown): string | null {
 export function writeAttribute(element: Element, name: string, value: unknown): void {
   const text = _attributeValue(name, value);
   if (element.getAttribute(name) !== text) {
-    text === null ? element.removeAttribute(name) : element.setAttribute(name, text);
+    text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
   }
+}
+
+/**
+ * Sets the text of an attribute: in its namespace for `xlink:` and `xml:` on an element of an `<svg>` or of a `<math>`
+ * (`xlink:href`, `xml:lang`), where the HTML parser puts them, as in the HTML of the server; `setAttribute` would create
+ * an attribute without namespace, which SVG ignores (`<use xlink:href>` would draw nothing). The others, and an attribute
+ * the element already holds, which keeps its namespace, are set with `setAttribute`. `getAttribute` and `removeAttribute`
+ * find them by their qualified name.
+ *
+ * @param element - The element.
+ * @param name - The name of the attribute, as the template writes it.
+ * @param text - The text.
+ */
+export function setAttributeText(element: Element, name: string, text: string): void {
+  const namespace = element.namespaceURI === SVG_NS || element.namespaceURI === MATHML_NS ? attributeNamespace(name) : null;
+  namespace ? element.setAttributeNS(namespace, name, text) : element.setAttribute(name, text);
+}
+
+/**
+ * Gives the namespace an attribute of a foreign element is in, by its prefix.
+ *
+ * @param name - The name of the attribute.
+ * @returns The XLink or the XML namespace, `null` for an attribute without one of their prefixes.
+ */
+function attributeNamespace(name: string): string | null {
+  return name.startsWith('xlink:') ? XLINK_NS : name.startsWith('xml:') ? XML_NS : null;
 }
 
 /**
