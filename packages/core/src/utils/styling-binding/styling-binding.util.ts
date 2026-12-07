@@ -70,14 +70,20 @@ export function _setExpressionStyling(context: _Context, target: Element | Bindi
     return;
   }
 
-  // The values the slot keeps share the copy of an equal string the slot of another element keeps (see `internStyling`)
-  if (Array.isArray(values)) {
-    for (let i = 0; i < values.length; i++) {
-      values[i] = internStyling(values[i]);
+  /*
+    The values the slot keeps share the copy of an equal string the slot of another element keeps (see `internStyling`).
+    Only the array `evaluate` built is written into: the value of a lone expression may be an array of the application,
+    frozen or shared
+  */
+  const built = evaluatesSeveral(styling);
+  if (built) {
+    const computed = values as unknown[];
+    for (let i = 0; i < computed.length; i++) {
+      computed[i] = internStyling(computed[i]);
     }
   }
 
-  const kept = Array.isArray(values) ? values : internStyling(values);
+  const kept = built ? values : internStyling(values);
   const previous = context[target + 1];
   // `null` tells the values of a run from the empty slot of a binding never run
   context[target + 1] = kept ?? null;
@@ -346,25 +352,33 @@ function createSources(element: Element, attribute: _RenderStyling['name']): Ele
  * @param styling - The binding.
  * @returns The value of the only expression, or the values of all of them, in an array of the exact length.
  */
-function evaluate(context: _Context, { string, values }: _RenderStyling): unknown {
+function evaluate(context: _Context, styling: _RenderStyling): unknown {
+  const { string, values } = styling;
   const component = context[COMPONENT];
-  if (!values) {
-    return string!.call(component, context);
-  }
-
-  if (!string && values.length === 1) {
-    return values[0].call(component, context);
+  if (!evaluatesSeveral(styling)) {
+    return (values ? values[0] : string!).call(component, context);
   }
 
   const offset = string ? 1 : 0;
-  const computed = new Array<unknown>(offset + values.length);
+  const computed = new Array<unknown>(offset + values!.length);
   if (string) {
     computed[0] = string.call(component, context);
   }
 
-  for (let i = 0; i < values.length; i++) {
-    computed[offset + i] = values[i].call(component, context);
+  for (let i = 0; i < values!.length; i++) {
+    computed[offset + i] = values![i].call(component, context);
   }
 
   return computed;
+}
+
+/**
+ * Tells whether {@link evaluate} gives the values of a binding in an array it builds, the string first: when it has
+ * several expressions. The value of a lone expression is given as it is.
+ *
+ * @param styling - The binding.
+ * @returns Whether the binding has several expressions.
+ */
+function evaluatesSeveral({ string, values }: _RenderStyling): boolean {
+  return !!values && (!!string || values.length !== 1);
 }

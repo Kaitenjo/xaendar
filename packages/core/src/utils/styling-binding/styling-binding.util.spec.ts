@@ -587,6 +587,20 @@ describe('the strings the slots keep', () => {
     expect(_internedStylingCount()).toBe(before + 2);
   });
 
+  it('never write into an array the only expression of a binding gives, frozen or not', () => {
+    const frozen = stylingOf({ name: 'class', keys: ['has-error'], values: [() => Object.freeze(['required'])] });
+    const scope = scopeOf(frozen);
+    const element = document.createElement('div');
+    expect(() => _setReactiveStyling(scope, element, frozen)).not.toThrow();
+    expect(element.className).toBe('has-error');
+
+    const set = vi.fn(() => true);
+    const array = new Proxy([['a', 'b'].join('-')], { set });
+    const string = stylingOf({ name: 'class', string: () => array });
+    _setReactiveStyling(scopeOf(string), document.createElement('div'), string);
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('are kept as they are once the cache is full, which keeps the ones it holds', () => {
     internStyling('held');
     for (let i = 0; _internedStylingCount() < 512; i++) {
