@@ -7,7 +7,7 @@ import type { Effect } from '../../types/effect.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { _Template } from '../../types/template.type';
-import { _declare, blockAnchor, blockParent, clear, containerSlot, getNodeStrategy, holdInstance, refresh, update } from '../context/context.util';
+import { _declare, blockAnchor, blockParent, clear, containerSlot, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { _let } from '../let/let.util';
 
 /**
@@ -185,7 +185,8 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
 
 /**
  * Renders the instance of a `@render`, getting its nodes with the strategy of the context rendering it. The parent of
- * its context is the scope declaring the template.
+ * its context is the scope declaring the template. An instance whose render throws halfway is cleared, its nodes
+ * removed (see `startBlockRender`): the container holds none.
  *
  * @param context - The context rendering the instance.
  * @param container - The first slot of the container of the `@render`.
@@ -193,10 +194,21 @@ function replaceInstance(context: _Context, container: number, bound: _BoundTemp
  * @param owner - The scope declaring the template.
  * @param values - The values of the arguments.
  * @returns The context of the instance.
+ * @throws The error of the render, once the instance is cleared.
  */
 function renderInstance(context: _Context, container: number, template: _Template, owner: _Context, values: readonly unknown[]): _Context {
   const position = context[container + POSITION] as Node;
-  return context[container + CONTENT] = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+  const outer = startBlockRender();
+  let instance: _Context;
+  try {
+    instance = template.render(blockParent(position) as Element, owner, blockAnchor(position), values, getNodeStrategy(context));
+  } catch (error) {
+    endBlockRender(outer, true);
+    throw error;
+  }
+
+  endBlockRender(outer, false);
+  return context[container + CONTENT] = instance;
 }
 
 /**

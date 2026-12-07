@@ -12,7 +12,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
-import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
+import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, endBlockRender, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, startBlockRender, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -131,6 +131,74 @@ describe('_scope', () => {
     _scope(null, EMPTY_LAYOUT);
 
     expect(scope.contexts).toEqual([created]);
+  });
+});
+
+describe('startBlockRender', () => {
+  /**
+   * Creates the scope of a block holding a node in a parent, with an effect counting its runs.
+   */
+  function renderBlock(parentNode: Element, counter: { runs: number, source: () => number }): _Context {
+    const scope = _scope(null, layoutOf([], 1));
+    mountNode(document.createElement('span'), parentNode, scope, null, HEADER);
+    _bindEffect(scope, () => {
+      counter.source();
+      counter.runs++;
+    }, undefined);
+    return scope;
+  }
+
+  it('clears the first scope a render throwing created, its nodes and its effects, and only that one', async () => {
+    const { signal } = await import('../../signals');
+    const counter = { runs: 0, source: signal(0) };
+    const parentNode = document.createElement('div');
+    const kept = renderBlock(parentNode, counter);
+
+    const outer = startBlockRender();
+    const block = renderBlock(parentNode, counter);
+    const inner = _scope(block, layoutOf([], 1));
+    mountNode(document.createElement('b'), parentNode, inner, null, HEADER);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('<span></span><b></b>');
+    expect(block[PARENT_NODE]).toBeNull();
+    counter.source.set(1);
+    await flush();
+    expect(counter.runs).toBe(3);
+    expect(kept[PARENT_NODE]).toBe(parentNode);
+  });
+
+  it('keeps the scope of a render that ended, and holds the scope of each render nested in another one', () => {
+    const parentNode = document.createElement('div');
+    const outer = startBlockRender();
+    const first = _scope(null, layoutOf([], 1));
+    mountNode(document.createElement('i'), parentNode, first, null, HEADER);
+
+    const nested = startBlockRender();
+    const second = _scope(first, layoutOf([], 1));
+    mountNode(document.createElement('b'), parentNode, second, null, HEADER);
+    endBlockRender(nested, true);
+    expect(parentNode.innerHTML).toBe('<i></i>');
+
+    const ended = startBlockRender();
+    const third = _scope(first, layoutOf([], 1));
+    mountNode(document.createElement('u'), parentNode, third, null, HEADER);
+    endBlockRender(ended, false);
+
+    endBlockRender(outer, false);
+    expect(parentNode.innerHTML).toBe('<i></i><u></u>');
+  });
+
+  it('clears nothing when the render threw before creating a scope, the render holding it still waiting for its own', () => {
+    const parentNode = document.createElement('div');
+    const outer = startBlockRender();
+    endBlockRender(startBlockRender(), true);
+
+    const scope = _scope(null, layoutOf([], 1));
+    mountNode(document.createElement('i'), parentNode, scope, null, HEADER);
+    endBlockRender(outer, true);
+
+    expect(parentNode.innerHTML).toBe('');
   });
 });
 

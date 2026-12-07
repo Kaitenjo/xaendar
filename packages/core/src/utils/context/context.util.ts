@@ -207,6 +207,12 @@ let renderingComponent: object | undefined;
 let renderedRoot: _Context | null = null;
 
 /**
+ * The scope the render of a block running now created first, its own: `null` until it creates it, `undefined` while no
+ * render of a block waits for it (see {@link startBlockRender}).
+ */
+let blockScope: _Context | null | undefined;
+
+/**
  * Creates the scope of an instance of a block: an array of the exact length of its layout, holding its header, then
  * the slots of its variables and of its nodes, empty until the block fills them. Created in the first render of the
  * content of a `@try`, it is collected by the `@try`, which clears it when the content throws (see `_try`).
@@ -241,6 +247,11 @@ export function _scope(parent: _Context | null, layout: _ScopeLayout, nodeStrate
   // The root of the render running, its first scope: held until the render ends, so that a render throwing disposes it
   if (!parent && !renderedRoot && component === renderingComponent && component !== undefined) {
     renderedRoot = scope;
+  }
+
+  // The scope of the block rendering, its first one: held until the render ends, so that a render throwing clears it
+  if (blockScope === null) {
+    blockScope = scope;
   }
 
   captureContext(scope);
@@ -280,6 +291,40 @@ export function renderComponent(component: CustomElement, render: RenderFunction
   } finally {
     renderingComponent = outerComponent;
     renderedRoot = outerRoot;
+  }
+}
+
+/**
+ * Starts the render of a block whose scope its container receives only once the render returns it, as an instance of a
+ * template: the first scope the render creates, its own (the function rendering a block creates it first), is held
+ * until {@link endBlockRender}, which clears it when the render throws halfway, removing its nodes and stopping its
+ * effects, its listeners and the components it holds so far, instead of leaving them in the DOM and alive for good,
+ * referenced by nothing. The scopes of the blocks inside it not registered in their containers yet are not reached.
+ *
+ * N.B. Deliberate, to save memory: the scope is kept in a variable of the module for the time of the render, the one of
+ * the render holding it restored at its end, instead of a list of the scopes created or a closure per render. Do not
+ * collect them.
+ *
+ * @returns What {@link endBlockRender} restores once the render ends: the state of the render of the block holding it.
+ */
+export function startBlockRender(): _Context | null | undefined {
+  const outer = blockScope;
+  blockScope = null;
+  return outer;
+}
+
+/**
+ * Ends the render of a block started by {@link startBlockRender}: when it threw, the scope it created, if any, is
+ * cleared, its nodes removed.
+ *
+ * @param outer - What {@link startBlockRender} returned.
+ * @param failed - Whether the render threw.
+ */
+export function endBlockRender(outer: _Context | null | undefined, failed: boolean): void {
+  const scope = blockScope;
+  blockScope = outer;
+  if (failed && scope) {
+    clear(scope);
   }
 }
 

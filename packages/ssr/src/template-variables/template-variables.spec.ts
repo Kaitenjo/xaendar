@@ -387,6 +387,48 @@ describe('the variables of a template', () => {
     expect(texts(root, 'b')).toEqual(['a*.']);
   });
 
+  it('removes the instance of a template whose render throws halfway, which stops following the signals it read, and renders the next template given', async () => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Picker extends CustomElement {
+      public which = signal('none');
+      public count = signal(1);
+      public user = signal<{ name: string } | null>(null);
+      public marks = 0;
+
+      public mark(value: number): number {
+        this.marks++;
+        return value;
+      }
+    }
+    const template = [
+      '<template ok()><b>ok</b></template><template bad()><i>{ mark(count()) }</i><u>{ user()!.name }</u></template>',
+      '@let shown = which() === \'ok\' ? ok : which() === \'bad\' ? bad : null;',
+      '<p>@render shown()</p>'
+    ].join('');
+    const { element, root } = await mount(template, Picker, ['which', 'count', 'user']);
+
+    element.which.set('bad');
+    await flush();
+    expect(errors).toHaveLength(1);
+    expect(root.querySelector('p')!.innerHTML).toBe('');
+
+    element.count.set(2);
+    await flush();
+    expect(element.marks).toBe(1);
+
+    element.which.set('ok');
+    await flush();
+    expect(root.querySelector('p')!.innerHTML).toBe('<b>ok</b>');
+  });
+
   it('gives an event handler the current value of a variable, after the row is reused', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }]);

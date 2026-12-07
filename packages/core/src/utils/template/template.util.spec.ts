@@ -579,6 +579,66 @@ describe('_renderTemplate of an expression giving the template', () => {
     separator.mockRestore();
   });
 
+  it('clears an instance whose render throws halfway, its nodes and its effects, and renders the next template given', async () => {
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    const tick = signal(0);
+    let runs = 0;
+    const broken: _Template = {
+      render: (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+        const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+        mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
+        _bindEffect(context, () => {
+          tick();
+          runs++;
+        }, context);
+        throw new Error('broken');
+      },
+      parameters: []
+    };
+    const { template } = createTemplate();
+    const declarationContext = _scope(null, HOLDER);
+    const rowContext = createRow(declarationContext, 'ok');
+    const refs: Record<string, unknown> = { ok: _templateRef(declarationContext, 0, template), broken: _templateRef(declarationContext, 0, broken), none: null };
+    const parent = document.createElement('div');
+    _renderTemplate(parent, rowContext, null, { ref: scope => refs[scope[HEADER] as string] as never, args: () => ['a', 1], reads: [0] });
+
+    update(rowContext, HEADER, 'broken');
+    refresh(rowContext, [0]);
+    queue.mockRestore();
+    expect(errors).toEqual([new Error('broken')]);
+    expect(parent.innerHTML).toBe('');
+    tick.set(1);
+    await flush();
+    expect(runs).toBe(1);
+
+    update(rowContext, HEADER, 'none');
+    refresh(rowContext, [0]);
+    update(rowContext, HEADER, 'ok');
+    refresh(rowContext, [0]);
+    expect(parent.innerHTML).toBe('<span>a 1</span>');
+  });
+
+  it('clears an instance whose first render throws halfway, then throws its error', () => {
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null) => {
+      const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+      mountNode(document.createElement('i'), parentNode, context, referenceNode, HEADER);
+      throw new Error('broken');
+    };
+    const holder = _scope(null, HOLDER);
+    const parent = document.createElement('div');
+
+    expect(() => _renderTemplate(parent, holder, null, { template: { render, parameters: [] } })).toThrow('broken');
+    expect(parent.innerHTML).toBe('');
+    expect(childrenOf(holder)).toEqual([]);
+  });
+
   it('refreshes an instance another scope renders with the scope declaring the template, until the instance is cleared', () => {
     // The template reads `item`, a variable of the scope declaring it (identifier 0), as a content template reads the
     // item of the @for around its declaration
