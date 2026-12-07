@@ -29,9 +29,10 @@ const PART_NAME_RE = /^[^\s,:]+$/;
 
 /**
  * Matches the name of a style property and its unit, if any, as `style.name` does in a template: `width` and `px`
- * in `width.px`, `backgroundColor` in `backgroundColor`.
+ * in `width.px`, `backgroundColor` in `backgroundColor`, a vendor prefix starting with a hyphen in kebab-case
+ * (`-webkit-line-clamp`).
  */
-const STYLE_PROPERTY_RE = /^([a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
+const STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
 
 /**
  * Decorator that binds an attribute, the classes, the style or the parts of the host element of a web component or of a

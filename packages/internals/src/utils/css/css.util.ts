@@ -19,15 +19,32 @@ export const CSS_UNITS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Matches the vendor prefix of a camelCase name as the DOM writes it, starting lowercase (`webkitLineClamp`), or with
+ * the uppercase letter of `Webkit`, `Moz`, which the conversion already turns into a leading hyphen.
+ */
+const CAMEL_CASE_VENDOR_PREFIX = /^(?:webkit|moz|ms)[A-Z]/;
+
+/**
  * Converts the name of a style property to the one CSS uses: a property written in camelCase becomes kebab-case
- * (`fontSize` → `font-size`, `WebkitTransform` → `-webkit-transform`), a custom property (`--accent`) stays as written,
- * since its name is case-sensitive.
+ * (`fontSize` → `font-size`), its vendor prefix starting with a hyphen however it is written (`WebkitTransform`,
+ * `webkitLineClamp` → `-webkit-transform`, `-webkit-line-clamp`), `cssFloat` → `float`; a name in kebab-case
+ * (`-webkit-line-clamp`) and a custom property (`--accent`) stay as written, the latter since its name is
+ * case-sensitive.
  *
  * @param name - The name of the property.
  * @returns The name in CSS.
  */
 export function toCssPropertyName(name: string): string {
-  return name.startsWith('--') ? name : name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+  if (name.startsWith('--')) {
+    return name;
+  }
+
+  if (name === 'cssFloat') {
+    return 'float';
+  }
+
+  const kebabCase = name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+  return CAMEL_CASE_VENDOR_PREFIX.test(name) ? `-${kebabCase}` : kebabCase;
 }
 
 /**

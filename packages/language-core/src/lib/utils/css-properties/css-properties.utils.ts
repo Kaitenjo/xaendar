@@ -42,7 +42,7 @@ export function getCssProperties(readFile: (path: string) => string | undefined 
     for (const [, name] of source.slice(index, source.indexOf('\n}', index)).matchAll(PROPERTY_RE)) {
       if (!NOT_PROPERTIES.has(name)) {
         // The vendor prefixes start with a dash in CSS: `webkitTransform` is `-webkit-transform`
-        names.add(name.startsWith('webkit') ? `-${toCssPropertyName(name)}` : toCssPropertyName(name));
+        names.add(toCssPropertyName(name));
       }
     }
   }

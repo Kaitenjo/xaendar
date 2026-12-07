@@ -15,6 +15,15 @@ describe('toCssPropertyName()', () => {
     expect(toCssPropertyName('width')).toBe('width');
   });
 
+  it('starts a vendor prefix with a hyphen however the camelCase name writes it, and gives float for cssFloat', () => {
+    expect(toCssPropertyName('webkitLineClamp')).toBe('-webkit-line-clamp');
+    expect(toCssPropertyName('MozAppearance')).toBe('-moz-appearance');
+    expect(toCssPropertyName('msTransform')).toBe('-ms-transform');
+    expect(toCssPropertyName('cssFloat')).toBe('float');
+    expect(toCssPropertyName('mask')).toBe('mask');
+    expect(toCssPropertyName('-webkit-line-clamp')).toBe('-webkit-line-clamp');
+  });
+
   it('keeps a custom property as written', () => {
     expect(toCssPropertyName('--mainColor')).toBe('--mainColor');
   });

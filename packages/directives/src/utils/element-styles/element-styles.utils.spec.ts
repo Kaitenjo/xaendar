@@ -3,8 +3,8 @@ import { toStyleString } from './element-styles.utils';
 
 describe('toStyleString', () => {
   it('writes a declaration per property, in kebab-case', () => {
-    expect(toStyleString({ color: 'red', backgroundColor: '#fff', 'font-size': '12px', WebkitLineClamp: 2, '-webkit-box-orient': 'vertical' }))
-      .toBe('color: red; background-color: #fff; font-size: 12px; -webkit-line-clamp: 2; -webkit-box-orient: vertical');
+    expect(toStyleString({ color: 'red', backgroundColor: '#fff', 'font-size': '12px', WebkitLineClamp: 2, '-webkit-box-orient': 'vertical', webkitUserSelect: 'none', cssFloat: 'left' }))
+      .toBe('color: red; background-color: #fff; font-size: 12px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; -webkit-user-select: none; float: left');
   });
 
   it('follows a value with the unit of its key', () => {

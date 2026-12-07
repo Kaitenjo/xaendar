@@ -38,9 +38,10 @@ const CLASS_NAME_RE = /^[^\s[\]]+$/;
 
 /**
  * Matches the name of a style property and its unit, if any: `width` and `px` in `width.px`, `width` and `%` in
- * `width.%`, `backgroundColor` in `backgroundColor`.
+ * `width.%`, `backgroundColor` in `backgroundColor`, a vendor prefix starting with a hyphen in kebab-case
+ * (`-webkit-line-clamp`).
  */
-const STYLE_PROPERTY_RE = /^([a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
+const STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
 
 /**
  * Tells whether the name of an attribute declares a class binding (`class.active`), a style binding (`style.color`) or

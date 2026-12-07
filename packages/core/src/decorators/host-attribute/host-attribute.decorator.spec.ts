@@ -33,6 +33,12 @@ describe('HostAttribute decorator', () => {
     expect(decorate('style.--accent')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '--accent', kind: 'style', read: expect.any(Function) }]);
   });
 
+  it('stores a vendor-prefixed style property written in kebab-case or in camelCase, its prefix starting with a hyphen', () => {
+    expect(decorate('style.-webkit-line-clamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', read: expect.any(Function) }]);
+    expect(decorate('style.webkitLineClamp')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-webkit-line-clamp', kind: 'style', read: expect.any(Function) }]);
+    expect(decorate('style.-moz-tab-size.px')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '-moz-tab-size', kind: 'style', unit: 'px', read: expect.any(Function) }]);
+  });
+
   it('adds the bindings of a class to the ones of its parent, leaving the parent untouched', () => {
     const parent = decorate('role');
     decorate('title', parent, 'label');
