@@ -23,7 +23,7 @@ my-app/                 xd new my-app --style css   (css | scss | sass | less; r
     └── my-app-root/    my-app-root.xd.component.ts / .html / .<ext> / .spec.ts
 ```
 
-- `xd` comes from `@xaendar/cli` (`npm i -g @xaendar/cli` for `xd new`, which asks the style when `--style` is missing; `npx xd` in a project).
+- `xd` comes from `@xaendar/cli` (`npm i -g @xaendar/cli` for `xd new`, which asks the style when `--style` is missing, once the folder of the project is empty or missing; `-p` names where to create it, missing folders included; `npx xd` in a project).
 - `main.ts` loads the app with a dynamic import: a static one evaluates `@xaendar/core` before `loadSignals()` (`ReferenceError: Signal is not defined`).
 - A component or directive is defined when its module is evaluated. A template's module imports its `@import`s, so importing the root in `bootstrap.ts` defines everything templates use. A class used only from TypeScript (`createComponent`, `@Query(Class)`) is imported by the module using it.
 - `xd generate component <name> -p <folder>` (`xd g c`, `-f` overwrites) creates `<folder>/<name>/` with `<PascalCase>Component`, template, stylesheet (format of `xaendar.json`) and spec.

@@ -216,6 +216,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A --style option of xd new that is not one of the formats the plugin compiles.
 - **Fix:** Pass css, scss, sass or less, or leave --style out to choose the format from a list.
 
+### `✖  Cannot create project: target directory is not empty: <path>`
+
+- **Cause:** xd new, or xd generate library, would write the project into a folder holding files already.
+- **Fix:** Pick another name or --path, or empty the folder: an empty folder is used as it is.
+
+### `✖  Cannot create project: <path> is not a directory`
+
+- **Cause:** The path of the project, given by --path and its name, leads through a file: <path> is the closest of its parts that exists.
+- **Fix:** Fix --path, or rename the file: the missing folders of the path are created with the project.
+
 ### `✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.`
 
 - **Cause:** xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.
