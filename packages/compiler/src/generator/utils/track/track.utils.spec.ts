@@ -26,6 +26,26 @@ describe('resolveTrack()', () => {
     expect(resolveTrack(parse('@for (context of items; track context.id) { x }'), context)).toMatchObject({ expression: '__context.id', parameters: 'context, __context, $index, $first, $last, $even, $odd, $count' });
     expect(resolveTrack(parse('@for (items; track ctx; context = $index, _ = $count) { x }'), context).parameters).toBe('context, __, __context, $first, $last, $even, $odd, _');
   });
+
+  it('reads an item or an alias named like a helper the expression writes through a parameter that does not hide it', () => {
+    const context = new GeneratorContext({} as ContextCache);
+    context.addIdentifier('prefix', 'variable');
+
+    expect(resolveTrack(parse('@for (_read of items; track prefix + _read.id + _templateRef; _templateRef = $index) { x }'), context)).toMatchObject({
+      expression: '_read(context, 0, 5) + __read.id + __templateRef',
+      parameters: 'context, __read, __templateRef, $first, $last, $even, $odd, $count'
+    });
+  });
+
+  it('reads an item named like the object the globals of the browser are read from through a parameter that does not hide it', () => {
+    const context = new GeneratorContext({} as ContextCache);
+
+    expect(resolveTrack(parse('@for (globalThis of items; track globalThis.id + innerWidth) { x }'), context, { browserGlobals: 'globalThis' })).toMatchObject({
+      expression: '__globalThis.id + globalThis.innerWidth',
+      parameters: 'context, __globalThis, $index, $first, $last, $even, $odd, $count'
+    });
+    expect(resolveTrack(parse('@for (globalThis of items; track globalThis.id) { x }'), context).parameters).toBe('context, globalThis, $index, $first, $last, $even, $odd, $count');
+  });
 });
 
 describe('resolveImplicit()', () => {

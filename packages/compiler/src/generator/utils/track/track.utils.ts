@@ -13,14 +13,22 @@ import { resolveExpression } from '../generator/generator.utils';
 const CONTEXT_PARAMETER = 'context';
 
 /**
+ * The names a resolved expression writes itself, besides the context: the helpers reading a variable and a template
+ * (`_read(context, depth, slot)`, `_templateRef(context, depth, template)`).
+ */
+const EXPRESSION_HELPERS: readonly string[] = ['_read', '_templateRef'];
+
+/**
  * Resolves the track expression of a `@for` into the function both generators write (`for0$track`): a function of the
  * module, outside of the context of the rows, whose parameters are the context of the `@for`, then the item and the
  * implicit variables (see `FOR_IMPLICIT_VARIABLES`), read as written, while the members of the component, the imports
  * and the variables of the enclosing scopes are resolved like in any other expression of the scope of the `@for`.
  *
- * No two parameters share a name, which a module would not parse: an item or an alias named `context` is read through
- * the parameter `__context`, the context keeping its own, and the item without alias, which the expression cannot
- * read, takes a name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
+ * No two parameters share a name, which a module would not parse, and none hides a name the resolved expression writes:
+ * an item or an alias named `context`, like a helper reading the variables (`_read`) or like the object the globals of
+ * the browser are read from (`globalThis` on the server) is read through the parameter `__context`, `__read`…, which
+ * no name of the template starts with, and the item without alias, which the expression cannot read, takes a name of
+ * underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
  *
  * @param node - The `@for` node.
  * @param generatorContext - The context of the scope of the `@for`.
@@ -38,8 +46,8 @@ export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, 
   const parameters = new Array<string>(names.length);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
-    if (name === CONTEXT_PARAMETER) {
-      parameters[i] = `__${name}`;
+    if (name === CONTEXT_PARAMETER || name === options?.browserGlobals || EXPRESSION_HELPERS.includes(name)) {
+      parameters[i] = `__${name.replace(/^_+/, '')}`;
       trackContext.addIdentifier(name, 'value', parameters[i]);
     } else {
       parameters[i] = name;
