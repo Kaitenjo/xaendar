@@ -96,10 +96,22 @@ const WHITESPACE = ' \t\n';
 const HEX_DIGIT = /[0-9a-f]/i;
 
 /**
+ * A character a token may end with, which the one after a comment would go on (`1px/**\/2px`, `a/**\/b`) or make
+ * another token of (`.` or `+` before a number, `#` or `@` before a name, `/` before `*`).
+ */
+const JOINS_BEFORE = /[\w\-\u0080-\uffff#@.+/]/;
+
+/**
+ * A character a token may start with, which would go on the one before a comment (`a/**\/(` a function, `1/**\/%` a
+ * percentage, an escape of a name).
+ */
+const JOINS_AFTER = /[\w\-\u0080-\uffff(%*\\]/;
+
+/**
  * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them, its line breaks
  * read as `\n`: a string (`content: "/*"`), up to its closing quote or the end of its line (an escape going on past it),
  * and an unquoted URL (`url(a/*b)`), up to its `)`, hold none. A comment never closed runs to the end of the
- * stylesheet.
+ * stylesheet. A comment separating two tokens a removal would join (`1px/**\/2px`) is kept empty, `/**\/`.
  *
  * @param css - The stylesheet.
  * @returns The stylesheet without comments.
@@ -119,6 +131,10 @@ function stripCssComments(css: string): string {
       const end = css.indexOf('*/', i + 2);
       stripped += css.slice(kept, i);
       kept = end === -1 ? css.length : end + 2;
+      if (JOINS_BEFORE.test(stripped.at(-1) ?? '') && JOINS_AFTER.test(css[kept] ?? '')) {
+        stripped += '/**/';
+      }
+
       i = kept - 1;
     } else if ((char === 'u' || char === 'U') && css.slice(i, i + 4).toLowerCase() === 'url(' && !NAME_CHAR.test(css[i - 1] ?? '')) {
       i = skipUrl(css, i + 4);

@@ -50,6 +50,27 @@ describe('compileStyle()', () => {
     expect((await compileStyle('/src/a.css', createHost('.a { content: "\\2014'))).cssText).toBe('.a { content: "\\2014');
   });
 
+  it.each([
+    ['two dimensions', '.a { margin: 1px/**/2px; }', '.a { margin: 1px/**/2px; }'],
+    ['two names', '.a { b: c/* d */e; }', '.a { b: c/**/e; }'],
+    ['a name and a URL', '.a { b: c/* d */url(e); }', '.a { b: c/**/url(e); }'],
+    ['a name and a (', '.a { b: c/* d */(e); }', '.a { b: c/**/(e); }'],
+    ['a number and a %', '.a { b: 1/* d */%; }', '.a { b: 1/**/%; }'],
+    ['a # and a name', '.a { b: #/* d */c; }', '.a { b: #/**/c; }'],
+    ['a . and a number', '.a { b: ./* d */5; }', '.a { b: ./**/5; }'],
+    ['a / and a *', '.a { b: //* d */*; }', '.a { b: //**/*; }'],
+    ['a name and an escape', '.a/* d */\\62 {}', '.a/**/\\62 {}'],
+    ['two names, through two comments', '.a { b: c/* d *//* e */f; }', '.a { b: c/**/f; }']
+  ])('keeps a comment empty between %s, which its removal would join', async (_, css, cssText) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
+  });
+
+  it('removes a comment between tokens its removal does not join', async () => {
+    expect((await compileStyle('/src/a.css', createHost('.a/* b */.c, .d/* e */ .f { g: h/* i */; }'))).cssText).toBe('.a.c, .d .f { g: h; }');
+    expect((await compileStyle('/src/a.css', createHost('.a {}/* b */'))).cssText).toBe('.a {}');
+    expect((await compileStyle('/src/a.css', createHost('.a { b: c/* d'))).cssText).toBe('.a { b: c');
+  });
+
   it('reads the comments in the argument of a function named otherwise than url, and a comment never closed to the end', async () => {
     expect((await compileStyle('/src/a.css', createHost('.a { b: my-url(/* c */1); } .b {} /* c'))).cssText).toBe('.a { b: my-url(1); } .b {}');
     expect((await compileStyle('/src/a.css', createHost('.a { b: url('))).cssText).toBe('.a { b: url(');
