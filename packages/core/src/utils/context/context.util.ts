@@ -1141,9 +1141,9 @@ function scopeLeaves(scope: _Context): boolean {
  * queries stop finding it at once (see {@link wakeQueries}).
  *
  * An error the handler throws, or a promise it rejects with, is reported as the one of an effect, in a microtask of its
- * own, and the node leaves anyway. A value that is not a promise lets it go at once, as none. A handler moving the node
- * that `removed` stands for (or `removed` itself) out of `parentNode`, into a layer above the page or a wrapper, takes
- * charge of it: the block no longer removes it.
+ * own, and the node leaves anyway. A value that is not a promise lets it go at once, as none. A handler wrapping
+ * `removed` where it is leaves through the wrapper, which stands for it from then on. A handler moving it elsewhere (a
+ * layer above the page) takes charge of it: the block no longer removes it.
  *
  * @param node - The node.
  * @param removed - The node removed once it left: the node, or the one standing for it elsewhere (see
@@ -1158,6 +1158,8 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
     return false;
   }
 
+  const previous = removed.previousSibling;
+  const next = removed.nextSibling;
   let result: unknown;
   try {
     result = handler(node);
@@ -1167,17 +1169,30 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
 
   // Only a promise keeps the node: anything else lets it go at once
   const promise = typeof (result as Partial<Promise<void>> | null | undefined)?.then === 'function' ? result as Promise<void> : undefined;
+  let leavingNode: Element = node;
+  let leavingRemoved = removed;
   if (removed.parentNode !== parentNode) {
-    promise?.then(undefined, throwLater);
-    return true;
+    // Wrapped where it is, as to animate its collapse, the node leaves through the wrapper in its place
+    const wrapper = wrapperOf(removed, parentNode, previous, next);
+    if (wrapper === null) {
+      promise?.then(undefined, throwLater);
+      return true;
+    }
+
+    leavingNode = wrapper;
+    leavingRemoved = wrapper;
+    if (!promise) {
+      parentNode.removeChild(wrapper);
+      return true;
+    }
   }
 
   if (!promise) {
     return false;
   }
 
-  const leaving: LeavingNode = { node, removed, parentNode, holder, timer: undefined, dispose: disposeLeaving };
-  leavingNodes.add(node);
+  const leaving: LeavingNode = { node: leavingNode, removed: leavingRemoved, parentNode, holder, timer: undefined, dispose: disposeLeaving };
+  leavingNodes.add(leavingNode);
   pushCleanup(holder, CLEANUP, leaving);
   leaving.timer = setTimeout(finishLeaving, LEAVE_TIMEOUT, leaving, false);
   promise.then(() => finishLeaving(leaving, false), (error: unknown) => {
@@ -1185,8 +1200,23 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
     finishLeaving(leaving, false);
   });
 
-  wakeQueries(parentNode, removed);
+  wakeQueries(parentNode, leavingRemoved);
   return true;
+}
+
+/**
+ * Finds the element a handler wrapped a node leaving into, where the node was (see {@link startLeaving}): between the
+ * siblings the node had, holding it. A node moved elsewhere, a sibling holding it included, has none.
+ *
+ * @param removed - The node leaving, no longer in its parent.
+ * @param parentNode - The node it was inserted into.
+ * @param previous - The sibling before it, before its handler ran.
+ * @param next - The sibling after it, before its handler ran.
+ * @returns The wrapper, `null` when the node was moved elsewhere.
+ */
+function wrapperOf(removed: ChildNode, parentNode: Node, previous: ChildNode | null, next: ChildNode | null): Element | null {
+  const placed = previous === null ? parentNode.firstChild : previous.nextSibling;
+  return placed !== null && placed !== next && placed.parentNode === parentNode && placed.nextSibling === next && placed.contains(removed) ? placed as Element : null;
 }
 
 /**

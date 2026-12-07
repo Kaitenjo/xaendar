@@ -1426,6 +1426,55 @@ describe('leaving', () => {
     expect(errors).toEqual([new Error('moved, then thrown'), new Error('rejected')]);
   });
 
+  it('lets a node its handler wraps where it is leave through the wrapper, removed once the promise settles, or at once without one', async () => {
+    const { promise, resolve } = deferred();
+    const wrap = (element: Element) => {
+      const wrapper = document.createElement('div');
+      element.replaceWith(wrapper);
+      wrapper.append(element);
+    };
+    const kept = render(element => {
+      wrap(element);
+      return promise;
+    });
+    const gone = render(wrap);
+    for (const { parent } of [kept, gone]) {
+      parent.prepend(document.createElement('i'));
+      parent.append(document.createElement('b'));
+    }
+
+    clear(kept.scope, true, kept.holder);
+    clear(gone.scope, true, gone.holder);
+    const wrapper = kept.element.parentElement!;
+
+    expect([...kept.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'DIV', 'B']);
+    expect(isLeaving(wrapper)).toBe(true);
+    expect(goesWithLeaving(kept.element)).toBe(true);
+    expect(withoutLeaving([kept.element])).toEqual([]);
+    expect(nextStaying(wrapper)).toBe(kept.parent.lastChild);
+    expect([...gone.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'B']);
+    resolve();
+    await flush();
+    expect([...kept.parent.children].map(({ tagName }) => tagName)).toEqual(['I', 'B']);
+    expect(isLeaving(wrapper)).toBe(false);
+    expect(kept.holder[CLEANUP]).toBeNull();
+  });
+
+  it('leaves to the handler a node it moves into a sibling, which stays', () => {
+    const { holder, scope, parent, element } = render(element => {
+      element.previousElementSibling!.append(element);
+      return new Promise<void>(() => undefined);
+    });
+    const sibling = parent.insertBefore(document.createElement('i'), element);
+
+    clear(scope, true, holder);
+
+    expect(element.parentNode).toBe(sibling);
+    expect(sibling.parentNode).toBe(parent);
+    expect(isLeaving(sibling)).toBe(false);
+    expect(holder[CLEANUP]).toBeNull();
+  });
+
   it('removes at once a node whose handler throws, reporting the error in a microtask', () => {
     const { holder, scope, element } = render(() => {
       throw new Error('boom');
