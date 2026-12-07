@@ -78,8 +78,9 @@ function recordCall(context: TypeCheckContext, callee: Identifier): void {
 
 /**
  * Resolves a value of a `@case` into a fragment of a type-check line, as the generators resolve it (see
- * `resolveCaseValues`): a literal is written as it is, mapped onto its span; a value reading names is resolved as any
- * other expression (see {@link mappedExpression}).
+ * `resolveCaseValues`): a literal is written as it is, without the comments around it (a `//` after it would comment
+ * out the `:` of its `case`), mapped onto its span; a value reading names is resolved as any other expression (see
+ * {@link mappedExpression}).
  *
  * @param value - The value, as the template writes it.
  * @param span - Its span in the template.
@@ -88,5 +89,5 @@ function recordCall(context: TypeCheckContext, callee: Identifier): void {
  */
 export function mappedCaseValue(value: string, span: Span, context: TypeCheckContext): LinePart {
   const { node } = validateExpression(value, span.start);
-  return isConstantExpression(node) ? mapped(value, span) : mappedExpression(node, context, span);
+  return isConstantExpression(node) ? mapped(node.getText(), getTemplateSpan(node)!) : mappedExpression(node, context, span);
 }
