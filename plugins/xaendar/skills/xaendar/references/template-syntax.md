@@ -366,7 +366,7 @@ A `@Property.required` input must be bound in every branch. By convention, a blo
 ```
 Allowed      members and methods of the class, literals, arithmetic and comparisons, && || ?? ?: !, in,
              typeof, instanceof, ?. and optional calls, the non-null assertion x!, indexes, array and object
-             literals, spread, template literals and tagged templates (on one line), globals such as Math, JSON and String,
+             literals, spread, template literals and tagged templates (their strings on one line), globals such as Math, JSON and String,
              the variables of @for, $event in listeners, the functions, constants, enums, classes and signals
              imported with @import, a cast closing the whole interpolation or casting an argument of a call
              (x as T)

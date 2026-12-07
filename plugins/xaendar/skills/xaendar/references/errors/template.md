@@ -383,7 +383,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \n, or as ${'\n'} where the tag reads the raw strings (String.raw).`
 
-- **Cause:** A tagged template literal going on to a new line, as in { String.raw`a<new line>b` } or { dedent`<new line>text` }: the generated code is indented line by line, which would add spaces to its strings, and its tag reads them as written, so it cannot be written on one line with the same value either. An untagged literal on several lines is fine: it is written on one line with the same value.
+- **Cause:** A tagged template literal going on to a new line, as in { String.raw`a<new line>b` } or { dedent`<new line>text` }: the generated code is indented line by line, which would add spaces to its strings, and its tag reads them as written, so it cannot be written on one line with the same value either. An untagged literal on several lines is fine: it is written on one line with the same value; so is a substitution going on several lines (${<new line>x<new line>}), which is code, not a string the tag reads.
 - **Fix:** Write the line breaks as \n in the literal, or as ${'\n'} where the tag reads the raw strings, as String.raw does: { String.raw`a${'\n'}b` }. A longer text goes in a member of the class.
 
 ### `[Parser] '??' cannot share an operand with '||' or '&&' without parentheses, e.g. (a ?? b) || c.`
