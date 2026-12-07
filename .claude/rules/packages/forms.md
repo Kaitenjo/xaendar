@@ -12,6 +12,7 @@ Build and specs: as `@xaendar/directives` (see `directives.md`).
 ## Validators and errors
 
 - A validator is Angular's: `(value: unknown) => FormValidityErrors | undefined`. Names are `ValidityState` flags or one's own: on a component a native name sets its flag, another `customError`; on a native field the first error goes to `setCustomValidity()`. Standard validators: factories with an optional last `message` (English default), limits and patterns as `ValueOrGetter`; empty values pass all but `required` (`isEmpty`, and `lengthOf` for the lengths, read the kind of a value: a text, an array, a `FileList` where the DOM has one, a `Set`/`Map`; never a `length` or a `size` any object may have); text patterns are anchored and compiled with the `v` flag, as the `pattern` attribute (one the flag rejects lets any value pass).
+- The browser takes no empty message for an error (`setCustomValidity('')` is valid, `ElementInternals.setValidity` throws): what it is given goes through `validityMessage`, the first message that is not empty, else `DEFAULT_MESSAGE`.
 - `findFormErrors` returns the shared frozen `NO_FORM_ERRORS` when there is none, so a validity computed again with no error is not a change.
 
 ## FormAssociatedDirective
