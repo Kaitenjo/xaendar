@@ -21,6 +21,7 @@ import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, restartInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
+import { disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
@@ -224,10 +225,18 @@ export class CustomElement extends HTMLElement {
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
    * @param options - Optional settings forwarded to the underlying effect.
+   * Called once the component is removed (code resuming after an `await`), it creates nothing: `onInit` runs again when
+   * the component is inserted again.
+   *
    * @returns A function that disposes the effect ahead of the disconnection. It does nothing when the effect is
    *   already disposed: when it is called a second time, or after the disconnection.
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
+    // Code resuming once the component is removed: its context, cleared, would never dispose the effect
+    if (this._state === 'destroyed') {
+      return disposeNothing;
+    }
+
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
     addOwnCleanup(this._context, effect);
@@ -277,6 +286,10 @@ export class CustomElement extends HTMLElement {
    * a custom directive, or when it is already a host directive of the component.
    */
   public createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component> {
+    if (this._state === 'destroyed') {
+      throwDestroyedOwner();
+    }
+
     const actualOptions = Object.assign({}, options, { target: options?.target ?? this });
     if (this._state === 'idle' || this._state === 'hydrating') {
       keepInstanceComponent(this);

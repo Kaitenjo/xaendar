@@ -184,6 +184,24 @@ describe('CustomDirective', () => {
     expect(onCleanup).toHaveBeenCalledOnce();
   });
 
+  it('creates nothing once disconnected, until it connects again', async () => {
+    const state = new Signal.State(0);
+    const spy = vi.fn();
+    const directive = create(class extends CustomDirective { });
+    clear(connect(directive));
+
+    directive.effect(() => spy(state.get()));
+    expect(() => directive.createComponent(Child, { target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed');
+    expect(spy).not.toHaveBeenCalled();
+
+    const context = connect(directive);
+    directive.effect(() => spy(state.get()));
+    state.set(1);
+    await flush();
+    expect(spy).toHaveBeenCalledTimes(2);
+    clear(context);
+  });
+
   it('does not dispose on disconnection the effects created outside of the directive', () => {
     const onCleanup = vi.fn();
     const directive = create(TestDirective);

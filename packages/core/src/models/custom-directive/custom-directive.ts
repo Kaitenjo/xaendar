@@ -7,6 +7,7 @@ import type { CreateComponentOptionsWithOptionalTarget } from '../../types/creat
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
+import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
@@ -143,7 +144,12 @@ export abstract class CustomDirective<T extends Element = Element> {
    * Invokes `onDestroy`, if declared.
    */
   public [DIRECTIVE_DISCONNECT](): void {
-    this.onDestroy?.();
+    try {
+      this.onDestroy?.();
+    } finally {
+      // Cleared by the runtime: what the directive would create from now on would never be disposed
+      this._context = DISCONNECTED_CONTEXT;
+    }
   }
 
   /**
@@ -158,6 +164,11 @@ export abstract class CustomDirective<T extends Element = Element> {
    *   already disposed: when it is called a second time, or after the disconnection.
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
+    // Code resuming once the directive is disconnected: its context, cleared, would never dispose the effect
+    if (this._context === DISCONNECTED_CONTEXT) {
+      return disposeNothing;
+    }
+
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
     addOwnCleanup(this._context, effect);
@@ -200,6 +211,10 @@ export abstract class CustomDirective<T extends Element = Element> {
    * a custom directive, or when it is already a host directive of the component.
    */
   public createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component> {
+    if (this._context === DISCONNECTED_CONTEXT) {
+      throwDestroyedOwner();
+    }
+
     const actualOptions = Object.assign({}, options, { target: options?.target ?? this.element });
     return _getComponentRuntime().createComponent(() => this._context, component, actualOptions);
   }

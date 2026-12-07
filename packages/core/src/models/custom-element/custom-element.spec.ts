@@ -1215,6 +1215,24 @@ describe('CustomElement', () => {
       expect(spy).toHaveBeenCalledOnce();
     });
 
+    it('creates nothing once the component is removed, as code resuming after an await would', async () => {
+      const state = new Signal.State(0);
+      const spy = vi.fn();
+      const { element } = createWithHooks({});
+      document.body.appendChild(element);
+      element.remove();
+
+      const dispose = element.effect(() => spy(state.get()));
+      state.set(1);
+      await flush();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+      expect(() => dispose()).not.toThrow();
+      expect(() => element.createComponent(Child, { target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed: nothing would destroy it. Create it in onInit, which runs again once it is inserted again');
+      expect(document.body.querySelector('x-base-created')).toBeNull();
+    });
+
     it('returns a disposer that stops the effect ahead of the disconnection', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();
