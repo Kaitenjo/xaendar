@@ -20890,8 +20890,16 @@ var CSS_UNITS = /* @__PURE__ */ new Set([
   "x",
   "fr"
 ]);
+var CAMEL_CASE_VENDOR_PREFIX = /^(?:webkit|moz|ms)[A-Z]/;
 function toCssPropertyName(name) {
-  return name.startsWith("--") ? name : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  if (name.startsWith("--")) {
+    return name;
+  }
+  if (name === "cssFloat") {
+    return "float";
+  }
+  const kebabCase = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return CAMEL_CASE_VENDOR_PREFIX.test(name) ? `-${kebabCase}` : kebabCase;
 }
 function splitClasses(text) {
   const tokens = text.split(/[\t\n\f\r ]+/);
@@ -25683,7 +25691,7 @@ var STYLE_PREFIX = "style.";
 var PART_PREFIX = "part.";
 var PART_NAME_RE = /^[^\s[\],:]+$/;
 var CLASS_NAME_RE = /^[^\s[\]]+$/;
-var STYLE_PROPERTY_RE = /^([a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
+var STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
 function isStylingName(name) {
   return name.startsWith(CLASS_PREFIX) || name.startsWith(STYLE_PREFIX) || name.startsWith(PART_PREFIX);
 }
@@ -34265,7 +34273,7 @@ function getCssProperties(readFile = import_typescript37.sys.readFile) {
   for (const { index } of source.matchAll(DECLARATION_RE)) {
     for (const [, name] of source.slice(index, source.indexOf("\n}", index)).matchAll(PROPERTY_RE)) {
       if (!NOT_PROPERTIES.has(name)) {
-        names.add(name.startsWith("webkit") ? `-${toCssPropertyName(name)}` : toCssPropertyName(name));
+        names.add(toCssPropertyName(name));
       }
     }
   }
