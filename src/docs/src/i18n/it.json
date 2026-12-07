@@ -4105,7 +4105,7 @@
           "title": "Parametri opzionali e valori di default",
           "p1": "Un parametro può essere opzionale, <code>note?: string</code>, o avere un valore di default, con il suo tipo o tipizzato dal valore: <code>dense: boolean = false</code>, <code>label = item.name</code>. Un <code>@render</code> può allora omettere il suo argomento, e possono esserlo solo gli ultimi parametri.",
           "example1": "Badge con un tono di default e un conteggio opzionale",
-          "p2": "Il valore di default si usa solo quando l’argomento viene omesso: un argomento passato come <code>undefined</code> resta <code>undefined</code>, e TypeScript lo accetta solo se lo accetta il tipo del parametro. Come in JavaScript, il valore di default legge ciò che legge il contenuto e i parametri che lo precedono, e, come una <code>@let</code>, viene ricalcolato quando cambia un signal o un parametro che ha letto. Un parametro opzionale omesso vale <code>undefined</code>."
+          "p2": "Come in JavaScript, il valore di default si usa quando l’argomento viene omesso o vale <code>undefined</code> (<code>null</code> è un valore), quindi nel contenuto il parametro non vale mai <code>undefined</code>, come dice il type-check. Come in JavaScript, il valore di default legge ciò che legge il contenuto e i parametri che lo precedono, e, come una <code>@let</code>, viene ricalcolato quando cambia un signal o un parametro che ha letto, finché l’argomento vale <code>undefined</code>: un argomento che dà un valore lo sostituisce, e uno che torna <code>undefined</code> lo riporta. Un parametro opzionale omesso vale <code>undefined</code>."
         },
         "scope": {
           "title": "Cosa legge un template",
