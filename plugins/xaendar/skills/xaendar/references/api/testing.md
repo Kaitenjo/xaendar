@@ -47,7 +47,7 @@ class ComponentFixture<Component extends CustomElement> {
 destroyFixtures(): void
 ```
 
-Destroys every fixture not destroyed yet: call it in `afterEach`.
+Destroys every fixture not destroyed yet: call it in `afterEach`. One throwing does not stop the others; the first error is thrown at the end.
 
 ### whenStable (function)
 
