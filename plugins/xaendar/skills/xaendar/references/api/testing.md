@@ -79,7 +79,7 @@ For the blocks rendered after the call: `'playthrough'` (default) as in the brow
 DeferBlockFixture = { readonly state: DeferBlockState; render(state: DeferBlockState, error?: unknown): Promise<void> }
 ```
 
-`state` is the part shown. `render` shows a part at once, stopping the triggers and the times: `'complete'` awaits the modules of the content, `'error'` passes the error to the `@error`; it rejects when the block declares no such part.
+`state` is the part shown. `render` shows a part at once, stopping the triggers and the times: `'complete'` awaits the modules of the content, `'error'` passes the error to the `@error`; it rejects when the block declares no such part or is destroyed (its component removed), and shows nothing when the block is destroyed while the modules load.
 
 ### DeferBlockState (type)
 
