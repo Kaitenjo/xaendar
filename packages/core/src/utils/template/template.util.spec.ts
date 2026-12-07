@@ -431,6 +431,57 @@ describe('_renderTemplate of a template with a default value', () => {
     expect(instance[HEADER + 1]).toBe('a');
   });
 
+  it('writes and refreshes the parameters before a default value throwing, then throws its error', () => {
+    const errors = new Array<unknown>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    let broken = false;
+    const site: LetBinding = {
+      value: () => {
+        if (broken) {
+          throw new Error('broken');
+        }
+
+        return 'default';
+      },
+      variable: HEADER + 1,
+      id: LABEL,
+      update: _runLet,
+      effect: 0
+    };
+    const layout: _ScopeLayout = { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 3, sites: [site], variables: ['count', 'label'] };
+    const render = (parentNode: Element, parentContext: _Context, referenceNode: Comment | null, params: readonly unknown[]) => {
+      const context = _scope(parentContext, layout);
+      context[HEADER] = params[0];
+      _parameter(context, params, site);
+      const span = document.createElement('span');
+      mountNode(span, parentNode, context, referenceNode, HEADER + 2);
+      _bindEffect(context, (scope: _Context) => {
+        span.textContent = `${String(scope[HEADER])} ${String(scope[HEADER + 1])}`;
+      }, context, undefined, undefined, [COUNT, LABEL]);
+      return context;
+    };
+    const rowContext = createRow(_scope(null, HOLDER), { count: 1, label: 'a' });
+    const parent = document.createElement('div');
+    _renderTemplate(parent, rowContext, null, { template: { render, parameters: [COUNT, LABEL] }, depth: 1, args: scope => [(scope[HEADER] as { count: number }).count, (scope[HEADER] as { label?: string }).label], reads: [0] });
+
+    broken = true;
+    update(rowContext, HEADER, { count: 2 });
+    refresh(rowContext, [0]);
+    expect(errors).toEqual([new Error('broken')]);
+    expect(parent.textContent).toBe('2 a');
+
+    update(rowContext, HEADER, { count: 2, label: 'b' });
+    refresh(rowContext, [0]);
+    queue.mockRestore();
+    expect(parent.textContent).toBe('2 b');
+  });
+
   it('keeps the value of the parameter when its default value throws, and computes it at the next undefined argument', () => {
     const errors = new Array<unknown>();
     const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => {

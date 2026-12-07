@@ -218,7 +218,9 @@ function isWithin(scope: _Context, ancestor: _Context): boolean {
 /**
  * Writes the new values of the arguments into the parameters of an instance, the slots following its header, then
  * refreshes it with the identifiers of the ones that changed, if any. A parameter with a default value takes it for an
- * argument `undefined` (see `writeParameter`).
+ * argument `undefined` (see `writeParameter`): when the default value throws, the parameter keeps its value, the others
+ * are written and the instance refreshed all the same, then the error is thrown, so that no parameter written stays
+ * unknown to the bindings reading it.
  *
  * N.B. The bindings of the default values are the first ones of the content of the template, in the order of their
  * parameters, as the compiler writes them first (`_parameter`): each one is found by its slot as the parameters are
@@ -229,9 +231,11 @@ function isWithin(scope: _Context, ancestor: _Context): boolean {
  * @param values - The values of the arguments, one for each parameter passed. The ones past the parameters are left
  *   out, as the first render does: the slots after the parameters hold the variables and nodes of the instance (a
  *   template given as a value may declare fewer parameters than the `@render` passes arguments, as a function does).
+ * @throws The first error thrown by a default value, once the instance is refreshed.
  */
 function updateInstance(instance: _Context, parameters: readonly number[], values: readonly unknown[]): void {
   let changed: number[] | null = null;
+  let failure: { error: unknown } | null = null;
   const { sites, bindings } = instance[LAYOUT];
   // The next binding of a default value
   let next = 0;
@@ -242,7 +246,12 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
     let written: boolean;
     if (site?.variable === HEADER + i) {
       next++;
-      written = writeParameter(instance, site, bindings! + site.effect!, values[i]);
+      try {
+        written = writeParameter(instance, site, bindings! + site.effect!, values[i]);
+      } catch (error) {
+        failure ??= { error };
+        written = false;
+      }
     } else {
       written = update(instance, HEADER + i, values[i]);
     }
@@ -254,6 +263,10 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
 
   if (changed) {
     refresh(instance, changed);
+  }
+
+  if (failure) {
+    throw failure.error;
   }
 }
 
