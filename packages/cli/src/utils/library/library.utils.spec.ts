@@ -140,6 +140,8 @@ describe('findProjectLibrary()', () => {
   it('finds the library holding a directory, none outside of the libraries', () => {
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/charts'))?.name).toBe('charts');
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/ui/src/cards'))?.name).toBe('@acme/ui');
+    expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries/ui/..cache'))?.name).toBe('@acme/ui');
+    expect(findProjectLibrary(WORKSPACE, resolve('/ws/libraries'))).toBeUndefined();
     expect(findProjectLibrary(WORKSPACE, resolve('/ws/src'))).toBeUndefined();
     expect(findProjectLibrary({ ...WORKSPACE, config: {} }, resolve('/ws/libraries/ui'))).toBeUndefined();
   });

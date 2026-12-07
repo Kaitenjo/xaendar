@@ -1,6 +1,6 @@
 import { isValidCustomElementName } from '@xaendar/internals';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ResolvedLibrary } from '../../types/resolved-library.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
@@ -245,7 +245,8 @@ export function addLibraryExport(entry: string, componentFile: string): void {
  */
 function isInside(dir: string, root: string): boolean {
   const path = relative(root, resolve(dir));
-  return !path.startsWith('..') && !isAbsolute(path);
+  // A folder of the library may start with two dots (..cache)
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
 /**
