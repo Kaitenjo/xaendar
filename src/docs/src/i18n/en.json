@@ -3905,7 +3905,7 @@
         "scope": {
           "title": "What it catches",
           "p1": "Only what runs while the content is first rendered: the expressions, the <code>@let</code>, the <code>@render</code>, the directives and the blocks it holds, and the components it renders, whose constructor, <code>onInit</code> and first render are part of it, as the functions a <code>try</code> calls in JavaScript. What runs later is not caught, as a function called later is not caught by a <code>try</code>:",
-          "p2": "An event handler runs at the event; a promise, such as the one of an asynchronous structural directive, settles later. When the content throws, the components it rendered are removed along with the rest, running their <code>onDestroy</code>. An error of the <code>@catch</code> goes on to what holds the block, which a <code>@try</code> around it can catch."
+          "p2": "An event handler runs at the event; a promise, such as the one of an asynchronous structural directive, settles later. When the content throws, the components it rendered are removed along with the rest, running their <code>onDestroy</code>; not the ones the standalone <code>createComponent</code> created meanwhile, as a toast a service shows, which belong to nothing. An error of the <code>@catch</code> goes on to what holds the block, which a <code>@try</code> around it can catch."
         },
         "recovery": {
           "title": "Updates and recovery",

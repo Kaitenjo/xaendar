@@ -3905,7 +3905,7 @@
         "scope": {
           "title": "Cosa cattura",
           "p1": "Solo ciò che gira al primo render del contenuto: le espressioni, i <code>@let</code>, i <code>@render</code>, le direttive e i blocchi che contiene, e i componenti che renderizza, il cui constructor, <code>onInit</code> e primo render ne fanno parte, come le funzioni chiamate da un <code>try</code> in JavaScript. Ciò che gira dopo non viene catturato, come un <code>try</code> non cattura una funzione chiamata più tardi:",
-          "p2": "Un event handler gira all’evento; una promise, come quella di una direttiva strutturale asincrona, si risolve dopo. Quando il contenuto lancia, i componenti che aveva renderizzato vengono rimossi insieme al resto, eseguendo il loro <code>onDestroy</code>. Un errore del <code>@catch</code> prosegue verso ciò che contiene il blocco, e un <code>@try</code> attorno può catturarlo."
+          "p2": "Un event handler gira all’evento; una promise, come quella di una direttiva strutturale asincrona, si risolve dopo. Quando il contenuto lancia, i componenti che aveva renderizzato vengono rimossi insieme al resto, eseguendo il loro <code>onDestroy</code>; non quelli creati nel frattempo dal <code>createComponent</code> standalone, come un toast mostrato da un servizio, che non appartengono a nessuno. Un errore del <code>@catch</code> prosegue verso ciò che contiene il blocco, e un <code>@try</code> attorno può catturarlo."
         },
         "recovery": {
           "title": "Aggiornamenti e ripresa",
