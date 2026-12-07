@@ -80,8 +80,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private _internals?: ElementInternals | null;
   /**
-   * The signal whose value goes to the form, `null` until `setValue` is called, and again once the element is
-   * disconnected, its effect disposed. A signal itself, so that what reads the value before the component gives it
+   * The signal whose value goes to the form, `null` until `setValue` is called, and again once the component is
+   * destroyed (`onDestroy`). A signal itself, so that what reads the value before the component gives it
    * (`FormFieldDirective` starting first, a component hydrated later) follows it once given.
    */
   private readonly _source = signal<FormValueSource<unknown> | null>(null);
@@ -141,15 +141,22 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Starts giving the form the value and the validity, once the component has given its value and its validators in its
    * `onInit`: one effect, writing the value of the signal, then the errors of the validators for it and the validity of
    * the form, the own errors and the custom ones together. The value is written first, so that the form never holds the
-   * previous value with the validity of the new one. Disposed with the element, it forgets the signal of `setValue`, so
-   * that the component gives it again when connected again.
+   * previous value with the validity of the new one. Disposed with the element.
    *
    * N.B. Deliberate: one effect for the value and the validity, instead of one for each, saving its computed signal and
    * its watcher; it reads no signal after writing it (`errors` is passed on, not read back), which a computed signal
    * cannot do. Do not split it, nor read `_errors` in it.
    */
   public afterRender(): void {
-    this.effect(() => this._update(), { onCleanup: () => this._source.set(null) });
+    this.effect(() => this._update());
+  }
+
+  /**
+   * Forgets the signal of `setValue` once the component is destroyed, so that it gives it again when connected again:
+   * here rather than with the effect, which a first render throwing never starts.
+   */
+  public onDestroy(): void {
+    this._source.set(null);
   }
 
   /**
@@ -159,7 +166,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * given again at a later connection; the restoration of the browser writes the value it gives back.
    *
    * A field has one value: call it once, in `onInit` of the component, before the effect starts, as a two-way binding
-   * names its field once. Connected again, the component calls it again, the effect having forgotten it.
+   * names its field once. Connected again, the component calls it again, the directive having forgotten it.
    *
    * @param source - The signal whose value goes to the form.
    * @param transform - Converts the value for the form, required when it is not a text, a `File`, a `FormData` or

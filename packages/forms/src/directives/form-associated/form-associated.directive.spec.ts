@@ -92,6 +92,29 @@ describe('FormAssociatedDirective', () => {
     expect(() => document.body.appendChild(element)).not.toThrow();
   });
 
+  it('takes its signal again once connected again after a first render that threw', () => {
+    const { element, internals } = createField(field => field.form.setValue(field.value));
+    const render = { throws: true };
+    _defineRender(element.constructor as never, () => {
+      if (render.throws) {
+        render.throws = false;
+        throw new Error('Not ready');
+      }
+
+      return _scope(null, { size: 5, nodes: 5 } as never);
+    });
+    try {
+      document.body.appendChild(element);
+    } catch {
+      // happy-dom throws the error of a connection to the code inserting the element
+    }
+    element.remove();
+
+    expect(() => document.body.appendChild(element)).not.toThrow();
+    expect(element.form.source).toBe(element.value);
+    expect(internals.setFormValue).toHaveBeenLastCalledWith('a');
+  });
+
   it('writes back on reset the first value of its signal after a removal, the component giving the same signal again', () => {
     const { element } = createField(field => field.form.setValue(field.value));
     document.body.appendChild(element);
