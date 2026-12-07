@@ -58,17 +58,6 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
 }
 
 /**
- * Strips CSS block comments (`/* ... *\/`) from a stylesheet, used to detect
- * stylesheets that contain no actual rules.
- *
- * @param css - The raw stylesheet content.
- * @returns The stylesheet content without block comments.
- */
-export function stripCssComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
  * Builds the import specifier of the module exporting the compiled render function of a template.
  *
  * The compiled code depends on the template and on which of the identifiers it references

@@ -48,7 +48,7 @@ import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategi
 import { clearDependencyRegistry, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { getLibrarySelectorOwner, getMetadata, getSelectorOwner, registerMetadata, registerSelectors } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules, stripCssComments } from './plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeDiagnostic, describeEventCheckDiagnostic, describeTemplateWarning, extractImportedComponentPaths, generateServerStyleModule, generateServerTemplateModule, generateStaticModule, generateStyleModule, generateTemplateModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from './plugin.utils';
 
 function createMetadata(selector: string, className = 'Foo', ownerFile = '/src/foo.ts'): ComponentOrDirectiveMetadata {
   return {
@@ -116,16 +116,6 @@ describe('extractImportedComponentPaths()', () => {
       resolvePosixPath('/src/features/user', './button.xd.component'),
       resolvePosixPath('/src/features/user', '../shared/input.xd.component')
     ]);
-  });
-});
-
-describe('stripCssComments()', () => {
-  it('removes block comments from the stylesheet', () => {
-    expect(stripCssComments('/* c */.a{color:red;}/* d */')).toBe('.a{color:red;}');
-  });
-
-  it('returns the input unchanged when there are no comments', () => {
-    expect(stripCssComments('.a{color:red;}')).toBe('.a{color:red;}');
   });
 });
 
