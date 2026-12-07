@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
-import { enterProject, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterProject, readXaendarConfig, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Creates and returns the `prerender` command (alias `p`), rendering the routes of the project into HTML files (see
@@ -47,7 +47,8 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  await buildProject();
+  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
+  const builtEntry = (await buildProject())!;
 
   // In the mode of the build, whose configuration may name another folder
   const { root, build } = await resolveConfig({}, 'build', 'production');
@@ -59,7 +60,7 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(resolveSsrPaths(ssr).builtEntry).href)).render;
+  const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(builtEntry).href)).render;
   if (!render) {
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
     process.exit(1);

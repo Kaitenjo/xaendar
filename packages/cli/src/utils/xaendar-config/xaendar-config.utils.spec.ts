@@ -69,19 +69,17 @@ describe('enterProject()', () => {
 });
 
 describe('resolveSsrPaths()', () => {
-  it('resolves the entry, the folder of the build of the server, dist/server by default, and the entry built there', () => {
+  it('resolves the entry and the folder of the build of the server, dist/server by default', () => {
     expect(resolveSsrPaths({ entry: 'src/entry-server' })).toEqual({
       entry: resolve(projectDir, 'src/entry-server'),
-      outDir: resolve(projectDir, 'dist/server'),
-      builtEntry: resolve(projectDir, 'dist/server/entry-server.js')
+      outDir: resolve(projectDir, 'dist/server')
     });
   });
 
   it('resolves the folder of the build the configuration gives', () => {
     expect(resolveSsrPaths({ entry: 'src\\server\\render', outDir: 'build/ssr' })).toEqual({
       entry: resolve(projectDir, 'src\\server\\render'),
-      outDir: resolve(projectDir, 'build/ssr'),
-      builtEntry: resolve(projectDir, 'build/ssr/render.js')
+      outDir: resolve(projectDir, 'build/ssr')
     });
   });
 

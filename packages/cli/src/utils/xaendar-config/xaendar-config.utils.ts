@@ -96,19 +96,16 @@ export function findXaendarConfigPath(dir: string): string | undefined {
  * Exits the process with code `1` when the entry is written with the extension of its module.
  *
  * @param ssr - The rendering on the server, as `xaendar.json` declares it.
- * @returns The absolute path of the entry, of the folder of the build of the server, and of the entry built there.
+ * @returns The absolute path of the entry, and of the folder of the build of the server.
  */
-export function resolveSsrPaths({ entry, outDir = 'dist/server' }: XaendarSsrConfig): { entry: string, outDir: string, builtEntry: string } {
+export function resolveSsrPaths({ entry, outDir = 'dist/server' }: XaendarSsrConfig): { entry: string, outDir: string } {
   if (/\.[cm]?[jt]sx?$/.test(entry)) {
     console.error(`✖  Invalid ssr entry "${entry}" in xaendar.json: write it without extension.`);
     process.exit(1);
   }
 
-  const absoluteOutDir = resolve(process.cwd(), outDir);
-  const name = entry.slice(Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\')) + 1);
   return {
     entry: resolve(process.cwd(), entry),
-    outDir: absoluteOutDir,
-    builtEntry: resolve(absoluteOutDir, `${name}.js`)
+    outDir: resolve(process.cwd(), outDir)
   };
 }

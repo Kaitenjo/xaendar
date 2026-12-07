@@ -30,6 +30,7 @@ beforeEach(() => {
   mkdirSync(join(projectDir, 'dist', 'server'), { recursive: true });
   writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><!--xd-ssr--></body>');
   writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), 'export function render(url) { return `<app-root>${url}</app-root>`; }');
+  vi.mocked(buildProject).mockResolvedValue(join(projectDir, 'dist', 'server', 'entry-server.js'));
 });
 
 afterEach(() => {
@@ -54,6 +55,16 @@ describe('prerenderCommand()', () => {
     expect(resolveConfig).toHaveBeenCalledWith({}, 'build', 'production');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><app-root>/</app-root></body>');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'team', 'index.html'), 'utf-8')).toBe('<body><app-root>/team/</app-root></body>');
+  });
+
+  it('renders with the entry of the server as the build names it, .mjs in a package not declaring "type": "module"', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+    writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.mjs'), 'export function render(url) { return `<app-mjs>${url}</app-mjs>`; }');
+    vi.mocked(buildProject).mockResolvedValue(join(projectDir, 'dist', 'server', 'entry-server.mjs'));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><app-mjs>/</app-mjs></body>');
   });
 
   it('renders a route as the path a server gives the entry, starting with a single slash', async () => {
