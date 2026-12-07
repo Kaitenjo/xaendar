@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { email, max, maxLength, min, minLength, pattern, required, requiredTrue } from './validators.utils';
 
 describe('validators', () => {
@@ -7,8 +7,19 @@ describe('validators', () => {
       expect(required()(value)).toEqual({ valueMissing: 'This field is required.' });
     });
 
-    it.each([['a'], [' '], [0], [false], [[0]], [new Set([1])], [{}]])('finds %j present', value => {
+    it.each([['a'], [' '], [0], [false], [[0]], [new Set([1])], [{}], [{ size: 0 }], [{ length: 0 }], [new File([], 'empty.txt')], [() => undefined]])('finds %j present', value => {
       expect(required()(value)).toBeUndefined();
+    });
+
+    it('finds an empty FileList missing, where the DOM has one', () => {
+      class FileList {
+        public constructor(public readonly length: number) { }
+      }
+      vi.stubGlobal('FileList', FileList);
+
+      expect(required()(new FileList(0))).toEqual({ valueMissing: 'This field is required.' });
+      expect(required()(new FileList(1))).toBeUndefined();
+      vi.unstubAllGlobals();
     });
 
     it('gives the message it is asked for', () => {
@@ -40,6 +51,8 @@ describe('validators', () => {
       expect(maxLength(3)('abc')).toBeUndefined();
       expect(maxLength(3)(undefined)).toBeUndefined();
       expect(maxLength(3)(5)).toBeUndefined();
+      expect(maxLength(1)((a: unknown, b: unknown) => [a, b])).toBeUndefined();
+      expect(maxLength(1)({ length: 2 })).toBeUndefined();
     });
 
     it('follows a limit given by a function', () => {
