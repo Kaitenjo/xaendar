@@ -547,9 +547,10 @@ describe('_createComponent', () => {
       expect(element.heading()).toBe('first');
     });
 
-    it('keeps out of a @try a component created without owner while its content renders, as a toast a service shows', () => {
+    it('keeps out of a @try a component created while its content renders without owner, or for an owner outside of it, as a toast a service shows', () => {
       const parentContext = _scope(null, STRUCTURAL_LAYOUT);
       const parentNode = document.body.appendChild(document.createElement('div'));
+      const outside = _scope(null, EMPTY_LAYOUT);
       const created: Array<InstanceType<typeof Card>> = [];
 
       _try(parentNode, parentContext, null, {
@@ -558,16 +559,21 @@ describe('_createComponent', () => {
           const scope = _scope(context, EMPTY_LAYOUT);
           created.push(_createComponent(null, Card, { target: document.body }).element);
           created.push(_createComponent(() => scope, Card, { target: document.body }).element);
+          created.push(_createComponent(() => outside, Card, { target: document.body }).element);
           throw new Error('boom');
         },
         catch: (_parentNode, context) => _scope(context, EMPTY_LAYOUT)
       });
 
-      const [toast, owned] = created;
+      const [toast, owned, shown] = created;
       expect(toast.isConnected).toBe(true);
       expect(toast.destroyed).not.toHaveBeenCalled();
       expect(owned.isConnected).toBe(false);
       expect(owned.destroyed).toHaveBeenCalledOnce();
+      expect(shown.isConnected).toBe(true);
+      clear(outside);
+      expect(shown.isConnected).toBe(false);
+      expect(shown.destroyed).toHaveBeenCalledOnce();
     });
   });
 
