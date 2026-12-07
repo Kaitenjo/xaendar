@@ -1364,6 +1364,23 @@ describe('provideInitializer', () => {
       expect(reasons.map(reason => (reason as Error).message).sort()).toEqual(['rejected', failed(tags - 1), failed(tags - 1), failed(tags - 2)].sort());
     });
 
+    it('neither connects nor disconnects an element whose initializer throws at once', async () => {
+      const log = new Array<string>();
+      const reasons = await unhandled(async () => {
+        const Throwing = defineLogged(log, [provideInitializer(() => {
+          throw new Error('at once');
+        })]);
+        const throwing = new Throwing();
+        expect(() => document.body.append(throwing)).toThrow('at once');
+        throwing.remove();
+        document.body.append(throwing);
+        throwing.remove();
+        await flush();
+      });
+      expect(log).toEqual([]);
+      expect(reasons.map(reason => (reason as Error).message)).toEqual([`The initializers of <x-element-${tags - 1}>, or of the injectors above it, failed: it waits for them to connect, so it is never connected`]);
+    });
+
     it('connects the elements below an injector ended while pending once it is over again, without failing', async () => {
       const pending = new Array<PromiseWithResolvers<void>>();
       const initializer = (): Promise<void> => {

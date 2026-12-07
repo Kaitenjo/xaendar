@@ -788,7 +788,7 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
     configurable: true,
     writable: true,
     value: function connectedCallback(this: InjectionNode & Partial<ConnectedElement>): void {
-      const started = startInjector(this);
+      const started = startHeld(this);
       const callback = ownConnected ?? parent.connectedCallback;
       if (waits(this)) {
         checkHeldCallbacks(this, prototype);
@@ -830,6 +830,27 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
   });
   HOLDING_CALLBACKS.add(prototype.connectedCallback as object);
   HOLDING_CALLBACKS.add(prototype.disconnectedCallback as object);
+}
+
+/**
+ * Starts the injector of an element as it is connected (see {@link startInjector}). The connection of an element waiting
+ * for its injectors whose initializer throws at once is held for good, as after a later failure: its
+ * `disconnectedCallback` is not forwarded, since its `connectedCallback` never was.
+ *
+ * @param element - The element.
+ * @returns The promise of its initializers when they do not all run at once.
+ * @throws What an initializer called at once throws.
+ */
+function startHeld(element: InjectionNode & Partial<ConnectedElement>): Promise<void> | undefined {
+  try {
+    return startInjector(element);
+  } catch (error) {
+    if (waits(element)) {
+      element[DEFERRED] = NEVER_READY;
+    }
+
+    throw error;
+  }
 }
 
 /**
