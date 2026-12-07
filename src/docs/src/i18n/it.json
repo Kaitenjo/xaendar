@@ -4645,7 +4645,7 @@
         "lead": "<code>xd</code>, da <code>@xaendar/cli</code>, crea progetti e componenti, e avvia Vite con i plugin di cui Xaendar ha bisogno. Non fa altro: <code>vite.config.ts</code> resta una normale configurazione di Vite.",
         "xdNew": {
           "title": "xd new",
-          "p1": "Il nome del progetto viene usato per la cartella, per <code>package.json</code> e per il componente radice, <code>&lt;nome&gt;-root</code>. I file generati sono descritti in <a href=\"#/it/installation\">Installazione</a>. Il comando si ferma se la cartella esiste e non è vuota.",
+          "p1": "Il nome del progetto viene usato per la cartella, per <code>package.json</code> e per il componente radice, <code>&lt;nome&gt;-root</code>. I file generati sono descritti in <a href=\"#/it/installation\">Installazione</a>. La cartella viene creata nella cartella di lavoro, o in quella indicata da <code>--path</code>, creando con essa le cartelle mancanti. Il comando si ferma, prima di chiedere qualcosa, se la cartella esiste e non è vuota, o se il suo percorso passa per un file.",
           "p2": "Se <code>--style</code> non lo indica, il comando chiede il formato dei fogli di stile: <code>css</code>, <code>scss</code>, <code>sass</code> (la sintassi indentata) o <code>less</code>. Un <code>--style</code> non valido ferma il comando prima di scrivere qualsiasi file.",
           "p3": "Come risposta vale il numero o il nome di un formato; una risposta vuota sceglie CSS, e una non valida fa ripetere la domanda. Senza un terminale interattivo, come in CI, il comando usa CSS senza chiedere. Il formato è l’estensione del foglio di stile globale, per esempio <code>src/styles.css</code> o <code>src/styles.scss</code>, e dei fogli di stile dei componenti; con SCSS, Sass o Less, <code>package.json</code> riceve anche <code>sass</code> o <code>less</code> tra le sue <code>devDependencies</code>. <code>xaendar.json</code> registra le impostazioni del progetto: il formato, letto da <code>xd generate component</code>, e, in <code>customElements</code>, i tag di altre librerie usati dai template (vedi <a href=\"#/it/components/registration\">Selettori e registrazione</a>).",
           "p4": "Con <code>--ssr</code>, il progetto renderizza le sue pagine sul server: il comando scrive anche <code>src/entry-server.ts</code> e <code>server.ts</code>, dichiara l’entry nello <code>ssr</code> di <code>xaendar.json</code>, e aggiunge <code>@xaendar/ssr</code> e gli script <code>serve</code> e <code>prerender</code> a <code>package.json</code>. Vedi <a href=\"#/it/tools/ssr/overview\">Rendering lato server</a>."
@@ -5374,6 +5374,14 @@
     "✖  Invalid style option: styl. Use one of css, scss, sass, less.": {
       "cause": "Un’opzione --style di xd new che non è uno dei formati che il plugin compila.",
       "fix": "Passa css, scss, sass o less, oppure ometti --style per scegliere il formato da un elenco."
+    },
+    "✖  Cannot create project: target directory is not empty: <path>": {
+      "cause": "xd new, o xd generate library, scriverebbe il progetto in una cartella che contiene già dei file.",
+      "fix": "Scegli un altro nome o un altro --path, oppure svuota la cartella: una cartella vuota viene usata così com’è."
+    },
+    "✖  Cannot create project: <path> is not a directory": {
+      "cause": "Il percorso del progetto, dato da --path e dal suo nome, passa per un file: <path> è la più vicina delle sue parti che esiste.",
+      "fix": "Correggi --path, o rinomina il file: le cartelle mancanti del percorso vengono create con il progetto."
     },
     "✖  Invalid style \"styl\" in <path>: use one of css, scss, sass, less.": {
       "cause": "xd generate component ha trovato, nel xaendar.json più vicino, un generate.components.style che non è uno dei formati che il plugin compila.",

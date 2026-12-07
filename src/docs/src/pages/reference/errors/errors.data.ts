@@ -1265,6 +1265,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  Cannot create project: target directory is not empty: <path>',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: <path> is not a directory',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.',
     page: 'tools/cli'
   },
