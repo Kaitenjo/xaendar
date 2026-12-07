@@ -95,7 +95,7 @@ The options of @WebComponent.
 ### ShadowRootOptions (type)
 
 ```ts
-Pick<ShadowRootInit, 'clonable' | 'delegatesFocus' | 'serializable' | 'slotAssignment'>
+Pick<ShadowRootInit, 'delegatesFocus' | 'serializable' | 'slotAssignment'>
 ```
 
 The options of the shadow root of a component (`shadowRoot` of @WebComponent): the mode is always `open`.
