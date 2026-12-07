@@ -151,6 +151,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** An element never closed: a void element without />, or a string or template literal never closed in an interpolation.
 - **Fix:** Self-close void elements (<input />), and close every string and template literal.
 
+### `[Parser] <br> is a void element, which holds no content: close it with />, as <br />`
+
+- **Cause:** A void element of HTML (<br>, <input>, <img>…) written with content or with an end tag: it holds no content, so the browser would never show it, and the HTML the server writes would put it beside the element.
+- **Fix:** Self-close the element (<br />) and move its content after it.
+
 ### `[Parser] Expected closing tag div, found DIV`
 
 - **Cause:** A closing tag written with a different case.
