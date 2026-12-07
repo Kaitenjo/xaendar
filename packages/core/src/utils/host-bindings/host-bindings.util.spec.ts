@@ -270,6 +270,26 @@ describe('_bindHost', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(calls).toHaveLength(2);
   });
+
+  it('calls a key event declaring once at the first event of its key, not at the first key, on the element and on the document', () => {
+    const calls = new Array<string>();
+    const owner = createOwner(
+      { onEnter(event: KeyboardEvent) { calls.push(`enter ${event.type}`); }, onEscape(event: KeyboardEvent) { calls.push(`escape ${event.type}`); } },
+      {},
+      { onEnter: ['keydown.enter', { once: true }], onEscape: ['document:keyup.escape', { once: true }] }
+    );
+    const { element, context } = bind(owner);
+
+    for (let i = 0; i < 2; i++) {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }));
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }));
+    }
+
+    expect(calls).toEqual(['enter keydown', 'escape keyup']);
+    clear(context);
+  });
 });
 
 describe('_applyHostAttributes', () => {

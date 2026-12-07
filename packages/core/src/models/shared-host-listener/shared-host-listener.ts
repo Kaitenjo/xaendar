@@ -1,7 +1,7 @@
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import type { StoppableEvent } from '../../types/host/stoppable-event.type';
 import { reportError } from '../../utils/report-error/report-error.util';
-import { callHostListener } from '../host-listener-run/host-listener-run';
+import { callHostListener, handlesHostEvent } from '../host-listener-run/host-listener-run';
 import type { SharedHostListenerRun } from '../shared-host-listener-run/shared-host-listener-run';
 
 /**
@@ -196,7 +196,13 @@ export class SharedHostListener {
    * @param event - The event.
    */
   private _call(run: SharedHostListenerRun, event: Event): void {
-    if (run.binding.options?.once) {
+    const { binding } = run;
+    // A key event calls only for its key, and leaves only then when it declares `once`
+    if (!handlesHostEvent(binding, event)) {
+      return;
+    }
+
+    if (binding.options?.once || binding.keyOnce) {
       this.remove(run);
     }
 

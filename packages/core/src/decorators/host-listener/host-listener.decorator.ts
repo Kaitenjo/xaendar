@@ -98,6 +98,16 @@ function toBinding(name: string, options: HostListenerBinding['options']): Omit<
     throw new Error(`@HostListener('${name}'): ${(error as Error).message}`, { cause: error });
   }
 
-  const binding: Omit<HostListenerBinding, 'read'> = key ? { name: key.event, options, key } : { name: event, options };
+  let binding: Omit<HostListenerBinding, 'read'>;
+  if (!key) {
+    binding = { name: event, options };
+  } else if (options?.once) {
+    // The browser would remove the listener at the first key event, whatever its key: it leaves at the first of its key
+    const { once: _once, ...others } = options;
+    binding = { name: key.event, options: others, key, keyOnce: true };
+  } else {
+    binding = { name: key.event, options, key };
+  }
+
   return target ? Object.assign(binding, { target }) : binding;
 }

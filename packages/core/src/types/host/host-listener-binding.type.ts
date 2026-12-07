@@ -25,6 +25,11 @@ export type HostListenerBinding = {
    */
   readonly key?: KeyEventFilter,
   /**
+   * Set for a key event declaring `once`, which is not given to the browser: the listener leaves at the first event of
+   * its key, not at the first key event, which may be another key. Left out for any other listener.
+   */
+  readonly keyOnce?: true,
+  /**
    * Reads the decorated method of an instance, which handles the event.
    */
   readonly read: (owner: EventHost) => HostListenerHandler

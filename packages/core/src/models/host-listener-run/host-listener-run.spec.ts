@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
-import { callHostListener, HostListenerRun } from './host-listener-run';
+import { callHostListener, handlesHostEvent, HostListenerRun } from './host-listener-run';
 
 /**
  * Creates an owner whose `handle` method records its calls, and the listener reading it.
@@ -23,14 +23,15 @@ describe('callHostListener', () => {
     expect(owner.handle.mock.contexts[0]).toBe(owner);
   });
 
-  it('calls the method of a key event only for its key', () => {
-    const { owner, binding } = createListener({ name: 'keydown', key: { event: 'keydown', key: 'escape', modifiers: 0 } });
+});
 
-    callHostListener(owner, binding, new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(owner.handle).not.toHaveBeenCalled();
+describe('handlesHostEvent', () => {
+  it('handles a key event only for its key, and any event of a listener without key', () => {
+    const { binding } = createListener({ name: 'keydown', key: { event: 'keydown', key: 'escape', modifiers: 0 } });
 
-    callHostListener(owner, binding, new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(owner.handle).toHaveBeenCalledOnce();
+    expect(handlesHostEvent(binding, new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(false);
+    expect(handlesHostEvent(binding, new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
+    expect(handlesHostEvent(createListener().binding, new Event('ping'))).toBe(true);
   });
 });
 
@@ -48,6 +49,18 @@ describe('HostListenerRun', () => {
     listener.dispose();
     expect(remove).toHaveBeenCalledExactlyOnceWith('ping', listener, { capture: true });
     element.dispatchEvent(new Event('ping'));
+    expect(owner.handle).toHaveBeenCalledOnce();
+  });
+
+  it('calls the method of a key event only for its key, and leaves at the first event of its key when it declares once', () => {
+    const { owner, binding } = createListener({ name: 'keydown', options: {}, key: { event: 'keydown', key: 'enter', modifiers: 0 }, keyOnce: true });
+    const element = document.createElement('div');
+    element.addEventListener(binding.name, new HostListenerRun(owner, element, binding), binding.options);
+
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(owner.handle).not.toHaveBeenCalled();
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(owner.handle).toHaveBeenCalledOnce();
   });
 });
