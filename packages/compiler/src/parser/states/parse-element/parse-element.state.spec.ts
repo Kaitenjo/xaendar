@@ -404,6 +404,11 @@ describe('parseElement', () => {
         expect(node.content).toBe('<button is="copy-button" title="Copy">x</button>');
       });
 
+      it('writes an attribute written with attr. in the content by the name of the attribute', () => {
+        const [node] = parse('<template><p attr.title="Hi" attr.hidden></p></template>') as ElementNode[];
+        expect(node.content).toBe('<p title="Hi" hidden=""></p>');
+      });
+
       it('parses a <template> of an <svg> or of a <math> as an element of that namespace, without content, its children bound as any', () => {
         const [svg, math] = parse('<svg><template shadowrootmode="open"><g>{ label() }</g></template><foreignObject><template><b></b></template></foreignObject></svg><math><template /></math>') as ElementNode[];
         const [foreign, object] = svg.children as ElementNode[];

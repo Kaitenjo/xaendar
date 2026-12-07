@@ -91,8 +91,9 @@ function serializeElement(element: ElementNode): string {
   // The `is` of a customized built-in element, taken out of the attributes, first as the server writes it
   let html = element.is === undefined ? `<${tagName}` : `<${tagName} is="${escapeAttribute(element.is)}"`;
   for (let i = 0; i < attributes.length; i++) {
-    const { name, value } = attributes[i];
-    html += ` ${name}="${escapeAttribute(value as string)}"`;
+    // `attr.title` writes the attribute `title`
+    const { name, attribute, value } = attributes[i];
+    html += ` ${attribute ?? name}="${escapeAttribute(value as string)}"`;
   }
 
   html += '>';
