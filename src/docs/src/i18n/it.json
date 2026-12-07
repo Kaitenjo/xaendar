@@ -5831,6 +5831,10 @@
       "cause": "createComponent ha ricevuto uno scope che non contiene il componente.",
       "fix": "Aggiungi la classe agli elementi dello scope, o crea il componente senza scope."
     },
+    "Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })": {
+      "cause": "createComponent non ha ricevuto uno scope per un componente il cui selettore è di un'altra classe globalmente, di un'altra libreria o di un'altra versione della stessa: l'elemento globale sarebbe di quella classe.",
+      "fix": "Passa uno scope che contiene il componente (createScope), o crea la classe definita globalmente."
+    },
     "<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally": {
       "cause": "Un errore in sviluppo: il template importa una classe e ne usa il tag senza scope, mentre un'altra classe, di un'altra libreria o di un'altra versione della stessa, ha il nome globalmente.",
       "fix": "Scrivi il tag con il nome di uno scope che contiene la classe che il template importa (<legacy:acme-button>), o importa la classe definita globalmente."

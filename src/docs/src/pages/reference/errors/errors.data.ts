@@ -1139,6 +1139,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'components/scoped-elements'
   },
   {
+    phase: 'Runtime',
+    message: "Error: <acme-button> is an element of AcmeButton, which defined it first: create LegacyButton through a scope holding it, createComponent(LegacyButton, { scope, … })",
+    page: 'components/scoped-elements'
+  },
+  {
     phase: 'Signals',
     message: 'Circular dependency detected while computing a Computed signal',
     page: 'signals/computed'
