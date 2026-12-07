@@ -92,6 +92,30 @@ describe('FormAssociatedDirective', () => {
     expect(() => document.body.appendChild(element)).not.toThrow();
   });
 
+  it('writes back on reset the first value of its signal after a removal, the component giving the same signal again', () => {
+    const { element } = createField(field => field.form.setValue(field.value));
+    document.body.appendChild(element);
+    element.value.set('typed');
+    element.remove();
+    document.body.appendChild(element);
+
+    (element as unknown as { formResetCallback(): void }).formResetCallback();
+    expect(element.value()).toBe('a');
+  });
+
+  it('takes the first value of another signal given at a later connection', () => {
+    const other = signal('other');
+    let given = 0;
+    const { element } = createField(field => field.form.setValue(given++ ? other : field.value));
+    document.body.appendChild(element);
+    element.remove();
+    document.body.appendChild(element);
+    other.set('typed');
+
+    (element as unknown as { formResetCallback(): void }).formResetCallback();
+    expect(other()).toBe('other');
+  });
+
   it('follows the signal given once the component gives it later, as hydrated after the code reading its value', async () => {
     const { element, internals } = createField(() => undefined);
     document.body.appendChild(element);

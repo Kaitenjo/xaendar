@@ -86,9 +86,14 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _source = signal<FormValueSource<unknown> | null>(null);
   /**
-   * The value of the signal when `setValue` was called, which the reset of the form writes back.
+   * The value of the signal when `setValue` was first given it, which the reset of the form writes back.
    */
   private _initial: unknown = undefined;
+  /**
+   * The signal whose first value `_initial` holds: given again at a connection after a removal, as `onInit` does, it
+   * keeps that value, as a native field moved keeps its default value.
+   */
+  private _initialSource: FormValueSource<unknown> | null = null;
   /**
    * Whether the value is converted for the form: the restoration of the browser is then left to the component.
    */
@@ -150,8 +155,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   /**
    * Gives the form the value of a signal, a `signal` or a model, followed by the effect `afterRender` starts
    * (`ElementInternals.setFormValue`): the form sends it under the `name` of the element, and `FormData` holds it. The
-   * value the signal has now is the initial one, which the reset of the form writes back; the restoration of the browser
-   * writes the value it gives back.
+   * value the signal has now is the initial one, which the reset of the form writes back, kept when the same signal is
+   * given again at a later connection; the restoration of the browser writes the value it gives back.
    *
    * A field has one value: call it once, in `onInit` of the component, before the effect starts, as a two-way binding
    * names its field once. Connected again, the component calls it again, the effect having forgotten it.
@@ -169,7 +174,11 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     }
 
     this._source.set(source as FormValueSource<unknown>);
-    this._initial = untracked(source);
+    if (source !== this._initialSource) {
+      this._initialSource = source as FormValueSource<unknown>;
+      this._initial = untracked(source);
+    }
+
     this._converts = !!transform;
     this._transform = transform as ((value: never) => FormValue) | undefined;
   }
