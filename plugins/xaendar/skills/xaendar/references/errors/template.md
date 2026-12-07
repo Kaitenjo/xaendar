@@ -59,6 +59,16 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.
 - **Fix:** Close the quote of the path; escape a quote it holds ('./o\'brien').
 
+### `[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`
+
+- **Cause:** An import named by a reserved word of JavaScript, as in @import { A as class } or @import { default }: no expression could read it, and the generated module could not import it.
+- **Fix:** Name the import by an identifier: @import { A as Klass }, or @import { default as Card } for a default export.
+
+### `[Parser] 'Card' is already imported: import it once, or give this import another name with as, e.g. { Card as other }`
+
+- **Cause:** Two imports of the template under the same name, in one @import or in two: the generated module would declare the name twice.
+- **Fix:** Import the symbol once, or give one of the imports another name with as: @import { Card as LegacyCard } from './legacy'.
+
 ### `[Lexer] Directives cannot be declared inside another directive`
 
 - **Cause:** A directive written inside the parentheses of another one.
