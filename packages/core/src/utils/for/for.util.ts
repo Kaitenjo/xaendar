@@ -553,7 +553,7 @@ function widenBounds(node: Node | null | undefined): void {
  * @param reference - The node to move the item before, `null` to move it to the end.
  */
 function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
-  const move = 'moveBefore' in parentNode ? parentNode.moveBefore : parentNode.insertBefore;
+  const move = typeof parentNode.moveBefore === 'function' ? parentNode.moveBefore : parentNode.insertBefore;
   let node = last;
   let previous = node.previousSibling;
   move.call(parentNode, node, reference);
