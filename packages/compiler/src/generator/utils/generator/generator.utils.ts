@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
 import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
@@ -277,9 +277,10 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
 
   /*
     A literal written on several lines is written on one: the generated code is indented line by line, which would
-    change the value of the literal (the server writes each statement as lines, the client each item of a constant)
+    change the value of the literal (the server writes each statement as lines, the client each item of a constant).
+    Not a string of a tagged template, which its tag reads as written, holding no line break (`validateExpression`)
   */
-  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind)) {
+  if (!options.preserveTypeScript && LINE_LITERALS.has(node.kind) && !isTaggedString(node)) {
     const expression = writeOnOneLine(node.getText());
     return { expression, segments: segmentOf(expression, span) };
   }
@@ -487,14 +488,40 @@ function hasLiteralOnLines(node: Node): boolean {
 }
 
 /**
+ * Tells whether a literal is a string of a tagged template, which its tag reads as written (`String.raw`): the head,
+ * a middle or the tail of its template, or the template itself without substitutions. A template literal inside one of
+ * its substitutions is not.
+ *
+ * @param node - The literal.
+ * @returns `true` for a string of a tagged template.
+ */
+function isTaggedString(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return isTaggedTemplateExpression(node.parent);
+
+    case SyntaxKind.TemplateHead:
+      return isTaggedTemplateExpression(node.parent.parent);
+
+    case SyntaxKind.TemplateMiddle:
+    case SyntaxKind.TemplateTail:
+      return isTaggedTemplateExpression(node.parent.parent.parent);
+
+    default:
+      return false;
+  }
+}
+
+/**
  * Writes the text of a literal on one line, with the same value: a line break of a template literal becomes `\n`,
  * as its value reads one (a `\r\n` or a `\r` too), and a line continuation (`\` before a line terminator), which adds
  * nothing to the value of a string or of a template literal, is dropped. What it separated is kept apart: a `{` after
  * it keeps the `\` (`\{`, so that a `$` before does not open a substitution), and a `\0` before it and a digit becomes
  * `\x00` (`\01` is an octal escape, which a module rejects).
  *
- * N.B. A tagged template is never written on several lines (`validateExpression`): its tag would read the raw strings
- * written otherwise.
+ * N.B. Never for the strings of a tagged template (see {@link isTaggedString}), which hold no line break
+ * (`validateExpression`) and are copied as written: its tag would read other raw strings, without a line continuation
+ * (`\` before `U+2028`), or with `\x00` in place of `\0`.
  *
  * @param text - The text of the literal, as written.
  * @returns The text of the literal on one line.

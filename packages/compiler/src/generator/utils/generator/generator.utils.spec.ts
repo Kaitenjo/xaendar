@@ -174,6 +174,12 @@ describe('resolveExpression', () => {
       expect(resolve('`a\n${label}`')).toEqual({ expression: '`a\\n${this.label}`' });
     });
 
+    it('copies the strings of a tagged template as written, which its tag reads, but not a literal of its substitutions', () => {
+      expect(resolve('String.raw`a\\\u2028${x}`')).toEqual({ expression: 'String.raw`a\\\u2028${this.x}`' });
+      expect(resolve('String.raw`\\0\\\u20281${x}$\\\u2029{${x}`')).toEqual({ expression: 'String.raw`\\0\\\u20281${this.x}$\\\u2029{${this.x}`' });
+      expect(resolve('String.raw`a${\n  x\n}b${`c\nd`}e`')).toEqual({ expression: 'String.raw`a${\n  this.x\n}b${`c\\nd`}e`' });
+    });
+
     it('keeps the literals as written when asked to keep the TypeScript, for the type-check, mapped line by line', () => {
       expect(resolve('`a\n  b`', undefined, { preserveTypeScript: true })).toEqual({ expression: '`a\n  b`' });
     });
