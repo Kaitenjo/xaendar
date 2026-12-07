@@ -280,6 +280,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: "[Parser] A tagged template literal is written on one line in templates: the code generated from the template, indented line by line, cannot keep the line breaks its tag reads as written. Write them as \\n, or as ${'\\n'} where the tag reads the raw strings (String.raw).",
+    page: 'templates/expressions'
+  },
+  {
+    phase: 'Parser',
     message: "[Parser] 'number + 1' is not a type alone: a cast closes a whole interpolation or argument, so nothing follows its type. Cast inside a call (format(value as Date)) or compute the value in the class.",
     page: 'templates/expressions'
   },
