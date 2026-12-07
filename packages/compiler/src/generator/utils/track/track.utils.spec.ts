@@ -46,6 +46,18 @@ describe('resolveTrack()', () => {
     });
     expect(resolveTrack(parse('@for (globalThis of items; track globalThis.id) { x }'), context).parameters).toBe('context, globalThis, $index, $first, $last, $even, $odd, $count');
   });
+
+  it('reads an item or an alias named like the constant of the module a template is read through through a parameter that does not hide it', () => {
+    const context = new GeneratorContext({} as ContextCache);
+    context.addIdentifier('row', 'template', 'template_row_0$template');
+    context.addIdentifier('cell', 'template', 'template_cell_9');
+    const scope = new GeneratorContext(context, undefined, 'declarations');
+
+    expect(resolveTrack(parse('@for (template_row_0$template of items; track key(template_row_0$template, row, cell, template_cell_9); template_cell_9 = $index) { x }'), scope)).toMatchObject({
+      expression: 'this.key(__template_row_0$template, _templateRef(context, 0, template_row_0$template), _templateRef(context, 0, template_cell_9), __template_cell_9)',
+      parameters: 'context, __template_row_0$template, __template_cell_9, $first, $last, $even, $odd, $count'
+    });
+  });
 });
 
 describe('resolveImplicit()', () => {

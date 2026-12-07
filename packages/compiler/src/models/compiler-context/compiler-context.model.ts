@@ -455,6 +455,25 @@ export class CompilerContext {
   }
 
   /**
+   * Tells whether the expressions of this scope can write a name of the module: the expression an identifier of this
+   * scope or of an ancestor scope is read through (a template, `template_row_12$template`).
+   *
+   * N.B. A name the template imports is read through `__import_<name>`, which no name of the template starts with.
+   *
+   * @param name - The name.
+   * @returns `true` when an identifier is read through that name.
+   */
+  public writesModuleName(name: string): boolean {
+    for (const { expression } of this._identifiers.values()) {
+      if (expression === name) {
+        return true;
+      }
+    }
+
+    return this.parent?.writesModuleName(name) ?? false;
+  }
+
+  /**
    * Returns an identifier declared in this scope or in the closest ancestor scope declaring it.
    *
    * @param name - The name of the identifier.

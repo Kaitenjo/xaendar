@@ -25,10 +25,11 @@ const EXPRESSION_HELPERS: readonly string[] = ['_read', '_templateRef'];
  * and the variables of the enclosing scopes are resolved like in any other expression of the scope of the `@for`.
  *
  * No two parameters share a name, which a module would not parse, and none hides a name the resolved expression writes:
- * an item or an alias named `context`, like a helper reading the variables (`_read`) or like the object the globals of
- * the browser are read from (`globalThis` on the server) is read through the parameter `__context`, `__read`…, which
- * no name of the template starts with, and the item without alias, which the expression cannot read, takes a name of
- * underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
+ * an item or an alias named `context`, like a helper reading the variables (`_read`), like the object the globals of
+ * the browser are read from (`globalThis` on the server) or like a name of the module an identifier is read through (a
+ * template, `template_row_12$template`) is read through the parameter `__context`, `__read`, `__template_row_12$template`…,
+ * which no name of the template starts with, and the item without alias, which the expression cannot read, takes a
+ * name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
  *
  * @param node - The `@for` node.
  * @param generatorContext - The context of the scope of the `@for`.
@@ -46,7 +47,7 @@ export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, 
   const parameters = new Array<string>(names.length);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
-    if (name === CONTEXT_PARAMETER || name === options?.browserGlobals || EXPRESSION_HELPERS.includes(name)) {
+    if (name === CONTEXT_PARAMETER || name === options?.browserGlobals || EXPRESSION_HELPERS.includes(name) || generatorContext.writesModuleName(name)) {
       parameters[i] = `__${name.replace(/^_+/, '')}`;
       trackContext.addIdentifier(name, 'value', parameters[i]);
     } else {
