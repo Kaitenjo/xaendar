@@ -3285,7 +3285,7 @@
           "p2": "Type in both fields, then reset. A binding sets the <code>value</code> attribute, which is only the initial value of the field: once the user has typed, the field shows its <code>value</code> property, and the first field is not cleared. The second field sets the property from an effect. The <a href=\"#/en/patterns/forms\">Forms</a> pattern wraps this in a directive.",
           "callout1": {
             "heading": "Text around an expression",
-            "p1": "Braces count only when they hold the whole value: a value mixing text and braces is static, and the braces end up in the attribute."
+            "p1": "Braces count only when they hold the whole value: a value mixing text and braces is static, and the braces end up in the attribute, while one starting with an expression holds only that expression, text after it being an error. Bind a template literal to join text and values."
           },
           "callout2": {
             "heading": "null and undefined",
@@ -5558,6 +5558,10 @@
     "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.": {
       "cause": "Two element refs, @let or a ref and a @let with the same name in one scope, or one named like a variable of the block opening it: the item, an alias or an implicit variable of a @for, a parameter of the template, the error of a @catch or of an @error.",
       "fix": "Rename one of them: a nested scope (a block, the row of a @for, the content of a template) can reuse the name. Only templates may share a name."
+    },
+    "[Lexer] The value of an attribute bound with { } is one expression, closed by '\"' right after its '}': to join text and values, bind a template literal, e.g. title=\"{ `Hello ${name}` }\"": {
+      "cause": "A value starting with an expression followed by text or by a second expression, e.g. title=\"{ name } b\".",
+      "fix": "Bind one expression: a template literal joins text and values, e.g. title=\"{ `${name} b` }\". A value not starting with a brace is static, its braces kept as text."
     },
     "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
       "cause": "An expression so deeply nested (thousands of chained operators, calls or parentheses, often generated) that compiling it would exhaust the stack.",

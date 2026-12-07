@@ -229,6 +229,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/expressions'
   },
   {
+    phase: 'Lexer',
+    message: '[Lexer] The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"',
+    page: 'templates/binding'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component',
     page: 'templates/expressions'

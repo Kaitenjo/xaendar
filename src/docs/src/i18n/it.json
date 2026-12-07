@@ -3285,7 +3285,7 @@
           "p2": "Scrivi in entrambi i campi, poi resetta. Un binding imposta l’attributo <code>value</code>, che è solo il valore iniziale del campo: dopo che l’utente ha scritto, il campo mostra la sua proprietà <code>value</code>, e il primo campo non si svuota. Il secondo campo imposta la proprietà da un effect. Il pattern <a href=\"#/it/patterns/forms\">Form</a> lo racchiude in una direttiva.",
           "callout1": {
             "heading": "Testo intorno a un’espressione",
-            "p1": "Le graffe contano solo quando contengono l’intero valore: un valore che mescola testo e graffe è statico, e le graffe finiscono nell’attributo."
+            "p1": "Le graffe contano solo quando contengono l’intero valore: un valore che mescola testo e graffe è statico, e le graffe finiscono nell’attributo, mentre uno che inizia con un’espressione contiene solo quella, e del testo dopo di essa è un errore. Per unire testo e valori lega un template literal."
           },
           "callout2": {
             "heading": "null e undefined",
@@ -5558,6 +5558,10 @@
     "[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.": {
       "cause": "Due element ref, due @let o un ref e un @let con lo stesso nome in uno scope, o uno con il nome di una variabile del blocco che lo apre: l’item, un alias o una variabile implicita di un @for, un parametro del template, l’errore di un @catch o di un @error.",
       "fix": "Rinominane uno: uno scope annidato (un blocco, la riga di un @for, il contenuto di un template) può riusare il nome. Solo i template possono condividere un nome."
+    },
+    "[Lexer] The value of an attribute bound with { } is one expression, closed by '\"' right after its '}': to join text and values, bind a template literal, e.g. title=\"{ `Hello ${name}` }\"": {
+      "cause": "Un valore che inizia con un’espressione seguita da testo o da una seconda espressione, es. title=\"{ name } b\".",
+      "fix": "Lega una sola espressione: un template literal unisce testo e valori, es. title=\"{ `${name} b` }\". Un valore che non inizia con una graffa è statico, e le sue graffe restano testo."
     },
     "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
       "cause": "Un’espressione annidata così a fondo (migliaia di operatori, chiamate o parentesi in catena, spesso generate) che compilarla esaurirebbe lo stack.",
