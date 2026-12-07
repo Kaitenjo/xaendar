@@ -334,13 +334,14 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Tells whether the element still waits for its first render, so that the events on it are not replayed yet: one
-   * declaring `hydrate: 'never'` does not, since it has no render to wait for.
+   * Tells whether the element still waits for its first render, so that the events on it are not replayed yet. The
+   * replay passes over an element declaring `hydrate: 'never'`, and the ones inside it, before asking (see
+   * `replayContractEvents`): they have no render to wait for.
    *
    * @returns `true` when it waits.
    */
   public [WAITS_FOR_HYDRATION](): boolean {
-    return this._state === 'hydrating' && this.getAttribute(_HYDRATE_ATTRIBUTE) !== 'never';
+    return this._state === 'hydrating';
   }
 
   /**
