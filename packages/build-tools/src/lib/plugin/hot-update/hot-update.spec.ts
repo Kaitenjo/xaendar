@@ -135,6 +135,24 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
   });
 
+  it('hard-invalidates the components of a stylesheet no module watches, its module having failed to load, once it changes', async () => {
+    const stylePath = '/src/foo.scss';
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    vi.mocked(findComponentPathsForStyleDependency).mockReturnValueOnce(new Set(['/src/foo.xd.component.ts']));
+    const hook = createHotUpdateHook(CLIENT_STATE);
+    const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule] });
+
+    expect(await hook.call(ctx, createOptions([], 'update', stylePath))).toEqual([fooModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
+    expect(findComponentPathsForTemplate).not.toHaveBeenCalled();
+
+    // Its module loaded, watching it: the module is updated alone
+    const styleModule = { id: stylePath } as EnvironmentModuleNode;
+    vi.mocked(findComponentPathsForStyleDependency).mockClear();
+    expect(await hook.call(createContext({}), createOptions([styleModule], 'update', stylePath))).toBeUndefined();
+    expect(findComponentPathsForStyleDependency).not.toHaveBeenCalled();
+  });
+
   it('leaves the update untouched when the file created is not the template of a component', async () => {
     vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
     vi.mocked(findComponentPathsForTemplate).mockReturnValue(undefined);

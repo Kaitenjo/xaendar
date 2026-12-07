@@ -21,7 +21,8 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  * soft-invalidated, reusing its transform result, and a file holding only types is not part of the module
  * graph at all: a hard invalidation forces the `transform` hook to run again. A component transformed before
  * its template or its style existed was left without its render function, so it is compiled again once the file is
- * created. The components are added to the HMR update as well, since the changed file might not be part of
+ * created; and so is a component whose style module failed to load, which links no file to the module, once the style
+ * changes, or the file its error pointed at. The components are added to the HMR update as well, since the changed file might not be part of
  * the module graph at all (e.g. a `.d.ts` file).
  *
  * The hook runs for each environment, invalidating the modules of its own graph: the ones of the server are evaluated
@@ -70,7 +71,10 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
           componentPaths.add(componentPath);
         }
       }
+    }
 
+    // A style created, or one no module of the environment watches: its module failed to load, and is loaded again
+    if (type === 'create' || !modules.length) {
       const componentPathsForStyle = findComponentPathsForStyleDependency(file);
       if (componentPathsForStyle?.size) {
         for (const componentPath of componentPathsForStyle) {

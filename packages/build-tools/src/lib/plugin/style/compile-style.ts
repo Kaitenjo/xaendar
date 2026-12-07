@@ -1,7 +1,9 @@
 import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
 import type { StyleCompiler } from '../../types/style-compiler.type';
+import { toPosixPath } from '../../utils/path/path.utils';
 import { compileLess } from './less/less.utils';
 import { compileSass } from './sass/sass.utils';
 
@@ -45,6 +47,22 @@ export async function compileStyle(entryPath: string, host: NodeCompilerHost): P
   const result = await compiler.compile(entryPath, host);
   result.cssText = normalizeCss(result.cssText);
   return result;
+}
+
+/**
+ * Finds the file the error of a stylesheet failing to compile points at, the stylesheet or a file it imports: the URL of
+ * the span of a Sass error, the file name of a Less one.
+ *
+ * @param error - The error `compileStyle` threw.
+ * @returns The path of the file, `undefined` when the error names none.
+ */
+export function findStyleErrorFile(error: unknown): string | undefined {
+  const { span, filename } = (error ?? {}) as { span?: { url?: URL }, filename?: unknown };
+  if (span?.url?.protocol === 'file:') {
+    return toPosixPath(fileURLToPath(span.url));
+  }
+
+  return typeof filename === 'string' ? toPosixPath(filename) : undefined;
 }
 
 /**

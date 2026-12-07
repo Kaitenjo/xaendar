@@ -1,6 +1,10 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
-import { compileStyle } from './compile-style';
+import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
+import { toPosixPath } from '../../utils/path/path.utils';
+import { compileStyle, findStyleErrorFile } from './compile-style';
 
 function createHost(readFileResult: string | undefined): NodeCompilerHost {
   return {
@@ -70,5 +74,30 @@ describe('compileStyle()', () => {
 
     await expect(compileStyle('/src/button', host))
       .rejects.toThrow('Unsupported stylesheet extension "(none)" for /src/button.');
+  });
+});
+
+describe('findStyleErrorFile()', () => {
+  it('finds the file a Sass or a Less error points at, a file the stylesheet imports included', async () => {
+    const dir = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-style-error-'))));
+    try {
+      writeFileSync(`${dir}/_part.scss`, '.x { color: $missing; }');
+      writeFileSync(`${dir}/main.scss`, '@use "part";');
+      writeFileSync(`${dir}/part.less`, '.x { color: @missing; }');
+      writeFileSync(`${dir}/main.less`, '@import "part.less";');
+      const host = new NodeCompilerHost();
+
+      expect(findStyleErrorFile(await compileStyle(`${dir}/main.scss`, host).catch(error => error))).toBe(`${dir}/_part.scss`);
+      expect(findStyleErrorFile(await compileStyle(`${dir}/main.less`, host).catch(error => error))).toBe(`${dir}/part.less`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('finds no file for an error naming none', () => {
+    expect(findStyleErrorFile(new Error('Unsupported'))).toBeUndefined();
+    expect(findStyleErrorFile(null)).toBeUndefined();
+    expect(findStyleErrorFile({ span: {} })).toBeUndefined();
+    expect(findStyleErrorFile({ span: { url: new URL('https://example.com/a.scss') } })).toBeUndefined();
   });
 });

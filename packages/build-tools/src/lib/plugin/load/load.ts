@@ -2,6 +2,7 @@ import { type ASTNode, ASTNodeType, type ContextCache, type ImportNode, parseTem
 import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname } from 'node:path';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
+import { shareStyleDependency } from '../../registry/style-registry/style-registry';
 import type { LoadHook } from '../../types/load-hook.type';
 import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
@@ -9,7 +10,7 @@ import { TemplateModuleRequest } from '../../types/template-module-request.type'
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
-import { compileStyle } from '../style/compile-style';
+import { compileStyle, findStyleErrorFile } from '../style/compile-style';
 import { minifyCss } from '../style/minify-css/minify-css.utils';
 
 /**
@@ -62,6 +63,15 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, stylePath: 
       styleResult.cssText = minifyCss(styleResult.cssText, stylePath);
     }
   } catch (err) {
+    /*
+      A module failing to load watches no file: the hotUpdate hook compiles the components of the stylesheet again
+      once it changes (see the style registry), or once the file its error points at changes, one it imports maybe
+    */
+    const errorFile = findStyleErrorFile(err);
+    if (errorFile && errorFile !== stylePath) {
+      shareStyleDependency(stylePath, errorFile);
+    }
+
     return context.error(`Failed to compile style - ${stylePath}\n${err}`);
   }
 

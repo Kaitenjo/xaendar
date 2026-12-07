@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, registerStyleDependency } from './style-registry';
+import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, registerStyleDependency, shareStyleDependency } from './style-registry';
 
 beforeEach(() => {
   clearStyleRegistry();
@@ -13,6 +13,19 @@ describe('style-registry', () => {
 
     expect(findComponentPathsForStyleDependency('/src/shared.css')).toEqual(new Set(['/src/a.xd.component.ts', '/src/b.xd.component.ts']));
     expect(findComponentPathsForStyleDependency('/src/other.css')).toBeUndefined();
+  });
+
+  it('gives the components of a style file another file it depends on, cleared with their dependencies', () => {
+    registerStyleDependency('/src/a.scss', '/src/a.xd.component.ts');
+    registerStyleDependency('/src/a.scss', '/src/b.xd.component.ts');
+
+    shareStyleDependency('/src/a.scss', '/src/_part.scss');
+    shareStyleDependency('/src/unknown.scss', '/src/_other.scss');
+
+    expect(findComponentPathsForStyleDependency('/src/_part.scss')).toEqual(new Set(['/src/a.xd.component.ts', '/src/b.xd.component.ts']));
+    expect(findComponentPathsForStyleDependency('/src/_other.scss')).toBeUndefined();
+    clearStyleDependenciesForComponent('/src/a.xd.component.ts');
+    expect(findComponentPathsForStyleDependency('/src/_part.scss')).toEqual(new Set(['/src/b.xd.component.ts']));
   });
 
   it('clears the style dependencies of a component, dropping files no longer depended on', () => {
