@@ -24417,6 +24417,11 @@ var ParserCursor = class extends Cursor {
    */
   namespace = "html";
   /**
+   * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
+   * module would declare twice.
+   */
+  importedNames = /* @__PURE__ */ new Set();
+  /**
    * Representation of the current token.
    *
    * - `index`: absolute index within the token array
@@ -24965,8 +24970,8 @@ function serializeElement(element) {
   }
   let html = element.is === void 0 ? `<${tagName}` : `<${tagName} is="${escapeAttribute(element.is)}"`;
   for (let i2 = 0; i2 < attributes.length; i2++) {
-    const { name, value } = attributes[i2];
-    html += ` ${name}="${escapeAttribute(value)}"`;
+    const { name, attribute, value } = attributes[i2];
+    html += ` ${attribute ?? name}="${escapeAttribute(value)}"`;
   }
   html += ">";
   if (isVoidElement(tagName)) {
@@ -25600,13 +25605,14 @@ function parseAttribute(cursor, parseNode, token) {
     return node;
   }
   const attribute = name.slice(ATTRIBUTE_PREFIX.length);
-  switch (attribute) {
+  const key = attribute.toLowerCase();
+  switch (key) {
     case "":
       throw new Error(`${name} names no attribute: write attr. followed by the name of the attribute, e.g. attr.title="\u2026"`, { cause: nameSpan });
     case "class":
     case "style":
     case "part":
-      throw new Error(`${name} cannot be written: ${attribute} is merged with the directives and the component writing it, bound with ${attribute}="\u2026" and ${attribute}.name="{ expression }"`, { cause: nameSpan });
+      throw new Error(`${name} cannot be written: ${key} is merged with the directives and the component writing it, bound with ${key}="\u2026" and ${key}.name="{ expression }"`, { cause: nameSpan });
     case "is":
       throw new Error(`${name} cannot be written: is decides the class of a customized built-in element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: nameSpan });
   }
@@ -25894,9 +25900,12 @@ function parseTwoWayBinding(cursor, parseNode, token) {
     throw new Error(`[(${name})] binds a writable signal, named without braces nor call: [(${name})]="signal"`, { cause: span });
   }
   const nameSpan = { start: bracketedSpan.start + 2, end: bracketedSpan.end - 2 };
-  const target = value.trim();
-  const targetSpan = cursor.findSpan(target, bracketedSpan.end);
-  assertSignalReference(validateExpression(target, targetSpan.start).node, name, targetSpan);
+  const trimmed = value.trim();
+  const valueSpan = cursor.findSpan(trimmed, bracketedSpan.end);
+  const reference = validateExpression(trimmed, valueSpan.start).node;
+  assertSignalReference(reference, name, valueSpan);
+  const target = reference.getText();
+  const targetSpan = getTemplateSpan(reference);
   const attribute = {
     type: 1 /* Attribute */,
     name,
@@ -26401,9 +26410,13 @@ function setTemplateContent(node, namespace) {
 }
 function takeIs(tagName, attributes, conditionalBindings) {
   assertNoBranchIs(tagName, conditionalBindings);
-  const index = attributes.findIndex(({ name }) => name === "is");
+  const index = attributes.findIndex(isIsAttribute);
   if (index === -1) {
     return void 0;
+  }
+  const last = attributes.findLast(isIsAttribute);
+  if (last !== attributes[index]) {
+    throw new Error(`Attribute "is" is bound more than once on <${tagName}>`, { cause: last.span });
   }
   const attribute = attributes[index];
   const { value, span } = attribute;
@@ -26424,13 +26437,16 @@ function assertNoBranchIs(tagName, conditionalBindings) {
     const { branches } = conditionalBindings[i2];
     for (let j = 0; j < branches.length; j++) {
       const branch = branches[j];
-      const is = branch.attributes.find(({ name }) => name === "is");
+      const is = branch.attributes.find(isIsAttribute);
       if (is) {
         throw new Error(`The is attribute of <${tagName}> cannot be written by a branch: it decides the class of the element when it is created, written as a static attribute, e.g. <button is="copy-button">`, { cause: is.span });
       }
       assertNoBranchIs(tagName, branch.conditionalBindings);
     }
   }
+}
+function isIsAttribute({ name }) {
+  return name.toLowerCase() === "is";
 }
 function nativeAttributeKey({ name, attribute }) {
   return attribute ?? name;
@@ -26732,6 +26748,10 @@ function parseImport(cursor, _parseNode, _token) {
     const { parts: [rawSpecifier], span: span2, lazy: lazySpecifier } = cursor.getCurrentToken().value;
     lazy = lazySpecifier === true;
     const specifier = parseSpecifier(rawSpecifier, cursor.findSpan(rawSpecifier.trim(), span2.start).start);
+    if (cursor.importedNames.has(specifier.local)) {
+      throw new Error(`'${specifier.local}' is already imported: import it once, or give this import another name with as, e.g. { ${specifier.imported} as other }`, { cause: specifier.localSpan });
+    }
+    cursor.importedNames.add(specifier.local);
     specifiers.push(specifier);
   }
   cursor.advance();
@@ -26749,6 +26769,14 @@ function parseImport(cursor, _parseNode, _token) {
   return node;
 }
 function parseSpecifier(raw, offset) {
+  const specifier = matchSpecifier(raw, offset);
+  const { local, localSpan } = specifier;
+  if (!isValidIdentifier(local)) {
+    throw new Error(`'${local}' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`, { cause: localSpan });
+  }
+  return specifier;
+}
+function matchSpecifier(raw, offset) {
   const trimmed = raw.trim();
   const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);
   if (namespaceMatch) {
