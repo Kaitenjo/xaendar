@@ -206,10 +206,12 @@ describe('SharedHostListener', () => {
     });
     listen(binding, () => calls.push('second'));
     const event = new Event('redispatched');
+    const shared = SharedHostListener.of(binding);
 
-    window.dispatchEvent(event);
+    // Called by the browser at each dispatch, which clears its own flag (happy-dom does not)
+    shared.handleEvent(event);
     stop = false;
-    window.dispatchEvent(event);
+    shared.handleEvent(event);
 
     expect(calls).toEqual(['first', 'first', 'second']);
   });
