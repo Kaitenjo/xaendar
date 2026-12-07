@@ -22,8 +22,9 @@ export function closeInterpolation(cursor: LexerCursor, context: LexerTransition
 
   switch (previousState) {
     case LexerState.ATTRIBUTE:
+      // A value starting with an expression is that expression alone: text after it would be dropped, or read as code
       if (cursor.peek() !== DOUBLE_QUOTE) {
-        throw `Interpolation must end with double quotes '"', found '${String.fromCharCode(cursor.peek())}'`;
+        throw 'The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"';
       }
 
       // Consume '"'

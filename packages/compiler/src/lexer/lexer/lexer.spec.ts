@@ -34,6 +34,21 @@ describe('Lexer', () => {
     expect(tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
   });
 
+  it.each([
+    ['text after it', '<p title="{ name } b"></p>'],
+    ['a second expression', '<p title="{ a }{ b }"></p>'],
+    ['text after a cast', '<p title="{ name as string } b"></p>'],
+    ['text after it in a conditional binding', '<p @if (a) { title="{ name } b" }></p>']
+  ])('rejects a bound value holding %s, suggesting a template literal', (_description, template) => {
+    expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({
+      detail: 'The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"'
+    }));
+  });
+
+  it('keeps as text the braces of a static value, which does not start with one', () => {
+    expect(new Lexer('<p title="a { b }"></p>').tokenize()).toContainEqual(expect.objectContaining({ type: TokenType.ATTRIBUTE_VALUE, parts: ['a { b }'] }));
+  });
+
   it('tokenizes a simple element with text content', () => {
     const tokens: ReadToken[] = new Lexer('<div>Hello</div>').tokenize();
     expect(tokens.map(t => t.type)).toEqual([

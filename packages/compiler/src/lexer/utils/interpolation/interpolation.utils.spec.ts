@@ -4,6 +4,8 @@ import { LexerState } from '../../types/lexer-state.enum';
 import type { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { closeInterpolation } from './interpolation.utils';
 
+const BOUND_VALUE = 'The value of an attribute bound with { } is one expression, closed by \'"\' right after its \'}\': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"';
+
 describe('closeInterpolation', () => {
   const context = (...history: LexerState[]): LexerTransitionFunctionContext => ({ history, tokens: [] });
 
@@ -24,7 +26,7 @@ describe('closeInterpolation', () => {
   });
 
   it('throws when the value of an attribute is not closed right after the interpolation', () => {
-    expect(() => closeInterpolation(new LexerCursor('} "'), context(LexerState.ATTRIBUTE))).toThrow('Interpolation must end with double quotes \'"\', found \' \'');
+    expect(() => closeInterpolation(new LexerCursor('} "'), context(LexerState.ATTRIBUTE))).toThrow(BOUND_VALUE);
   });
 
   it('throws for an unexpected state', () => {
