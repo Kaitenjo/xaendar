@@ -1,6 +1,6 @@
 import type { KeyEventFilter } from '@xaendar/internals';
 import type { AsyncFunction, Function } from '@xaendar/types';
-import { factory, identifierToKeywordKind, SyntaxKind, type Expression } from 'typescript';
+import type { Expression } from 'typescript';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -12,7 +12,7 @@ import { EventNode } from '../../../parser/types/nodes/event-node.type';
 import type { StructuralDirectiveNode } from '../../../parser/types/nodes/structural-directive-node.type';
 import type { PartBindingNode } from '../../../parser/types/nodes/part-binding-node.type';
 import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding-node.type';
-import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
+import { parseReservedHandler, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { mapContentTemplates } from '../../../utils/content-templates/content-templates.utils';
@@ -699,8 +699,8 @@ function toKeyCondition({ key, modifiers, code }: KeyEventFilter): string {
  * Resolves the method an event binding calls.
  *
  * A handler starting with a reserved word (`delete()`, `new()`, `void()`) is a method of the component: no variable
- * of the template can have that name. As an expression it would be read as an operator, so it is validated as the
- * name of a property, which a reserved word can be, and called on the component.
+ * of the template can have that name. As an expression it would be read as an operator, so it is read on the
+ * component, its keys resolved as in any expression (see `parseReservedHandler`).
  *
  * @param handler - The handler of the event binding, as written before its parenthesis.
  * @param generatorContext - Current render scope context, used to resolve identifier references.
@@ -708,13 +708,7 @@ function toKeyCondition({ key, modifiers, code }: KeyEventFilter): string {
  * @throws If the handler is not a valid expression.
  */
 function resolveHandler(handler: string, generatorContext: GeneratorContext): string {
-  const keyword = identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
-  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
-    validateExpression(`x.${handler}`);
-    return `this.${handler}`;
-  }
-
-  return resolveExpression(validateExpression(handler).node, generatorContext).expression;
+  return resolveExpression(parseReservedHandler(handler) ?? validateExpression(handler).node, generatorContext).expression;
 }
 
 /**

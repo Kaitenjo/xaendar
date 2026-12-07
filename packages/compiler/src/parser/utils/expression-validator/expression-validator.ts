@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type BinaryExpression, type Diagnostic, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isOptionalChain } from 'typescript';
+import { type BinaryExpression, type Diagnostic, type Expression, LanguageVariant, Node, type PostfixUnaryExpression, type PrefixUnaryExpression, ScriptTarget, SourceFile, SyntaxKind, type TaggedTemplateExpression, VariableStatement, createScanner, createSourceFile, factory, flattenDiagnosticMessageText, forEachChild, identifierToKeywordKind, isAsExpression, isBinaryExpression, isCallExpression, isIdentifier, isOptionalChain } from 'typescript';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
@@ -176,18 +176,47 @@ export function validateExpression(source: string, templateOffset?: number): Exp
  * @throws An `Error` describing what is not permitted, carrying its span in the template as `cause`.
  */
 export function validateHandler(handler: string, templateOffset: number): void {
-  const keyword = identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
   // `super` alone (`super(1)`, `super?.save()`) does not parse as an expression, an error not telling why
-  if (keyword === SyntaxKind.SuperKeyword) {
+  if (handlerKeyword(handler) === SyntaxKind.SuperKeyword) {
     throw new Error(describeKeyword('super'), { cause: { start: templateOffset, end: templateOffset + 'super'.length } });
   }
 
-  // `this` is rejected as in any expression: read as a member, `this.save` became `this.this.save`
-  if (keyword !== undefined && keyword !== SyntaxKind.ThisKeyword && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
-    validateExpression(`x.${handler}`, templateOffset - 2);
-  } else {
+  if (!parseReservedHandler(handler, templateOffset)) {
     validateExpression(handler, templateOffset);
   }
+}
+
+/**
+ * Parses the handler of an event headed by a reserved word (`delete`, `delete[kind]`), a method of the component no
+ * variable of the template can be named after, into the expression the generators resolve: validated as the name of a
+ * property, which a reserved word can be, and read on `this`, its keys resolved as in any expression
+ * (`this.delete[this.kind]`). As an expression it would be read as an operator.
+ *
+ * @param handler - The handler, as written before the `(` of its call.
+ * @param templateOffset - The offset of the handler in the template, if known.
+ * @returns The expression `this.<handler>`, `undefined` for a handler headed otherwise, `this` included: `this` is
+ *   rejected as in any expression (read as a member, `this.save` became `this.this.save`).
+ * @throws An `Error` describing what is not permitted, carrying its span in the template as `cause`.
+ */
+export function parseReservedHandler(handler: string, templateOffset?: number): Expression | undefined {
+  const keyword = handlerKeyword(handler);
+  if (keyword === undefined || keyword === SyntaxKind.ThisKeyword || keyword < SyntaxKind.FirstReservedWord || keyword > SyntaxKind.LastReservedWord) {
+    return undefined;
+  }
+
+  validateExpression(`x.${handler}`, templateOffset === undefined ? undefined : templateOffset - 'x.'.length);
+  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, `this.${handler}`, '', templateOffset === undefined ? undefined : templateOffset - 'this.'.length);
+  return (sourceFile.statements[0] as VariableStatement).declarationList.declarations[0].initializer!;
+}
+
+/**
+ * Tells the keyword heading the handler of an event, if any.
+ *
+ * @param handler - The handler, as written before the `(` of its call.
+ * @returns The kind of the keyword, `undefined` for a handler headed by a name.
+ */
+function handlerKeyword(handler: string): SyntaxKind | undefined {
+  return identifierToKeywordKind(factory.createIdentifier(handler.split(/\?\.|[.[]/)[0]));
 }
 
 /**

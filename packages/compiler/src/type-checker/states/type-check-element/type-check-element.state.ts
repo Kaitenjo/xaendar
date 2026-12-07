@@ -1,8 +1,8 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
-import { factory, identifierToKeywordKind, isIdentifier, SyntaxKind } from 'typescript';
+import { isIdentifier } from 'typescript';
 import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator/generator.utils';
-import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
+import { parseReservedHandler, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -1153,7 +1153,7 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
  * `root.handlers[root.kind]`), but for its head, read on `root` unless it is a member, a variable of the template or a
  * name the template imports: a listener calls a method of the component, of one of its members or of an element ref,
  * never a global (`alert`, `console.log`). A head that is a reserved word (`delete`) can only be a method of the
- * component.
+ * component, read on `root` as the generated code reads it on `this` (see `parseReservedHandler`).
  *
  * @param handler - The handler, as written.
  * @param handlerSpan - The span of the handler in the template.
@@ -1163,14 +1163,23 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
  * @returns The resolved handler.
  */
 function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): string {
-  const head = handler.split(/\?\.|[.[]/)[0];
-  const keyword = identifierToKeywordKind(factory.createIdentifier(head));
-  if (keyword !== undefined && keyword >= SyntaxKind.FirstReservedWord && keyword <= SyntaxKind.LastReservedWord) {
-    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: ROOT_RECEIVER.length + handler.length, original: handlerSpan });
-    return `${ROOT_RECEIVER}${handler}`;
+  const handlerSegments = new Array<LineMapping>();
+  const reserved = parseReservedHandler(handler, handlerSpan.start);
+  if (reserved) {
+    // `this.<handler>`, its keys resolved: `this` becomes `root`, as long, so that the mappings stay where they are
+    const resolved = `${ROOT_NODE}${resolveExpression(reserved, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression.slice('this'.length)}`;
+    segments.push({ columnStart: ROOT_RECEIVER.length, columnEnd: resolved.length, original: handlerSpan });
+    for (let i = 0; i < handlerSegments.length; i++) {
+      // The receiver is not written in the template
+      if (handlerSegments[i].original.start >= handlerSpan.start) {
+        segments.push(handlerSegments[i]);
+      }
+    }
+
+    return resolved;
   }
 
-  const handlerSegments = new Array<LineMapping>();
+  const head = handler.split(/\?\.|[.[]/)[0];
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
   if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
