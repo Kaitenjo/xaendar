@@ -214,11 +214,6 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** An element ref read by the track expression of a @for.
 - **Fix:** Track the item, a property of it, or $index.
 
-### `Cannot redeclare block-scoped variable 'field'.`
-
-- **Cause:** Two element refs or templates with the same name in the same scope, or one named like a variable of the enclosing @for.
-- **Fix:** Rename one of them: a nested scope (a block, the row of a @for) can reuse the name.
-
 ### `Argument of type 'string' is not assignable to parameter of type '__Template<unknown[]>'.`
 
 - **Cause:** A @render calling a name that is not a template declared in its scope or in an enclosing one, nor holds one: a member, an import or an element ref, rendered then as the template it should hold.

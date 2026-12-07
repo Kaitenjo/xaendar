@@ -158,8 +158,18 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
-- **Cause:** A template nesting more than 512 levels, as the HTML parser stops nesting elements at 512.
+- **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512.
 - **Fix:** Move part of the content into a child component or a <template> rendered with @render.
+
+### `[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`
+
+- **Cause:** An expression so deeply nested (thousands of chained operators, calls or parentheses, often generated) that compiling it would exhaust the stack.
+- **Fix:** Split it into several @let, or compute it in a member of the component.
+
+### `[Parser] 'field' is declared twice in the same scope, as an element ref and as a @let: give one of them another name.`
+
+- **Cause:** Two element refs, @let or a ref and a @let with the same name in one scope, or one named like a variable of the block opening it: the item, an alias or an implicit variable of a @for, a parameter of the template, the error of a @catch or of an @error.
+- **Fix:** Rename one of them: a nested scope (a block, the row of a @for, the content of a template) can reuse the name. Only templates may share a name.
 
 ### `[Parser] Expected closing tag input while file is over`
 
