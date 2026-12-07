@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../registry/dependency-registry/dependency-registry', () => ({
   findComponentPathsForDependency: vi.fn()
@@ -139,22 +139,17 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
   });
 
-  it('hard-invalidates the components of a stylesheet no module watches, its module having failed to load, once it changes', async () => {
+  it('leaves the update untouched for a stylesheet that is not created, its module loaded or never failed', async () => {
     const stylePath = '/src/foo.scss';
     vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
-    vi.mocked(findComponentPathsForStyleDependency).mockReturnValueOnce(new Set(['/src/foo.xd.component.ts']));
-    const hook = createHotUpdateHook(CLIENT_STATE);
-    const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule] });
-
-    expect(await hook.call(ctx, createOptions([], 'update', stylePath))).toEqual([fooModule]);
-    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
-    expect(findComponentPathsForTemplate).not.toHaveBeenCalled();
-
-    // Its module loaded, watching it: the module is updated alone
+    vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
     const styleModule = { id: stylePath } as EnvironmentModuleNode;
-    vi.mocked(findComponentPathsForStyleDependency).mockClear();
+    const hook = createHotUpdateHook(CLIENT_STATE);
+
+    expect(await hook.call(createContext({ '/src/foo.xd.component.ts': [fooModule] }), createOptions([], 'update', stylePath))).toBeUndefined();
     expect(await hook.call(createContext({}), createOptions([styleModule], 'update', stylePath))).toBeUndefined();
     expect(findComponentPathsForStyleDependency).not.toHaveBeenCalled();
+    vi.mocked(findComponentPathsForStyleDependency).mockReset();
   });
 
   describe('a style module that failed to load', () => {
@@ -168,6 +163,11 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
      */
     const failedModule = { id: STYLE_ID } as EnvironmentModuleNode;
 
+    afterEach(() => {
+      vi.mocked(findComponentPathsForStyleDependency).mockReset();
+      vi.mocked(findFailedStyleModules).mockReset();
+    });
+
     beforeEach(() => {
       vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
       vi.mocked(findComponentPathsForStyleDependency).mockImplementation(path => path === '/src/foo.scss' ? new Set(['/src/foo.xd.component.ts']) : undefined);
@@ -176,7 +176,8 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     });
 
     it.each([
-      ['created', [] as EnvironmentModuleNode[], 'create' as const, '/src/_vars.scss'],
+      ['changed, the one failing itself', [] as EnvironmentModuleNode[], 'update' as const, '/src/foo.scss'],
+      ['created', [], 'create' as const, '/src/_vars.scss'],
       ['fixed, imported by a module of another stylesheet', [{ id: '/src/_a.scss' } as EnvironmentModuleNode], 'update' as const, '/src/_a.scss'],
       ['deleted', [], 'delete' as const, '/src/_old.less']
     ])('loads it again with its components once a stylesheet is %s, the one it imports maybe', async (_, modules, type, file) => {

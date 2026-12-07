@@ -1,10 +1,7 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
-import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
+import { resolvePosixPath } from '../../utils/path/path.utils';
 
 vi.mock('@xaendar/compiler', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xaendar/compiler')>();
@@ -38,7 +35,7 @@ import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
-import { clearStyleDependenciesForComponent, clearStyleRegistry, findComponentPathsForStyleDependency, findFailedStyleModules, registerStyleDependency } from '../../registry/style-registry/style-registry';
+import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
 import { createLoadHook } from './load';
 
@@ -352,23 +349,6 @@ describe('createLoadHook()', () => {
   it.each([false, true])('raises an error when the style file cannot be read, deleted once its component compiled (minified: %s)', async (minifyStyles) => {
     await expect(load({ ...createState({}), minifyStyles }, createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
     await expect(load(createState({}), createPluginContext('server'), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
-  });
-
-  it('gives the components of a stylesheet failing to compile the file its error points at, which no module watches', async () => {
-    const dir = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-load-style-'))));
-    const stylePath = `${dir}/foo.less`;
-    writeFileSync(`${dir}/part.less`, '.x { color: @missing; }');
-    registerStyleDependency(stylePath, '/src/foo/foo.xd.component.ts');
-    try {
-      await expect(load(createState({ [stylePath]: '@import "part.less";' }), createPluginContext(), `\0${createStyleModuleSpecifier(stylePath)}`)).rejects.toThrow(`Failed to compile style - ${stylePath}`);
-      // An error in the stylesheet itself: the components depend on it already
-      await expect(load(createState({ [stylePath]: '.y { color: @missing; }' }), createPluginContext(), `\0${createStyleModuleSpecifier(stylePath)}`)).rejects.toThrow(`Failed to compile style - ${stylePath}`);
-
-      expect(findComponentPathsForStyleDependency(`${dir}/part.less`)).toEqual(new Set(['/src/foo/foo.xd.component.ts']));
-    } finally {
-      clearStyleDependenciesForComponent('/src/foo/foo.xd.component.ts');
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it('registers a style module failing to load in its environment, which watches no file, and forgets it once it loads', async () => {

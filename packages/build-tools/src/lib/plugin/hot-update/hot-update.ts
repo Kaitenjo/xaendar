@@ -80,8 +80,8 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
-    // A style created, or one no module of the environment watches: its module failed to load, and is loaded again
-    if (type === 'create' || !modules.length) {
+    // A style created once its component compiled
+    if (type === 'create') {
       const componentPathsForStyle = findComponentPathsForStyleDependency(file);
       if (componentPathsForStyle?.size) {
         for (const componentPath of componentPathsForStyle) {

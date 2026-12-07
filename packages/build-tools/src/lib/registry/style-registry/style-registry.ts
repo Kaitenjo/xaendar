@@ -35,22 +35,6 @@ export function registerStyleDependency(dependencyPath: string, componentPath: s
 }
 
 /**
- * Registers that the components depending on a style file depend on another file too: the one its compilation failed
- * on, a file it imports, which no module watches.
- *
- * @param stylePath - Absolute path of the style file.
- * @param dependencyPath - Absolute path of the other file.
- */
-export function shareStyleDependency(stylePath: string, dependencyPath: string): void {
-  const componentPaths = styleDependencyToComponentPaths.get(stylePath);
-  if (componentPaths) {
-    for (const componentPath of componentPaths) {
-      registerStyleDependency(dependencyPath, componentPath);
-    }
-  }
-}
-
-/**
  * Returns the component files that currently depend on `dependencyPath`.
  *
  * @param dependencyPath - Absolute path of the style file.
