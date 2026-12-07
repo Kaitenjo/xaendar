@@ -212,7 +212,17 @@ class GateDirective extends StructuralDirective {
   }
 }
 
+/**
+ * Structural directive whose evaluation throws.
+ */
+class FailingDirective extends StructuralDirective {
+  public shouldRender(): boolean {
+    throw new Error('guard failed');
+  }
+}
+
 _defineDirective('visible', VisibleDirective);
+_defineDirective('failing', FailingDirective);
 _defineDirective('asyncVisible', AsyncVisibleDirective);
 _defineDirective('gate', GateDirective);
 
@@ -2094,6 +2104,42 @@ describe('_renderElement', () => {
         enabled.set(true);
         await settle();
         expect(target(parent)).toBeNull();
+      });
+
+      it('takes off the element a structural directive whose first evaluation threw once its branch is no longer selected', async () => {
+        const failing = signal(false);
+        const hidden = signal(false);
+        const errors = new Array<unknown>();
+        const queue = queueMicrotask;
+        const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+          try {
+            task();
+          } catch (error) {
+            errors.push(error);
+          }
+        }));
+        try {
+          const parent = document.createElement('section');
+          renderStructural(parent, createRoot(), {
+            structuralConditionalBindings: [{
+              branches: [
+                { condition: () => failing(), structuralDirectives: [structural('failing')] },
+                { condition: () => hidden(), structuralDirectives: [structural('visible', [visible(() => false)])] }
+              ]
+            }]
+          });
+
+          failing.set(true);
+          await settle();
+          expect(errors).toEqual([new Error('guard failed')]);
+
+          failing.set(false);
+          hidden.set(true);
+          await settle();
+          expect(target(parent)).toBeNull();
+        } finally {
+          spy.mockRestore();
+        }
       });
 
       it('applies the structural directives of the selected branch of a @switch', async () => {

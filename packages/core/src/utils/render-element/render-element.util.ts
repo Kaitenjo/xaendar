@@ -761,8 +761,9 @@ function bindStructuralDirectives(context: _Context, structuralDirectives: reado
     element.others = element.others ? element.others.concat(run) : [run];
     // A directive without an outcome yet neither renders nor destroys the element, which is told all the same
     queueStructuralUpdate(element);
-    run.effect = createEffect(evaluateStructural, undefined, run, element);
+    // Registered before its first evaluation, which may throw: clearing the branch takes it off the element all the same
     addCleanup(context, run);
+    run.effect = createEffect(evaluateStructural, undefined, run, element);
   }
 }
 
@@ -809,7 +810,8 @@ function disposeStructuralRun(this: StructuralDirectiveRun): void {
   const { element } = this;
   const others = element.others as readonly StructuralDirectiveRun[];
   this.evaluation++;
-  (this.effect as Effect).dispose();
+  // No effect when its first evaluation threw
+  (this.effect as Effect | null)?.dispose();
   element.others = others.length === 1 ? null : others.filter(other => other !== this);
   queueStructuralUpdate(element);
 }
