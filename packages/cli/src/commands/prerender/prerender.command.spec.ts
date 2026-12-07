@@ -140,6 +140,24 @@ describe('prerenderCommand()', () => {
     expect(buildProject).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['/index.html', ['dist', 'client', 'index.html']],
+    ['/favicon.ico/a', ['dist', 'client', 'favicon.ico']],
+    ['/assets', ['dist', 'client', 'assets', 'index.html']]
+  ])('exits on the route %s naming a path the build holds, writing no page', async (route, taken) => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/team', route] } }));
+    writeFileSync(join(projectDir, 'dist', 'client', 'favicon.ico'), '');
+    mkdirSync(join(projectDir, 'dist', 'client', 'assets', 'index.html'), { recursive: true });
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} names ${join(projectDir, ...taken)}, which the build of the browser holds: write the path of a page of the application.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'team'))).toBe(false);
+  });
+
   it('exits when the index.html of the build holds no outlet, rendering no page', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/team'] } }));
     writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<body><app-root></app-root></body>');

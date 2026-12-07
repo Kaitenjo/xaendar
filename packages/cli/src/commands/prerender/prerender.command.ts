@@ -1,5 +1,6 @@
 import { toSameOriginPath } from '@xaendar/common';
 import { Command } from 'commander';
+import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,7 +34,8 @@ export function prerenderCommand(): Command {
  * `'unsafe-inline'`.
  *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
- * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser, or its entry does not export `render`.
+ * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
+ * `/favicon.ico`), or its entry does not export `render`.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -73,6 +75,14 @@ async function prerender(): Promise<void> {
   }
 
   for (let i = 0; i < routes.length; i++) {
+    const taken = findTakenPath(clientDir, files[i]);
+    if (taken) {
+      console.error(`✖  The route ${routes[i]} names ${taken}, which the build of the browser holds: write the path of a page of the application.`);
+      process.exit(1);
+    }
+  }
+
+  for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
     await mkdir(dirname(file), { recursive: true });
@@ -99,6 +109,28 @@ function toFilePath(route: string): string {
   } catch {
     return pathname;
   }
+}
+
+/**
+ * Finds what the build holds where the page of a route goes: a file in place of one of its folders (`/index.html`,
+ * `/favicon.ico/`), or a folder in place of its `index.html`.
+ *
+ * @param folder - The folder of the build of the browser.
+ * @param file - The `index.html` of the route, inside the folder.
+ * @returns The path taken, `undefined` when the page can be written.
+ */
+function findTakenPath(folder: string, file: string): string | undefined {
+  if (statSync(file, { throwIfNoEntry: false })?.isDirectory()) {
+    return file;
+  }
+
+  for (let dir = dirname(file); dir !== folder; dir = dirname(dir)) {
+    if (statSync(dir, { throwIfNoEntry: false })?.isFile()) {
+      return dir;
+    }
+  }
+
+  return undefined;
 }
 
 /**
