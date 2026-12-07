@@ -5580,7 +5580,7 @@
       "fix": "Move part of the content into a child component or a <template> rendered with @render; write a long chain of @else if as a @switch."
     },
     "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
-      "cause": "An expression, or the type of a cast or of a parameter of a template, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.",
+      "cause": "An expression, or the type of a cast, of a parameter of a template or a type argument of an element or a directive, so deeply nested (thousands of chained operators, calls, casts or parentheses, often generated) that compiling it would exhaust the stack.",
       "fix": "Split it into several @let, compute it in a member of the component, or name a part of the type with a type alias."
     },
     "[TypeChecker] Template \"row\" is declared among HTML elements, and its content cannot be rendered among SVG elements: declare it in the namespace it is rendered in": {

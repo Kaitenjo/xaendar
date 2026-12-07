@@ -5580,7 +5580,7 @@
       "fix": "Sposta parte del contenuto in un componente figlio o in un <template> mostrato con @render; scrivi una lunga catena di @else if come uno @switch."
     },
     "[Parser] The expression nests more than 256 operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component": {
-      "cause": "Un’espressione, o il tipo di un cast o di un parametro di un template, annidata così a fondo (migliaia di operatori, chiamate, cast o parentesi concatenati, spesso generati) che compilarla esaurirebbe lo stack.",
+      "cause": "Un’espressione, o il tipo di un cast, di un parametro di un template o un argomento di tipo di un elemento o di una direttiva, annidata così a fondo (migliaia di operatori, chiamate, cast o parentesi concatenati, spesso generati) che compilarla esaurirebbe lo stack.",
       "fix": "Dividila in più @let, calcolala in un membro del componente, o dai un nome a una parte del tipo con un type alias."
     },
     "[TypeChecker] Template \"row\" is declared among HTML elements, and its content cannot be rendered among SVG elements: declare it in the namespace it is rendered in": {
