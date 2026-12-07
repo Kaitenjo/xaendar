@@ -1059,6 +1059,55 @@ describe('_renderElement', () => {
       expect(element.hasAttribute('data-on')).toBe(false);
     });
 
+    it('selects the branch again when a directive of the branch applied writes what the conditions read, as an @if renders again', async () => {
+      const enabled = signal(false);
+      _defineDirective('switchOff', class extends CustomDirective {
+        public onInit(): void {
+          enabled.set(false);
+        }
+      });
+      const element = render(document.createElement('div'), createRoot(), {
+        conditionalBindings: [ifBinding({ condition: () => enabled(), attributes: [attribute('data-on')], directives: [{ selector: 'switchOff' }] }, { attributes: [attribute('data-off')] })]
+      });
+
+      enabled.set(true);
+      await flush();
+      expect(element.hasAttribute('data-on')).toBe(false);
+      expect(element.hasAttribute('data-off')).toBe(true);
+
+      enabled.set(true);
+      await flush();
+      expect(element.hasAttribute('data-off')).toBe(true);
+    });
+
+    it('throws once the branches applied keep changing the conditions selecting another one', async () => {
+      const enabled = signal(false);
+      const errors = new Array<unknown>();
+      const queue = queueMicrotask;
+      const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+        try {
+          task();
+        } catch (error) {
+          errors.push(error);
+        }
+      }));
+      _defineDirective('toggle', class extends CustomDirective {
+        public onInit(): void {
+          enabled.set(!enabled());
+        }
+      });
+      const element = render(document.createElement('div'), createRoot(), {
+        conditionalBindings: [ifBinding({ condition: () => enabled(), attributes: [attribute('data-on')], directives: [{ selector: 'toggle' }] }, { directives: [{ selector: 'toggle' }] })]
+      });
+
+      enabled.set(true);
+      await flush();
+      await flush();
+      spy.mockRestore();
+      expect(errors).toEqual([new Error('A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one')]);
+      expect(element.isConnected).toBe(false);
+    });
+
     it('calls the conditions with the component as this and the context of the branch, reading the variables of the scope', () => {
       const component = { enabled: true };
       const context = _scope(createRoot(), ROOT_LAYOUT, undefined, component);
@@ -1072,7 +1121,8 @@ describe('_renderElement', () => {
       });
 
       expect(element.hasAttribute('data-on')).toBe(true);
-      expect(condition.mock.contexts).toEqual([component]);
+      // Read again once the branch is applied, which may have changed what it reads
+      expect(condition.mock.contexts).toEqual([component, component]);
       expect(childrenOf(context)).toContain(condition.mock.calls[0][0]);
     });
 
@@ -1243,7 +1293,8 @@ describe('_renderElement', () => {
         other.set(1);
         await flush();
 
-        expect(first).toHaveBeenCalledOnce();
+        // Read again once the branch is applied only
+        expect(first).toHaveBeenCalledTimes(2);
         expect(second).not.toHaveBeenCalled();
       });
 
@@ -1321,13 +1372,13 @@ describe('_renderElement', () => {
         expect(unbind).not.toHaveBeenCalled();
       });
 
-      it('evaluates the expression once per selection, whatever the number of branches', () => {
+      it('evaluates the expression once per selection, whatever the number of branches, and once again after applying a branch', () => {
         const expression = vi.fn(() => 'z');
         render(document.createElement('div'), createRoot(), {
           conditionalBindings: [switchBinding(expression, ...branches())]
         });
 
-        expect(expression).toHaveBeenCalledOnce();
+        expect(expression).toHaveBeenCalledTimes(2);
       });
     });
 

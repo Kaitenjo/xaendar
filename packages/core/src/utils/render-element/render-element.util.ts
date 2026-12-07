@@ -1,4 +1,4 @@
-import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -405,14 +405,31 @@ function bindConditionalBindings<Target, Bindings extends { readonly conditional
  * the selection is tracked. The conditions read the variables through the context of the branch, which declares none,
  * so they read the ones of the scope.
  *
+ * The branch applied may write what the conditions read (the `onInit` of one of its directives): the effect running is
+ * not notified of a write made during its own run, so they are read again, tracked, after each branch applied, and
+ * another branch applied while they select it, as an `@if` renders again, at most `MAX_BLOCK_RENDERS` times: only after
+ * a branch applied, so that a run keeping its branch evaluates them once.
+ *
  * @template Target - What the branches bind.
  * @template Bindings - The bindings held by each branch.
  * @param _context - The context holding the conditional binding.
  * @param run - The conditional binding.
+ * @throws When the branches applied keep changing the conditions selecting another one.
  */
 export function _runConditionalBinding<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(_context: _Context, run: ConditionalBindingRun<Target, Bindings>): void {
-  const selected = _selectBranch(run.conditionalBinding, run.scope);
-  untracked(() => applyBranch(run, selected));
+  let selected = _selectBranch(run.conditionalBinding, run.scope);
+  for (let applied = 1; untracked(() => applyBranch(run, selected)); applied++) {
+    const again = _selectBranch(run.conditionalBinding, run.scope);
+    if (again === selected) {
+      return;
+    }
+
+    if (applied === MAX_BLOCK_RENDERS) {
+      throw new Error(`A conditional binding applied ${MAX_BLOCK_RENDERS} branches in a row: each branch changes the conditions selecting another one`);
+    }
+
+    selected = again;
+  }
 }
 
 /**
@@ -422,14 +439,15 @@ export function _runConditionalBinding<Target, Bindings extends { readonly condi
  * @template Bindings - The bindings held by each branch.
  * @param run - The conditional binding.
  * @param selected - The branch selected, `undefined` when no condition holds.
+ * @returns `true` when a branch was applied or unbound.
  */
-function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): void {
+function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): boolean {
   /*
     In rare cases when the signals registered in the expression changes but the final value
     of the expression is equal to the previous one we do not perform anything
   */
   if (selected === run.current) {
-    return;
+    return false;
   }
 
   const { scope, target, bind } = run;
@@ -447,6 +465,8 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
       bindConditionalBindings(scope, selected.conditionalBindings, target, bind);
     }
   }
+
+  return true;
 }
 
 /**
