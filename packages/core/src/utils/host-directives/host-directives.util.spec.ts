@@ -221,12 +221,30 @@ describe('_createHostDirectives', () => {
       expect(() => _resolveHostDirectives(defineClass([{ directive: LabelDirective, events: ['opened'] }], {}, Parent))).toThrow('already has an event named "opened", which LabelDirective cannot expose');
     });
 
+    it('throws when a host directive exposes two of its events under the same name', () => {
+      expect(() => _resolveHostDirectives(defineClass([{ directive: TooltipDirective, events: ['opened', { name: 'closed', alias: 'opened' }] }]))).toThrow('already has an event named "opened", which TooltipDirective cannot expose');
+    });
+
     it('accepts events of the class and of its host directives named apart from the ones an ancestor exposes', () => {
       const Parent = defineClass([{ directive: TooltipDirective, events: ['opened'] }]);
 
       expect(_resolveHostDirectives(defineClass(undefined, { events: new Set(['done']) }, Parent)).directives).toHaveLength(1);
       expect(_resolveHostDirectives(defineClass([{ directive: LabelDirective, events: [{ name: 'opened', alias: 'shown' }] }], {}, Parent)).directives).toHaveLength(2);
     });
+  });
+
+  it('throws at the resolution for a host directive that is not a custom directive', async () => {
+    const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
+    /**
+     * A structural directive declared as a host directive.
+     */
+    class Repeat extends StructuralDirective {
+      public shouldRender(): boolean {
+        return true;
+      }
+    }
+
+    expect(() => _resolveHostDirectives(defineClass([Repeat as unknown as typeof PlainDirective]))).toThrow(' declares Repeat among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective');
   });
 
   describe('inputs', () => {

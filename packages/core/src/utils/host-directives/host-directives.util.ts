@@ -1,6 +1,6 @@
 import { describeDuplicateHostDirective, describeEventExposure, describeInputExposure } from '@xaendar/internals';
 import type { Constructor, Dictionary } from '@xaendar/types';
-import { DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { DIRECTIVE_CONNECT, DIRECTIVE_ORDER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_HOST_DIRECTIVES, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { HostDirectiveMap } from '../../models/host-directive-map/host-directive-map';
@@ -273,6 +273,11 @@ function computeHostDirectives(klass: object): ResolvedHostDirectives {
       throw new Error(describeDuplicateHostDirective(className, Directive.name));
     }
 
+    // Any other class would fail only once the component connects, with no word of its declaration
+    if (!(DIRECTIVE_CONNECT in (Directive as { prototype: object }).prototype)) {
+      throw new Error(`${className} declares ${Directive.name} among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`);
+    }
+
     directives.push({ directive: Directive, events: resolveEvents(Directive, events, className, metadata, directives) });
     if (properties?.length) {
       inputs = exposeInputs(Directive, properties, className, metadata, prototype, inputs);
@@ -333,7 +338,8 @@ function resolveEvents(Directive: Constructor<CustomDirective>, members: HostDir
   const events = new Map<string, string>();
   for (let i = 0; i < members.length; i++) {
     const { name, alias } = toExposure(members[i]);
-    throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias), name, alias, className, Directive.name));
+    // The events this directive exposed already among the others: dispatched under the same name, one would stand for both
+    throwIfDescribed(describeEventExposure(!!declared?.has(name), !!metadata?.[INTERNAL_EVENTS]?.has(alias) || isExposedEvent(directives, alias) || exposes(events, alias), name, alias, className, Directive.name));
 
     events.set(name, alias);
   }
@@ -350,10 +356,25 @@ function resolveEvents(Directive: Constructor<CustomDirective>, members: HostDir
  */
 function isExposedEvent(directives: readonly ResolvedHostDirective[], alias: string): boolean {
   for (let i = 0; i < directives.length; i++) {
-    for (const [, exposed] of directives[i].events) {
-      if (exposed === alias) {
-        return true;
-      }
+    if (exposes(directives[i].events, alias)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Tells whether the events of a host directive expose one under a name.
+ *
+ * @param events - The events of the directive, by the name it dispatches them with.
+ * @param alias - The name.
+ * @returns `true` if one is exposed under that name.
+ */
+function exposes(events: ReadonlyMap<string, string>, alias: string): boolean {
+  for (const [, exposed] of events) {
+    if (exposed === alias) {
+      return true;
     }
   }
 

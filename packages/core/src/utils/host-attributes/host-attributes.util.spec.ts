@@ -166,9 +166,9 @@ describe('host attributes with the security of a project allowing everything', (
 
 describe('_hostAttributeNames', () => {
   it('lists the attributes a class writes, other than class and style, and the ones of its host directives, once per class', () => {
-    const Host = class { };
+    const Host = class extends CustomDirective { };
     Object.defineProperty(Host, Symbol.for('Symbol.metadata'), { value: metadataOf({ id: 'id', kind: 'class', role: 'role' }, {}) });
-    const Plain = class { };
+    const Plain = class extends CustomDirective { };
     const Component = class { };
     Object.defineProperty(Component, Symbol.for('Symbol.metadata'), { value: Object.assign(metadataOf({ title: 'title', again: 'role' }, {}), { hostDirectives: [Plain, { directive: Host }] }) });
     expect(_hostAttributeNames(Component)).toEqual(['title', 'role', 'id']);
