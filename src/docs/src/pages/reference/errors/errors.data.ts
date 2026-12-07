@@ -160,8 +160,18 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] No transition function for token of type ELSE',
+    message: '[Parser] </span> closes no element: no <span> is open where it is written',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @else must follow the block of an @if or of an @else if',
     page: 'templates/if'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @case must be written inside the braces of a @switch',
+    page: 'templates/switch'
   },
   {
     phase: 'Parser',

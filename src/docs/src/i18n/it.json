@@ -4995,9 +4995,17 @@
       "cause": "Un tag di chiusura scritto con maiuscole diverse.",
       "fix": "Scrivi allo stesso modo il tag di apertura e quello di chiusura."
     },
-    "[Parser] No transition function for token of type ELSE": {
-      "cause": "Un @else che non segue un blocco @if.",
-      "fix": "Metti l’@else subito dopo la graffa di chiusura dell’@if."
+    "[Parser] </span> closes no element: no <span> is open where it is written": {
+      "cause": "Un tag di chiusura senza un elemento con quel nome aperto dove è scritto: uno di troppo, uno scritto due volte, o uno che chiude un elemento void.",
+      "fix": "Rimuovilo, oppure apri l’elemento prima di esso: gli elementi si chiudono nell’ordine in cui sono aperti."
+    },
+    "[Parser] @else must follow the block of an @if or of an @else if": {
+      "cause": "Un @else o un @else if che non segue il blocco di un @if: testo o un elemento in mezzo, o un secondo @else.",
+      "fix": "Mettilo subito dopo la graffa di chiusura dell’@if o dell’@else if."
+    },
+    "[Parser] @case must be written inside the braces of a @switch": {
+      "cause": "Un @case o un @default fuori da uno @switch, o dopo la sua graffa di chiusura.",
+      "fix": "Spostalo dentro le graffe dello @switch a cui appartiene."
     },
     "[Parser] Attribute \"title\" is bound more than once on <p>": {
       "cause": "Lo stesso attributo scritto sia fuori sia dentro un binding condizionale.",
