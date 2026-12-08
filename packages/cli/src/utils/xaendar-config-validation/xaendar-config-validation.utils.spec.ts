@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { validateXaendarConfig } from './xaendar-config-validation.utils';
+
+const PATH = '/projects/shop/xaendar.json';
+
+/**
+ * The spy of `console.error`, silenced.
+ */
+let error: MockInstance<typeof console.error>;
+
+beforeEach(() => {
+  vi.spyOn(process, 'exit').mockImplementation(() => {
+    throw new Error('process.exit');
+  });
+  error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('validateXaendarConfig()', () => {
+  it('returns a configuration whose fields hold values of their types, leaving the fields no command reads as they are', () => {
+    const config = {
+      name: 'shop',
+      $schema: 42,
+      customElements: ['sl-*'],
+      strictEvents: false,
+      security: { urls: 'off', resourceUrls: 'warn', trustedOrigins: ['https://cdn.example.com'], rejectUnsafeBindings: true, future: 1 },
+      styles: ['src/theme.css'],
+      ssr: { entry: 'src/entry-server', prerender: [], csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
+      libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true } },
+      generate: { components: { style: 'scss' } }
+    };
+
+    expect(validateXaendarConfig(config, PATH)).toBe(config);
+    expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} }, PATH)).toEqual({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} });
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ ssr: { entry: 'src/entry-server', prerender: '/about' } }, 'Invalid ssr.prerender', 'an array of strings'],
+    [{ styles: 'src/theme.css' }, 'Invalid styles', 'an array of strings'],
+    [{ customElements: ['sl-*', 1] }, 'Invalid customElements', 'an array of strings'],
+    [{ strictEvents: 'false' }, 'Invalid strictEvents', 'true or false'],
+    [{ security: { urls: 'of' } }, 'Invalid security.urls', '"off", "warn" or "remove"'],
+    [{ security: { rejectUnsafeBindings: null } }, 'Invalid security.rejectUnsafeBindings', 'true or false'],
+    [{ security: true }, 'Invalid security', 'an object'],
+    [{ ssr: { entry: 42 } }, 'Invalid ssr.entry', 'a string'],
+    [{ ssr: [] }, 'Invalid ssr', 'an object'],
+    [{ libs: { '@acme/ui': 'libraries/ui' } }, 'Invalid libs["@acme/ui"]', 'an object'],
+    [{ libs: { '@acme/ui': { root: 'libraries/ui', ssr: 'true' } } }, 'Invalid libs["@acme/ui"].ssr', 'true or false'],
+    [{ libs: ['@acme/ui'] }, 'Invalid libs', 'an object'],
+    [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'a string'],
+    [{ generate: { components: null } }, 'Invalid generate.components', 'an object']
+  ])('exits on %j, a field holding a value of another type', (config, problem, expected) => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${problem} in ${PATH}: expected ${expected}.`);
+  });
+
+  it.each([
+    [{ ssr: {} }, 'ssr.entry'],
+    [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root']
+  ])('exits on %j, missing a field it requires', (config, field) => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected a string.`);
+  });
+
+  it.each([[null], [[]], ['shop']])('exits on %j, which is not an object', config => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid ${PATH}: expected an object.`);
+  });
+});

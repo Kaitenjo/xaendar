@@ -4,6 +4,7 @@ import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
+import { validateXaendarConfig } from '../xaendar-config-validation/xaendar-config-validation.utils';
 
 /**
  * The comment of `index.html` the HTML rendered on the server replaces, the one the dev server of the Vite plugin
@@ -14,11 +15,35 @@ export const SSR_OUTLET = '<!--xd-ssr-->';
 /**
  * Reads the configuration of the project in the working directory.
  *
+ * Exits the process with code `1` when the file cannot be read as JSON, or a field holds a value of another type (see
+ * `validateXaendarConfig`).
+ *
  * @returns The configuration, `undefined` when the project has no `xaendar.json`.
  */
 export function readXaendarConfig(): XaendarConfig | undefined {
   const path = resolve(process.cwd(), 'xaendar.json');
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : undefined;
+  return existsSync(path) ? readConfigFile(path) : undefined;
+}
+
+/**
+ * Reads a `xaendar.json`, checked by `validateXaendarConfig`.
+ *
+ * Exits the process with code `1`, naming the file, when it cannot be read as JSON, or a field holds a value of another
+ * type.
+ *
+ * @param path - The path of the file.
+ * @returns The configuration.
+ */
+function readConfigFile(path: string): XaendarConfig {
+  let config: unknown;
+  try {
+    config = JSON.parse(readFileSync(path, 'utf-8'));
+  } catch (error) {
+    console.error(`✖  Cannot read ${path}: ${(error as Error).message}`);
+    process.exit(1);
+  }
+
+  return validateXaendarConfig(config, path);
 }
 
 /**
@@ -50,6 +75,9 @@ export function assertNoLibraryStyles(name: string, library: XaendarLibraryConfi
  * Reads the project holding a directory: the nearest `xaendar.json`, walking up from it, as the commands working in any
  * folder of a project (or of a workspace) find it.
  *
+ * Exits the process with code `1` when the file cannot be read as JSON, or a field holds a value of another type (see
+ * `validateXaendarConfig`).
+ *
  * @param fromDir - The directory.
  * @returns The project, `undefined` when no `xaendar.json` is found up to the root of the file system.
  */
@@ -59,7 +87,7 @@ export function readProject(fromDir: string): XaendarProject | undefined {
     return undefined;
   }
 
-  return { dir: dirname(configPath), configPath, config: JSON.parse(readFileSync(configPath, 'utf-8')) };
+  return { dir: dirname(configPath), configPath, config: readConfigFile(configPath) };
 }
 
 /**

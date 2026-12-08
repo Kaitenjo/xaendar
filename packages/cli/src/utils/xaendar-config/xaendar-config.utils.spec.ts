@@ -29,6 +29,23 @@ describe('readXaendarConfig()', () => {
   it('reads nothing without a xaendar.json', () => {
     expect(readXaendarConfig()).toBeUndefined();
   });
+
+  it('exits, naming the file, when it is not JSON, or a field holds a value of another type', () => {
+    const path = join(projectDir, 'xaendar.json');
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFileSync(path, '{ "ssr": { "entry": "src/entry-server", } }');
+
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    // The message of JSON.parse, which tells where the file stops being JSON, differs between Node versions
+    expect(error.mock.lastCall?.[0]).toContain(`✖  Cannot read ${path}: `);
+    expect(error.mock.lastCall?.[0]).toContain('JSON');
+    writeFileSync(path, JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: '/about' } }));
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    expect(error).toHaveBeenLastCalledWith(`✖  Invalid ssr.prerender in ${path}: expected an array of strings.`);
+  });
 });
 
 describe('readProject()', () => {
@@ -43,6 +60,19 @@ describe('readProject()', () => {
 
   it('reads nothing without a xaendar.json up to the root of the file system', () => {
     expect(readProject(projectDir)).toBeUndefined();
+  });
+
+  it('exits, naming the file, when a field holds a value of another type', () => {
+    const nested = join(projectDir, 'src');
+    mkdirSync(nested);
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ libs: { '@acme/ui': 'libraries/ui' } }));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => readProject(nested)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid libs["@acme/ui"] in ${join(projectDir, 'xaendar.json')}: expected an object.`);
   });
 });
 

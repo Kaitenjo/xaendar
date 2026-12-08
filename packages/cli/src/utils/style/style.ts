@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { Style } from '../../types/style.type';
-import { findXaendarConfigPath } from '../xaendar-config/xaendar-config.utils';
+import { readProject } from '../xaendar-config/xaendar-config.utils';
 
 /**
  * The stylesheet formats a project can use, which are also the extensions of its stylesheets.
@@ -31,25 +29,21 @@ export function isStyle(value: string): value is Style {
  * Reads the stylesheet format of the project containing `path`, from the `generate.components.style`
  * field of the nearest `xaendar.json` found walking up from it.
  *
- * Exits the process with code `1` if the field holds an unsupported format.
+ * Exits the process with code `1` if the field holds an unsupported format, or the file is not valid (see
+ * `readProject`).
  *
  * @param path - A directory inside the project.
  * @returns The format of the project, `css` when no `xaendar.json` or no field is found.
  */
 export function readProjectStyle(path: string): Style {
-  const configPath = findXaendarConfigPath(resolve(path));
-  if (!configPath) {
-    return 'css';
-  }
-
-  const config = JSON.parse(readFileSync(configPath, 'utf-8')) as { generate?: { components?: { style?: string } } };
-  const style = config.generate?.components?.style;
+  const project = readProject(path);
+  const style = project?.config.generate?.components?.style;
   if (style === undefined) {
     return 'css';
   }
 
   if (!isStyle(style)) {
-    console.error(`✖  Invalid style "${style}" in ${configPath}: use one of ${STYLES.join(', ')}.`);
+    console.error(`✖  Invalid style "${style}" in ${project!.configPath}: use one of ${STYLES.join(', ')}.`);
     process.exit(1);
   }
 
