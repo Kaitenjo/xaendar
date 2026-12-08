@@ -110,18 +110,27 @@ export class RovingFocus implements EventListenerObject {
    * @param event - A `keydown` or a `focusin` heard on the container.
    */
   public handleEvent(event: Event): void {
-    const items = this.items();
-    const index = items.indexOf(event.target as HTMLElement);
-    if (index === -1) {
-      return;
-    }
-
+    const target = event.target as HTMLElement;
+    const found = this._found();
+    const items = found.filter(isAvailable);
+    const index = items.indexOf(target);
     if (event.type === 'focusin') {
-      this._activate(items, index);
+      if (index !== -1) {
+        this._activate(items, index);
+      }
+
       return;
     }
 
-    const next = this._nextIndex(event as KeyboardEvent, index, items.length);
+    // An item disabled while it holds the focus keeps it (an `aria-disabled` one stays focusable): the keys move from its
+    // place, between the items around it
+    if (index === -1 && !found.includes(target)) {
+      return;
+    }
+
+    const next = index === -1
+      ? this._nextIndex(event as KeyboardEvent, countItemsBefore(items, target), items.length, false)
+      : this._nextIndex(event as KeyboardEvent, index, items.length, true);
     if (next !== undefined) {
       event.preventDefault();
       this._activate(items, next);
@@ -202,12 +211,15 @@ export class RovingFocus implements EventListenerObject {
    * Gives the index of the item a key moves the focus to.
    *
    * @param event - The `keydown`.
-   * @param index - The index of the item holding the focus.
+   * @param index - The index of the item holding the focus, or, when the element holding it is not an item, the number of
+   *   items before it.
    * @param count - The number of items.
-   * @returns The index, `undefined` for a key the pattern does not handle, or pressed with `Alt`, `Control` or `Meta`.
+   * @param isItem - Whether the element holding the focus is the item of `index`, else it stands before that item.
+   * @returns The index, `undefined` for a key the pattern does not handle, or pressed with `Alt`, `Control` or `Meta`, or
+   *   without items.
    */
-  private _nextIndex(event: KeyboardEvent, index: number, count: number): number | undefined {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
+  private _nextIndex(event: KeyboardEvent, index: number, count: number, isItem: boolean): number | undefined {
+    if (event.altKey || event.ctrlKey || event.metaKey || count === 0) {
       return undefined;
     }
 
@@ -241,9 +253,26 @@ export class RovingFocus implements EventListenerObject {
       return undefined;
     }
 
-    const next = index + step;
+    // From an element standing before the item of `index`, a step forward reaches that item
+    const next = index + step - (isItem || step < 0 ? 0 : 1);
     return wrap ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
   }
+}
+
+/**
+ * Counts the items before an element of the container in the order of the document.
+ *
+ * @param items - The items, in the order of the document.
+ * @param element - The element, which is not one of them.
+ * @returns The number of items before it.
+ */
+function countItemsBefore(items: HTMLElement[], element: HTMLElement): number {
+  let count = 0;
+  while (count < items.length && items[count].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    count++;
+  }
+
+  return count;
 }
 
 /**

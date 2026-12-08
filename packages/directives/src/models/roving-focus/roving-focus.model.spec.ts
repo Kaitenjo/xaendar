@@ -196,11 +196,50 @@ describe('RovingFocus', () => {
     expect(document.activeElement).toBe(third);
   });
 
+  it('moves from the place of an item disabled while it holds the focus, which keeps it', async () => {
+    const { container, roving } = create('<button role="tab" id="a">a</button><button role="tab" id="b">b</button><button role="tab" id="c">c</button><button role="tab" id="d">d</button>');
+    const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+    item('b').focus();
+    item('b').setAttribute('aria-disabled', 'true');
+    await flush();
+
+    expect(press(roving, item('b'), 'ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('b'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('a');
+    press(roving, item('b'), 'End');
+    expect(document.activeElement?.id).toBe('d');
+    press(roving, item('b'), 'Home');
+    expect(document.activeElement?.id).toBe('a');
+    expect(roving.active?.id).toBe('a');
+
+    item('a').setAttribute('aria-disabled', 'true');
+    item('d').setAttribute('aria-disabled', 'true');
+    press(roving, item('a'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('d'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+    roving.setOptions({ ...OPTIONS, wrap: false });
+    press(roving, item('a'), 'ArrowUp');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('d'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+    press(roving, item('a'), 'ArrowDown');
+    expect(document.activeElement?.id).toBe('c');
+
+    item('c').setAttribute('aria-disabled', 'true');
+    expect(press(roving, item('c'), 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
   it('ignores the events of an element that is not an item', () => {
     const { container, roving } = create(`${THREE}<input id="field" />`);
     const field = container.querySelector<HTMLElement>('#field')!;
 
     expect(press(roving, field, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(roving.active?.id).toBe('a');
+    const event = new FocusEvent('focusin');
+    Object.defineProperty(event, 'target', { value: field });
+    roving.handleEvent(event);
     expect(roving.active?.id).toBe('a');
   });
 
