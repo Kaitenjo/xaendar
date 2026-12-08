@@ -175,7 +175,8 @@ export function readAnimationTimes(element: Element): AnimationTimes {
  * @param durations - The durations (`0.3s, 150ms`).
  * @param delays - The delays.
  * @param iterations - The iteration counts, `1` for the transitions, which run once. `infinite` counts as one.
- * @returns The longest run, the time the last one ends at, and the names of the ones that run.
+ * @returns The longest run, the time the last one ends at, and the names of the ones that run: a negative delay starts
+ *   one into its run, and one starting past its end runs none of it.
  */
 function readTimes(names: string, durations: string, delays: string, iterations: string): AnimationTimes {
   const nameList = names.split(',');
@@ -189,10 +190,12 @@ function readTimes(names: string, durations: string, delays: string, iterations:
   for (let i = 0; i < count; i++) {
     const iterationCount = Number.parseFloat(iterationList[i % iterationList.length]);
     const run = toMilliseconds(durationList[i % durationList.length]) * (Number.isFinite(iterationCount) ? iterationCount : 1);
-    if (run > 0) {
+    // A negative delay starts the animation that far into its run: it ends sooner, or has ended already
+    const ends = run + toMilliseconds(delayList[i % delayList.length]);
+    if (run > 0 && ends > 0) {
       running.add(nameList[i].trim());
       duration = Math.max(duration, run);
-      end = Math.max(end, run + Math.max(0, toMilliseconds(delayList[i % delayList.length])));
+      end = Math.max(end, ends);
     }
   }
 

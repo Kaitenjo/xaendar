@@ -75,8 +75,16 @@ describe('readAnimationTimes', () => {
     styleWith({ animationDuration: '1s' });
     expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
 
-    styleWith({ animationName: 'a', animationDuration: '', animationIterationCount: '1', transitionDuration: '0.1s', transitionDelay: '-1s' });
+    styleWith({ animationName: 'a', animationDuration: '', animationIterationCount: '1', transitionDuration: '0.1s', transitionDelay: 'auto' });
     expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100, names: new Set(['all']) });
+  });
+
+  it('ends an animation started into its run by a negative delay sooner, and counts none started past its end', () => {
+    styleWith({ animationName: 'fadeOut', animationDuration: '1s', animationDelay: '-0.6s' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 400, names: new Set(['fadeOut']) });
+
+    styleWith({ animationName: 'a, b', animationDuration: '1s, 300ms', animationDelay: '-1s, -100ms', transitionDuration: '0.1s', transitionDelay: '-200ms' });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 300, end: 200, names: new Set(['b']) });
   });
 });
 
