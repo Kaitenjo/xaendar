@@ -226,6 +226,21 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The path of the project, given by --path and its name, leads through a file: <path> is the closest of its parts that exists.
 - **Fix:** Fix --path, or rename the file: the missing folders of the path are created with the project.
 
+### `✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)`
+
+- **Cause:** A xaendar.json that is not JSON: a comma after its last field, a comment, a name without quotes. The message of JSON.parse tells where it stops being JSON.
+- **Fix:** Fix the file at the line and column the message gives.
+
+### `✖  Invalid ssr.prerender in <path>: expected an array of strings.`
+
+- **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
+- **Fix:** Give the field a value of its type: "prerender": ["/about"].
+
+### `✖  Missing ssr.entry in <path>: expected a string.`
+
+- **Cause:** An object of xaendar.json lacks a field it requires: the entry of ssr, or the root of a library of libs.
+- **Fix:** Add the field: "ssr": { "entry": "src/entry-server" }, or remove ssr from a project rendering in the browser only.
+
 ### `✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.`
 
 - **Cause:** xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.
