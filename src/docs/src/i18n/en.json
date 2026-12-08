@@ -1842,7 +1842,7 @@
           },
           "callout3": {
             "heading": "What is not followed",
-            "body": "<code>@@focusTrap</code> follows the order of the tree, not the one of a positive <code>tabindex</code>, which the platform itself discourages. <code>@@rovingFocus</code> finds its items with a selector, in the tree of its element: items a child component renders in its own shadow root are not found, apply the directive inside that component."
+            "body": "<code>@@focusTrap</code> follows the order of the tree, not the one of a positive <code>tabindex</code>, which the platform itself discourages. From an element Tab does not reach, such as a heading with <code>tabindex=\"-1\"</code> the user clicked, Tab and Shift+Tab move to its neighbours, as the browser does, and go round only past the first and the last element; a group of radios counts once, at its checked radio, as for the browser. <code>@@rovingFocus</code> finds its items with a selector, in the tree of its element: items a child component renders in its own shadow root are not found, apply the directive inside that component."
           }
         },
         "summary": {

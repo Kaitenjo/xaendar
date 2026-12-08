@@ -1842,7 +1842,7 @@
           },
           "callout3": {
             "heading": "Cosa non viene seguito",
-            "body": "<code>@@focusTrap</code> segue l'ordine dell'albero, non quello di un <code>tabindex</code> positivo, che la piattaforma stessa sconsiglia. <code>@@rovingFocus</code> trova le voci con un selettore, nell'albero del suo elemento: le voci che un componente figlio rende nella propria shadow root non vengono trovate, applica la direttiva dentro quel componente."
+            "body": "<code>@@focusTrap</code> segue l'ordine dell'albero, non quello di un <code>tabindex</code> positivo, che la piattaforma stessa sconsiglia. Da un elemento che Tab non raggiunge, come un titolo con <code>tabindex=\"-1\"</code> cliccato dall'utente, Tab e Shift+Tab passano ai suoi vicini, come fa il browser, e fanno il giro solo oltre il primo e l'ultimo elemento; un gruppo di radio conta una volta sola, al suo radio selezionato, come per il browser. <code>@@rovingFocus</code> trova le voci con un selettore, nell'albero del suo elemento: le voci che un componente figlio rende nella propria shadow root non vengono trovate, applica la direttiva dentro quel componente."
           }
         },
         "summary": {
