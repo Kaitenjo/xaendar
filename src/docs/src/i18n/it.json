@@ -1477,7 +1477,7 @@
           "title": "Creare un componente dalla sua classe",
           "example1": "Un pannello che mostra la card della classe scelta",
           "p1": "<code>component</code> prende la classe di un componente decorato con <code>@WebComponent</code>, di solito il valore di un signal. La direttiva lo crea con <code>createComponent</code> di <a href=\"#/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a> e lo aggiunge al proprio elemento, come ultimo figlio, quindi il componente viene mostrato dove è scritto l’outlet.",
-          "p2": "Quando il signal dà un’altra classe, il componente creato viene distrutto, con i suoi binding e le sue direttive, e il nuovo prende il suo posto. Anche la direttiva distrugge il componente che ha creato quando viene distrutta: l’elemento a cui è applicata resta com’era."
+          "p2": "Quando il signal dà un’altra classe, il componente creato viene distrutto, con i suoi binding e le sue direttive, e il nuovo prende il suo posto. Anche la direttiva distrugge il componente che ha creato quando viene distrutta: l’elemento a cui è applicata resta com’era. Senza una classe, <code>null</code> o <code>undefined</code>, come una classe caricata in lazy prima che arrivi il suo modulo, la direttiva non crea nulla, e distrugge il componente che ha creato: il componente arriva quando il signal dà la sua classe."
         },
         "options": {
           "title": "Legare i suoi input e i suoi eventi",

@@ -1477,7 +1477,7 @@
           "title": "Creating a component from its class",
           "example1": "A panel showing the card of the class chosen",
           "p1": "<code>component</code> takes the class of a component decorated with <code>@WebComponent</code>, usually the value of a signal. The directive creates it with <code>createComponent</code> of <a href=\"#/en/reference/api/core/CustomDirective\"><code>CustomDirective</code></a> and appends it to its own element, as its last child, so the component is rendered where the outlet is written.",
-          "p2": "When the signal gives another class, the component created is destroyed, with its bindings and its directives, and the new one takes its place. The directive destroys the component it created when it is destroyed as well: the element it is applied to is left as it was."
+          "p2": "When the signal gives another class, the component created is destroyed, with its bindings and its directives, and the new one takes its place. The directive destroys the component it created when it is destroyed as well: the element it is applied to is left as it was. Without a class, <code>null</code> or <code>undefined</code>, such as a class loaded lazily before its module arrives, the directive creates nothing, and destroys the component it created: the component comes once the signal gives its class."
         },
         "options": {
           "title": "Binding its inputs and its events",
