@@ -77,6 +77,31 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['inner', 'slotted', 'default']);
   });
 
+  it('lists the element given where the tree holds it, tabbable or not', () => {
+    const element = container('<button id="a">a</button><h2 id="title" tabindex="-1">t</h2><span id="plain">p</span><button id="b">b</button>');
+    const outside = document.body.appendChild(document.createElement('button'));
+
+    expect(names(collectTabbables(element, { including: element.querySelector('#title') }))).toEqual(['a', 'title', 'b']);
+    expect(names(collectTabbables(element, { including: element.querySelector('#plain') }))).toEqual(['a', 'plain', 'b']);
+    expect(names(collectTabbables(element, { including: outside }))).toEqual(['a', 'b']);
+    expect(names(collectTabbables(element, { including: null }))).toEqual(['a', 'b']);
+  });
+
+  it('lists the radio of each group the Tab key reaches: the one focused, else the one checked, else the first one, or the last one backward', () => {
+    const element = container([
+      '<input type="radio" name="size" id="s1" /><input type="radio" name="size" id="s2" checked /><input type="radio" name="size" id="s3" />',
+      '<input type="radio" name="color" id="c1" /><input type="radio" name="color" id="c2" />',
+      '<input type="radio" id="lone1" /><input type="radio" id="lone2" />',
+      '<form><input type="radio" name="size" id="form-size" /><input type="radio" name="size" id="form-size2" /></form>',
+      '<div id="host"></div><button id="last">l</button>'
+    ].join(''));
+    element.querySelector('#host')!.attachShadow({ mode: 'open' }).innerHTML = '<input type="radio" name="size" id="shadow-size" />';
+
+    expect(names(collectTabbables(element))).toEqual(['s2', 'c1', 'lone1', 'lone2', 'form-size', 'shadow-size', 'last']);
+    expect(names(collectTabbables(element, { backward: true }))).toEqual(['s2', 'c2', 'lone1', 'lone2', 'form-size2', 'shadow-size', 'last']);
+    expect(names(collectTabbables(element, { including: element.querySelector('#s3') }))).toEqual(['s3', 'c1', 'lone1', 'lone2', 'form-size', 'shadow-size', 'last']);
+  });
+
   it('reads the shadow root of a container that has one', () => {
     const element = container('<button id="light">l</button>');
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';

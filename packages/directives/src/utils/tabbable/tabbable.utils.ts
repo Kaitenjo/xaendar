@@ -17,19 +17,37 @@ const FORM_CONTROLS = 'button, input, select, textarea';
 const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, checkVisibilityCSS: true };
 
 /**
+ * How {@link collectTabbables} reads a container.
+ */
+export type TabbableOptions = {
+  /**
+   * An element listed where the tree holds it, tabbable or not: the one holding the focus (a heading with
+   * `tabindex="-1"` the user clicked), between the elements the Tab key goes to from it.
+   */
+  readonly including?: Element | null;
+  /**
+   * Whether the Tab key goes backward (Shift+Tab): it then reaches the last radio of a group none is checked in, else
+   * the first one.
+   */
+  readonly backward?: boolean;
+};
+
+/**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
  * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert element is left
- * out with all its content, an element not rendered or `visibility: hidden` alone. The order of a positive `tabindex`
- * is not followed.
+ * out with all its content, an element not rendered or `visibility: hidden` alone. Of the radios of a group (same
+ * `name`, form and tree), only the one the Tab key reaches is listed: the one holding the focus, else the one checked,
+ * else the first one (the last one going backward). The order of a positive `tabindex` is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
+ * @param options - The element listed tabbable or not, and the direction of the Tab key.
  * @returns The elements, in order.
  */
-export function collectTabbables(container: Element): HTMLElement[] {
+export function collectTabbables(container: Element, { including, backward }: TabbableOptions = {}): HTMLElement[] {
   const tabbables = new Array<HTMLElement>();
-  collectTabbablesOf(container.shadowRoot ?? container, tabbables);
-  return tabbables;
+  collectTabbablesOf(container.shadowRoot ?? container, tabbables, including);
+  return keepReachedRadios(tabbables, including, backward);
 }
 
 /**
@@ -53,8 +71,9 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): HTMLEl
  *
  * @param parent - The parent: an element, a shadow root or a slot.
  * @param tabbables - The list the elements are added to.
+ * @param including - An element added where it is, tabbable or not.
  */
-function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[]): void {
+function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[], including: Element | null | undefined): void {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements({ flatten: true }) : undefined;
   const children = assigned?.length ? assigned : parent.children;
   for (let i = 0; i < children.length; i++) {
@@ -63,12 +82,54 @@ function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement
       continue;
     }
 
-    if (child instanceof HTMLElement && isTabbable(child)) {
+    if (child instanceof HTMLElement && (child === including || isTabbable(child))) {
       tabbables.push(child);
     }
 
-    collectTabbablesOf(child.shadowRoot ?? child, tabbables);
+    collectTabbablesOf(child.shadowRoot ?? child, tabbables, including);
   }
+}
+
+/**
+ * Keeps, of the radios of each group of a list, the one the Tab key reaches: the browser goes over the others, which
+ * the arrow keys reach. A group gathers the radios of a tree with the same `name` and the same form; a radio without
+ * `name` is a group of its own.
+ *
+ * @param tabbables - The elements the Tab key reaches, in order.
+ * @param including - The element holding the focus, kept when it is a radio of a group.
+ * @param backward - Whether the Tab key goes backward, reaching the last radio of a group none is checked in.
+ * @returns The elements, without the radios the Tab key goes over.
+ */
+function keepReachedRadios(tabbables: HTMLElement[], including: Element | null | undefined, backward: boolean | undefined): HTMLElement[] {
+  const groups = new Array<HTMLInputElement[]>();
+  for (let i = 0; i < tabbables.length; i++) {
+    const radio = tabbables[i];
+    if (isGroupedRadio(radio)) {
+      const group = groups.find(([other]) => other.name === radio.name && other.form === radio.form && other.getRootNode() === radio.getRootNode());
+      if (group) {
+        group.push(radio);
+      } else {
+        groups.push([radio]);
+      }
+    }
+  }
+
+  if (!groups.length) {
+    return tabbables;
+  }
+
+  const reached = new Set(groups.map(group => group.find(radio => radio === including) ?? group.find(radio => radio.checked) ?? group[backward ? group.length - 1 : 0]));
+  return tabbables.filter(element => !isGroupedRadio(element) || reached.has(element));
+}
+
+/**
+ * Tells whether an element is a radio of a group: an `<input type="radio">` with a `name`.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is a radio with a `name`.
+ */
+function isGroupedRadio(element: Element): element is HTMLInputElement {
+  return element instanceof HTMLInputElement && element.type === 'radio' && element.name !== '';
 }
 
 /**

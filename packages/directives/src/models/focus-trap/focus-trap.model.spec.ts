@@ -122,6 +122,39 @@ describe('FocusTrap', () => {
     expect(document.activeElement).toBe(first);
   });
 
+  it('lets the browser move from a focused element the Tab key does not reach, going round only past the ends', async () => {
+    const { container, trap } = create('<h2 id="start" tabindex="-1">s</h2><button id="a">a</button><h2 id="middle" tabindex="-1">m</h2><button id="b">b</button><p id="end" tabindex="-1">e</p>');
+    const element = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+    await activate(trap);
+
+    expect(tab(trap, element('middle')).defaultPrevented).toBe(false);
+    expect(tab(trap, element('middle'), { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, element('start')).defaultPrevented).toBe(false);
+    expect(tab(trap, element('end'), { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, element('end')).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('a');
+    expect(tab(trap, element('start'), { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('b');
+  });
+
+  it('goes round from and to the radio of a group the Tab key reaches', async () => {
+    const { container, trap } = create('<button id="a">a</button><input type="radio" name="r" id="r1" /><input type="radio" name="r" id="r2" checked /><input type="radio" name="r" id="r3" />');
+    const element = (id: string) => container.querySelector<HTMLInputElement>(`#${id}`)!;
+    await activate(trap);
+
+    expect(tab(trap, element('r2')).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('a');
+    expect(tab(trap, element('r2'), { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, element('a'), { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('r2');
+
+    element('r2').checked = false;
+    expect(tab(trap, element('a'), { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('r3');
+    expect(tab(trap, element('r1')).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('a');
+  });
+
   it('ignores the other keys, Tab with a modifier, and keys while inactive', async () => {
     const { container, trap } = create(BUTTONS);
     const third = container.lastElementChild as HTMLElement;

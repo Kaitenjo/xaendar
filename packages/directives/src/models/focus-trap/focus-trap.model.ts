@@ -110,8 +110,11 @@ export class FocusTrap implements EventListenerObject {
         return;
       }
   
-      const tabbables = collectTabbables(this._container);
-      const index = tabbables.indexOf(deepActiveElement()!);
+      // The element holding the focus is listed where it is, tabbable or not (a heading with tabindex="-1" the user
+      // clicked): the browser moves from it to its neighbours, and only the ends of the list go round
+      const active = deepActiveElement();
+      const tabbables = collectTabbables(this._container, { including: active, backward: key.shiftKey });
+      const index = tabbables.indexOf(active!);
       const last = tabbables.length - 1;
       const target = key.shiftKey
         ? index <= 0 ? tabbables[last] : undefined
