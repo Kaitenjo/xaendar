@@ -9,6 +9,7 @@ The `xd` CLI (`commander`, `src/commands/`).
 
 - `start`, `build`, `test`, `prerender` first `chdir` into the project holding the working directory (`enterProject`), as npm runs a script, so they work from any of its folders, a workspace library included.
 - `new` and `generate library` check the folder of the project (`checkProjectDirectory`: empty or missing, its closest existing parent a folder) before asking anything, then create it with its missing parents (`createProjectDirectory`).
+- `xaendar.json` is read only by `readXaendarConfig` and `readProject`, which check it (`validateXaendarConfig`: the type of each field a command or the plugin reads, `ssr.entry` and the `root` of each library required, the other fields left as they are) and exit naming the file and the field: a new field read from it gets its rule in `XAENDAR_CONFIG`.
 - `createBabelPlugin` imports nothing of build-tools: the root `vitest.config.ts` uses it too. Babel-transpiled modules import the decorator helpers from `virtual:xaendar-babel-helpers`, so a bundle holds one copy.
 - A library has no `security` (the project using it sets it) and no `styles` (`assertNoLibraryStyles` rejects them in `libs`); without `strictEvents` it inherits the workspace's.
 
