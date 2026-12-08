@@ -1,0 +1,11 @@
+# "prerender": "/about" in the ssr of xaendar.json
+$ xd prerender
+✖  Invalid ssr.prerender in /projects/shop/xaendar.json: expected an array of strings.
+
+# "ssr": {}
+$ xd build
+✖  Missing ssr.entry in /projects/shop/xaendar.json: expected a string.
+
+# A comma after the last field: { "name": "shop", }, on three lines
+$ xd start
+✖  Cannot read /projects/shop/xaendar.json: Expected double-quoted property name in JSON at position 20 (line 3 column 1)

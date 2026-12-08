@@ -4674,6 +4674,10 @@
             "heading": "Nomi non validi",
             "p1": "I nomi dei componenti vengono controllati prima di scrivere qualsiasi file.",
             "p2": "Anche il nome di un progetto viene controllato prima di scrivere qualsiasi file: dà il nome al componente radice, <code>&lt;nome&gt;-root</code>."
+          },
+          "callout3": {
+            "heading": "xaendar.json non valido",
+            "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>. Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
           }
         },
         "commandSummary": {
@@ -5382,6 +5386,18 @@
     "✖  Cannot create project: <path> is not a directory": {
       "cause": "Il percorso del progetto, dato da --path e dal suo nome, passa per un file: <path> è la più vicina delle sue parti che esiste.",
       "fix": "Correggi --path, o rinomina il file: le cartelle mancanti del percorso vengono create con il progetto."
+    },
+    "✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)": {
+      "cause": "Un xaendar.json che non è JSON: una virgola dopo l’ultimo campo, un commento, un nome senza virgolette. Il messaggio di JSON.parse indica dove smette di essere JSON.",
+      "fix": "Correggi il file alla riga e alla colonna indicate dal messaggio."
+    },
+    "✖  Invalid ssr.prerender in <path>: expected an array of strings.": {
+      "cause": "Un campo di xaendar.json letto dai comandi contiene un valore di un altro tipo: qui una rotta dove è attesa una lista di rotte. Il messaggio indica il campo, con il suo oggetto (ssr.prerender, libs[\"@acme/ui\"].root), e cosa contiene.",
+      "fix": "Dai al campo un valore del suo tipo: \"prerender\": [\"/about\"]."
+    },
+    "✖  Missing ssr.entry in <path>: expected a string.": {
+      "cause": "Un oggetto di xaendar.json non ha un campo che richiede: l’entry di ssr, o la root di una libreria di libs.",
+      "fix": "Aggiungi il campo: \"ssr\": { \"entry\": \"src/entry-server\" }, oppure rimuovi ssr da un progetto che renderizza solo nel browser."
     },
     "✖  Invalid style \"styl\" in <path>: use one of css, scss, sass, less.": {
       "cause": "xd generate component ha trovato, nel xaendar.json più vicino, un generate.components.style che non è uno dei formati che il plugin compila.",

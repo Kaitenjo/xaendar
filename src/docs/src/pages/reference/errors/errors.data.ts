@@ -1275,6 +1275,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid ssr.prerender in <path>: expected an array of strings.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Missing ssr.entry in <path>: expected a string.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.',
     page: 'tools/cli'
   },

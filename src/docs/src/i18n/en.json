@@ -4674,6 +4674,10 @@
             "heading": "Invalid names",
             "p1": "Component names are checked before anything is written.",
             "p2": "The name of a project is checked too, before anything is written: it names the root component, <code>&lt;name&gt;-root</code>."
+          },
+          "callout3": {
+            "heading": "Invalid xaendar.json",
+            "p1": "The commands check <code>xaendar.json</code> before reading it, so that they stop before building anything: a file that is not JSON (comments are not), a field holding a value of another type, such as a <code>prerender</code> holding a route instead of a list, or an <code>ssr</code> without <code>entry</code>, or a library of <code>libs</code> without <code>root</code>. The message names the field and the file. The fields no command reads are left as they are."
           }
         },
         "commandSummary": {
@@ -5382,6 +5386,18 @@
     "✖  Cannot create project: <path> is not a directory": {
       "cause": "The path of the project, given by --path and its name, leads through a file: <path> is the closest of its parts that exists.",
       "fix": "Fix --path, or rename the file: the missing folders of the path are created with the project."
+    },
+    "✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)": {
+      "cause": "A xaendar.json that is not JSON: a comma after its last field, a comment, a name without quotes. The message of JSON.parse tells where it stops being JSON.",
+      "fix": "Fix the file at the line and column the message gives."
+    },
+    "✖  Invalid ssr.prerender in <path>: expected an array of strings.": {
+      "cause": "A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs[\"@acme/ui\"].root), and what it holds.",
+      "fix": "Give the field a value of its type: \"prerender\": [\"/about\"]."
+    },
+    "✖  Missing ssr.entry in <path>: expected a string.": {
+      "cause": "An object of xaendar.json lacks a field it requires: the entry of ssr, or the root of a library of libs.",
+      "fix": "Add the field: \"ssr\": { \"entry\": \"src/entry-server\" }, or remove ssr from a project rendering in the browser only."
     },
     "✖  Invalid style \"styl\" in <path>: use one of css, scss, sass, less.": {
       "cause": "xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.",
