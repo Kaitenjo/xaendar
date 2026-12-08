@@ -5,6 +5,7 @@ import { Constructor } from '@xaendar/types';
 /**
  * Creates dynamically a component in the DOM and appends it to the element the directive is applied to, or to the `target`
  * of its options. The component is created again when the class or the options change, and destroyed with the directive.
+ * Without a class (`null` or `undefined`, as a class loaded lazily before its module arrives), it creates nothing.
  *
  * @template T - The component to create.
  */
@@ -13,10 +14,10 @@ import { Constructor } from '@xaendar/types';
 })
 export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
   /**
-   * The class of the component to create dynamically.
+   * The class of the component to create dynamically: `null` or `undefined` create none, and destroy the one created.
    */
   @Property.required()
-  public accessor component!: InputSignal<Constructor<T>>;
+  public accessor component!: InputSignal<Constructor<T> | null | undefined>;
   /**
    * The options the component is created with: the bindings of its inputs and of its events, its directives and its content.
    * Without `target`, the component is appended to the element the directive is applied to.
@@ -32,9 +33,9 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
   private _componentRef: ComponentRef<T> | null = null;
 
   /**
-   * Registers the effect creating the component with the options given, destroying the previous one first. Only the class
-   * and the options are tracked: the destruction and the creation run untracked, so that the signals the components read
-   * meanwhile (in `onDestroy`, in their constructor) never recreate the component.
+   * Registers the effect creating the component with the options given, destroying the previous one first, and creating
+   * none without a class. Only the class and the options are tracked: the destruction and the creation run untracked, so
+   * that the signals the components read meanwhile (in `onDestroy`, in their constructor) never recreate the component.
    */
   public onInit(): void {
     this.effect(() => {
@@ -42,7 +43,11 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
       const options = this.options();
       untracked(() => {
         this._componentRef?.destroy();
-        this._componentRef = this.createComponent(component, options);
+        // Forgotten first: a creation throwing leaves no destroyed component to destroy again
+        this._componentRef = null;
+        if (component) {
+          this._componentRef = this.createComponent(component, options);
+        }
       });
     });
   }

@@ -174,6 +174,42 @@ describe('ComponentOutlet', () => {
     expect(refs[1].destroy).not.toHaveBeenCalled();
   });
 
+  it('creates nothing without a class, destroying the component created, and creates it once the class arrives', async () => {
+    const { directive, createComponent, refs } = apply({ component: undefined });
+
+    expect(() => directive.onInit()).not.toThrow();
+    expect(createComponent).not.toHaveBeenCalled();
+    setInput(directive, 'component', FirstComponent);
+    await flush();
+    expect(createComponent).toHaveBeenCalledExactlyOnceWith(FirstComponent, undefined);
+    setInput(directive, 'component', null);
+    await flush();
+    expect(refs[0].destroy).toHaveBeenCalledOnce();
+    expect(createComponent).toHaveBeenCalledOnce();
+
+    directive.onDestroy();
+    expect(refs[0].destroy).toHaveBeenCalledOnce();
+  });
+
+  it('destroys no component twice once a creation threw', async () => {
+    const { directive, createComponent, refs } = apply({ component: FirstComponent });
+    directive.onInit();
+    createComponent.mockImplementationOnce(() => {
+      throw new Error('constructor');
+    });
+    const error = vi.fn();
+    process.on('uncaughtException', error);
+    setInput(directive, 'component', SecondComponent);
+    await flush();
+    process.off('uncaughtException', error);
+
+    directive.onDestroy();
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(new Error('constructor'), expect.anything());
+
+    expect(refs[0].destroy).toHaveBeenCalledOnce();
+  });
+
   it('destroys the component when it is destroyed', () => {
     const { directive, refs } = apply({ component: FirstComponent });
     directive.onInit();
