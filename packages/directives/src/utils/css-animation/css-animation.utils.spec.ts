@@ -79,6 +79,26 @@ describe('readAnimationTimes', () => {
     expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100, names: new Set(['all']) });
   });
 
+  it('reads the animations and the transitions the browser runs, where it makes them animations, instead of the declared ones', () => {
+    vi.stubGlobal('CSSTransition', class { });
+    const style = vi.spyOn(window, 'getComputedStyle');
+    const element = document.createElement('div');
+    const timing = (activeDuration: number, duration: number, delay: number, localTime: number | null) => ({ effect: { getComputedTiming: () => ({ activeDuration, duration, delay, localTime }) } });
+    element.getAnimations = () => [
+      { animationName: 'fadeOut', ...timing(1000, 1000, -600, null) },
+      { transitionProperty: 'opacity', ...timing(2000, 2000, 0, 500) },
+      { animationName: 'spin', ...timing(Infinity, 300, 0, 0) },
+      { animationName: 'done', ...timing(500, 500, 0, 500) },
+      { transitionProperty: 'width', ...timing(0, 0, 100, 0) },
+      { ...timing(5000, 5000, 0, 0) }
+    ] as unknown as Animation[];
+
+    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']) });
+    element.getAnimations = () => [];
+    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(style).not.toHaveBeenCalled();
+  });
+
   it('ends an animation started into its run by a negative delay sooner, and counts none started past its end', () => {
     styleWith({ animationName: 'fadeOut', animationDuration: '1s', animationDelay: '-0.6s' });
     expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 400, names: new Set(['fadeOut']) });

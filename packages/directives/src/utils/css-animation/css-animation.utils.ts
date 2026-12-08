@@ -147,12 +147,59 @@ function endEntering(element: Element, className: string, times: AnimationTimes)
 }
 
 /**
- * Reads from the computed style of an element how long its CSS animations and transitions run.
+ * Reads how long the CSS animations and transitions of an element run: the ones the browser runs (`getAnimations`),
+ * where it makes them animations (`CSSAnimation`, `CSSTransition`), so that a transition only declared, whose property
+ * did not change, counts for nothing; else (a DOM of tests) the ones its computed style declares.
  *
  * @param element - The element.
  * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
  */
 export function readAnimationTimes(element: Element): AnimationTimes {
+  return typeof CSSTransition === 'function' && typeof element.getAnimations === 'function'
+    ? readRunningTimes(element.getAnimations())
+    : readDeclaredTimes(element);
+}
+
+/**
+ * Reads how long the CSS animations and transitions an element runs last, as the browser started them: the animations
+ * the code started (`element.animate()`) are left out, and so are the ones ended already.
+ *
+ * @param animations - The animations of the element (`getAnimations`).
+ * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
+ */
+function readRunningTimes(animations: Animation[]): AnimationTimes {
+  const names = new Set<string>();
+  let duration = 0;
+  let end = 0;
+  for (let i = 0; i < animations.length; i++) {
+    const animation = animations[i] as Partial<CSSAnimation & CSSTransition>;
+    const name = animation.animationName ?? animation.transitionProperty;
+    if (name === undefined) {
+      continue;
+    }
+
+    const timing = animation.effect!.getComputedTiming();
+    // An infinite animation counts as one iteration, as in the computed style
+    const active = Number(timing.activeDuration);
+    const run = Number.isFinite(active) ? active : Number(timing.duration);
+    const ends = Number(timing.delay) + run - Number(timing.localTime ?? 0);
+    if (run > 0 && ends > 0) {
+      names.add(name);
+      duration = Math.max(duration, run);
+      end = Math.max(end, ends);
+    }
+  }
+
+  return { duration, end, names };
+}
+
+/**
+ * Reads from the computed style of an element how long the CSS animations and transitions it declares run.
+ *
+ * @param element - The element.
+ * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
+ */
+function readDeclaredTimes(element: Element): AnimationTimes {
   const style = getComputedStyle(element);
   const animations = style.animationName === 'none' || !style.animationName
     ? NO_TIMES
