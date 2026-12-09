@@ -90,10 +90,17 @@ const JOINS_BEFORE = /[\w\-\u0080-\uffff#@.+/]/;
 const JOINS_AFTER = /[\w\-\u0080-\uffff(%*\\]/;
 
 /**
+ * The start of a number written with a sign or without its integer part (`+5`, `.5`, `+.5`), which would go on the
+ * number, the unit or the sign before a comment (`0/**\/.5`, `1e/**\/+5`, `-/**\/.5`).
+ */
+const NUMBER_START = /^\+?\.?\d/;
+
+/**
  * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them, its line breaks
  * read as `\n`: a string (`content: "/*"`), up to its closing quote or the end of its line (an escape going on past it),
  * and an unquoted URL (`url(a/*b)`), up to its `)`, hold none. A comment never closed runs to the end of the
- * stylesheet. A comment separating two tokens a removal would join (`1px/**\/2px`) is kept empty, `/**\/`.
+ * stylesheet. A comment separating two tokens a removal would join (`1px/**\/2px`) is kept empty, `/**\/`: the token
+ * before it may end with an escape too, whatever its last character (`a\:/**\/b`, `a\31 /**\/b`).
  *
  * @param css - The stylesheet.
  * @returns The stylesheet without comments.
@@ -102,19 +109,29 @@ function stripCssComments(css: string): string {
   css = css.replace(LINE_BREAK, '\n');
   let stripped = '';
   let kept = 0;
+  // The offset after the last escape read, and whether the stylesheet stripped so far ends with an escape
+  let escapeEnd = -1;
+  let escaped = false;
   for (let i = 0; i < css.length; i++) {
     const char = css[i];
     if (char === '\\') {
-      // An escape: the next character is part of a name
-      i++;
+      // An escape, part of a name: the next character, or hexadecimal digits and the whitespace ending them
+      escapeEnd = skipEscape(css, i + 1);
+      i = escapeEnd - 1;
     } else if (char === '"' || char === '\'') {
       i = skipString(css, i + 1, char);
     } else if (char === '/' && css[i + 1] === '*') {
       const end = css.indexOf('*/', i + 2);
-      stripped += css.slice(kept, i);
+      // Nothing between two comments: what the first one follows is what the second one follows
+      if (i > kept) {
+        stripped += css.slice(kept, i);
+        escaped = escapeEnd === i;
+      }
+
       kept = end === -1 ? css.length : end + 2;
-      if (JOINS_BEFORE.test(stripped.at(-1) ?? '') && JOINS_AFTER.test(css[kept] ?? '')) {
+      if ((escaped || JOINS_BEFORE.test(stripped.at(-1) ?? '')) && (JOINS_AFTER.test(css[kept] ?? '') || NUMBER_START.test(css.slice(kept, kept + 3)))) {
         stripped += '/**/';
+        escaped = false;
       }
 
       i = kept - 1;

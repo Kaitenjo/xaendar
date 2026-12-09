@@ -56,7 +56,17 @@ describe('compileStyle()', () => {
     ['a . and a number', '.a { b: ./* d */5; }', '.a { b: ./**/5; }'],
     ['a / and a *', '.a { b: //* d */*; }', '.a { b: //**/*; }'],
     ['a name and an escape', '.a/* d */\\62 {}', '.a/**/\\62 {}'],
-    ['two names, through two comments', '.a { b: c/* d *//* e */f; }', '.a { b: c/**/f; }']
+    ['two names, through two comments', '.a { b: c/* d *//* e */f; }', '.a { b: c/**/f; }'],
+    ['a number and a number starting with a .', '.a { b: 0/* d */.5em; }', '.a { b: 0/**/.5em; }'],
+    ['a - and a number starting with a .', '.a { b: -/* d */.5; }', '.a { b: -/**/.5; }'],
+    ['a dimension and a number starting with a +', '.a { b: 1e/* d */+5; }', '.a { b: 1e/**/+5; }'],
+    ['a dimension and a number starting with +.', '.a { b: 1e/* d */+.5; }', '.a { b: 1e/**/+.5; }'],
+    ['a name ending in an escape and a name', '.a\\:/* d */b {}', '.a\\:/**/b {}'],
+    ['a name ending in a hexadecimal escape and a name', '.a\\31/* d */b {}', '.a\\31/**/b {}'],
+    ['a name ending in a hexadecimal escape, with the whitespace ending it, and a name', '.a\\31 /* d */b {}', '.a\\31 /**/b {}'],
+    ['a name ending in a hexadecimal escape of six digits, with the CRLF ending it, and a name', '.a\\000031\r\n/* d */b {}', '.a\\000031\n/**/b {}'],
+    ['a name ending in an escape and a name, through two comments', '.a\\:/* d *//* e */b {}', '.a\\:/**/b {}'],
+    ['a name ending in an escape and a number starting with a ., then two names', '.a\\:/* d */.5 { b: c/* e */f }', '.a\\:/**/.5 { b: c/**/f }']
   ])('keeps a comment empty between %s, which its removal would join', async (_, css, cssText) => {
     expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
   });
@@ -65,6 +75,13 @@ describe('compileStyle()', () => {
     expect((await compileStyle('/src/a.css', createHost('.a/* b */.c, .d/* e */ .f { g: h/* i */; }'))).cssText).toBe('.a.c, .d .f { g: h; }');
     expect((await compileStyle('/src/a.css', createHost('.a {}/* b */'))).cssText).toBe('.a {}');
     expect((await compileStyle('/src/a.css', createHost('.a { b: c/* d'))).cssText).toBe('.a { b: c');
+    expect((await compileStyle('/src/a.css', createHost('.a/* b */+.c, .d/* e */.e5 { f: 1/* g */ .5 +/* h */ 2; }'))).cssText).toBe('.a+.c, .d.e5 { f: 1 .5 + 2; }');
+  });
+
+  it('removes a comment after an escape followed by whitespace, or by a token its removal does not join', async () => {
+    expect((await compileStyle('/src/a.css', createHost('.a\\: /* b */c, .d\\31  /* e */f, .g\\:/* h */ {}'))).cssText).toBe('.a\\: c, .d\\31  f, .g\\: {}');
+    expect((await compileStyle('/src/a.css', createHost('.a\\:/* b *//* c */ d, .e\\: f/* g */:hover {}'))).cssText).toBe('.a\\: d, .e\\: f:hover {}');
+    expect((await compileStyle('/src/a.css', createHost('.a { b: c\\'))).cssText).toBe('.a { b: c\\');
   });
 
   it('reads the comments in the argument of a function named otherwise than url, and a comment never closed to the end', async () => {
