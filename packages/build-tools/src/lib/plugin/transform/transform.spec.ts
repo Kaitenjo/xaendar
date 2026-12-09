@@ -107,6 +107,7 @@ import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry, isTransformedFile } from '../../registry/transform-registry/transform-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { collectFileDiagnostics } from '../../utils/type-check/type-check.utils';
@@ -193,7 +194,7 @@ function createPluginContext(consumer: 'client' | 'server' = 'client', watchMode
     warn: vi.fn(),
     addWatchFile: vi.fn(),
     error: vi.fn((message: string) => { throw new Error(message); }),
-    environment: { config: { consumer } },
+    environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } },
     meta: { watchMode }
   } as unknown as TransformPluginContext;
 }
@@ -229,6 +230,7 @@ function mockNoDiagnostics() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearTransformRegistry();
   // clearAllMocks keeps the implementations: a test making the marking of a class throw must not leak into the next
   vi.mocked(injectDevSource).mockReset();
   vi.mocked(findWebComponentErrors).mockReturnValue([]);
@@ -281,6 +283,34 @@ describe('createTransformHook()', () => {
     expect(readFile).not.toHaveBeenCalled();
     expect(TypeCheckQueue).not.toHaveBeenCalled();
     expect(state.logError).not.toHaveBeenCalled();
+  });
+
+  it('registers, in the dev server, the files each environment transforms, without the query of their module', async () => {
+    const hook = createTransformHook(createState());
+
+    await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
+    await hook.call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', undefined);
+    await hook.call(createPluginContext('server'), 'const x = 1;', '/src/entry-server.ts', undefined);
+    await hook.call(createPluginContext(), '', '\0virtual:thing.ts', undefined);
+
+    expect(isTransformedFile('client', '/src/foo/util.ts')).toBe(true);
+    expect(isTransformedFile('client', '/src/foo/notes.txt')).toBe(true);
+    expect(isTransformedFile('client', '/src/foo/notes.txt?raw')).toBe(false);
+    expect(isTransformedFile('ssr', '/src/entry-server.ts')).toBe(true);
+    expect(isTransformedFile('client', '/src/entry-server.ts')).toBe(false);
+    expect(isTransformedFile('ssr', '/src/foo/util.ts')).toBe(false);
+    expect(isTransformedFile('client', '\0virtual:thing.ts')).toBe(false);
+  });
+
+  it('registers no file in a build, which reloads no page', async () => {
+    const state = createState();
+    state.isBuild = true;
+
+    await createTransformHook(state).call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
+    await createTransformHook(state).call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', undefined);
+
+    expect(isTransformedFile('client', '/src/foo/util.ts')).toBe(false);
+    expect(isTransformedFile('client', '/src/foo/notes.txt')).toBe(false);
   });
 
   it('logs each component declared outside the component convention and returns null', async () => {

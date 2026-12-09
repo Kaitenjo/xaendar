@@ -14,6 +14,7 @@ import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
+import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
@@ -53,9 +54,19 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  */
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return async function transform(this, code, componentPath) {
-    // A module of another plugin, virtual (`\0virtual:thing.ts`) or read with a query (`App.vue?vue&lang.ts`), is no
-    // file of the project: its source cannot be read from the disk
-    if (componentPath.startsWith('\0') || componentPath.includes('?')) {
+    // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
+    if (componentPath.startsWith('\0')) {
+      return null;
+    }
+
+    const queryIndex = componentPath.indexOf('?');
+    // The dev server transforms a file for the environment evaluating it, whatever the query of its module
+    if (!state.isBuild) {
+      registerTransformedFile(this.environment.name, queryIndex === -1 ? componentPath : componentPath.slice(0, queryIndex));
+    }
+
+    // A module read with a query (`App.vue?vue&lang.ts`) is not the file: its source cannot be read from the disk
+    if (queryIndex !== -1) {
       return null;
     }
 

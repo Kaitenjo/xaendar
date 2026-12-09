@@ -23,6 +23,7 @@ import { findComponentPathsForDependency } from '../../registry/dependency-regis
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry, registerTransformedFile } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createHotUpdateHook } from './hot-update';
 
@@ -281,7 +282,15 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
 
   describe('rendering on the server', () => {
     /**
+     * Path of a component the server renders.
+     */
+    const FOO_PATH = '/src/foo.xd.component.ts';
+
+    /**
      * Builds the state of a plugin rendering on the server, whose dev server holds the given modules of the browser.
+     *
+     * @param clientModules - The modules the graph of the browser holds, keyed by file path.
+     * @returns The state, and the mock sending a message to the browser.
      */
     function createServerState(clientModules: Record<string, EnvironmentModuleNode[]>) {
       const send = vi.fn();
@@ -290,6 +299,7 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
         server: {
           environments: {
             client: {
+              name: 'client',
               moduleGraph: { getModulesByFile: vi.fn((file: string) => clientModules[file] ? new Set(clientModules[file]) : undefined) },
               hot: { send }
             }
@@ -300,46 +310,76 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     }
 
     beforeEach(() => {
+      clearTransformRegistry();
       vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
     });
 
     it('reloads the page with the strategy of the server when a module only the server evaluates changes', async () => {
       const { state, send } = createServerState({});
+      registerTransformedFile('ssr', BASE_PATH);
 
       await createHotUpdateHook(state).call(createContext({}, 'server'), createOptions());
 
-      expect(send).toHaveBeenCalledWith({ type: 'full-reload' });
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
     });
 
-    it('leaves the reload to the browser for a module it evaluates too', async () => {
+    it('reloads the page for a module of the server the browser only imports or watches, its graph holding it unloaded', async () => {
       const { state, send } = createServerState({ [BASE_PATH]: [baseModule] });
+      registerTransformedFile('ssr', BASE_PATH);
+
+      await createHotUpdateHook(state).call(createContext({}, 'server'), createOptions());
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+    });
+
+    it('leaves the reload to the browser for a module its environment transformed too', async () => {
+      const { state, send } = createServerState({ [BASE_PATH]: [baseModule] });
+      registerTransformedFile('ssr', BASE_PATH);
+      registerTransformedFile('client', BASE_PATH);
 
       await createHotUpdateHook(state).call(createContext({}, 'server'), createOptions());
 
       expect(send).not.toHaveBeenCalled();
     });
 
-    it('reloads the page for a component only the server evaluates, compiled again for a file it does not evaluate', async () => {
-      const { state, send } = createServerState({});
-      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
+    it('reloads the page for a file the modules of the server only read, such as a template, unless the graph of the browser holds it', async () => {
+      const template = { id: '/src/foo.xd.component.html' } as EnvironmentModuleNode;
+      const unread = createServerState({});
+      const read = createServerState({ '/src/foo.xd.component.html': [template] });
 
-      const result = await createHotUpdateHook(state).call(createContext({ '/src/foo.xd.component.ts': [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
+      await createHotUpdateHook(unread.state).call(createContext({}, 'server'), createOptions([template], 'update', '/src/foo.xd.component.html'));
+      await createHotUpdateHook(read.state).call(createContext({}, 'server'), createOptions([template], 'update', '/src/foo.xd.component.html'));
+
+      expect(unread.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
+      expect(read.send).not.toHaveBeenCalled();
+    });
+
+    it('reloads the page for a component only the server evaluates, compiled again for a file it does not evaluate', async () => {
+      // The graph of the browser holds the component too, watched by the template of the one rendering it
+      const { state, send } = createServerState({ [FOO_PATH]: [fooModule] });
+      registerTransformedFile('ssr', FOO_PATH);
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set([FOO_PATH]));
+
+      const result = await createHotUpdateHook(state).call(createContext({ [FOO_PATH]: [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
 
       expect(result).toEqual([fooModule]);
       expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
     });
 
     it('leaves the reload to the browser for a component it evaluates too', async () => {
-      const { state, send } = createServerState({ '/src/foo.xd.component.ts': [fooModule] });
-      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
+      const { state, send } = createServerState({ [FOO_PATH]: [fooModule] });
+      registerTransformedFile('ssr', FOO_PATH);
+      registerTransformedFile('client', FOO_PATH);
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set([FOO_PATH]));
 
-      await createHotUpdateHook(state).call(createContext({ '/src/foo.xd.component.ts': [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
+      await createHotUpdateHook(state).call(createContext({ [FOO_PATH]: [fooModule] }, 'server'), createOptions([], 'update', '/src/types.d.ts'));
 
       expect(send).not.toHaveBeenCalled();
     });
 
     it('does not reload the page for a file the server does not evaluate, nor in the environment of the browser', async () => {
       const { state, send } = createServerState({});
+      registerTransformedFile('client', BASE_PATH);
 
       await createHotUpdateHook(state).call(createContext({}, 'server'), createOptions([]));
       await createHotUpdateHook(state).call(createContext({}), createOptions());

@@ -37,6 +37,10 @@ vi.mock('../../registry/template-registry/template-registry', () => ({
   clearTemplateRegistry: vi.fn()
 }));
 
+vi.mock('../../registry/transform-registry/transform-registry', () => ({
+  clearTransformRegistry: vi.fn()
+}));
+
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn()
 }));
@@ -50,6 +54,7 @@ import { clearImportRegistry } from '../../registry/import-registry/import-regis
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { createConfigureServerHook } from './configure-server';
 
@@ -122,6 +127,7 @@ describe('createConfigureServerHook()', () => {
     expect(clearImportRegistry).toHaveBeenCalledTimes(1);
     expect(clearMetadataRegistry).toHaveBeenCalledTimes(1);
     expect(clearDependencyRegistry).toHaveBeenCalledTimes(1);
+    expect(clearTransformRegistry).toHaveBeenCalledTimes(1);
     expect(clearComponentMembersCache).toHaveBeenCalledTimes(1);
     expect(disposeLanguageService).toHaveBeenCalledTimes(1);
     expect(state.setLogger).toHaveBeenLastCalledWith(undefined);

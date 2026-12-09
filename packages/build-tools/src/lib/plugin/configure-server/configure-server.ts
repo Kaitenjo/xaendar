@@ -11,6 +11,7 @@ import { clearImportRegistry } from '../../registry/import-registry/import-regis
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 
@@ -35,6 +36,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
       clearImportRegistry();
       clearMetadataRegistry();
       clearDependencyRegistry();
+      clearTransformRegistry();
       clearComponentMembersCache();
       state.typeCheckQueue?.cancel();
       state.typeCheckQueue = undefined;
