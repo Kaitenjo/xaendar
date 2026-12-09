@@ -20498,7 +20498,16 @@ var MAX_EXPRESSION_DEPTH = 256;
 var TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH} operations, calls, accesses or groups into one another: split it with @let, or move it into a member of the component`;
 var visitDepth = 0;
 var templateOffsets = /* @__PURE__ */ new WeakMap();
-var TRAILING_SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
+var SCANNER = (0, import_typescript2.createScanner)(import_typescript2.ScriptTarget.ESNext, true, import_typescript2.LanguageVariant.Standard);
+var HEAD_ENDS = /* @__PURE__ */ new Set([
+  import_typescript2.SyntaxKind.DotToken,
+  import_typescript2.SyntaxKind.QuestionDotToken,
+  import_typescript2.SyntaxKind.OpenBracketToken,
+  import_typescript2.SyntaxKind.ExclamationToken,
+  import_typescript2.SyntaxKind.NoSubstitutionTemplateLiteral,
+  import_typescript2.SyntaxKind.TemplateHead,
+  import_typescript2.SyntaxKind.EndOfFileToken
+]);
 function validateExpression(source, templateOffset) {
   const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, source, "", templateOffset);
   const statement = sourceFile.statements[0];
@@ -20511,9 +20520,9 @@ function validateExpression(source, templateOffset) {
   if (missing) {
     throw new Error(`'${source.trim()}' misses an expression.`, { cause: toTemplateSpan(sourceFile, missing.start, missing.start + missing.length) });
   }
-  TRAILING_SCANNER.setText(sourceFile.text, expression.end);
-  const trailing = TRAILING_SCANNER.scan();
-  TRAILING_SCANNER.setText(void 0);
+  SCANNER.setText(sourceFile.text, expression.end);
+  const trailing = SCANNER.scan();
+  SCANNER.setText(void 0);
   if (trailing !== import_typescript2.SyntaxKind.EndOfFileToken) {
     const rest = slice(sourceFile.text, expression.end);
     throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${expression.getText()}'.`, {
@@ -20531,8 +20540,9 @@ function validateExpression(source, templateOffset) {
   };
 }
 function validateHandler(handler, templateOffset) {
-  if (handlerKeyword(handler) === import_typescript2.SyntaxKind.SuperKeyword) {
-    throw new Error(describeKeyword("super"), { cause: { start: templateOffset, end: templateOffset + "super".length } });
+  const head = readHandlerHead(handler);
+  if (head && toKeywordKind(head.name) === import_typescript2.SyntaxKind.SuperKeyword) {
+    throw new Error(describeKeyword("super"), { cause: { start: templateOffset + head.start, end: templateOffset + head.end } });
   }
   if (!parseReservedHandler(handler, templateOffset)) {
     validateExpression(handler, templateOffset);
@@ -20548,10 +20558,19 @@ function parseReservedHandler(handler, templateOffset) {
   return sourceFile.statements[0].declarationList.declarations[0].initializer;
 }
 function readHandlerHead(handler) {
-  return handler.split(/\?\.|[.[!]/)[0];
+  SCANNER.setText(handler);
+  const kind = SCANNER.scan();
+  const head = kind === import_typescript2.SyntaxKind.Identifier || kind >= import_typescript2.SyntaxKind.FirstKeyword && kind <= import_typescript2.SyntaxKind.LastKeyword ? { name: SCANNER.getTokenValue(), start: SCANNER.getTokenStart(), end: SCANNER.getTokenEnd() } : void 0;
+  const ended = !!head && HEAD_ENDS.has(SCANNER.scan());
+  SCANNER.setText(void 0);
+  return ended ? head : void 0;
+}
+function toKeywordKind(name) {
+  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(name));
 }
 function handlerKeyword(handler) {
-  return (0, import_typescript2.identifierToKeywordKind)(import_typescript2.factory.createIdentifier(readHandlerHead(handler)));
+  const head = readHandlerHead(handler);
+  return head && toKeywordKind(head.name);
 }
 function describeKeyword(keyword) {
   return `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`;
@@ -30528,7 +30547,7 @@ function resolveHandler(handler, handlerSpan, context, segments) {
   const head = readHandlerHead(handler);
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: "root", preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
-  if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
+  if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
     resolved = `${ROOT_RECEIVER}${resolved}`;
     shift = ROOT_RECEIVER.length;
   }
@@ -35626,8 +35645,8 @@ function getTemplateSemanticTokens({ ast, metadatas }) {
         addToken(tokens, node.nameSpan, "event");
       }
       const head = readHandlerHead(node.handler);
-      if (variables.has(head)) {
-        addToken(tokens, { start: node.handlerSpan.start, end: node.handlerSpan.start + head.length }, "variable", ["readonly"]);
+      if (head && (head.name === "$event" || variables.has(head.name))) {
+        addToken(tokens, { start: node.handlerSpan.start + head.start, end: node.handlerSpan.start + head.end }, "variable", ["readonly"]);
       }
     },
     ref: (node) => addToken(tokens, node.nameSpan, "variable", ["readonly"]),
