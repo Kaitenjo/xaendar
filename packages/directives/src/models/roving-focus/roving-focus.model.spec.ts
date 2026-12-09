@@ -79,6 +79,44 @@ describe('RovingFocus', () => {
     expect(['a', 'b', 'c', 'd'].map(id => item(id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
   });
 
+  it('gives an element that is no longer an item the tabindex it had: with another selector, out of the container, or once it stops', async () => {
+    const { roving } = create('<button id="a">a</button><button id="b" tabindex="3">b</button><i role="tab" id="c"></i><i role="tab" id="d"></i><button id="e">e</button>', { items: 'button' });
+    const item = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
+    const written = () => ['a', 'b', 'c', 'd', 'e'].map(id => item(id).getAttribute('tabindex'));
+    expect(written()).toEqual(['0', '-1', null, null, '-1']);
+
+    document.body.append(item('e'));
+    await flush();
+    expect(written()).toEqual(['0', '-1', null, null, null]);
+
+    roving.setOptions({ ...OPTIONS, items: '[role="tab"]' });
+    expect(written()).toEqual([null, '3', '0', '-1', null]);
+
+    roving.destroy();
+    roving.destroy();
+    expect(written()).toEqual([null, '3', null, null, null]);
+  });
+
+  it('lets a group starting inside it read the tabindex its items had, whichever group stops first', () => {
+    const html = '<button role="menuitem" id="a">a</button><div id="menu"><button role="menuitem" id="b">b</button><button role="menuitem" id="c" tabindex="5">c</button></div>';
+    const written = (container: HTMLElement) => ['a', 'b', 'c'].map(id => container.querySelector(`#${id}`)!.getAttribute('tabindex'));
+    const first = create(html);
+    const inner = new RovingFocus(first.container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    expect(written(first.container)).toEqual(['0', '0', '-1']);
+
+    inner.destroy();
+    expect(written(first.container)).toEqual(['0', '-1', '-1']);
+    first.roving.destroy();
+    expect(written(first.container)).toEqual([null, null, '5']);
+
+    const second = create(html);
+    const nested = new RovingFocus(second.container.querySelector<HTMLElement>('#menu')!, OPTIONS);
+    second.roving.destroy();
+    expect(written(second.container)).toEqual([null, '0', '-1']);
+    nested.destroy();
+    expect(written(second.container)).toEqual([null, null, '5']);
+  });
+
   it('makes another item active when a group starting inside it holds its active one', () => {
     const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
     expect(roving.active?.id).toBe('a');

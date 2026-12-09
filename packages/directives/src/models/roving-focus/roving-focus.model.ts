@@ -24,7 +24,9 @@ const GROUPS = new WeakMap<Element, RovingFocus>();
  * `Home` and `End` move the focus among the items.
  *
  * The items are read from the container whenever they are needed, never kept: a `MutationObserver` makes another item
- * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled.
+ * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled. An element gets back the
+ * `tabindex` it had once it is no longer one of the group: with another selector, in a group started inside, or when the
+ * group stops.
  */
 export class RovingFocus implements EventListenerObject {
   /**
@@ -43,6 +45,11 @@ export class RovingFocus implements EventListenerObject {
    * Follows the items entering and leaving the container.
    */
   private readonly _observer: MutationObserver;
+  /**
+   * The `tabindex` each element had before the group wrote its own, `null` for none: given back once the element is no
+   * longer one of the group, which would else leave a button out of the Tab order for good.
+   */
+  private readonly _original = new Map<HTMLElement, string | null>();
 
   /**
    * Gives the item the Tab key reaches.
@@ -65,8 +72,10 @@ export class RovingFocus implements EventListenerObject {
     this._observer = new MutationObserver(() => this.sync());
     this._observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: WATCHED_ATTRIBUTES });
     GROUPS.set(container, this);
-    this.sync();
+    // The groups holding the container first: they give back the `tabindex` of the items that are no longer theirs,
+    // which this group then reads as the one they had
     syncOuterGroups(container);
+    this.sync();
   }
 
   /**
@@ -139,10 +148,12 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Stops following the items: their `tabindex` stays as written.
+   * Stops following the items, giving them back the `tabindex` they had: without the group nothing moves the focus
+   * among them, and the Tab key has to reach each one again. The groups holding the container then take them.
    */
   public destroy(): void {
     this._observer.disconnect();
+    this._release(new Set());
     GROUPS.delete(this._container);
     syncOuterGroups(this._container);
   }
@@ -195,14 +206,36 @@ export class RovingFocus implements EventListenerObject {
    * Gives the active item `tabindex="0"` and every other element matching the selector `-1`, the ones left out of the
    * items included: an `aria-disabled` one stays focusable, and would be another Tab stop. The attribute is compared,
    * not `tabIndex`: an element the browser does not focus by its nature (`li`, `div`) has a `tabIndex` of `-1` already,
-   * yet without the attribute it takes the focus neither from the mouse nor from code.
+   * yet without the attribute it takes the focus neither from the mouse nor from code. The elements that no longer match
+   * get back the `tabindex` they had.
    */
   private _writeTabIndexes(): void {
     const found = this._found();
+    this._release(new Set(found));
     for (let i = 0; i < found.length; i++) {
-      const tabIndex = found[i] === this._active ? '0' : '-1';
-      if (found[i].getAttribute('tabindex') !== tabIndex) {
-        found[i].setAttribute('tabindex', tabIndex);
+      const element = found[i];
+      const written = element.getAttribute('tabindex');
+      if (!this._original.has(element)) {
+        this._original.set(element, written);
+      }
+
+      const tabIndex = element === this._active ? '0' : '-1';
+      if (written !== tabIndex) {
+        element.setAttribute('tabindex', tabIndex);
+      }
+    }
+  }
+
+  /**
+   * Gives back the `tabindex` they had to the elements the group wrote it on that are no longer its own.
+   *
+   * @param kept - The elements still matching the selector, outside the groups the container holds.
+   */
+  private _release(kept: ReadonlySet<HTMLElement>): void {
+    for (const [element, tabIndex] of this._original) {
+      if (!kept.has(element)) {
+        tabIndex === null ? element.removeAttribute('tabindex') : element.setAttribute('tabindex', tabIndex);
+        this._original.delete(element);
       }
     }
   }
