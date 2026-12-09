@@ -46,7 +46,9 @@ describe('validateXaendarConfig()', () => {
     [{ security: { urls: 'of' } }, 'Invalid security.urls', '"off", "warn" or "remove"'],
     [{ security: { rejectUnsafeBindings: null } }, 'Invalid security.rejectUnsafeBindings', 'true or false'],
     [{ security: true }, 'Invalid security', 'an object'],
-    [{ ssr: { entry: 42 } }, 'Invalid ssr.entry', 'a string'],
+    [{ ssr: { entry: 42 } }, 'Invalid ssr.entry', 'a string that is not empty'],
+    [{ ssr: { entry: '' } }, 'Invalid ssr.entry', 'a string that is not empty'],
+    [{ libs: { '@acme/ui': { root: ' ' } } }, 'Invalid libs["@acme/ui"].root', 'a string that is not empty'],
     [{ ssr: [] }, 'Invalid ssr', 'an object'],
     [{ libs: { '@acme/ui': 'libraries/ui' } }, 'Invalid libs["@acme/ui"]', 'an object'],
     [{ libs: { '@acme/ui': { root: 'libraries/ui', ssr: 'true' } } }, 'Invalid libs["@acme/ui"].ssr', 'true or false'],
@@ -54,7 +56,7 @@ describe('validateXaendarConfig()', () => {
     [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: { style: 'stylus' } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: null } }, 'Invalid generate.components', 'an object']
-  ])('exits on %j, a field holding a value of another type', (config, problem, expected) => {
+  ])('exits on %j, a field holding a value of another type, or an empty one where it is required', (config, problem, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${problem} in ${PATH}: expected ${expected}.`);
   });
@@ -64,7 +66,7 @@ describe('validateXaendarConfig()', () => {
     [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root']
   ])('exits on %j, missing a field it requires', (config, field) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected a string.`);
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected a string that is not empty.`);
   });
 
   it.each([[null], [[]], ['shop']])('exits on %j, which is not an object', config => {

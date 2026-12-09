@@ -13,7 +13,13 @@ type ConfigRule =
   | { readonly kind: 'record', readonly each: ConfigRule };
 
 const STRING: ConfigRule = { kind: 'value', expected: 'a string', test: value => typeof value === 'string' };
-const REQUIRED_STRING: ConfigRule = { ...STRING, required: true };
+// Empty, a required field would be read as a path leading to the project itself
+const REQUIRED_STRING: ConfigRule = {
+  kind: 'value',
+  expected: 'a string that is not empty',
+  test: value => typeof value === 'string' && value.trim() !== '',
+  required: true
+};
 const BOOLEAN: ConfigRule = { kind: 'value', expected: 'true or false', test: value => typeof value === 'boolean' };
 const STRINGS: ConfigRule = {
   kind: 'value',
@@ -65,7 +71,8 @@ const XAENDAR_CONFIG: ConfigRule = {
 /**
  * Checks the content of a `xaendar.json` before any command reads it: each field the commands read holds a value of its
  * type (`"prerender": ["/"]`, never `"/"`) or one of its values (the style of the components), and `ssr` and each library
- * of `libs` declare the fields they require (`entry`, `root`). The fields no command reads are left as they are.
+ * of `libs` declare the fields they require (`entry`, `root`), never empty. The fields no command reads are left as
+ * they are.
  *
  * Exits the process with code `1` at the first field that does not, naming it and the file.
  *
