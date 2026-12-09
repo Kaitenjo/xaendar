@@ -182,6 +182,49 @@ describe('typeCheckElement', () => {
       ]);
     });
 
+    it('calls a handler that does not start with a name as it is written, as the generated code does, never on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="!save()" (input)="!item.select()" (focus)="-count()" (blur)="\'a\'.at(0)" (keyup)="!alert(1)"></div>'), processNode, context))).toEqual([
+        '!root.save();',
+        '!item.select();',
+        '-root.count();',
+        '\'a\'.at(0);',
+        '!alert(1);'
+      ]);
+    });
+
+    it('reads the head of a handler without the comments around it: a variable stays one, a member is read on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="item/*row*/.select()" (input)="/*row*/item.select()" (focus)="save/*now*/()" (blur)="/*now*/alert/*it*/(1)" (keyup)="$event/*key*/.preventDefault()"></div>'), processNode, context))).toEqual([
+        'item/*row*/.select();',
+        'item.select();',
+        'root.save();',
+        'root.alert(1);',
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'keyup\': infer Event } ? Event : Event);',
+        '  $event/*key*/.preventDefault();',
+        '}'
+      ]);
+    });
+
+    it('reads the tag of a tagged template as the head of a handler: a global is read on the component, a variable stays one', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<div (click)="alert`a`.at(0)" (input)="item`a`.at(0)" (focus)="format`a`.at(0)"></div>'), processNode, context))).toEqual([
+        'root.alert`a`.at(0);',
+        'item`a`.at(0);',
+        'root.format`a`.at(0);'
+      ]);
+    });
+
     it('type-checks conditional bindings as nested if blocks', () => {
       const lines = run('<div @if (cond()) { title="{heading}" (click)="f($event)" @if (inner) { id="{b}" } }></div>');
 
@@ -660,6 +703,23 @@ describe('typeCheckElement', () => {
         '{',
         '  let $event!: CustomEvent<number>;',
         '  root.count.set($event.detail);',
+        '}'
+      ]);
+    });
+
+    it('writes into the signal of a variable of the template written on several lines, never read on the component', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addImport(model);
+      context.addUnresolvableIdentifier('item', 'signal');
+
+      expect(text(typeCheckElement(parse('<my-el [(value)]="item\n  .count"></my-el>'), processNode, context))).toEqual([
+        '{',
+        '  (item\n  .count()) satisfies number;',
+        '}',
+        '{',
+        '  let $event!: CustomEvent<number>;',
+        '  item\n  .count.set($event.detail);',
         '}'
       ]);
     });

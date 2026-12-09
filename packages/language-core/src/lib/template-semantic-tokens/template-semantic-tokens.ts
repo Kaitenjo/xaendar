@@ -47,10 +47,10 @@ export function getTemplateSemanticTokens({ ast, metadatas }: TemplateAnalysis):
         addToken(tokens, node.nameSpan, 'event');
       }
 
-      // A handler called on a variable of the template, e.g. `dialog.showModal()`
+      // A handler called on a variable of the template, e.g. `dialog.showModal()`, or on its event, which only its arguments declare
       const head = readHandlerHead(node.handler);
-      if (variables.has(head)) {
-        addToken(tokens, { start: node.handlerSpan.start, end: node.handlerSpan.start + head.length }, 'variable', ['readonly']);
+      if (head && (head.name === '$event' || variables.has(head.name))) {
+        addToken(tokens, { start: node.handlerSpan.start + head.start, end: node.handlerSpan.start + head.end }, 'variable', ['readonly']);
       }
     },
     ref: node => addToken(tokens, node.nameSpan, 'variable', ['readonly']),

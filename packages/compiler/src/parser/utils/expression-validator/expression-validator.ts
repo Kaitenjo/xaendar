@@ -3,6 +3,7 @@ import { type BinaryExpression, type Diagnostic, type Expression, LanguageVarian
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
+import type { HandlerHead } from '../../types/handler-head.type';
 
 /**
  * Text the expression is prefixed with to be parsed as the initializer of a declaration.
@@ -53,12 +54,27 @@ let visitDepth = 0;
 const templateOffsets = new WeakMap<SourceFile, number>();
 
 /**
- * The scanner reading what follows an expression (see {@link validateExpression}), given the text of each one in turn.
+ * The scanner reading what follows an expression (see {@link validateExpression}) and the head of a handler (see
+ * {@link readHandlerHead}), passing over whitespace and comments, given the text of each one in turn.
  *
  * N.B. Deliberate, for speed: one scanner for every expression, its text replaced, released once read. Creating one
  * per expression cost about a tenth of the validation. Do not create it in {@link validateExpression}.
  */
-const TRAILING_SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVariant.Standard);
+const SCANNER = createScanner(ScriptTarget.ESNext, true, LanguageVariant.Standard);
+
+/**
+ * The tokens ending the head of a handler: its first member, key or non-null assertion, the template it tags, or the
+ * end of the handler.
+ */
+const HEAD_ENDS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.DotToken,
+  SyntaxKind.QuestionDotToken,
+  SyntaxKind.OpenBracketToken,
+  SyntaxKind.ExclamationToken,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.TemplateHead,
+  SyntaxKind.EndOfFileToken
+]);
 
 /**
  * Validates that a string contains a single expression belonging to the
@@ -140,9 +156,9 @@ export function validateExpression(source: string, templateOffset?: number): Exp
     The parser stops at the end of the first expression: anything following it but whitespace and comments
     means the source holds more than one expression (e.g. `a b`, `a; b`, `a, b`, the latter parsed as a second declaration).
   */
-  TRAILING_SCANNER.setText(sourceFile.text, expression.end);
-  const trailing = TRAILING_SCANNER.scan();
-  TRAILING_SCANNER.setText(undefined);
+  SCANNER.setText(sourceFile.text, expression.end);
+  const trailing = SCANNER.scan();
+  SCANNER.setText(undefined);
   if (trailing !== SyntaxKind.EndOfFileToken) {
     const rest = slice(sourceFile.text, expression.end);
     throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${expression.getText()}'.`, {
@@ -178,8 +194,9 @@ export function validateExpression(source: string, templateOffset?: number): Exp
  */
 export function validateHandler(handler: string, templateOffset: number): void {
   // `super` alone (`super(1)`, `super?.save()`) does not parse as an expression, an error not telling why
-  if (handlerKeyword(handler) === SyntaxKind.SuperKeyword) {
-    throw new Error(describeKeyword('super'), { cause: { start: templateOffset, end: templateOffset + 'super'.length } });
+  const head = readHandlerHead(handler);
+  if (head && toKeywordKind(head.name) === SyntaxKind.SuperKeyword) {
+    throw new Error(describeKeyword('super'), { cause: { start: templateOffset + head.start, end: templateOffset + head.end } });
   }
 
   if (!parseReservedHandler(handler, templateOffset)) {
@@ -211,24 +228,47 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
 }
 
 /**
- * Reads the head of the handler of an event: the name before its first member, key or non-null assertion (`dialog` of
- * `dialog!.showModal`, `delete` of `delete!.run`), the name the handler is called on.
+ * Reads the head of the handler of an event: the name it starts with, which it is called on, ended by its first member,
+ * key or non-null assertion, by the template it tags or by its end (`dialog` of `dialog!.showModal`, `delete` of
+ * `delete!.run`), read as the scanner of TypeScript reads it, without the comments and the whitespace around it
+ * (`item /* row *\/ .select`, the signal of a two-way binding written on several lines).
+ *
+ * A handler starting otherwise has no head, and is an expression as any other: an operator before its name (`!save`),
+ * a literal (`'a'.at`), a name followed by an operator (`a+b`).
  *
  * @param handler - The handler, as written before the `(` of its call.
- * @returns The head of the handler.
+ * @returns The head of the handler, `undefined` when it does not start with a name it is called on.
  */
-export function readHandlerHead(handler: string): string {
-  return handler.split(/\?\.|[.[!]/)[0];
+export function readHandlerHead(handler: string): HandlerHead | undefined {
+  SCANNER.setText(handler);
+  const kind = SCANNER.scan();
+  const head = kind === SyntaxKind.Identifier || (kind >= SyntaxKind.FirstKeyword && kind <= SyntaxKind.LastKeyword)
+    ? { name: SCANNER.getTokenValue(), start: SCANNER.getTokenStart(), end: SCANNER.getTokenEnd() }
+    : undefined;
+  const ended = !!head && HEAD_ENDS.has(SCANNER.scan());
+  SCANNER.setText(undefined);
+  return ended ? head : undefined;
+}
+
+/**
+ * Tells the keyword a name is, if any.
+ *
+ * @param name - The name.
+ * @returns The kind of the keyword, `undefined` for a name that is none.
+ */
+function toKeywordKind(name: string): SyntaxKind | undefined {
+  return identifierToKeywordKind(factory.createIdentifier(name));
 }
 
 /**
  * Tells the keyword heading the handler of an event, if any (see {@link readHandlerHead}: `delete!()`, `delete!.run()`).
  *
  * @param handler - The handler, as written before the `(` of its call.
- * @returns The kind of the keyword, `undefined` for a handler headed by a name.
+ * @returns The kind of the keyword, `undefined` for a handler headed by a name, or by none.
  */
 function handlerKeyword(handler: string): SyntaxKind | undefined {
-  return identifierToKeywordKind(factory.createIdentifier(readHandlerHead(handler)));
+  const head = readHandlerHead(handler);
+  return head && toKeywordKind(head.name);
 }
 
 /**

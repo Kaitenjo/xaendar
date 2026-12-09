@@ -319,12 +319,36 @@ describe('validateExpression', () => {
 });
 
 describe('readHandlerHead', () => {
-  it('reads the name before the first member, key or non-null assertion of a handler', () => {
-    expect(readHandlerHead('save')).toBe('save');
-    expect(readHandlerHead('dialog.showModal')).toBe('dialog');
-    expect(readHandlerHead('dialog?.showModal')).toBe('dialog');
-    expect(readHandlerHead('handlers[kind]')).toBe('handlers');
-    expect(readHandlerHead('item!.select')).toBe('item');
-    expect(readHandlerHead('$event!.preventDefault')).toBe('$event');
+  it('reads the name before the first member, key, non-null assertion or tagged template of a handler, and where it is written', () => {
+    expect(readHandlerHead('save')).toEqual({ name: 'save', start: 0, end: 4 });
+    expect(readHandlerHead('dialog.showModal')).toEqual({ name: 'dialog', start: 0, end: 6 });
+    expect(readHandlerHead('dialog?.showModal')).toEqual({ name: 'dialog', start: 0, end: 6 });
+    expect(readHandlerHead('handlers[kind]')).toEqual({ name: 'handlers', start: 0, end: 8 });
+    expect(readHandlerHead('item!.select')).toEqual({ name: 'item', start: 0, end: 4 });
+    expect(readHandlerHead('$event!.preventDefault')).toEqual({ name: '$event', start: 0, end: 6 });
+    expect(readHandlerHead('delete!.run')).toEqual({ name: 'delete', start: 0, end: 6 });
+    expect(readHandlerHead('type.set')).toEqual({ name: 'type', start: 0, end: 4 });
+    expect(readHandlerHead('tag`a`.at')).toEqual({ name: 'tag', start: 0, end: 3 });
+    expect(readHandlerHead('tag`a${b}c`.at')).toEqual({ name: 'tag', start: 0, end: 3 });
+  });
+
+  it('leaves out the comments and the whitespace around the head, read as the code reads it', () => {
+    expect(readHandlerHead('item/* row */.select')).toEqual({ name: 'item', start: 0, end: 4 });
+    expect(readHandlerHead('/* row */item.select')).toEqual({ name: 'item', start: 9, end: 13 });
+    expect(readHandlerHead('item\n  .value.set')).toEqual({ name: 'item', start: 0, end: 4 });
+    expect(readHandlerHead('delete /**/ ')).toEqual({ name: 'delete', start: 0, end: 6 });
+    expect(readHandlerHead('\\u0069tem.select')).toEqual({ name: 'item', start: 0, end: 9 });
+  });
+
+  it('reads no head in a handler that does not start with a name it is called on', () => {
+    expect(readHandlerHead('!save')).toBeUndefined();
+    expect(readHandlerHead('-count')).toBeUndefined();
+    expect(readHandlerHead('\'a\'.at')).toBeUndefined();
+    expect(readHandlerHead('1..toFixed')).toBeUndefined();
+    expect(readHandlerHead('[item][0].select')).toBeUndefined();
+    expect(readHandlerHead('a+b')).toBeUndefined();
+    expect(readHandlerHead('typeof/**/save')).toBeUndefined();
+    expect(readHandlerHead('')).toBeUndefined();
+    expect(readHandlerHead('/* nothing */')).toBeUndefined();
   });
 });

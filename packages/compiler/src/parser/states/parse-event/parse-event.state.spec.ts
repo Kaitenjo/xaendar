@@ -97,6 +97,8 @@ describe('parseEvent', () => {
   it('reads a handler named like a reserved word as a member, throwing where it is written', () => {
     expect(run('<a (click)="delete(1)">').handler).toBe('delete');
     expect(run('<a (click)="delete!.run(1)">').handler).toBe('delete!.run');
+    expect(run('<a (click)="delete/*row*/.run(1)">').handler).toBe('delete/*row*/.run');
+    expect(run('<a (click)="/*row*/delete(1)">').handler).toBe('/*row*/delete');
     expect(() => run('<a (click)="delete.(1)">')).toThrow(expect.objectContaining({ message: expect.stringContaining('Identifier expected.'), cause: { start: 19, end: 19 } }));
   });
 
@@ -107,12 +109,22 @@ describe('parseEvent', () => {
     ['super', 'super.save', { start: 12, end: 17 }],
     ['super', 'super', { start: 12, end: 17 }],
     ['super', 'super?.save', { start: 12, end: 17 }],
-    ['super', 'super!.save', { start: 12, end: 17 }]
+    ['super', 'super!.save', { start: 12, end: 17 }],
+    ['super', '/*base*/super.save', { start: 20, end: 25 }],
+    ['super', 'super/*base*/.save', { start: 12, end: 17 }],
+    ['this', 'this/*host*/.save', { start: 12, end: 16 }]
   ])('rejects %s heading a handler, where it is written: it read a member named so', (keyword, handler, cause) => {
     expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({
       message: `'${keyword}' is not written in templates, which read the members of the component by their name, e.g. { label } or (click)="save()".`,
       cause
     }));
+  });
+
+  it('reads a handler that does not start with a name as the expression it is, an operator before a reserved word reading no member', () => {
+    expect(run('<a (click)="!save(1)">').handler).toBe('!save');
+    expect(run('<a (click)="-item.count(1)">').handler).toBe('-item.count');
+    expect(() => run('<a (click)="!delete(1)">')).toThrow('\'!delete\' misses an expression.');
+    expect(() => run('<a (click)="delete/*row*/item.run(1)">')).toThrow('\'DeleteExpression\' is not allowed inside template expressions.');
   });
 
   it('throws when the event is not followed by a handler', () => {

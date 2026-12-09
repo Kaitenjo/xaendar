@@ -55,6 +55,7 @@ export type * from './parser/types/ast-node-with-optional-span.type';
 export type * from './parser/types/ast-node-with-span.type';
 export type * from './parser/types/ast.type';
 export type * from './parser/types/for-expression.type';
+export type * from './parser/types/handler-head.type';
 export type * from './parser/types/maybe-ast-node-with-span.type';
 export * from './parser/types/node.enum';
 export type * from './parser/types/nodes/attribute-node.type';

@@ -1153,7 +1153,8 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
  * `root.handlers[root.kind]`), but for its head, read on `root` unless it is a member, a variable of the template or a
  * name the template imports: a listener calls a method of the component, of one of its members or of an element ref,
  * never a global (`alert`, `console.log`). A head that is a reserved word (`delete`) can only be a method of the
- * component, read on `root` as the generated code reads it on `this` (see `parseReservedHandler`).
+ * component, read on `root` as the generated code reads it on `this` (see `parseReservedHandler`). A handler without a
+ * head (`!save`, see `readHandlerHead`) is an expression as any other, written as the generated code writes it.
  *
  * @param handler - The handler, as written.
  * @param handlerSpan - The span of the handler in the template.
@@ -1182,7 +1183,7 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
   const head = readHandlerHead(handler);
   let resolved = resolveExpression(validateExpression(handler, handlerSpan.start).node, context, { resolver: 'root', preserveTypeScript: true }, handlerSegments).expression;
   let shift = 0;
-  if (!resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head) && !context.getImportedIdentifier(head)) {
+  if (head && !resolved.startsWith(ROOT_RECEIVER) && !context.hasUnresolvableIdentifier(head.name) && !context.getImportedIdentifier(head.name)) {
     // A global, left as written
     resolved = `${ROOT_RECEIVER}${resolved}`;
     shift = ROOT_RECEIVER.length;

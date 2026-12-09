@@ -102,6 +102,22 @@ describe('getTemplateSemanticTokens', () => {
     ]);
   }, TIMEOUT);
 
+  it('colors the head of a handler where it is written, the event of the handler included, and none of a handler starting with an operator', async () => {
+    const source = [
+      '<button (click)="$event!.preventDefault()" (focus)="$event.stopPropagation()" (blur)="select($event.timeStamp)" (keyup)="/*open*/dialog.showModal()" (keydown)="!dialog.close()">a</button>',
+      '<dialog #dialog></dialog>'
+    ].join('\n');
+    const { analysis } = await project.analyze(source);
+
+    expect(getTemplateSemanticTokens(analysis!).map(({ span, type, modifiers }) => [span.start, source.slice(span.start, span.end), type, ...modifiers])).toEqual([
+      [source.indexOf('$event!'), '$event', 'variable', 'readonly'],
+      [source.indexOf('$event.stop'), '$event', 'variable', 'readonly'],
+      [source.indexOf('$event.timeStamp'), '$event', 'variable', 'readonly'],
+      [source.indexOf('dialog.showModal'), 'dialog', 'variable', 'readonly'],
+      [source.indexOf('#dialog') + 1, 'dialog', 'variable', 'readonly']
+    ]);
+  }, TIMEOUT);
+
   it('colors the name of a template where declared and where rendered, and its parameters where declared and where read', async () => {
     const source = '@render row(title)\n<template row(label: string, shown = !label)>{ label }</template>';
     const { analysis } = await project.analyze(source);
