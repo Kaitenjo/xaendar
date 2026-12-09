@@ -1,4 +1,5 @@
 import type { XaendarPluginOptions } from '@xaendar/build-tools';
+import type { Style } from './style.type';
 import type { XaendarLibraryConfig } from './xaendar-library-config.type';
 import type { XaendarSsrConfig } from './xaendar-ssr-config.type';
 
@@ -39,5 +40,5 @@ export type XaendarConfig = {
    * The options of `xd generate`: the stylesheet format of the components it generates (`css`, `scss`, `sass` or
    * `less`), `css` by default.
    */
-  generate?: { components?: { style?: string } };
+  generate?: { components?: { style?: Style } };
 };

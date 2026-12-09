@@ -3,8 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { addLibraryPaths, addLibraryToConfig, getLibraryPaths, hasLibraryPaths, LIBRARIES_FOLDER, toWorkspaceLibrary } from '../../utils/library/library.utils';
 import { createFiles } from '../../utils/scaffold/scaffold.utils';
-import { readProjectStyle } from '../../utils/style/style';
-import { readProject } from '../../utils/xaendar-config/xaendar-config.utils';
+import { readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
 import { readCliVersion } from '../new/structure/structure';
 
@@ -68,8 +67,10 @@ function addLibrary(name: string, options: { ssr?: boolean }): void {
   }
 
   const config = addLibraryToConfig(readFileSync(project.configPath, 'utf-8'), library);
+  // Read before anything is written: a folder left behind by a command that failed would refuse the next one
+  const style = readProjectStyle(project.dir);
   mkdirSync(root, { recursive: true });
-  createFiles(buildLibraryStructure(library, readCliVersion()), root, readProjectStyle(project.dir));
+  createFiles(buildLibraryStructure(library, readCliVersion()), root, style);
   writeFileSync(project.configPath, config, 'utf-8');
   if (tsconfig !== undefined) {
     writeFileSync(tsconfigPath, tsconfig, 'utf-8');

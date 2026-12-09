@@ -1,5 +1,4 @@
 import type { Style } from '../../types/style.type';
-import { readProject } from '../xaendar-config/xaendar-config.utils';
 
 /**
  * The stylesheet formats a project can use, which are also the extensions of its stylesheets.
@@ -23,29 +22,4 @@ export const STYLE_PREPROCESSORS: Partial<Record<Style, { name: string, version:
  */
 export function isStyle(value: string): value is Style {
   return (STYLES as readonly string[]).includes(value);
-}
-
-/**
- * Reads the stylesheet format of the project containing `path`, from the `generate.components.style`
- * field of the nearest `xaendar.json` found walking up from it.
- *
- * Exits the process with code `1` if the field holds an unsupported format, or the file is not valid (see
- * `readProject`).
- *
- * @param path - A directory inside the project.
- * @returns The format of the project, `css` when no `xaendar.json` or no field is found.
- */
-export function readProjectStyle(path: string): Style {
-  const project = readProject(path);
-  const style = project?.config.generate?.components?.style;
-  if (style === undefined) {
-    return 'css';
-  }
-
-  if (!isStyle(style)) {
-    console.error(`✖  Invalid style "${style}" in ${project!.configPath}: use one of ${STYLES.join(', ')}.`);
-    process.exit(1);
-  }
-
-  return style;
 }

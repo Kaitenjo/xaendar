@@ -51,7 +51,8 @@ describe('validateXaendarConfig()', () => {
     [{ libs: { '@acme/ui': 'libraries/ui' } }, 'Invalid libs["@acme/ui"]', 'an object'],
     [{ libs: { '@acme/ui': { root: 'libraries/ui', ssr: 'true' } } }, 'Invalid libs["@acme/ui"].ssr', 'true or false'],
     [{ libs: ['@acme/ui'] }, 'Invalid libs', 'an object'],
-    [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'a string'],
+    [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
+    [{ generate: { components: { style: 'stylus' } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: null } }, 'Invalid generate.components', 'an object']
   ])('exits on %j, a field holding a value of another type', (config, problem, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');

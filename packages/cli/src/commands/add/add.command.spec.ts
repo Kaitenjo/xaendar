@@ -93,6 +93,17 @@ describe('addCommand()', () => {
     expect(createFiles).not.toHaveBeenCalled();
   });
 
+  it('exits, writing nothing, when the workspace declares a style of its components that is no format', () => {
+    const error = stopOnExit();
+    writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', generate: { components: { style: 'stylus' } } }));
+
+    expect(() => addCommand().parse(['library', '@acme/ui'], { from: 'user' })).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid generate.components.style in ${join(workspace, 'xaendar.json')}: expected one of "css", "scss", "sass", "less".`);
+    // No folder left behind, which would refuse the command once the style is fixed
+    expect(existsSync(join(workspace, 'libraries'))).toBe(false);
+    expect(createFiles).not.toHaveBeenCalled();
+  });
+
   it('exits, writing nothing, when tsconfig.json is not plain JSON, telling the paths to add', () => {
     const error = stopOnExit();
     writeFileSync(join(workspace, 'tsconfig.json'), '{ /* options */ }');

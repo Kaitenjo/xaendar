@@ -9,11 +9,11 @@ vi.mock('node:fs', () => ({
   writeFileSync: vi.fn()
 }));
 
-vi.mock('../../../utils/style/style', () => ({
+vi.mock('../../../utils/xaendar-config/xaendar-config.utils', () => ({
   readProjectStyle: vi.fn()
 }));
 
-import { readProjectStyle } from '../../../utils/style/style';
+import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { generateComponent } from './component.command';
 
 beforeEach(() => {

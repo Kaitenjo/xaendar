@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, isWorkspace, readProject, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterProject, findXaendarConfigPath, isWorkspace, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -107,6 +107,36 @@ describe('isWorkspace()', () => {
     expect(isWorkspace(undefined)).toBe(false);
     expect(isWorkspace({})).toBe(false);
     expect(isWorkspace({ libs: {} })).toBe(false);
+  });
+});
+
+describe('readProjectStyle()', () => {
+  it('reads the style from the nearest xaendar.json, walking up from a directory of the project', () => {
+    const nested = join(projectDir, 'src', 'components');
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ generate: { components: { style: 'less' } } }));
+
+    expect(readProjectStyle(projectDir)).toBe('less');
+    expect(readProjectStyle(nested)).toBe('less');
+  });
+
+  it('defaults to css when the xaendar.json has no style, or no xaendar.json is found', () => {
+    // The temporary directory is outside any project, so no xaendar.json is found walking up from it
+    expect(readProjectStyle(projectDir)).toBe('css');
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'my-app', generate: {} }));
+    expect(readProjectStyle(projectDir)).toBe('css');
+  });
+
+  it('exits, naming the file and the field, on a style that is no format', () => {
+    const path = join(projectDir, 'xaendar.json');
+    writeFileSync(path, JSON.stringify({ generate: { components: { style: 'styl' } } }));
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => readProjectStyle(projectDir)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid generate.components.style in ${path}: expected one of "css", "scss", "sass", "less".`);
   });
 });
 

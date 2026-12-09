@@ -1,4 +1,5 @@
 import type { XaendarConfig } from '../../types/xaendar-config.type';
+import { isStyle, STYLES } from '../style/style';
 
 /**
  * What a field of `xaendar.json` may hold:
@@ -18,6 +19,11 @@ const STRINGS: ConfigRule = {
   kind: 'value',
   expected: 'an array of strings',
   test: value => Array.isArray(value) && value.every(item => typeof item === 'string')
+};
+const STYLE: ConfigRule = {
+  kind: 'value',
+  expected: `one of ${STYLES.map(style => `"${style}"`).join(', ')}`,
+  test: value => typeof value === 'string' && isStyle(value)
 };
 const URL_SANITIZATION: ConfigRule = {
   kind: 'value',
@@ -51,15 +57,15 @@ const XAENDAR_CONFIG: ConfigRule = {
     },
     generate: {
       kind: 'object',
-      fields: { components: { kind: 'object', fields: { style: STRING } } }
+      fields: { components: { kind: 'object', fields: { style: STYLE } } }
     }
   }
 };
 
 /**
  * Checks the content of a `xaendar.json` before any command reads it: each field the commands read holds a value of its
- * type (`"prerender": ["/"]`, never `"/"`), and `ssr` and each library of `libs` declare the fields they require (`entry`,
- * `root`). The fields no command reads are left as they are.
+ * type (`"prerender": ["/"]`, never `"/"`) or one of its values (the style of the components), and `ssr` and each library
+ * of `libs` declare the fields they require (`entry`, `root`). The fields no command reads are left as they are.
  *
  * Exits the process with code `1` at the first field that does not, naming it and the file.
  *

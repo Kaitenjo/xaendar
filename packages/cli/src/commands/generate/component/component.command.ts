@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Style } from '../../../types/style.type';
 import { toComponentClassName } from '../../../utils/component-class-name/component-class-name.utils';
-import { readProjectStyle } from '../../../utils/style/style';
+import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Scaffolds a new Xaendar component inside a dedicated folder.

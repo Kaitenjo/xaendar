@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import type { Style } from '../../types/style.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
@@ -127,6 +128,17 @@ export function findXaendarConfigPath(dir: string): string | undefined {
 
     dir = parent;
   }
+}
+
+/**
+ * Reads the stylesheet format of the project containing `path`, from the `generate.components.style` field of the
+ * nearest `xaendar.json` found walking up from it, a format `readProject` checked.
+ *
+ * @param path - A directory inside the project.
+ * @returns The format of the project, `css` when no `xaendar.json` or no field is found.
+ */
+export function readProjectStyle(path: string): Style {
+  return readProject(path)?.config.generate?.components?.style ?? 'css';
 }
 
 /**
