@@ -79,14 +79,15 @@ export function movePortal(holder: HTMLElement, target: Element): void {
 
 /**
  * Finds the element a portal moves its content into: the one given, the first one a selector matches in the document,
- * or the body of the document.
+ * or the body of the document. No element (`null`, as a search of the document finding nothing gives) is no target, as
+ * `undefined`: the content goes to the body, until the target is there.
  *
- * @param target - The element, a selector, or `undefined` for the body.
+ * @param target - The element, a selector, or `undefined` or `null` for the body.
  * @returns The element.
  * @throws When the selector matches no element.
  */
-export function resolvePortalTarget(target: Element | string | undefined): Element {
-  if (target === undefined) {
+export function resolvePortalTarget(target: Element | string | null | undefined): Element {
+  if (target === undefined || target === null) {
     return document.body;
   }
 

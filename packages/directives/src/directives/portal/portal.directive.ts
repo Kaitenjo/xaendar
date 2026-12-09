@@ -26,10 +26,12 @@ import { closePortal, movePortal, openPortal, resolvePortalTarget } from '../../
 export class PortalDirective extends CustomDirective<HTMLElement> {
   /**
    * Where the element is moved: an element, a CSS selector matched in the document, or the body of the document when
-   * left out. A change moves it into the new target.
+   * left out (`undefined`, or `null`: an element not there yet). A change moves it into the new target. The target has
+   * to stay in the document as long as the element: removed, it takes the element with it, and a selector is matched
+   * when it is given, never again.
    */
-  @Property<InputSignal<Element | string | undefined>>(undefined)
-  public accessor target!: InputSignal<Element | string | undefined>;
+  @Property<InputSignal<Element | string | null | undefined>>(undefined)
+  public accessor target!: InputSignal<Element | string | null | undefined>;
   /**
    * The element moved, `null` until it is.
    */

@@ -127,6 +127,7 @@ describe('resolvePortalTarget', () => {
     overlays.id = 'overlays';
 
     expect(resolvePortalTarget(undefined)).toBe(document.body);
+    expect(resolvePortalTarget(null)).toBe(document.body);
     expect(resolvePortalTarget(overlays)).toBe(overlays);
     expect(resolvePortalTarget('#overlays')).toBe(overlays);
   });

@@ -78,4 +78,22 @@ describe('PortalDirective', () => {
 
     expect((element.getRootNode() as ShadowRoot).host.parentNode).toBe(document.body);
   });
+
+  it('moves its element into the body while the target is null, an element not there yet, then into the element given', async () => {
+    const { element, directive } = apply(null);
+
+    directive.afterRender();
+    await flush();
+    const holder = (element.getRootNode() as ShadowRoot).host;
+    expect(holder.parentNode).toBe(document.body);
+
+    const overlays = document.body.appendChild(document.createElement('section'));
+    _setInput(undefined as never, directive, { name: 'target', value: overlays } as never);
+    await flush();
+    expect(holder.parentNode).toBe(overlays);
+
+    _setInput(undefined as never, directive, { name: 'target', value: null } as never);
+    await flush();
+    expect(holder.parentNode).toBe(document.body);
+  });
 });
