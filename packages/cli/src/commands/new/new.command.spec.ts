@@ -1,10 +1,12 @@
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
-  existsSync: vi.fn(),
+  accessSync: vi.fn(),
+  constants: { R_OK: 4, W_OK: 2, X_OK: 1 },
+  lstatSync: vi.fn(),
   mkdirSync: vi.fn(),
   readdirSync: vi.fn(),
   statSync: vi.fn(),
@@ -33,10 +35,22 @@ import { promptStyle } from './prompt-style/prompt-style';
 import { CLIENT_RENDERING, SERVER_RENDERING } from './rendering/rendering';
 import { buildStructure } from './structure/structure';
 
+const folder = { isDirectory: () => true } as ReturnType<typeof statSync>;
+
+/**
+ * Makes the given paths the only ones that exist, as folders.
+ *
+ * @param paths - The paths that exist.
+ */
+function existing(...paths: string[]): void {
+  vi.mocked(lstatSync).mockImplementation(path => paths.includes(path as string) ? folder : undefined);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(existsSync).mockReturnValue(false);
-  vi.mocked(statSync).mockReturnValue({ isDirectory: () => true } as ReturnType<typeof statSync>);
+  existing(process.cwd(), resolve('C:/projects'));
+  vi.mocked(statSync).mockReturnValue(folder);
+  vi.mocked(readdirSync).mockReturnValue([]);
   vi.mocked(buildStructure).mockReturnValue([]);
   process.stdin.isTTY = false;
 });
@@ -60,7 +74,7 @@ describe('newCommand()', () => {
 
     await command.parseAsync(['my-app'], { from: 'user' });
 
-    expect(mkdirSync).toHaveBeenCalledWith(resolve(process.cwd(), 'my-app'), { recursive: true });
+    expect(mkdirSync).toHaveBeenCalledExactlyOnceWith(resolve(process.cwd(), 'my-app'));
   });
 
   it('creates the project directory under a custom path when --path is given', async () => {
@@ -68,12 +82,12 @@ describe('newCommand()', () => {
 
     await command.parseAsync(['my-app', '--path', 'C:/projects'], { from: 'user' });
 
-    expect(mkdirSync).toHaveBeenCalledWith(resolve('C:/projects', 'my-app'), { recursive: true });
+    expect(mkdirSync).toHaveBeenCalledExactlyOnceWith(resolve('C:/projects', 'my-app'));
   });
 
   it('exits with an error, without asking the style, when the target directory already exists and is not empty', async () => {
     process.stdin.isTTY = true;
-    vi.mocked(existsSync).mockReturnValue(true);
+    existing(resolve(process.cwd(), 'my-app'));
     vi.mocked(readdirSync).mockReturnValue(['file.txt'] as unknown as ReturnType<typeof readdirSync>);
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
@@ -92,7 +106,7 @@ describe('newCommand()', () => {
   it('exits with an error, without asking the style, when --path leads through a file', async () => {
     process.stdin.isTTY = true;
     const file = resolve('notes.txt');
-    vi.mocked(existsSync).mockImplementation(path => path === file);
+    existing(file);
     vi.mocked(statSync).mockReturnValue({ isDirectory: () => false } as ReturnType<typeof statSync>);
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(process, 'exit').mockImplementation(() => {
@@ -107,25 +121,49 @@ describe('newCommand()', () => {
     expect(mkdirSync).not.toHaveBeenCalled();
   });
 
-  it('creates the missing folders of --path with the project', async () => {
-    vi.mocked(existsSync).mockImplementation(path => path === process.cwd());
+  it('creates the missing folders of --path with the project, one at a time', async () => {
     const command = newCommand();
 
     await command.parseAsync(['my-app', '--path', 'apps/new'], { from: 'user' });
 
-    expect(mkdirSync).toHaveBeenCalledExactlyOnceWith(resolve('apps/new/my-app'), { recursive: true });
+    expect(vi.mocked(mkdirSync).mock.calls).toEqual([[resolve('apps')], [resolve('apps/new')], [resolve('apps/new/my-app')]]);
     expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: resolve('apps/new/my-app') });
   });
 
   it('reuses an existing empty directory', async () => {
-    vi.mocked(existsSync).mockReturnValue(true);
-    vi.mocked(readdirSync).mockReturnValue([] as unknown as ReturnType<typeof readdirSync>);
+    existing(resolve(process.cwd(), 'my-app'));
     const command = newCommand();
 
     await command.parseAsync(['my-app'], { from: 'user' });
 
     expect(readdirSync).toHaveBeenCalledWith(resolve(process.cwd(), 'my-app'));
+    expect(mkdirSync).not.toHaveBeenCalled();
     expect(execSync).toHaveBeenCalled();
+  });
+
+  it('exits, writing nothing, when the folder is filled while the style is asked', async () => {
+    process.stdin.isTTY = true;
+    const directory = resolve(process.cwd(), 'my-app');
+    vi.mocked(promptStyle).mockImplementation(async () => {
+      // Another command, or the user, created the project meanwhile
+      existing(directory);
+      vi.mocked(readdirSync).mockReturnValue(['package.json'] as unknown as ReturnType<typeof readdirSync>);
+      return 'css';
+    });
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+    const command = newCommand();
+
+    await expect(command.parseAsync(['my-app'], { from: 'user' })).rejects.toThrow('process.exit called');
+
+    expect(promptStyle).toHaveBeenCalledOnce();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  Cannot create project: target directory is not empty: ${directory}`);
+    expect(mkdirSync).not.toHaveBeenCalled();
+    expect(buildStructure).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+    expect(execSync).not.toHaveBeenCalled();
   });
 
   it('exits before writing anything when the name of the root component is not a valid custom element name', async () => {

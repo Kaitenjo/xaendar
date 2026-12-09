@@ -16,8 +16,9 @@ import { buildStructure } from '../../new/structure/structure';
  *
  * Exits the process with code `1`, before asking anything, when the name is not valid, when the folder is inside a
  * workspace already (a project declaring a library, see `isWorkspace`), which `xd add library` adds libraries to, when
- * the folder exists and is not empty, or when the closest of its parents that exists is a file (the missing ones are
- * created).
+ * the folder exists and is not empty, or when the closest part of its path that exists is not a folder the user may
+ * write in (the missing ones are created); the folder is checked again once the style is known (see
+ * `createProjectDirectory`).
  *
  * @param name - The name of the package of the library.
  * @param options - Where to create the workspace (the working directory by default), the stylesheet format, and whether

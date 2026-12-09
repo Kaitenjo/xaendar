@@ -13,7 +13,8 @@ import { buildStructure } from './structure/structure';
  * Scaffolds a new Xaendar project by generating the base directory structure
  * and initial component files, in the folder named after it in `--path`, whose
  * missing folders it creates. The stylesheet format is asked on the terminal
- * when `--style` is not given, once the folder is known to be usable. With
+ * when `--style` is not given, once the folder is known to be usable, which is
+ * checked again once it is answered (see `createProjectDirectory`). With
  * `--ssr`, the project renders its pages on the server, with a server of its
  * own and the entry rendering a page.
  *

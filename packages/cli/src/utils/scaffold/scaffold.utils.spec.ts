@@ -1,9 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
-  existsSync: vi.fn(),
+  accessSync: vi.fn(),
+  constants: { R_OK: 4, W_OK: 2, X_OK: 1 },
+  lstatSync: vi.fn(),
   mkdirSync: vi.fn(),
   readdirSync: vi.fn(),
   statSync: vi.fn(),
@@ -69,25 +71,41 @@ describe('resolveStyle()', () => {
 
 describe('checkProjectDirectory()', () => {
   const folder = { isDirectory: () => true } as ReturnType<typeof statSync>;
+  const file = { isDirectory: () => false } as ReturnType<typeof statSync>;
 
-  it('accepts a missing folder, whose closest existing parent is a folder, and an empty one', () => {
-    vi.mocked(existsSync).mockImplementation(path => path === resolve('/projects'));
-    vi.mocked(statSync).mockReturnValue(folder);
-    checkProjectDirectory(resolve('/projects/apps/shop'));
-    vi.mocked(existsSync).mockReturnValue(true);
+  /**
+   * Makes the entries of the given paths exist, as folders: `lstatSync` and `statSync` read nothing at any other path.
+   *
+   * @param paths - The paths that exist.
+   */
+  function existing(...paths: string[]): void {
+    const read = (path: unknown) => paths.includes(path as string) ? folder : undefined;
+    vi.mocked(lstatSync).mockImplementation(read);
+    vi.mocked(statSync).mockImplementation(read);
+  }
+
+  beforeEach(() => {
+    vi.mocked(accessSync).mockReset();
     vi.mocked(readdirSync).mockReturnValue([]);
-    checkProjectDirectory(resolve('/projects/empty'));
+  });
 
+  it('accepts a missing folder whose closest existing parent is a folder, giving the folders to create, and an empty one', () => {
+    existing(resolve('/projects'), resolve('/projects/empty'));
+
+    expect(checkProjectDirectory(resolve('/projects/apps/shop'))).toEqual([resolve('/projects/apps'), resolve('/projects/apps/shop')]);
+    expect(checkProjectDirectory(resolve('/projects/empty'))).toEqual([]);
+    expect(lstatSync).toHaveBeenNthCalledWith(1, resolve('/projects/apps/shop'), { throwIfNoEntry: false });
     expect(statSync).toHaveBeenNthCalledWith(1, resolve('/projects'), { throwIfNoEntry: false });
-    expect(statSync).toHaveBeenNthCalledWith(2, resolve('/projects/empty'), { throwIfNoEntry: false });
+    // The parent is written in, the folder itself read too
+    expect(accessSync).toHaveBeenNthCalledWith(1, resolve('/projects'), 3);
+    expect(accessSync).toHaveBeenNthCalledWith(2, resolve('/projects/empty'), 7);
     expect(readdirSync).toHaveBeenCalledExactlyOnceWith(resolve('/projects/empty'));
     expect(mkdirSync).not.toHaveBeenCalled();
   });
 
   it('exits on a folder that is not empty', () => {
     const error = stopOnExit();
-    vi.mocked(existsSync).mockReturnValue(true);
-    vi.mocked(statSync).mockReturnValue(folder);
+    existing('/projects/app');
     vi.mocked(readdirSync).mockReturnValue(['file.txt'] as unknown as ReturnType<typeof readdirSync>);
 
     expect(() => checkProjectDirectory('/projects/app')).toThrow('process.exit');
@@ -96,34 +114,101 @@ describe('checkProjectDirectory()', () => {
 
   it('exits when the folder, or the closest of its parents that exists, is a file', () => {
     const error = stopOnExit();
-    vi.mocked(statSync).mockReturnValue({ isDirectory: () => false } as ReturnType<typeof statSync>);
-    vi.mocked(existsSync).mockReturnValue(true);
+    vi.mocked(lstatSync).mockImplementation(path => path === resolve('/projects/app') || path === resolve('/projects/notes.txt') ? file : undefined);
+    vi.mocked(statSync).mockReturnValue(file);
 
     expect(() => checkProjectDirectory(resolve('/projects/app'))).toThrow('process.exit');
-    vi.mocked(existsSync).mockImplementation(path => path === resolve('/projects/notes.txt'));
     expect(() => checkProjectDirectory(resolve('/projects/notes.txt/app'))).toThrow('process.exit');
     expect(error).toHaveBeenNthCalledWith(1, `✖  Cannot create project: ${resolve('/projects/app')} is not a directory`);
     expect(error).toHaveBeenNthCalledWith(2, `✖  Cannot create project: ${resolve('/projects/notes.txt')} is not a directory`);
+    expect(accessSync).not.toHaveBeenCalled();
     expect(readdirSync).not.toHaveBeenCalled();
   });
 
-  it('exits when no parent of the folder exists, not even the root of its drive', () => {
+  it('exits on a link leading nowhere, or to itself, which exists though no folder can be created through it', () => {
     const error = stopOnExit();
-    vi.mocked(existsSync).mockReturnValue(false);
+    const link = { isDirectory: () => false } as ReturnType<typeof lstatSync>;
+    const loop = (): never => {
+      throw Object.assign(new Error('ELOOP: too many symbolic links encountered'), { code: 'ELOOP' });
+    };
+    // Followed, a link leading nowhere names nothing
+    vi.mocked(lstatSync).mockImplementation(path => path === resolve('/projects/dangling') ? link : undefined);
     vi.mocked(statSync).mockReturnValue(undefined);
+    expect(() => checkProjectDirectory(resolve('/projects/dangling/apps/shop'))).toThrow('process.exit');
+
+    // One leading to itself cannot be followed, nor a path through it read
+    vi.mocked(lstatSync).mockImplementation(path => path === resolve('/projects/loop') ? link : loop());
+    vi.mocked(statSync).mockImplementation(loop);
+    expect(() => checkProjectDirectory(resolve('/projects/loop/shop'))).toThrow('process.exit');
+
+    expect(error).toHaveBeenNthCalledWith(1, `✖  Cannot create project: ${resolve('/projects/dangling')} is not a directory`);
+    expect(error).toHaveBeenNthCalledWith(2, `✖  Cannot create project: ${resolve('/projects/loop')} is not a directory`);
+    expect(mkdirSync).not.toHaveBeenCalled();
+  });
+
+  it('exits when no part of the path exists, not even the root of its drive', () => {
+    const error = stopOnExit();
+    existing();
     const root = resolve('/');
 
     expect(() => checkProjectDirectory(resolve('/projects/app'))).toThrow('process.exit');
-    expect(statSync).toHaveBeenCalledExactlyOnceWith(root, { throwIfNoEntry: false });
-    expect(error).toHaveBeenCalledWith(`✖  Cannot create project: ${root} is not a directory`);
+    expect(lstatSync).toHaveBeenLastCalledWith(root, { throwIfNoEntry: false });
+    expect(statSync).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(`✖  Cannot create project: ${root} does not exist`);
+  });
+
+  it('exits when the closest folder that exists cannot be written in', () => {
+    const error = stopOnExit();
+    existing(resolve('/projects'));
+    vi.mocked(accessSync).mockImplementation(() => {
+      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    });
+
+    expect(() => checkProjectDirectory(resolve('/projects/apps/shop'))).toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith(`✖  Cannot create project: no permission to write in ${resolve('/projects')}`);
+    expect(readdirSync).not.toHaveBeenCalled();
   });
 });
 
 describe('createProjectDirectory()', () => {
-  it('creates the folder with its missing parents', () => {
-    createProjectDirectory('/projects/apps/shop');
+  const folder = { isDirectory: () => true } as ReturnType<typeof statSync>;
 
-    expect(mkdirSync).toHaveBeenCalledExactlyOnceWith('/projects/apps/shop', { recursive: true });
+  beforeEach(() => {
+    vi.mocked(accessSync).mockReset();
+    vi.mocked(mkdirSync).mockReset();
+    vi.mocked(lstatSync).mockImplementation(path => path === resolve('/projects') || path === resolve('/projects/empty') ? folder : undefined);
+    vi.mocked(statSync).mockReturnValue(folder);
+    vi.mocked(readdirSync).mockReturnValue([]);
+  });
+
+  it('creates the missing folders of the path one at a time, the closest to the root first, and none for an empty folder', () => {
+    createProjectDirectory(resolve('/projects/apps/shop'));
+
+    expect(vi.mocked(mkdirSync).mock.calls).toEqual([[resolve('/projects/apps')], [resolve('/projects/apps/shop')]]);
+
+    createProjectDirectory(resolve('/projects/empty'));
+
+    expect(mkdirSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks the folder again, which may have been filled while the style was asked, and exits writing nothing', () => {
+    const error = stopOnExit();
+    vi.mocked(readdirSync).mockReturnValue(['package.json'] as unknown as ReturnType<typeof readdirSync>);
+
+    expect(() => createProjectDirectory(resolve('/projects/empty'))).toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith(`✖  Cannot create project: target directory is not empty: ${resolve('/projects/empty')}`);
+    expect(mkdirSync).not.toHaveBeenCalled();
+  });
+
+  it('exits with the error of the file system when a folder cannot be created', () => {
+    const error = stopOnExit();
+    vi.mocked(mkdirSync).mockImplementationOnce(() => {
+      throw new Error('ENOENT: no such file or directory, mkdir \'/proc/apps\'');
+    });
+
+    expect(() => createProjectDirectory(resolve('/projects/apps/shop'))).toThrow('process.exit');
+    expect(error).toHaveBeenCalledWith('✖  Cannot create project: ENOENT: no such file or directory, mkdir \'/proc/apps\'');
+    expect(mkdirSync).toHaveBeenCalledExactlyOnceWith(resolve('/projects/apps'));
   });
 });
 
