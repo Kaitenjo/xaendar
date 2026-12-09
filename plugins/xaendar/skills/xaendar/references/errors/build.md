@@ -223,8 +223,23 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Cannot create project: <path> is not a directory`
 
-- **Cause:** The path of the project, given by --path and its name, leads through a file: <path> is the closest of its parts that exists.
+- **Cause:** The path of the project, given by --path and its name, leads through a file, or through a link leading to no folder: <path> is the closest of its parts that exists.
 - **Fix:** Fix --path, or rename the file: the missing folders of the path are created with the project.
+
+### `✖  Cannot create project: <path> does not exist`
+
+- **Cause:** No part of the path of the project exists, not even its root: a drive that is not connected.
+- **Fix:** Fix --path, or connect the drive.
+
+### `✖  Cannot create project: no permission to write in <path>`
+
+- **Cause:** The user running the command may not create a folder in <path>, the closest part of the path of the project that exists.
+- **Fix:** Create the project in a folder of yours, or change the permissions of <path>.
+
+### `✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'`
+
+- **Cause:** The file system refused to create a folder of the project, for the reason it gives: no room left, a name too long, a folder taking no new ones.
+- **Fix:** Fix what the message names, or pick another --path.
 
 ### `✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)`
 
