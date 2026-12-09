@@ -11,6 +11,16 @@ describe('toStyleString', () => {
     expect(toStyleString({ 'width.px': 120, 'height.%': 50, 'gap.rem': '1.5' })).toBe('width: 120px; height: 50%; gap: 1.5rem');
   });
 
+  it('writes the unit before the !important the value ends with, around no whitespace', () => {
+    expect(toStyleString({ 'width.px': '10 !important', 'height.%': ' 50!IMPORTANT ', 'gap.rem': ' 1.5 ', 'top.px': 0 }))
+      .toBe('width: 10px !important; height: 50% !important; gap: 1.5rem; top: 0px');
+  });
+
+  it('leaves out a property whose unit has nothing to measure', () => {
+    expect(toStyleString({ 'width.px': NaN, 'height.px': Infinity, 'top.px': '!important', 'left.px': '  ', 'right.px': -Infinity, 'bottom.px': 4 }))
+      .toBe('bottom: 4px');
+  });
+
   it('writes a custom property as it is, without unit', () => {
     expect(toStyleString({ '--accent': 'tomato', '--Size': 3 })).toBe('--accent: tomato; --Size: 3');
   });

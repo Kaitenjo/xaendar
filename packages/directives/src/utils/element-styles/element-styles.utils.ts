@@ -1,4 +1,4 @@
-import { CSS_UNITS, parseStyleDeclarations, styleValue, toCssPropertyName } from '@xaendar/internals';
+import { CSS_UNITS, parseStyleDeclarations, stylePriority, styleValue, toCssPropertyName } from '@xaendar/internals';
 import type { ElementStyles } from '../../types/element-styles.type';
 
 /**
@@ -9,8 +9,10 @@ const STYLE_KEY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
 
 /**
  * Gives the `style` string of the properties `@@style` binds (see `ElementStyles`): one declaration per property set,
- * its value followed by its unit, if any. A property whose name or value holds a `;` outside parentheses and quotes,
- * which would end the declaration and write other properties, is left out, as the browser leaves out an invalid value.
+ * its value followed by its unit, if any, and the unit by the `!important` the value ends with. A property whose name
+ * or value holds a `;` outside parentheses and quotes, which would end the declaration and write other properties, is
+ * left out, as the browser leaves out an invalid value, and so is a property with a unit and nothing to measure (no
+ * value before its `!important`, a number that is not finite).
  *
  * @param styles - The properties.
  * @returns The string, `undefined` for `null` and `undefined`, which give no property.
@@ -42,7 +44,8 @@ export function toStyleString(styles: ElementStyles): string | undefined {
  *
  * @param key - The name of the property, followed by its unit, if any.
  * @param value - The value, not empty.
- * @returns The declaration, `undefined` when the name or the value would end it and write other properties.
+ * @returns The declaration, `undefined` when the name or the value would end it and write other properties, or when a
+ *   unit has nothing to measure.
  * @throws If the key is not a style property, followed by a unit of CSS if any, nor a custom property.
  */
 function toDeclaration(key: string, value: string | number): string | undefined {
@@ -61,7 +64,16 @@ function toDeclaration(key: string, value: string | number): string | undefined 
     }
 
     name = toCssPropertyName(property);
-    written = unit ? `${written}${unit}` : written;
+    if (unit) {
+      const amount = styleValue(written).trim();
+      // Nothing to measure: `px` alone, or `NaNpx`, would be an opinion on the property, which the browser then ignores
+      if (!amount || (typeof value === 'number' && !Number.isFinite(value))) {
+        return undefined;
+      }
+
+      // The unit follows the amount, and the priority the unit: `10 !important` in `px` is `10px !important`
+      written = `${amount}${unit}${stylePriority(written) && ' !important'}`;
+    }
   }
 
   const declaration = `${name}: ${written}`;
