@@ -46,6 +46,18 @@ describe('readXaendarConfig()', () => {
     expect(() => readXaendarConfig()).toThrow('process.exit');
     expect(error).toHaveBeenLastCalledWith(`✖  Invalid ssr.prerender in ${path}: expected an array of strings.`);
   });
+
+  it('exits, naming the file and the field, when the entry of the server is written with the extension of its module', () => {
+    const path = join(projectDir, 'xaendar.json');
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeFileSync(path, JSON.stringify({ ssr: { entry: 'src/entry-server.ts' } }));
+
+    expect(() => readXaendarConfig()).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid ssr.entry in ${path}: expected the path of a module, without its extension.`);
+  });
 });
 
 describe('readProject()', () => {
@@ -153,17 +165,5 @@ describe('resolveSsrPaths()', () => {
       entry: resolve(projectDir, 'src\\server\\render'),
       outDir: resolve(projectDir, 'build/ssr')
     });
-  });
-
-  it.each(['src/entry-server.ts', 'src/entry-server.mts', 'src/entry-server.js'])('exits when the entry %s is written with its extension', (entry) => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('process.exit called');
-    });
-
-    expect(() => resolveSsrPaths({ entry })).toThrow('process.exit called');
-
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  Invalid ssr entry "${entry}" in xaendar.json: write it without extension.`);
-    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });

@@ -144,17 +144,11 @@ export function readProjectStyle(path: string): Style {
 /**
  * Resolves the paths of the rendering on the server of the project in the working directory.
  *
- * Exits the process with code `1` when the entry is written with the extension of its module.
- *
- * @param ssr - The rendering on the server, as `xaendar.json` declares it.
+ * @param ssr - The rendering on the server, as `xaendar.json` declares it: its entry is written without the extension
+ *   of its module, which `readXaendarConfig` checked.
  * @returns The absolute path of the entry, and of the folder of the build of the server.
  */
 export function resolveSsrPaths({ entry, outDir = 'dist/server' }: XaendarSsrConfig): { entry: string, outDir: string } {
-  if (/\.[cm]?[jt]sx?$/.test(entry)) {
-    console.error(`✖  Invalid ssr entry "${entry}" in xaendar.json: write it without extension.`);
-    process.exit(1);
-  }
-
   return {
     entry: resolve(process.cwd(), entry),
     outDir: resolve(process.cwd(), outDir)

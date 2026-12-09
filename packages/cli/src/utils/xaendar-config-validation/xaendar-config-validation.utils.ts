@@ -12,12 +12,22 @@ type ConfigRule =
   | { readonly kind: 'object', readonly fields: Readonly<Record<string, ConfigRule>> }
   | { readonly kind: 'record', readonly each: ConfigRule };
 
+/**
+ * Tells whether a value is a string holding a text: empty, a required field would be read as a path leading to the
+ * project itself.
+ *
+ * @param value - The value.
+ * @returns `true` for a string that is neither empty nor blank.
+ */
+const isFilled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
 const STRING: ConfigRule = { kind: 'value', expected: 'a string', test: value => typeof value === 'string' };
-// Empty, a required field would be read as a path leading to the project itself
-const REQUIRED_STRING: ConfigRule = {
+const REQUIRED_STRING: ConfigRule = { kind: 'value', expected: 'a string that is not empty', test: isFilled, required: true };
+// The entry of the server is written without the extension of its module: `src/entry-server`
+const SSR_ENTRY: ConfigRule = {
   kind: 'value',
-  expected: 'a string that is not empty',
-  test: value => typeof value === 'string' && value.trim() !== '',
+  expected: 'the path of a module, without its extension',
+  test: value => isFilled(value) && !/\.[cm]?[jt]sx?$/.test(value),
   required: true
 };
 const BOOLEAN: ConfigRule = { kind: 'value', expected: 'true or false', test: value => typeof value === 'boolean' };
@@ -52,7 +62,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     styles: STRINGS,
     ssr: {
       kind: 'object',
-      fields: { entry: REQUIRED_STRING, prerender: STRINGS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
+      fields: { entry: SSR_ENTRY, prerender: STRINGS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
     },
     libs: {
       kind: 'record',
@@ -71,8 +81,8 @@ const XAENDAR_CONFIG: ConfigRule = {
 /**
  * Checks the content of a `xaendar.json` before any command reads it: each field the commands read holds a value of its
  * type (`"prerender": ["/"]`, never `"/"`) or one of its values (the style of the components), and `ssr` and each library
- * of `libs` declare the fields they require (`entry`, `root`), never empty. The fields no command reads are left as
- * they are.
+ * of `libs` declare the fields they require (`entry`, written without the extension of its module, and `root`), never
+ * empty. The fields no command reads are left as they are.
  *
  * Exits the process with code `1` at the first field that does not, naming it and the file.
  *

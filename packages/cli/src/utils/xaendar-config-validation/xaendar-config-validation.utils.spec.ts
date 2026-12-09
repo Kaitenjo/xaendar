@@ -46,8 +46,11 @@ describe('validateXaendarConfig()', () => {
     [{ security: { urls: 'of' } }, 'Invalid security.urls', '"off", "warn" or "remove"'],
     [{ security: { rejectUnsafeBindings: null } }, 'Invalid security.rejectUnsafeBindings', 'true or false'],
     [{ security: true }, 'Invalid security', 'an object'],
-    [{ ssr: { entry: 42 } }, 'Invalid ssr.entry', 'a string that is not empty'],
-    [{ ssr: { entry: '' } }, 'Invalid ssr.entry', 'a string that is not empty'],
+    [{ ssr: { entry: 42 } }, 'Invalid ssr.entry', 'the path of a module, without its extension'],
+    [{ ssr: { entry: '' } }, 'Invalid ssr.entry', 'the path of a module, without its extension'],
+    [{ ssr: { entry: 'src/entry-server.ts' } }, 'Invalid ssr.entry', 'the path of a module, without its extension'],
+    [{ ssr: { entry: 'src/entry-server.mjs' } }, 'Invalid ssr.entry', 'the path of a module, without its extension'],
+    [{ ssr: { entry: 'src/entry-server.tsx' } }, 'Invalid ssr.entry', 'the path of a module, without its extension'],
     [{ libs: { '@acme/ui': { root: ' ' } } }, 'Invalid libs["@acme/ui"].root', 'a string that is not empty'],
     [{ ssr: [] }, 'Invalid ssr', 'an object'],
     [{ libs: { '@acme/ui': 'libraries/ui' } }, 'Invalid libs["@acme/ui"]', 'an object'],
@@ -56,17 +59,17 @@ describe('validateXaendarConfig()', () => {
     [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: { style: 'stylus' } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: null } }, 'Invalid generate.components', 'an object']
-  ])('exits on %j, a field holding a value of another type, or an empty one where it is required', (config, problem, expected) => {
+  ])('exits on %j, a field holding a value of another type, or one its field does not take', (config, problem, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${problem} in ${PATH}: expected ${expected}.`);
   });
 
   it.each([
-    [{ ssr: {} }, 'ssr.entry'],
-    [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root']
-  ])('exits on %j, missing a field it requires', (config, field) => {
+    [{ ssr: {} }, 'ssr.entry', 'the path of a module, without its extension'],
+    [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root', 'a string that is not empty']
+  ])('exits on %j, missing a field it requires', (config, field, expected) => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected a string that is not empty.`);
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected ${expected}.`);
   });
 
   it.each([[null], [[]], ['shop']])('exits on %j, which is not an object', config => {
