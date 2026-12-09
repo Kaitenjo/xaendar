@@ -1838,7 +1838,7 @@
           },
           "callout2": {
             "heading": "Trappole annidate",
-            "body": "Una trappola attivata dentro un'altra, come una conferma aperta da un dialog, tiene il focus da sola; quando viene disattivata, lo riprende quella esterna."
+            "body": "Una trappola attivata dentro un'altra, come una conferma aperta da un dialog, tiene il focus da sola; quando viene disattivata, lo riprende quella esterna. Chiuse insieme, in qualunque ordine, restituiscono il focus all'elemento che lo aveva prima della prima."
           },
           "callout3": {
             "heading": "Cosa non viene seguito",

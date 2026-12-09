@@ -1838,7 +1838,7 @@
           },
           "callout2": {
             "heading": "Nested traps",
-            "body": "A trap activated inside another one, as a confirmation opened by a dialog, holds the focus alone; once it is deactivated the outer one holds it again."
+            "body": "A trap activated inside another one, as a confirmation opened by a dialog, holds the focus alone; once it is deactivated the outer one holds it again. Closed together, in whatever order, they give the focus back to the element holding it before the first one."
           },
           "callout3": {
             "heading": "What is not followed",
