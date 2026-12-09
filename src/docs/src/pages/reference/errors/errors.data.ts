@@ -1300,12 +1300,12 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Missing ssr.entry in <path>: expected a string.',
+    message: '✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.',
     page: 'tools/cli'
   },
   {
     phase: 'CLI',
-    message: '✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.',
+    message: '✖  Invalid generate.components.style in <path>: expected one of "css", "scss", "sass", "less".',
     page: 'tools/cli'
   },
   {
@@ -1315,7 +1315,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Invalid ssr entry "src/entry-server.ts" in xaendar.json: write it without extension.',
+    message: '✖  Invalid ssr.entry in <path>: expected the path of a module, without its extension.',
     page: 'tools/ssr/overview'
   },
   {

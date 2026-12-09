@@ -5407,12 +5407,12 @@
       "cause": "Un campo di xaendar.json letto dai comandi contiene un valore di un altro tipo: qui una rotta dove è attesa una lista di rotte. Il messaggio indica il campo, con il suo oggetto (ssr.prerender, libs[\"@acme/ui\"].root), e cosa contiene.",
       "fix": "Dai al campo un valore del suo tipo: \"prerender\": [\"/about\"]."
     },
-    "✖  Missing ssr.entry in <path>: expected a string.": {
+    "✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.": {
       "cause": "Un oggetto di xaendar.json non ha un campo che richiede: l’entry di ssr, o la root di una libreria di libs.",
       "fix": "Aggiungi il campo: \"ssr\": { \"entry\": \"src/entry-server\" }, oppure rimuovi ssr da un progetto che renderizza solo nel browser."
     },
-    "✖  Invalid style \"styl\" in <path>: use one of css, scss, sass, less.": {
-      "cause": "xd generate component ha trovato, nel xaendar.json più vicino, un generate.components.style che non è uno dei formati che il plugin compila.",
+    "✖  Invalid generate.components.style in <path>: expected one of \"css\", \"scss\", \"sass\", \"less\".": {
+      "cause": "Un comando ha trovato, nel xaendar.json del progetto, un generate.components.style che non è uno dei formati che il plugin compila.",
       "fix": "Impostalo a css, scss, sass o less, oppure rimuovilo per avere CSS."
     },
     "[Lexer] An element ref takes no value: write #name, which names the element it is declared on": {
@@ -5755,9 +5755,9 @@
       "cause": "xd prerender in un progetto il cui xaendar.json non dichiara ssr.",
       "fix": "Dichiara l’entry del server nello ssr di xaendar.json, come fa xd new --ssr."
     },
-    "✖  Invalid ssr entry \"src/entry-server.ts\" in xaendar.json: write it without extension.": {
-      "cause": "xd start, xd build, xd test o xd prerender in un progetto il cui xaendar.json scrive l’entry di ssr con l’estensione del suo file.",
-      "fix": "Togli l’estensione: \"entry\": \"src/entry-server\"."
+    "✖  Invalid ssr.entry in <path>: expected the path of a module, without its extension.": {
+      "cause": "Un comando in un progetto il cui xaendar.json scrive l’entry di ssr con l’estensione del suo file, o la lascia vuota.",
+      "fix": "Scrivi il percorso del modulo senza la sua estensione: \"entry\": \"src/entry-server\"."
     },
     "✖  src/entry-server does not export render(url): export the function rendering a page on the server.": {
       "cause": "xd prerender con un’entry del server che non esporta render: l’export è stato tolto o rinominato.",
