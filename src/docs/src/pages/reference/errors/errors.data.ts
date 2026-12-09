@@ -1275,6 +1275,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  Cannot create project: <path> does not exist',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: no permission to write in <path>',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Cannot create project: ENOSPC: no space left on device, mkdir \'<path>\'',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)',
     page: 'tools/cli'
   },

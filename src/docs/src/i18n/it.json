@@ -5384,8 +5384,20 @@
       "fix": "Scegli un altro nome o un altro --path, oppure svuota la cartella: una cartella vuota viene usata così com’è."
     },
     "✖  Cannot create project: <path> is not a directory": {
-      "cause": "Il percorso del progetto, dato da --path e dal suo nome, passa per un file: <path> è la più vicina delle sue parti che esiste.",
+      "cause": "Il percorso del progetto, dato da --path e dal suo nome, passa per un file, o per un link che non porta a nessuna cartella: <path> è la più vicina delle sue parti che esiste.",
       "fix": "Correggi --path, o rinomina il file: le cartelle mancanti del percorso vengono create con il progetto."
+    },
+    "✖  Cannot create project: <path> does not exist": {
+      "cause": "Nessuna parte del percorso del progetto esiste, nemmeno la sua radice: un’unità che non è collegata.",
+      "fix": "Correggi --path, o collega l’unità."
+    },
+    "✖  Cannot create project: no permission to write in <path>": {
+      "cause": "L’utente che esegue il comando non può creare una cartella in <path>, la più vicina delle parti del percorso del progetto che esiste.",
+      "fix": "Crea il progetto in una tua cartella, o cambia i permessi di <path>."
+    },
+    "✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'": {
+      "cause": "Il file system ha rifiutato di creare una cartella del progetto, per il motivo che indica: spazio esaurito, un nome troppo lungo, una cartella che non ne accetta di nuove.",
+      "fix": "Risolvi ciò che il messaggio indica, o scegli un altro --path."
     },
     "✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)": {
       "cause": "Un xaendar.json che non è JSON: una virgola dopo l’ultimo campo, un commento, un nome senza virgolette. Il messaggio di JSON.parse indica dove smette di essere JSON.",
