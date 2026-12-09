@@ -251,14 +251,14 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
 - **Fix:** Give the field a value of its type: "prerender": ["/about"].
 
-### `✖  Missing ssr.entry in <path>: expected a string.`
+### `✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.`
 
 - **Cause:** An object of xaendar.json lacks a field it requires: the entry of ssr, or the root of a library of libs.
 - **Fix:** Add the field: "ssr": { "entry": "src/entry-server" }, or remove ssr from a project rendering in the browser only.
 
-### `✖  Invalid style "styl" in <path>: use one of css, scss, sass, less.`
+### `✖  Invalid generate.components.style in <path>: expected one of "css", "scss", "sass", "less".`
 
-- **Cause:** xd generate component found, in the nearest xaendar.json, a generate.components.style that is not one of the formats the plugin compiles.
+- **Cause:** A command found, in the xaendar.json of the project, a generate.components.style that is not one of the formats the plugin compiles.
 - **Fix:** Set it to css, scss, sass or less, or remove it to get CSS.
 
 ### `✖  The project does not render on the server: declare "ssr": { "entry": "src/entry-server" } in its xaendar.json.`
@@ -266,10 +266,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender in a project whose xaendar.json declares no ssr.
 - **Fix:** Declare the entry of the server in the ssr of xaendar.json, as xd new --ssr does.
 
-### `✖  Invalid ssr entry "src/entry-server.ts" in xaendar.json: write it without extension.`
+### `✖  Invalid ssr.entry in <path>: expected the path of a module, without its extension.`
 
-- **Cause:** xd start, xd build, xd test or xd prerender in a project whose xaendar.json writes the entry of ssr with the extension of its file.
-- **Fix:** Remove the extension: "entry": "src/entry-server".
+- **Cause:** A command in a project whose xaendar.json writes the entry of ssr with the extension of its file, or leaves it empty.
+- **Fix:** Write the path of the module without its extension: "entry": "src/entry-server".
 
 ### `✖  src/entry-server does not export render(url): export the function rendering a page on the server.`
 
