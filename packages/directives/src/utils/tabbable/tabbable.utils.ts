@@ -30,6 +30,11 @@ export type TabbableOptions = {
    * the first one.
    */
   readonly backward?: boolean;
+  /**
+   * Whether the elements with `autofocus` the browser can focus are listed too, where the tree holds them, although
+   * the Tab key does not reach them: a heading with `tabindex="-1"`, the usual way to send the focus to a title.
+   */
+  readonly autofocus?: boolean;
 };
 
 /**
@@ -41,12 +46,13 @@ export type TabbableOptions = {
  * else the first one (the last one going backward). The order of a positive `tabindex` is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
- * @param options - The element listed tabbable or not, and the direction of the Tab key.
+ * @param options - The element listed tabbable or not, the direction of the Tab key, and whether the elements with
+ *   `autofocus` it does not reach are listed.
  * @returns The elements, in order.
  */
-export function collectTabbables(container: Element, { including, backward }: TabbableOptions = {}): HTMLElement[] {
+export function collectTabbables(container: Element, { including, backward, autofocus = false }: TabbableOptions = {}): HTMLElement[] {
   const tabbables = new Array<HTMLElement>();
-  collectTabbablesOf(container.shadowRoot ?? container, tabbables, including);
+  collectTabbablesOf(container.shadowRoot ?? container, tabbables, including, autofocus);
   return keepReachedRadios(tabbables, including, backward);
 }
 
@@ -72,8 +78,9 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): HTMLEl
  * @param parent - The parent: an element, a shadow root or a slot.
  * @param tabbables - The list the elements are added to.
  * @param including - An element added where it is, tabbable or not.
+ * @param autofocus - Whether an element with `autofocus` the browser can focus is added, tabbable or not.
  */
-function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[], including: Element | null | undefined): void {
+function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[], including: Element | null | undefined, autofocus: boolean): void {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements({ flatten: true }) : undefined;
   const children = assigned?.length ? assigned : parent.children;
   for (let i = 0; i < children.length; i++) {
@@ -82,11 +89,11 @@ function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement
       continue;
     }
 
-    if (child instanceof HTMLElement && (child === including || isTabbable(child))) {
+    if (child instanceof HTMLElement && (child === including || isTabbable(child) || (autofocus && child.hasAttribute('autofocus') && isFocusable(child)))) {
       tabbables.push(child);
     }
 
-    collectTabbablesOf(child.shadowRoot ?? child, tabbables, including);
+    collectTabbablesOf(child.shadowRoot ?? child, tabbables, including, autofocus);
   }
 }
 
@@ -133,18 +140,25 @@ function isGroupedRadio(element: Element): element is HTMLInputElement {
 }
 
 /**
- * Tells whether the Tab key reaches an element: focusable, not disabled, without a negative `tabindex`, and shown.
+ * Tells whether the Tab key reaches an element: one the browser can focus, without a negative `tabindex`.
  *
  * @param element - The element.
  * @returns `true` when the Tab key reaches it.
  */
 function isTabbable(element: HTMLElement): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
-  return element.matches(FOCUSABLE)
-    && (!element.hasAttribute('tabindex') || element.tabIndex >= 0)
-    && !isDisabled(element)
-    && !isDisabledByFieldset(element)
-    && isShown(element);
+  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && isFocusable(element);
+}
+
+/**
+ * Tells whether the browser can focus an element, by the Tab key or by code: focusable by its nature or by a
+ * `tabindex`, even a negative one, not disabled, and shown.
+ *
+ * @param element - The element.
+ * @returns `true` when the element can hold the focus.
+ */
+function isFocusable(element: HTMLElement): boolean {
+  return element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element) && isShown(element);
 }
 
 /**

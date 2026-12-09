@@ -80,6 +80,56 @@ describe('FocusTrap', () => {
     expect(document.activeElement?.id).toBe('b');
   });
 
+  it('focuses the first element with autofocus the browser can focus, one the Tab key does not reach too', async () => {
+    const { trap } = create('<button id="a">a</button><h2 id="title" tabindex="-1" autofocus>t</h2><button id="b">b</button>');
+    await activate(trap);
+    expect(document.activeElement?.id).toBe('title');
+
+    const plain = create('<p id="text" autofocus>p</p><button id="first">a</button><button id="off" autofocus disabled>b</button>');
+    await activate(plain.trap);
+    expect(document.activeElement?.id).toBe('first');
+  });
+
+  it('leaves the focus where it is when the container holds it already, in a shadow root or on an element the Tab key does not reach too', async () => {
+    const { container, trap } = create('<button id="a">a</button><input id="b" autofocus /><h2 id="title" tabindex="-1">t</h2><button id="c">c</button><div></div>');
+    container.querySelector<HTMLElement>('#c')!.focus();
+    await activate(trap);
+    expect(document.activeElement?.id).toBe('c');
+
+    trap.update(false, false);
+    container.querySelector<HTMLElement>('#title')!.focus();
+    await activate(trap);
+    expect(document.activeElement?.id).toBe('title');
+
+    trap.update(false, false);
+    const inner = container.lastElementChild!.attachShadow({ mode: 'open' });
+    inner.innerHTML = '<button id="inner">i</button>';
+    inner.querySelector<HTMLElement>('#inner')!.focus();
+    await activate(trap);
+    expect(inner.activeElement?.id).toBe('inner');
+  });
+
+  it('leaves the focus an element of the container took while its content rendered, giving it back to the element holding it before', async () => {
+    const { opener, container, trap } = create(BUTTONS);
+    opener.focus();
+    trap.update(true, true);
+    container.querySelector<HTMLElement>('#b')!.focus();
+    await Promise.resolve();
+    expect(document.activeElement?.id).toBe('b');
+
+    trap.update(false, true);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('moves the focus the container itself holds to its first element', async () => {
+    const { container, trap } = create(BUTTONS);
+    container.setAttribute('tabindex', '-1');
+    container.focus();
+    await activate(trap);
+
+    expect(document.activeElement?.id).toBe('a');
+  });
+
   it('focuses the container when it holds no element the Tab key reaches, keeping its own tabindex', async () => {
     const { container, trap } = create('<p>text</p>');
     await activate(trap);

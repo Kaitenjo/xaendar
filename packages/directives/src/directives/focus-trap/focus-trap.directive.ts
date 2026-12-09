@@ -5,9 +5,10 @@ import { FocusTrap } from '../../models/focus-trap/focus-trap.model';
 /**
  * Keeps the focus inside the element while `active`, as a modal dialog does: the Tab key goes from the last element it
  * reaches to the first one and back, and a focus moving outside, by the mouse or by code, is brought back. Activated,
- * it focuses the first element with `autofocus`, else the first one the Tab key reaches, else the element itself;
- * deactivated or destroyed, it gives the focus back to the element holding it before. The elements the components
- * render in their shadow roots count, and a trap activated inside another one holds the focus until it is deactivated.
+ * it focuses the first element with `autofocus` (a title with `tabindex="-1"` too), else the first one the Tab key
+ * reaches, else the element itself, while a focus already inside the element stays where it is; deactivated or
+ * destroyed, it gives the focus back to the element holding it before. The elements the components render in their
+ * shadow roots count, and a trap activated inside another one holds the focus until it is deactivated.
  *
  * A `<dialog>` opened with `showModal()` already keeps the focus, and makes the rest of the page inert: prefer it for
  * a modal dialog, and use the directive for what is not one (a drawer, a popup, an overlay moved by `@@portal`).

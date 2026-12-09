@@ -15,9 +15,10 @@ const HANDLED_FOCUS = new WeakSet<FocusEvent>();
 /**
  * Keeps the focus inside a container while it is active, as a modal dialog does: the Tab key goes from the last element
  * it reaches to the first one and back, and a focus moving outside, by the mouse or by code, is brought back. Active,
- * it focuses, a microtask later (once the content is rendered), the first element with `autofocus`, else the first one
- * the Tab key reaches, else the container; inactive,
- * it gives the focus back to the element holding it before.
+ * it focuses, a microtask later (once the content is rendered), the first element with `autofocus` the browser can
+ * focus (a title with `tabindex="-1"` too), else the first one the Tab key reaches, else the container, unless one of
+ * its elements holds the focus by then (a panel made modal while the user fills it, a content focusing a field as it
+ * renders); inactive, it gives the focus back to the element holding it when it became active.
  *
  * The elements are the ones of {@link collectTabbables}, the ones the components render in their shadow roots
  * included, read at each key, never kept.
@@ -67,8 +68,9 @@ export class FocusTrap implements EventListenerObject {
           root.addEventListener('focusin', this, { capture: true });
         }
         this._previous = deepActiveElement();
-        // A directive is started before its element renders its content: the elements to focus exist a microtask later
-        queueMicrotask(() => this._active && this._focusFirst(true));
+        // A directive is started before its element renders its content: the elements to focus exist a microtask later,
+        // when one of them may hold the focus already
+        queueMicrotask(() => this._active && !this._holdsFocus() && this._focusFirst(true));
       } else {
         ACTIVE_TRAPS.splice(ACTIVE_TRAPS.indexOf(this), 1);
         this._root?.removeEventListener('focusin', this, { capture: true });
@@ -129,13 +131,25 @@ export class FocusTrap implements EventListenerObject {
   }
 
   /**
-   * Focuses the first element of the container the Tab key reaches, the first one with `autofocus` first, or the
-   * container itself when it holds none, giving it `tabindex="-1"` when it has no `tabindex`.
+   * Tells whether an element of the container holds the focus, as the trap reads its content: through the shadow roots
+   * and the slots of the components inside it. The container holding it itself does not count: it gives the focus to
+   * its content, as when it gets it from outside.
+   *
+   * @returns `true` when the focus is inside the container.
+   */
+  private _holdsFocus(): boolean {
+    const active = deepActiveElement();
+    return !!active && collectTabbables(this._container, { including: active }).includes(active);
+  }
+
+  /**
+   * Focuses the first element of the container the Tab key reaches, the first one with `autofocus` the browser can
+   * focus first, or the container itself when it holds none, giving it `tabindex="-1"` when it has no `tabindex`.
    *
    * @param autofocus - Whether an element with `autofocus` comes first.
    */
   private _focusFirst(autofocus: boolean): void {
-    const tabbables = collectTabbables(this._container);
+    const tabbables = collectTabbables(this._container, { autofocus });
     const target = (autofocus ? tabbables.find(element => element.hasAttribute('autofocus')) : undefined) ?? tabbables[0];
 
     if (target) {

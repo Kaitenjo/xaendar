@@ -87,6 +87,18 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element, { including: null }))).toEqual(['a', 'b']);
   });
 
+  it('lists the elements with autofocus the browser can focus when asked to, the ones the Tab key does not reach too', () => {
+    const element = container([
+      '<button id="a">a</button><h2 id="title" tabindex="-1" autofocus>t</h2><h2 id="other" tabindex="-1">o</h2>',
+      '<p id="text" autofocus>p</p><button id="off" autofocus disabled>d</button><div hidden><h2 id="hidden" tabindex="-1" autofocus>h</h2></div>',
+      '<input id="b" autofocus />'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['a', 'b']);
+    expect(names(collectTabbables(element, { autofocus: false }))).toEqual(['a', 'b']);
+    expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['a', 'title', 'b']);
+  });
+
   it('lists the radio of each group the Tab key reaches: the one focused, else the one checked, else the first one, or the last one backward', () => {
     const element = container([
       '<input type="radio" name="size" id="s1" /><input type="radio" name="size" id="s2" checked /><input type="radio" name="size" id="s3" />',
