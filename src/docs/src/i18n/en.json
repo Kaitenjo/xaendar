@@ -1766,7 +1766,7 @@
           "p1Li1": "the body of the document by default;",
           "p1Li2": "the first element a CSS selector matches;",
           "p1Li3": "an element given, such as an element ref.",
-          "p1End": "A change of the target moves it again.",
+          "p1End": "A change of the target moves it again, and <code>null</code>, an element that is not there yet, is the body too. The target has to stay in the document as long as the element: removed, it takes the element with it, and a selector is matched when it is given, never again.",
           "example1": "A drawer rendered in the body",
           "p2": "The element stays part of its template: its bindings, its listeners, its effects and the directives it applies follow the component, and the <code>@if</code> holding it removes it from the body, after its exit animation (<code>@@animation</code>, <code>onLeave</code>). Applied by a conditional binding that stops applying it, it goes back to its place. It is moved into an <code>&lt;xd-portal&gt;</code>, a plain element with <code>display: contents</code>, whose shadow root adopts the stylesheets of the component: the rules of the component keep applying to it, and to nothing else of the target. With <code>moveBefore</code>, the components it holds stay connected, keeping their state.",
           "p3": "What changes is what depends on the place:",
