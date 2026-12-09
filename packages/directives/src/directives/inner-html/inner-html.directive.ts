@@ -5,7 +5,8 @@ import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizer } from '../../types/html-sanitizer.type';
-import { assertNoTemplateContent, renderHtml } from '../../utils/inner-html/inner-html.utils';
+import { TemplateContentCheck } from '../../models/template-content-check/template-content-check.model';
+import { renderHtml } from '../../utils/inner-html/inner-html.utils';
 
 /**
  * Renders an HTML as the content of the element it is applied to, which an interpolation, writing text, cannot do: the
@@ -61,6 +62,11 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
    */
   @Event()
   public accessor sanitized!: Output<HtmlSanitizeReport>;
+  /**
+   * In development, what finds the content the template gives the element, until the template rendered it: `null`
+   * afterwards.
+   */
+  private _check: TemplateContentCheck | null = null;
 
   /**
    * Starts rendering the HTML: on the server, where the effects do not run, it is written once, into the page; in the
@@ -80,10 +86,14 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
       const sanitizer = this.sanitizer();
       untracked(() => this._render(html, options, sanitizer));
     });
-    // The children the template gives the element follow, rendered after the directive starts
+    // The children the template gives the element follow, rendered after the directive starts: until then the check
+    // follows the HTML, which an effect of the flush rendering the element may change
     if (_DEV_MODE) {
-      const written = this.element.childNodes.length;
-      queueMicrotask(() => assertNoTemplateContent(this.element, written));
+      const check = this._check = new TemplateContentCheck(this.element);
+      queueMicrotask(() => {
+        this._check = null;
+        check.assert();
+      });
     }
   }
 
@@ -91,7 +101,9 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
    * Renders the HTML, and reports what the sanitizer removed from it.
    */
   private _render(html: HtmlContent, options: HtmlSanitizerOptions | undefined, sanitizer: HtmlSanitizer | undefined): void {
+    this._check?.beforeWrite();
     const report = renderHtml(this.element, html, options, sanitizer);
+    this._check?.afterWrite();
     if (report) {
       this.sanitized.dispatch(report);
     }

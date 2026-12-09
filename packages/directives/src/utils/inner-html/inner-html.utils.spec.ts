@@ -146,15 +146,3 @@ describe('renderHtml', () => {
     expect(createPolicy.mock.calls.map(([name]) => name)).toEqual([SANITIZED_HTML_POLICY]);
   });
 });
-
-describe('assertNoTemplateContent', () => {
-  it('throws when the template gave the element content after the HTML the directive wrote, which the HTML would replace', async () => {
-    const { assertNoTemplateContent } = await load();
-    const element = document.createElement('article');
-    element.innerHTML = '<b>a</b> b';
-
-    expect(() => assertNoTemplateContent(element, 2)).not.toThrow();
-    element.append('fallback');
-    expect(() => assertNoTemplateContent(element, 2)).toThrow('@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />');
-  });
-});

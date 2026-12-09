@@ -63,18 +63,3 @@ export function renderHtml(element: Element, content: HtmlContent, options: Html
 function writeHtml(element: Element, html: string, policyName: string): void {
   element.innerHTML = toTrustedHtml(html, policyName);
 }
-
-/**
- * Ensures the template gave no content to an element `@@innerHtml` renders into: the directive starts before its
- * element renders its children, which follow the HTML it wrote, and the next HTML replaces them. Checked in development,
- * once the template rendered the element.
- *
- * @param element - The element.
- * @param written - The number of nodes the HTML the directive wrote first gave the element.
- * @throws When the element holds more nodes than the HTML gave it.
- */
-export function assertNoTemplateContent(element: Element, written: number): void {
-  if (element.childNodes.length > written) {
-    throw new Error(`@@innerHtml is applied to an <${element.localName}> the template gives content: the HTML replaces it, write the element empty, e.g. <${element.localName} @@innerHtml(html="{ html }") />`);
-  }
-}

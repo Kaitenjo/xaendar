@@ -61,6 +61,33 @@ describe('InnerHtmlDirective', () => {
     expect(checks[1]).toThrow('@@innerHtml is applied to an <article> the template gives content');
   });
 
+  it('follows the HTML changed before the template rendered the element, as by an effect of the flush rendering it', async () => {
+    const checks = new Array<VoidFunction>();
+    const queue = globalThis.queueMicrotask;
+    // Only the checks wait: the effects run, as in the flush rendering the element, before the microtask of the check
+    vi.stubGlobal('queueMicrotask', (task: VoidFunction) => task.toString().includes('assert') ? checks.push(task) : queue(task));
+    const empty = apply({ html: '<b>a</b>' });
+    const filled = apply({ html: '<b>a</b>' });
+
+    empty.directive.onInit();
+    filled.directive.onInit();
+    filled.element.append('fallback');
+    setInput(empty.directive, 'html', '<b>a</b><i>b</i> c');
+    setInput(filled.directive, 'html', '<b>c</b>');
+    await flush();
+    expect(empty.element.childNodes).toHaveLength(3);
+    expect(filled.element.innerHTML).toBe('<b>c</b>');
+
+    expect(checks).toHaveLength(2);
+    expect(checks[0]).not.toThrow();
+    expect(checks[1]).toThrow('@@innerHtml is applied to an <article> the template gives content');
+
+    setInput(empty.directive, 'html', '<b>d</b>');
+    empty.element.append('added later, by the application');
+    await flush();
+    expect(empty.element.innerHTML).toBe('<b>d</b>');
+  });
+
   it('renders the HTML sanitized as it starts, and again when it changes', async () => {
     const { directive, element } = apply({ html: '<b onclick="x()">a</b>' });
 
