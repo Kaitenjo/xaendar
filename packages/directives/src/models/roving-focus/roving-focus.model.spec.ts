@@ -117,6 +117,23 @@ describe('RovingFocus', () => {
     expect(written(second.container)).toEqual([null, null, '5']);
   });
 
+  it('starts nothing with a selector that is not valid, and keeps its items when given one later', async () => {
+    const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+
+    expect(() => new RovingFocus(container.querySelector<HTMLElement>('#menu')!, { ...OPTIONS, items: '[' })).toThrow();
+    expect(() => new RovingFocus(container.querySelector<HTMLElement>('#menu')!, { ...OPTIONS, items: '' })).toThrow();
+    expect(observe).not.toHaveBeenCalled();
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'b']);
+
+    expect(() => roving.setOptions({ ...OPTIONS, items: '[' })).toThrow();
+    container.insertAdjacentHTML('beforeend', '<i role="menuitem" id="c"></i>');
+    await flush();
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'b', 'c']);
+    expect(container.querySelector('#c')!.getAttribute('tabindex')).toBe('-1');
+    observe.mockRestore();
+  });
+
   it('makes another item active when a group starting inside it holds its active one', () => {
     const { container, roving } = create('<div id="menu"><i role="menuitem" id="a"></i></div><i role="menuitem" id="b"></i>');
     expect(roving.active?.id).toBe('a');

@@ -65,8 +65,12 @@ export class RovingFocus implements EventListenerObject {
    *
    * @param container - The container of the items.
    * @param options - The options.
+   * @throws When the selector of the items is not a valid one: nothing is started.
    */
   constructor(container: HTMLElement, options: RovingFocusOptions) {
+    // An invalid selector throws here, before anything is started: an observer already following the container would
+    // throw again at each of its mutations, with nobody holding the group to stop it
+    container.matches(options.items);
     this._container = container;
     this._options = options;
     this._observer = new MutationObserver(() => this.sync());
@@ -82,8 +86,10 @@ export class RovingFocus implements EventListenerObject {
    * Changes the options, the items included.
    *
    * @param options - The new options.
+   * @throws When the selector of the items is not a valid one: the group keeps its options.
    */
   public setOptions(options: RovingFocusOptions): void {
+    this._container.matches(options.items);
     this._options = options;
     this.sync();
   }
