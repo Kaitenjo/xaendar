@@ -99,6 +99,21 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['a', 'title', 'b']);
   });
 
+  it('lists the elements of SVG the Tab key reaches: its links and the ones with a tabindex, whatever hidden or inert they have', () => {
+    const element = container([
+      '<button id="a">a</button>',
+      '<svg><a id="link" href="#x"><text>l</text></a><a id="xlink" xlink:href="#y"></a><a id="anchor"></a><g id="group" tabindex="0"></g>',
+      '<g id="skipped" tabindex="-1" autofocus></g><g id="plain"></g><g hidden><a id="shown" href="#z"></a></g><a id="active" href="#z" inert></a></svg>',
+      '<button id="b">b</button>'
+    ].join(''));
+    // An element of another namespace has no focus method: a tabindex does not make it one the Tab key reaches
+    element.appendChild(document.createElementNS('http://example.com/ns', 'other')).setAttribute('tabindex', '0');
+
+    expect(names(collectTabbables(element))).toEqual(['a', 'link', 'xlink', 'group', 'shown', 'active', 'b']);
+    expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['a', 'link', 'xlink', 'group', 'skipped', 'shown', 'active', 'b']);
+    expect(names(collectTabbables(element, { including: element.querySelector('#plain') }))).toEqual(['a', 'link', 'xlink', 'group', 'plain', 'shown', 'active', 'b']);
+  });
+
   it('lists the radio of each group the Tab key reaches: the one focused, else the one checked, else the first one, or the last one backward', () => {
     const element = container([
       '<input type="radio" name="size" id="s1" /><input type="radio" name="size" id="s2" checked /><input type="radio" name="size" id="s3" />',

@@ -17,7 +17,7 @@ function create(html: string) {
 /**
  * Gives the trap a Tab pressed while the element given holds the focus.
  */
-function tab(trap: FocusTrap, focused: HTMLElement, init: KeyboardEventInit = {}): KeyboardEvent {
+function tab(trap: FocusTrap, focused: HTMLOrSVGElement, init: KeyboardEventInit = {}): KeyboardEvent {
   focused.focus();
   const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, ...init });
   trap.handleEvent(event);
@@ -128,6 +128,27 @@ describe('FocusTrap', () => {
     await activate(trap);
 
     expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('counts the links of SVG: the focus stays on one holding it, and Tab goes round them as round any element', async () => {
+    const { opener, container, trap } = create('<button id="a">a</button><svg><a id="link" href="#x"></a><a id="last" href="#y"></a></svg>');
+    const first = container.querySelector<HTMLElement>('#a')!;
+    const link = container.querySelector<SVGElement>('#link')!;
+    const last = container.querySelector<SVGElement>('#last')!;
+    link.focus();
+    await activate(trap);
+    expect(document.activeElement).toBe(link);
+
+    expect(tab(trap, link).defaultPrevented).toBe(false);
+    expect(tab(trap, link, { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(tab(trap, last).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(tab(trap, first, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+
+    opener.focus();
+    trap.update(false, true);
+    expect(document.activeElement).toBe(link);
   });
 
   it('focuses the container when it holds no element the Tab key reaches, keeping its own tabindex', async () => {

@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement } from '../../utils/tabbable/tabbable.utils';
+import { collectTabbables, deepActiveElement, type FocusableElement } from '../../utils/tabbable/tabbable.utils';
 
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds
@@ -35,7 +35,7 @@ export class FocusTrap implements EventListenerObject {
   /**
    * The element holding the focus when the trap became active, `null` while it is inactive.
    */
-  private _previous: HTMLElement | null = null;
+  private _previous: FocusableElement | null = null;
   /**
    * The shadow root holding the container whose `focusin` the trap listens to while active: the one of its activation,
    * kept since `@@portal` can move the container to another one.

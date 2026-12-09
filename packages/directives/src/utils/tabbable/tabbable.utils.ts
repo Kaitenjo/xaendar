@@ -1,7 +1,7 @@
 import { untracked } from '@xaendar/core/signals';
 
 /**
- * The elements the browser can focus by their nature, or by a `tabindex`.
+ * The HTML elements the browser can focus by their nature, or by a `tabindex`.
  */
 const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
@@ -15,6 +15,17 @@ const FORM_CONTROLS = 'button, input, select, textarea';
  * Tab key skips too, under both the name of the specification and the one Chrome first shipped.
  */
 const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, checkVisibilityCSS: true };
+
+/**
+ * The namespace of the `xlink:href` a link of SVG may be written with.
+ */
+const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
+
+/**
+ * An element the browser can focus: an HTML one, or an SVG or MathML one, which a `tabindex` makes focusable, as its
+ * `href` does a link of SVG.
+ */
+export type FocusableElement = Element & HTMLOrSVGElement;
 
 /**
  * How {@link collectTabbables} reads a container.
@@ -40,18 +51,19 @@ export type TabbableOptions = {
 /**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
- * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert element is left
- * out with all its content, an element not rendered or `visibility: hidden` alone. Of the radios of a group (same
- * `name`, form and tree), only the one the Tab key reaches is listed: the one holding the focus, else the one checked,
- * else the first one (the last one going backward). The order of a positive `tabindex` is not followed.
+ * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert HTML element is
+ * left out with all its content, an element not rendered or `visibility: hidden` alone. The elements of SVG and MathML
+ * the Tab key reaches count: a link of SVG, an element with a `tabindex`. Of the radios of a group (same `name`, form
+ * and tree), only the one the Tab key reaches is listed: the one holding the focus, else the one checked, else the
+ * first one (the last one going backward). The order of a positive `tabindex` is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
  * @param options - The element listed tabbable or not, the direction of the Tab key, and whether the elements with
  *   `autofocus` it does not reach are listed.
  * @returns The elements, in order.
  */
-export function collectTabbables(container: Element, { including, backward, autofocus = false }: TabbableOptions = {}): HTMLElement[] {
-  const tabbables = new Array<HTMLElement>();
+export function collectTabbables(container: Element, { including, backward, autofocus = false }: TabbableOptions = {}): FocusableElement[] {
+  const tabbables = new Array<FocusableElement>();
   collectTabbablesOf(container.shadowRoot ?? container, tabbables, including, autofocus);
   return keepReachedRadios(tabbables, including, backward);
 }
@@ -62,10 +74,10 @@ export function collectTabbables(container: Element, { including, backward, auto
  * @param root - The document, or a shadow root, whose active element is read.
  * @returns The innermost element holding the focus, or `null` when none does.
  */
-export function deepActiveElement(root: DocumentOrShadowRoot = document): HTMLElement | null {
-  let active = root.activeElement as HTMLElement | null;
+export function deepActiveElement(root: DocumentOrShadowRoot = document): FocusableElement | null {
+  let active = root.activeElement as FocusableElement | null;
   while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement as HTMLElement | null;
+    active = active.shadowRoot.activeElement as FocusableElement | null;
   }
 
   return active;
@@ -80,16 +92,17 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): HTMLEl
  * @param including - An element added where it is, tabbable or not.
  * @param autofocus - Whether an element with `autofocus` the browser can focus is added, tabbable or not.
  */
-function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement[], including: Element | null | undefined, autofocus: boolean): void {
+function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): void {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements({ flatten: true }) : undefined;
   const children = assigned?.length ? assigned : parent.children;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
-    if (child.hasAttribute('hidden') || child.hasAttribute('inert')) {
+    // `hidden` and `inert` are attributes of HTML: the browser shows, and focuses, an SVG or MathML element having one
+    if (child instanceof HTMLElement && (child.hasAttribute('hidden') || child.hasAttribute('inert'))) {
       continue;
     }
 
-    if (child instanceof HTMLElement && (child === including || isTabbable(child) || (autofocus && child.hasAttribute('autofocus') && isFocusable(child)))) {
+    if (hasFocusMethods(child) && (child === including || isTabbable(child) || (autofocus && child.hasAttribute('autofocus') && isFocusable(child)))) {
       tabbables.push(child);
     }
 
@@ -107,7 +120,7 @@ function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: HTMLElement
  * @param backward - Whether the Tab key goes backward, reaching the last radio of a group none is checked in.
  * @returns The elements, without the radios the Tab key goes over.
  */
-function keepReachedRadios(tabbables: HTMLElement[], including: Element | null | undefined, backward: boolean | undefined): HTMLElement[] {
+function keepReachedRadios(tabbables: FocusableElement[], including: Element | null | undefined, backward: boolean | undefined): FocusableElement[] {
   const groups = new Array<HTMLInputElement[]>();
   for (let i = 0; i < tabbables.length; i++) {
     const radio = tabbables[i];
@@ -145,20 +158,35 @@ function isGroupedRadio(element: Element): element is HTMLInputElement {
  * @param element - The element.
  * @returns `true` when the Tab key reaches it.
  */
-function isTabbable(element: HTMLElement): boolean {
+function isTabbable(element: FocusableElement): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
   return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && isFocusable(element);
 }
 
 /**
  * Tells whether the browser can focus an element, by the Tab key or by code: focusable by its nature or by a
- * `tabindex`, even a negative one, not disabled, and shown.
+ * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
+ * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG.
  *
  * @param element - The element.
  * @returns `true` when the element can hold the focus.
  */
-function isFocusable(element: HTMLElement): boolean {
-  return element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element) && isShown(element);
+function isFocusable(element: FocusableElement): boolean {
+  const focusable = element instanceof HTMLElement
+    ? element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element)
+    : element.hasAttribute('tabindex') || (element.localName === 'a' && (element.hasAttribute('href') || element.hasAttributeNS(XLINK_NAMESPACE, 'href')));
+  return focusable && isShown(element);
+}
+
+/**
+ * Tells whether an element has the methods of the focus: an HTML, SVG or MathML one, unlike the element of another
+ * namespace.
+ *
+ * @param element - The element.
+ * @returns `true` when the element can be given the focus.
+ */
+function hasFocusMethods(element: Element): element is FocusableElement {
+  return typeof (element as Partial<FocusableElement>).focus === 'function';
 }
 
 /**
