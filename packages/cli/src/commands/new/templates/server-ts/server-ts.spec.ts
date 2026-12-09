@@ -9,33 +9,51 @@ import { serverTs } from './server-ts';
 const CLIENT_DIR = resolve('/app/dist/client');
 
 /**
+ * The template of the pages, the `index.html` of the build.
+ */
+const TEMPLATE = '<body><!--xd-ssr--></body>';
+
+/**
  * Runs the function of the generated server reading the files of the build, as the server runs it.
  *
- * @param files - The files the build holds, relative to its folder: reading one gives its path.
+ * @param files - The files the build holds, relative to its folder: reading one gives its path, or the content it is
+ * given with. `index.html` holds the template of the pages.
+ * @param folders - The folders the build holds, relative to its folder, which cannot be read as a file.
  * @returns A function reading the file the path of a URL names.
  */
-function createReadBuildFile(files: string[]): (url: string) => Promise<string | undefined> {
+function createReadBuildFile(files: (string | [name: string, content: string])[], folders: string[] = []): (url: string) => Promise<string | undefined> {
   const source = /async function readBuildFile[\s\S]+?\n}\n/.exec(serverTs('my-app-root'))![0];
   const { outputText } = transpileModule(source, { compilerOptions: { target: ScriptTarget.ES2022 } });
-  const paths = new Set(files.map(file => join(CLIENT_DIR, file)));
-  const readFile = async (path: string): Promise<string> => {
-    if (!paths.has(path)) {
+  const contents = new Map(files.map(file => {
+    const [name, content] = typeof file === 'string' ? [file, undefined] : file;
+    const path = join(CLIENT_DIR, name);
+    return [path, content ?? (name === 'index.html' ? TEMPLATE : path)];
+  }));
+  const folderPaths = new Set(folders.map(folder => join(CLIENT_DIR, folder)));
+  const readFile = async (path: string): Promise<Buffer> => {
+    if (folderPaths.has(path)) {
+      throw new Error(`EISDIR: ${path}`);
+    }
+
+    const content = contents.get(path);
+    if (content === undefined) {
       throw new Error(`ENOENT: ${path}`);
     }
 
-    return path;
+    return Buffer.from(content);
   };
-  const readBuildFile = new Function('CLIENT_DIR', 'INDEX', 'join', 'normalize', 'relative', 'isAbsolute', 'sep', 'readFile', `${outputText}\nreturn readBuildFile;`)(
-    CLIENT_DIR, join(CLIENT_DIR, 'index.html'), join, normalize, relative, isAbsolute, sep, readFile
-  ) as (pathname: string) => Promise<string | undefined>;
-  return url => readBuildFile(new URL(url, 'http://localhost').pathname);
+  const readBuildFile = new Function('CLIENT_DIR', 'INDEX', 'templateFile', 'join', 'normalize', 'relative', 'isAbsolute', 'sep', 'readFile', `${outputText}\nreturn readBuildFile;`)(
+    CLIENT_DIR, join(CLIENT_DIR, 'index.html'), Buffer.from(TEMPLATE), join, normalize, relative, isAbsolute, sep, readFile
+  ) as (pathname: string) => Promise<Buffer | undefined>;
+  return async url => (await readBuildFile(new URL(url, 'http://localhost').pathname))?.toString();
 }
 
 describe('serverTs()', () => {
   it('renders the pages with the entry built for the server, in place of the outlet of the index.html of the build', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('const template = await readFile(join(CLIENT_DIR, \'index.html\'), \'utf-8\');');
+    expect(content).toContain('const INDEX = join(CLIENT_DIR, \'index.html\');');
+    expect(content).toContain('const templateFile = await readFile(INDEX);\nconst template = templateFile.toString(\'utf-8\');');
     expect(content).toContain('(await import(SERVER_ENTRY)).render;');
     expect(content).toContain('response.end(template.replace(\'<!--xd-ssr-->\', () => html));');
   });
@@ -90,14 +108,25 @@ describe('serverTs()', () => {
   });
 
   it('reads the files of the build, a dot in their path or not, never index.html, a folder or a path that cannot be decoded', async () => {
-    const read = createReadBuildFile(['assets/index.js', 'legal/terms.html', 'index.html', 'LICENSE']);
+    const read = createReadBuildFile(['assets/index.js', 'legal/terms.html', 'index.html', 'LICENSE'], ['assets', 'legal']);
 
     expect(await read('/assets/index.js')).toBe(join(CLIENT_DIR, 'assets', 'index.js'));
     expect(await read('/legal/terms.html')).toBe(join(CLIENT_DIR, 'legal', 'terms.html'));
     expect(await read('/LICENSE')).toBe(join(CLIENT_DIR, 'LICENSE'));
     expect(await read('/users/john.doe')).toBeUndefined();
     expect(await read('/index.html')).toBeUndefined();
+    expect(await read('/assets')).toBeUndefined();
+    expect(await read('/legal/')).toBeUndefined();
     expect(await read('/%E0%A4%A')).toBeUndefined();
+  });
+
+  it('never serves the template of the pages under another name, as a file system ignoring the case of a name reads it', async () => {
+    const read = createReadBuildFile(['index.html', ['Index.html', TEMPLATE], ['INDEX.HTML', TEMPLATE], ['about/index.html', '<body><h1>About</h1></body>'], ['empty.css', '']]);
+
+    expect(await read('/Index.html')).toBeUndefined();
+    expect(await read('/INDEX.HTML')).toBeUndefined();
+    expect(await read('/about/index.html')).toBe('<body><h1>About</h1></body>');
+    expect(await read('/empty.css')).toBe('');
   });
 
   it('refuses a path going up out of the build, also encoded so that the URL keeps it, and serves the others', async () => {

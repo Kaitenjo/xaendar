@@ -6,8 +6,9 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * dependency.
  *
  * It serves the files of the build of the browser as they are, and renders every other page with the entry built for the
- * server, in place of `<!--xd-ssr-->` in `index.html`: a path naming no file of the build is a page, a dot in it
- * included (`/users/john.doe`), but for the extensions of the files of a build (`.js`, `.css`…), which get a 404. The
+ * server, in place of `<!--xd-ssr-->` in `index.html`, which is never served as it is, whatever the path reading it
+ * (`/Index.html` on a file system ignoring the case of a name): a path naming no file of the build is a page, a dot in
+ * it included (`/users/john.doe`), but for the extensions of the files of a build (`.js`, `.css`…), which get a 404. The
  * entry receives the path of the request with its query string, which
  * keeps the origin of any base it is resolved against: a request for `//evil.com/x` is not a URL of `evil.com`, and a
  * target that cannot be parsed is the root rather than an error stopping the server. A page the server fails to render
@@ -41,7 +42,8 @@ const SERVER_ENTRY = new URL('./dist/server/entry-server.js', import.meta.url).h
 const FALLBACK = '<${componentName}></${componentName}>';
 
 /**
- * The template of the pages, never served as it is.
+ * The template of the pages, never served as it is: neither under its name nor under another one reading the same
+ * file, as \`/Index.html\` on a file system ignoring the case of a name.
  */
 const INDEX = join(CLIENT_DIR, 'index.html');
 
@@ -62,7 +64,8 @@ const CONTENT_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2'
 };
 
-const template = await readFile(join(CLIENT_DIR, 'index.html'), 'utf-8');
+const templateFile = await readFile(INDEX);
+const template = templateFile.toString('utf-8');
 const render: ((url: string) => Promise<string>) | undefined = (await import(SERVER_ENTRY)).render;
 if (!render) {
   throw new Error('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
@@ -75,7 +78,7 @@ const port = Number(process.env.PORT ?? 3000);
  * up (an encoded ..%2F), or on another root.
  *
  * @param pathname - The path of the request, still encoded.
- * @returns The content of the file, \`undefined\` when the path names none, a folder or \`index.html\`.
+ * @returns The content of the file, \`undefined\` when the path names none, a folder or the template of the pages.
  */
 async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
   try {
@@ -85,7 +88,9 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
       return undefined;
     }
 
-    return await readFile(path);
+    const content = await readFile(path);
+    // The template under another name: its content tells it on any file system
+    return content.equals(templateFile) ? undefined : content;
   } catch {
     // A path that cannot be decoded, a missing file or a folder
     return undefined;
