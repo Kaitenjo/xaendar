@@ -2,7 +2,8 @@ import { collectTabbables, deepActiveElement, type FocusableElement } from '../.
 
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds
- * it, and gives it back to the outer one once closed.
+ * it, and gives it back to the outer one once closed. A trap deactivated under another one leaves the focus to it,
+ * which gives it back in its turn: the focus ends on the same element in whatever order they are deactivated.
  */
 const ACTIVE_TRAPS = new Array<FocusTrap>();
 
@@ -37,6 +38,11 @@ export class FocusTrap implements EventListenerObject {
    */
   private _previous: FocusableElement | null = null;
   /**
+   * The element a trap deactivated under this one, which held the focus, would have given it back to: this trap gives
+   * it the focus once deactivated, whatever its own `restoreFocus`, as the other one would have after it.
+   */
+  private _owed: FocusableElement | null = null;
+  /**
    * The shadow root holding the container whose `focusin` the trap listens to while active: the one of its activation,
    * kept since `@@portal` can move the container to another one.
    */
@@ -54,7 +60,7 @@ export class FocusTrap implements EventListenerObject {
    *
    * @param active - Whether the trap keeps the focus.
    * @param restoreFocus - Whether a deactivation gives the focus back to the element holding it before, if still in the
-   *   document.
+   *   document: at once for the innermost trap, else once the traps activated after it are deactivated too.
    */
   public update(active: boolean, restoreFocus: boolean): void {
     if (active !== this._active) {
@@ -72,13 +78,20 @@ export class FocusTrap implements EventListenerObject {
         // when one of them may hold the focus already
         queueMicrotask(() => this._active && !this._holdsFocus() && this._focusFirst(true));
       } else {
-        ACTIVE_TRAPS.splice(ACTIVE_TRAPS.indexOf(this), 1);
+        const index = ACTIVE_TRAPS.indexOf(this);
+        ACTIVE_TRAPS.splice(index, 1);
         this._root?.removeEventListener('focusin', this, { capture: true });
         this._root = null;
-        const previous = this._previous;
-        this._previous = null;
-        if (restoreFocus && previous?.isConnected) {
-          previous.focus();
+        // What a trap deactivated under this one owed comes first: deactivated after this one, it would have moved the
+        // focus last
+        const target = this._owed?.isConnected ? this._owed : restoreFocus ? this._previous : null;
+        this._previous = this._owed = null;
+        const above = ACTIVE_TRAPS[index];
+        if (above) {
+          // A trap activated after this one holds the focus, and would take it back: it gives it back in its turn
+          above._owed = target ?? above._owed;
+        } else if (target?.isConnected) {
+          target.focus();
         }
       }
   

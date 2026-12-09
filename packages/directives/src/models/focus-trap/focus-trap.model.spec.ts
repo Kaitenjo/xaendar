@@ -328,4 +328,66 @@ describe('FocusTrap', () => {
     expect(tab(outer.trap, third).defaultPrevented).toBe(true);
     outer.trap.update(false, false);
   });
+
+  /**
+   * Activates the trap of a container, then the ones of the containers given, each one from the first button of the one
+   * before it, as a dialog opened by another one.
+   */
+  async function nest(...htmls: string[]) {
+    const outer = create(BUTTONS);
+    outer.opener.focus();
+    await activate(outer.trap);
+    const traps = [outer.trap];
+    for (const html of htmls) {
+      const { trap } = create(html);
+      await activate(trap);
+      traps.push(trap);
+    }
+
+    return { opener: outer.opener, container: outer.container, traps };
+  }
+
+  it('leaves the focus to the trap activated after it when deactivated first, which gives it back in its turn', async () => {
+    const { opener, traps: [outer, inner] } = await nest('<button id="x">x</button>');
+    const focus = vi.spyOn(opener, 'focus');
+
+    outer.update(false, true);
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement?.id).toBe('x');
+
+    inner.update(false, true);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('gives back the focus a trap deactivated under it owed, whatever its own restoreFocus and through the traps between them', async () => {
+    const { opener, traps: [outer, middle, inner] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+
+    outer.update(false, true);
+    middle.update(false, false);
+    expect(document.activeElement?.id).toBe('y');
+
+    inner.update(false, false);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('gives the focus back to the element holding it before itself when the trap deactivated under it did not restore it, or owed it to an element gone', async () => {
+    const first = await nest('<button id="x">x</button>');
+    first.traps[0].update(false, false);
+    first.traps[1].update(false, true);
+    expect(document.activeElement?.id).toBe('a');
+
+    document.body.replaceChildren();
+    const second = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+    second.traps[1].update(false, true);
+    second.traps[0].update(false, false);
+    second.traps[2].update(false, false);
+    expect(document.activeElement?.id).toBe('a');
+
+    document.body.replaceChildren();
+    const third = await nest('<button id="x">x</button>');
+    third.traps[0].update(false, true);
+    third.opener.remove();
+    third.traps[1].update(false, true);
+    expect(document.activeElement?.id).toBe('a');
+  });
 });
