@@ -13,7 +13,8 @@ vi.mock('../../../utils/scaffold/scaffold.utils', () => ({
   resolveStyle: vi.fn(async (style?: string) => style ?? 'css')
 }));
 
-vi.mock('../../../utils/xaendar-config/xaendar-config.utils', () => ({
+vi.mock('../../../utils/xaendar-config/xaendar-config.utils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../utils/xaendar-config/xaendar-config.utils')>(),
   readProject: vi.fn()
 }));
 
@@ -58,7 +59,7 @@ describe('generateLibrary()', () => {
   });
 
   it('exits inside a workspace, which xd add library adds libraries to', async () => {
-    vi.mocked(readProject).mockReturnValue({ dir: '/ws', configPath: '/ws/xaendar.json', config: { libs: {} } });
+    vi.mocked(readProject).mockReturnValue({ dir: '/ws', configPath: '/ws/xaendar.json', config: { libs: { '@acme/charts': { root: 'libraries/charts' } } } });
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit');
     });
@@ -67,5 +68,17 @@ describe('generateLibrary()', () => {
     await expect(generateLibrary('@acme/ui', {})).rejects.toThrow('process.exit');
     expect(error).toHaveBeenCalledWith('✖  /ws/xaendar.json declares a workspace already: add the library to it with xd add library @acme/ui.');
     expect(createFiles).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['declares no library, its last one removed', { libs: {} }],
+    ['has no libs', {}]
+  ])('creates the workspace inside a project that %s, which is no workspace', async (_, config) => {
+    vi.mocked(readProject).mockReturnValue({ dir: '/app', configPath: '/app/xaendar.json', config });
+
+    await generateLibrary('@acme/ui', { path: '/app', style: 'css' });
+
+    expect(createProjectDirectory).toHaveBeenCalledWith(resolve('/app', 'ui'));
+    expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: resolve('/app', 'ui') });
   });
 });

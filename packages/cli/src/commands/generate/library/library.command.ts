@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { toWorkspaceLibrary } from '../../../utils/library/library.utils';
 import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
-import { readProject } from '../../../utils/xaendar-config/xaendar-config.utils';
+import { isWorkspace, readProject } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { CLIENT_RENDERING, SERVER_RENDERING } from '../../new/rendering/rendering';
 import { buildStructure } from '../../new/structure/structure';
 
@@ -15,8 +15,9 @@ import { buildStructure } from '../../new/structure/structure';
  * the server, and the library is compiled for the server too.
  *
  * Exits the process with code `1`, before asking anything, when the name is not valid, when the folder is inside a
- * workspace already, which `xd add library` adds libraries to, when the folder exists and is not empty, or when the
- * closest of its parents that exists is a file (the missing ones are created).
+ * workspace already (a project declaring a library, see `isWorkspace`), which `xd add library` adds libraries to, when
+ * the folder exists and is not empty, or when the closest of its parents that exists is a file (the missing ones are
+ * created).
  *
  * @param name - The name of the package of the library.
  * @param options - Where to create the workspace (the working directory by default), the stylesheet format, and whether
@@ -27,7 +28,7 @@ export async function generateLibrary(name: string, options: { path?: string, st
   const library = toWorkspaceLibrary(name, !!options.ssr);
   const directory = resolve(options.path || process.cwd(), library.folder);
   const workspace = readProject(dirname(directory));
-  if (workspace?.config.libs) {
+  if (workspace && isWorkspace(workspace.config)) {
     console.error(`✖  ${workspace.configPath} declares a workspace already: add the library to it with xd add library ${name}.`);
     process.exit(1);
   }
