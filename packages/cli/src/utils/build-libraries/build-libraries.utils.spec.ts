@@ -147,6 +147,22 @@ describe('buildLibraries()', () => {
     ]);
   });
 
+  it('reads a dependency by its own name: a library named like a member of every object is no dependency of the others', async () => {
+    const project = writeWorkspace({
+      '@acme/ui': [{ root: 'libraries/ui' }, { dependencies: { lit: '^3.0.0' }, peerDependencies: {} }],
+      // Cast: TypeScript reads the type of a property named so from `Object`
+      constructor: [{ root: 'libraries/constructor' }, { dependencies: { '@acme/ui': '^1.0.0' } }] as [XaendarLibraryConfig, object]
+    });
+
+    await buildLibraries(project);
+
+    // Read as a member, `constructor` was a dependency of `@acme/ui` too: each one depending on the other
+    expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => [options.name, options.dependencies])).toEqual([
+      ['@acme/ui', undefined],
+      ['constructor', { '@acme/ui': resolve(dir, 'dist/ui') }]
+    ]);
+  });
+
   it('builds the libraries of the workspace the library named depends on first', async () => {
     const project = writeWorkspace({
       '@acme/ui': [{ root: 'libraries/ui' }, {}],

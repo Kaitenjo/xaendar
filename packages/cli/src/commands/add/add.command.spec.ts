@@ -72,6 +72,16 @@ describe('addCommand()', () => {
     expect(console.log).toHaveBeenCalledWith(`✔  Library "@acme/ui" added in ${root}`);
   });
 
+  it('adds a library named like a member every object inherits, which the workspace does not have', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', libs: {} }));
+
+    addCommand().parse(['library', 'constructor'], { from: 'user' });
+
+    expect(JSON.parse(readFileSync(join(workspace, 'xaendar.json'), 'utf-8')).libs).toEqual({ constructor: { root: 'libraries/constructor' } });
+    expect(console.log).toHaveBeenCalledWith(`✔  Library "constructor" added in ${join(workspace, 'libraries', 'constructor')}`);
+  });
+
   it('exits outside of a project', () => {
     vi.mocked(process.cwd).mockReturnValue(tmpdir());
     const error = stopOnExit();

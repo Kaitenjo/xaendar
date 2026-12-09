@@ -48,7 +48,8 @@ function addLibrary(name: string, options: { ssr?: boolean }): void {
 
   const library = toWorkspaceLibrary(name, !!options.ssr);
   const root = resolve(project.dir, LIBRARIES_FOLDER, library.folder);
-  if (project.config.libs?.[name] || existsSync(root)) {
+  // By its own name: a library may be named like a member every object inherits (`constructor`)
+  if ((project.config.libs && Object.hasOwn(project.config.libs, name)) || existsSync(root)) {
     console.error(`✖  The workspace has a library "${name}" already, or a folder ${root}.`);
     process.exit(1);
   }

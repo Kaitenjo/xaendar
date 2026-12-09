@@ -65,10 +65,22 @@ function createLibraryOrder(project: XaendarProject, names: readonly string[]): 
   const dependencies = new Map<string, string[]>();
   for (const { name, root } of libraries.values()) {
     const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf-8')) as { dependencies?: Record<string, string>, peerDependencies?: Record<string, string> };
-    dependencies.set(name, names.filter(other => other !== name && (packageJson.dependencies?.[other] !== undefined || packageJson.peerDependencies?.[other] !== undefined)));
+    dependencies.set(name, names.filter(other => other !== name && (declares(packageJson.dependencies, other) || declares(packageJson.peerDependencies, other))));
   }
 
   return { libraries, dependencies, visiting: new Set(), ordered: new Map() };
+}
+
+/**
+ * Tells whether the dependencies of a package declare one: by its own name, since a library may be named like a member
+ * every object inherits (`constructor`).
+ *
+ * @param dependencies - The dependencies of the package, if any.
+ * @param name - The name of the package looked for.
+ * @returns `true` if the dependencies declare the package.
+ */
+function declares(dependencies: Record<string, string> | undefined, name: string): boolean {
+  return !!dependencies && Object.hasOwn(dependencies, name);
 }
 
 /**
