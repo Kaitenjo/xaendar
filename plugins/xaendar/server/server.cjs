@@ -22316,6 +22316,7 @@ function readsContentAsText(tagName) {
 var EOF = 0;
 var TAB = 9;
 var LF = 10;
+var FF = 12;
 var CR = 13;
 var SPACE = 32;
 var DOUBLE_QUOTE = 34;
@@ -22346,6 +22347,7 @@ var z = 122;
 var LEFT_BRACE = 123;
 var RIGHT_BRACE = 125;
 var DELETE = 127;
+var BYTE_ORDER_MARK = 65279;
 
 // ../packages/compiler/src/lexer/types/token-type.enum.ts
 var TokenType = /* @__PURE__ */ ((TokenType2) => {
@@ -22438,7 +22440,27 @@ function lexAttributeValue(cursor, context) {
 
 // ../packages/compiler/src/lexer/utils/chars/chars.utils.ts
 function isNotBlank(str) {
-  return /\S/.test(str);
+  return /[^ \t\n\f\r]/.test(str);
+}
+function isAsciiWhitespace(code) {
+  return code === SPACE || code === TAB || code === LF || code === FF || code === CR;
+}
+function findContentStart(text) {
+  let start = 0;
+  while (start < text.length && isAsciiWhitespace(text.charCodeAt(start))) {
+    start++;
+  }
+  return start;
+}
+function findContentEnd(text) {
+  let end = text.length;
+  while (end > 0 && isAsciiWhitespace(text.charCodeAt(end - 1))) {
+    end--;
+  }
+  return end;
+}
+function trimAsciiWhitespace(text) {
+  return text.slice(findContentStart(text), findContentEnd(text));
 }
 function isIdentifierChar(code) {
   return code >= a && code <= z || code >= A && code <= Z || code >= ZERO && code <= NINE || code === UNDERSCORE || code === DOLLAR;
@@ -24092,15 +24114,15 @@ var Cursor = class {
   /**
    * Computes the offset (into `input`) at which each line begins.
    *
-   * The result always starts with `0` (the first line always begins at
-   * offset 0), followed by the offset immediately after every `\n`
-   * encountered in the text.
+   * The result always starts with the offset of the first line (`0`, or `1`
+   * after a byte order mark, which an editor does not count as a column),
+   * followed by the offset immediately after every `\n` encountered in the text.
    *
    * @returns An array of absolute offsets, one per line, in ascending order.
    */
   getLineStarts() {
-    const result = [0];
     const input = this.input;
+    const result = [input.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0];
     for (let i2 = 0; i2 < input.length; i2++) {
       if (input[i2] === "\n") {
         result.push(i2 + 1);
@@ -24431,11 +24453,15 @@ var Lexer = class {
   /**
    * Creates a new Lexer instance for the given template content.
    *
-   * @param _input - The full template text to tokenise.
+   * @param _input - The full template text to tokenise. A byte order mark starting it is passed over: it tells the
+   *   encoding of the file, which whoever read the file left there, and is no content of the template.
    */
   constructor(_input) {
     this._input = _input;
     this._cursor = new LexerCursor(this._input);
+    if (this._input.charCodeAt(0) === BYTE_ORDER_MARK) {
+      this._cursor.advance();
+    }
   }
   _input;
   /**
@@ -24650,7 +24676,7 @@ var Lexer = class {
 
 // ../packages/compiler/src/lexer/utils/import-header/import-header.utils.ts
 var IMPORT_STATEMENT_END = /^\}\s*from\s*(['"])[^'"]*\1(;?)/;
-var STATEMENT_SEPARATOR = /^[;\s]*$/;
+var STATEMENT_SEPARATOR = /^[; \t\n\f\r]*$/;
 function isImportSeparator(text) {
   return STATEMENT_SEPARATOR.test(text);
 }
@@ -32015,8 +32041,12 @@ function getImportInsertion(source, path, symbol) {
   }
   const { quote: quote2, semicolon } = last ?? { quote: "'", semicolon: ";" };
   const statement = `@import { ${symbol} } from ${quote2}${path}${quote2}${semicolon}`;
-  return last ? { span: { start: last.end, end: last.end }, newText: `
-${statement}` } : { span: { start: 0, end: 0 }, newText: `${statement}
+  if (last) {
+    return { span: { start: last.end, end: last.end }, newText: `
+${statement}` };
+  }
+  const start = source.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
+  return { span: { start, end: start }, newText: `${statement}
 ` };
 }
 function addToStatement(source, specifiers, symbol) {
@@ -32055,7 +32085,7 @@ function organizeImports(source, { unused, sort = false } = {}) {
   if (text === original) {
     return void 0;
   }
-  const end = text ? headerEnd : headerEnd + /^\s*/.exec(source.slice(headerEnd))[0].length;
+  const end = text ? headerEnd : headerEnd + findContentStart(source.slice(headerEnd));
   return { span: { start: first.start, end }, newText: text };
 }
 function formatImportHeader(source) {
@@ -32092,7 +32122,7 @@ function readStatements(source) {
   for (let i2 = 0; i2 < statements.length; i2++) {
     const next = statements[i2 + 1];
     const after = next ? source.slice(statements[i2].end, next.start) : SAME_LINE_COMMENTS.exec(source.slice(statements[i2].end))?.[0] ?? "";
-    statements[i2].comments = /\S/.test(after) ? after.trimEnd() : "";
+    statements[i2].comments = after.slice(0, findContentEnd(after));
   }
   return statements;
 }
@@ -32220,7 +32250,7 @@ function getKeywordContext(source, offset) {
       }
     }
   }
-  if (state === "text" /* TEXT */ && tokens.every((token) => token.type === 21 /* IMPORT */ || token.type === 22 /* IMPORT_PATH */ || token.type === 0 /* TEXT */ && /^[\s;]*$/.test(token.parts[0]))) {
+  if (state === "text" /* TEXT */ && tokens.every((token) => token.type === 21 /* IMPORT */ || token.type === 22 /* IMPORT_PATH */ || token.type === 0 /* TEXT */ && isImportSeparator(token.parts[0]))) {
     keywords.push("import");
   }
   return { keywords, span };
@@ -32321,9 +32351,9 @@ var FOLLOWING_BRANCHES = /* @__PURE__ */ new Map([
   ["try", ["catch"]],
   ["defer", ["placeholder", "loading", "error"]]
 ]);
-var NAME = /[^\s=<>/(){}"'@*]+/y;
-var NEVER = /^\s*never\s*;/;
-var TAG_NAME = /[^\s/>(]+/y;
+var NAME = /[^ \t\n\f\r=<>/(){}"'@*]+/y;
+var NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
+var TAG_NAME = /[^ \t\n\f\r/>(]+/y;
 var TemplateLayoutError = class extends Error {
 };
 function parseTemplateLayout(source) {
@@ -32337,7 +32367,7 @@ function fail(message) {
   throw new TemplateLayoutError(message);
 }
 function skipWhitespace(reader) {
-  while (reader.position < reader.source.length && /\s/.test(reader.source[reader.position])) {
+  while (isAsciiWhitespace(reader.source.charCodeAt(reader.position))) {
     reader.position++;
   }
 }
@@ -32715,6 +32745,7 @@ function expectBrace(reader, brace) {
 }
 
 // ../packages/compiler/src/lexer/utils/template-format/template-format.utils.ts
+var BYTE_ORDER_MARK2 = "\uFEFF";
 var RowBuilder = class {
   /**
    * The rows that are complete.
@@ -32758,9 +32789,10 @@ var RowBuilder = class {
   }
 };
 function formatTemplate(source, options) {
-  const text = source.replace(/\r\n?/g, "\n");
+  const mark = source.startsWith(BYTE_ORDER_MARK2) ? BYTE_ORDER_MARK2 : "";
+  const text = source.slice(mark.length).replace(/\r\n?/g, "\n");
   const header = formatImportHeader(text);
-  if (header && text.slice(0, header.start).trim()) {
+  if (header && isNotBlank(text.slice(0, header.start))) {
     return void 0;
   }
   const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
@@ -32768,13 +32800,13 @@ function formatTemplate(source, options) {
     return void 0;
   }
   const rows = printContent(atoms, 0, 0, options, true).rows;
-  const body = joinRows(rows, 0, options).trim();
+  const body = trimAsciiWhitespace(joinRows(rows, 0, options));
   const first = atoms[0];
-  const gap = first?.kind === "text" && !/\S/.test(first.value) && countLineBreaks(first.value) > 1 ? "\n\n" : "\n";
+  const gap = first && isBlankText(first) && countLineBreaks(first.value) > 1 ? "\n\n" : "\n";
   const formatted = header ? `${header.text}${body ? `${gap}${body}` : ""}
 ` : body ? `${body}
 ` : "";
-  return source.includes("\r\n") ? formatted.replace(/\n/g, "\r\n") : formatted;
+  return `${mark}${source.includes("\r\n") ? formatted.replace(/\n/g, "\r\n") : formatted}`;
 }
 function countLineBreaks(text) {
   let count = 0;
@@ -32791,7 +32823,7 @@ function joinRows(rows, level, options) {
   return rows.map((row, index) => index && row ? `${indentation}${row}` : row).join("\n");
 }
 function isBlank(text) {
-  return !/\S/.test(text);
+  return !isNotBlank(text);
 }
 function isBlankText(atom) {
   return atom.kind === "text" && isBlank(atom.value);
@@ -32923,7 +32955,7 @@ ${pad(level, options)}` : whitespace}${closing}`;
   let { rows, leadingBreak, trailingBreak } = layout;
   const isSingleLine = !leadingBreak && !trailingBreak && rows.length === 1 && !rows[0].includes("\n");
   if (isSingleLine && layout.canBreakStart && layout.canBreakEnd && (opening.multiline || openingEnd + rows[0].length + closing.length > options.printWidth)) {
-    rows = [rows[0].trim()];
+    rows = [trimAsciiWhitespace(rows[0])];
     leadingBreak = true;
     trailingBreak = true;
   }
@@ -32937,7 +32969,7 @@ function breaksAtEdge(atom, stack, edge) {
     case "comment":
       return false;
     case "text":
-      return isBlank(atom.value) ? stack || atom.value.includes("\n") : (edge === "start" ? /^\s*/ : /\s*$/).exec(atom.value)[0].includes("\n");
+      return isBlank(atom.value) ? stack || atom.value.includes("\n") : edgeWhitespace(atom.value, edge).includes("\n");
     default:
       return stack;
   }
@@ -32946,7 +32978,10 @@ function canBreakAtEdge(atom, edge) {
   if (atom?.kind === "interpolation") {
     return true;
   }
-  return atom?.kind === "text" && (isBlank(atom.value) || (edge === "start" ? /^\s/ : /\s$/).test(atom.value));
+  return atom?.kind === "text" && (isBlank(atom.value) || isAsciiWhitespace(atom.value.charCodeAt(edge === "start" ? 0 : atom.value.length - 1)));
+}
+function edgeWhitespace(value, edge) {
+  return edge === "start" ? value.slice(0, findContentStart(value)) : value.slice(findContentEnd(value));
 }
 function printContent(atoms, level, firstColumn, options, forceStack) {
   const stack = forceStack || atoms.some(isStructure);
@@ -33002,18 +33037,18 @@ function printText(value, context) {
     }
     return;
   }
-  const leading = /^\s*/.exec(value)[0];
-  const trailing = /\s*$/.exec(value)[0];
+  const leading = edgeWhitespace(value, "start");
+  const trailing = edgeWhitespace(value, "end");
   const lines = value.slice(leading.length, value.length - trailing.length).split("\n");
   if (countLineBreaks(leading)) {
     builder.breakRow(countLineBreaks(leading) > 1);
   } else {
     builder.append(leading);
   }
-  builder.append(lines[0].trimEnd());
+  builder.append(lines[0].slice(0, findContentEnd(lines[0])));
   let blank2 = false;
   for (let i2 = 1; i2 < lines.length; i2++) {
-    const line2 = lines[i2].trim();
+    const line2 = trimAsciiWhitespace(lines[i2]);
     if (line2) {
       builder.breakRow(blank2);
       builder.append(line2);
