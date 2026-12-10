@@ -27,7 +27,7 @@ The whole template language of `*.xd.component.html` files. Templates are HTML5 
 - HTML comments `<!-- … -->` in the content are dropped from the output; inside a static attribute value or an expression (`title="a<!--b-->"`, `{ '<!--' + x() }`) they are text, as in HTML.
 - An attribute value starting with `{` is bound, and holds that one expression only: to join text and values bind a template literal, ``title="{ `Hello ${name()}` }"`` (`title="{ name() } b"` is an error). A value not starting with `{` is static, its braces kept as text (`title="a { b }"` is exactly that).
 - An attribute without a value (`<div popover>`, `<input disabled />`) is empty, `popover=""`, as in HTML, in the browser and on the server; only a component or directive input needs a value, unless it declares `attribute`.
-- Whitespace-only text holding a line break is dropped: elements or interpolations on separate lines render joined (write `{ ' ' }` between them). A space between them on the same line stays: `{ first } { second }`.
+- Whitespace-only text holding a line break is dropped: elements or interpolations on separate lines render joined (write `{ ' ' }` between them). A space between them on the same line stays: `{ first } { second }`. Whitespace is the ASCII whitespace of HTML (space, tab, line break, form feed): a no-break space, written as the character or as `&nbsp;`, is content and always stays (`<td>&nbsp;</td>` keeps its text).
 
 ## Bindings and events
 
