@@ -23640,6 +23640,8 @@ function lexImport(cursor, _context) {
   let read = true;
   let importValue = "";
   let importStart = cursor.currentChar.index + 1;
+  let specifierStart = 0;
+  let specifierEnd = 0;
   const retVal = {
     state: "import-path" /* IMPORT_PATH */,
     tokens: []
@@ -23656,29 +23658,40 @@ function lexImport(cursor, _context) {
   }
   while (read) {
     switch (cursor.peek()) {
+      /*
+        Whatever whitespace is written, a line break too (a statement written on several lines), the specifier gets
+        one space: the tools compare it with the regular form of a specifier, `Name as Alias`
+      */
       case SPACE:
+      case TAB:
+      case LF:
+      case CR:
         cursor.skipSpaces();
         if (importValue && cursor.peek() !== COMMA && cursor.peek() !== RIGHT_BRACE) {
           importValue = `${importValue} `;
         }
         break;
       case COMMA:
-        addImport(retVal, cursor, importValue, importStart, lazy);
+        addImport(retVal, cursor, importValue, importStart, importValue ? { start: specifierStart, end: specifierEnd } : void 0, lazy);
         importValue = "";
         importStart = cursor.currentChar.index + 1;
         break;
       case RIGHT_BRACE:
-        addImport(retVal, cursor, importValue, importStart, lazy);
+        addImport(retVal, cursor, importValue, importStart, importValue ? { start: specifierStart, end: specifierEnd } : void 0, lazy);
         read = false;
         break;
       default:
         cursor.advance();
+        if (!importValue) {
+          specifierStart = cursor.currentChar.index;
+        }
+        specifierEnd = cursor.currentChar.index + 1;
         importValue = `${importValue}${cursor.currentChar.value}`;
     }
   }
   return retVal;
 }
-function addImport(retVal, cursor, value, start, lazy) {
+function addImport(retVal, cursor, value, start, specifierSpan, lazy) {
   const end = cursor.currentChar.index + 1;
   cursor.advance();
   const token = {
@@ -23687,7 +23700,8 @@ function addImport(retVal, cursor, value, start, lazy) {
     span: {
       start,
       end
-    }
+    },
+    specifierSpan: specifierSpan ?? { start: end, end }
   };
   if (lazy) {
     token.lazy = true;
@@ -27261,9 +27275,9 @@ function parseImport(cursor, _parseNode, _token) {
   let lazy = false;
   while (cursor.peek().type === 21 /* IMPORT */) {
     cursor.advance();
-    const { parts: [rawSpecifier], span: span2, lazy: lazySpecifier } = cursor.getCurrentToken().value;
+    const { parts: [rawSpecifier], specifierSpan, lazy: lazySpecifier } = cursor.getCurrentToken().value;
     lazy = lazySpecifier === true;
-    const specifier = parseSpecifier(rawSpecifier, cursor.findSpan(rawSpecifier.trim(), span2.start).start);
+    const specifier = parseSpecifier(rawSpecifier, specifierSpan);
     if (cursor.importedNames.has(specifier.local)) {
       throw new Error(`'${specifier.local}' is already imported: import it once, or give this import another name with as, e.g. { ${specifier.imported} as other }`, { cause: specifier.localSpan });
     }
@@ -27284,36 +27298,36 @@ function parseImport(cursor, _parseNode, _token) {
   }
   return node;
 }
-function parseSpecifier(raw, offset) {
-  const specifier = matchSpecifier(raw, offset);
+function parseSpecifier(raw, span) {
+  const specifier = matchSpecifier(raw, span);
   const { local, localSpan } = specifier;
   if (!isValidIdentifier(local)) {
     throw new Error(`'${local}' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`, { cause: localSpan });
   }
   return specifier;
 }
-function matchSpecifier(raw, offset) {
+function matchSpecifier(raw, span) {
   const trimmed = raw.trim();
   const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);
   if (namespaceMatch) {
-    return toSpecifier("*", namespaceMatch[1], offset, trimmed.length);
+    return toSpecifier("*", namespaceMatch[1], span);
   }
   const defaultMatch = trimmed.match(/^default\s+as\s+([A-Za-z_$][\w$]*)$/);
   if (defaultMatch) {
-    return toSpecifier("default", defaultMatch[1], offset, trimmed.length);
+    return toSpecifier("default", defaultMatch[1], span);
   }
   const namedMatch = trimmed.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
   if (namedMatch) {
-    return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], offset, trimmed.length);
+    return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }
   throw `Invalid import specifier "${raw}".`;
 }
-function toSpecifier(imported, local, offset, length) {
+function toSpecifier(imported, local, { start, end }) {
   return {
     imported,
     local,
-    importedSpan: { start: offset, end: offset + imported.length },
-    localSpan: { start: offset + length - local.length, end: offset + length }
+    importedSpan: { start, end: start + imported.length },
+    localSpan: { start: end - local.length, end }
   };
 }
 
@@ -33088,7 +33102,7 @@ function parseImportStatements(source) {
     const token = tokens[i2];
     switch (token.type) {
       case 21 /* IMPORT */:
-        specifiers.push(...toSpecifiers(source, token));
+        specifiers.push(...toSpecifiers(token));
         break;
       case 22 /* IMPORT_PATH */:
         statements.push({ path: token.parts[0], specifiers });
@@ -33100,10 +33114,9 @@ function parseImportStatements(source) {
   }
   return statements;
 }
-function toSpecifiers(source, { parts: [raw], span }) {
-  const trimmed = raw.trim();
+function toSpecifiers({ parts: [raw], specifierSpan }) {
   try {
-    return trimmed ? [parseSpecifier(trimmed, source.indexOf(trimmed, span.start))] : [];
+    return raw ? [parseSpecifier(raw, specifierSpan)] : [];
   } catch {
     return [];
   }
