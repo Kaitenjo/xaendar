@@ -1,4 +1,5 @@
 import type { LayoutBranch } from './layout-branch.type';
+import type { LayoutComment } from './layout-comment.type';
 
 /**
  * A control-flow block: an `@if` with its `@else if` and `@else` branches, a `@for`, a `@switch` with its cases, a
@@ -22,4 +23,8 @@ export type LayoutBlock<Body> = {
    * The branches of the block, the first one included: the cases of a `@switch`.
    */
   readonly branches: LayoutBranch<Body>[];
+  /**
+   * The comments written after the last case of a `@switch`, before its `}`; `undefined` when there are none.
+   */
+  readonly trailingComments?: LayoutComment[];
 };

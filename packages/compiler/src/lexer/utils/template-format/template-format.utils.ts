@@ -76,36 +76,71 @@ class RowBuilder {
  * content of `<pre>`, `<textarea>`, `<script>` and `<style>` are kept as written, except that the lines of a text are
  * indented again.
  *
+ * A comment stays on the line it is written on, wherever the lexer passes over one: in a content, before the first
+ * `@import` statement, among the items of a tag (written one item per line then, the comment on the line of the item it
+ * follows or on one of its own), between the branches of a block and the cases of a `@switch`. One written after what
+ * opens a group (the name of a tag, the `{` of a block or of a `@switch`) goes on the first line of the group.
+ *
  * N.B. The whitespace of a text is the one laying out a template, the ASCII whitespace of HTML (`isAsciiWhitespace`,
  * `isNotBlank`), as the lexer reads it: never `\s`, `trim()` nor `trimEnd()` on a text, which take a no-break space or
  * an ideographic space, rendered by the browser, for whitespace to remove. Only an expression is trimmed as code.
  *
  * @param source - The text of the template. A byte order mark starting it is kept where it is.
  * @param options - How to format it.
- * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed), so that
- *   it is left as the user wrote it.
+ * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed, a comment
+ *   written inside a name or between a keyword and its braces), so that it is left as the user wrote it.
  */
 export function formatTemplate(source: string, options: TemplateFormatOptions): string | undefined {
   // The mark is no content of the template, as for the lexer: read as a text, it would be written as one
   const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
   const text = source.slice(mark.length).replace(/\r\n?/g, '\n');
   const header = formatImportHeader(text);
-  if (header && isNotBlank(text.slice(0, header.start))) {
-    return undefined;
-  }
-
+  // What a template holds before its first statement is read as a content: the comments, which the lexer passes over,
+  // and the `;` that may separate the statements, the only things a header can follow
+  const prefix = text.slice(0, header ? header.start : 0);
+  const before = parseTemplateLayout(prefix);
   const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
-  if (!atoms) {
+  if (!before || !atoms) {
     return undefined;
   }
 
-  const rows = printContent(atoms, 0, 0, options, true).rows;
-  const body = trimAsciiWhitespace(joinRows(rows, 0, options));
+  const body = printDocument(atoms, options);
   const first = atoms[0];
   // A blank line is kept between the header and the template
   const gap = first && isBlankText(first) && countLineBreaks(first.value) > 1 ? '\n\n' : '\n';
-  const formatted = header ? `${header.text}${body ? `${gap}${body}` : ''}\n` : (body ? `${body}\n` : '');
+  const formatted = header ? `${printHeaderPrefix(prefix, before, options)}${header.text}${body ? `${gap}${body}` : ''}\n` : (body ? `${body}\n` : '');
   return `${mark}${source.includes('\r\n') ? formatted.replace(/\n/g, '\r\n') : formatted}`;
+}
+
+/**
+ * Writes the content of a template, or of what precedes its header, at the start of its lines.
+ *
+ * @param atoms - The content.
+ * @param options - How to format the template.
+ * @returns The text of the content, without whitespace around it.
+ */
+function printDocument(atoms: readonly LayoutAtom[], options: TemplateFormatOptions): string {
+  return trimAsciiWhitespace(joinRows(printContent(atoms, 0, 0, options, true).rows, 0, options));
+}
+
+/**
+ * Writes what a template holds before its first `@import` statement, as a content is written: what is on the line of
+ * the statement stays there, and a blank line before the statement is kept.
+ *
+ * @param prefix - The text before the first statement.
+ * @param atoms - The layout of that text.
+ * @param options - How to format the template.
+ * @returns The text to write before the header, with what separates it from the header; empty if only whitespace
+ *   precedes the header.
+ */
+function printHeaderPrefix(prefix: string, atoms: readonly LayoutAtom[], options: TemplateFormatOptions): string {
+  const end = findContentEnd(prefix);
+  if (!end) {
+    return '';
+  }
+
+  const lineBreaks = countLineBreaks(prefix.slice(end));
+  return `${printDocument(atoms, options)}${lineBreaks > 1 ? '\n\n' : lineBreaks ? '\n' : prefix.slice(end)}`;
 }
 
 /**
@@ -259,13 +294,14 @@ function quote(value: string): string {
 }
 
 /**
- * Tells whether an item is written on several lines: a conditional binding, or a directive holding one.
+ * Tells whether an item has the ones written with it go one per line: a conditional binding, written on several
+ * lines, a comment, which stays on the line it is written on, or a directive holding one of them.
  *
  * @param item - The item.
- * @returns `true` for an item written on several lines.
+ * @returns `true` for an item written with one item per line.
  */
 function isMultiline(item: LayoutItem): boolean {
-  return item.kind === 'block' || (item.kind === 'directive' && !!item.items?.some(isMultiline));
+  return item.kind === 'block' || item.kind === 'comment' || (item.kind === 'directive' && !!item.items?.some(isMultiline));
 }
 
 /**
@@ -290,6 +326,9 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
     case 'event':
       return `(${item.name})=${quote(item.value)}`;
 
+    case 'comment':
+      return item.value;
+
     case 'directive': {
       const typeArguments = item.typeArguments === undefined ? '' : `<${trimExpression(item.typeArguments)}>`;
       return `${item.prefix}${item.name}${typeArguments}${item.items ? `(${printItems(item.items, level, options, ')')}` : ''}`;
@@ -302,7 +341,7 @@ function printItem(item: LayoutItem, level: number, options: TemplateFormatOptio
 
 /**
  * Writes the items between the parentheses of a directive or the braces of a conditional binding, up to what closes
- * them: on one line, or one per line when one of them is written on several.
+ * them: on one line, or one per line when one of them is written on several or is a comment.
  *
  * @param items - The items.
  * @param level - The level the group is written at.
@@ -315,8 +354,21 @@ function printItems(items: readonly LayoutItem[], level: number, options: Templa
     return `${items.map(item => printItem(item, level, options)).join(' ')})`;
   }
 
-  const rows = items.map(item => `\n${pad(level + 1, options)}${printItem(item, level + 1, options)}`).join('');
-  return `${rows}\n${pad(level, options)}${closer}`;
+  return `${printRows(items, level + 1, options)}\n${pad(level, options)}${closer}`;
+}
+
+/**
+ * Writes items one per line, each after a line break and its indentation. A comment written on the line of what
+ * precedes it stays there, after the spaces written between them: nothing is moved next to a comment, which tells
+ * about the line it is on.
+ *
+ * @param items - The items, or the comments written before a branch of a block.
+ * @param level - The level the items are written at.
+ * @param options - How to format the template.
+ * @returns The text of the items, starting with what separates the first one from what precedes it.
+ */
+function printRows(items: readonly LayoutItem[], level: number, options: TemplateFormatOptions): string {
+  return items.map(item => `${item.kind === 'comment' && item.gap !== undefined ? item.gap : `\n${pad(level, options)}`}${printItem(item, level, options)}`).join('');
 }
 
 /**
@@ -331,7 +383,9 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
 
 /**
  * Writes a control-flow block: its `{` after the header on the same line, its content indented, its `}` indented like
- * its keyword, the `@else` branches on the line of the `}` before them, the cases of a `@switch` one per line.
+ * its keyword, the `@else` branches on the line of the `}` before them, the cases of a `@switch` one per line. The
+ * comments written between its branches stay where they are: on the line of what precedes them or on one of their own,
+ * the branch after them on a new line if it is written on one.
  *
  * @param block - The block.
  * @param level - The level the block is written at.
@@ -341,11 +395,14 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
  */
 function printBlock<Body>(block: LayoutBlock<Body>, level: number, options: TemplateFormatOptions, printBody: (body: Body, bodyLevel: number) => string): string {
   if (block.keyword === 'switch') {
-    const cases = block.branches.map(branch => `\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
-    return `@switch (${block.expression}) {${cases}\n${pad(level, options)}}`;
+    const cases = block.branches.map(branch => `${printRows(branch.comments ?? [], level + 1, options)}\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
+    return `@switch (${block.expression}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
   }
 
-  return block.branches.map(branch => printBranch(branch, level, printBody)).join(' ');
+  return block.branches.map((branch, index) => {
+    const separator = index ? `${printRows(branch.comments ?? [], level, options)}${branch.newLine ? `\n${pad(level, options)}` : ' '}` : '';
+    return `${separator}${printBranch(branch, level, printBody)}`;
+  }).join('');
 }
 
 /**
@@ -367,10 +424,10 @@ function printBlockBody(atoms: readonly LayoutAtom[], level: number, options: Te
 
 /**
  * Writes the opening tag of an element:
- * - on one line if it fits the width and has no conditional binding;
- * - otherwise, if it has no conditional binding, the items fill the lines up to the width, the next ones indented one
- *   level deeper, with the `>` or `/>` at the end of the last line;
- * - with a conditional binding, one item per line, with the `>` or `/>` on a line of its own.
+ * - on one line if it fits the width and has no conditional binding nor comment;
+ * - otherwise, if it has neither, the items fill the lines up to the width, the next ones indented one level deeper,
+ *   with the `>` or `/>` at the end of the last line;
+ * - with a conditional binding or a comment, one item per line, with the `>` or `/>` on a line of its own.
  *
  * @param element - The element.
  * @param level - The level of the element.
@@ -379,18 +436,17 @@ function printBlockBody(atoms: readonly LayoutAtom[], level: number, options: Te
  * @returns The text of the tag, whether it is written on several lines, and the column its last line ends at.
  */
 function printOpeningTag(element: LayoutElement, level: number, column: number, options: TemplateFormatOptions): { text: string, multiline: boolean, endColumn: number } {
-  const items = element.items.map(item => printItem(item, level + 1, options));
-  const closer = element.selfClosing ? ' />' : '>';
   const name = element.typeArguments === undefined ? `<${element.name}` : `<${element.name}(${trimExpression(element.typeArguments)})`;
-  const flat = `${name}${items.map(item => ` ${item}`).join('')}${closer}`;
-  const hasConditionalBinding = element.items.some(isMultiline);
-  if (!element.items.length || (!hasConditionalBinding && column + flat.length <= options.printWidth)) {
-    return { text: flat, multiline: false, endColumn: column + flat.length };
+  if (element.items.some(isMultiline)) {
+    const rows = printRows(element.items, level + 1, options);
+    return { text: `${name}${rows}\n${pad(level, options)}${element.selfClosing ? '/>' : '>'}`, multiline: true, endColumn: options.indentWidth * level + 1 };
   }
 
-  if (hasConditionalBinding) {
-    const rows = items.map(item => `\n${pad(level + 1, options)}${item}`).join('');
-    return { text: `${name}${rows}\n${pad(level, options)}${element.selfClosing ? '/>' : '>'}`, multiline: true, endColumn: options.indentWidth * level + 1 };
+  const items = element.items.map(item => printItem(item, level + 1, options));
+  const closer = element.selfClosing ? ' />' : '>';
+  const flat = `${name}${items.map(item => ` ${item}`).join('')}${closer}`;
+  if (!element.items.length || column + flat.length <= options.printWidth) {
+    return { text: flat, multiline: false, endColumn: column + flat.length };
   }
 
   const rows = [name];
@@ -421,7 +477,7 @@ function printOpeningTag(element: LayoutElement, level: number, column: number, 
  */
 function printElement(element: LayoutElement, level: number, column: number, options: TemplateFormatOptions): string {
   const opening = printOpeningTag(element, level, column, options);
-  const closing = `</${element.name}>`;
+  const closing = `</${element.closingName ?? element.name}>`;
   if (element.raw !== undefined) {
     return `${opening.text}${element.raw}${closing}`;
   }
