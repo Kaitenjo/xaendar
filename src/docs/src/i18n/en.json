@@ -3667,7 +3667,7 @@
         },
         "whitespace": {
           "title": "Whitespace",
-          "p1": "Line breaks and indentation inside a text are kept, as in HTML, and the browser collapses them into one space. The compiler drops the text made only of whitespace when it holds a line break, as between tags on separate lines, while a space between two tags or two interpolations on the same line stays.",
+          "p1": "Line breaks and indentation inside a text are kept, as in HTML, and the browser collapses them into one space. The compiler drops the text made only of whitespace when it holds a line break, as between tags on separate lines, while a space between two tags or two interpolations on the same line stays. Whitespace means spaces, tabs and line breaks: a no-break space is content, and stays wherever it is written.",
           "example1": "Five ways of writing two words",
           "li1": "the line break between two words becomes a space;",
           "li2": "the line break between two tags is dropped, with the indentation around it;",

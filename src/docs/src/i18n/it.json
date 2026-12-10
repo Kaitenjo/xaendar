@@ -3667,7 +3667,7 @@
         },
         "whitespace": {
           "title": "Spazi",
-          "p1": "Gli a capo e l’indentazione dentro un testo restano, come in HTML, e il browser li riduce a un solo spazio. Il compilatore elimina il testo fatto solo di spazi quando contiene un a capo, come tra tag su righe diverse, mentre uno spazio tra due tag o due interpolazioni sulla stessa riga resta.",
+          "p1": "Gli a capo e l’indentazione dentro un testo restano, come in HTML, e il browser li riduce a un solo spazio. Il compilatore elimina il testo fatto solo di spazi quando contiene un a capo, come tra tag su righe diverse, mentre uno spazio tra due tag o due interpolazioni sulla stessa riga resta. Per spazi si intendono gli spazi, le tabulazioni e gli a capo: uno spazio non separabile è contenuto, e resta ovunque sia scritto.",
           "example1": "Cinque modi di scrivere due parole",
           "li1": "l’a capo tra due parole diventa uno spazio;",
           "li2": "l’a capo tra due tag viene eliminato, insieme all’indentazione intorno;",
