@@ -9,12 +9,14 @@ import type { Token } from '../../types/token.type';
 export const IMPORT_STATEMENT_END = /^\}\s*from\s*(['"])[^'"]*\1(;?)/;
 
 /**
- * The text that may separate the `@import` statements: spaces, line breaks and the `;` closing a statement.
+ * The text that may separate the `@import` statements: the whitespace laying out a template (see `isAsciiWhitespace`)
+ * and the `;` closing a statement.
  */
-const STATEMENT_SEPARATOR = /^[;\s]*$/;
+const STATEMENT_SEPARATOR = /^[; \t\n\f\r]*$/;
 
 /**
  * Tells whether a text is only what separates the `@import` statements of a template: spaces, line breaks and `;`.
+ * Any other character is content, which ends the header, a no-break space too.
  *
  * @param text - The text.
  * @returns Whether the text can be in the header of a template.

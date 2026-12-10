@@ -7,8 +7,14 @@ import type { LayoutElement } from '../../types/template-layout/layout-element.t
 import type { LayoutItem } from '../../types/template-layout/layout-item.type';
 import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import { findClosing } from '../balanced-text/balanced-text.utils';
+import { findContentEnd, findContentStart, isAsciiWhitespace, isNotBlank, trimAsciiWhitespace } from '../chars/chars.utils';
 import { formatImportHeader } from '../import-organization/import-organization.utils';
 import { parseTemplateLayout } from '../template-layout/template-layout.utils';
+
+/**
+ * The byte order mark a file may start with.
+ */
+const BYTE_ORDER_MARK = '\uFEFF';
 
 /**
  * The rows of a content, as they are written.
@@ -70,15 +76,21 @@ class RowBuilder {
  * content of `<pre>`, `<textarea>`, `<script>` and `<style>` are kept as written, except that the lines of a text are
  * indented again.
  *
- * @param source - The text of the template.
+ * N.B. The whitespace of a text is the one laying out a template, the ASCII whitespace of HTML (`isAsciiWhitespace`,
+ * `isNotBlank`), as the lexer reads it: never `\s`, `trim()` nor `trimEnd()` on a text, which take a no-break space or
+ * an ideographic space, rendered by the browser, for whitespace to remove. Only an expression is trimmed as code.
+ *
+ * @param source - The text of the template. A byte order mark starting it is kept where it is.
  * @param options - How to format it.
  * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed), so that
  *   it is left as the user wrote it.
  */
 export function formatTemplate(source: string, options: TemplateFormatOptions): string | undefined {
-  const text = source.replace(/\r\n?/g, '\n');
+  // The mark is no content of the template, as for the lexer: read as a text, it would be written as one
+  const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+  const text = source.slice(mark.length).replace(/\r\n?/g, '\n');
   const header = formatImportHeader(text);
-  if (header && text.slice(0, header.start).trim()) {
+  if (header && isNotBlank(text.slice(0, header.start))) {
     return undefined;
   }
 
@@ -88,12 +100,12 @@ export function formatTemplate(source: string, options: TemplateFormatOptions): 
   }
 
   const rows = printContent(atoms, 0, 0, options, true).rows;
-  const body = joinRows(rows, 0, options).trim();
+  const body = trimAsciiWhitespace(joinRows(rows, 0, options));
   const first = atoms[0];
   // A blank line is kept between the header and the template
-  const gap = first?.kind === 'text' && !/\S/.test(first.value) && countLineBreaks(first.value) > 1 ? '\n\n' : '\n';
+  const gap = first && isBlankText(first) && countLineBreaks(first.value) > 1 ? '\n\n' : '\n';
   const formatted = header ? `${header.text}${body ? `${gap}${body}` : ''}\n` : (body ? `${body}\n` : '');
-  return source.includes('\r\n') ? formatted.replace(/\n/g, '\r\n') : formatted;
+  return `${mark}${source.includes('\r\n') ? formatted.replace(/\n/g, '\r\n') : formatted}`;
 }
 
 /**
@@ -136,13 +148,14 @@ function joinRows(rows: readonly string[], level: number, options: TemplateForma
 }
 
 /**
- * Tells whether a text holds nothing but spaces and line breaks.
+ * Tells whether a text holds nothing but the whitespace laying out a template, spaces and line breaks, which the lexer
+ * drops between two nodes: a no-break space is content.
  *
  * @param text - The text.
  * @returns `true` if the text is blank.
  */
 function isBlank(text: string): boolean {
-  return !/\S/.test(text);
+  return !isNotBlank(text);
 }
 
 /**
@@ -430,7 +443,7 @@ function printElement(element: LayoutElement, level: number, column: number, opt
   // A content that doesn't fit the line, or follows a tag written on several lines, goes on lines of its own if that changes nothing
   const isSingleLine = !leadingBreak && !trailingBreak && rows.length === 1 && !rows[0].includes('\n');
   if (isSingleLine && layout.canBreakStart && layout.canBreakEnd && (opening.multiline || openingEnd + rows[0].length + closing.length > options.printWidth)) {
-    rows = [rows[0].trim()];
+    rows = [trimAsciiWhitespace(rows[0])];
     leadingBreak = true;
     trailingBreak = true;
   }
@@ -453,7 +466,7 @@ function breaksAtEdge(atom: LayoutAtom | undefined, stack: boolean, edge: 'start
       return false;
 
     case 'text':
-      return isBlank(atom.value) ? stack || atom.value.includes('\n') : (edge === 'start' ? /^\s*/ : /\s*$/).exec(atom.value)![0].includes('\n');
+      return isBlank(atom.value) ? stack || atom.value.includes('\n') : edgeWhitespace(atom.value, edge).includes('\n');
 
     default:
       return stack;
@@ -473,7 +486,18 @@ function canBreakAtEdge(atom: LayoutAtom | undefined, edge: 'start' | 'end'): bo
     return true;
   }
 
-  return atom?.kind === 'text' && (isBlank(atom.value) || (edge === 'start' ? /^\s/ : /\s$/).test(atom.value));
+  return atom?.kind === 'text' && (isBlank(atom.value) || isAsciiWhitespace(atom.value.charCodeAt(edge === 'start' ? 0 : atom.value.length - 1)));
+}
+
+/**
+ * Returns the whitespace a text starts or ends with.
+ *
+ * @param value - The text, which is not blank.
+ * @param edge - Which end of the text to read.
+ * @returns The whitespace laying out the text at that end, empty if its content starts or ends there.
+ */
+function edgeWhitespace(value: string, edge: 'start' | 'end'): string {
+  return edge === 'start' ? value.slice(0, findContentStart(value)) : value.slice(findContentEnd(value));
 }
 
 /**
@@ -564,8 +588,8 @@ function printText(value: string, context: { builder: RowBuilder, isFirst: boole
     return;
   }
 
-  const leading = /^\s*/.exec(value)![0];
-  const trailing = /\s*$/.exec(value)![0];
+  const leading = edgeWhitespace(value, 'start');
+  const trailing = edgeWhitespace(value, 'end');
   const lines = value.slice(leading.length, value.length - trailing.length).split('\n');
 
   if (countLineBreaks(leading)) {
@@ -574,10 +598,10 @@ function printText(value: string, context: { builder: RowBuilder, isFirst: boole
     builder.append(leading);
   }
 
-  builder.append(lines[0].trimEnd());
+  builder.append(lines[0].slice(0, findContentEnd(lines[0])));
   let blank = false;
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
+    const line = trimAsciiWhitespace(lines[i]);
     if (line) {
       builder.breakRow(blank);
       builder.append(line);

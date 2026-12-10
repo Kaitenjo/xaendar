@@ -1,3 +1,4 @@
+import { BYTE_ORDER_MARK } from '../../../costants/chars.constant';
 import type { ImportInsertion } from '../../types/import-insertion.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
@@ -54,9 +55,13 @@ export function getImportInsertion(source: string, path: string, symbol: string)
 
   const { quote, semicolon } = last ?? { quote: '\'', semicolon: ';' };
   const statement = `@import { ${symbol} } from ${quote}${path}${quote}${semicolon}`;
-  return last
-    ? { span: { start: last.end, end: last.end }, newText: `\n${statement}` }
-    : { span: { start: 0, end: 0 }, newText: `${statement}\n` };
+  if (last) {
+    return { span: { start: last.end, end: last.end }, newText: `\n${statement}` };
+  }
+
+  // After the byte order mark a template may start with: written after the statement, it would be content
+  const start = source.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
+  return { span: { start, end: start }, newText: `${statement}\n` };
 }
 
 /**

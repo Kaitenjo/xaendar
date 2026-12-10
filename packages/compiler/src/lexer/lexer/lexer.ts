@@ -1,6 +1,6 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
-import { CR, LF, SPACE } from '../../costants/chars.constant';
+import { BYTE_ORDER_MARK, CR, LF, SPACE } from '../../costants/chars.constant';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { Span } from '../../types/span.type';
 import { lexAttributeValue } from '../states/lex-attribute-value/lex-attribute-value.state';
@@ -128,10 +128,18 @@ export class Lexer {
   /**
    * Creates a new Lexer instance for the given template content.
    *
-   * @param _input - The full template text to tokenise.
+   * @param _input - The full template text to tokenise. A byte order mark starting it is passed over: it tells the
+   *   encoding of the file, which whoever read the file left there, and is no content of the template.
    */
   constructor(private readonly _input: string) {
     this._cursor = new LexerCursor(this._input);
+    /*
+      N.B. Do not leave it to the text: U+FEFF is no whitespace laying out a template (see `isAsciiWhitespace`), so a
+      template saved with a byte order mark would render it, and could not start with an @import
+    */
+    if (this._input.charCodeAt(0) === BYTE_ORDER_MARK) {
+      this._cursor.advance();
+    }
   }
 
   /**

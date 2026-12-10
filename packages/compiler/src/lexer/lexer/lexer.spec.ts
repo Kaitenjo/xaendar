@@ -49,6 +49,46 @@ describe('Lexer', () => {
     expect(new Lexer('<p title="a { b }"></p>').tokenize()).toContainEqual(expect.objectContaining({ type: TokenType.ATTRIBUTE_VALUE, parts: ['a { b }'] }));
   });
 
+  describe('a byte order mark starting the template', () => {
+    it('is no content: the tokens are the ones of the template without it, their spans counting it', () => {
+      const tokens: ReadToken[] = new Lexer('\uFEFF<p>a</p>').tokenize();
+
+      expect(tokens.map(({ type, parts, span }) => [type, parts, span])).toEqual([
+        [TokenType.TAG_OPEN_NAME, ['p'], { start: 1, end: 3 }],
+        [TokenType.TAG_OPEN_END, [], { start: 3, end: 4 }],
+        [TokenType.TEXT, ['a'], { start: 4, end: 5 }],
+        [TokenType.TAG_CLOSE_NAME, ['p'], { start: 5, end: 9 }]
+      ]);
+    });
+
+    it('is left out of the text it is followed by', () => {
+      expect(new Lexer('\uFEFFHello').tokenize()).toEqual([{ type: TokenType.TEXT, parts: ['Hello'], span: { start: 1, end: 6 } }]);
+    });
+
+    it('lets the template start with its @import statements', () => {
+      const tokens: ReadToken[] = new Lexer('\uFEFF@import { Foo } from \'./foo\';\n<p>a</p>').tokenize();
+      expect(tokens.slice(0, 2).map(({ type, parts }) => [type, parts])).toEqual([[TokenType.IMPORT, ['Foo']], [TokenType.IMPORT_PATH, ['./foo']]]);
+    });
+
+    it('gives no token alone', () => {
+      expect(new Lexer('\uFEFF').tokenize()).toEqual([]);
+    });
+
+    it('is content anywhere else, a zero width no-break space the browser renders', () => {
+      expect(new Lexer('<p>\uFEFF</p>').tokenize()).toContainEqual(expect.objectContaining({ type: TokenType.TEXT, parts: ['\uFEFF'] }));
+      expect(new Lexer('\uFEFF\uFEFF<p></p>').tokenize()[0]).toEqual({ type: TokenType.TEXT, parts: ['\uFEFF'], span: { start: 1, end: 2 } });
+    });
+
+    it('is not counted as a column by the position of an error', () => {
+      expect(() => new Lexer('\uFEFF<input type=text>').tokenize()).toThrow('[Lexer] [Ln 1, Col 13] - ');
+    });
+  });
+
+  it('keeps the text made of a no-break space, which is content, and drops the whitespace laying out the template', () => {
+    const tokens: ReadToken[] = new Lexer('<tr>\n  <td>\u00A0</td>\n</tr>').tokenize();
+    expect(tokens.filter(({ type }) => type === TokenType.TEXT).map(({ parts }) => parts)).toEqual([['\u00A0']]);
+  });
+
   it('tokenizes a simple element with text content', () => {
     const tokens: ReadToken[] = new Lexer('<div>Hello</div>').tokenize();
     expect(tokens.map(t => t.type)).toEqual([

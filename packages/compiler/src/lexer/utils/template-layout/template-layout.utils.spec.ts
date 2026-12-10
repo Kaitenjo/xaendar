@@ -213,6 +213,21 @@ describe('parseTemplateLayout', () => {
     ]);
   });
 
+  it('reads a no-break space as the lexer does: a character of a name, the content of a text, never a space of the layout', () => {
+    expect(parseTemplateLayout('<p a\u00A0b="1"\tc\n#d>\u00A0</p >')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [{ kind: 'attribute', name: 'a\u00A0b', value: '1' }, { kind: 'attribute', name: 'c' }, { kind: 'ref', name: 'd' }],
+      children: [{ kind: 'text', value: '\u00A0' }]
+    }]);
+    expect(parseTemplateLayout('@switch (a) {\f@default never\t; }')).toEqual([{ kind: 'block', keyword: 'switch', expression: 'a', branches: [{ keyword: 'default', never: true }] }]);
+    // The text between the } of an @if and an @else makes the @else an orphan, and a text is no case of a @switch
+    expect(parseTemplateLayout('@if (a) { x }\u00A0@else { y }')).toBeUndefined();
+    expect(parseTemplateLayout('@switch (a) {\u00A0@case (1) { x } }')).toBeUndefined();
+    expect(parseTemplateLayout('@switch (a) { @default\u00A0never; }')).toBeUndefined();
+  });
+
   it('reads a template that does not compile as long as its tags and blocks are closed', () => {
     expect(parseTemplateLayout('<p>{ 1 +', )).toBeUndefined();
     expect(parseTemplateLayout('<unknown-tag nope="{ }">{ ?? }</unknown-tag>')).toBeDefined();

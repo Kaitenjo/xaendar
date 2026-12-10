@@ -17,6 +17,8 @@ describe('getImportInsertion', () => {
   it.each([
     ['a template without statements', '<p></p>', '@import { B } from \'./b\';\n<p></p>'],
     ['an empty template', '', '@import { B } from \'./b\';\n'],
+    ['a template starting with a byte order mark, which stays first', '\uFEFF<p></p>', '\uFEFF@import { B } from \'./b\';\n<p></p>'],
+    ['a statement following a byte order mark', '\uFEFF@import { A } from \'./a\';\n<p></p>', '\uFEFF@import { A } from \'./a\';\n@import { B } from \'./b\';\n<p></p>'],
     ['a template whose text has nothing to do with imports', 'hello', '@import { B } from \'./b\';\nhello'],
     ['a statement from another module', '@import { A } from \'./a\';\n<p></p>', '@import { A } from \'./a\';\n@import { B } from \'./b\';\n<p></p>'],
     ['quotes and semicolon following the last statement', '@import { A } from "./a"\n<p></p>', '@import { A } from "./a"\n@import { B } from "./b"\n<p></p>'],

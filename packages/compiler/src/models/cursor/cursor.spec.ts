@@ -34,6 +34,13 @@ describe('Cursor', () => {
     expect(cursor.getPositionFromCharacterIndex(0)).toBe('[Ln 1, Col 1]');
   });
 
+  it('does not count a byte order mark starting the input as a column, as an editor', () => {
+    const cursor = new Cursor('\uFEFFfoo\nbar');
+    expect(cursor.getPositionFromCharacterIndex(1)).toBe('[Ln 1, Col 1]');
+    expect(cursor.getPositionFromCharacterIndex(3)).toBe('[Ln 1, Col 3]');
+    expect(cursor.getPositionFromCharacterIndex(5)).toBe('[Ln 2, Col 1]');
+  });
+
   it('handles consecutive line breaks', () => {
     const cursor = new Cursor('a\n\nb');
     expect(cursor.getPositionFromCharacterIndex(2)).toBe('[Ln 2, Col 1]');

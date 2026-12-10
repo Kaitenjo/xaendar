@@ -503,6 +503,50 @@ describe('formatTemplate', () => {
     });
   });
 
+  describe('the characters only JavaScript reads as whitespace, which the browser renders', () => {
+    it.each([
+      ['a no-break space', '\u00A0'],
+      ['an ideographic space', '\u3000'],
+      ['a zero width no-break space', '\uFEFF']
+    ])('keeps a text made of %s', (_name, space) => {
+      expect(format(`<td>${space}</td>`)).toBe(lines(`<td>${space}</td>`));
+      expect(format(`<tr>\n<td>\n${space}\n</td>\n</tr>`)).toBe(lines('<tr>', '  <td>', `    ${space}`, '  </td>', '</tr>'));
+    });
+
+    it('keeps the no-break spaces starting and ending the lines of a text, indenting the lines before them', () => {
+      expect(format('<p>\u00A0\u00A0indented\n\u00A0next\u00A0\n   \u00A0\n last\u00A0</p>')).toBe(lines(
+        '<p>\u00A0\u00A0indented',
+        '  \u00A0next\u00A0',
+        '  \u00A0',
+        '  last\u00A0</p>'
+      ));
+    });
+
+    it('keeps a no-break space between two elements, a text that is never separated from them', () => {
+      expect(format('<b>a</b>\u00A0<div>x</div>')).toBe(lines('<b>a</b>\u00A0<div>x</div>'));
+      expect(format('<p><b>a</b>\u00A0<i>b</i></p>')).toBe(lines('<p>', '  <b>a</b>\u00A0<i>b</i>', '</p>'));
+    });
+
+    it('keeps the no-break spaces starting and ending the template', () => {
+      expect(format('\u00A0<p>a</p>\u00A0')).toBe(lines('\u00A0<p>a</p>\u00A0'));
+      expect(format(' \n\u00A0text\u00A0\n ')).toBe(lines('\u00A0text\u00A0'));
+    });
+
+    it('does not break a content that is too long at a no-break space, which a line break would not replace', () => {
+      const text = 'a text long enough to go past the width of the line it is on';
+
+      expect(format(`<p>\u00A0${text}\u00A0</p>`)).toBe(lines(`<p>\u00A0${text}\u00A0</p>`));
+      expect(format(`<p> \u00A0${text}\u00A0 </p>`)).toBe(lines('<p>', `  \u00A0${text}\u00A0`, '</p>'));
+    });
+
+    it('writes what the lexer reads as the same text', () => {
+      const source = '<ul>\n<li>\u00A0</li>\n<li>a\u00A0\n\u00A0b</li>\u00A0<li>\u3000 c</li>\n</ul>';
+      const texts = (template: string): string => JSON.stringify(parseTemplate(template), (key, value) => (key.toLowerCase().endsWith('span') ? undefined : typeof value === 'string' ? value.replace(/[ \n]+/g, ' ') : value));
+
+      expect(texts(format(source))).toBe(texts(source));
+    });
+  });
+
   describe('comments', () => {
     it('keeps them as written, on their own line when they were', () => {
       expect(format('<div>\n<!-- a\n   multi-line\n   comment -->\n<p></p></div>')).toBe(lines(
@@ -559,6 +603,12 @@ describe('formatTemplate', () => {
 
     it('formats a template that is just text', () => {
       expect(format('  hello\n   world  ')).toBe(lines('hello', 'world'));
+    });
+
+    it('keeps the byte order mark a template starts with where it is, formatting what follows it', () => {
+      expect(format('\uFEFF<div><p>a</p></div>')).toBe(`\uFEFF${lines('<div>', '  <p>a</p>', '</div>')}`);
+      expect(format('\uFEFF@import {A} from \'./a\';\r\n<p></p>')).toBe('\uFEFF@import { A } from \'./a\';\r\n<p></p>\r\n');
+      expect(format('\uFEFF')).toBe('\uFEFF');
     });
 
     it('keeps the line breaks of a template written with CRLF', () => {

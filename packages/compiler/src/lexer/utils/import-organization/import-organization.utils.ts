@@ -3,6 +3,7 @@ import type { ImportOrganizationOptions } from '../../types/import-organization-
 import type { ImportStatement } from '../../types/import-statement.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
+import { findContentEnd, findContentStart } from '../chars/chars.utils';
 import { IMPORT_STATEMENT_END, lexImportHeader } from '../import-header/import-header.utils';
 
 /**
@@ -61,7 +62,7 @@ export function organizeImports(source: string, { unused, sort = false }: Import
   }
 
   // Nothing is left of the header: the spaces following it go too, so that the template doesn't start with them
-  const end = text ? headerEnd : headerEnd + /^\s*/.exec(source.slice(headerEnd))![0].length;
+  const end = text ? headerEnd : headerEnd + findContentStart(source.slice(headerEnd));
   return { span: { start: first.start, end }, newText: text };
 }
 
@@ -122,7 +123,7 @@ function readStatements(source: string): ImportStatement[] {
   for (let i = 0; i < statements.length; i++) {
     const next = statements[i + 1];
     const after = next ? source.slice(statements[i].end, next.start) : SAME_LINE_COMMENTS.exec(source.slice(statements[i].end))?.[0] ?? '';
-    statements[i].comments = /\S/.test(after) ? after.trimEnd() : '';
+    statements[i].comments = after.slice(0, findContentEnd(after));
   }
 
   return statements;

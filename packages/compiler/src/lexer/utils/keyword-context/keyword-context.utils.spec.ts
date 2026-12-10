@@ -117,6 +117,14 @@ describe('getKeywordContext', () => {
     expect(contextOf(template)).toBe(expected);
   });
 
+  it('proposes no @import after a no-break space, which is content', () => {
+    expect(contextOf('@import { A } from \'./a\';\n\u00A0\n@')).toBe('if,for,switch,hydrate,client,try,defer,render,let@28-29');
+  });
+
+  it('proposes @import after the byte order mark a template starts with', () => {
+    expect(contextOf('\uFEFF@')).toBe('if,for,switch,hydrate,client,try,defer,render,let,import@1-2');
+  });
+
   it.each([
     ['the bindings of a tag', '<b @', 'if,switch@3-4'],
     ['a conditional binding after a @if one', '<b @if (a) { title="x" } @', 'if,switch,else,else if@25-26'],

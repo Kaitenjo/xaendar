@@ -3,6 +3,7 @@ import type { KeywordContext } from '../../types/keyword-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
+import { isImportSeparator } from '../import-header/import-header.utils';
 
 /**
  * What ends right before an offset when a keyword is being written: a `@`, then the part of the keyword written so far.
@@ -108,7 +109,7 @@ export function getKeywordContext(source: string, offset: number): KeywordContex
   }
 
   // The `@import` statements come before anything else: the text between them only holds their `;`
-  if (state === LexerState.TEXT && tokens.every(token => token.type === TokenType.IMPORT || token.type === TokenType.IMPORT_PATH || (token.type === TokenType.TEXT && /^[\s;]*$/.test(token.parts[0])))) {
+  if (state === LexerState.TEXT && tokens.every(token => token.type === TokenType.IMPORT || token.type === TokenType.IMPORT_PATH || (token.type === TokenType.TEXT && isImportSeparator(token.parts[0])))) {
     keywords.push('import');
   }
 

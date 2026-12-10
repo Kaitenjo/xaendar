@@ -13,6 +13,7 @@ import type { LayoutRender } from '../../types/template-layout/layout-render.typ
 import type { LayoutTemplateDeclaration } from '../../types/template-layout/layout-template-declaration.type';
 import type { Reader } from '../../types/template-layout/reader.type';
 import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
+import { isAsciiWhitespace } from '../chars/chars.utils';
 
 /**
  * The elements whose content is kept as written: its spaces and line breaks are part of what is rendered.
@@ -44,18 +45,22 @@ const FOLLOWING_BRANCHES: ReadonlyMap<string, readonly string[]> = new Map([
 
 /**
  * The name of an element, a directive, an attribute: what is written up to a space, a quote or a character of the syntax.
+ *
+ * N.B. The spaces are the ones laying out a template (`isAsciiWhitespace`), here and wherever this file reads
+ * whitespace, never `\s`: for the lexer a no-break space is part of a name, or the content of a text, and reading it as
+ * a space made two attributes of one and dropped a text.
  */
-const NAME = /[^\s=<>/(){}"'@*]+/y;
+const NAME = /[^ \t\n\f\r=<>/(){}"'@*]+/y;
 
 /**
  * What follows `@default` in `@default never;`, the statement closing an exhaustive `@switch`.
  */
-const NEVER = /^\s*never\s*;/;
+const NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 
 /**
  * The name of an element.
  */
-const TAG_NAME = /[^\s/>(]+/y;
+const TAG_NAME = /[^ \t\n\f\r/>(]+/y;
 
 /**
  * Thrown when a template is not written in a form its layout can be read from.
@@ -98,7 +103,7 @@ function fail(message: string): never {
  * @param reader - The reader.
  */
 function skipWhitespace(reader: Reader): void {
-  while (reader.position < reader.source.length && /\s/.test(reader.source[reader.position])) {
+  while (isAsciiWhitespace(reader.source.charCodeAt(reader.position))) {
     reader.position++;
   }
 }

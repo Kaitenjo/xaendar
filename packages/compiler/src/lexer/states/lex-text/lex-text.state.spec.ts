@@ -139,6 +139,31 @@ describe('lexText', () => {
       expect(lexInput(' {b}', context).tokens).toBeUndefined();
     });
   });
+
+  describe('characters only JavaScript reads as whitespace', () => {
+    it.each([
+      ['a no-break space', '\u00A0'],
+      ['an ideographic space', '\u3000'],
+      ['a zero width no-break space', '\uFEFF'],
+      ['a vertical tab', '\v']
+    ])('keeps a text made of %s, which the browser renders', (_name, text) => {
+      const after: LexerTransitionFunctionContext = { history: [], tokens: [{ type: TokenType.TAG_OPEN_END, parts: [], span: { start: 0, end: 1 } } as never] };
+      expect(lexInput(`${text}</td>`, after).tokens).toEqual([{ type: TokenType.TEXT, parts: [text] }]);
+    });
+
+    it('keeps a no-break space written on a line of its own, with the line breaks around it', () => {
+      expect(lexInput('\n  \u00A0\n<p>', context).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\n  \u00A0\n'] }]);
+    });
+
+    it('keeps a text made of a no-break space before the } closing a block', () => {
+      const blockContext: LexerTransitionFunctionContext = { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: [] };
+      expect(lexInput('\u00A0}', blockContext).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\u00A0'] }, { type: TokenType.BLOCK_CLOSE }]);
+    });
+
+    it('still drops a text made of the ASCII whitespace of HTML, a form feed included', () => {
+      expect(lexInput(' \t\f\n<p>', context).tokens).toBeUndefined();
+    });
+  });
 });
 
 /**

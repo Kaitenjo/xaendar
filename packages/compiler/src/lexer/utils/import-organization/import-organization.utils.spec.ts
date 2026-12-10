@@ -35,6 +35,22 @@ describe('organizeImports', () => {
     expect(organize(source, { unused: new Set([toImportKey('./a', 'A')]) })).toBe('<p></p>');
   });
 
+  it('keeps the no-break space following a header that is removed: it is content, not a space laying out the template', () => {
+    const source = '@import { A } from \'./a\';\r\n \u00A0<p></p>';
+
+    expect(organize(source, { unused: new Set([toImportKey('./a', 'A')]) })).toBe('\u00A0<p></p>');
+  });
+
+  it('reads the statements up to a no-break space, which ends the header as any content', () => {
+    const source = '@import {B} from \'./b\';\n\u00A0\n@import {A} from \'./a\';';
+
+    expect(organize(source, { sort: true })).toBe('@import { B } from \'./b\';\n\u00A0\n@import {A} from \'./a\';');
+  });
+
+  it('organizes the statements following the byte order mark a template starts with', () => {
+    expect(organize('\uFEFF@import {B, A} from \'./a\';\n<p></p>', { sort: true })).toBe('\uFEFF@import { A, B } from \'./a\';\n<p></p>');
+  });
+
   it('keeps the order of the statements and of the specifiers when it does not sort', () => {
     const source = '@import { B, A } from \'./b\';\n@import { C } from \'./a\';\n@import { D } from \'./b\';\n<p></p>';
 

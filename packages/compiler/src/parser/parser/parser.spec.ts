@@ -197,8 +197,26 @@ describe('Parser', () => {
     expect(nodes.filter(({ type }) => type === ASTNodeType.Import)).toHaveLength(2);
   });
 
+  it('accepts the @import statements of a template starting with a byte order mark, which is no content', () => {
+    const nodes = parse('\uFEFF@import { A } from \'./a\';\n<div></div>');
+
+    expect(nodes.map(({ type }) => type)).toEqual([ASTNodeType.Import, ASTNodeType.Element]);
+  });
+
+  it('keeps a text made of a no-break space as a node, and drops the whitespace laying out the template', () => {
+    const nodes = parse('<tr>\n  <td>\u00A0</td>\n  <td> </td>\n</tr>');
+
+    expect(nodes).toEqual([expect.objectContaining({
+      children: [
+        expect.objectContaining({ tagName: 'td', children: [expect.objectContaining({ type: ASTNodeType.Text, value: '\u00A0' })] }),
+        expect.objectContaining({ tagName: 'td', children: [] })
+      ]
+    })]);
+  });
+
   it.each([
     ['text', '@import { A } from \'./a\';\nhello\n@import { B } from \'./b\';'],
+    ['a no-break space, a text the browser renders', '@import { A } from \'./a\';\n\u00A0\n@import { B } from \'./b\';'],
     ['an element', '<p></p>\n@import { A } from \'./a\';'],
     ['an interpolation', '{ a }@import { A } from \'./a\';'],
     ['a block', '@if (a) { x }\n@import { A } from \'./a\';'],
