@@ -12,7 +12,7 @@ import { parseImport } from './parse-import.state';
 
 const run = (specifiers: string[]) => {
   const tokens: Token[] = [
-    ...specifiers.map<Token>((s, i) => ({ type: TokenType.IMPORT, parts: [s], span: { start: i, end: i + 1 } })),
+    ...specifiers.map<Token>((s, i) => ({ type: TokenType.IMPORT, parts: [s], span: { start: i, end: i + 1 }, specifierSpan: { start: i, end: i + 1 } })),
     { type: TokenType.IMPORT_PATH, parts: ['./x'], span: { start: 90, end: 95 } }
   ];
   const cursor = new ParserCursor('', tokens);
@@ -56,6 +56,31 @@ describe('parseImport', () => {
     // A path containing the `from` keyword is located after the keyword
     expect(node.pathSpan).toEqual({ start: 57, end: 63 });
     expect(text(node.pathSpan)).toBe('./from');
+  });
+
+  it.each([
+    ['several spaces between its words', '@import { Foo  as  Bar,   Baz  } from \'./x\';'],
+    ['a line break between its words', '@import {\n  Foo as\n    Bar,\n  Baz\n} from \'./x\';'],
+    ['the lazy modifier before the brace', '@import lazy { Foo as Bar, Baz } from \'./x\';']
+  ])('locates the names of a specifier written with %s', (_name, template) => {
+    const [node] = new Parser(template, new Lexer(template).tokenize()).parse() as ImportNode[];
+    const text = ({ start, end }: Span) => template.slice(start, end);
+
+    expect(node.specifiers.map(({ imported, local, importedSpan, localSpan }) => [text(importedSpan), text(localSpan)].join() === [imported, local].join())).toEqual([true, true]);
+    // Each name once, where the braces hold it
+    expect(node.specifiers.every(({ importedSpan, localSpan }) => importedSpan.start > template.indexOf('{') && localSpan.end < template.indexOf('}'))).toBe(true);
+    expect(node.specifiers[0].importedSpan.start).toBeLessThan(node.specifiers[0].localSpan.start);
+    expect(node.specifiers[1].importedSpan).toEqual(node.specifiers[1].localSpan);
+  });
+
+  it('locates the first name of an @import lazy between the braces, not in the modifier holding its letters', () => {
+    const template = '@import lazy { a, lazy as y } from \'./x\';';
+    const [node] = new Parser(template, new Lexer(template).tokenize()).parse() as ImportNode[];
+
+    expect(node.specifiers.map(({ importedSpan, localSpan }) => [importedSpan, localSpan])).toEqual([
+      [{ start: 15, end: 16 }, { start: 15, end: 16 }],
+      [{ start: 18, end: 22 }, { start: 26, end: 27 }]
+    ]);
   });
 
   it('throws for an invalid specifier', () => {

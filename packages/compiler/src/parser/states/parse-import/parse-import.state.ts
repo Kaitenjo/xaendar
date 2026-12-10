@@ -1,4 +1,5 @@
 import { NoArgsFunction } from '@xaendar/types';
+import type { Span } from '../../../types/span.type';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import { ImportPathToken } from '../../../lexer/types/tokens/import-path-token.type';
 import { ImportToken } from '../../../lexer/types/tokens/import-token.type';
@@ -28,9 +29,9 @@ export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
 
   while (cursor.peek().type === TokenType.IMPORT) {
     cursor.advance();
-    const { parts: [rawSpecifier], span, lazy: lazySpecifier } = cursor.getCurrentToken<ImportToken>().value;
+    const { parts: [rawSpecifier], specifierSpan, lazy: lazySpecifier } = cursor.getCurrentToken<ImportToken>().value;
     lazy = lazySpecifier === true;
-    const specifier = parseSpecifier(rawSpecifier, cursor.findSpan(rawSpecifier.trim(), span.start).start);
+    const specifier = parseSpecifier(rawSpecifier, specifierSpan);
     if (cursor.importedNames.has(specifier.local)) {
       throw new Error(`'${specifier.local}' is already imported: import it once, or give this import another name with as, e.g. { ${specifier.imported} as other }`, { cause: specifier.localSpan });
     }
@@ -61,13 +62,14 @@ export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
  * Parses a single import specifier string.
  *
  * @param raw - The raw specifier string (may include 'as' alias).
- * @param offset - The offset of the trimmed specifier in the template.
+ * @param span - Where the specifier is written in the template, from its first character to its last one (see
+ *   `ImportToken.specifierSpan`).
  * @returns An `ImportSpecifier` with `imported` and `local` fields and their spans.
  * @throws If the specifier format is invalid, or its local name is a reserved word (`class`, `default`…), which no
  *   expression could read nor the generated module import.
  */
-export function parseSpecifier(raw: string, offset: number): ImportSpecifier {
-  const specifier = matchSpecifier(raw, offset);
+export function parseSpecifier(raw: string, span: Span): ImportSpecifier {
+  const specifier = matchSpecifier(raw, span);
   const { local, localSpan } = specifier;
   if (!isValidIdentifier(local)) {
     throw new Error(`'${local}' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`, { cause: localSpan });
@@ -80,28 +82,28 @@ export function parseSpecifier(raw: string, offset: number): ImportSpecifier {
  * Reads the names of an import specifier.
  *
  * @param raw - The raw specifier string (may include 'as' alias).
- * @param offset - The offset of the trimmed specifier in the template.
+ * @param span - Where the specifier is written in the template.
  * @returns The specifier.
  * @throws If the specifier format is invalid.
  */
-function matchSpecifier(raw: string, offset: number): ImportSpecifier {
+function matchSpecifier(raw: string, span: Span): ImportSpecifier {
   const trimmed = raw.trim();
   // Namespace import: `* as ns`
   const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);
   if (namespaceMatch) {
-    return toSpecifier('*', namespaceMatch[1], offset, trimmed.length);
+    return toSpecifier('*', namespaceMatch[1], span);
   }
 
   // Default import with alias: `default as D`
   const defaultMatch = trimmed.match(/^default\s+as\s+([A-Za-z_$][\w$]*)$/);
   if (defaultMatch) {
-    return toSpecifier('default', defaultMatch[1], offset, trimmed.length);
+    return toSpecifier('default', defaultMatch[1], span);
   }
 
   // Named import with optional alias: `foo` or `foo as bar`
   const namedMatch = trimmed.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
   if (namedMatch) {
-    return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], offset, trimmed.length);
+    return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }
 
   throw `Invalid import specifier "${raw}".`;
@@ -109,19 +111,18 @@ function matchSpecifier(raw: string, offset: number): ImportSpecifier {
 
 /**
  * Describes an import specifier with the spans of its names: the exported name always starts the specifier, the local
- * alias always ends it.
+ * alias always ends it, whatever whitespace is written between them.
  *
  * @param imported - The exported name.
  * @param local - The local name.
- * @param offset - The offset of the trimmed specifier in the template.
- * @param length - The length of the trimmed specifier.
+ * @param span - Where the specifier is written in the template.
  * @returns The specifier.
  */
-function toSpecifier(imported: string, local: string, offset: number, length: number): ImportSpecifier {
+function toSpecifier(imported: string, local: string, { start, end }: Span): ImportSpecifier {
   return {
     imported,
     local,
-    importedSpan: { start: offset, end: offset + imported.length },
-    localSpan: { start: offset + length - local.length, end: offset + length }
+    importedSpan: { start, end: start + imported.length },
+    localSpan: { start: end - local.length, end }
   };
 }

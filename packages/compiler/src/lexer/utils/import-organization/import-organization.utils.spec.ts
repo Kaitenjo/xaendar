@@ -35,6 +35,13 @@ describe('organizeImports', () => {
     expect(organize(source, { unused: new Set([toImportKey('./a', 'A')]) })).toBe('<p></p>');
   });
 
+  it('removes an unused specifier written with several spaces or on several lines, read in its regular form', () => {
+    const source = '@import {\n  A  as\n    B,\n  C\n} from \'./a\';\n<p></p>';
+
+    expect(organize(source, { unused: new Set([toImportKey('./a', 'A as B')]) })).toBe('@import {\n  C\n} from \'./a\';\n<p></p>');
+    expect(organize(source, { sort: true })).toBe('@import {\n  A as B,\n  C\n} from \'./a\';\n<p></p>');
+  });
+
   it('keeps the no-break space following a header that is removed: it is content, not a space laying out the template', () => {
     const source = '@import { A } from \'./a\';\r\n \u00A0<p></p>';
 
