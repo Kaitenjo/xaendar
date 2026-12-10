@@ -32478,14 +32478,29 @@ function readLet(reader) {
   reader.position = end + 1;
   return { kind: "let", name, value: source.slice(position + 1, end) };
 }
-function readComment(reader) {
-  const end = reader.source.indexOf("-->", reader.position);
+function readComment(reader, gap) {
+  const end = reader.source.indexOf("-->", reader.position + "<!--".length);
   if (end === -1) {
     return fail("A comment is not closed");
   }
   const value = reader.source.slice(reader.position, end + 3);
   reader.position = end + 3;
-  return { kind: "comment", value };
+  return gap === void 0 || gap.includes("\n") ? { kind: "comment", value } : { kind: "comment", value, gap };
+}
+function readComments(reader, opensGroup = false) {
+  const comments = new Array();
+  for (; ; ) {
+    const start = reader.position;
+    skipWhitespace(reader);
+    const gap = reader.source.slice(start, reader.position);
+    if (!reader.source.startsWith("<!--", reader.position)) {
+      return { comments, newLine: gap.includes("\n") };
+    }
+    comments.push(readComment(reader, opensGroup && !comments.length ? void 0 : gap));
+  }
+}
+function withComments(branch, before) {
+  return before.comments.length ? { ...branch, ...before } : branch;
 }
 function readElement(reader) {
   const { source } = reader;
@@ -32521,8 +32536,12 @@ function readElement(reader) {
     element.children = readContent(reader, "tag");
   }
   reader.position += 2;
-  if (readName(reader, TAG_NAME) !== name) {
-    fail(`<${name}> is closed by another element`);
+  const closingName = readName(reader, TAG_NAME);
+  if (closingName !== name) {
+    if (closingName !== name.slice(name.indexOf(":") + 1)) {
+      fail(`<${name}> is closed by another element`);
+    }
+    element.closingName = closingName;
   }
   skipWhitespace(reader);
   if (source[reader.position] !== ">") {
@@ -32538,6 +32557,7 @@ function readItems(reader, end) {
   const { source } = reader;
   const items = new Array();
   for (; ; ) {
+    const start = reader.position;
     skipWhitespace(reader);
     const char = source[reader.position];
     if (char === void 0) {
@@ -32546,8 +32566,15 @@ function readItems(reader, end) {
     if (end === "tag" ? char === ">" || source.startsWith("/>", reader.position) : char === (end === "paren" ? ")" : "}")) {
       return items;
     }
-    items.push(readItem(reader));
+    items.push(source.startsWith("<!--", reader.position) ? readItemComment(reader, start, !items.length) : readItem(reader));
   }
+}
+function readItemComment(reader, start, isFirst) {
+  NAME.lastIndex = start - 1;
+  if (start === reader.position && NAME.test(reader.source)) {
+    fail("A comment is written in a name");
+  }
+  return readComment(reader, isFirst ? void 0 : reader.source.slice(start, reader.position));
 }
 function readItem(reader) {
   const { source, position } = reader;
@@ -32662,7 +32689,7 @@ function readBlock(reader, readBody) {
   }
   while (keyword === "if") {
     const afterBlock = reader.position;
-    skipWhitespace(reader);
+    const before = readComments(reader);
     if (!reader.source.startsWith("@else", reader.position)) {
       reader.position = afterBlock;
       break;
@@ -32674,7 +32701,7 @@ function readBlock(reader, readBody) {
     skipWhitespace(reader);
     const isElseIf = reader.source.startsWith("if", reader.position);
     reader.position += isElseIf ? 2 : 0;
-    branches.push(readBranch(reader, isElseIf ? "else if" : "else", readBody));
+    branches.push(withComments(readBranch(reader, isElseIf ? "else if" : "else", readBody), before));
   }
   return { kind: "block", keyword, branches };
 }
@@ -32682,7 +32709,7 @@ function readFollowingBranches(reader, keywords, branches, readBody) {
   const remaining = keywords.slice();
   for (; ; ) {
     const afterBlock = reader.position;
-    skipWhitespace(reader);
+    const before = readComments(reader);
     const index = remaining.findIndex((keyword2) => reader.source.startsWith(`@${keyword2}`, reader.position));
     if (index === -1) {
       reader.position = afterBlock;
@@ -32690,7 +32717,7 @@ function readFollowingBranches(reader, keywords, branches, readBody) {
     }
     const [keyword] = remaining.splice(index, 1);
     reader.position += keyword.length + 1;
-    branches.push(readBranch(reader, keyword, readBody));
+    branches.push(withComments(readBranch(reader, keyword, readBody), before));
   }
 }
 function readSwitch(reader, readBody) {
@@ -32700,10 +32727,11 @@ function readSwitch(reader, readBody) {
   expectBrace(reader, "{");
   const branches = new Array();
   for (; ; ) {
-    skipWhitespace(reader);
+    const before = readComments(reader, !branches.length);
     if (reader.source[reader.position] === "}") {
       reader.position++;
-      return { kind: "block", keyword: "switch", expression, branches };
+      const block = { kind: "block", keyword: "switch", expression, branches };
+      return before.comments.length ? { ...block, trailingComments: before.comments } : block;
     }
     if (reader.source[reader.position] !== "@") {
       fail("Only cases are expected in a @switch");
@@ -32716,23 +32744,30 @@ function readSwitch(reader, readBody) {
     const never = keyword === "default" ? NEVER.exec(reader.source.slice(reader.position)) : null;
     if (never) {
       reader.position += never[0].length;
-      branches.push({ keyword, never: true });
+      branches.push(withComments({ keyword, never: true }, before));
     } else {
-      branches.push(readBranch(reader, keyword, readBody, keyword === "case"));
+      branches.push(withComments(readBranch(reader, keyword, readBody, keyword === "case"), before));
     }
   }
+}
+function isStacked(reader) {
+  const afterValues = reader.position;
+  readComments(reader);
+  const stacked = reader.source[reader.position] === "@";
+  reader.position = afterValues;
+  return stacked;
 }
 function readBranch(reader, keyword, readBody, stackable = false) {
   skipWhitespace(reader);
   const branch = { keyword };
   if (reader.source[reader.position] === "(") {
     branch.condition = readCondition(reader);
+    if (stackable && isStacked(reader)) {
+      return branch;
+    }
     skipWhitespace(reader);
   } else if (!UNCONDITIONAL_BRANCHES.has(keyword)) {
     fail(`@${keyword} needs a condition`);
-  }
-  if (stackable && reader.source[reader.position] === "@") {
-    return branch;
   }
   expectBrace(reader, "{");
   branch.body = readBody(reader);
@@ -32806,21 +32841,30 @@ function formatTemplate(source, options) {
   const mark = source.startsWith(BYTE_ORDER_MARK2) ? BYTE_ORDER_MARK2 : "";
   const text = source.slice(mark.length).replace(/\r\n?/g, "\n");
   const header = formatImportHeader(text);
-  if (header && isNotBlank(text.slice(0, header.start))) {
-    return void 0;
-  }
+  const prefix = text.slice(0, header ? header.start : 0);
+  const before = parseTemplateLayout(prefix);
   const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
-  if (!atoms) {
+  if (!before || !atoms) {
     return void 0;
   }
-  const rows = printContent(atoms, 0, 0, options, true).rows;
-  const body = trimAsciiWhitespace(joinRows(rows, 0, options));
+  const body = printDocument(atoms, options);
   const first = atoms[0];
   const gap = first && isBlankText(first) && countLineBreaks(first.value) > 1 ? "\n\n" : "\n";
-  const formatted = header ? `${header.text}${body ? `${gap}${body}` : ""}
+  const formatted = header ? `${printHeaderPrefix(prefix, before, options)}${header.text}${body ? `${gap}${body}` : ""}
 ` : body ? `${body}
 ` : "";
   return `${mark}${source.includes("\r\n") ? formatted.replace(/\n/g, "\r\n") : formatted}`;
+}
+function printDocument(atoms, options) {
+  return trimAsciiWhitespace(joinRows(printContent(atoms, 0, 0, options, true).rows, 0, options));
+}
+function printHeaderPrefix(prefix, atoms, options) {
+  const end = findContentEnd(prefix);
+  if (!end) {
+    return "";
+  }
+  const lineBreaks = countLineBreaks(prefix.slice(end));
+  return `${printDocument(atoms, options)}${lineBreaks > 1 ? "\n\n" : lineBreaks ? "\n" : prefix.slice(end)}`;
 }
 function countLineBreaks(text) {
   let count = 0;
@@ -32868,7 +32912,7 @@ function quote(value) {
   return value.includes('"') ? `'${value}'` : `"${value}"`;
 }
 function isMultiline(item) {
-  return item.kind === "block" || item.kind === "directive" && !!item.items?.some(isMultiline);
+  return item.kind === "block" || item.kind === "comment" || item.kind === "directive" && !!item.items?.some(isMultiline);
 }
 function printItem(item, level, options) {
   switch (item.kind) {
@@ -32880,6 +32924,8 @@ function printItem(item, level, options) {
       return item.value === void 0 ? item.name : `${item.name}=${quote(formatPropertyValue(item.value))}`;
     case "event":
       return `(${item.name})=${quote(item.value)}`;
+    case "comment":
+      return item.value;
     case "directive": {
       const typeArguments = item.typeArguments === void 0 ? "" : `<${trimExpression(item.typeArguments)}>`;
       return `${item.prefix}${item.name}${typeArguments}${item.items ? `(${printItems(item.items, level, options, ")")}` : ""}`;
@@ -32892,22 +32938,28 @@ function printItems(items, level, options, closer) {
   if (closer === ")" && !items.some(isMultiline)) {
     return `${items.map((item) => printItem(item, level, options)).join(" ")})`;
   }
-  const rows = items.map((item) => `
-${pad(level + 1, options)}${printItem(item, level + 1, options)}`).join("");
-  return `${rows}
+  return `${printRows(items, level + 1, options)}
 ${pad(level, options)}${closer}`;
+}
+function printRows(items, level, options) {
+  return items.map((item) => `${item.kind === "comment" && item.gap !== void 0 ? item.gap : `
+${pad(level, options)}`}${printItem(item, level, options)}`).join("");
 }
 function printBranchHeader(branch) {
   return branch.never ? "@default never;" : `@${branch.keyword}${branch.condition === void 0 ? "" : ` (${trimExpression(branch.condition)})`}`;
 }
 function printBlock(block, level, options, printBody) {
   if (block.keyword === "switch") {
-    const cases = block.branches.map((branch) => `
+    const cases = block.branches.map((branch) => `${printRows(branch.comments ?? [], level + 1, options)}
 ${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join("");
-    return `@switch (${block.expression}) {${cases}
+    return `@switch (${block.expression}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
 ${pad(level, options)}}`;
   }
-  return block.branches.map((branch) => printBranch(branch, level, printBody)).join(" ");
+  return block.branches.map((branch, index) => {
+    const separator = index ? `${printRows(branch.comments ?? [], level, options)}${branch.newLine ? `
+${pad(level, options)}` : " "}` : "";
+    return `${separator}${printBranch(branch, level, printBody)}`;
+  }).join("");
 }
 function printBlockBody(atoms, level, options) {
   if (atoms.every(isBlankText)) {
@@ -32920,19 +32972,17 @@ ${pad(level, options)}` : ""}${joinRows(layout.rows, level, options)}${layout.tr
 ${pad(level - 1, options)}` : ""}}`;
 }
 function printOpeningTag(element, level, column, options) {
-  const items = element.items.map((item) => printItem(item, level + 1, options));
-  const closer = element.selfClosing ? " />" : ">";
   const name = element.typeArguments === void 0 ? `<${element.name}` : `<${element.name}(${trimExpression(element.typeArguments)})`;
-  const flat = `${name}${items.map((item) => ` ${item}`).join("")}${closer}`;
-  const hasConditionalBinding = element.items.some(isMultiline);
-  if (!element.items.length || !hasConditionalBinding && column + flat.length <= options.printWidth) {
-    return { text: flat, multiline: false, endColumn: column + flat.length };
-  }
-  if (hasConditionalBinding) {
-    const rows2 = items.map((item) => `
-${pad(level + 1, options)}${item}`).join("");
+  if (element.items.some(isMultiline)) {
+    const rows2 = printRows(element.items, level + 1, options);
     return { text: `${name}${rows2}
 ${pad(level, options)}${element.selfClosing ? "/>" : ">"}`, multiline: true, endColumn: options.indentWidth * level + 1 };
+  }
+  const items = element.items.map((item) => printItem(item, level + 1, options));
+  const closer = element.selfClosing ? " />" : ">";
+  const flat = `${name}${items.map((item) => ` ${item}`).join("")}${closer}`;
+  if (!element.items.length || column + flat.length <= options.printWidth) {
+    return { text: flat, multiline: false, endColumn: column + flat.length };
   }
   const rows = [name];
   let width2 = column + rows[0].length;
@@ -32951,7 +33001,7 @@ ${pad(level, options)}${element.selfClosing ? "/>" : ">"}`, multiline: true, end
 }
 function printElement(element, level, column, options) {
   const opening = printOpeningTag(element, level, column, options);
-  const closing = `</${element.name}>`;
+  const closing = `</${element.closingName ?? element.name}>`;
   if (element.raw !== void 0) {
     return `${opening.text}${element.raw}${closing}`;
   }
