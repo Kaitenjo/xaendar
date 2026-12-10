@@ -4846,7 +4846,7 @@
           "li3": "<strong>Hover</strong>: the signature and the JSDoc of components, directives, inputs, outputs and imported symbols.",
           "li4": "<strong>Go to definition</strong>: from the template to the class, the member or the symbol; from the <code>@WebComponent</code> of a component file to its template and its stylesheet.",
           "li5": "<strong>Code actions</strong>: removing an unused import, and organizing the imports (<code>source.organizeImports</code>, Alt+Shift+O): unused ones removed, statements from the same module merged, all of them sorted.",
-          "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line."
+          "li6": "<strong>Formatting</strong>: elements and blocks indented as the editor does; an opening tag longer than <code>xaendar.format.printWidth</code> (120 by default) fills each line with its items, and one holding a conditional binding or a comment is written one item per line. Only whitespace changes, never what the template renders: a space between two elements, or an interpolation and an element, written on one line is rendered, so they stay on that line. A comment stays on the line it is written on: after the binding, the <code>@case</code> or the <code>}</code> it follows, or on a line of its own."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -4856,7 +4856,7 @@
           },
           "callout2": {
             "heading": "Formatting needs closed tags",
-            "body": "Formatting works while the template does not compile, but only when all of its tags and blocks are closed: otherwise the template is left as it is."
+            "body": "Formatting works while the template does not compile, but only when all of its tags and blocks are closed: otherwise the template is left as it is. So is one holding a comment written inside a name, <code>dis&lt;!-- … --&gt;abled</code>, or between a keyword and its parentheses or braces, <code>@if (ready) &lt;!-- … --&gt; {</code>."
           }
         },
         "summary": {
