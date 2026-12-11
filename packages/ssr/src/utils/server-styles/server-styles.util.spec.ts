@@ -44,8 +44,8 @@ describe('server styles', () => {
     });
 
     it('keeps the values staying inside their declaration, with their strings, functions, brackets and escapes', () => {
-      expect(blockOf('background: url(a;b) no-repeat; --f: f(a;b); content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x')).toBe(
-        'background: url(a;b) no-repeat; --f: f(a;b); content: "a;b}{/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x;'
+      expect(blockOf('background: url(a;b) no-repeat; --f: f(a;b); content: "a;b/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x')).toBe(
+        'background: url(a;b) no-repeat; --f: f(a;b); content: "a;b/*" \'c\'; grid-area: [a] 1 / [b] 2; font-family: A\\ B; quotes: "\\"" "\\""; -webkit-x: 1; --Mixed_case-1: x;'
       );
     });
 
@@ -88,13 +88,14 @@ describe('server styles', () => {
       expect(blockOf('height: 100vh; height: 100dvh; color: red !important; color: blue')).toBe('height: 100vh; height: 100dvh; color: red !important; color: blue;');
     });
 
-    it('leaves out a value holding a brace, which the browser could read as a rule nested into the one of the element', () => {
-      const values = ['hover { background: red }', '{ a: b }', 'a{b}', 'url({)', 'url([)', 'url(/*)', '\u00D7url({)'];
+    it('leaves out a value holding a brace, in a string too, which a browser could read as the end of the rule or a rule nested into it', () => {
+      const values = ['hover { background: red }', '{ a: b }', 'a{b}', 'url({)', '\u00D7url({)', '"{}"', '<!--url(a")}*{color:red}")'];
       for (let i = 0; i < values.length; i++) {
         expect(blockOf(`a: ${values[i]}`), values[i]).toBeUndefined();
       }
 
-      expect(blockOf('content: "{}"; background: url(a.png)')).toBe('content: "{}"; background: url(a.png);');
+      expect(blockOf('content: "{}"; background: url(a.png)')).toBe('background: url(a.png);');
+      expect(blockOf('a: url([/*)')).toBe('a: url([/*);');
     });
 
     it('leaves out a URL without quotes holding what makes CSS end it at its first parenthesis, which opens no string there', () => {

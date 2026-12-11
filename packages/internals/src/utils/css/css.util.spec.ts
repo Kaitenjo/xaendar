@@ -201,14 +201,54 @@ describe('readStyleValue()', () => {
     expect(readStyleValue('Color', 'red')).toBeUndefined();
   });
 
-  it('leaves out, in a rule, a value holding a brace, or a block or a comment of a URL without quotes', () => {
-    const values = ['hover { color: red }', '{ a }', 'a } b', 'url({)', 'url([)', 'url(a/*)'];
+  it('leaves out, in a rule, a value holding a brace, in a string or a URL too, which a browser could read as the end of the rule', () => {
+    const values = ['hover { color: red }', '{ a }', 'a } b', 'url({)', 'url(a]}*/)', '"{"', '\'}\'', '<!--url(a")}*{color:red}")', 'U+1url(")}*{color:red}")'];
     for (let i = 0; i < values.length; i++) {
       expect(readStyleValue('--a', values[i], true), values[i]).toBeUndefined();
     }
 
     expect(readStyleValue('--a', '{ a }')).toBe('{ a }');
-    expect(readStyleValue('--a', 'url(a]}*/) "{" [a]', true)).toBe('url(a]}*/) "{" [a]');
+    expect(readStyleValue('content', '"}"')).toBe('"}"');
+    // Every browser reads a URL there: its brackets and comments open nothing
+    expect(readStyleValue('--a', 'url([/*) [a]', true)).toBe('url([/*) [a]');
+  });
+
+  it('reads <!-- as a token of its own, before which url( opens a URL', () => {
+    expect(readStyleValue('--a', '<!--url(a"); position: fixed; --q: ")')).toBeUndefined();
+    expect(readStyleDeclarations('--a: <!--url(a"b); color: red')).toEqual(['color', 'red']);
+    expect(readStyleDeclarations('--a: a<!--url(a;b); --b: <!-url(x")")')).toEqual(['--a', 'a<!--url(a;b)', '--b', '<!-url(x")")']);
+  });
+
+  it('leaves out a URL after a character outside ASCII older browsers take in a name, when as a function it holds a block or a comment', () => {
+    const values = ['\u00D7url(a/*)"*/); position: fixed; x: "', 'a\u00D7url(a[b)', '\u00F7url(a{b)'];
+    for (let i = 0; i < values.length; i++) {
+      expect(readStyleValue('--a', values[i]), values[i]).toBeUndefined();
+    }
+
+    expect(readStyleDeclarations('--a: \u00D7url(a[b); color: red')).toEqual(['color', 'red']);
+    expect(readStyleValue('--a', '\u00D7url(a.png)')).toBe('\u00D7url(a.png)');
+    expect(readStyleValue('--a', 'url(a/*)')).toBe('url(a/*)');
+    // A name for every reading: a function, whose comment is left open
+    expect(readStyleValue('--a', '\u00B7url(a/*)')).toBeUndefined();
+  });
+
+  it('reads a NUL as U+FFFD: part of a name, and of a URL without quotes', () => {
+    expect(readStyleValue('--a', '\0url(a/*)')).toBeUndefined();
+    expect(readStyleValue('--a', '\0url(a)')).toBe('\0url(a)');
+    expect(readStyleValue('--a', 'url(a\0b)')).toBe('url(a\0b)');
+  });
+
+  it('reads the whole escape of a URL without quotes, the white space ending a hexadecimal one included', () => {
+    expect(readStyleValue('background-image', 'url(caf\\e9 .png)')).toBe('url(caf\\e9 .png)');
+    expect(readStyleValue('--a', 'url(\\31 \\32)')).toBe('url(\\31 \\32)');
+    expect(readStyleValue('--a', 'url(a\\e9  b)')).toBeUndefined();
+  });
+
+  it('trims the white spaces of CSS only, and keeps an empty custom property', () => {
+    expect(readStyleDeclarations('color: red\u00A0; \uFEFFcolor: blue')).toEqual(['color', 'red\u00A0', '\uFEFFcolor', 'blue']);
+    expect(parseStyleDeclarations('color: red !important\u00A0; color: blue')).toEqual(['color', 'blue']);
+    expect(readStyleDeclarations('--a: ; color: ; --b:!important; color: !important')).toEqual(['--a', '', '--b', ' !important']);
+    expect(readStyleValue('--a', ' ')).toBe('');
   });
 });
 
@@ -225,6 +265,15 @@ describe('stylePriority() and styleValue()', () => {
     expect(stylePriority('red!important')).toBe('important');
     expect(stylePriority('a!b')).toBe('');
     expect(stylePriority('red !important x')).toBe('');
+    expect(stylePriority('red !important\u00A0')).toBe('');
+  });
+
+  it('match the priority with its escapes decoded, an escaped ! being none', () => {
+    expect(stylePriority('red !\\69 mportant')).toBe('important');
+    expect(styleValue('red !\\69 mportant')).toBe('red');
+    expect(stylePriority('red \\!important')).toBe('');
+    expect(stylePriority('red \\\\!important')).toBe('important');
+    expect(parseStyleDeclarations('color: red !\\69 mportant; color: blue')).toEqual(['color', 'red !important']);
   });
 
   it('read a long run of whitespace in linear time', () => {

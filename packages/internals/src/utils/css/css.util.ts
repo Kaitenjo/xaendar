@@ -142,12 +142,23 @@ export function readStyleDeclarations(text: string): string[] | undefined {
  * @param rule - Whether the value is written into the block of a rule.
  * @returns The value read back, `undefined` when it would not stay that one declaration: a `;` ends it, a comment, a
  *   block, a string or a URL it leaves open, or a backslash it ends with, would take in the declarations after it, the
- *   browser would drop it, or, in a rule, read a rule from it.
+ *   browser would drop it, or, in a rule, it holds a brace (see {@link RULE_BRACE}).
  */
 export function readStyleValue(name: string, value: string, rule = false): string | undefined {
-  const { declarations, count, closed, nestsInRule } = scanStyleDeclarations(`${name}: ${value}`);
-  return closed && count === 1 && declarations?.length === 2 && declarations[0] === name && !endsWithBackslash(declarations[1]) && !(rule && nestsInRule) ? declarations[1] : undefined;
+  const { declarations, count, closed } = scanStyleDeclarations(`${name}: ${value}`);
+  return closed && count === 1 && declarations?.length === 2 && declarations[0] === name && !endsWithBackslash(declarations[1]) && !(rule && RULE_BRACE.test(value)) ? declarations[1] : undefined;
 }
+
+/**
+ * A brace, which a value written into the block of a rule may not hold anywhere, in a string or a URL either (see
+ * {@link readStyleValue}).
+ *
+ * N.B. Deliberate: a `}` is the only character ending a rule, so a value holding none can end none, whatever a browser
+ * reads it as. Browsers have read the same text as a URL or a function (`×url(`, `\0url(`, or `U+1url(` where the
+ * tokenizer still reads ranges of Unicode), and a string ended for one is not for the other. Do not check the braces
+ * outside the strings alone.
+ */
+const RULE_BRACE = /[{}]/;
 
 /**
  * Tells whether a value ends with a backslash escaping nothing yet, which would escape the `;` written after it: one
@@ -181,11 +192,6 @@ type StyleDeclarationsScan = {
    * Whether the text ends with no comment, block, string or URL left open.
    */
   readonly closed: boolean;
-  /**
-   * Whether the text holds what the block of a rule could read as a rule or a block taking in what follows (see
-   * {@link readStyleValue}): a brace outside its strings, or a `{`, a `[` or a `/*` in a URL without quotes.
-   */
-  readonly nestsInRule: boolean;
 };
 
 /**
@@ -199,7 +205,6 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
   let declarations: string[] | undefined;
   let count = 0;
   let closed = true;
-  let nestsInRule = false;
   // The text of the declaration read up to `segment`, its comments standing for spaces
   let written = '';
   let segment = 0;
@@ -212,6 +217,9 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
   // The name written right before the character, its escapes decoded, which makes a `(` open a URL when it is `url`:
   // past three characters it can no longer be, and is no longer read
   let ident = '';
+  // Whether that name follows a character outside ASCII which older browsers still take in a name, so read it with the
+  // name as a function (see NON_ASCII_NAME_CHARACTER)
+  let afterAmbiguous = false;
   for (let i = 0; i <= text.length; i++) {
     const char = text[i];
     if (quote && char !== undefined) {
@@ -249,13 +257,23 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
       continue;
     }
 
+    if (char === '<' && text.startsWith('!--', i + 1)) {
+      // A token of its own, taking in the `--` which would otherwise start a name: `<!--url(` opens a URL
+      ident = '';
+      afterAmbiguous = false;
+      i += 3;
+      continue;
+    }
+
     if (char === '(' && ident.toLowerCase() === 'url' && !opensQuotedCssUrl(text, i + 1)) {
       let end = findCssUrlEnd(text, i + 1);
       if (end === -1) {
         invalid = true;
         end = skipBadCssUrl(text, i + 1);
-      } else {
-        nestsInRule ||= URL_NESTING.test(text.slice(i + 1, end));
+      } else if (afterAmbiguous && URL_NESTING.test(text.slice(i + 1, end))) {
+        // Read as a function, it would hold a block or a comment taking in what follows: the readings differ, the
+        // declaration is left out
+        invalid = true;
       }
 
       ident = '';
@@ -272,6 +290,7 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
 
     // `#` and `@` start a hash or an at-keyword taking in the name that follows: `#url(` and `@url(` open no URL
     ident = char === '#' || char === '@' ? char : '';
+    afterAmbiguous = char !== undefined && char >= '\x80';
     switch (char) {
       case '"':
       case '\'':
@@ -304,13 +323,11 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
 
       case '{':
         closing.push('}');
-        nestsInRule = true;
         break;
 
       case ')':
       case ']':
       case '}':
-        nestsInRule ||= char === '}';
         if (closing[closing.length - 1] === char) {
           closing.pop();
         } else {
@@ -343,7 +360,7 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
     }
   }
 
-  return { declarations, count, closed: closed && !quote && !closing.length, nestsInRule };
+  return { declarations, count, closed: closed && !quote && !closing.length };
 }
 /**
  * Adds a declaration of the text of a `style` attribute to the list (see {@link readStyleDeclarations}).
@@ -354,16 +371,18 @@ function scanStyleDeclarations(text: string): StyleDeclarationsScan {
  * @returns The declarations.
  */
 function addDeclaration(declarations: string[] | undefined, writtenName: string, writtenValue: string): string[] | undefined {
-  const trimmedName = writtenName.trim();
-  const trimmed = writtenValue.trim();
+  const trimmedName = trimCss(writtenName);
+  const trimmed = trimCss(writtenValue);
   const important = findImportant(trimmed);
   const value = important === -1 ? trimmed : `${trimmed.slice(0, important)} !important`;
-  if (!trimmedName || !value || value === ' !important') {
+  const written = trimmedName.includes('\\') ? decodeCssEscapes(trimmedName) : trimmedName;
+  const custom = written.startsWith('--');
+  // A custom property may be empty, a property of CSS not
+  if (!trimmedName || (!custom && (!value || value === ' !important'))) {
     return declarations;
   }
 
-  const written = trimmedName.includes('\\') ? decodeCssEscapes(trimmedName) : trimmedName;
-  const name = written.startsWith('--') ? written : written.toLowerCase();
+  const name = custom ? written : written.toLowerCase();
   if (!declarations) {
     return [name, value];
   }
@@ -459,8 +478,8 @@ export function styleValue(value: string): string {
 }
 
 /**
- * Finds the priority a value of a style property ends with: `!important`, matched case-insensitively, with the
- * whitespace around the `!` and after it.
+ * Finds the priority a value of a style property ends with: `!important`, matched case-insensitively and with its
+ * escapes decoded (`!\69 mportant`), with the white spaces of CSS around the `!` and after it; an escaped `!` is none.
  *
  * N.B. It scans the value from its last `!`, in linear time: the regular expression `/\s*!\s*important\s*$/i` it replaces
  * tried the whitespace from every offset, quadratic in a long run of spaces, and a value bound to a style may come from a
@@ -471,11 +490,17 @@ export function styleValue(value: string): string {
  */
 function findImportant(value: string): number {
   const bang = value.lastIndexOf('!');
-  return bang !== -1 && value.slice(bang + 1).trim().toLowerCase() === 'important' ? value.slice(0, bang).trimEnd().length : -1;
+  if (bang === -1 || endsWithBackslash(value.slice(0, bang))) {
+    return -1;
+  }
+
+  const priority = trimCss(value.slice(bang + 1));
+  return (priority.includes('\\') ? decodeCssEscapes(priority) : priority).toLowerCase() === 'important' ? trimCssEnd(value.slice(0, bang)).length : -1;
 }
 
 /**
- * What a URL without quotes holds that a function would read as a block or a comment (see {@link readStyleValue}).
+ * What a URL without quotes holds that a function would read as a block or a comment: a browser taking in a name the
+ * character before `url` reads a function (see {@link NON_ASCII_NAME_CHARACTER}).
  */
 const URL_NESTING = /[{[]|\/\*/;
 
@@ -498,10 +523,11 @@ const NAME_CHARACTER = /^[\w-]$/;
  * A code unit outside ASCII that can be part of a name of CSS: a non-ASCII ident code point of CSS Syntax, a surrogate
  * standing for a code point past U+FFFF, all of which are.
  *
- * N.B. Deliberate: CSS Syntax took any character outside ASCII before, and older browsers still do. `×url(` is then a
- * function for one, a delimiter followed by a URL for the other: the name ends there, so that a value is kept only when
- * both readings stay in the declaration (a URL without quotes ends at the `)` a function would end at). Do not take
- * every character outside ASCII again.
+ * N.B. Deliberate: CSS Syntax took any character outside ASCII before, and browsers still do (Chromium did in 2026).
+ * `×url(` is then a function for one, a delimiter followed by a URL for the other: the name ends there, and a URL after
+ * such a character is kept only when both readings stay in the declaration, without a `{`, a `[` or a `/*` a function
+ * would read as a block or a comment (see {@link URL_NESTING}; a URL without quotes ends at the `)` a function would end
+ * at). Do not take every character outside ASCII again.
  */
 const NON_ASCII_NAME_CHARACTER = /^(?:‌|‍|[·À-ÖØ-öø-ͽͿ-῿‿⁀⁰-↏Ⰰ-⿯、-\uDFFF豈-﷏ﷰ-�])$/;
 
@@ -513,6 +539,37 @@ const NON_ASCII_NAME_CHARACTER = /^(?:‌|‍|[·À-ÖØ-öø-ͽͿ-῿‿⁀⁰-
  */
 function isCssWhitespace(char: string | undefined): boolean {
   return char === ' ' || char === '\t' || isCssLineBreak(char);
+}
+
+/**
+ * Removes the white spaces of CSS around a text (see {@link isCssWhitespace}), and no other: unlike `trim`, which also
+ * removes a no-break space or a byte order mark, characters CSS reads as part of a name or a value.
+ *
+ * @param text - The text.
+ * @returns The text without its white spaces of CSS around it.
+ */
+function trimCss(text: string): string {
+  let start = 0;
+  while (isCssWhitespace(text[start])) {
+    start++;
+  }
+
+  return trimCssEnd(text.slice(start));
+}
+
+/**
+ * Removes the white spaces of CSS ending a text (see {@link trimCss}).
+ *
+ * @param text - The text.
+ * @returns The text without its white spaces of CSS at the end.
+ */
+function trimCssEnd(text: string): string {
+  let end = text.length;
+  while (isCssWhitespace(text[end - 1])) {
+    end--;
+  }
+
+  return text.slice(0, end);
 }
 
 /**
@@ -602,14 +659,14 @@ function decodeCssEscapes(text: string): string {
 }
 
 /**
- * Tells whether a character can be part of a name of CSS: a letter, a digit, `-`, `_`, or a character outside of
- * ASCII CSS Syntax counts as such (see {@link NON_ASCII_NAME_CHARACTER}).
+ * Tells whether a character can be part of a name of CSS: a letter, a digit, `-`, `_`, a NUL, which CSS reads as
+ * U+FFFD, or a character outside of ASCII CSS Syntax counts as such (see {@link NON_ASCII_NAME_CHARACTER}).
  *
  * @param char - The character, a code unit.
  * @returns `true` for a character of a name.
  */
 function isCssNameCharacter(char: string): boolean {
-  return NAME_CHARACTER.test(char) || NON_ASCII_NAME_CHARACTER.test(char);
+  return NAME_CHARACTER.test(char) || char === '\0' || NON_ASCII_NAME_CHARACTER.test(char);
 }
 
 /**
@@ -661,7 +718,8 @@ function findCssUrlEnd(text: string, start: number): number {
           return text[i + 1] === undefined ? text.length : -1;
         }
 
-        i++;
+        // The whole escape, the white space ending a hexadecimal one included (`caf\e9 .png`)
+        i = findCssEscapeEnd(text, i + 1) - 1;
         break;
 
       default:
@@ -706,11 +764,11 @@ function skipBadCssUrl(text: string, start: number): number {
 
 /**
  * Tells whether a character cannot be printed, which makes a URL without quotes holding it a bad URL: a control but the
- * white spaces (U+0000 to U+0008, U+000B, U+000E to U+001F), or DELETE.
+ * white spaces (U+0001 to U+0008, U+000B, U+000E to U+001F), or DELETE. Not a NUL, which CSS reads as U+FFFD.
  *
  * @param code - The code of the character.
  * @returns `true` for a character that cannot be printed.
  */
 function isNonPrintable(code: number): boolean {
-  return code <= 0x08 || code === 0x0b || (code >= 0x0e && code <= 0x1f) || code === 0x7f;
+  return (code >= 0x01 && code <= 0x08) || code === 0x0b || (code >= 0x0e && code <= 0x1f) || code === 0x7f;
 }
