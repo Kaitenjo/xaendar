@@ -4,7 +4,7 @@ $ xd prerender
 
 # "ssr": {}
 $ xd build
-✖  Missing ssr.entry in /projects/shop/xaendar.json: expected a string.
+✖  Missing ssr.entry in /projects/shop/xaendar.json: expected the path of a module, without its extension.
 
 # A comma after the last field: { "name": "shop", }, on three lines
 $ xd start
