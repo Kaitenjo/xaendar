@@ -15,7 +15,8 @@ const NOT_A_NAME = /[\s:]/;
 /**
  * Reads the parts a template exposes to `::part()` (see `ComponentParts`): the ones of the static `part` of its
  * elements, the ones toggled by `part.name`, the ones a static `exportparts` forwards, by the name it gives them, the
- * branches of the conditional bindings included. A `part` or an `exportparts` computed by an expression, or a `@render`
+ * branches of the conditional bindings included. The attributes are read as the element gets them: `attr.exportparts`
+ * writes `exportparts`, and the browser reads the name of an attribute in any case. A `part` or an `exportparts` computed by an expression, or a `@render`
  * of a template the template does not declare, which the code using the component gives, makes the parts open.
  *
  * @param ast - The top-level nodes of the template.
@@ -31,14 +32,15 @@ export function collectTemplateParts(ast: readonly ASTNode[]): ComponentParts {
   };
   const read = (attributes: readonly AttributeNode[], partBindings: readonly PartBindingNode[], conditionalBindings: readonly ConditionalBindingNode[]) => {
     for (let i = 0; i < attributes.length; i++) {
-      const { name, value } = attributes[i];
-      if (name !== 'part' && name !== 'exportparts') {
+      const { name, attribute, value } = attributes[i];
+      const key = (attribute ?? name).toLowerCase();
+      if (key !== 'part' && key !== 'exportparts') {
         continue;
       }
 
       if (typeof value !== 'string') {
         open = true;
-      } else if (name === 'part') {
+      } else if (key === 'part') {
         splitClasses(value)?.forEach(add);
       } else {
         parseExportParts(value, 0).forEach(({ outer }) => add(outer));

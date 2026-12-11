@@ -26,10 +26,10 @@ const STYLE_BINDING_RE = /^style\.([^.]*)(?:\.([^.]*))?$/;
 const KEY_EVENT_RE = /^key(?:down|up)\.((?:[^.]*\.)*)([^.]*)$/;
 
 /**
- * Matches the static value of an `exportparts` written up to an offset: the name of the attribute, the quote opening
- * its value, and its text so far, without the quote closing it.
+ * Matches the static value of an `exportparts` written up to an offset, also as `attr.exportparts` and in any case: the
+ * name of the attribute, the quote opening its value, and its text so far, without the quote closing it.
  */
-const EXPORT_PARTS_RE = /(?:^|[\s({])(exportparts)\s*=\s*(["'])([^"'{}]*)$/;
+const EXPORT_PARTS_RE = /(?:^|[\s({])((?:attr\.)?exportparts)\s*=\s*(["'])([^"'{}]*)$/i;
 
 /**
  * The detail of the completion of a content template, by the kind of the query reading it.
@@ -518,7 +518,7 @@ export async function getTemplateExportPartsCompletions(templatePath: string, so
   const value = match[3];
   const nameEnd = match.index + match[0].indexOf(match[1]) + match[1].length;
   const context = getBindingContext(source, nameEnd);
-  if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== 'exportparts') {
+  if (context?.kind !== 'attribute' || context.directive !== undefined || source.slice(context.span.start, nameEnd) !== match[1]) {
     return undefined;
   }
 

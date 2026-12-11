@@ -421,6 +421,8 @@ describe('getTemplateExportPartsCompletions', () => {
     expect(await completionsOf('<my-child label="a" exportparts="')).toEqual(['label@33-33', 'icon@33-33']);
     expect(await completionsOf('<my-child label="a" exportparts="label: text, ic')).toEqual(['icon@46-48']);
     expect(await completionsOf('<my-child exportparts=\'lab')).toEqual(['label@23-26', 'icon@23-26']);
+    expect(await completionsOf('<my-child attr.exportparts="')).toEqual(['label@28-28', 'icon@28-28']);
+    expect(await completionsOf('<my-child EXPORTPARTS="ic')).toEqual(['label@23-25', 'icon@23-25']);
   }, TIMEOUT);
 
   it('proposes nothing for the name a part is forwarded by, nor outside the value of an exportparts of a component', async () => {

@@ -44,7 +44,8 @@ export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: reado
 }
 
 /**
- * Gives the static `exportparts` of an element, the ones of the branches of its conditional bindings included.
+ * Gives the static `exportparts` of an element, the ones of the branches of its conditional bindings included, written
+ * `attr.exportparts` or in any case too, as the element gets it.
  *
  * @param attributes - The attributes of the element, or of a branch.
  * @param conditionalBindings - Its conditional bindings.
@@ -54,7 +55,7 @@ export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: reado
 function collectExportParts(attributes: readonly AttributeNode[], conditionalBindings: readonly ConditionalBindingNode[], found = new Array<AttributeNode>()): AttributeNode[] {
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i];
-    if (attribute.name === 'exportparts' && attribute.valueSpan) {
+    if ((attribute.attribute ?? attribute.name).toLowerCase() === 'exportparts' && attribute.valueSpan) {
       found.push(attribute);
     }
   }
