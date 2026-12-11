@@ -42,6 +42,18 @@ describe('Lexer', () => {
   });
 
   it.each([
+    ['<div @if\t(a) { class="x" } @else\n{ class="y" }></div>'],
+    ['<div @if\r\n(a) { class="x" } @else if\n(b) { class="y" } @else\r{ class="y" }></div>'],
+    ['<div @switch\n(a) { @case\t(1) { class="x" } @default\n{ class="y" } }></div>'],
+    ['<div @switch (a) { @case (1) { class="x" } @default\nnever; }></div>'],
+    ['<div @@tip(@if\n(a) { text="x" } @else\t{ text="y" })></div>']
+  ])('reads the keyword of a conditional binding followed by a tab or a line break as one followed by a space: %s', template => {
+    const read = (text: string) => new Lexer(text).tokenize().map(({ type, ...token }) => ({ type, parts: 'parts' in token ? token.parts : [] }));
+
+    expect(read(template)).toEqual(read(template.replace(/[\t\r\n]+/g, ' ')));
+  });
+
+  it.each([
     ['a keyword cut at its @', 'text @', { start: 5, end: 6 }],
     ['an @ alone', '@', { start: 0, end: 1 }],
     ['an @import cut before its list', '@import x', { start: 8, end: 9 }],
