@@ -5412,8 +5412,8 @@
       "fix": "Risolvi ciò che il messaggio indica, o scegli un altro --path."
     },
     "✖  ENOENT: no such file or directory, open '<path>'": {
-      "cause": "Il file system ha rifiutato ciò che un comando ha chiesto, per il motivo che indica, dicendo che cosa ha fatto e dove: un file che il comando legge e che manca (il tsconfig.json del progetto per xd add library), una cartella in cui l’utente non può scrivere (EACCES), un percorso che passa per un file (ENOTDIR) o per un link che non porta da nessuna parte (EEXIST).",
-      "fix": "Risolvi ciò che il messaggio indica: crea il file mancante, cambia i permessi della cartella, o dai al comando un altro percorso."
+      "cause": "Il file system ha rifiutato ciò che un comando ha chiesto, per il motivo che indica, dicendo che cosa ha fatto e dove: un file che il comando legge e che manca (il tsconfig.json del progetto per xd add library), una cartella in cui l’utente non può scrivere (EACCES), un percorso che passa per un file (ENOTDIR) o per un link che non porta da nessuna parte (EEXIST), un disco pieno (ENOSPC, in una scrittura, che non indica alcun percorso), la cartella in cui si trova il terminale rimossa dopo che vi è entrato (uv_cwd).",
+      "fix": "Risolvi ciò che il messaggio indica: crea il file mancante, cambia i permessi della cartella, libera spazio sul disco, torna in una cartella che esiste, o dai al comando un altro percorso."
     },
     "✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)": {
       "cause": "Un xaendar.json che non è JSON: una virgola dopo l’ultimo campo, un commento, un nome senza virgolette. Il messaggio di JSON.parse indica dove smette di essere JSON.",
