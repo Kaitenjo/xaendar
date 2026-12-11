@@ -25,13 +25,30 @@ describe('Lexer', () => {
     ['the cast of a parameter of an event never closed', '<p (click)="go($event as MouseEvent', 21],
     ['a closing tag never closed', '<p>x</p></p', 8],
     ['an @import list never closed', "@import { Foo from './foo';\n<p>text</p>", 8],
-    ['a lazy @import list never closed', '<p>x</p>@import lazy { Foo', 16]
+    ['a lazy @import list never closed', '<p>x</p>@import lazy { Foo', 16],
+    ['an @import cut after its list', '@import { Foo }', 15],
+    ['an @import cut after its list and a space', '@import { Foo } ', 15],
+    ['an @import cut after its from', '@import { Foo } from', 15],
+    ['an @import cut before the quote of its path', '@import { Foo } from ', 15],
+    ['an @import cut after the quote of its path', '@import { Foo } from \'', 15],
+    ['the path of an @import never closed', '@import { Foo } from \'./foo', 15],
+    ['the path of an @import never closed, written with double quotes', '@import { Foo } from "./foo', 15],
+    ['the path of a lazy @import never closed', '@import lazy { Foo } from \'./foo', 20],
+    ['the path of a second @import never closed', '@import { Foo } from \'./foo\';\n@import { Bar } from \'./bar', 45]
   ])('throws for the end of the template inside %s, instead of dropping it', (_description, template, start) => {
     expect(() => new Lexer(template).tokenize()).toThrow(expect.objectContaining({ detail: 'Unexpected end of the template: a tag, an interpolation or an @import is not closed', span: { start, end: template.length } }));
   });
 
   it.each(['<p>x</p>', 'text', '<p>{ a }</p>', '@render row()', '@if (a) { x }', '@let x = 1;', '@import { A } from \'./a\'', '<br />'])('tokenizes "%s", ending outside of any construct', template => {
     expect(() => new Lexer(template).tokenize()).not.toThrow();
+  });
+
+  it('ends in the path of an @import cut before its end while tolerant, its names read', () => {
+    const { tokens, state, error } = new Lexer('@import { Foo, Bar } from \'./fo').tokenizeTolerant();
+
+    expect(error).toBeUndefined();
+    expect(state).toBe(LexerState.IMPORT_PATH);
+    expect(tokens.map(({ type }) => type)).toEqual([TokenType.IMPORT, TokenType.IMPORT]);
   });
 
   it('keeps reading the tokens of a template ending inside a construct while tolerant', () => {
