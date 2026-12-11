@@ -8,7 +8,7 @@ import { typeCheckFor } from './type-check-for.state';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse()[0] as ForNode;
 const processNode: ProcessNode = () => [{ text: 'child;' }];
-const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
+const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (0 extends 1 & T ? unknown : [globalThis.Extract<T, string>] extends [never] ? unknown : never)): T extends number ? number[] : T => iterable as never)';
 
 describe('typeCheckFor', () => {
   it('emits a for...of loop declaring the item and the implicit variables as the values they are', () => {

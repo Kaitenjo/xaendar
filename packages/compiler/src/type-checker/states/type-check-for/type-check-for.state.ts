@@ -14,9 +14,15 @@ import { typeCheckScope } from '../../utils/scope/scope.utils';
  * the values `_forItems` iterates at runtime, so any other value (a string, `null`, an object) is reported on the
  * iterable itself, and it types a number `n` as the `number[]` it is turned into at runtime (`0, 1, ..., n - 1`),
  * leaving an iterable untouched: `for...of` types the item of an array, of a `Set`, of a generator, and the entries of a
- * `Map`, `[key, value]`. Being distributive, a `number | Item[]` iterable gives items typed `number | Item`.
+ * `Map`, `[key, value]`. The return type being distributive, a `number | Item[]` iterable gives items typed
+ * `number | Item`.
+ *
+ * N.B.: the test refusing a string reads the whole type (`[Extract<T, string>] extends [never]`) rather than
+ * distributing over it: distributed, a `string | string[]` iterable gave `never | unknown`, that is `unknown`, and the
+ * string `_forItems` throws for at runtime went through. `0 extends 1 & T` is true of `any` alone, which stays
+ * accepted as it is by every other check.
  */
-const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
+const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (0 extends 1 & T ? unknown : [globalThis.Extract<T, string>] extends [never] ? unknown : never)): T extends number ? number[] : T => iterable as never)';
 
 /**
  * Name of the variable of the `for...of` loop holding each value of the iterable: the item alias is declared

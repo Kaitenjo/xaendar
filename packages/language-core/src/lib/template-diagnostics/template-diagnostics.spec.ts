@@ -851,6 +851,61 @@ describe('getTemplateDiagnostics narrowed signals', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the iterable of a @for', () => {
+  beforeAll(() => {
+    project.write('src/listing.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-listing\', templateUrl: \'./listing.html\' })',
+      'export class Listing extends CustomElement {',
+      '  declare text: string;',
+      '  declare either: string | string[];',
+      '  declare kind: \'a\' | \'b\';',
+      '  declare several: string | number | Set<string>;',
+      '  declare count: number;',
+      '  declare mixed: number | { id: number }[];',
+      '  declare tags: Set<string>;',
+      '  declare entries: Map<string, number>;',
+      '  declare anything: any;',
+      '  take(value: number | { id: number }): void { }',
+      '  pick(name: string, value?: number): void { }',
+      '}',
+      ''
+    ].join('\n'));
+  });
+
+  /**
+   * Analyzes a source as the template of `Listing` and returns its diagnostics as the text they are reported on and their message.
+   */
+  const diagnoseListing = async (source: string) => {
+    const analysis = await analyzeTemplate(project.path('src/listing.html'), source, new Map([[project.path('src/listing.ts'), ['Listing']]]));
+    return getTemplateDiagnostics(analysis).map(({ span, message }) => [source.slice(span.start, span.end), message]);
+  };
+
+  it.each([
+    ['text', 'string'],
+    ['either', 'string | string[]'],
+    ['kind', '"a" | "b"'],
+    ['several', 'string | number | Set<string>']
+  ])('reports the iterable %s, a string at runtime for some of its values, which _forItems throws for', async (name, type) => {
+    const source = `@for (item of ${name}; track $index) { a }`;
+
+    expect(await diagnoseListing(source)).toEqual([
+      [source, expect.stringContaining(`Argument of type '${type}' is not assignable to parameter of type 'never'.`)]
+    ]);
+  }, TIMEOUT);
+
+  it('accepts a number, an iterable, a union of them and any, typing their items', async () => {
+    expect(await diagnoseListing([
+      '@for (index of count; track index) { { take(index) } }',
+      '@for (item of mixed; track $index) { { take(item) } }',
+      '@for (tag of tags; track tag) { { pick(tag) } }',
+      '@for (entry of entries; track entry[0]) { { pick(entry[0], entry[1]) } }',
+      '@for (item of anything; track item.id) { { pick(item.name) } }',
+      '@for (letter of [...text]; track $index) { { pick(letter) } }'
+    ].join('\n'))).toEqual([]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics host directives', () => {
   beforeAll(() => {
     project.write('src/field.ts', [
