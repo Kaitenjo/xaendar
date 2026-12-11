@@ -4,8 +4,6 @@ import { resolve } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
-  accessSync: vi.fn(),
-  constants: { R_OK: 4, W_OK: 2, X_OK: 1 },
   lstatSync: vi.fn(),
   mkdirSync: vi.fn(),
   readdirSync: vi.fn(),

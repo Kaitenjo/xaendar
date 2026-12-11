@@ -1,10 +1,9 @@
-import { accessSync, lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// No `accessSync`: whether the user may write in a folder is never asked, only the file system tells
 vi.mock('node:fs', () => ({
-  accessSync: vi.fn(),
-  constants: { R_OK: 4, W_OK: 2, X_OK: 1 },
   lstatSync: vi.fn(),
   mkdirSync: vi.fn(),
   readdirSync: vi.fn(),
@@ -85,7 +84,7 @@ describe('checkProjectDirectory()', () => {
   }
 
   beforeEach(() => {
-    vi.mocked(accessSync).mockReset();
+    vi.mocked(readdirSync).mockReset();
     vi.mocked(readdirSync).mockReturnValue([]);
   });
 
@@ -96,9 +95,7 @@ describe('checkProjectDirectory()', () => {
     expect(checkProjectDirectory(resolve('/projects/empty'))).toEqual([]);
     expect(lstatSync).toHaveBeenNthCalledWith(1, resolve('/projects/apps/shop'), { throwIfNoEntry: false });
     expect(statSync).toHaveBeenNthCalledWith(1, resolve('/projects'), { throwIfNoEntry: false });
-    // The parent is written in, the folder itself read too
-    expect(accessSync).toHaveBeenNthCalledWith(1, resolve('/projects'), 3);
-    expect(accessSync).toHaveBeenNthCalledWith(2, resolve('/projects/empty'), 7);
+    // Only the folder itself is read, to tell whether it is empty
     expect(readdirSync).toHaveBeenCalledExactlyOnceWith(resolve('/projects/empty'));
     expect(mkdirSync).not.toHaveBeenCalled();
   });
@@ -121,7 +118,6 @@ describe('checkProjectDirectory()', () => {
     expect(() => checkProjectDirectory(resolve('/projects/notes.txt/app'))).toThrow('process.exit');
     expect(error).toHaveBeenNthCalledWith(1, `✖  Cannot create project: ${resolve('/projects/app')} is not a directory`);
     expect(error).toHaveBeenNthCalledWith(2, `✖  Cannot create project: ${resolve('/projects/notes.txt')} is not a directory`);
-    expect(accessSync).not.toHaveBeenCalled();
     expect(readdirSync).not.toHaveBeenCalled();
   });
 
@@ -157,16 +153,16 @@ describe('checkProjectDirectory()', () => {
     expect(error).toHaveBeenCalledWith(`✖  Cannot create project: ${root} does not exist`);
   });
 
-  it('exits when the closest folder that exists cannot be written in', () => {
+  it('exits with the error of the file system when the folder exists and cannot be read', () => {
     const error = stopOnExit();
-    existing(resolve('/projects'));
-    vi.mocked(accessSync).mockImplementation(() => {
-      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    const locked = resolve('/projects/locked');
+    existing(resolve('/projects'), locked);
+    vi.mocked(readdirSync).mockImplementation(() => {
+      throw Object.assign(new Error(`EACCES: permission denied, scandir '${locked}'`), { code: 'EACCES', syscall: 'scandir' });
     });
 
-    expect(() => checkProjectDirectory(resolve('/projects/apps/shop'))).toThrow('process.exit');
-    expect(error).toHaveBeenCalledWith(`✖  Cannot create project: no permission to write in ${resolve('/projects')}`);
-    expect(readdirSync).not.toHaveBeenCalled();
+    expect(() => checkProjectDirectory(locked)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Cannot create project: EACCES: permission denied, scandir '${locked}'`);
   });
 });
 
@@ -174,7 +170,6 @@ describe('createProjectDirectory()', () => {
   const folder = { isDirectory: () => true } as ReturnType<typeof statSync>;
 
   beforeEach(() => {
-    vi.mocked(accessSync).mockReset();
     vi.mocked(mkdirSync).mockReset();
     vi.mocked(lstatSync).mockImplementation(path => path === resolve('/projects') || path === resolve('/projects/empty') ? folder : undefined);
     vi.mocked(statSync).mockReturnValue(folder);
@@ -200,14 +195,17 @@ describe('createProjectDirectory()', () => {
     expect(mkdirSync).not.toHaveBeenCalled();
   });
 
-  it('exits with the error of the file system when a folder cannot be created', () => {
+  it.each([
+    ['ENOENT: no such file or directory, mkdir \'/proc/apps\''],
+    ['EACCES: permission denied, mkdir \'/projects/apps\'']
+  ])('exits with the error of the file system when a folder cannot be created: %s', message => {
     const error = stopOnExit();
     vi.mocked(mkdirSync).mockImplementationOnce(() => {
-      throw new Error('ENOENT: no such file or directory, mkdir \'/proc/apps\'');
+      throw new Error(message);
     });
 
     expect(() => createProjectDirectory(resolve('/projects/apps/shop'))).toThrow('process.exit');
-    expect(error).toHaveBeenCalledWith('✖  Cannot create project: ENOENT: no such file or directory, mkdir \'/proc/apps\'');
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Cannot create project: ${message}`);
     expect(mkdirSync).toHaveBeenCalledExactlyOnceWith(resolve('/projects/apps'));
   });
 });

@@ -1,4 +1,4 @@
-import { accessSync, constants, lstatSync, mkdirSync, readdirSync, statSync, writeFileSync, type Stats } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync, type Stats } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { generateComponent } from '../../commands/generate/component/component.command';
 import { promptStyle } from '../../commands/new/prompt-style/prompt-style';
@@ -30,10 +30,14 @@ export async function resolveStyle(style: string | undefined): Promise<Style> {
 
 /**
  * Checks, before anything is asked or written, that a project can be created in a folder: the folder must be empty or
- * missing, and the closest part of its path that exists must be a folder the user may write in (the missing ones are
- * created with it). A link leading nowhere, or to itself, exists and is no folder.
+ * missing, and the closest part of its path that exists must be a folder (the missing ones are created with it). A link
+ * leading nowhere, or to itself, exists and is no folder.
  *
- * Exits the process with code `1` otherwise.
+ * N.B. Whether the user may write in the folder is not asked: `access()` answers for the real user and without its
+ * capabilities, so it refused a folder the command can write in (a setuid launcher, `CAP_DAC_OVERRIDE`). Only the file
+ * system tells, when the folders are created (see {@link createProjectDirectory}). Do not check it here.
+ *
+ * Exits the process with code `1` otherwise, also when the folder exists and cannot be read.
  *
  * @param path - The absolute path of the folder of the project.
  * @returns The folders of the path that are missing, the closest to the root first.
@@ -60,20 +64,39 @@ export function checkProjectDirectory(path: string): string[] {
     process.exit(1);
   }
 
-  try {
-    // The folder itself is read too, to tell whether it is empty
-    accessSync(existing, existing === path ? constants.R_OK | constants.W_OK | constants.X_OK : constants.W_OK | constants.X_OK);
-  } catch {
-    console.error(`✖  Cannot create project: no permission to write in ${existing}`);
-    process.exit(1);
-  }
-
-  if (existing === path && readdirSync(path).length) {
+  if (existing === path && readDirectory(path).length) {
     console.error(`✖  Cannot create project: target directory is not empty: ${path}`);
     process.exit(1);
   }
 
   return missing;
+}
+
+/**
+ * Lists what the folder of a project holds, to tell whether it is empty.
+ *
+ * Exits the process with code `1` when the folder cannot be read, with the reason the file system gives.
+ *
+ * @param path - The absolute path of the folder.
+ * @returns The names of what the folder holds.
+ */
+function readDirectory(path: string): string[] {
+  try {
+    return readdirSync(path);
+  } catch (error) {
+    return failProject(error);
+  }
+}
+
+/**
+ * Prints a failure of the file system as the error of a project that cannot be created, and exits the process with
+ * code `1`.
+ *
+ * @param error - The error of the file system, whose message names what failed and where.
+ */
+function failProject(error: unknown): never {
+  console.error(`✖  Cannot create project: ${(error as Error).message}`);
+  process.exit(1);
 }
 
 /**
@@ -96,7 +119,8 @@ function readEntry(path: string, read: typeof statSync): Stats | undefined {
  * Creates the folder of a project with its missing parents, once checked again (see {@link checkProjectDirectory}): it
  * may have been created, filled or replaced while the style was asked.
  *
- * Exits the process with code `1` when it cannot be created.
+ * Exits the process with code `1` when it cannot be created, with the reason the file system gives: a parent the user
+ * may not write in, no room left.
  *
  * @param path - The absolute path of the folder of the project.
  */
@@ -108,8 +132,7 @@ export function createProjectDirectory(path: string): void {
       mkdirSync(missing[i]);
     }
   } catch (error) {
-    console.error(`✖  Cannot create project: ${(error as Error).message}`);
-    process.exit(1);
+    failProject(error);
   }
 }
 
