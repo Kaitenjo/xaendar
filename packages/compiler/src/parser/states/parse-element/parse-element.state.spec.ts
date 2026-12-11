@@ -269,6 +269,14 @@ describe('parseElement', () => {
       expect(() => parse(template)).toThrow(`Attribute "${name}" is bound more than once on <${template.slice(1, template.indexOf(' '))}>`);
     });
 
+    it.each([
+      ['letters beyond ASCII', '<p data-É="a" data-é="b"></p>', ['data-É', 'data-é']],
+      ['the Kelvin sign and a k', '<p \u212A="a" k="b"></p>', ['\u212A', 'k']]
+    ])('tells apart the attributes of a native element differing by the case of %s, which the parser of the browser keeps apart', (_description, template, names) => {
+      const [node] = parse(template) as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(names);
+    });
+
     it('tells apart the attributes of a custom element differing by their case, which may be inputs', () => {
       const [node] = parse('<my-el userName="a" username="b"></my-el>') as ElementNode[];
       expect(node.attributes.map(({ name }) => name)).toEqual(['userName', 'username']);

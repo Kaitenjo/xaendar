@@ -3,7 +3,7 @@ import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../parser/parser';
 import type { AttributeNode } from '../../types/nodes/attribute-node.type';
 import type { ElementNode } from '../../types/nodes/element-node.type';
-import { assertUniqueAttributes, assertUniqueInBranches } from './unique-attributes.utils';
+import { assertUniqueAttributes, assertUniqueInBranches, readAttributeName } from './unique-attributes.utils';
 
 /**
  * Parses the element of a template.
@@ -22,6 +22,14 @@ describe('assertUniqueAttributes', () => {
 
     const duplicated = elementOf('<my-el title="a" @if (cond()) { attr.title="b" }></my-el>');
     expect(() => assertUniqueAttributes(duplicated.attributes, duplicated.conditionalBindings, attributeKey, key => `"${key}" twice`)).toThrow('"title" twice');
+  });
+});
+
+describe('readAttributeName', () => {
+  it('writes the ASCII letters of a name in lower case and the other ones as written, as the parser of the browser does', () => {
+    expect(readAttributeName('aria-Label')).toBe('aria-label');
+    expect(readAttributeName('data-ÉTÉ')).toBe('data-ÉtÉ');
+    expect(readAttributeName('\u212A')).toBe('\u212A');
   });
 });
 

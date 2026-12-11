@@ -17,7 +17,7 @@ import type { StructuralDirectiveNode } from '../../../parser/types/nodes/struct
 import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding-node.type';
 import type { SwitchBindingNode } from '../../../parser/types/nodes/switch-binding-node.type';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
-import { assertUniqueAttributes } from '../../../parser/utils/unique-attributes/unique-attributes.utils';
+import { assertUniqueAttributes, readAttributeName } from '../../../parser/utils/unique-attributes/unique-attributes.utils';
 import type { ComponentContentTemplateMetadata } from '../../../types/component-content-template-metadata.type';
 import type { ComponentEventMetadata } from '../../../types/component-event-metadata.type';
 import { ComponentMetadata } from '../../../types/component-metadata.type';
@@ -416,7 +416,7 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
     node.attributes,
     node.conditionalBindings,
     // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
-    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${(attribute ?? name).toLowerCase()}`,
+    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${readAttributeName(attribute ?? name)}`,
     key => {
       const name = key.slice('attr.'.length);
       return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
@@ -432,7 +432,7 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
  * @throws If an attribute is written twice.
  */
 function assertUniqueForeignAttributes(node: ElementNode): void {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => (attribute ?? name).toLowerCase(), name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => readAttributeName(attribute ?? name), name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
 }
 
 /**

@@ -34,7 +34,7 @@ import { isStructuralElement } from '../../utils/scope-declarations/scope-declar
 import { assertStandardTemplate, serializeTemplateContent } from '../../utils/template-content/template-content.utils';
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
 import { parseTypeArguments } from '../../utils/type-arguments/type-arguments.utils';
-import { assertUniqueAttributes, assertUniqueInBranches } from '../../utils/unique-attributes/unique-attributes.utils';
+import { assertUniqueAttributes, assertUniqueInBranches, readAttributeName } from '../../utils/unique-attributes/unique-attributes.utils';
 import { assertAttributeCase, parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseConditionalBinding } from '../parse-conditional-binding/parse-conditional-binding.state';
@@ -556,10 +556,10 @@ function isIsAttribute({ name }: AttributeNode): boolean {
  * two attributes of the HTML of the server differing by their case it keeps the first.
  *
  * @param attribute - The attribute.
- * @returns The name of the attribute it writes, in lower case.
+ * @returns The name of the attribute it writes, as the parser of the browser reads it (see `readAttributeName`).
  */
 function nativeAttributeKey({ name, attribute }: AttributeNode): string {
-  return (attribute ?? name).toLowerCase();
+  return readAttributeName(attribute ?? name);
 }
 
 /**

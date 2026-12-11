@@ -41,6 +41,18 @@ export function assertUniqueAttributes(attributes: AttributeNode[], conditionalB
 }
 
 /**
+ * Returns the name the parser of the browser gives to an attribute written with a name, as `setAttribute` does on an
+ * HTML element: its ASCII letters in lower case, any other letter as written, so that `data-É` and `data-é`, or `K`
+ * (the Kelvin sign) and `k`, are two attributes, which `toLowerCase` would make one.
+ *
+ * @param name - The name of the attribute, as written.
+ * @returns The name of the attribute.
+ */
+export function readAttributeName(name: string): string {
+  return name.replace(/[A-Z]+/g, letters => letters.toLowerCase());
+}
+
+/**
  * Runs a uniqueness check on every branch of a list of conditional bindings.
  *
  * The branches of a conditional binding are mutually exclusive, so they can declare the same names.

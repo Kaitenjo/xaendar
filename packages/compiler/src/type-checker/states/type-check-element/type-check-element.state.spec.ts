@@ -880,6 +880,13 @@ describe('typeCheckElement', () => {
       expect(() => typeCheckElement(parse('<sl-button Title="a" title="b"></sl-button>'), processNode, context)).toThrow('Attribute "title" is written more than once on <sl-button>: it is not a component imported in the template');
     });
 
+    it('tells apart the attributes differing by the case of letters beyond ASCII, which the parser of the browser keeps apart', () => {
+      expect(() => run('<my-el title="{ 1 }" data-É="a" data-é="b"></my-el>', component)).not.toThrow();
+      const context = new TypeCheckContext();
+      context.addCustomElementPatterns('sl-*');
+      expect(() => typeCheckElement(parse('<sl-button \u212A="a" k="b"></sl-button>'), processNode, context)).not.toThrow();
+    });
+
     it('throws on a custom element of another library, which has no input', () => {
       const context = new TypeCheckContext();
       context.addCustomElementPatterns('sl-*');
