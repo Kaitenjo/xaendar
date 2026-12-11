@@ -223,6 +223,35 @@ describe('parseTemplateLayout', () => {
     ]);
   });
 
+  it('reads a @ and a * written in a name as the lexer does: characters of the name, which open an item only where one starts', () => {
+    expect(parseTemplateLayout('<p a@@tip @@tip@@tip @@a*b(x="1") *when@x c*d="3" id="a"@@e\u00A0@@f></p>')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [
+        { kind: 'attribute', name: 'a@@tip' },
+        { kind: 'directive', prefix: '@@', name: 'tip@@tip' },
+        { kind: 'directive', prefix: '@@', name: 'a*b', items: [{ kind: 'attribute', name: 'x', value: '1' }] },
+        { kind: 'directive', prefix: '*', name: 'when@x' },
+        { kind: 'attribute', name: 'c*d', value: '3' },
+        { kind: 'attribute', name: 'id', value: 'a' },
+        { kind: 'directive', prefix: '@@', name: 'e\u00A0@@f' }
+      ],
+      children: []
+    }]);
+    expect(parseTemplateLayout('<p class="x"\u00A0@@tip @if (a) { b@c }></p>')).toEqual([{
+      kind: 'element',
+      name: 'p',
+      selfClosing: false,
+      items: [
+        { kind: 'attribute', name: 'class', value: 'x' },
+        { kind: 'attribute', name: '\u00A0@@tip' },
+        { kind: 'block', keyword: 'if', branches: [{ keyword: 'if', condition: 'a', body: [{ kind: 'attribute', name: 'b@c' }] }] }
+      ],
+      children: []
+    }]);
+  });
+
   it('reads a no-break space as the lexer does: a character of a name, the content of a text, never a space of the layout', () => {
     expect(parseTemplateLayout('<p a\u00A0b="1"\tc\n#d>\u00A0</p >')).toEqual([{
       kind: 'element',
@@ -427,6 +456,12 @@ describe('parseTemplateLayout', () => {
     ['a comment between the values of a case and its braces', '@switch (a) { @case (1) <!-- note --> { } }'],
     ['a comment between a keyword and its braces', '@if (a) { } @else <!-- note --> { }'],
     ['a comment between an attribute and its value', '<p a=<!-- note -->"1"></p>'],
+    ['a comment in the name of a directive', '<p @@ti<!-- note -->p></p>'],
+    ['a comment after the name of a directive', '<p @@tip<!-- a > b -->></p>'],
+    ['a comment after the name of a directive, before its bindings', '<p *whe<!-- note -->n(value="{ok}")></p>'],
+    ['a comment after the name of a directive, before another item', '<p @@tip<!-- a > b --> id="a"></p>'],
+    ['a comment after an @ written in a name', '<p a@<!-- note -->b></p>'],
+    ['a comment between the type arguments of a directive and its bindings', '<p @@tip<string><!-- note -->(a="1")></p>'],
     ['an interpolation that is not closed', '{ a'],
     ['a block that is not closed', '@if (a) { text'],
     ['a keyword that opens no block', '@foo (a) { }'],

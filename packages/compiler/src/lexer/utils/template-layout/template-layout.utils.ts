@@ -47,8 +47,17 @@ const FOLLOWING_BRANCHES: ReadonlyMap<string, readonly string[]> = new Map([
  * N.B. The spaces are the ones laying out a template (`isAsciiWhitespace`), here and wherever this file reads
  * whitespace, never `\s`: for the lexer a no-break space is part of a name, or the content of a text, and reading it as
  * a space made two attributes of one and dropped a text.
+ *
+ * N.B. A `@` or a `*` opens an item only where one starts: inside a name the lexer reads them as part of it
+ * (`a@@tip` is one attribute, `@@tip*when` one directive), so the name goes on over them. Ended there, the name was
+ * written apart from what follows it: a directive the template did not apply.
  */
-const NAME = /[^ \t\n\f\r=<>/(){}"'@*]+/y;
+const NAME = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
+
+/**
+ * A character a name goes on over (see {@link NAME}).
+ */
+const NAME_CHAR = /[^ \t\n\f\r=<>/(){}"']/;
 
 /**
  * What follows `@default` in `@default never;`, the statement closing an exhaustive `@switch`.
@@ -480,8 +489,7 @@ function readItems(reader: Reader, end: 'tag' | 'paren' | 'brace'): LayoutItem[]
  * @throws If the comment is not closed, or follows a name without a space between them.
  */
 function readItemComment(reader: Reader, start: number, isFirst: boolean): LayoutComment {
-  NAME.lastIndex = start - 1;
-  if (start === reader.position && NAME.test(reader.source)) {
+  if (start === reader.position && NAME_CHAR.test(reader.source[start - 1])) {
     fail('A comment is written in a name');
   }
 
@@ -638,7 +646,8 @@ function readDirective(reader: Reader): LayoutDirective {
   reader.position += prefix.length;
   const directive: { -readonly [Key in keyof LayoutDirective]: LayoutDirective[Key] } = { kind: 'directive', prefix, name: readName(reader, NAME) };
 
-  if (source[reader.position] === '<') {
+  // A `<!--` opens a comment, which the lexer passes over in the name: the items reject it there (`readItemComment`)
+  if (source[reader.position] === '<' && !source.startsWith('<!--', reader.position)) {
     const end = findClosing(source, reader.position);
     if (end === undefined) {
       return fail('The type arguments of a directive are not closed');

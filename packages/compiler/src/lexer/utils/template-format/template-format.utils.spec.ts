@@ -713,6 +713,35 @@ describe('formatTemplate', () => {
     it('does not format a template whose comment is written right after a name, which the lexer reads on after it', () => {
       expect(formatTemplate('<p a<!-- note -->b="1"></p>', options)).toBeUndefined();
     });
+
+    it.each([
+      ['in its name', '<span @@ti<!-- c1 -->p></span>'],
+      ['after its name, holding a >', '<p id="a" <!-- why --> @@tip<!-- a > b -->></p>'],
+      ['after its name, ended by a second >', '<p <!-- x --> @@tip<!--->c-->></p>'],
+      ['in the name of a structural one', '<p <!-- x --> *whe<!-- c -->n(value="{ok}")></p>'],
+      ['after its name, before another item', '<p @@tip<!-- a > b --> id="a"></p>'],
+      ['after its name, before the end of the tag', '<div @@tip<!-- c2 -->\n></div>']
+    ])('does not format a template whose comment is written on a directive %s, instead of reading it as its type arguments', (_description, template) => {
+      expect(new Lexer(template).tokenize()).not.toHaveLength(0);
+      expect(formatTemplate(template, options)).toBeUndefined();
+    });
+
+    it.each([
+      ['an attribute holding @@', '<p   a@@tip></p>', '<p a@@tip></p>'],
+      ['a directive holding @@', '<b   @@tip@@tip></b>', '<b @@tip@@tip></b>'],
+      ['a directive holding a *', '<p   @@tip*when()></p>', '<p @@tip*when()></p>'],
+      ['a structural directive holding a @', '<p   *when@x(y="2")   c*d="3"></p>', '<p *when@x(y="2") c*d="3"></p>'],
+      ['an attribute starting with a no-break space', '<p class="x"\u00A0@@tip></p>', '<p class="x" \u00A0@@tip></p>'],
+      ['an attribute of a conditional binding holding a @', '<p @if (a) {b@c}></p>', '<p\n  @if (a) {\n    b@c\n  }\n></p>']
+    ])('keeps %s one name, as the lexer reads it', (_description, template, expected) => {
+      expect(format(template)).toBe(lines(expected));
+      expect(tokensOf(lines(expected))).toEqual(tokensOf(template));
+    });
+
+    it('keeps a comment written after the type arguments or the bindings of a directive', () => {
+      expect(format('<p @@tip<string><!-- c --> id="a"></p>')).toBe(lines('<p', '  @@tip<string><!-- c -->', '  id="a"', '></p>'));
+      expect(format('<p @@tip(a="1")<!-- c -->></p>')).toBe(lines('<p', '  @@tip(a="1")<!-- c -->', '></p>'));
+    });
   });
 
   describe('comments between the branches of a block', () => {
