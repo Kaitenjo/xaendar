@@ -24655,7 +24655,14 @@ function isInlineNodeStart(state) {
 }
 
 // ../packages/compiler/src/lexer/lexer/lexer.ts
-var UNANNOUNCED_STATES = /* @__PURE__ */ new Set(["tag-open-name" /* TAG_OPEN_NAME */, "tag-close" /* TAG_CLOSE */, "interpolation" /* INTERPOLATION */, "cast" /* CAST */, "import" /* IMPORT */]);
+var UNANNOUNCED_STATES = /* @__PURE__ */ new Set([
+  "tag-open-name" /* TAG_OPEN_NAME */,
+  "tag-close" /* TAG_CLOSE */,
+  "interpolation" /* INTERPOLATION */,
+  "cast" /* CAST */,
+  "import" /* IMPORT */,
+  "import-path" /* IMPORT_PATH */
+]);
 var Lexer = class {
   /**
    * Creates a new Lexer instance for the given template content.
