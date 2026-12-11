@@ -4,7 +4,8 @@ import type { SmallSet, SmallSetItem } from '@xaendar/common';
  * Visits every item of a `SmallSet`, as `forEachInSmallSet` does, but the exception of a visit does not stop the next
  * ones: the first one is thrown once every item is visited. A change propagates through the sinks of a Signal and a
  * Computed leaves the sources it no longer reads with it: a `notify` or an `unwatched` callback throwing halfway left the
- * next sinks with their old value, or a Computed `~computing~` for good.
+ * next sinks with their old value, or a Computed `~computing~` for good. The visit must not change the set it visits
+ * (see `forEachInSmallSet`): it changes the sets of other nodes.
  *
  * @template T - The type of the items.
  * @template Argument - What the visit receives besides the item.

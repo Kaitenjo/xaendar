@@ -143,6 +143,11 @@ export function deleteFromSmallSet<T extends SmallSetItem>(set: SmallSet<T>, ite
 /**
  * Visits the items of a `SmallSet`, in insertion order.
  *
+ * N.B. The visit must not add an item to the set it visits, nor delete one from it: an array is changed in place or
+ * replaced, so the items then visited depend on its size (an item added is visited past 8 items, not below; deleting
+ * the item visited skips the next one). To change the set, visit a copy (`smallSetToArray`). Deliberate: a copy at
+ * each visit would allocate in the hottest paths of the signals, which never change the set they visit.
+ *
  * @template T - The type of the items.
  * @template Argument - What the visit receives besides the item.
  * @param set - The `SmallSet`.
@@ -164,7 +169,8 @@ export function forEachInSmallSet<T extends SmallSetItem, Argument>(set: SmallSe
 }
 
 /**
- * Tells whether an item of a `SmallSet` satisfies a predicate, visiting them in insertion order until one does.
+ * Tells whether an item of a `SmallSet` satisfies a predicate, visiting them in insertion order until one does. The
+ * predicate must not change the set, as for {@link forEachInSmallSet}.
  *
  * @template T - The type of the items.
  * @template Argument - What the predicate receives besides the item.
