@@ -20930,7 +20930,11 @@ function emitResolvedNode(node, parent, generatorContext, options) {
     generatorContext.assertSingleTemplate(text, span);
     const resolved = resolveIdentifier(text, generatorContext, options);
     const expression = (0, import_typescript4.isShorthandPropertyAssignment)(parent) && resolved.expression !== text ? `${text}: ${resolved.expression}` : resolved.expression;
-    const segments = segmentOf(expression, span, expression.endsWith(text) ? expression.length - text.length : 0);
+    const nameStart = expression.endsWith(text) ? expression.length - text.length : 0;
+    const segments = segmentOf(expression, span, nameStart);
+    if (nameStart && span) {
+      segments.push({ columnStart: 0, columnEnd: expression.length, original: span });
+    }
     return { ...resolved, expression, segments };
   }
   if (!options.preserveTypeScript && ((0, import_typescript4.isNonNullExpression)(node) || (0, import_typescript4.isAsExpression)(node))) {
@@ -20953,6 +20957,7 @@ function emitResolvedNode(node, parent, generatorContext, options) {
     lastEnd = child.getEnd();
   });
   appendEmitted(result, sourceText, templateDelta, lastEnd, node.getEnd());
+  result.segments.push(...segmentOf(result.expression, span));
   return result;
 }
 function appendEmitted(result, sourceText, templateDelta, start, end, child) {
@@ -21100,7 +21105,7 @@ function isConstantExpression(expression) {
 }
 
 // ../packages/compiler/src/utils/symbol-imports/symbol-imports.utils.ts
-var RESERVED_NAMES = /* @__PURE__ */ new Set(["root", "$event"]);
+var RESERVED_NAMES = /* @__PURE__ */ new Set(["root", "$event", "globalThis", "ReturnType", "InstanceType"]);
 function assertImportableSymbol({ local, localSpan }) {
   if (RESERVED_NAMES.has(local) || local.startsWith("__")) {
     throw new Error(`"${local}" is reserved in templates: import it under another name (\u2026 as name).`, { cause: localSpan });
@@ -27837,11 +27842,11 @@ var Parser = class {
 function getEventMap(namespace) {
   switch (namespace) {
     case "svg":
-      return "SVGElementEventMap";
+      return "globalThis.SVGElementEventMap";
     case "mathml":
-      return "MathMLElementEventMap";
+      return "globalThis.MathMLElementEventMap";
     default:
-      return "HTMLElementEventMap";
+      return "globalThis.HTMLElementEventMap";
   }
 }
 function getElementType(namespace, tagName) {
@@ -27851,11 +27856,11 @@ function getElementType(namespace, tagName) {
 function getTagNameMap(namespace) {
   switch (namespace) {
     case "svg":
-      return ["SVGElementTagNameMap", "SVGElement"];
+      return ["globalThis.SVGElementTagNameMap", "globalThis.SVGElement"];
     case "mathml":
-      return ["MathMLElementTagNameMap", "MathMLElement"];
+      return ["globalThis.MathMLElementTagNameMap", "globalThis.MathMLElement"];
     default:
-      return ["HTMLElementTagNameMap", "HTMLElement"];
+      return ["globalThis.HTMLElementTagNameMap", "globalThis.HTMLElement"];
   }
 }
 
@@ -30042,7 +30047,7 @@ function getTemplateHelpers() {
   return [
     plain(`type ${TEMPLATE}<Params extends unknown[]> = { readonly __template: (...params: Params) => void };`),
     plain("type __Arguments<Params extends unknown[], Count extends number> = Params['length'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;"),
-    plain("type __Passed<Params extends unknown[], Count extends number> = __Arguments<Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;"),
+    plain("type __Passed<Params extends unknown[], Count extends number> = __Arguments<globalThis.Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends globalThis.Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;"),
     plain(`declare function ${RENDER}<Params extends unknown[], Count extends number>(template: ${TEMPLATE}<Params> | null | undefined, count: Count): (...args: Count extends Params['length'] ? __Passed<Params, Count> : Params) => void;`)
   ];
 }
@@ -30102,7 +30107,7 @@ function typeCheckScope(nodes, context, processNode) {
 function declareTemplate({ declaration: { name, nameSpan }, span }) {
   const parametersType = getParametersType({ span });
   return [
-    plain(`type ${parametersType} = Parameters<typeof ${getContentFunction({ span })}>;`),
+    plain(`type ${parametersType} = globalThis.Parameters<typeof ${getContentFunction({ span })}>;`),
     line("let ", mapped(name, nameSpan), `!: ${TEMPLATE}<${parametersType}>;`)
   ];
 }
@@ -30179,7 +30184,9 @@ function mappedExpression(expression, context, span, suffix = "", options = ROOT
 function mappedInterpolation({ expression, cast, span }, context, suffix = "") {
   const segments = new Array();
   const resolved = resolveMappedExpression(expression, context, ROOT_OPTIONS, segments);
-  return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, span, segments);
+  const { start, end } = getTemplateSpan(expression);
+  const written = { start, end: Math.min(cast?.span.end ?? end, span.end) };
+  return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, written, segments);
 }
 function resolveMappedExpression(expression, context, options, segments) {
   return resolveExpression(expression, context, Object.assign({ narrowedSignal: (name) => context.getNarrowedSignal(name), variableCall: (callee) => recordCall(context, callee) }, options), segments).expression;
@@ -30214,10 +30221,10 @@ function typeCheckTriggerList(list, context, lines) {
       case "hover":
         if (trigger.target) {
           const { expressionNode, span } = trigger.target;
-          lines.push(line(mappedExpression(expressionNode, context, span), " ", mapped("satisfies", span), " Element;"));
+          lines.push(line(mappedExpression(expressionNode, context, span), " ", mapped("satisfies", span), " globalThis.Element;"));
         }
         if (trigger.kind === "visible" && trigger.options) {
-          lines.push(line(mappedExpression(trigger.options.expressionNode, context, trigger.options.span), " satisfies Omit<IntersectionObserverInit, 'root'>;"));
+          lines.push(line(mappedExpression(trigger.options.expressionNode, context, trigger.options.span), " satisfies globalThis.Omit<globalThis.IntersectionObserverInit, 'root'>;"));
         }
         break;
       default:
@@ -30258,7 +30265,7 @@ function typeCheckBlock2(children, context, processNode) {
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-element/type-check-element.state.ts
-var import_typescript21 = require("typescript");
+var import_typescript22 = require("typescript");
 
 // ../packages/compiler/src/type-checker/utils/exhaustive-switch/exhaustive-switch.utils.ts
 var NOT_SATISFIED = 1360;
@@ -30290,6 +30297,25 @@ function describeExhaustiveSwitch(typeCheck, span, code, message) {
 }
 function getSwitchConstant(span) {
   return `__switch${span.start}`;
+}
+
+// ../packages/compiler/src/type-checker/utils/signal-narrowing/signal-narrowing.utils.ts
+var import_typescript21 = require("typescript");
+function narrowSignals(conditions, prefix, context, chainContext) {
+  const declarations = new Array();
+  for (let i2 = 0; i2 < conditions.length; i2++) {
+    declareSignalReads(conditions[i2], prefix, context, chainContext, declarations);
+  }
+  return declarations;
+}
+function declareSignalReads(node, prefix, context, chainContext, declarations) {
+  const callee = getSignalCallee(node);
+  if (callee && !chainContext.getNarrowedSignal(callee.text) && resolveExpression(callee, context, { resolver: ROOT_NODE }).reactive) {
+    const value = `${prefix}_${callee.text}`;
+    declarations.push(plain(`const ${value} = ${resolveExpression(node, context, { resolver: ROOT_NODE, preserveTypeScript: true }).expression};`));
+    chainContext.addNarrowedSignal(callee.text, value);
+  }
+  (0, import_typescript21.forEachChild)(node, (child) => declareSignalReads(child, prefix, context, chainContext, declarations));
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-element/type-check-element.state.ts
@@ -30326,20 +30352,41 @@ function typeCheckElement(node, processNode, context) {
   if (node.ref && context.getImportBySelector(selector)?.typeParameters) {
     context.addInstantiation(node.span.start);
   }
+  lines.push(...typeCheckElementContent(node, processNode, context));
+  return lines;
+}
+function typeCheckElementContent(node, processNode, context) {
   if (node.content !== void 0) {
-    return lines;
+    return [];
   }
-  const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
+  const { tagName, children } = node;
+  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, context.namespace), node.attributes);
   const childrenContext = childrenNamespace === context.namespace ? context : new TypeCheckContext(context, childrenNamespace);
-  const children = node.children;
   if (isStructuralElement(node)) {
     const { declarations, lines: content } = typeCheckScope(children, new TypeCheckContext(childrenContext), processNode);
-    lines.push(...declarations.length ? [plain("{"), ...indentLines(declarations.concat(content)), plain("}")] : content);
-  } else {
-    for (let i2 = 0; i2 < children.length; i2++) {
-      lines.push(...processNode(children[i2], childrenContext));
+    return declarations.length ? [plain("{"), ...indentLines(declarations.concat(content)), plain("}")] : content;
+  }
+  const lines = new Array();
+  for (let i2 = 0; i2 < children.length; i2++) {
+    lines.push(...processNode(children[i2], childrenContext));
+  }
+  lines.push(...typeCheckContentTemplates(node, context));
+  return lines;
+}
+function declareFailedContentTemplates(node, context) {
+  const selector = getElementSelector(node);
+  if (!isCustomElementSelector(selector) || context.isForeignElement(selector)) {
+    return [];
+  }
+  const lines = new Array();
+  const { children } = node;
+  for (let i2 = 0; i2 < children.length; i2++) {
+    const child = children[i2];
+    if (child.type === 17 /* Template */) {
+      context.addContentTemplate(child.span.start);
+      context.addExpectedParameters(child.span.start);
+      lines.push(plain(`type ${getExpectedParametersType(child)} = any[];`));
     }
-    lines.push(...typeCheckContentTemplates(node, context));
   }
   return lines;
 }
@@ -30425,15 +30472,15 @@ function typeCheckComponentBindings(node, declaredMetadata, nativeEvents, contex
   const requiredProperties = new Set(metadata.properties.entries().filter(([_2, value]) => value.required).map(([key]) => key));
   const alwaysBoundAttributes = getAlwaysBoundAttributes(node.conditionalBindings);
   const lines = typeCheckComponentAttributes(node.attributes, metadata, context, node);
-  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, (branch) => {
+  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => {
     assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, `<${node.tagName}>`, alwaysBoundAttributes);
     return [
-      ...typeCheckComponentAttributes(branch.attributes, metadata, context, node),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+      ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, node),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ];
   });
   for (let i2 = 0; i2 < node.attributes.length; i2++) {
@@ -30488,12 +30535,12 @@ function typeCheckDirectives(directives, element, nativeEvents, context) {
     const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, typeArguments, attributes, directive.selectorSpan, context);
     assertDirectiveProperties(attributes, metadata, owner);
     const alwaysBoundAttributes = getAlwaysBoundAttributes(conditionalBindings);
-    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, (branch) => {
+    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, (branch, branchContext) => {
       assertDirectiveProperties(branch.attributes, metadata, owner);
       assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, owner, alwaysBoundAttributes);
       return [
-        ...typeCheckComponentAttributes(branch.attributes, metadata, context, element),
-        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context)
+        ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, element),
+        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext)
       ];
     });
     const requiredProperties = new Set(metadata.properties.entries().filter(([_2, value]) => value.required).map(([key]) => key));
@@ -30655,15 +30702,16 @@ function assertRequiredPropertiesAlwaysBound(attributes, metadata, owner, always
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const { name, span } = attributes[i2];
     if (metadata.properties.get(name)?.required && !alwaysBoundAttributes.has(name)) {
-      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`, { cause: span });
+      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`, { cause: span });
     }
   }
 }
 function getAlwaysBoundAttributes(conditionalBindings) {
   const alwaysBoundAttributes = /* @__PURE__ */ new Set();
   for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
-    const { branches } = conditionalBindings[i2];
-    if (branches.at(-1)?.condition !== null) {
+    const conditionalBinding = conditionalBindings[i2];
+    const { branches } = conditionalBinding;
+    if (branches.at(-1)?.condition !== null && !(conditionalBinding.type === 13 /* SwitchBinding */ && conditionalBinding.exhaustive)) {
       continue;
     }
     const [first, ...others] = branches.map((branch) => /* @__PURE__ */ new Set([
@@ -30716,7 +30764,7 @@ function typeCheckComponentEvents(events, metadata, nativeEvents, context) {
   for (let i2 = 0; i2 < events.length; i2++) {
     const event = events[i2];
     const declared = event.key ? void 0 : metadata.events.get(event.name);
-    lines.push(...declared ? typeCheckEvent(event, `CustomEvent<${declared.type === "void" ? "null" : declared.type}>`, context) : typeCheckNativeEvent(event, nativeEvents, context));
+    lines.push(...declared ? typeCheckEvent(event, `globalThis.CustomEvent<${declared.type === "void" ? "null" : declared.type}>`, context) : typeCheckNativeEvent(event, nativeEvents, context));
   }
   return lines;
 }
@@ -30730,13 +30778,13 @@ function typeCheckNativeBindings(node, nativeEvents, context) {
     ...typeCheckClassBindings(node.partBindings, context),
     ...typeCheckStyleBindings(node.styleBindings, context),
     ...typeCheckNativeEvents(node.events, nativeEvents, context),
-    ...typeCheckConditionalBindings(node.conditionalBindings, context, (branch) => [
-      ...typeCheckNativeAttributes(branch.attributes, node, context),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckNativeEvents(branch.events, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+    ...typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => [
+      ...typeCheckNativeAttributes(branch.attributes, node, branchContext),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckNativeEvents(branch.events, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ])
   ];
 }
@@ -30874,11 +30922,16 @@ function resolveHandler(handler, handlerSpan, context, segments) {
 function typeCheckEvent(event, eventType, context) {
   const { handler, handlerSpan, parameters, casts, span } = event;
   const eventContext = new TypeCheckContext(context);
+  const members = new Array();
   eventContext.addUnresolvableIdentifier("$event");
   for (let i2 = 0; i2 < parameters.length; i2++) {
     const parameter = parameters[i2];
-    if (isEventBeginning(parameter) && parameter.text !== "$event" && parameters.findIndex((other) => (0, import_typescript21.isIdentifier)(other) && other.text === parameter.text) === i2) {
+    if (isEventBeginning(parameter) && parameter.text !== "$event" && parameters.findIndex((other) => (0, import_typescript22.isIdentifier)(other) && other.text === parameter.text) === i2) {
       eventContext.addUnresolvableIdentifier(parameter.text);
+      const member = resolveExpression(parameter, context, { resolver: "root", preserveTypeScript: true }).expression;
+      if (member !== parameter.text) {
+        members.push(line(`const ${parameter.text} = `, mapped(member, getTemplateSpan(parameter)), ";"));
+      }
     }
   }
   const segments = new Array();
@@ -30907,6 +30960,7 @@ function typeCheckEvent(event, eventType, context) {
     plain("{"),
     ...indentLines([
       line(mappedEventName(`let $event!: ${eventType};`, event)),
+      ...members,
       callLine
     ]),
     plain("}")
@@ -30921,7 +30975,7 @@ function passesEvent(parameters) {
   return parameters.some((parameter) => isEventBeginning(parameter) || readsEvent(parameter));
 }
 function isEventBeginning(expression) {
-  return (0, import_typescript21.isIdentifier)(expression) && expression.text.startsWith("$") && "$event".startsWith(expression.text);
+  return (0, import_typescript22.isIdentifier)(expression) && expression.text.startsWith("$") && "$event".startsWith(expression.text);
 }
 function typeCheckConditionalBindings(conditionalBindings, context, bindings) {
   const lines = new Array();
@@ -30933,20 +30987,21 @@ function typeCheckConditionalBindings(conditionalBindings, context, bindings) {
 }
 function typeCheckBranch(branch, context, bindings) {
   return indentLines([
-    ...bindings(branch),
+    ...bindings(branch, context),
     ...typeCheckConditionalBindings(branch.conditionalBindings, context, bindings)
   ]);
 }
 function typeCheckIfBinding(node, context, bindings) {
-  const lines = new Array();
   const { branches } = node;
+  const chainContext = new TypeCheckContext(context);
+  const lines = narrowSignals(branches.flatMap(({ condition }) => condition ?? []), `__if${node.span.start}`, context, chainContext);
   for (let i2 = 0; i2 < branches.length; i2++) {
     const branch = branches[i2];
     const { condition, span } = branch;
     lines.push(
       // Only the first branch opens the chain, only the `@else` one has no condition
-      condition ? line(i2 ? "else if (" : "if (", mappedExpression(condition, context, span), ") {") : plain("else {"),
-      ...typeCheckBranch(branch, context, bindings),
+      condition ? line(i2 ? "else if (" : "if (", mappedExpression(condition, chainContext, span), ") {") : plain("else {"),
+      ...typeCheckBranch(branch, chainContext, bindings),
       plain("}")
     );
   }
@@ -30971,7 +31026,7 @@ function typeCheckSwitchBinding(node, context, bindings) {
   return lines;
 }
 function getNativeEventType({ eventMap, foreign }, name) {
-  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? "any" : "Event"})`;
+  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? "any" : "globalThis.Event"})`;
 }
 function instantiate(base, names) {
   return names.length ? `${base}<${names.join(", ")}>` : base;
@@ -30981,7 +31036,7 @@ function typeArgumentOf(probedName, probed, index) {
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-for/type-check-for.state.ts
-var FOR_ITERABLE = "(<T extends number | Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)";
+var FOR_ITERABLE = "(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (0 extends 1 & T ? unknown : [globalThis.Extract<T, string>] extends [never] ? unknown : never)): T extends number ? number[] : T => iterable as never)";
 var FOR_VALUE = "$$item";
 function typeCheckFor(node, processNode, context) {
   const forContext = new TypeCheckContext(context);
@@ -31028,25 +31083,6 @@ function typeCheckHydrate(node, processNode, context) {
   const { declarations, lines: content } = typeCheckScope(node.children, new TypeCheckContext(context), processNode);
   lines.push(plain("{"), ...indentLines(declarations.concat(content)), plain("}"));
   return lines;
-}
-
-// ../packages/compiler/src/type-checker/utils/signal-narrowing/signal-narrowing.utils.ts
-var import_typescript22 = require("typescript");
-function narrowSignals(conditions, prefix, context, chainContext) {
-  const declarations = new Array();
-  for (let i2 = 0; i2 < conditions.length; i2++) {
-    declareSignalReads(conditions[i2], prefix, context, chainContext, declarations);
-  }
-  return declarations;
-}
-function declareSignalReads(node, prefix, context, chainContext, declarations) {
-  const callee = getSignalCallee(node);
-  if (callee && !chainContext.getNarrowedSignal(callee.text) && resolveExpression(callee, context, { resolver: ROOT_NODE }).reactive) {
-    const value = `${prefix}_${callee.text}`;
-    declarations.push(plain(`const ${value} = ${resolveExpression(node, context, { resolver: ROOT_NODE, preserveTypeScript: true }).expression};`));
-    chainContext.addNarrowedSignal(callee.text, value);
-  }
-  (0, import_typescript22.forEachChild)(node, (child) => declareSignalReads(child, prefix, context, chainContext, declarations));
 }
 
 // ../packages/compiler/src/type-checker/states/type-check-if/type-check-if.state.ts
@@ -31217,7 +31253,7 @@ function typeCheckTry(node, processNode, context) {
 }
 
 // ../packages/compiler/src/type-checker/utils/import-hoisting/import-hoisting.utils.ts
-var IMPORT_TYPE2 = /import\(('(?:[^'\\]|\\.)+')\)/g;
+var IMPORT_TYPE2 = /\/\/.*|\/\*[^]*?\*\/|'(?:[^'\\\n]|\\[^])*'|"(?:[^"\\\n]|\\[^])*"|`(?:[^`\\]|\\[^])*`|import\(('(?:[^'\\]|\\.)+')\)/g;
 var MODULE_ALIAS = "__module";
 function hoistImportTypes(lines) {
   const aliases = /* @__PURE__ */ new Map();
@@ -31234,6 +31270,9 @@ function hoistImportTypes(lines) {
 function hoistLine(currentLine, aliases) {
   const shifts = new Array();
   const text = currentLine.text.replace(IMPORT_TYPE2, (match, specifier, offset) => {
+    if (specifier === void 0) {
+      return match;
+    }
     let alias = aliases.get(specifier);
     if (!alias) {
       alias = `${MODULE_ALIAS}${aliases.size}`;
@@ -31485,7 +31524,9 @@ function checkNodes(nodes, check) {
         }
         break;
       case 22 /* Hydrate */:
-        checkHydrate(node, check);
+        checkTriggers2(node.triggers, check);
+        checkTriggers2(node.prefetch, check);
+        checkScope(node.children, check);
         break;
       case 23 /* Client */:
         checkScope(node.children, check);
@@ -31514,11 +31555,6 @@ function checkNodes(nodes, check) {
     }
   }
 }
-function checkHydrate(node, check) {
-  checkTriggers2(node.triggers, check);
-  checkTriggers2(node.prefetch, check);
-  checkScope(node.children, check);
-}
 function checkTriggers2(triggers, check) {
   for (let i2 = 0; i2 < triggers.length; i2++) {
     const trigger = triggers[i2];
@@ -31537,16 +31573,23 @@ function checkTriggers2(triggers, check) {
   }
 }
 function checkDefer(node, check) {
-  checkHydrate(node, check);
+  checkTriggers2(node.triggers, check);
+  checkTriggers2(node.prefetch, check);
+  const { level } = check;
+  check.level = node;
+  checkScope(node.children, check);
+  check.level = level;
   if (node.placeholder) {
     checkScope(node.placeholder.children, check);
   }
+  check.level = node;
   if (node.loading) {
     checkScope(node.loading.children, check);
   }
   if (node.error) {
     checkErrorScope(node.error, check);
   }
+  check.level = level;
 }
 function checkElement(node, check) {
   checkBindings(node, check);
@@ -31673,7 +31716,7 @@ function checkReads(expression, span, check) {
     if (declaration.level !== check.level) {
       addFreeRead(check, check.level, declaration, read.text);
     } else if (readSpan.start < declaration.position) {
-      const message = declaration.let ? `"${read.text}" is read before its @let: only an event handler can read a @let declared after it` : `"${read.text}" is read before the element it names is created: only an event handler can read an element ref declared after it`;
+      const message = declaration.let ? `"${read.text}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it` : `"${read.text}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
       report(check, message, readSpan);
     }
   }
@@ -31888,8 +31931,9 @@ var TypeChecker = class {
    * own children inline.
    *
    * While the errors are being collected, a node failing is recorded and generates no lines, but for the
-   * children of an element, which are checked on their own, and for the function of a template, declared taking any
-   * arguments: its scope declares the template at its start from the function (see `declareTemplate`).
+   * content of an element, checked as it would be had the element passed (see `typeCheckElementContent`; the parameters
+   * expected of the templates it passes to its component taken as `any[]`), and for the function of a template, declared
+   * taking any arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   _processNode = (node, context) => {
     const state = this._states[node.type];
@@ -31905,7 +31949,7 @@ var TypeChecker = class {
       this._errors.push(formatErrorWithPrefix("TypeChecker", this._input, err));
       switch (node.type) {
         case 0 /* Element */:
-          return node.children.flatMap((child) => this._processNode(child, context));
+          return [...declareFailedContentTemplates(node, context), ...typeCheckElementContent(node, this._processNode, context)];
         case 17 /* Template */:
           return [plain(`const ${getContentFunction(node)} = (..._params: any[]): void => {};`)];
         default:
@@ -33511,25 +33555,40 @@ function findEventCheck(typeCheck, span, code) {
 }
 
 // ../packages/compiler/src/type-checker/utils/mapping-resolver/mapping-resolver.utils.ts
-function findTemplateMapping(table, position) {
+var SHIM_ROOT = /(?<![."\\$\u200c-\u200d\p{ID_Continue}])root\.(?=[\p{ID_Start}$_\\])/gu;
+function findTemplateMapping(table, position, length = 0) {
   const mappings = table.get(position.line);
   if (!mappings?.length) {
     return void 0;
   }
   let narrowest;
+  let covering;
+  const { character } = position;
   for (let i2 = 0; i2 < mappings.length; i2++) {
     const mapping = mappings[i2];
-    const contains = position.character >= mapping.columnStart && position.character < mapping.columnEnd;
-    if (contains && (!narrowest || width(mapping) < width(narrowest))) {
+    if (character < mapping.columnStart || character >= mapping.columnEnd) {
+      continue;
+    }
+    if (!narrowest || isNarrower(mapping, narrowest)) {
       narrowest = mapping;
     }
+    if (character + length <= mapping.columnEnd && (!covering || isNarrower(mapping, covering))) {
+      covering = mapping;
+    }
   }
-  return narrowest;
+  return covering ?? narrowest;
 }
-function resolveTemplateSpan(table, position) {
+function isNarrower(mapping, current) {
+  const columns = width(mapping) - width(current);
+  return columns < 0 || columns === 0 && mapping.original.end - mapping.original.start < current.original.end - current.original.start;
+}
+function toTemplateMessage(message) {
+  return message.replace(SHIM_ROOT, "");
+}
+function resolveTemplateSpan(table, position, length = 0) {
   const mappings = table.get(position.line);
   if (mappings) {
-    const narrowest = findTemplateMapping(table, position);
+    const narrowest = findTemplateMapping(table, position, length);
     if (narrowest) return narrowest.original;
     return mappings.reduce((closest, mapping) => {
       const dist = Math.min(Math.abs(position.character - mapping.columnStart), Math.abs(position.character - mapping.columnEnd));
@@ -34000,7 +34059,7 @@ function resolvePosixPath(...segments) {
 // ../packages/language-core/src/lib/utils/template-span/template-span.utils.ts
 function toTemplateSpan3(typeCheck, shimFile, bodyLineOffset, start, length) {
   const { line: line2, character } = shimFile.getLineAndCharacterOfPosition(start);
-  const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line2 - bodyLineOffset, character });
+  const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line2 - bodyLineOffset, character }, length);
   if (!mapping) {
     return void 0;
   }
@@ -35512,7 +35571,10 @@ function getTemplateNames({ languageService, bodyLineOffset }, { shimFile, posit
   return languageService.getProgram().getTypeChecker().getSymbolsInScope(findNode(shimFile, position), import_typescript38.SymbolFlags.Variable).filter((symbol) => isTemplateName(symbol, shimFile, bodyStart)).map(({ name }) => name);
 }
 function isTemplateName({ name, valueDeclaration }, shimFile, bodyStart) {
-  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name);
+  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name) && !isMemberConstant(valueDeclaration, name);
+}
+function isMemberConstant(declaration, name) {
+  return (0, import_typescript38.isVariableDeclaration)(declaration) && declaration.initializer?.getText() === `root.${name}`;
 }
 function getMemberOrigins({ languageService }, { shimFile }) {
   const program = languageService.getProgram();
@@ -35884,7 +35946,7 @@ function getTemplateDiagnostics({ analysis, error, ast }) {
       const message = (0, import_typescript42.flattenDiagnosticMessageText)(diagnostic.messageText, "\n");
       return {
         span,
-        message: describeVariableCall(analysis.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis.typeCheck, span, diagnostic.code, message) ?? message,
+        message: describeVariableCall(analysis.typeCheck, span, diagnostic.code) ?? describeExhaustiveSwitch(analysis.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
         category: diagnostic.category,
         code: diagnostic.code
       };
