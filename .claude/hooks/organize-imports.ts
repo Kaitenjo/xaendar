@@ -9,10 +9,14 @@ import type { CompilerOptions, LanguageService, TextChange } from 'typescript';
   `organizeImports` of the TypeScript language service, templates through `organizeTemplateImports` of
   `@xaendar/language-core`, the code action of the Xaendar language server.
 
-  Usage: npm run organize-imports [-- --all] [-- --stage] [-- --hook]
-    --all    every file of the repository git knows (tracked, or untracked and not ignored), not only the changed ones
-    --stage  adds again to the index the files organized that were staged, so that the next commit holds them organized
-    --hook   reports the files organized as the JSON a hook of Claude Code prints, and nothing when there are none
+  Usage: npm run organize-imports [-- --all] [-- --stage] [-- --hook] [-- --hook-input]
+    --all         every file of the repository git knows (tracked, or untracked and not ignored), not only the changed
+                  ones
+    --stage       adds again to the index the files organized that were staged, so that the next commit holds them
+                  organized; a file staged in part is left as it is, since adding it again would stage the rest too
+    --hook        reports the files organized as the JSON a hook of Claude Code prints, and nothing when there are none
+    --hook-input  reads the input of a hook of Claude Code on the Bash tool and organizes only before a command running
+                  `git commit`
 */
 
 /**
@@ -38,6 +42,29 @@ const COMPONENT_SUFFIX = '.xd.component.ts';
  */
 function git(args: readonly string[]): string[] {
   return execFileSync('git', args, { cwd: REPOSITORY_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+}
+
+/**
+ * Matches a command running `git commit`: at the start of a line or after `;`, `&`, `|` or `(`, possibly after
+ * variables of the environment, with the options of git before `commit` (`git -C dir commit`, `git -c a=b commit`),
+ * never `git commit-tree`.
+ */
+const GIT_COMMIT = /(?:^|[;&|(])\s*(?:\w+=\S*\s+)*git(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+commit(?=$|[\s;&|)])/m;
+
+/**
+ * Tells whether the input of a hook of Claude Code on the Bash tool runs `git commit`: only its command is read, never
+ * its description nor the text a command only prints or searches for (`grep "git commit"`).
+ *
+ * @param input - The input of the hook, as JSON.
+ * @returns `true` when the command runs `git commit`.
+ */
+function runsGitCommit(input: string): boolean {
+  try {
+    const command = (JSON.parse(input) as { tool_input?: { command?: unknown } }).tool_input?.command;
+    return typeof command === 'string' && GIT_COMMIT.test(command);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -234,26 +261,40 @@ async function organizeTemplates(fileNames: readonly string[]): Promise<string[]
  */
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const files = listFiles(args.includes('--all')).map(file => file.replaceAll('\\', '/'));
-  if (!files.length) {
+  if (args.includes('--hook-input') && !runsGitCommit(readFileSync(0, 'utf8'))) {
     return;
   }
 
   const staged = args.includes('--stage') ? new Set(git(['diff', '--cached', '--name-only'])) : undefined;
-  const organized = (await organizeScripts(files.filter(file => file.endsWith('.ts'))))
-    .concat(await organizeTemplates(files.filter(file => file.endsWith(TEMPLATE_SUFFIX))))
-    .map(file => relative(REPOSITORY_ROOT, file).replaceAll('\\', '/'));
-  if (!organized.length) {
-    return;
-  }
-
+  // A file staged in part is left as it is: adding it again would stage what its author left out of the commit
+  const unstaged = staged ? new Set(git(['diff', '--name-only'])) : undefined;
+  const partial = staged ? Array.from(staged).filter(file => unstaged!.has(file) && isOrganizable(file)) : [];
+  const files = listFiles(args.includes('--all'))
+    .map(file => file.replaceAll('\\', '/'))
+    .filter(file => !partial.includes(relative(REPOSITORY_ROOT, file).replaceAll('\\', '/')));
+  const organized = files.length
+    ? (await organizeScripts(files.filter(file => file.endsWith('.ts'))))
+      .concat(await organizeTemplates(files.filter(file => file.endsWith(TEMPLATE_SUFFIX))))
+      .map(file => relative(REPOSITORY_ROOT, file).replaceAll('\\', '/'))
+    : [];
   const restaged = staged ? organized.filter(file => staged.has(file)) : undefined;
   if (restaged?.length) {
     git(['add', '--', ...restaged]);
   }
 
-  const message = `Organized the imports of ${organized.length} file(s): ${organized.join(', ')}`;
-  console.log(args.includes('--hook') ? JSON.stringify({ systemMessage: message }) : message);
+  const messages = new Array<string>();
+  if (organized.length) {
+    messages.push(`Organized the imports of ${organized.length} file(s): ${organized.join(', ')}`);
+  }
+
+  if (partial.length) {
+    messages.push(`Left as they are, staged in part: ${partial.join(', ')}`);
+  }
+
+  if (messages.length) {
+    const message = messages.join('. ');
+    console.log(args.includes('--hook') ? JSON.stringify({ systemMessage: message }) : message);
+  }
 }
 
 await main();

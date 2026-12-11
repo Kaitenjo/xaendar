@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "input=$(cat); case \"$input\" in *\"git commit\"*) cd \"$CLAUDE_PROJECT_DIR\" && npm run --silent organize-imports -- --stage --hook ;; esac",
+            "command": "input=$(cat); case \"$input\" in *commit*) cd \"$CLAUDE_PROJECT_DIR\" && printf '%s' \"$input\" | npm run --silent organize-imports -- --stage --hook --hook-input ;; esac",
             "timeout": 120,
             "statusMessage": "Organizing the imports of the changed files"
           }
