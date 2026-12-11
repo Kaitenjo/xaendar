@@ -6,7 +6,7 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
-import { resolvePosixPath } from '../../utils/path/path.utils';
+import { resolvePosixPath, toRealPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
@@ -67,8 +67,8 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
   const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
-  const outDir = resolvePosixPath(process.cwd(), options.outDir);
-  assertSafeOutDir(outDir, library.root, resolvePosixPath(process.cwd(), '.'));
+  const outDir = toRealPath(resolvePosixPath(process.cwd(), options.outDir));
+  assertSafeOutDir(outDir, library.root, toRealPath(resolvePosixPath(process.cwd(), '.')));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
   assertPackageName(packageJson, library);
   const program = createLibraryProgram(library, outDir);
@@ -104,11 +104,12 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
  * folder the build runs from (the workspace), and is inside the latter.
  *
  * N.B. Deliberate: Vite empties an `outDir` the build forces it to (`emptyOutDir: true`) without the check it makes on
- * its own, and an `outDir` of `.` deleted the whole workspace but `.git`. Keep the check before the first build.
+ * its own, and an `outDir` of `.` deleted the whole workspace but `.git`. Keep the check before the first build, on
+ * real paths (`toRealPath`): the folder of the library is one, and an `outDir` written through a link to it would pass.
  *
- * @param outDir - The folder of the package, absolute.
- * @param root - The folder of the library, absolute.
- * @param cwd - The folder the build runs from, absolute.
+ * @param outDir - The folder of the package, its real path.
+ * @param root - The folder of the library, its real path.
+ * @param cwd - The folder the build runs from, its real path.
  * @throws If the folder holds the library or the workspace, or is outside the workspace.
  */
 function assertSafeOutDir(outDir: string, root: string, cwd: string): void {

@@ -1,6 +1,8 @@
 import type { ComponentOrDirectiveMetadata, ImportedSymbol } from '@xaendar/compiler';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { resolvePosixPath } from '../path/path.utils';
+import { resolvePosixPath, toPosixPath } from '../path/path.utils';
 import { findWorkspaceLibrary, getLibraryAliases, markClientOnly, resolveWorkspaceLibraries, withLibraryDependencies } from './workspace-libraries.utils';
 
 /**
@@ -32,6 +34,22 @@ describe('resolveWorkspaceLibraries()', () => {
 
     expect(declared.strictEvents).toBe(false);
     expect(inherited).not.toHaveProperty('strictEvents');
+  });
+
+  it('names a library reached through a link by the folder it leads to, as Vite names the modules it reads', () => {
+    const ws = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-workspace-`));
+    try {
+      mkdirSync(`${ws}/libraries/real-ui/src`, { recursive: true });
+      writeFileSync(`${ws}/libraries/real-ui/src/public-api.ts`, '');
+      symlinkSync(`${ws}/libraries/real-ui`, `${ws}/libraries/ui`, 'dir');
+      const real = toPosixPath(realpathSync.native(`${ws}/libraries/real-ui`));
+
+      const libraries = resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui' }], ws)!;
+      expect(libraries).toEqual([{ name: '@acme/ui', root: real, entry: `${real}/src/public-api.ts`, ssr: false, customElements: [] }]);
+      expect(findWorkspaceLibrary(libraries, `${real}/src/card/card.xd.component.ts`)).toBe(libraries[0]);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
   });
 
   it('resolves nothing without libraries', () => {

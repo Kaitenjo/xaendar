@@ -5,7 +5,7 @@ import type { Alias } from 'vite';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarLibraryOptions } from '../../types/xaendar-library-options.type';
-import { resolvePosixPath, toPosixPath } from '../path/path.utils';
+import { resolvePosixPath, toPosixPath, toRealPath } from '../path/path.utils';
 
 /**
  * The module exporting what a library publishes, relative to its folder, when its options name none.
@@ -13,8 +13,10 @@ import { resolvePosixPath, toPosixPath } from '../path/path.utils';
 const DEFAULT_ENTRY = 'src/public-api.ts';
 
 /**
- * Resolves the libraries of the workspace from the options of the plugin: their folders and entries as absolute paths
- * with forward slashes, the defaults of the options they leave out applied.
+ * Resolves the libraries of the workspace from the options of the plugin: their folders and entries as real paths
+ * with forward slashes (see `toRealPath`), the defaults of the options they leave out applied. A library reached through
+ * a link is named by the folder it leads to, as Vite names the modules it reads, which `findWorkspaceLibrary` compares
+ * with its folder.
  *
  * @param libraries - The libraries, as the options of the plugin declare them.
  * @param cwd - The directory Vite is launched from, the relative folders are resolved against.
@@ -26,8 +28,8 @@ export function resolveWorkspaceLibraries(libraries: readonly XaendarLibraryOpti
   }
 
   return libraries.map(({ name, root, entry = DEFAULT_ENTRY, ssr = false, customElements = [], strictEvents }) => {
-    const resolvedRoot = resolvePosixPath(cwd, root);
-    const library: WorkspaceLibrary = { name, root: resolvedRoot, entry: resolvePosixPath(resolvedRoot, entry), ssr, customElements };
+    const resolvedRoot = toRealPath(resolvePosixPath(cwd, root));
+    const library: WorkspaceLibrary = { name, root: resolvedRoot, entry: toRealPath(resolvePosixPath(resolvedRoot, entry)), ssr, customElements };
     if (strictEvents !== undefined) {
       Object.assign(library, { strictEvents });
     }

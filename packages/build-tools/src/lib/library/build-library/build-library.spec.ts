@@ -5,7 +5,8 @@ vi.mock('vite', () => ({
 }));
 
 vi.mock('node:fs', () => ({
-  existsSync: vi.fn()
+  existsSync: vi.fn(),
+  realpathSync: { native: vi.fn() }
 }));
 
 vi.mock('node:fs/promises', () => ({
@@ -48,7 +49,7 @@ vi.mock('../library-package/library-package.utils', () => ({
 }));
 
 import { disposeLanguageService } from '@xaendar/language-core';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
@@ -136,6 +137,15 @@ describe('buildLibrary()', () => {
     expect(createLibraryProgram).not.toHaveBeenCalled();
     expect(build).not.toHaveBeenCalled();
     expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('refuses a folder of the package written through a link to the library, comparing real paths', async () => {
+    const links: Record<string, string> = { '/ws': '/ws', '/ws/libraries/ui': '/ws/libraries/real-ui', '/ws/libraries/real-ui': '/ws/libraries/real-ui' };
+    vi.mocked(existsSync).mockImplementation(path => Object.hasOwn(links, path as string));
+    vi.mocked(realpathSync.native).mockImplementation((path => links[path as string]) as typeof realpathSync.native);
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/real-ui', outDir: '/ws/libraries/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws/libraries/real-ui of the library /ws/libraries/real-ui holds its sources or the workspace');
+    expect(readFile).not.toHaveBeenCalled();
   });
 
   it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {
