@@ -284,7 +284,7 @@ describe('getTemplateDiagnostics', () => {
 
   it('types an element ref with the type of the element it names, reporting its reads before the element and its duplicates', async () => {
     expect(await diagnose('<p>{ field.value }</p>\n<input #field />\n{ field.valu }')).toEqual([
-      ['field', '"field" is read before the element it names is created: only an event handler can read an element ref declared after it', DiagnosticCategory.Error],
+      ['field', '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it', DiagnosticCategory.Error],
       ['valu', 'Property \'valu\' does not exist on type \'HTMLInputElement\'. Did you mean \'value\'?', DiagnosticCategory.Error]
     ]);
 
@@ -318,7 +318,7 @@ describe('getTemplateDiagnostics', () => {
     ].join('\n');
 
     expect(await diagnose(source)).toEqual([
-      ['early', '"early" is read before its @let: only an event handler can read a @let declared after it', DiagnosticCategory.Error],
+      ['early', '"early" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it', DiagnosticCategory.Error],
       ['nope', 'Property \'nope\' does not exist on type \'number\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);

@@ -137,7 +137,7 @@ describe('TypeChecker', () => {
   });
 
   it.each([
-    ['read before it', '<p>{ total }</p>@let total = 1;', '"total" is read before its @let: only an event handler can read a @let declared after it'],
+    ['read before it', '<p>{ total }</p>@let total = 1;', '"total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it'],
     ['read by its own value', '@let total = total + 1;', '"total" is read before its @let'],
     ['read by a template rendered before it', '@render row()<template row()>{ total }</template>@let total = 1;', '"total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler'],
     ['read by the track expression of a @for', '@for (item of items; track total) { @let total = 1; }', 'The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables']
@@ -189,8 +189,8 @@ describe('TypeChecker', () => {
     const { errors, text } = await new TypeChecker(template, parse(template)).generateTolerant([]);
 
     expect(errors.map(error => (error as TemplateError).detail)).toEqual([
-      '"field" is read before the element it names is created: only an event handler can read an element ref declared after it',
-      '"field" is read before the element it names is created: only an event handler can read an element ref declared after it'
+      '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it',
+      '"field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it'
     ]);
     expect(text).toContain('field.value;');
   });

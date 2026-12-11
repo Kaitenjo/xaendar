@@ -17,7 +17,7 @@ const errorsOf = (template: string, ast: ASTNode[] = parse(template)) => checkVa
   return [message, template.slice(start, end)];
 });
 
-const readBefore = (name: string) => `"${name}" is read before the element it names is created: only an event handler can read an element ref declared after it`;
+const readBefore = (name: string) => `"${name}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
 const readByTrack = (name: string) => `The track expression of a @for cannot read the element ref "${name}": it only reads the item of the @for and its implicit variables`;
 
 describe('checkVariableOrder', () => {
@@ -83,7 +83,7 @@ describe('checkVariableOrder', () => {
     it('checks the values of the cases of a @switch in the enclosing scope, read before any case renders', () => {
       expect(errorsOf('@switch (title) { @case (\'a\', box.value) { a } @case (later) { b } @default { c } }<input #box />@let later = 1;')).toEqual([
         [readBefore('box'), 'box'],
-        ['"later" is read before its @let: only an event handler can read a @let declared after it', 'later']
+        ['"later" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it', 'later']
       ]);
     });
 
@@ -139,6 +139,20 @@ describe('checkVariableOrder', () => {
         [readBefore('d'), 'd']
       ]);
       expect(errorsOf('@defer (idle) { a }')).toBeUndefined();
+    });
+
+    it('lets the content, the @loading and the @error of a @defer, rendered once the template is, read what is declared after the block', () => {
+      const template = [
+        '@defer (idle) { <p>{ field.value } { total }</p>@render row() }',
+        ' @loading { { field.value } { total } }',
+        ' @error { { field.value } }',
+        '<input #field />@let total = 1;<template row()>{ field.value }</template>',
+        '<template card()>@defer { { other.value } }</template>@render card()<input #other />'
+      ].join('');
+
+      expect(errorsOf(template)).toBeUndefined();
+      // The content of a @hydrate is rendered where the server rendered it, before what follows it
+      expect(errorsOf('@hydrate (idle) { { field.value } }<input #field />')).toEqual([[readBefore('field'), 'field']]);
     });
 
     it('checks the expressions of the triggers evaluated where the block is, but not the element refs they watch, read once it is rendered', () => {
@@ -259,7 +273,7 @@ describe('checkVariableOrder', () => {
   });
 
   describe('@let', () => {
-    const readBeforeLet = (name: string) => `"${name}" is read before its @let: only an event handler can read a @let declared after it`;
+    const readBeforeLet = (name: string) => `"${name}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`;
 
     it('accepts the reads of a @let after it, nested elements included, and the reads of the event handlers', () => {
       expect(errorsOf('<button (click)="pick(total)">Go</button><div>@let total = 1;</div><p title="{ total }">{ total }</p>@let double = total * 2;')).toBeUndefined();

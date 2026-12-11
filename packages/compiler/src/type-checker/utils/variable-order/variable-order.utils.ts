@@ -10,7 +10,6 @@ import type { ElementNode } from '../../../parser/types/nodes/element-node.type'
 import type { ElseIfNode } from '../../../parser/types/nodes/else-if-node.type';
 import type { ElseNode } from '../../../parser/types/nodes/else-node.type';
 import type { ForNode } from '../../../parser/types/nodes/for-node.type';
-import type { HydrateNode } from '../../../parser/types/nodes/hydrate-node.type';
 import type { IfNode } from '../../../parser/types/nodes/if-node.type';
 import type { RenderNode } from '../../../parser/types/nodes/render-node.type';
 import type { TemplateNode } from '../../../parser/types/nodes/template-node.type';
@@ -35,7 +34,10 @@ import type { ScopeNames } from '../../types/variable-order/scope-names.type';
  * track expression of a `@for` reads none, since it only reads the item and the implicit variables of the `@for`.
  *
  * The content of a template is rendered where a `@render` calls it: an element ref or a `@let` declared outside of
- * the template, which its content reads, must be created before each `@render` of the template.
+ * the template, which its content reads, must be created before each `@render` of the template. The content, the
+ * `@loading` and the `@error` of a `@defer` are rendered once the template holding it is (its triggers are armed in a
+ * microtask after the render), so they read any variable declared outside of them, like an event handler; the
+ * `@placeholder` is rendered where the block is, and the content of a `@hydrate` where the server rendered it.
  *
  * @example
  * checkVariableOrder(parseTemplate('<p>{ field.value }</p><input #field />'));             // [Error: "field" is read before …]
@@ -240,7 +242,9 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
         break;
 
       case ASTNodeType.Hydrate:
-        checkHydrate(node, check);
+        checkTriggers(node.triggers, check);
+        checkTriggers(node.prefetch, check);
+        checkScope(node.children, check);
         break;
 
       case ASTNodeType.Client:
@@ -279,19 +283,6 @@ function checkNodes(nodes: readonly ASTNode[], check: OrderCheck): void {
 }
 
 /**
- * Checks a `@hydrate` block, or a `@defer` one: its triggers, the ones following `prefetch` too (see
- * {@link checkTriggers}), then its content, a scope of its own.
- *
- * @param node - The block.
- * @param check - The state of the check.
- */
-function checkHydrate(node: HydrateNode | DeferNode, check: OrderCheck): void {
-  checkTriggers(node.triggers, check);
-  checkTriggers(node.prefetch, check);
-  checkScope(node.children, check);
-}
-
-/**
  * Checks the expressions of the triggers of a block evaluated where the block is: the one of `when`, and the options of
  * the observer of `visible`. The element ref a trigger watches is not checked: it is read once the template holding the
  * block is rendered.
@@ -321,18 +312,26 @@ function checkTriggers(triggers: readonly HydrateTrigger[], check: OrderCheck): 
 }
 
 /**
- * Checks a `@defer` block: its triggers and its content as the ones of a `@hydrate`, then the blocks following it, each
- * one a scope of its own.
+ * Checks a `@defer` block: its triggers, the ones following `prefetch` too (see {@link checkTriggers}), then its
+ * content and each block following it, each one a scope of its own: the `@placeholder` rendered where the block is, the
+ * content, the `@loading` and the `@error` as a part of the template rendered once the template holding the block is
+ * (see {@link Level}), what they read outside of them being created by then.
  *
  * @param node - The defer block.
  * @param check - The state of the check.
  */
 function checkDefer(node: DeferNode, check: OrderCheck): void {
-  checkHydrate(node, check);
+  checkTriggers(node.triggers, check);
+  checkTriggers(node.prefetch, check);
+  const { level } = check;
+  check.level = node;
+  checkScope(node.children, check);
+  check.level = level;
   if (node.placeholder) {
     checkScope(node.placeholder.children, check);
   }
 
+  check.level = node;
   if (node.loading) {
     checkScope(node.loading.children, check);
   }
@@ -340,6 +339,8 @@ function checkDefer(node: DeferNode, check: OrderCheck): void {
   if (node.error) {
     checkErrorScope(node.error, check);
   }
+
+  check.level = level;
 }
 
 /**
@@ -559,8 +560,8 @@ function checkReads(expression: Expression, span: Span, check: OrderCheck): void
       addFreeRead(check, check.level, declaration, read.text);
     } else if (readSpan.start < declaration.position) {
       const message = declaration.let
-        ? `"${read.text}" is read before its @let: only an event handler can read a @let declared after it`
-        : `"${read.text}" is read before the element it names is created: only an event handler can read an element ref declared after it`;
+        ? `"${read.text}" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`
+        : `"${read.text}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
       report(check, message, readSpan);
     }
   }
