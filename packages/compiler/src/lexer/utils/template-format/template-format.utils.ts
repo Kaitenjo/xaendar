@@ -73,8 +73,8 @@ class RowBuilder {
  *
  * Only whitespace is changed: what the template renders is not. A space between two inline nodes written on one line is
  * kept, no whitespace is added around a text, the text, the expressions, the values of the attributes, the comments and the
- * content of `<pre>`, `<textarea>`, `<script>` and `<style>` are kept as written, except that the lines of a text are
- * indented again.
+ * content of `<pre>`, `<listing>`, `<xmp>`, `<textarea>`, `<script>` and `<style>` (their tags in any case) are kept as
+ * written, except that the lines of a text are indented again.
  *
  * A comment stays on the line it is written on, wherever the lexer passes over one: in a content, before the first
  * `@import` statement, among the items of a tag (written one item per line then, the comment on the line of the item it

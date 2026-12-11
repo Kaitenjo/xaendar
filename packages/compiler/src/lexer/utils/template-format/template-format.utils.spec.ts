@@ -552,6 +552,22 @@ describe('formatTemplate', () => {
         '</div>'
       ));
     });
+
+    it.each([
+      ['<PRE>', '<div><PRE>  a\n    b\n</PRE></div>', lines('<div>', '  <PRE>  a', '    b', '</PRE>', '</div>')],
+      ['<Textarea>', '<div><Textarea>\n  x</Textarea></div>', lines('<div>', '  <Textarea>', '  x</Textarea>', '</div>')],
+      ['<xmp>', '<div><xmp>  a\n    b\n</xmp></div>', lines('<div>', '  <xmp>  a', '    b', '</xmp>', '</div>')],
+      ['<listing>', '<div><listing>  a\n    b\n</listing></div>', lines('<div>', '  <listing>  a', '    b', '</listing>', '</div>')]
+    ])('keeps the content of %s exactly as written, as the browser renders its spaces whatever the case of its tag', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
+
+    it.each([
+      ['written in upper case', '<div><BR><IMG src="a"><span>a</span></div>', lines('<div>', '  <BR>', '  <IMG src="a">', '  <span>a</span>', '</div>')],
+      ['that is obsolete', '<object><param name="a"><span>a</span></object>', lines('<object>', '  <param name="a">', '  <span>a</span>', '</object>')]
+    ])('reads a void element %s without a closing tag, as the parser does', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
   });
 
   describe('the characters only JavaScript reads as whitespace, which the browser renders', () => {

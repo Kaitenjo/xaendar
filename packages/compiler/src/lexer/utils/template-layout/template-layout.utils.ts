@@ -1,3 +1,4 @@
+import { isVoidElement } from '@xaendar/internals';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
 import type { LayoutAttribute } from '../../types/template-layout/layout-attribute.type';
 import type { LayoutBlock } from '../../types/template-layout/layout-block.type';
@@ -17,14 +18,10 @@ import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
 import { isAsciiWhitespace } from '../chars/chars.utils';
 
 /**
- * The elements whose content is kept as written: its spaces and line breaks are part of what is rendered.
+ * The elements whose content is kept as written, named in lower case: its spaces and line breaks are part of what is
+ * rendered (the browser shows `<pre>`, `<listing>` and `<xmp>` with `white-space: pre`).
  */
-const RAW_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'textarea', 'script', 'style']);
-
-/**
- * The elements that have no content nor closing tag when they are not self-closed.
- */
-const VOID_ELEMENTS: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const RAW_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'listing', 'xmp', 'textarea', 'script', 'style']);
 
 /**
  * The branches of a block that need no condition: the ones without one, and the ones whose parentheses are optional,
@@ -362,11 +359,12 @@ function readElement(reader: Reader): LayoutElement {
     element.typeArguments = typeArguments;
   }
 
-  if (selfClosing || VOID_ELEMENTS.has(name)) {
+  // The parser of the browser names an element whatever the case of its tag: `<PRE>` keeps its content as `<pre>` does
+  if (selfClosing || isVoidElement(name)) {
     return element;
   }
 
-  if (RAW_ELEMENTS.has(name)) {
+  if (RAW_ELEMENTS.has(name.toLowerCase())) {
     const end = source.indexOf(`</${name}`, reader.position);
     if (end === -1) {
       return fail(`<${name}> is not closed`);
