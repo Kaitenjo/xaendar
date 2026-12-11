@@ -22504,8 +22504,12 @@ function findContentEnd(text) {
 function trimAsciiWhitespace(text) {
   return text.slice(findContentStart(text), findContentEnd(text));
 }
+var IDENTIFIER_START = "[$_\\p{ID_Start}]";
+var IDENTIFIER_PART = "[$\\p{ID_Continue}\\u200c\\u200d\\udc00-\\udfff]";
+var IDENTIFIER = `${IDENTIFIER_START}${IDENTIFIER_PART}*`;
+var UNICODE_IDENTIFIER_PART = /[\ud800-\udfff\p{ID_Continue}\u200c-\u200d]/u;
 function isIdentifierChar(code) {
-  return code >= a && code <= z || code >= A && code <= Z || code >= ZERO && code <= NINE || code === UNDERSCORE || code === DOLLAR;
+  return code >= a && code <= z || code >= A && code <= Z || code >= ZERO && code <= NINE || code === UNDERSCORE || code === DOLLAR || code > DELETE && UNICODE_IDENTIFIER_PART.test(String.fromCharCode(code));
 }
 function isForbiddenNameChar(code) {
   return code === DOUBLE_QUOTE || code === SINGLE_QUOTE || code === LESS_THAN || code === BACKSLASH || code < SPACE || code === DELETE;
@@ -23615,7 +23619,7 @@ function lexFlowControlBlock(cursor, context) {
 }
 
 // ../packages/compiler/src/lexer/states/lex-flow-control/lex-flow-control.ts
-var NEVER_KEYWORD = /never(?![\w$])/y;
+var NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, "uy");
 var KEYWORDS = new Map(["for", "if", "empty", "else", "switch", "case", "default", "hydrate", "client", "placeholder", "render", "let", "import", "try", "catch", "defer", "loading", "error"].map((keyword) => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, "y")]));
 function lexFlowControl(cursor, context) {
   let retVal;
@@ -23969,8 +23973,8 @@ function lexValue(cursor) {
 }
 
 // ../packages/compiler/src/lexer/states/lex-render/lex-render.state.ts
-var IDENTIFIER_CHAR = /[\w$]/y;
-var MEMBER_ACCESS = /\??\.[\w$]/y;
+var IDENTIFIER_CHAR = new RegExp(IDENTIFIER_PART, "uy");
+var MEMBER_ACCESS = new RegExp(`\\??\\.${IDENTIFIER_PART}`, "uy");
 function lexRender(cursor, _context) {
   cursor.skipSpaces();
   const start = cursor.currentChar.index + 1;
@@ -24018,7 +24022,7 @@ function appendCall(callee, args) {
 }
 
 // ../packages/compiler/src/lexer/utils/template-declaration/template-declaration.utils.ts
-var DECLARATION_START = /[A-Za-z_$][\w$]*\(/y;
+var DECLARATION_START = new RegExp(`${IDENTIFIER}\\(`, "uy");
 var scans = /* @__PURE__ */ new WeakMap();
 function expectsTemplateDeclaration(tokens, cursor) {
   let scan = scans.get(tokens);
@@ -25351,7 +25355,7 @@ var HYDRATE_TRIGGER_KEYWORDS = ["load", "idle", "timer", "visible", "interaction
 var PREFETCH = /^prefetch\b\s*/;
 var WHEN = /^when\s+/;
 var KEYWORD_TRIGGER = /^([a-z]+)\s*(?:\(([\s\S]*)\))?$/;
-var IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+var IDENTIFIER2 = new RegExp(`^${IDENTIFIER}$`, "u");
 function parseHydrateTriggers(source, offset) {
   const parsed = parseTriggers(source, offset, "@hydrate");
   const never = parsed.triggers.find(({ kind }) => kind === "never");
@@ -25450,7 +25454,7 @@ function parseTarget({ text, span }, block) {
   if (block === "@hydrate") {
     throw new Error("A trigger of @hydrate watches the elements of its content: it takes no element ref", { cause: span });
   }
-  const node = IDENTIFIER.test(text) ? validateExpression(text, span.start).node : void 0;
+  const node = IDENTIFIER2.test(text) ? validateExpression(text, span.start).node : void 0;
   if (!node || !(0, import_typescript10.isIdentifier)(node)) {
     throw new Error(`Expected the element ref naming the element to watch, got "${text}"`, { cause: span });
   }
@@ -27523,6 +27527,9 @@ function parseHydrate(cursor, parseNode, token) {
 }
 
 // ../packages/compiler/src/parser/states/parse-import/parse-import.state.ts
+var NAMESPACE_SPECIFIER = new RegExp(`^\\* +as +(${IDENTIFIER})$`, "u");
+var DEFAULT_SPECIFIER = new RegExp(`^default +as +(${IDENTIFIER})$`, "u");
+var NAMED_SPECIFIER = new RegExp(`^(${IDENTIFIER})(?: +as +(${IDENTIFIER}))?$`, "u");
 function parseImport(cursor, _parseNode, _token) {
   const specifiers = new Array();
   let lazy = false;
@@ -27559,15 +27566,15 @@ function parseSpecifier(raw, span) {
   return specifier;
 }
 function matchSpecifier(raw, span) {
-  const namespaceMatch = raw.match(/^\* +as +([A-Za-z_$][\w$]*)$/);
+  const namespaceMatch = raw.match(NAMESPACE_SPECIFIER);
   if (namespaceMatch) {
     return toSpecifier("*", namespaceMatch[1], span);
   }
-  const defaultMatch = raw.match(/^default +as +([A-Za-z_$][\w$]*)$/);
+  const defaultMatch = raw.match(DEFAULT_SPECIFIER);
   if (defaultMatch) {
     return toSpecifier("default", defaultMatch[1], span);
   }
-  const namedMatch = raw.match(/^([A-Za-z_$][\w$]*)(?: +as +([A-Za-z_$][\w$]*))?$/);
+  const namedMatch = raw.match(NAMED_SPECIFIER);
   if (namedMatch) {
     return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }
@@ -27609,6 +27616,7 @@ function parseLet(cursor, _parseNode, token) {
 
 // ../packages/compiler/src/parser/states/parse-render/parse-render.state.ts
 var import_typescript15 = require("typescript");
+var NAME = new RegExp(`^${IDENTIFIER_PART}+$`, "u");
 function parseRender(cursor, _parseNode, token) {
   cursor.advance();
   const callToken = cursor.peek();
@@ -27619,7 +27627,7 @@ function parseRender(cursor, _parseNode, token) {
   const [callee, args] = callToken.parts;
   const { start } = callToken.span;
   const calleeSpan = { start, end: start + callee.length };
-  if (/^[\w$]+$/.test(callee) && !isValidIdentifier(callee)) {
+  if (NAME.test(callee) && !isValidIdentifier(callee)) {
     throw new Error(`'${callee}' cannot name a template: it must be an identifier`, { cause: calleeSpan });
   }
   const call = validateExpression(`${callee}(${args})`, start).node;
@@ -28889,7 +28897,7 @@ function toPackagePath(path, root) {
 
 // ../packages/compiler/src/utils/package-libraries/package-libraries.utils.ts
 var SCHEMA_VERSION = 1;
-var IDENTIFIER2 = /^[A-Za-z_$][\w$]*$/;
+var IDENTIFIER3 = /^[A-Za-z_$][\w$]*$/;
 var PART_NAME = /^[^\s,:]+$/;
 var CONTENT_TEMPLATE_KINDS = ["optional", "required", "all"];
 var DECLARATION_FILE = /\.d\.[cm]?ts$/;
@@ -28973,7 +28981,7 @@ function findInvalidDeclaration({ name, exports: exports2, declarations }, packa
   return void 0;
 }
 function findInvalidMembers({ className, selector, module: module2, types, inputs, events, contentTemplates, parts }) {
-  if (!IDENTIFIER2.test(className)) {
+  if (!IDENTIFIER3.test(className)) {
     return `has the class name ${className}`;
   }
   if (!isName(selector)) {
@@ -28987,7 +28995,7 @@ function findInvalidMembers({ className, selector, module: module2, types, input
   }
   for (let i2 = 0; i2 < inputs.length; i2++) {
     const { name, property, attribute } = inputs[i2];
-    if (!isName(name) || property !== void 0 && !IDENTIFIER2.test(property)) {
+    if (!isName(name) || property !== void 0 && !IDENTIFIER3.test(property)) {
       return `has the input ${property ?? name}`;
     }
     if (attribute !== void 0 && (typeof attribute !== "string" || !isName(attribute))) {
@@ -29002,7 +29010,7 @@ function findInvalidMembers({ className, selector, module: module2, types, input
   if (contentTemplates !== void 0 && !Array.isArray(contentTemplates)) {
     return "has content templates that are not a list";
   }
-  const invalidTemplate = contentTemplates?.find(({ name, kind }) => typeof name !== "string" || !IDENTIFIER2.test(name) || !CONTENT_TEMPLATE_KINDS.includes(kind));
+  const invalidTemplate = contentTemplates?.find(({ name, kind }) => typeof name !== "string" || !IDENTIFIER3.test(name) || !CONTENT_TEMPLATE_KINDS.includes(kind));
   if (invalidTemplate !== void 0) {
     return `has the content template ${String(invalidTemplate.name)} read as ${String(invalidTemplate.kind)}`;
   }
@@ -32026,7 +32034,7 @@ function readIs(tokens, tag) {
 }
 
 // ../packages/compiler/src/lexer/utils/content-template-context/content-template-context.utils.ts
-var TEMPLATE_NAME_RE = /<template\s+([A-Za-z_$][\w$]*)?$/;
+var TEMPLATE_NAME_RE = new RegExp(`<template\\s+(${IDENTIFIER})?$`, "u");
 function getContentTemplateContext(source, offset) {
   const before = source.slice(0, offset);
   const match = TEMPLATE_NAME_RE.exec(before);
@@ -32249,7 +32257,7 @@ function closeExpression(source, start, offset, terminator) {
 }
 
 // ../packages/compiler/src/lexer/utils/import-context/import-context.utils.ts
-var SYMBOL_BEFORE = /^\s*([\w$]*)$/;
+var SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, "u");
 var SYMBOL_END = /[^\w$]|$/;
 function getImportContext(source, offset) {
   const { tokens } = lexImportHeader(source);
@@ -32655,7 +32663,7 @@ var FOLLOWING_BRANCHES = /* @__PURE__ */ new Map([
   ["try", ["catch"]],
   ["defer", ["placeholder", "loading", "error"]]
 ]);
-var NAME = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
+var NAME2 = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
 var NAME_CHAR = /[^ \t\n\f\r=<>/(){}"']/;
 var NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 var TAG_NAME = /[^ \t\n\f\r/>(]+/y;
@@ -32756,7 +32764,7 @@ function readAtom(reader) {
 function readRender(reader) {
   reader.position += "@render".length;
   skipWhitespace(reader);
-  const callee = readName(reader, NAME);
+  const callee = readName(reader, NAME2);
   const { source, position } = reader;
   const end = source[position] === "(" ? findClosing(source, position) : void 0;
   if (end === void 0) {
@@ -32768,7 +32776,7 @@ function readRender(reader) {
 function readLet(reader) {
   reader.position += "@let".length;
   skipWhitespace(reader);
-  const name = readName(reader, NAME);
+  const name = readName(reader, NAME2);
   skipWhitespace(reader);
   const { source, position } = reader;
   const end = source[position] === "=" ? findEnd(source, position + 1, ";") : void 0;
@@ -32909,7 +32917,7 @@ function readValue(reader) {
 }
 function readAttributeOrDeclaration(reader) {
   const { source } = reader;
-  const name = source.startsWith("[(", reader.position) ? readTwoWayName(reader) : readName(reader, NAME);
+  const name = source.startsWith("[(", reader.position) ? readTwoWayName(reader) : readName(reader, NAME2);
   if (source[reader.position] === "(") {
     const end = findClosing(source, reader.position);
     if (end === void 0) {
@@ -32945,13 +32953,13 @@ function readEvent(reader) {
 }
 function readElementRef(reader) {
   reader.position++;
-  return { kind: "ref", name: readName(reader, NAME) };
+  return { kind: "ref", name: readName(reader, NAME2) };
 }
 function readDirective(reader) {
   const { source } = reader;
   const prefix = source.startsWith("@@", reader.position) ? "@@" : "*";
   reader.position += prefix.length;
-  const directive = { kind: "directive", prefix, name: readName(reader, NAME) };
+  const directive = { kind: "directive", prefix, name: readName(reader, NAME2) };
   if (source[reader.position] === "<" && !source.startsWith("<!--", reader.position)) {
     const end = findClosing(source, reader.position);
     if (end === void 0) {
@@ -32969,7 +32977,7 @@ function readDirective(reader) {
 }
 function readBlock(reader, readBody) {
   reader.position++;
-  const keyword = readName(reader, NAME);
+  const keyword = readName(reader, NAME2);
   switch (keyword) {
     case "if":
     case "for":
@@ -32996,7 +33004,7 @@ function readBlock(reader, readBody) {
       break;
     }
     reader.position++;
-    if (readName(reader, NAME) !== "else") {
+    if (readName(reader, NAME2) !== "else") {
       fail("Only an @else follows an @if");
     }
     skipWhitespace(reader);
@@ -33038,7 +33046,7 @@ function readSwitch(reader, readBody) {
       fail("Only cases are expected in a @switch");
     }
     reader.position++;
-    const keyword = readName(reader, NAME);
+    const keyword = readName(reader, NAME2);
     if (keyword !== "case" && keyword !== "default") {
       fail(`@${keyword} is not a case`);
     }
