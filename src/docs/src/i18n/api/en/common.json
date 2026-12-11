@@ -51,11 +51,11 @@
   },
   "forEachInSmallSet": {
     "summary": "Visits the items of a <code>SmallSet</code>, in insertion order.",
-    "description": "<p>The visit receives each item and the argument given, so that a function declared once serves every visit, without a closure created for it.</p>"
+    "description": "<p>The visit receives each item and the argument given, so that a function declared once serves every visit, without a closure created for it.</p><p>The visit must not add items to the set it visits, nor delete any: an array is changed in place or replaced, so the items then visited would depend on its size. To change the set, visit a copy, <code>smallSetToArray(set)</code>.</p>"
   },
   "findInSmallSet": {
     "summary": "Returns the first item of a <code>SmallSet</code>, in insertion order, satisfying a predicate.",
-    "description": "<p>The predicate receives each item and the argument given, until one satisfies it: <code>undefined</code> when none does.</p>"
+    "description": "<p>The predicate receives each item and the argument given, until one satisfies it: <code>undefined</code> when none does. Like the visit of <code>forEachInSmallSet</code>, it must not change the set.</p>"
   },
   "smallSetToArray": {
     "summary": "Copies the items of a <code>SmallSet</code> into a new array, in insertion order.",

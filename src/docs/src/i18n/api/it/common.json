@@ -51,11 +51,11 @@
   },
   "forEachInSmallSet": {
     "summary": "Visita gli elementi di uno <code>SmallSet</code>, in ordine di inserimento.",
-    "description": "<p>La visita riceve ogni elemento e l’argomento passato, così che una funzione dichiarata una volta serva ogni visita, senza una closure creata apposta.</p>"
+    "description": "<p>La visita riceve ogni elemento e l’argomento passato, così che una funzione dichiarata una volta serva ogni visita, senza una closure creata apposta.</p><p>La visita non deve aggiungere elementi all’insieme che visita, né toglierne: un array viene modificato sul posto o sostituito, quindi gli elementi visitati dopo dipenderebbero dalla sua dimensione. Per modificare l’insieme, visitane una copia, <code>smallSetToArray(set)</code>.</p>"
   },
   "findInSmallSet": {
     "summary": "Restituisce il primo elemento di uno <code>SmallSet</code>, in ordine di inserimento, che soddisfa un predicato.",
-    "description": "<p>Il predicato riceve ogni elemento e l’argomento passato, finché uno lo soddisfa: <code>undefined</code> quando nessuno lo fa.</p>"
+    "description": "<p>Il predicato riceve ogni elemento e l’argomento passato, finché uno lo soddisfa: <code>undefined</code> quando nessuno lo fa. Come la visita di <code>forEachInSmallSet</code>, non deve modificare l’insieme.</p>"
   },
   "smallSetToArray": {
     "summary": "Copia gli elementi di uno <code>SmallSet</code> in un nuovo array, in ordine di inserimento.",
