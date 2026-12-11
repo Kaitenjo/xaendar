@@ -487,7 +487,7 @@ const HEX_DIGIT = /^[0-9a-f]$/i;
 /**
  * The character an escape of CSS writing the code of no character stands for: U+FFFD.
  */
-const REPLACEMENT_CHARACTER = String.fromCharCode(0xfffd);
+const REPLACEMENT_CHARACTER = '\uFFFD';
 
 /**
  * A character of ASCII that can be part of a name of CSS: a letter, a digit, `-` or `_`.
