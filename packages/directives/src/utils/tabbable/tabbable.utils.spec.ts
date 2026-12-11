@@ -114,6 +114,47 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element, { including: element.querySelector('#plain') }))).toEqual(['a', 'link', 'xlink', 'group', 'plain', 'shown', 'active', 'b']);
   });
 
+  it('leaves out the elements SVG never renders, with what they hold: a <defs>, a <symbol>, a <clipPath>, a <mask>, a <pattern>, a <marker>, a gradient, a <filter>', () => {
+    const element = container([
+      '<svg>',
+      '<defs id="defs" tabindex="0"><a id="in-defs" href="#x"><circle r="5"></circle></a><g><g id="deep" tabindex="0"></g></g></defs>',
+      '<symbol id="symbol" tabindex="0"><g id="in-symbol" tabindex="0"></g></symbol>',
+      '<clipPath id="clip" tabindex="0"><rect id="in-clip" tabindex="0"></rect></clipPath>',
+      '<mask id="mask" tabindex="0"><a id="in-mask" xlink:href="#x"></a></mask>',
+      '<pattern id="pattern" tabindex="0"><rect id="in-pattern" tabindex="0"></rect></pattern>',
+      '<marker id="marker" tabindex="0"><rect id="in-marker" tabindex="0"></rect></marker>',
+      '<linearGradient id="linear" tabindex="0"></linearGradient><radialGradient id="radial" tabindex="0"></radialGradient>',
+      '<filter id="filter" tabindex="0"><feBlend id="in-filter" tabindex="0"></feBlend></filter>',
+      '<use href="#in-defs"></use><g id="shown" tabindex="0"></g>',
+      '</svg>',
+      '<button id="ok">OK</button>'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['shown', 'ok']);
+    expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['shown', 'ok']);
+    // The element holding the focus is listed where it is, whatever it is
+    expect(names(collectTabbables(element, { including: element.querySelector('#deep') }))).toEqual(['deep', 'shown', 'ok']);
+  });
+
+  it('lists an element of MathML with a tabindex, never its <a>, which takes no focus', () => {
+    const element = container('<button id="ok">OK</button>');
+    // happy-dom has no MathMLElement: the elements get the focus method and the tabIndex the browser gives them
+    const math = (name: string, id: string, attributes: Record<string, string>, parent: Element = element): Element => {
+      const node = Object.assign(document.createElementNS('http://www.w3.org/1998/Math/MathML', name), { focus: () => undefined, tabIndex: Number(attributes.tabindex ?? -1) });
+      node.id = id;
+      Object.entries(attributes).forEach(([attribute, value]) => node.setAttribute(attribute, value));
+      return parent.appendChild(node);
+    };
+
+    math('a', 'link', { href: '#x' });
+    math('mi', 'tab', { tabindex: '0' });
+    math('a', 'both', { href: '#x', tabindex: '0' });
+    // An element named like one SVG never renders, in another namespace, hides nothing
+    math('mi', 'in-math-defs', { tabindex: '0' }, math('defs', 'math-defs', {}));
+
+    expect(names(collectTabbables(element))).toEqual(['ok', 'tab', 'both', 'in-math-defs']);
+  });
+
   it('lists the radio of each group the Tab key reaches: the one focused, else the one checked, else the first one, or the last one backward', () => {
     const element = container([
       '<input type="radio" name="size" id="s1" /><input type="radio" name="size" id="s2" checked /><input type="radio" name="size" id="s3" />',

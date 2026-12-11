@@ -22,6 +22,17 @@ const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, che
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 
 /**
+ * The namespace of the elements of SVG.
+ */
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+/**
+ * The elements of SVG the browser never renders where they are written, nor what they hold: definitions other
+ * elements refer to. Neither they nor their descendants take the focus, although `checkVisibility` tells them shown.
+ */
+const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern', 'marker', 'linearGradient', 'radialGradient', 'filter']);
+
+/**
  * An element the browser can focus: an HTML one, or an SVG or MathML one, which a `tabindex` makes focusable, as its
  * `href` does a link of SVG.
  */
@@ -166,7 +177,8 @@ function isTabbable(element: FocusableElement): boolean {
 /**
  * Tells whether the browser can focus an element, by the Tab key or by code: focusable by its nature or by a
  * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
- * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG.
+ * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
+ * focus), unless SVG never renders it (see {@link isNeverRendered}).
  *
  * @param element - The element.
  * @returns `true` when the element can hold the focus.
@@ -174,8 +186,35 @@ function isTabbable(element: FocusableElement): boolean {
 function isFocusable(element: FocusableElement): boolean {
   const focusable = element instanceof HTMLElement
     ? element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element)
-    : element.hasAttribute('tabindex') || (element.localName === 'a' && (element.hasAttribute('href') || element.hasAttributeNS(XLINK_NAMESPACE, 'href')));
+    : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);
   return focusable && isShown(element);
+}
+
+/**
+ * Tells whether an element is a link of SVG: an `<a>` of its namespace with an `href`, or an `xlink:href`.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is a link of SVG.
+ */
+function isSvgLink(element: Element): boolean {
+  return element.namespaceURI === SVG_NAMESPACE && element.localName === 'a' && (element.hasAttribute('href') || element.hasAttributeNS(XLINK_NAMESPACE, 'href'));
+}
+
+/**
+ * Tells whether SVG never renders an element: one of the {@link NEVER_RENDERED} elements, or one written in them (the
+ * link of a `<defs>` a `<use>` shows elsewhere, the group of a `<symbol>`), which `focus()` leaves without the focus.
+ *
+ * @param element - The element, of SVG or MathML.
+ * @returns `true` when the element is never rendered.
+ */
+function isNeverRendered(element: Element): boolean {
+  for (let node: Element | null = element; node?.namespaceURI === SVG_NAMESPACE; node = node.parentElement) {
+    if (NEVER_RENDERED.has(node.localName)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
