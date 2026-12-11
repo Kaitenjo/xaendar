@@ -396,7 +396,7 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
 function printBlock<Body>(block: LayoutBlock<Body>, level: number, options: TemplateFormatOptions, printBody: (body: Body, bodyLevel: number) => string): string {
   if (block.keyword === 'switch') {
     const cases = block.branches.map(branch => `${printRows(branch.comments ?? [], level + 1, options)}\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
-    return `@switch (${block.expression}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
+    return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
   }
 
   return block.branches.map((branch, index) => {

@@ -33,6 +33,12 @@ describe('formatTemplate', () => {
       ['a @let', '@let total = price // in euros\n;'],
       ['a @render', '@render row(item // the current one\n)'],
       ['a condition', '@if (ready // once loaded\n) {x}'],
+      ['the expression of a @switch', '@switch (kind // the kind\n) { @case (1) {x} }'],
+      ['the expression of the @switch of a tag', '<p @switch (kind // the kind\n) { @case (1) { title="x" } }></p>'],
+      ['the value of a @case', '@switch (kind) { @case (1 // the first\n) {x} }'],
+      ['the header of a @for', '@for (item of items; track item // by itself\n) {x}'],
+      ['the type arguments of an element', '<my-list(Item // the rows\n) />'],
+      ['the type arguments of a directive', '<p @@tip<string // the text\n>(text="a")></p>'],
       ['the parameters of a template', '<template row(item: Item // the row\n)><p>{ item }</p></template>']
     ])('keeps the line break closing the comment of %s, so that its delimiter stays code, the same once formatted again', (_description, source) => {
       const formatted = format(source);
