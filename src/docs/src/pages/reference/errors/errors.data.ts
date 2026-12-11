@@ -815,7 +815,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: "'root.prices.coffee' is possibly 'undefined'.",
+    message: "'prices.coffee' is possibly 'undefined'.",
     page: 'templates/expressions'
   },
   {

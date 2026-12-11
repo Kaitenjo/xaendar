@@ -5223,7 +5223,7 @@
       "cause": "Un membro readonly inizializzato con un letterale ha un tipo letterale, e il template viene controllato con quello.",
       "fix": "Annota il membro con un tipo più ampio."
     },
-    "'root.prices.coffee' is possibly 'undefined'.": {
+    "'prices.coffee' is possibly 'undefined'.": {
       "cause": "Le opzioni strict di tsconfig.json, come noUncheckedIndexedAccess, valgono anche per i template.",
       "fix": "Usa ?. o ??, o un tipo preciso."
     },
