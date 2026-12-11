@@ -22,15 +22,16 @@ import type { ConditionalBindingNode } from '../../types/nodes/conditional-bindi
  * @param attributes - Attribute nodes to check.
  * @param conditionalBindings - Conditional bindings whose attributes are checked recursively.
  * @param keyOf - Gives what an attribute binds: two attributes with the same key are the same one.
- * @param describeDuplicate - Builds the error message for an attribute bound more than once, given its key.
+ * @param describeDuplicate - Builds the error message for an attribute bound more than once, given its key and the
+ *   attribute binding it again.
  * @param bound - Keys of the attributes already bound on the owner.
  * @throws If an attribute is bound more than once.
  */
-export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string], string>, bound = new Set<string>()): void {
+export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string, attribute: AttributeNode], string>, bound = new Set<string>()): void {
   for (let i = 0; i < attributes.length; i++) {
     const key = keyOf(attributes[i]);
     if (bound.has(key)) {
-      throw new Error(describeDuplicate(key), { cause: attributes[i].span });
+      throw new Error(describeDuplicate(key, attributes[i]), { cause: attributes[i].span });
     }
 
     bound.add(key);

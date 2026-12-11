@@ -31,6 +31,33 @@ import { parseInterpolation } from '../parse-interpolation/parse-interpolation.s
 const ATTRIBUTE_PREFIX = 'attr.';
 
 /**
+ * The names a template reads in lower case only, at the start of the name of an attribute: `class`, `style` and `part`,
+ * alone or as the prefix of a binding (`class.active`), and the prefix `attr.`.
+ */
+const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
+
+/**
+ * Rejects an attribute of an element naming `class`, `style`, `part` or the prefix `attr.` with upper-case letters.
+ *
+ * N.B. The parser of the browser reads the name of an attribute in any case, so the HTML of the server holding `Style`
+ * holds a `style` attribute, and `CLASS="a"` beside `class.b` two `class` attributes, of which the browser keeps the
+ * first: the template names them as every stage after the parser compares them, in lower case, as it names its tags
+ * (see `assertTagCase`). The inputs of a directive are properties, named in any case: this is not called for them.
+ *
+ * @param cursor - Parser cursor, on the ATTRIBUTE token.
+ * @param token - The ATTRIBUTE token.
+ * @throws If the name starts with `class`, `style`, `part` or `attr.` holding upper-case letters.
+ */
+export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken): void {
+  const [name] = token.parts;
+  const written = LOWER_CASE_NAME.exec(name)?.[0];
+  const expected = written?.toLowerCase();
+  if (written !== expected) {
+    throw new Error(`"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${expected}${name.slice(written!.length)}`, { cause: cursor.findSpan(name, token.span.start) });
+  }
+}
+
+/**
  * Parses an ATTRIBUTE token into an `AttributeNode`.
  * Handles boolean attributes (no `=`), string values, and interpolation values. An attribute written with `attr.`
  * (`attr.title="Close"`) keeps its name as written and gets the name of the attribute it writes (`attribute`), which no

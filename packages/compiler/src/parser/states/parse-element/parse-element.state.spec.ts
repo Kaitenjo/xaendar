@@ -226,6 +226,47 @@ describe('parseElement', () => {
     expect(() => parse(template)).toThrow('Attribute "title" is bound more than once on <div>');
   });
 
+  describe('the case of the names of the attributes', () => {
+    it.each([
+      ['Style="color: red"', 'Style', 'style', 'style'],
+      ['CLASS="a"', 'CLASS', 'class', 'class'],
+      ['Part="a"', 'Part', 'part', 'part'],
+      ['Class="{ a() }"', 'Class', 'class', 'class'],
+      ['Class.active="{ a() }"', 'Class.active', 'class', 'class.active'],
+      ['STYLE.width.px="{ a() }"', 'STYLE.width.px', 'style', 'style.width.px'],
+      ['pArt.Selected="{ a() }"', 'pArt.Selected', 'part', 'part.Selected'],
+      ['ATTR.title="a"', 'ATTR.title', 'attr', 'attr.title'],
+      ['Attr.Title="{ a() }"', 'Attr.Title', 'attr', 'attr.Title']
+    ])('rejects %s, which the parser of the browser reads in lower case, pointing to the name', (written, name, expected, fixed) => {
+      for (const template of [`<p ${written}></p>`, `<my-el ${written}></my-el>`, `<p @if (c()) { ${written} }></p>`]) {
+        expect(() => parse(template)).toThrow(expect.objectContaining({
+          detail: `"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${fixed}`,
+          span: { start: template.indexOf(name), end: template.indexOf(name) + name.length }
+        }));
+      }
+    });
+
+    it('accepts the names starting like them, the inputs of a directive and the other attributes in any case', () => {
+      const [node] = parse('<p Classes="a" Styled="b" Parts="c" Attr="d" TITLE="e" @@tip(Class="f" Style="{ g() }")></p>') as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(['Classes', 'Styled', 'Parts', 'Attr', 'TITLE']);
+      expect(node.directives[0].attributes.map(({ name }) => name)).toEqual(['Class', 'Style']);
+    });
+
+    it.each([
+      ['two attributes', '<p id="a" ID="b"></p>', 'ID'],
+      ['an attribute and the one attr. writes', '<p Title="a" attr.title="b"></p>', 'title'],
+      ['an attribute of a branch', '<p lang="a" @if (c()) { LANG="b" }></p>', 'LANG'],
+      ['two attributes of an SVG element', '<svg viewBox="0 0 1 1" viewbox="0 0 2 2"></svg>', 'viewbox']
+    ])('rejects %s of a native element differing by their case, of which the browser keeps the first', (_description, template, name) => {
+      expect(() => parse(template)).toThrow(`Attribute "${name}" is bound more than once on <${template.slice(1, template.indexOf(' '))}>`);
+    });
+
+    it('tells apart the attributes of a custom element differing by their case, which may be inputs', () => {
+      const [node] = parse('<my-el userName="a" username="b"></my-el>') as ElementNode[];
+      expect(node.attributes.map(({ name }) => name)).toEqual(['userName', 'username']);
+    });
+  });
+
   describe('attributes written with attr.', () => {
     it('keeps the name as written and the attribute it writes, static, bound or bare, in the branches too', () => {
       const [node] = parse('<my-el attr.title="Close" attr.aria-label="{ label() }" attr.hidden @if (cond()) { attr.id="x" }></my-el>') as ElementNode[];

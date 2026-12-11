@@ -34,7 +34,7 @@ import { assertStandardTemplate, serializeTemplateContent } from '../../utils/te
 import { parseTemplateParameters } from '../../utils/template-parameters/template-parameters.utils';
 import { parseTypeArguments } from '../../utils/type-arguments/type-arguments.utils';
 import { assertUniqueAttributes, assertUniqueInBranches } from '../../utils/unique-attributes/unique-attributes.utils';
-import { parseAttribute } from '../parse-attribute/parse-attribute.state';
+import { assertAttributeCase, parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseConditionalBinding } from '../parse-conditional-binding/parse-conditional-binding.state';
 import { parseDirective } from '../parse-directive/parse-directive.state';
@@ -120,6 +120,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
         break;
 
       case TokenType.ATTRIBUTE:
+        assertAttributeCase(cursor, token);
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);
@@ -154,7 +155,9 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   }
 
   const is = takeIs(tagName, attributes, conditionalBindings);
-  assertUniqueAttributes(attributes, conditionalBindings, isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey, name => `Attribute "${name}" is bound more than once on <${tagName}>`);
+  const keyOf = isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
+  // Named as written: the key of an attribute of a native element is in lower case
+  assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
   assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName);
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
@@ -529,13 +532,14 @@ function isIsAttribute({ name }: AttributeNode): boolean {
 
 /**
  * Gives what an attribute of a native element binds: `title` and `attr.title` write the same attribute, which no input
- * takes.
+ * takes, and so do `title` and `TITLE`, since the parser of the browser reads the name of an attribute in any case: of
+ * two attributes of the HTML of the server differing by their case it keeps the first.
  *
  * @param attribute - The attribute.
- * @returns The name of the attribute it writes.
+ * @returns The name of the attribute it writes, in lower case.
  */
 function nativeAttributeKey({ name, attribute }: AttributeNode): string {
-  return attribute ?? name;
+  return (attribute ?? name).toLowerCase();
 }
 
 /**

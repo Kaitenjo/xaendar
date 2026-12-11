@@ -769,6 +769,14 @@ describe('typeCheckElement', () => {
       expect(() => run('<my-el title="{ 1 }" attr.id="a" @if (cond) { id="b" }></my-el>', component)).toThrow('Attribute "id" is written more than once on <my-el>');
     });
 
+    it('throws when an attribute that is not an input is written twice in another case, which the browser reads as one', () => {
+      expect(() => run('<my-el title="{ 1 }" lang="it" LANG="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>: "lang" is not an input of MyEl');
+      expect(() => run('<my-el title="{ 1 }" Lang="it" attr.lang="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>');
+      const context = new TypeCheckContext();
+      context.addCustomElementPatterns('sl-*');
+      expect(() => typeCheckElement(parse('<sl-button Title="a" title="b"></sl-button>'), processNode, context)).toThrow('Attribute "title" is written more than once on <sl-button>: it is not a component imported in the template');
+    });
+
     it('throws on a custom element of another library, which has no input', () => {
       const context = new TypeCheckContext();
       context.addCustomElementPatterns('sl-*');

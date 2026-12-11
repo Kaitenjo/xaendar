@@ -24,7 +24,7 @@ import type { SwitchBindingNode } from '../../types/nodes/switch-binding-node.ty
 import { parseDefaultNever } from '../../utils/default-never/default-never.utils';
 import { readCaseValues } from '../../utils/case-values/case-values.utils';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
-import { parseAttribute } from '../parse-attribute/parse-attribute.state';
+import { assertAttributeCase, parseAttribute } from '../parse-attribute/parse-attribute.state';
 import { isStylingBinding, parseStylingBinding, pushStylingBinding } from '../parse-class-binding/parse-class-binding.state';
 import { parseDirective } from '../parse-directive/parse-directive.state';
 import { parseEvent } from '../parse-event/parse-event.state';
@@ -237,6 +237,7 @@ function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<
     const token = cursor.peek();
     switch (token.type) {
       case TokenType.ATTRIBUTE:
+        assertAttributeCase(cursor, token);
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);

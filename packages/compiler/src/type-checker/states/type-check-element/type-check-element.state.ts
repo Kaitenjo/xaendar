@@ -362,7 +362,8 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
   assertUniqueAttributes(
     node.attributes,
     node.conditionalBindings,
-    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${attribute ?? name}`,
+    // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
+    ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${(attribute ?? name).toLowerCase()}`,
     key => {
       const name = key.slice('attr.'.length);
       return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
@@ -378,7 +379,7 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
  * @throws If an attribute is written twice.
  */
 function assertUniqueForeignAttributes(node: ElementNode): void {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => attribute ?? name, name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => (attribute ?? name).toLowerCase(), name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
 }
 
 /**
