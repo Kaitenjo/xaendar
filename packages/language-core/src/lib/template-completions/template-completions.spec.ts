@@ -603,6 +603,21 @@ describe('getTemplateImportCompletions', () => {
     expect(await completionsOf('@import { formatPrice, | } from \'@acme/format\';')).toEqual(['CURRENCY:const:undefined@23-23']);
   }, TIMEOUT);
 
+  it('proposes the exports of a module whose metadata cannot be extracted as they are, the analysis telling the error of the class', async () => {
+    project.write('src/clash.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'clash-el\', templateUrl: \'./clash.html\' })',
+      'export class Clash {',
+      '  @Property(\'\') accessor first!: InputSignal<string>;',
+      '  @Property(\'\', { alias: \'first\' }) accessor second!: InputSignal<string>;',
+      '}',
+      'export function helper(): void {}',
+      ''
+    ].join('\n'));
+
+    expect(await completionsOf('@import { | } from \'./clash\';')).toEqual(['helper:function:undefined@10-10', 'Clash:class:undefined@10-10']);
+  }, TIMEOUT);
+
   it('proposes nothing for a module that cannot be resolved, and leaves to the other completions the offsets not on a symbol of an @import', async () => {
     expect(await completionsOf('@import { | } from \'./missing\';')).toEqual([]);
     expect(await completionsOf('@import { Child } from \'./child\';\n<|')).toBeUndefined();

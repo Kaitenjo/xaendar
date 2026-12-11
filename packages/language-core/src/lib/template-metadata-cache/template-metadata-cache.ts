@@ -116,12 +116,18 @@ export class TemplateMetadataCache implements ContextCache {
    *
    * @param baseDir - The directory the path of the module is relative to.
    * @param modulePath - The path of the module, as written in the `@import`.
-   * @returns The metadata, keyed by class name; `undefined` if the module cannot be resolved or read.
+   * @returns The metadata, keyed by class name; `undefined` if the module cannot be resolved or read, or its metadata
+   *   cannot be extracted (e.g. properties that clash).
    */
   public async getModuleMetadatas(baseDir: string, modulePath: string): Promise<ReadonlyMap<string, ComponentMetadata | DirectiveMetadata> | undefined> {
     const fileName = resolveModulePath(baseDir, modulePath, this._compilerOptions);
     if (fileName) {
-      return this._getFileMetadatas(fileName);
+      try {
+        return await this._getFileMetadatas(fileName);
+      } catch {
+        // The completions propose its exports as they are: importing the class gives the error, in the analysis
+        return undefined;
+      }
     }
   }
 
