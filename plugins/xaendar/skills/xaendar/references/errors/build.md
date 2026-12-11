@@ -258,8 +258,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  ENOENT: no such file or directory, open '<path>'`
 
-- **Cause:** The file system refused what a command asked for, for the reason it gives, naming what it did and where: a file the command reads that is missing (the tsconfig.json of the project for xd add library), a folder the user may not write in (EACCES), a path leading through a file (ENOTDIR) or through a link leading nowhere (EEXIST).
-- **Fix:** Fix what the message names: create the missing file, change the permissions of the folder, or give the command another path.
+- **Cause:** The file system refused what a command asked for, for the reason it gives, naming what it did and where: a file the command reads that is missing (the tsconfig.json of the project for xd add library), a folder the user may not write in (EACCES), a path leading through a file (ENOTDIR) or through a link leading nowhere (EEXIST), a full disk (ENOSPC, on a write, which names no path), the folder the terminal is in removed since it entered it (uv_cwd).
+- **Fix:** Fix what the message names: create the missing file, change the permissions of the folder, free some room on the disk, go back to a folder that exists, or give the command another path.
 
 ### `✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)`
 
