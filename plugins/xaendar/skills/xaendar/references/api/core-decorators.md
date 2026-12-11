@@ -134,7 +134,7 @@ The template passed as content under its name, a `<template row(item: Item)>` wr
 @Query.contentTemplateAll<[row: Row]>('column') accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>
 ```
 
-Every template passed as content under the name, in written order, as a frozen array (`[]` when none), computed once: Angular's `contentChildren(TemplateRef)` with data. Each `ContentTemplate` holds `template` (render with `@render column.template(row)`) and `attributes`, the static attributes of its `<template>` (`<template column(order) header="Total">` → `{ header: 'Total' }`, `''` for a bare one). The only query accepting a repeated name and attributes.
+Every template passed as content under the name, in written order, as a frozen array (`[]` when none), computed once: Angular's `contentChildren(TemplateRef)` with data. Each `ContentTemplate` holds `template` (render with `@render column.template(row)`) and `attributes`, the static attributes of its `<template>` by name as written, in any case (`<template column(order) header="Total">` → `{ header: 'Total' }`, `''` for a bare one). The only query accepting a repeated name and attributes.
 
 ### ContentTemplate (type)
 

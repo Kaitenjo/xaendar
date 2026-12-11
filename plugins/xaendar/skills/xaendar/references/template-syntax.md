@@ -175,7 +175,7 @@ public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
 ```
 
 - `@Query.contentTemplateAll` holds every template of the name, in written order, frozen, `[]` when none: `ContentTemplate` = `{ template, attributes }`. Only it accepts a repeated name and reads attributes.
-- Attributes on a content `<template>` are static only (`''` when bare); bindings are errors, and so are attributes on a template not given as content, or read by `contentTemplate`/`contentTemplateRequired`.
+- Attributes on a content `<template>` are static only (`''` when bare) and named as written, in any case (`header` and `Header` are two keys of `attributes`); bindings are errors, and so are attributes on a template not given as content, or read by `contentTemplate`/`contentTemplateRequired`.
 - A name several templates of one scope share (columns, or `row` of two components) is read only by the components: `@render column()` or `{column}` in that scope is an error.
 
 ### Standard `<template>` elements
