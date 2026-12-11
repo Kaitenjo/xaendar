@@ -5,8 +5,13 @@ import { plain } from '../line-builder/line-builder.utils';
 /**
  * An `import()` type, e.g. `import('/src/list.xd.component')`, whose module is the first group: the string literal
  * `toStringLiteral` writes, quotes included, its escapes included (`'/home/o\'brien/card'`).
+ *
+ * N.B. The other alternatives match what a line holds that is no code, a comment or a string literal, a template literal
+ * included, so that the text they hold is passed over: a line copies the expressions of the template, and the text
+ * `import('./nope')` written in a string of one (`{ "import('./nope')" }`) is no type, while hoisted it made the shim
+ * import a module that may not exist, and replaced the text of the string.
  */
-const IMPORT_TYPE = /import\(('(?:[^'\\]|\\.)+')\)/g;
+const IMPORT_TYPE = /\/\/.*|\/\*[^]*?\*\/|'(?:[^'\\\n]|\\[^])*'|"(?:[^"\\\n]|\\[^])*"|`(?:[^`\\]|\\[^])*`|import\(('(?:[^'\\]|\\.)+')\)/g;
 
 /**
  * The prefix of the namespaces the modules referenced by the `import()` types are imported as.
@@ -50,7 +55,12 @@ export function hoistImportTypes(lines: Line[]): Line[] {
  */
 function hoistLine(currentLine: Line, aliases: Map<string, string>): Line {
   const shifts = new Array<{ end: number, delta: number }>();
-  const text = currentLine.text.replace(IMPORT_TYPE, (match: string, specifier: string, offset: number) => {
+  const text = currentLine.text.replace(IMPORT_TYPE, (match: string, specifier: string | undefined, offset: number) => {
+    // A comment or a string literal, left as it is
+    if (specifier === undefined) {
+      return match;
+    }
+
     let alias = aliases.get(specifier);
     if (!alias) {
       alias = `${MODULE_ALIAS}${aliases.size}`;

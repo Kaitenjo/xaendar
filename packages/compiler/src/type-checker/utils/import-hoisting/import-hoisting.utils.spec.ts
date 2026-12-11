@@ -35,6 +35,29 @@ describe('hoistImportTypes', () => {
     expect(hoistImportTypes(lines).map(({ text }) => text)).toEqual(['import type * as __module0 from \'/home/o\\\'brien/a\';', '  x satisfies __module0.A;']);
   });
 
+  it.each([
+    ['a string in single quotes', "  (root.log('import(\\'./nope\\')')) satisfies unknown;"],
+    ['a string in double quotes', '  (root.log("import(\'./nope\')")) satisfies unknown;'],
+    ['a string holding an escaped quote', '  (root.log("a\\" import(\'./nope\')")) satisfies unknown;'],
+    ['a template literal', '  (root.log(`a\nimport(\'./nope\')`)) satisfies unknown;'],
+    ['a block comment', '  (root.a /* import(\'./nope\') */) satisfies unknown;'],
+    ['a line comment', '  (root.a) satisfies unknown; // import(\'./nope\')']
+  ])('leaves the text of %s as it is, which is no type', (_description, text) => {
+    const lines: Line[] = [{ text }];
+
+    expect(hoistImportTypes(lines)).toBe(lines);
+  });
+
+  it('hoists the import() types written around a string and a comment', () => {
+    const lines: Line[] = [{ text: '  (root.log("import(\'./nope\')") as import(\'/src/a\').A) satisfies /* import(\'./no\') */ import(\'/src/b\').B[\'it\'];' }];
+
+    expect(hoistImportTypes(lines).map(({ text }) => text)).toEqual([
+      'import type * as __module0 from \'/src/a\';',
+      'import type * as __module1 from \'/src/b\';',
+      '  (root.log("import(\'./nope\')") as __module0.A) satisfies /* import(\'./no\') */ __module1.B[\'it\'];'
+    ]);
+  });
+
   it('moves the mappings with the text they map, shortening the ones spanning a replaced import() type', () => {
     const text = 'f(a) satisfies import(\'/src/a\').A; g(b)';
     const lines: Line[] = [{
