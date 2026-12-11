@@ -129,6 +129,28 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of an input with a transform', () => {
+  it('reads the incoming type through the accessor when the parameter of the transform names a type its file does not export', async () => {
+    // The type of the input signals of core, the incoming type read by the type-check
+    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
+    project.write('src/gauge.ts', [
+      'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
+      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'interface Level { value: number }',
+      '@WebComponent({ selector: \'my-gauge\', templateUrl: \'./gauge.html\' })',
+      'export class Gauge extends CustomElement {',
+      '  @Property(0, { transform: (level: Level | number) => typeof level === \'number\' ? level : level.value }) public accessor level!: InputSignal<number>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Gauge } from \'./gauge\';\n<my-gauge level="{ 3 }"></my-gauge>\n<my-gauge level="{ \'x\' }"></my-gauge>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['level="{ \'x\' }"', 'Type \'string\' does not satisfy the expected type \'number\'.']
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a member read', () => {
   it('reports what TypeScript reports on the read of a member on the member, or on the part of the expression it covers, naming it as the template does', async () => {
     project.write('src/record.ts', [

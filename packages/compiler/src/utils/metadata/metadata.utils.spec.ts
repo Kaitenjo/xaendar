@@ -227,11 +227,21 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         import { Kind } from '@scope/kinds';
         import './side-effect';
         import type { Named } from './named';
-        interface Local {}
+        export { Other as Renamed } from './other';
+        export * from './all';
+        export * as everything from './all';
+        export interface Local {}
         type Alias = string;
-        class Klass {}
+        export class Klass {}
         enum Mode {}
+        type Plain = number;
+        export { Hidden as Shown, Mode as Modes, Plain };
         const value = 1;
+        const { destructured } = {};
+        export const DEFAULTS = {};
+        const limit = 1;
+        export function make() { return 1; }
+        export default interface Shape {}
         ${component(`
           @Property(0, { transform: (value: string) => Number(value) }) accessor annotated!: InputSignal<number>;
           @Property<InputSignal<number, boolean>>(0, { transform: (value: boolean) => Number(value) }) accessor generic!: InputSignal<number, boolean>;
@@ -241,7 +251,12 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           @Property(0, { transform(value: string[]) { return value.length; }, alias: 'tags' }) accessor method!: InputSignal<number>;
           @Property(0, { transform: function (value: Label | Local) { return 1; } }) accessor local!: InputSignal<number>;
           @Property(0, { transform: (value: Def | ns.Item | Array<Unknown>) => 1 }) accessor imports!: InputSignal<number>;
-          @Property(0, { transform: (value: Kind.A | Alias | Klass | Mode | Other) => 1 }) accessor declared!: InputSignal<number>;
+          @Property(0, { transform: (value: Kind.A | Klass | Mode | Shape | Plain | Other) => 1 }) accessor declared!: InputSignal<number>;
+          @Property(0, { transform: (value: Alias) => 1 }) accessor hidden!: InputSignal<number>;
+          @Property(0, { transform: (value: typeof DEFAULTS | typeof ns.Item | ReturnType<typeof make> | typeof window) => 1 }) accessor queried!: InputSignal<number>;
+          @Property(0, { transform: (value: typeof limit) => 1 }) accessor unexported!: InputSignal<number>;
+          @Property(0, { transform: (value: import('./tag.type').Tag | import('@scope/kinds').Kind | import(1).One | import(Two).Three) => 1 }) accessor modules!: InputSignal<number>;
+          @Property(0, { transform: <T>(value: T | string) => 1 }) accessor generic2!: InputSignal<number>;
           @Property(0, { transform: Number }) accessor reference!: InputSignal<number>;
           @Property.required({ transform: (value: string) => Number(value) }) accessor required!: InputSignal<number>;
           @Property(0, { alias: 'size', transform: (value: string) => Number(value) }) accessor width!: Aliased<InputSignal<number, string>, 'size'>;
@@ -280,9 +295,26 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         expect(metadata.properties.get('items')!.type).toBe(incomingType('MyList<T>', 'items', 'C:/src/my-list.xd.component'));
       });
 
+      it('reads the incoming type of a generic component through the accessor when the transform takes a type parameter of the class', async () => {
+        const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile('C:/src/my-list.xd.component.ts', `
+          @WebComponent({ selector: 'my-list', templateUrl: './t' })
+          export class MyList<T> {
+            @Property([], { transform: (value: T[] | null) => value ?? [] }) accessor items!: InputSignal<T[]>;
+          }
+        `, ScriptTarget.Latest, true)))!.get('MyList')!;
+
+        expect(metadata.properties.get('items')!.type).toBe(incomingType('MyList<T>', 'items', 'C:/src/my-list.xd.component'));
+      });
+
       it('falls back on the type of the signal when no type is declared', async () => {
         expect((await properties())?.get('bare')?.type).toBe(propertyType('MyEl', 'bare', module));
         expect((await properties())?.get('reference')?.type).toBe(propertyType('MyEl', 'reference', module));
+      });
+
+      it('reads the incoming type through the accessor when the annotation names what another file cannot reference: a declaration the file does not export, a type parameter', async () => {
+        expect((await properties())?.get('hidden')?.type).toBe(incomingType('MyEl', 'hidden', module));
+        expect((await properties())?.get('unexported')?.type).toBe(incomingType('MyEl', 'unexported', module));
+        expect((await properties())?.get('generic2')?.type).toBe(incomingType('MyEl', 'generic2', module));
       });
 
       it('supports a transform declared as a method, next to an alias', async () => {
@@ -291,7 +323,9 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
       it('references the names of the type from the module declaring them', async () => {
         expect((await properties())?.get('local')?.type).toBe(`import('C:/src/tag.type').Tag | import('${module}').Local`);
-        expect((await properties())?.get('declared')?.type).toBe(`import('@scope/kinds').Kind.A | import('${module}').Alias | import('${module}').Klass | import('${module}').Mode | Other`);
+        expect((await properties())?.get('declared')?.type).toBe(`import('@scope/kinds').Kind.A | import('${module}').Klass | import('${module}').Modes | import('${module}').default | import('${module}').Plain | Other`);
+        expect((await properties())?.get('queried')?.type).toBe(`typeof import('${module}').DEFAULTS | typeof import('C:/lib/ns').Item | ReturnType<typeof import('${module}').make> | typeof window`);
+        expect((await properties())?.get('modules')?.type).toBe('import(\'C:/src/tag.type\').Tag | import(\'@scope/kinds\').Kind | import(1).One | import(Two).Three');
         expect((await properties())?.get('imports')?.type).toBe('import(\'C:/src/def\').default | import(\'C:/lib/ns\').Item | Array<Unknown>');
       });
     });
@@ -625,6 +659,15 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           expect(metadata?.events.get('picked')?.type).toBe(`[item: ${user}, Item: any] | (${user} extends string ? ${user} : never) | import('${root}/node_modules/@acme/ui/item').Item`);
           // Its manifest describes no content template: it may read any, as when used itself
           expect(metadata).toMatchObject({ unknownContentTemplates: true });
+        });
+
+        it('gives any for a type argument another file cannot reference: a declaration the file does not export, a type parameter', async () => {
+          const hidden = `import { AcmeList } from '@acme/ui';\ninterface Hidden {}\n${subclass('extends AcmeList<Hidden>')}`;
+          const generic = `import { AcmeList } from '@acme/ui';\n${subclass('<T> extends AcmeList<T>')}`;
+          const items = async (code: string) => (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl')?.properties.get('items')?.type;
+
+          expect(await items(hidden)).toBe('{ Item: any; key?: any }[] | Record<\'Item\', Items>');
+          expect(await items(generic)).toBe('{ Item: any; key?: any }[] | Record<\'Item\', Items>');
         });
 
         it('reads a base class of a declaration file its manifest does not describe as any other one', async () => {

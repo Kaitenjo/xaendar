@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeNode } from 'typescript';
+import { CallExpression, ClassDeclaration, CompilerOptions, Decorator, EntityName, Expression, forEachChild, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, isArrayLiteralExpression, isArrowFunction, isCallExpression, isClassDeclaration, isDecorator, isEnumDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isInterfaceDeclaration, isMethodDeclaration, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeReferenceNode, ModifierFlags, ModifierLike, Node, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeNode, isImportTypeNode, isLiteralTypeNode, isTypeQueryNode, isExportDeclaration, isNamedExports, isVariableStatement, isFunctionDeclaration, TypeParameterDeclaration, NodeArray, InterfaceDeclaration, TypeAliasDeclaration, EnumDeclaration, FunctionDeclaration, VariableStatement } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -886,7 +886,7 @@ const TYPE_NAME = /(['"`])(?:\\.|(?!\1)[^\\])*\1|(?<![\w$.])([A-Za-z_$][\w$]*)(?
  * Makes the function giving the types of the bindings of a generic base class of a compiled library the type arguments
  * its subclass extends it with: each type parameter of the manifest becomes the argument in its place, written for any
  * file (`class Users extends AcmeList<User>`: `Item[]` becomes `import('/src/user').User[]`), or `any` when the subclass
- * gives none, as its default is not in the manifest.
+ * gives none, as its default is not in the manifest, or gives one another file cannot reference (see {@link qualifyType}).
  *
  * @param typeParameters - The type parameters of the base class, as the manifest describes them.
  * @param subclass - The class extending it, with the file declaring it.
@@ -901,7 +901,7 @@ function bindTypeArguments(typeParameters: ClassTypeParameter[] | undefined, { d
   const replacements = new Map<string, string>();
   for (let i = 0; i < typeParameters.length; i++) {
     const argument = typeArguments?.[i];
-    replacements.set(typeParameters[i].name, argument ? qualifyType(argument, sourceFile) : 'any');
+    replacements.set(typeParameters[i].name, (argument && qualifyType(argument, sourceFile, collectTypeParameterNames(declaration.typeParameters))) ?? 'any');
   }
 
   return type => type.replace(TYPE_NAME, (match, _quote: string | undefined, name: string | undefined, offset: number) => {
@@ -1508,7 +1508,8 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
  * parameter of the `transform`, or nothing, so that the type of the value of the signal is used. The type argument is
  * read through the accessor, as the type of the value is (see {@link extractBindingType}), so that its names, local to
  * the file or parameters of the class, resolve in the file declaring it; the annotation is copied, its names written as
- * `import()` types (see {@link qualifyType}).
+ * `import()` types (see {@link qualifyType}), unless one of them cannot be referenced from another file (a declaration
+ * of the file it does not export, a type parameter): the incoming type is then read through the accessor too.
  *
  * @param property - The accessor decorated with `@Property`.
  * @param name - The name of the accessor.
@@ -1523,13 +1524,31 @@ function findTransformIncomingType(property: PropertyDeclaration, name: string, 
     return undefined;
   }
 
+  const incoming = `(${accessorOwner}['${name}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
   if (declaresIncomingType(property.type)) {
-    return `(${accessorOwner}['${name}'] extends import('@xaendar/core/signals').InputSignal<any, infer Incoming> ? Incoming : never)`;
+    return incoming;
   }
 
   const callback = getOptionValue(transform);
-  const parameterType = callback && (isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback)) ? callback.parameters[0]?.type : undefined;
-  return parameterType && qualifyType(parameterType, sourceFile);
+  const signature = callback && (isArrowFunction(callback) || isFunctionExpression(callback) || isMethodDeclaration(callback)) ? callback : undefined;
+  const parameterType = signature?.parameters[0]?.type;
+  if (!signature || !parameterType) {
+    return undefined;
+  }
+
+  // The accessors read are members of class declarations
+  const typeParameters = collectTypeParameterNames((property.parent as ClassDeclaration).typeParameters, signature.typeParameters);
+  return qualifyType(parameterType, sourceFile, typeParameters) ?? incoming;
+}
+
+/**
+ * Lists the names of type parameters, which a type copied into another file cannot reference.
+ *
+ * @param lists - The type parameters of a class, of a function.
+ * @returns The names.
+ */
+function collectTypeParameterNames(...lists: (NodeArray<TypeParameterDeclaration> | undefined)[]): Set<string> {
+  return new Set(lists.flatMap(list => list ? list.map(({ name }) => name.text) : []));
 }
 
 /**
@@ -1551,8 +1570,9 @@ function declaresIncomingType(type: TypeNode | undefined): boolean {
 }
 
 /**
- * Writes a type as a template can reference it from another file: the names it uses, imported or declared in the file of
- * the property, become `import()` types of the module declaring them.
+ * Writes a type as a template can reference it from another file: the names it uses, imported or exported by the file of
+ * the property, become `import()` types of the module declaring them (`typeof` of a value too), and the relative module
+ * of an `import()` type an absolute one.
  *
  * @example
  * // import { Tag } from './tag.type'; transform: (tags: Tag[]) => ...
@@ -1560,12 +1580,17 @@ function declaresIncomingType(type: TypeNode | undefined): boolean {
  *
  * @param type - The type node, in `sourceFile`.
  * @param sourceFile - The source file declaring the property.
- * @returns The text of the type. Names found neither in the imports nor in the declarations of the file (globals, type parameters) stay as written.
+ * @param typeParameters - The names of the type parameters in scope, of the class and of the function.
+ * @returns The text of the type, names found neither in the imports nor in the declarations of the file (globals) left
+ *   as written; `undefined` when it uses a name another file cannot reference: a type parameter, a declaration the file
+ *   does not export.
  */
-function qualifyType(type: TypeNode, sourceFile: SourceFile): string {
+function qualifyType(type: TypeNode, sourceFile: SourceFile, typeParameters: ReadonlySet<string>): string | undefined {
   const start = type.getStart(sourceFile);
   const replacements = new Array<{ start: number, end: number, text: string }>();
-  collectTypeReplacements(type, sourceFile, start, replacements);
+  if (!collectTypeReplacements(type, sourceFile, start, typeParameters, replacements)) {
+    return undefined;
+  }
 
   let text = type.getText(sourceFile);
   for (let i = replacements.length - 1; i >= 0; i--) {
@@ -1583,34 +1608,50 @@ function qualifyType(type: TypeNode, sourceFile: SourceFile): string {
  * @param node - The node.
  * @param sourceFile - The source file declaring the property.
  * @param start - Where the type starts in the source file.
+ * @param typeParameters - The names of the type parameters in scope.
  * @param replacements - The replacements, filled with their ranges in the text of the type.
+ * @returns `false` when the node uses a name another file cannot reference.
  */
-function collectTypeReplacements(node: Node, sourceFile: SourceFile, start: number, replacements: Array<{ start: number, end: number, text: string }>): void {
-  if (isTypeReferenceNode(node)) {
-    let name: EntityName = node.typeName;
+function collectTypeReplacements(node: Node, sourceFile: SourceFile, start: number, typeParameters: ReadonlySet<string>, replacements: Array<{ start: number, end: number, text: string }>): boolean {
+  // import('./tag.type').Tag: the module is found from the file of the type
+  const literal = isImportTypeNode(node) && isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
+  if (literal && isStringLiteral(literal) && literal.text.startsWith('.')) {
+    replacements.push({ start: literal.getStart(sourceFile) - start, end: literal.getEnd() - start, text: toStringLiteral(resolveModuleSpecifier(literal.text, sourceFile.fileName)) });
+  }
+
+  // Tag, ns.Tag, typeof DEFAULTS
+  const entityName = isTypeReferenceNode(node) ? node.typeName : isTypeQueryNode(node) ? node.exprName : undefined;
+  if (entityName) {
+    let name: EntityName = entityName;
     while (isQualifiedName(name)) {
       name = name.left;
     }
 
-    const qualifier = findTypeQualifier(name.text, sourceFile);
+    const qualifier = typeParameters.has(name.text) ? null : findTypeQualifier(name.text, sourceFile);
+    if (qualifier === null) {
+      return false;
+    }
+
     if (qualifier) {
       // A reference through a namespace import (`ns.Tag`) only needs the namespace replaced
-      const isNamespace = name !== node.typeName;
+      const isNamespace = name !== entityName;
       replacements.push({ start: name.getStart(sourceFile) - start, end: name.getEnd() - start, text: isNamespace && qualifier.namespace ? `import(${toStringLiteral(qualifier.module)})` : `import(${toStringLiteral(qualifier.module)}).${qualifier.name}` });
     }
   }
 
-  forEachChild(node, child => collectTypeReplacements(child, sourceFile, start, replacements));
+  return !forEachChild(node, child => collectTypeReplacements(child, sourceFile, start, typeParameters, replacements) ? undefined : true);
 }
 
 /**
- * Finds the module declaring a type name used in a file: the one it is imported from, or the file itself.
+ * Finds the module declaring a name a type uses in a file: the one it is imported from, or the file itself when it
+ * exports it.
  *
  * @param name - The name used by the type.
  * @param sourceFile - The file using the name.
- * @returns The module, the name it exports and whether the name is a namespace import, `undefined` if the name is not declared in the file.
+ * @returns The module, the name it exports and whether the name is a namespace import; `null` when the file declares the
+ *   name without exporting it, `undefined` when it does not declare it.
  */
-function findTypeQualifier(name: string, sourceFile: SourceFile): { module: string, name: string, namespace: boolean } | undefined {
+function findTypeQualifier(name: string, sourceFile: SourceFile): { module: string, name: string, namespace: boolean } | null | undefined {
   const statements = sourceFile.statements;
   for (let i = 0; i < statements.length; i++) {
     const statement = statements[i];
@@ -1632,8 +1673,53 @@ function findTypeQualifier(name: string, sourceFile: SourceFile): { module: stri
           return { module, name: (element.propertyName ?? element.name).text, namespace: false };
         }
       }
-    } else if ((isInterfaceDeclaration(statement) || isTypeAliasDeclaration(statement) || isClassDeclaration(statement) || isEnumDeclaration(statement)) && statement.name?.text === name) {
-      return { module: sourceFile.fileName.replaceAll('\\', '/').replace(/\.ts$/, ''), name, namespace: false };
+    } else if (declaresName(statement, name)) {
+      const exported = findExportedName(statement, name, sourceFile);
+      return exported === undefined ? null : { module: sourceFile.fileName.replaceAll('\\', '/').replace(/\.ts$/, ''), name: exported, namespace: false };
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Tells whether a statement declares a name a type can use: a type, a class, an enum, a function or a variable.
+ *
+ * @param statement - The statement.
+ * @param name - The name.
+ * @returns `true` when it declares it.
+ */
+function declaresName(statement: Statement, name: string): statement is InterfaceDeclaration | TypeAliasDeclaration | ClassDeclaration | EnumDeclaration | FunctionDeclaration | VariableStatement {
+  if (isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some(declaration => isIdentifier(declaration.name) && declaration.name.text === name);
+  }
+
+  return (isInterfaceDeclaration(statement) || isTypeAliasDeclaration(statement) || isClassDeclaration(statement) || isEnumDeclaration(statement) || isFunctionDeclaration(statement)) && statement.name?.text === name;
+}
+
+/**
+ * Finds the name a file exports one of its declarations with: its own (`export interface Tag`), `default`
+ * (`export default class Tag`), or the one an `export { Tag as Label }` of the file gives it.
+ *
+ * @param statement - The statement declaring the name.
+ * @param name - The name.
+ * @param sourceFile - The file.
+ * @returns The exported name, `undefined` when the file does not export the declaration.
+ */
+function findExportedName(statement: InterfaceDeclaration | TypeAliasDeclaration | ClassDeclaration | EnumDeclaration | FunctionDeclaration | VariableStatement, name: string, sourceFile: SourceFile): string | undefined {
+  const modifiers = statement.modifiers;
+  if (modifiers?.some(modifier => modifier.kind === SyntaxKind.ExportKeyword)) {
+    return modifiers?.some(modifier => modifier.kind === SyntaxKind.DefaultKeyword) ? 'default' : name;
+  }
+
+  const statements = sourceFile.statements;
+  for (let i = 0; i < statements.length; i++) {
+    const exported = statements[i];
+    if (isExportDeclaration(exported) && !exported.moduleSpecifier && exported.exportClause && isNamedExports(exported.exportClause)) {
+      const element = exported.exportClause.elements.find(({ name: exportedName, propertyName }) => (propertyName ?? exportedName).text === name);
+      if (element) {
+        return element.name.text;
+      }
     }
   }
 
