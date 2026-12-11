@@ -252,6 +252,14 @@ describe('parseElement', () => {
       expect(node.directives[0].attributes.map(({ name }) => name)).toEqual(['Class', 'Style']);
     });
 
+    it('accepts the inputs of a directive in any case in the branches of its conditional bindings, nested ones included', () => {
+      const [node] = parse('<p @@tip(@if (c()) { Class="{ g() }" @switch (m()) { @case (1) { Style="a" } } } @else { Part="b" ATTR.title="c" })></p>') as ElementNode[];
+      const [binding] = node.directives[0].conditionalBindings;
+
+      expect(binding.branches.map(({ attributes }) => attributes.map(({ name }) => name))).toEqual([['Class'], ['Part', 'ATTR.title']]);
+      expect(binding.branches[0].conditionalBindings[0].branches[0].attributes.map(({ name }) => name)).toEqual(['Style']);
+    });
+
     it.each([
       ['two attributes', '<p id="a" ID="b"></p>', 'ID'],
       ['an attribute and the one attr. writes', '<p Title="a" attr.title="b"></p>', 'title'],

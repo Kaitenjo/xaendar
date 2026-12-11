@@ -148,7 +148,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       
       case TokenType.IF:
       case TokenType.SWITCH:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, true));
         break;
 
       case TokenType.DIRECTIVE:
