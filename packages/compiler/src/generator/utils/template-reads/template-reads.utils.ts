@@ -1,6 +1,7 @@
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { collectReads } from '../../../utils/expression-reads/expression-reads.utils';
 import { walkTemplate } from '../../../utils/template-walker/template-walker.utils';
+import { readUnicodeEscapes } from '../../../utils/unicode-escapes/unicode-escapes.utils';
 
 /**
  * The names a text of the template holding code can read, e.g. the condition of a `@case` or the handler of an event:
@@ -69,13 +70,14 @@ export function readsName(nodes: readonly ASTNode[], name: string | undefined): 
 
 /**
  * Adds the names a text of the template holding code can read: every identifier written in it, the members and the
- * words of its literals too, since a wider set only creates a variable the content does not read.
+ * words of its literals too, since a wider set only creates a variable the content does not read. A name written with
+ * a Unicode escape (`\u0069tem.select`) is the name the code reads (`item`).
  *
  * @param text - The text, e.g. the handler of an event or the condition of a `@case`.
  * @param names - The names read, filled with the ones of the text.
  */
 function addWrittenNames(text: string, names: Set<string>): void {
-  for (const [name] of text.matchAll(IDENTIFIER_RE)) {
+  for (const [name] of readUnicodeEscapes(text).matchAll(IDENTIFIER_RE)) {
     names.add(name);
   }
 }

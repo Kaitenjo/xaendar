@@ -256,6 +256,20 @@ describe('compile', () => {
     expect(typescript.text).toContain('root.delete();');
   });
 
+  it('reads a name a handler writes with a Unicode escape, and $event after a spread, as the code reads them, in the generated code and the type-check alike', async () => {
+    const template = '@for (item of items; track item) {\n<button (click)="\\u0069tem.select(1)" (focus)="handlers[[...$event.path][0]](1)" (blur)="\\u0024event.preventDefault()">x</button>\n}';
+    const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], cache: createCache() });
+
+    expect(javascript).toContain('function for0__button0$on_click(context) {\n  _read(context, 0, 5).select(1);\n}');
+    expect(javascript).toContain('function for0__button0$on_focus(context, $event) {\n  this.handlers[[...$event.path][0]](1);\n}');
+    expect(javascript).toContain('function for0__button0$on_blur(context, $event) {\n  $event.preventDefault();\n}');
+    expect(typescript.text).toContain('item.select(1);');
+    expect(typescript.text).not.toContain('root.item.select');
+    expect(typescript.text).toContain('root.handlers[[...$event.path][0]](1);');
+    expect(typescript.text).toContain('$event.preventDefault();');
+    expect(typescript.text).not.toContain('root.$event');
+  });
+
   it('compiles object literals starting an expression, shorthand properties included', async () => {
     const template = '<p title="{ {count} }">{ {count} } { { a: count }.a }</p>\n@if ({ count }.count) {\n  <i>x</i>\n}';
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: ['count'], cache: createCache() });

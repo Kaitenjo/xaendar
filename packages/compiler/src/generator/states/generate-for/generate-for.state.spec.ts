@@ -265,6 +265,11 @@ describe('generateFor', () => {
       expect(created).toBe('\'item\'');
     });
 
+    it('creates the item read only by a handler writing its name with a Unicode escape, the name the code reads', async () => {
+      const { created } = await generateBody('@for (item of items(); track item.id) { <button (click)="\\u0069tem.set(null)" (focus)="handlers[\\u{24}index]()">x</button> }');
+      expect(created).toBe('\'item\', \'$index\'');
+    });
+
     it('creates $last read only inside a nested @if', async () => {
       const { created } = await generateBody('@for (item of items(); track item.id) { <li>@if (show()) { @if (!$last) { <hr /> } }</li> }');
       expect(created).toBe('\'$last\'');

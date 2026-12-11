@@ -26,6 +26,12 @@ describe('collectReadNames', () => {
     expect(namesIn('@switch (kind) { @case (genre) { a } }')).toEqual(['genre', 'kind']);
   });
 
+  it('lists a name written with a Unicode escape as the name the code reads, in the handlers of the events and the conditions of the @case', () => {
+    expect(namesIn('<b (click)="\\u0069tem.set(1)"></b>')).toEqual(['item', 'set']);
+    expect(namesIn('<b (click)="handlers[\\u{69}tem.kind](1)"></b>')).toEqual(['handlers', 'item', 'kind']);
+    expect(namesIn('@switch (kind) { @case (\\u006Fdd) { a } }')).toEqual(['kind', 'odd']);
+  });
+
   it('lists the names the values of the @case of a switch binding read', () => {
     expect(namesIn('<div @switch (mode()) { @case (\'a\', option) { title="x" } @case (other.kind) { title="y" } @default { id="z" } }></div>')).toEqual(['mode', 'option', 'other']);
   });

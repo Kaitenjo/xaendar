@@ -38,4 +38,17 @@ describe('handlerReadsEvent', () => {
     expect(handlerReadsEvent('$eventName')).toBe(false);
     expect(handlerReadsEvent('my$event')).toBe(false);
   });
+
+  it('reads $event after a spread, which is no member, and not after the dot of a member of a number', () => {
+    expect(handlerReadsEvent('handlers[[...$event.path][0]]')).toBe(true);
+    expect(handlerReadsEvent('handlers[{ ...$event }.type]')).toBe(true);
+    expect(handlerReadsEvent('item?.$event')).toBe(false);
+    expect(handlerReadsEvent('1..$event')).toBe(false);
+  });
+
+  it('reads $event written with a Unicode escape, as the code reads it', () => {
+    expect(handlerReadsEvent('\\u0024event.preventDefault')).toBe(true);
+    expect(handlerReadsEvent('handlers[\\u{24}event.type]')).toBe(true);
+    expect(handlerReadsEvent('item.\\u0024event')).toBe(false);
+  });
 });
