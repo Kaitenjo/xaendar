@@ -23786,9 +23786,11 @@ function lexImportPath(cursor, _context) {
 Found character ${cursor.currentChar.value}`;
   }
   const delimiter = singleQuote ? SINGLE_QUOTE : DOUBLE_QUOTE;
+  const pathStart = cursor.currentChar.index + 1;
   while (read) {
     switch (cursor.peekVerbatim()) {
-      case delimiter:
+      case delimiter: {
+        const pathEnd = cursor.currentChar.index + 1;
         cursor.advance();
         if (cursor.peekMatch(STATEMENT_END)) {
           cursor.skipSpaces();
@@ -23799,10 +23801,12 @@ Found character ${cursor.currentChar.value}`;
           state: "text" /* TEXT */,
           tokens: [{
             type: 22 /* IMPORT_PATH */,
-            parts: [path]
+            parts: [path],
+            pathSpan: { start: pathStart, end: pathEnd }
           }]
         };
         break;
+      }
       // A string of JavaScript holds no line break: the path is never closed
       case LF:
       case CR:
@@ -24889,7 +24893,6 @@ var Lexer = class {
 };
 
 // ../packages/compiler/src/lexer/utils/import-header/import-header.utils.ts
-var IMPORT_STATEMENT_END = /^\}\s*from\s*(['"])[^'"]*\1(;?)/;
 var STATEMENT_SEPARATOR = /^[; \t\n\f\r]*$/;
 function isImportSeparator(text) {
   return STATEMENT_SEPARATOR.test(text);
@@ -24907,6 +24910,15 @@ function isAfterImportHeader(token) {
 }
 function lexImportHeader(source) {
   return new Lexer(source).tokenizeTolerant(isAfterImportHeader);
+}
+function readStatementEnd(source, { span: { end }, pathSpan }) {
+  return {
+    end,
+    quote: source[pathSpan.start - 1],
+    // The token ends after the quote closing the path, or after the `;` closing the statement
+    semicolon: source.charCodeAt(end - 1) === SEMICOLON ? ";" : "",
+    writtenPath: source.slice(pathSpan.start, pathSpan.end)
+  };
 }
 
 // ../packages/compiler/src/parser/models/parser-cursor/parser-cursor.model.ts
@@ -27485,13 +27497,12 @@ function parseImport(cursor, _parseNode, _token) {
     specifiers.push(specifier);
   }
   cursor.advance();
-  const { parts: [path], span } = cursor.getCurrentToken().value;
+  const { parts: [path], pathSpan } = cursor.getCurrentToken().value;
   const node = {
     type: 11 /* Import */,
     specifiers,
     path,
-    // The token starts with the `from` keyword, which the path may contain too
-    pathSpan: cursor.findSpan(path, cursor.findSpan("from", span.start).end)
+    pathSpan
   };
   if (lazy) {
     node.lazy = true;
@@ -32229,6 +32240,7 @@ function toImportContext(source, offset, braceStart, specifiers, path) {
 }
 
 // ../packages/compiler/src/lexer/utils/import-insertion/import-insertion.utils.ts
+var ESCAPED_PATH_CHARS = /[\\'"\n\r]/g;
 function getImportInsertion(source, path, symbol) {
   const { tokens } = lexImportHeader(source);
   let specifiers = new Array();
@@ -32239,22 +32251,19 @@ function getImportInsertion(source, path, symbol) {
       case 21 /* IMPORT */:
         specifiers.push(token);
         break;
-      case 22 /* IMPORT_PATH */: {
-        const braceEnd = specifiers[specifiers.length - 1].span.end;
-        const [text, quote3, semicolon2] = IMPORT_STATEMENT_END.exec(source.slice(braceEnd));
-        last = { quote: quote3, semicolon: semicolon2, end: braceEnd + text.length };
+      case 22 /* IMPORT_PATH */:
+        last = readStatementEnd(source, token);
         if (token.parts[0] === path && !specifiers[0].lazy) {
           return addToStatement(source, specifiers, symbol);
         }
         specifiers = [];
         break;
-      }
       default:
         specifiers = [];
     }
   }
   const { quote: quote2, semicolon } = last ?? { quote: "'", semicolon: ";" };
-  const statement = `@import { ${symbol} } from ${quote2}${path}${quote2}${semicolon}`;
+  const statement = `@import { ${symbol} } from ${quote2}${writePath(path, quote2)}${quote2}${semicolon}`;
   if (last) {
     return { span: { start: last.end, end: last.end }, newText: `
 ${statement}` };
@@ -32262,6 +32271,22 @@ ${statement}` };
   const start = source.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
   return { span: { start, end: start }, newText: `${statement}
 ` };
+}
+function writePath(path, quote2) {
+  return path.replace(ESCAPED_PATH_CHARS, (char) => {
+    switch (char) {
+      case "\n":
+        return "\\n";
+      case "\r":
+        return "\\r";
+      case "\\":
+      case quote2:
+        return `\\${char}`;
+      // The other quote is a character as any other
+      default:
+        return char;
+    }
+  });
 }
 function addToStatement(source, specifiers, symbol) {
   let lastNamed = specifiers.length - 1;
@@ -32321,11 +32346,9 @@ function readStatements(source) {
         break;
       case 22 /* IMPORT_PATH */: {
         const braceEnd = tokens[tokens.length - 1].span.end;
-        const [text, quote2, semicolon] = IMPORT_STATEMENT_END.exec(source.slice(braceEnd));
         const start = source.lastIndexOf("@import", tokens[0].span.start);
-        const end = braceEnd + text.length;
         const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
-        statements.push({ start, end, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, quote: quote2, semicolon, multiline: source.slice(start, braceEnd).includes("\n"), comments: "" });
+        statements.push({ ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes("\n"), comments: "" });
         tokens = [];
         break;
       }
@@ -32373,9 +32396,9 @@ function compareText(first, second) {
   const [lowerFirst, lowerSecond] = [first.toLowerCase(), second.toLowerCase()];
   return lowerFirst < lowerSecond ? -1 : lowerFirst > lowerSecond ? 1 : 0;
 }
-function writeStatement({ path, specifiers, lazy, quote: quote2, semicolon, multiline, comments }, newline) {
+function writeStatement({ writtenPath, specifiers, lazy, quote: quote2, semicolon, multiline, comments }, newline) {
   const names = multiline ? `{${newline}  ${specifiers.join(`,${newline}  `)}${newline}}` : `{ ${specifiers.join(", ")} }`;
-  return `@import ${lazy ? "lazy " : ""}${names} from ${quote2}${path}${quote2}${semicolon}${comments}`;
+  return `@import ${lazy ? "lazy " : ""}${names} from ${quote2}${writtenPath}${quote2}${semicolon}${comments}`;
 }
 
 // ../packages/compiler/src/lexer/utils/import-path-context/import-path-context.utils.ts
