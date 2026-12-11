@@ -19,6 +19,14 @@ const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert'];
 const GROUPS = new WeakMap<Element, RovingFocus>();
 
 /**
+ * The group that wrote the `tabindex` of each element and keeps the one it had (`_original`). An element moved by
+ * code from a group to another one is found by the new one before, or after, the old one gives it back: the new one
+ * takes over the `tabindex` the element had, instead of reading as such the one the old group wrote, which that group
+ * would then write back over its own.
+ */
+const HOLDERS = new WeakMap<HTMLElement, RovingFocus>();
+
+/**
  * The roving tabindex of a composite widget (a list, a menu, tabs, a toolbar), as the patterns of WAI-ARIA ask: the
  * group is a single stop of the Tab key, its active item having `tabindex="0"` and the others `-1`, and the arrow keys,
  * `Home` and `End` move the focus among the items.
@@ -222,7 +230,11 @@ export class RovingFocus implements EventListenerObject {
       const element = found[i];
       const written = element.getAttribute('tabindex');
       if (!this._original.has(element)) {
-        this._original.set(element, written);
+        // Another group still holding it wrote its `tabindex`: the one the element had is the one that group keeps
+        const holder = HOLDERS.get(element);
+        this._original.set(element, holder ? holder._original.get(element)! : written);
+        holder?._original.delete(element);
+        HOLDERS.set(element, this);
       }
 
       const tabIndex = element === this._active ? '0' : '-1';
@@ -242,6 +254,7 @@ export class RovingFocus implements EventListenerObject {
       if (!kept.has(element)) {
         tabIndex === null ? element.removeAttribute('tabindex') : element.setAttribute('tabindex', tabIndex);
         this._original.delete(element);
+        HOLDERS.delete(element);
       }
     }
   }

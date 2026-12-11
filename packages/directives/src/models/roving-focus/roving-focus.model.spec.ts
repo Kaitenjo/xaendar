@@ -328,6 +328,33 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('c');
   });
 
+  it.each([
+    ['the group it enters syncs first', ['done', 'todo']],
+    ['the group it leaves syncs first', ['todo', 'done']]
+  ])('gives an element moved by code to another group the tabindex of that group, and back the one it had once the groups stop: %s', (_description, order) => {
+    const groups = {
+      todo: create('<li role="option" id="t1"></li><li role="option" id="t2"></li><button role="option" id="t3" tabindex="5"></button>'),
+      done: create('<li role="option" id="d1"></li>')
+    };
+    const moved = [...groups.todo.container.querySelectorAll<HTMLElement>('#t2, #t3')];
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+
+    // The observers of the two groups are notified in the order the groups started in: either one may sync first
+    groups.done.container.append(...moved);
+    order.forEach(name => groups[name as 'todo' | 'done'].roving.sync());
+    expect(['t1', 'd1', 't2', 't3'].map(id => document.getElementById(id)!.getAttribute('tabindex'))).toEqual(['0', '0', '-1', '-1']);
+
+    // The group it entered makes it active as any of its items
+    document.getElementById('d1')!.remove();
+    groups.done.roving.sync();
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual(['0', '-1']);
+
+    groups.done.roving.destroy();
+    groups.todo.roving.destroy();
+    expect(moved.map(element => element.getAttribute('tabindex'))).toEqual([null, '5']);
+    expect(document.getElementById('t1')!.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('reads the items with the selector of its options', () => {
     const { container, roving } = create('<li id="x"></li><li id="y"></li>', { items: 'li' });
 
