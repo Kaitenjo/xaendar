@@ -702,6 +702,40 @@ describe('hydration', () => {
     expect(field.value).toBe('Grace');
   });
 
+  it('writes on the server a class or a part bound to an expression alone as the browser does, which adopts it without writing', async () => {
+    /**
+     * Elements whose class and part are the value of an expression: a boolean, a text laid out with spaces, nothing.
+     */
+    class Tags extends CustomElement {
+      public active = signal(false);
+      public spaced = '  p   q  ';
+      public nothing = null;
+    }
+    const tags = await register('tags', Tags, () => [
+      '<p class="{ active() && \'on\' }">a</p>',
+      '<b class="{ !active() }">b</b>',
+      '<i part="{ active() }">c</i>',
+      '<u class="{ spaced }" part="{ spaced }">d</u>',
+      '<s class="{ nothing }" part="{ nothing }">e</s>'
+    ].join(''), ['active']);
+    const html = await renderToString(tags.Server);
+    const host = load(html);
+    const root = host.shadowRoot!;
+    const records = observe(root);
+
+    expect(html).toContain('<p class="false">a</p><b class="true">b</b><i part="false">c</i><u class="p q" part="p q">d</u><s>e</s>');
+
+    onServer = false;
+    tags.define();
+
+    expect(records()).toEqual([]);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    (host as unknown as Tags).active.set(true);
+    await flush();
+    expect(root.innerHTML).toContain('<p class="on">a</p><b class="false">b</b><i part="true">c</i>');
+  });
+
   it('leaves out on the server the attributes bound to null or undefined, as the browser does, which adopts them without writing', async () => {
     /**
      * A hint shown in the title of two elements only while there is one, the second one toggling a class.

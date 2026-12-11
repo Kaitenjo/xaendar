@@ -131,6 +131,17 @@ describe('generateServerElement', () => {
     expect(constants[0]).toContain('{ name: \'style\', keys: [\'--accent\'], values: [div0$style___accent], setter: _setExpressionStyling }');
   });
 
+  it.each(['class', 'part'])('writes a %s bound to an expression alone through _ssrStartTag, the styling setter reading its value as the client does', name => {
+    const { code, constants } = generate(`<p ${name}="{ on() }">t</p>`);
+
+    expect(code).toEqual(['_ssrStartTag(out, context, p0$element);', 'out.push(\'{children of p0}</p>\');']);
+    expect(constants).toEqual([`const p0$element = { tagName: 'p', attributes: [{ name: '${name}', string: p0$${name}, setter: _setExpressionStyling }] };`]);
+  });
+
+  it.each(['class', 'part'])('writes a static %s alone as HTML', name => {
+    expect(generate(`<p ${name}="a b" title="{ on() }">t</p>`).code).toEqual([`out.push('<p ${name}="a b"' + _ssrAttribute('title', this.on()) + '>{children of p0}</p>');`]);
+  });
+
   it('writes the static class of a component through _ssrComponent, with _setStyling, and a class input of the component as an input', () => {
     const context = new GeneratorContext(cache);
     context.addImportedMetadata({ type: 'component', selector: 'x-input', properties: new Map([['class', { name: 'class' }]]) } as never);

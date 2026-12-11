@@ -133,7 +133,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const leadingNewline = isHtml && dropsLeadingNewline(tagName);
   let runtimeStartTag = false;
   let lightDom = false;
-  if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasStyleAttribute(attributes)) {
+  if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasRuntimeAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
@@ -223,14 +223,18 @@ function hasStatement(children: readonly ServerCodePiece[]): boolean {
 }
 
 /**
- * Tells whether an element has a `style` attribute, static or bound: the runtime writes it, moving it into the `<style>`
- * of the tree of the element, which a `Content-Security-Policy` allows by its nonce (see `_ssrStartTag`).
+ * Tells whether an element has an attribute only the runtime writes as the browser does:
+ * - `style`, static or bound, which it moves into the `<style>` of the tree of the element, which a
+ *   `Content-Security-Policy` allows by its nonce (see `_ssrStartTag`);
+ * - `class` or `part` bound to an expression, whose value the styling setter reads as the client does (its tokens, `false`
+ *   and `true` as texts), while `_ssrAttribute` reads it as the value of any attribute (`false` no attribute, the text
+ *   as it is): the browser adopting the element would write another `class`.
  *
  * @param attributes - The attributes of the element.
- * @returns `true` when one of them is `style`.
+ * @returns `true` when one of them is `style`, or a bound `class` or `part`.
  */
-function hasStyleAttribute(attributes: readonly AttributeNode[]): boolean {
-  return attributes.some(({ name }) => name === 'style');
+function hasRuntimeAttribute(attributes: readonly AttributeNode[]): boolean {
+  return attributes.some(({ name, value }) => name === 'style' || ((name === 'class' || name === 'part') && typeof value !== 'string'));
 }
 
 /**
