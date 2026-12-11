@@ -27,11 +27,25 @@ const BUMPS = ['patch', 'minor', 'major', 'none'];
  * `patch` by default as the release always did. `none` releases the version already in the `package.json` files, to
  * finish a release stopped halfway: the steps skip what is already done (published packages, extension, commit, tag).
  *
+ * Any other argument stops the release, since a mistyped one would release a patch: `--bump none`, `--bumb=none`, or
+ * `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the `--`.
+ *
  * @returns The value of `--bump` for `update-version`.
  */
 function readBump(): string {
-  const arg = process.argv.find(argument => argument.startsWith('--bump='));
-  const bump = arg ? arg.slice('--bump='.length) : 'patch';
+  if (process.env['npm_config_bump'] !== undefined) {
+    console.error('❌ npm took --bump for itself: pass it after --, as in npm run deploy -- --bump=none');
+    process.exit(1);
+  }
+
+  const args = process.argv.slice(2);
+  const others = args.filter(argument => !argument.startsWith('--bump='));
+  if (others.length || args.length > 1) {
+    console.error(`❌ Invalid arguments: ${args.join(' ')}\n   The release takes at most --bump=<value>, with one of ${BUMPS.join(', ')}`);
+    process.exit(1);
+  }
+
+  const bump = args.length ? args[0].slice('--bump='.length) : 'patch';
   if (!BUMPS.includes(bump)) {
     console.error(`❌ Invalid bump value: '${bump}'\n   Accepted values: ${BUMPS.join(', ')}`);
     process.exit(1);
@@ -67,6 +81,7 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  */
 function listSteps(bump: string): DeployStep[] {
   const checks: DeployStep[] = [
+    schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
     schematic('Check the dependencies of the packages', 'check-dependencies'),
     schematic('Check the language server of the Claude plugin', 'check-claude-plugin'),
