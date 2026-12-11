@@ -34,10 +34,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A required input not bound.
 - **Fix:** Bind it on the tag.
 
-### `[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`
+### `[TypeChecker] Required property "name" of <x-card> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`
 
 - **Cause:** A required input bound only in some branches.
-- **Fix:** Add an @else or @default branch binding it, or bind it outside the condition.
+- **Fix:** Add an @else or @default branch binding it (or close a @switch whose cases cover every value with @default never;), or bind it outside the condition.
 
 ### `[TypeChecker] Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
 

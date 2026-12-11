@@ -309,7 +309,7 @@ public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
 </button>
 ```
 
-A `@Property.required` input must be bound in every branch. By convention, a block sits in the position of the first group it holds (directives, attributes, events), and a condition and its negation share one `@if`/`@else` block (see the template conventions in SKILL.md).
+A `@Property.required` input must be bound in every branch, an `@else` or `@default` included, or in every `@case` of a `@switch` ending with `@default never;`. By convention, a block sits in the position of the first group it holds (directives, attributes, events), and a condition and its negation share one `@if`/`@else` block (see the template conventions in SKILL.md).
 
 ## Directives
 
