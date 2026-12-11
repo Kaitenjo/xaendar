@@ -746,9 +746,27 @@ describe('typeCheckElement', () => {
 
       it.each([
         ['binds another property in every branch', '<my-el @if (cond) { label="x" } @else { label="y" }></my-el>'],
-        ['has no branch', '<my-el @switch (mode) { }></my-el>']
+        ['has no branch', '<my-el @switch (mode) { }></my-el>'],
+        ['holds nothing but @default never;', '<my-el @switch (mode) { @default never; }></my-el>']
       ])('still reports as missing a required property when the only conditional binding %s', (_description, template) => {
         expect(() => run(template, component)).toThrow('my-el is missing the following required properties:\n ● title');
+      });
+
+      it('type-checks a @switch holding nothing but @default never;, which binds nothing, next to a required property bound outside of it', () => {
+        const template = '<my-el title="a" @switch (mode()) { @default never; }></my-el>';
+        const start = template.indexOf('@switch');
+
+        expect(text(run(template, component))).toEqual([
+          '{',
+          '  let x!: string;',
+          '  x satisfies string;',
+          '}',
+          `const __switch${start} = root.mode();`,
+          `switch (__switch${start}) {`,
+          '  default:',
+          `    __switch${start} satisfies never;`,
+          '}'
+        ]);
       });
 
       it('reports as missing only the required properties that are not always bound', () => {
@@ -1175,6 +1193,10 @@ describe('typeCheckElement directives', () => {
     it('still reports as missing a required property of a directive no conditional binding binds', () => {
       const template = '<div @@myDirective(@if (cond()) { display="block" } @else { display="none" })></div>';
       expect(() => run(template, directiveMetadata(properties))).toThrow('@@myDirective on <div> is missing the following required properties:\n ● visible');
+    });
+
+    it('still reports as missing a required property of a directive whose only conditional binding holds nothing but @default never;', () => {
+      expect(() => run('<div @@myDirective(@switch (kind) { @default never; })></div>', directiveMetadata(properties))).toThrow('@@myDirective on <div> is missing the following required properties:\n ● visible');
     });
   });
 

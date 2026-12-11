@@ -828,8 +828,11 @@ function getAlwaysBoundAttributes(conditionalBindings: ConditionalBindingNode[])
     const conditionalBinding = conditionalBindings[i];
     const { branches } = conditionalBinding;
 
-    // Without an `@else`, a `@default` branch or a `@default never;` closing it, a conditional binding may select no branch at all
-    if (branches.at(-1)?.condition !== null && !(conditionalBinding.type === ASTNodeType.SwitchBinding && conditionalBinding.exhaustive)) {
+    /*
+      Without an `@else`, a `@default` branch or a `@default never;` closing it, a conditional binding may select no branch
+      at all; a `@switch` holding nothing but `@default never;` has no branch, binding nothing
+    */
+    if (!branches.length || (branches.at(-1)!.condition !== null && !(conditionalBinding.type === ASTNodeType.SwitchBinding && conditionalBinding.exhaustive))) {
       continue;
     }
 
