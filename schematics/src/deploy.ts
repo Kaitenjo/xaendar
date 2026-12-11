@@ -102,8 +102,9 @@ function listSteps(bump: string): DeployStep[] {
     ? checks.concat(release)
     : checks.concat(
       schematic('Update the version', 'update-version', [`--bump=${bump}`]),
-      // The root depends on no package of the repository: the install only writes the new version into the lockfile
-      { label: 'Update the lockfile', command: 'npm', args: ['i'], cwd: REPOSITORY_ROOT },
+      // The root depends on no package of the repository: the install only writes the new version into the lockfile.
+      // Without the scripts of the dependencies, as every install of the repository and of its workflows
+      { label: 'Update the lockfile', command: 'npm', args: ['i', '--ignore-scripts'], cwd: REPOSITORY_ROOT },
       release
     );
 }
