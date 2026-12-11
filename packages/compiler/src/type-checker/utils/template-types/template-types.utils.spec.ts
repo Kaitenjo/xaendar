@@ -6,7 +6,7 @@ describe('getTemplateHelpers', () => {
     expect(getTemplateHelpers().map(({ text }) => text)).toEqual([
       `type ${TEMPLATE}<Params extends unknown[]> = { readonly __template: (...params: Params) => void };`,
       'type __Arguments<Params extends unknown[], Count extends number> = Params[\'length\'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;',
-      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
+      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<globalThis.Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends globalThis.Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
       `declare function ${RENDER}<Params extends unknown[], Count extends number>(template: ${TEMPLATE}<Params> | null | undefined, count: Count): (...args: Count extends Params['length'] ? __Passed<Params, Count> : Params) => void;`
     ]);
   });

@@ -16,7 +16,7 @@ import { typeCheckScope } from '../../utils/scope/scope.utils';
  * leaving an iterable untouched: `for...of` types the item of an array, of a `Set`, of a generator, and the entries of a
  * `Map`, `[key, value]`. Being distributive, a `number | Item[]` iterable gives items typed `number | Item`.
  */
-const FOR_ITERABLE = '(<T extends number | Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
+const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
 
 /**
  * Name of the variable of the `for...of` loop holding each value of the iterable: the item alias is declared

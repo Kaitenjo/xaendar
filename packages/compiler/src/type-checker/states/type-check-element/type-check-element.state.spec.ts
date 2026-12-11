@@ -57,14 +57,14 @@ describe('typeCheckElement', () => {
       expect(text(lines)).toEqual([
         'root.heading;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event, root.b);',
         '}'
       ]);
       expect(lines[0].mappings![0]).toBeDefined();
       expect(lines[3].mappings![0]).toEqual({ columnStart: 2, columnEnd: 25, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
       // The declaration of $event is mapped too
-      expect(lines[2].mappings![0]).toEqual({ columnStart: 2, columnEnd: 86, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
+      expect(lines[2].mappings![0]).toEqual({ columnStart: 2, columnEnd: 108, original: { start: template.indexOf('(click)'), end: template.indexOf('></div>') } });
       expect([lines[1], lines[4]].every(l => !l.mappings)).toBe(true);
     });
 
@@ -94,11 +94,11 @@ describe('typeCheckElement', () => {
     it('declares $event in a separate block for each event, so that every handler gets its own', () => {
       expect(text(run('<div (click)="f($event)" (input)="g($event)"></div>'))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
         '  root.g($event);',
         '}'
       ]);
@@ -107,11 +107,11 @@ describe('typeCheckElement', () => {
     it('declares $event for a handler reading it itself, as the generated code does', () => {
       expect(text(run('<div (click)="$event.preventDefault()" (input)="handlers[$event.type]($event)"></div>'))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  $event.preventDefault();',
         '}',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
         '  root.handlers[$event.type]($event);',
         '}'
       ]);
@@ -131,7 +131,7 @@ describe('typeCheckElement', () => {
     ])('declares $event when an argument reads %s', (_description, handler, call) => {
       expect(text(run(`<div (click)="${handler}"></div>`))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         `  ${call}`,
         '}'
       ]);
@@ -140,7 +140,7 @@ describe('typeCheckElement', () => {
     it.each(['$', '$e', '$ev', '$even'])('declares $event while its beginning %s is being written, so that it is proposed', beginning => {
       expect(text(run(`<div (click)="f(${beginning})"></div>`))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         `  const ${beginning} = root.${beginning};`,
         `  root.f(${beginning});`,
         '}'
@@ -162,7 +162,7 @@ describe('typeCheckElement', () => {
 
       expect(text(typeCheckElement(parse('<div (click)="f($)"></div>'), processNode, context))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($);',
         '}'
       ]);
@@ -171,7 +171,7 @@ describe('typeCheckElement', () => {
     it('declares a beginning of $event passed twice once', () => {
       expect(text(run('<div (click)="f($ev, $ev)"></div>'))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  const $ev = root.$ev;',
         '  root.f($ev, $ev);',
         '}'
@@ -199,7 +199,7 @@ describe('typeCheckElement', () => {
       expect(text(typeCheckElement(parse('<div (click)="item!.set(1)" (input)="$event!.preventDefault()"></div>'), processNode, context))).toEqual([
         'item!.set(1);',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'input\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'input\': infer Event } ? Event : globalThis.Event);',
         '  $event!.preventDefault();',
         '}'
       ]);
@@ -230,7 +230,7 @@ describe('typeCheckElement', () => {
         'root.save();',
         'root.alert(1);',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'keyup\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'keyup\': infer Event } ? Event : globalThis.Event);',
         '  $event/*key*/.preventDefault();',
         '}'
       ]);
@@ -255,7 +255,7 @@ describe('typeCheckElement', () => {
         'if (root.cond()) {',
         '  root.heading;',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '    root.f($event);',
         '  }',
         '  if (root.inner) {',
@@ -417,12 +417,12 @@ describe('typeCheckElement', () => {
         const context = new TypeCheckContext();
 
         expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
-          '\'bubbling\' satisfies keyof HTMLElementEventMap;',
+          '\'bubbling\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'bubbling\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'bubbling\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           'root.g();'
         ]);
         expect(context.eventChecks![0]).toEqual({
@@ -459,53 +459,53 @@ describe('typeCheckElement', () => {
         expect(runTree('<template title="{ label() }"><my-el></my-el></template>')).toEqual(runTree('<template title="{ label() }"></template>'));
       });
 
-      it('types the events of an <svg> and of its descendants through SVGElementEventMap', () => {
+      it('types the events of an <svg> and of its descendants through globalThis.SVGElementEventMap', () => {
         expect(runTree('<svg (click)="f($event)"><g><circle @if (cond) { (click)="g($event)" }></circle></g></svg>')).toEqual([
-          '\'click\' satisfies keyof SVGElementEventMap;',
+          '\'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '{',
-          '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
           'if (root.cond) {',
-          '  \'click\' satisfies keyof SVGElementEventMap;',
+          '  \'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '  {',
-          '    let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '    let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '    root.g($event);',
           '  }',
           '}'
         ]);
       });
 
-      it('types the events of a <math> and of its descendants through MathMLElementEventMap', () => {
+      it('types the events of a <math> and of its descendants through globalThis.MathMLElementEventMap', () => {
         expect(runTree('<math><mi (click)="f($event)"></mi></math>')).toEqual([
-          '\'click\' satisfies keyof MathMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.MathMLElementEventMap;',
           '{',
-          '  let $event!: (MathMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.MathMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}'
         ]);
       });
 
-      it('types the events of a <foreignObject> through SVGElementEventMap, and of its descendants through HTMLElementEventMap', () => {
+      it('types the events of a <foreignObject> through globalThis.SVGElementEventMap, and of its descendants through globalThis.HTMLElementEventMap', () => {
         expect(runTree('<svg><foreignObject (click)="f($event)"><div><button (click)="g($event)"></button></div></foreignObject></svg>')).toEqual([
-          '\'click\' satisfies keyof SVGElementEventMap;',
+          '\'click\' satisfies keyof globalThis.SVGElementEventMap;',
           '{',
-          '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}',
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.g($event);',
           '}'
         ]);
       });
 
-      it('types the events of the siblings of an <svg> through HTMLElementEventMap', () => {
+      it('types the events of the siblings of an <svg> through globalThis.HTMLElementEventMap', () => {
         expect(runTree('<div><svg><svg></svg></svg><span (click)="f($event)"></span></div>')).toEqual([
-          '\'click\' satisfies keyof HTMLElementEventMap;',
+          '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
           '{',
-          '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+          '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
           '  root.f($event);',
           '}'
         ]);
@@ -550,13 +550,13 @@ describe('typeCheckElement', () => {
 
       expect(text(lines)).toEqual([
         '{',
-        '  let $event!: CustomEvent<number>;',
+        '  let $event!: globalThis.CustomEvent<number>;',
         '  root.f($event);',
         '}',
         'root.g();',
         'root.h();',
         '{',
-        '  let $event!: CustomEvent<null>;',
+        '  let $event!: globalThis.CustomEvent<null>;',
         '  root.i($event);',
         '}'
       ]);
@@ -598,12 +598,12 @@ describe('typeCheckElement', () => {
 
     it('types the events the component does not declare as native events of its element, checking their name even without $event', () => {
       expect(text(runStrict('<my-el (click)="f($event)" (nope)="g()"></my-el>', metadata({})))).toEqual([
-        '\'click\' satisfies keyof HTMLElementEventMap;',
+        '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
-        '\'nope\' satisfies keyof HTMLElementEventMap;',
+        '\'nope\' satisfies keyof globalThis.HTMLElementEventMap;',
         'root.g();'
       ]);
     });
@@ -611,7 +611,7 @@ describe('typeCheckElement', () => {
     it('types a key event as the native event it names first, even when the component declares an @Event with its name, without checking its name', () => {
       expect(text(runStrict('<my-el (keydown.enter)="f($event)" (keyup.escape)="g()"></my-el>', metadata({}, { 'keydown.enter': 'number' })))).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : Event);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : globalThis.Event);',
         '  root.f($event);',
         '}',
         'root.g();'
@@ -628,7 +628,7 @@ describe('typeCheckElement', () => {
         '    (root.heading) satisfies string;',
         '  }',
         '  {',
-        '    let $event!: CustomEvent<number>;',
+        '    let $event!: globalThis.CustomEvent<number>;',
         '    root.f($event);',
         '  }',
         '  if (root.inner) {',
@@ -668,7 +668,7 @@ describe('typeCheckElement', () => {
       expect(text(run('<my-el @if (cond) { (click)="f($event)" }></my-el>', metadata({})))).toEqual([
         'if (root.cond) {',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
         '    root.f($event);',
         '  }',
         '}'
@@ -773,7 +773,7 @@ describe('typeCheckElement', () => {
         '  (root.count()) satisfies number;',
         '}',
         '{',
-        '  let $event!: CustomEvent<number>;',
+        '  let $event!: globalThis.CustomEvent<number>;',
         '  root.count.set($event.detail);',
         '}'
       ]);
@@ -790,7 +790,7 @@ describe('typeCheckElement', () => {
         '  (item\n  .count()) satisfies number;',
         '}',
         '{',
-        '  let $event!: CustomEvent<number>;',
+        '  let $event!: globalThis.CustomEvent<number>;',
         '  item\n  .count.set($event.detail);',
         '}'
       ]);
@@ -867,10 +867,10 @@ describe('typeCheckElement', () => {
         '  (root.text) satisfies string;',
         '}',
         '{',
-        '  let $event!: CustomEvent<string>;',
+        '  let $event!: globalThis.CustomEvent<string>;',
         '  root.f($event);',
         '}',
-        '\'click\' satisfies keyof HTMLElementEventMap;',
+        '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
         'root.g();'
       ]);
     });
@@ -905,12 +905,12 @@ describe('typeCheckElement', () => {
       expect(text(lines)).toEqual([
         'root.size;',
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : any);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : any);',
         '  root.f($event);',
         '}',
         'if (root.cond) {',
         '  {',
-        '    let $event!: (HTMLElementEventMap extends { \'sl-focus\': infer Event } ? Event : any);',
+        '    let $event!: (globalThis.HTMLElementEventMap extends { \'sl-focus\': infer Event } ? Event : any);',
         '    root.g($event);',
         '  }',
         '}'
@@ -922,7 +922,7 @@ describe('typeCheckElement', () => {
 
       expect(text(lines)).toEqual([
         '{',
-        '  let $event!: (HTMLElementEventMap extends { \'sl-blur\': infer Event } ? Event : any);',
+        '  let $event!: (globalThis.HTMLElementEventMap extends { \'sl-blur\': infer Event } ? Event : any);',
         '  root.f($event);',
         '}'
       ]);
@@ -958,7 +958,7 @@ describe('typeCheckElement directives', () => {
       '  (root.isVisible()) satisfies boolean;',
       '}',
       '{',
-      '  let $event!: CustomEvent<boolean>;',
+      '  let $event!: globalThis.CustomEvent<boolean>;',
       '  root.f($event);',
       '}',
       'child;'
@@ -1031,15 +1031,15 @@ describe('typeCheckElement directives', () => {
 
     expect(text(lines)).toEqual([
       '{',
-      '  let $event!: CustomEvent<boolean>;',
+      '  let $event!: globalThis.CustomEvent<boolean>;',
       '  root.f($event);',
       '}',
-      '\'click\' satisfies keyof HTMLElementEventMap;',
+      '\'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '{',
-      '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '  let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '  root.g($event);',
       '}',
-      '\'nope\' satisfies keyof HTMLElementEventMap;',
+      '\'nope\' satisfies keyof globalThis.HTMLElementEventMap;',
       'root.h();'
     ]);
   });
@@ -1047,7 +1047,7 @@ describe('typeCheckElement directives', () => {
   it('types the native events bound in a directive through the event map of its element', () => {
     expect(text(run('<svg @@myDirective((click)="f($event)")></svg>', directiveMetadata({})))).toEqual([
       '{',
-      '  let $event!: (SVGElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '  let $event!: (globalThis.SVGElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '  root.f($event);',
       '}'
     ]);
@@ -1111,7 +1111,7 @@ describe('typeCheckElement directives', () => {
     expect(text(lines)).toEqual([
       'if (root.cond()) {',
       '  {',
-      '    let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+      '    let $event!: (globalThis.HTMLElementEventMap extends { \'click\': infer Event } ? Event : globalThis.Event);',
       '    root.f($event);',
       '  }',
       '}'
@@ -1255,7 +1255,7 @@ describe('typeCheckElement structural directives', () => {
     it('type-checks the content in a block of its own, declaring the element refs of the content first', () => {
       expect(runTree('<div *myDirective><input #field (input)="save(field.value)" /></div>')).toEqual([
         '{',
-        '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+        '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
         '  root.save(field.value);',
         '}'
       ]);
@@ -1317,7 +1317,7 @@ describe('typeCheckElement structural directives', () => {
       expect(call.mappings).toContainEqual({ columnStart: 22, columnEnd: 26, original: at(template, 'item') });
       expect(call.mappings).toContainEqual({ columnStart: 28, columnEnd: 34, original: at(template, '$event') });
       // The event name quoted in the type of $event
-      expect(declaration.mappings).toContainEqual({ columnStart: 47, columnEnd: 52, original: at(template, 'click') });
+      expect(declaration.mappings).toContainEqual({ columnStart: 58, columnEnd: 63, original: at(template, 'click') });
     });
 
     it('resolves the keys of a handler as the generated code does, mapping each name read', () => {
@@ -1386,8 +1386,8 @@ describe('typeCheckElement structural directives', () => {
       const template = '<input (keydown.enter)="save($event.key)" />';
       const [, declaration] = run(template);
 
-      expect(declaration.text).toBe('  let $event!: (HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : Event);');
-      expect(declaration.mappings).toContainEqual({ columnStart: 47, columnEnd: 54, original: at(template, 'keydown') });
+      expect(declaration.text).toBe('  let $event!: (globalThis.HTMLElementEventMap extends { \'keydown\': infer Event } ? Event : globalThis.Event);');
+      expect(declaration.mappings).toContainEqual({ columnStart: 58, columnEnd: 65, original: at(template, 'keydown') });
     });
 
     it('casts the arguments of an event, each type written as is and mapped onto the template', () => {
@@ -1415,8 +1415,8 @@ describe('typeCheckElement structural directives', () => {
       const template = '<my-el (clik)="f()"></my-el>';
       const [check] = runStrict(template, metadata({}));
 
-      expect(check.text).toBe('\'clik\' satisfies keyof HTMLElementEventMap;');
-      expect(check.mappings).toContainEqual({ columnStart: 0, columnEnd: 43, original: { start: template.indexOf('(clik)'), end: template.indexOf('></my-el>') } });
+      expect(check.text).toBe('\'clik\' satisfies keyof globalThis.HTMLElementEventMap;');
+      expect(check.mappings).toContainEqual({ columnStart: 0, columnEnd: 54, original: { start: template.indexOf('(clik)'), end: template.indexOf('></my-el>') } });
       expect(check.mappings).toContainEqual({ columnStart: 1, columnEnd: 5, original: at(template, 'clik') });
     });
 
@@ -1459,7 +1459,7 @@ describe('typeCheckElement generic directives', () => {
       '    (root.names) satisfies ReturnType<__Instance[\'items\']>;',
       '  }',
       '  {',
-      '    let $event!: CustomEvent<__Instance[\'picked\']>;',
+      '    let $event!: globalThis.CustomEvent<__Instance[\'picked\']>;',
       '    root.onPick($event);',
       '  }',
       '}'
@@ -1527,12 +1527,12 @@ describe('typeCheckElement generic directives', () => {
   it('instantiates a directive that binds nothing to infer from with the default types, or any, without declaring anything', () => {
     expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T', true], ['U', true]])))).toEqual([
       '{',
-      `  let $event!: CustomEvent<${owner}['picked']>;`,
+      `  let $event!: globalThis.CustomEvent<${owner}['picked']>;`,
       '  root.onPick($event);',
       '}'
     ]);
-    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T'], ['U', true]])))).toContain(`  let $event!: CustomEvent<${owner}<any>['picked']>;`);
-    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective()))).toContain(`  let $event!: CustomEvent<${owner}<any, any>['picked']>;`);
+    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective([['T'], ['U', true]])))).toContain(`  let $event!: globalThis.CustomEvent<${owner}<any>['picked']>;`);
+    expect(text(run('<div @@myDirective((picked)="onPick($event)")></div>', genericDirective()))).toContain(`  let $event!: globalThis.CustomEvent<${owner}<any, any>['picked']>;`);
   });
 
   it('does not infer from a property whose type is not read from its accessor', () => {
@@ -1586,7 +1586,7 @@ describe('typeCheckElement generic components', () => {
       '    (root.names) satisfies ReturnType<__Instance[\'items\']>;',
       '  }',
       '  {',
-      '    let $event!: CustomEvent<__Instance[\'picked\']>;',
+      '    let $event!: globalThis.CustomEvent<__Instance[\'picked\']>;',
       '    root.onPick($event);',
       '  }',
       '}'
@@ -1603,7 +1603,7 @@ describe('typeCheckElement generic components', () => {
   it('instantiates a component that binds nothing to infer from with the default types, or any, without declaring anything', () => {
     expect(text(run('<my-el (picked)="onPick($event)"></my-el>', genericComponent([['T', true], ['U', true]])))).toEqual([
       '{',
-      `  let $event!: CustomEvent<${owner}['picked']>;`,
+      `  let $event!: globalThis.CustomEvent<${owner}['picked']>;`,
       '  root.onPick($event);',
       '}'
     ]);
@@ -1666,7 +1666,7 @@ describe('typeCheckElement generic components', () => {
       expect(text(run('<my-el #list (picked)="onPick($event)"></my-el>', genericComponent([['T', true], ['U', true]])))).toEqual([
         `type __Instance0 = ${owner};`,
         '{',
-        '  let $event!: CustomEvent<__Instance0[\'picked\']>;',
+        '  let $event!: globalThis.CustomEvent<__Instance0[\'picked\']>;',
         '  root.onPick($event);',
         '}'
       ]);

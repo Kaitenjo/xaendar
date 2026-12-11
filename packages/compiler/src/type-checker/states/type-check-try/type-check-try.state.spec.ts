@@ -16,10 +16,10 @@ describe('typeCheckTry', () => {
 
     expect(lines.map(({ text }) => text)).toEqual([
       'try {',
-      '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '} catch (failure) {',
-      '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '  child;',
       '}'
     ]);

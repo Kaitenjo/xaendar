@@ -36,7 +36,7 @@ describe('typeCheckScope', () => {
     const template = '<p>{ field.value }</p><label><input #field /></label>';
     const { declarations, lines } = typeCheckScope(parse(template), new TypeCheckContext(), processNode);
 
-    expect(text(declarations)).toEqual(['let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);']);
+    expect(text(declarations)).toEqual(['let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);']);
     // The declaration is mapped onto the name, where the definition of a read of the variable leads
     expect(declarations[0].mappings).toEqual([{ columnStart: 4, columnEnd: 9, original: { start: template.indexOf('field />'), end: template.indexOf('field />') + 5 } }]);
     expect(text(lines)).toEqual(['field.value;']);
@@ -46,9 +46,9 @@ describe('typeCheckScope', () => {
     const { declarations } = typeCheckScope(parse('<svg #chart><circle #dot /></svg><mi #symbol />'), new TypeCheckContext(new TypeCheckContext(), 'mathml'), processNode);
 
     expect(text(declarations)).toEqual([
-      'let chart!: (SVGElementTagNameMap extends { \'svg\': infer Type } ? Type : SVGElement);',
-      'let dot!: (SVGElementTagNameMap extends { \'circle\': infer Type } ? Type : SVGElement);',
-      'let symbol!: (MathMLElementTagNameMap extends { \'mi\': infer Type } ? Type : MathMLElement);'
+      'let chart!: (globalThis.SVGElementTagNameMap extends { \'svg\': infer Type } ? Type : globalThis.SVGElement);',
+      'let dot!: (globalThis.SVGElementTagNameMap extends { \'circle\': infer Type } ? Type : globalThis.SVGElement);',
+      'let symbol!: (globalThis.MathMLElementTagNameMap extends { \'mi\': infer Type } ? Type : globalThis.MathMLElement);'
     ]);
   });
 
@@ -77,9 +77,9 @@ describe('typeCheckScope', () => {
     const empty = template.lastIndexOf('<template');
 
     expect(text(declarations)).toEqual([
-      `type __Params${row} = Parameters<typeof __template${row}>;`,
+      `type __Params${row} = globalThis.Parameters<typeof __template${row}>;`,
       `let row!: __Template<__Params${row}>;`,
-      `type __Params${empty} = Parameters<typeof __template${empty}>;`,
+      `type __Params${empty} = globalThis.Parameters<typeof __template${empty}>;`,
       `let empty!: __Template<__Params${empty}>;`
     ]);
     const at = (name: string) => ({ start: template.indexOf(name), end: template.indexOf(name) + name.length });
@@ -97,7 +97,7 @@ describe('typeCheckScope', () => {
     const first = template.indexOf('<template');
 
     expect(text(declarations)).toEqual([
-      `type __Params${first} = Parameters<typeof __template${first}>;`,
+      `type __Params${first} = globalThis.Parameters<typeof __template${first}>;`,
       `let row!: __Template<__Params${first}>;`
     ]);
     expect(context.isRepeatedTemplate('row')).toBe(true);
@@ -114,7 +114,7 @@ describe('typeCheckScope', () => {
     expect(text(declarations)).toEqual([
       `let total!: typeof __let${total};`,
       `let label!: typeof __let${template.indexOf('@let label')};`,
-      'let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      'let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       `let doubled!: typeof __let${template.indexOf('@let doubled')};`
     ]);
     expect(declarations[0].mappings).toEqual([{ columnStart: 4, columnEnd: 9, original: { start: total + 5, end: total + 10 } }]);

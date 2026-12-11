@@ -22,10 +22,10 @@ describe('typeCheckTriggers', () => {
     const lines = typeCheckTriggers(parse(template), context);
 
     expect(lines.map(({ text }) => text)).toEqual([
-      'more satisfies Element;',
-      'more satisfies Element;',
-      'list satisfies Element;',
-      'more satisfies Element;'
+      'more satisfies globalThis.Element;',
+      'more satisfies globalThis.Element;',
+      'list satisfies globalThis.Element;',
+      'more satisfies globalThis.Element;'
     ]);
     const [{ original }] = lines[2].mappings!;
     expect(template.slice(original.start, original.end)).toBe('list');
@@ -34,7 +34,7 @@ describe('typeCheckTriggers', () => {
   it('checks the options of the observer of visible against the ones of an IntersectionObserver', () => {
     const lines = typeCheckTriggers(parse('@defer (visible({ rootMargin: margin })) { }'), new TypeCheckContext());
 
-    expect(lines.map(({ text }) => text)).toEqual(['({ rootMargin: root.margin }) satisfies Omit<IntersectionObserverInit, \'root\'>;']);
+    expect(lines.map(({ text }) => text)).toEqual(['({ rootMargin: root.margin }) satisfies globalThis.Omit<globalThis.IntersectionObserverInit, \'root\'>;']);
   });
 
   it('checks nothing for the triggers reading nothing of the template', () => {

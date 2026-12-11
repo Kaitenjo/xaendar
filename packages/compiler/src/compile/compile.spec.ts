@@ -42,7 +42,7 @@ describe('compile', () => {
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], customElements: ['sl-*'], cache: createCache() });
 
     expect(javascript).toContain('unbind: _removeAttribute');
-    expect(typescript.text).toContain('let $event!: (HTMLElementEventMap extends { \'sl-click\': infer Event } ? Event : any);');
+    expect(typescript.text).toContain('let $event!: (globalThis.HTMLElementEventMap extends { \'sl-click\': infer Event } ? Event : any);');
     await expect(compile(template, { signals: [], customElements: ['sl-*'], cache: createCache() })).resolves.toContain('unbind: _removeAttribute');
     await expect(compile(template, { baseDir: '/base', customElements: ['sl-*'], cache: createCache() })).resolves.toMatchObject({ text: expect.stringContaining('sl-click') });
   });

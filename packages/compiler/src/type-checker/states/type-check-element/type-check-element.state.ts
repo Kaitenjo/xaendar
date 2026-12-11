@@ -880,7 +880,7 @@ function typeCheckComponentEvents(events: EventNode[], metadata: ComponentOrDire
 
     // An event without payload is emitted without detail, which the CustomEvent sets to null
     lines.push(...(declared
-      ? typeCheckEvent(event, `CustomEvent<${declared.type === 'void' ? 'null' : declared.type}>`, context)
+      ? typeCheckEvent(event, `globalThis.CustomEvent<${declared.type === 'void' ? 'null' : declared.type}>`, context)
       : typeCheckNativeEvent(event, nativeEvents, context)
     ));
   }
@@ -1455,7 +1455,7 @@ function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckConte
  * @returns The conditional type typing `$event`.
  */
 function getNativeEventType({ eventMap, foreign }: NativeEvents, name: string): string {
-  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? 'any' : 'Event'})`;
+  return `(${eventMap} extends { '${name}': infer Event } ? Event : ${foreign ? 'any' : 'globalThis.Event'})`;
 }
 
 /**

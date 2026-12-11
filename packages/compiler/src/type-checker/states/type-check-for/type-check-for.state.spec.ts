@@ -8,7 +8,7 @@ import { typeCheckFor } from './type-check-for.state';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse()[0] as ForNode;
 const processNode: ProcessNode = () => [{ text: 'child;' }];
-const FOR_ITERABLE = '(<T extends number | Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
+const FOR_ITERABLE = '(<T extends number | globalThis.Iterable<unknown>>(iterable: T & (T extends string ? never : unknown)): T extends number ? number[] : T => iterable as never)';
 
 describe('typeCheckFor', () => {
   it('emits a for...of loop declaring the item and the implicit variables as the values they are', () => {
@@ -36,7 +36,7 @@ describe('typeCheckFor', () => {
     expect(lines.map(l => l.text).slice(6, 10)).toEqual([
       '  let $odd!: boolean;',
       '  let $count!: number;',
-      '  let field!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
+      '  let field!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
       '  item.id;'
     ]);
   });

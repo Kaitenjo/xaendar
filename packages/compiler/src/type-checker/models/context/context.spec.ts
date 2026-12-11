@@ -91,16 +91,16 @@ describe('TypeCheckContext', () => {
     expect(new TypeCheckContext(loop).getNarrowedSignal('user')).toBeUndefined();
   });
 
-  it('defaults the event map to HTMLElementEventMap', () => {
-    expect(new TypeCheckContext().eventMap).toBe('HTMLElementEventMap');
-    expect(new TypeCheckContext(new TypeCheckContext()).eventMap).toBe('HTMLElementEventMap');
+  it('defaults the event map to globalThis.HTMLElementEventMap', () => {
+    expect(new TypeCheckContext().eventMap).toBe('globalThis.HTMLElementEventMap');
+    expect(new TypeCheckContext(new TypeCheckContext()).eventMap).toBe('globalThis.HTMLElementEventMap');
   });
 
   it('types the events through the event map of the namespace of its closest ancestor scope declaring one', () => {
     const svg = new TypeCheckContext(new TypeCheckContext(), 'svg');
 
-    expect(new TypeCheckContext(new TypeCheckContext(svg)).eventMap).toBe('SVGElementEventMap');
-    expect(new TypeCheckContext(svg, 'mathml').eventMap).toBe('MathMLElementEventMap');
-    expect(new TypeCheckContext(svg, 'html').eventMap).toBe('HTMLElementEventMap');
+    expect(new TypeCheckContext(new TypeCheckContext(svg)).eventMap).toBe('globalThis.SVGElementEventMap');
+    expect(new TypeCheckContext(svg, 'mathml').eventMap).toBe('globalThis.MathMLElementEventMap');
+    expect(new TypeCheckContext(svg, 'html').eventMap).toBe('globalThis.HTMLElementEventMap');
   });
 });

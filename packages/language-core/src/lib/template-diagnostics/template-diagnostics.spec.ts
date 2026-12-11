@@ -33,6 +33,29 @@ describe('getTemplateDiagnostics of an exportparts', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of a template importing a symbol named like a type of the DOM', () => {
+  it.each([
+    ['Event', '<b (foo)="select($event.timeStamp)">x</b>'],
+    ['HTMLElementEventMap', '<b (click)="select($event.clientX)">x</b>'],
+    ['CustomEvent', '@import { Child } from \'./child\';\n<my-child label="a" (picked)="select($event.detail)"></my-child>'],
+    ['HTMLElementTagNameMap', '<input #box />{ select(box.valueAsNumber) }'],
+    ['HTMLElement', '<blink #box>x</blink>{ select(box.tabIndex) }'],
+    ['Element', '<b #more>x</b>@defer (hover(more)) { a }'],
+    ['IntersectionObserverInit', '<b #more>x</b>@defer (visible(more, { rootMargin: \'1px\' })) { a }'],
+    ['Iterable', '@for (item of items; track item.id) { { select(item.id) } }']
+  ])('keeps the types of the DOM the type-check writes when the template imports a class as %s', async (name, template) => {
+    const errors = (await diagnose(`@import { Shape as ${name} } from './utils';\n${template}`)).filter(([, , category]) => category === DiagnosticCategory.Error);
+
+    expect(errors).toEqual([]);
+  }, TIMEOUT);
+
+  it.each(['globalThis', 'ReturnType', 'InstanceType'])('rejects an import named %s, which the type-check reads the types through', async name => {
+    expect(await diagnose(`@import { Shape as ${name} } from './utils';`)).toEqual([
+      [name, `"${name}" is reserved in templates: import it under another name (… as name).`, DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the templates passed as content', () => {
   it('checks each template against the arguments the component renders it with', async () => {
     project.write('src/list.html', '');

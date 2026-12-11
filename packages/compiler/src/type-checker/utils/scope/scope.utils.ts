@@ -105,7 +105,7 @@ export function typeCheckScope(nodes: readonly ASTNode[], context: TypeCheckCont
 function declareTemplate({ declaration: { name, nameSpan }, span }: TemplateNode): Line[] {
   const parametersType = getParametersType({ span });
   return [
-    plain(`type ${parametersType} = Parameters<typeof ${getContentFunction({ span })}>;`),
+    plain(`type ${parametersType} = globalThis.Parameters<typeof ${getContentFunction({ span })}>;`),
     line('let ', mapped(name, nameSpan), `!: ${TEMPLATE}<${parametersType}>;`)
   ];
 }

@@ -44,8 +44,8 @@ describe('TypeChecker', () => {
 
     expect(text).toBe([
       'function typeCheck() {',
-      '  let name!: (HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : HTMLElement);',
-      '  \'click\' satisfies keyof HTMLElementEventMap;',
+      '  let name!: (globalThis.HTMLElementTagNameMap extends { \'input\': infer Type } ? Type : globalThis.HTMLElement);',
+      '  \'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '  root.pick(name);',
       '}'
     ].join('\n'));
@@ -76,10 +76,10 @@ describe('TypeChecker', () => {
     expect(text).toBe([
       'type __Template<Params extends unknown[]> = { readonly __template: (...params: Params) => void };',
       'type __Arguments<Params extends unknown[], Count extends number> = Params[\'length\'] extends Count ? Params : Params extends [...infer Head, unknown] ? __Arguments<Head, Count> : Params;',
-      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
+      'type __Passed<Params extends unknown[], Count extends number> = __Arguments<globalThis.Required<Params>, Count> extends infer Args extends unknown[] ? { [K in keyof Args]: {} extends globalThis.Pick<Params, K & keyof Params> ? Args[K] | undefined : Args[K] } : never;',
       'declare function __render<Params extends unknown[], Count extends number>(template: __Template<Params> | null | undefined, count: Count): (...args: Count extends Params[\'length\'] ? __Passed<Params, Count> : Params) => void;',
       'function typeCheck() {',
-      `  type __Params${start} = Parameters<typeof __template${start}>;`,
+      `  type __Params${start} = globalThis.Parameters<typeof __template${start}>;`,
       `  let row!: __Template<__Params${start}>;`,
       '  __render(row, 2)(root.title, 1);',
       `  const __template${start} = (label: string, count: number): void => {`,
@@ -121,7 +121,7 @@ describe('TypeChecker', () => {
       `  let doubled!: typeof __let${at('@let doubled')};`,
       `  let counted!: typeof __let${at('@let counted')};`,
       `  let label!: typeof __let${at('@let label')};`,
-      '  \'click\' satisfies keyof HTMLElementEventMap;',
+      '  \'click\' satisfies keyof globalThis.HTMLElementEventMap;',
       '  root.pick(label);',
       `  const __let${at('@let total')} = root.price() * 2;`,
       `  const __let${at('@let doubled')} = total * 2;`,
@@ -249,7 +249,7 @@ describe('TypeChecker', () => {
       const { errors, text } = await tolerant(template);
 
       expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value')]);
-      expect(text).toContain('type __Params0 = Parameters<typeof __template0>;');
+      expect(text).toContain('type __Params0 = globalThis.Parameters<typeof __template0>;');
       expect(text).toContain('const __template0 = (..._params: any[]): void => {};');
     });
 
