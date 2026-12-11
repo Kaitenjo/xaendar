@@ -233,7 +233,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `✖  Cannot create project: EACCES: permission denied, mkdir '<path>'`
 
-- **Cause:** The user running the command may not create <path>, a folder of the project, in the closest part of its path that exists; with scandir in place of mkdir, may not list the folder of the project, which the command reads to tell whether it is empty. Only the file system tells it, when the folders are created: once the style is chosen.
+- **Cause:** The user running the command may not create <path>, a folder of the project, in the closest part of its path that exists; with scandir in place of mkdir, may not list the folder of the project, which the command reads to tell whether it is empty. Only the file system tells it: when the folder is read, before the style is asked, for scandir; when the folders are created, once the style is chosen, for mkdir.
 - **Fix:** Create the project in a folder of yours, or change the permissions of the folder the message names.
 
 ### `✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'`
