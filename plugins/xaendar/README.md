@@ -31,7 +31,7 @@ The catalog is the single file `.claude-plugin/marketplace.json`, read from its 
 
 The server is bundled in `server/server.cjs` by `npm run build:claude-plugin` from the repository root. Rebuild it after every change to `packages/language-server`, `language-core` or `compiler`, and commit the result: a marketplace installation gets only what is in git.
 
-TypeScript is not bundled. The server loads it from the project's `node_modules` through `NODE_PATH`, so the project must have `typescript` installed. A bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them.
+TypeScript is not bundled: a bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them. The server loads the project's own, resolved as Node resolves it from the project folder, which `.lsp.json` gives in `XAENDAR_PROJECT_DIR`: in its `node_modules` or in the ones of the folders above it, such as the root of a workspace hoisting it. The project must have `typescript` installed, or the server stops with `Xaendar: TypeScript cannot be found from <folder>: install typescript in the project.`
 
 ## Updating the references
 
