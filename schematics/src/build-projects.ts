@@ -152,7 +152,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
   let dts: Parameters<typeof tsupBuild>[0]['dts'] = false;
   let types: { types: string } | object = {};
 
-  if (pkg.xaendar?.dts) {
+  if (pkg.xaendar?.dts !== false) {
     const mainTsConfigPath = resolve(projectsPath, '../tsconfig.json');
     const mainTsConfig: TsConfigJson = JSON.parse(readFileSync(mainTsConfigPath, 'utf-8'));
 
