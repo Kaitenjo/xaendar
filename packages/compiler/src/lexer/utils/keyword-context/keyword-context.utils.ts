@@ -148,12 +148,16 @@ function findOpenBlock(tokens: readonly Token[], end: number): number {
  * Finds the keyword of the block the tokens end with. The lexer keeps no whitespace between a block and what follows it,
  * so the last token is the end of the block.
  *
+ * N.B. The lexer reads a `}` after the `@default never;` of a tag whether or not a `@switch` is open
+ * (`<div @default never; }`): a BLOCK_CLOSE token may close no block, here and in {@link getDeferBlocks}.
+ *
  * @param tokens - The tokens.
  * @returns The type of the token of the keyword, `undefined` if the tokens don't end with a block.
  */
 function getClosedBlockKeyword(tokens: readonly Token[]): TokenType | undefined {
   const last = tokens.length - 1;
-  return tokens[last]?.type === TokenType.BLOCK_CLOSE ? getBlockKeyword(tokens, findOpenBlock(tokens, last)) : undefined;
+  const open = tokens[last]?.type === TokenType.BLOCK_CLOSE ? findOpenBlock(tokens, last) : -1;
+  return open === -1 ? undefined : getBlockKeyword(tokens, open);
 }
 
 /**
@@ -168,6 +172,10 @@ function getDeferBlocks(tokens: readonly Token[]): Set<TokenType> | undefined {
   const written = new Set<TokenType>();
   for (let end = tokens.length - 1; tokens[end]?.type === TokenType.BLOCK_CLOSE;) {
     const open = findOpenBlock(tokens, end);
+    if (open === -1) {
+      return undefined;
+    }
+
     const keyword = getBlockKeyword(tokens, open);
     if (keyword === TokenType.DEFER) {
       return written;

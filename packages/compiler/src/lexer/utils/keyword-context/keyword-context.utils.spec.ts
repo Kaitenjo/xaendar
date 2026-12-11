@@ -134,6 +134,13 @@ describe('getKeywordContext', () => {
   });
 
   it.each([
+    ['the @default never; of a tag declaring no @switch', '<div @default never; } @', 'if,switch@23-24'],
+    ['the same after a conditional binding that is closed', '<div @if (a) { title="x" } @default never; } @', 'if,switch@45-46']
+  ])('proposes the conditional bindings after a } closing no block: %s', (_name, template, expected) => {
+    expect(contextOf(template)).toBe(expected);
+  });
+
+  it.each([
     ['plain text', '<p>a</p>'],
     ['the @@ of a directive', '<b @@'],
     ['an interpolation', '{ @'],
