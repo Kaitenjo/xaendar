@@ -5,6 +5,11 @@ import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 
 /**
+ * The extensions of the stylesheets Vite builds as such, its id holding no query.
+ */
+const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
+
+/**
  * Creates the matcher of the imports a library leaves to the application installing it: the Xaendar packages, which the
  * application provides once for every library (their module state is shared), and the packages the library depends on,
  * by their name or by a path of theirs.
@@ -24,6 +29,7 @@ export function createExternalMatcher(packageJson: LibraryPackageJson): (id: str
  * server, into the folder `server` of its build: an ES module for its entry and one for each module declaring a
  * component or a directive, named after their path (`card/card.xd.component.js`), the code they share in `chunks`.
  * Nothing is minified but the stylesheets, and nothing of the machine building it (the ids of the modules) is written.
+ * The build fails on a stylesheet a module imports (see {@link createStylesheetsPlugin}).
  *
  * @param library - The library.
  * @param plugins - The plugins running before the Xaendar plugin (Babel).
@@ -41,7 +47,7 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
     }
   }
 
-  allPlugins.push(xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules));
+  allPlugins.push(xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
   const config: InlineConfig = {
     configFile: false,
     root: library.root,
@@ -99,6 +105,30 @@ function createSideEffectsPlugin(modules: ReadonlyMap<string, string>): Plugin {
     name: 'xaendar:library-side-effects',
     transform(code, id) {
       return modules.has(id) ? { code, moduleSideEffects: true } : undefined;
+    }
+  };
+}
+
+/**
+ * Creates the plugin failing the build of a library on a stylesheet one of its modules imports (`import './theme.css'`):
+ * Vite would write it into the package as a file no module loads, nor `exports` names, and the application would never
+ * get it. The styles of a library are the ones of its components, compiled from their `styleUrl`. A stylesheet imported
+ * with a query (`?inline`, `?url`) is a value of the module, which the package keeps.
+ *
+ * N.B. Deliberate: a hook of the build, not a check of the analysis, which reads the files of the program of the library
+ * (its specs included), when Vite reads only the modules its entries reach. It fails before Vite empties the folder of
+ * the package, which it does once the modules are transformed.
+ *
+ * @param library - The library.
+ * @returns The plugin.
+ */
+function createStylesheetsPlugin(library: LibraryBuild): Plugin {
+  return {
+    name: 'xaendar:library-stylesheets',
+    transform(_, id) {
+      if (STYLESHEET.test(id)) {
+        throw new Error(`${id} is imported by a module of ${library.name}: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`);
+      }
     }
   };
 }
