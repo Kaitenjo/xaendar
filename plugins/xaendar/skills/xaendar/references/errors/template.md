@@ -16,7 +16,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Lexer] Unexpected end of the template: a tag, an interpolation or an @import is not closed`
 
-- **Cause:** A template ending inside a tag, a closing tag, an interpolation or the list of an @import, as in <p>{ name, a < b at the end of a text or @import { Card from './card'; without its }: what follows the <, the { or the @import would be dropped.
+- **Cause:** A template ending inside a tag, a closing tag, an interpolation, the cast closing it or the list of an @import, as in <p>{ name, { name as string, a < b or a < at the end of a text, or @import { Card from './card'; without its }: what follows the <, the { or the @import would be dropped.
 - **Fix:** Close the tag, the interpolation or the list of the @import with its }, and write &lt; or { '<' } for a literal <.
 
 ### `[Lexer] A tag name starts with a letter, not '…': write a '<' in a text as &lt;`
