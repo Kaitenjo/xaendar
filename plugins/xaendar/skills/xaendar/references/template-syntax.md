@@ -97,7 +97,7 @@ The whole template language of `*.xd.component.html` files. Templates are HTML5 
 ```
 
 - `#name`, an element ref (or ref), names the element, as the first item of its tag. Not to be confused with the template variables, declared with `@let`. Its type is the DOM interface of the tag (the SVG or MathML one inside `<svg>`/`<math>`), or the class of an imported component, instantiated when it is generic. It is not a signal: reading a DOM property through it is not reactive.
-- It is visible in the whole of its scope, inside other elements too: the template, an `@if`/`@switch` branch, a `@for` row (one per row), or the content of an element a structural directive is applied to. Only event handlers can read it before its element; any other expression reading it before is a build error.
+- It is visible in the whole of its scope, inside other elements too: the template, an `@if`/`@switch` branch, a `@for` row (one per row), or the content of an element a structural directive is applied to. Only event handlers and the content, `@loading` and `@error` of a `@defer` (rendered once the template is) can read it before its element; any other expression reading it before is a build error.
 - One per element, without a value, never inside a conditional binding or a directive, never on an element with a structural directive. Not readable by the `track` of a `@for`. `root`, `$event`, `__*` and `$$*` are reserved.
 
 ## Templates
@@ -198,7 +198,7 @@ public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
 
 - `@let name = value;`, also called a template variable, goes wherever content goes, with the `;` required; the value may span lines. Use it to name a part of a signal read several times (`@let address = user().address;`), not for computations, which stay in the class.
 - A value, read as `name`, typed by its value, never assigned; calling it is a compile error, unless the value is a function. Computed when the render reaches it, again when a signal it read changes or when its scope changes a variable it reads (a reused `@for` row, a template parameter), otherwise once; what reads it is updated only when the value changes.
-- Scope like an element ref: visible in the whole scope, but only event handlers read it before its `;`, and a template reading it must be rendered after it. Not readable by the `track` of a `@for`. Same reserved names.
+- Scope like an element ref: visible in the whole scope, but only event handlers and the content of a `@defer` read it before its `;`, and a template reading it must be rendered after it. Not readable by the `track` of a `@for`. Same reserved names.
 
 ## Control flow
 

@@ -204,10 +204,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A symbol imported as root, $event, globalThis, ReturnType, InstanceType or a name starting with __, which the compiler uses for itself.
 - **Fix:** Import it under another name with as.
 
-### `[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it`
+### `[TypeChecker] "field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`
 
 - **Cause:** An interpolation, a binding, a condition, the iterable of a @for or an argument of a @render reading an element ref whose element comes after it in its scope.
-- **Fix:** Move the element before the expression, or read the variable from an event handler, which runs once the template is rendered.
+- **Fix:** Move the element before the expression, or read the variable from an event handler or in a @defer, which run once the template is rendered.
 
 ### `[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables`
 
@@ -229,10 +229,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** The content of a template reads an element ref of an enclosing scope, outside of an event handler, and a @render of the template comes before the element of the ref.
 - **Fix:** Move the @render after the element, or pass the value as an argument.
 
-### `[TypeChecker] "total" is read before its @let: only an event handler can read a @let declared after it`
+### `[TypeChecker] "total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it`
 
 - **Cause:** An interpolation, a binding, a condition, the iterable of a @for, an argument of a @render or the value of a @let, its own included, reading a @let that comes after it in its scope.
-- **Fix:** Move the @let before the expression, or read it from an event handler, which runs once the template is rendered.
+- **Fix:** Move the @let before the expression, or read it from an event handler or in a @defer, which run once the template is rendered.
 
 ### `[TypeChecker] "total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler`
 
