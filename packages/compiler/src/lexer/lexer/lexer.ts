@@ -267,8 +267,10 @@ export class Lexer {
 
             If state throw when reading the first character currentIndex and stateStartIndex are equal
             Just in this case we need to add an extra 1 (and we obtain + 2)
+
+            Never past the end of the input: a state failing on its last character (`text @`) has none after it
           */
-          const stateEndIndex = currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1;
+          const stateEndIndex = Math.min(currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1, this._input.length);
           // The end of the input when no line break or space comes first
           let endInterval = this._input.length;
           i = stateEndIndex;

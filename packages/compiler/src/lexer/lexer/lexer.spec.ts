@@ -41,6 +41,20 @@ describe('Lexer', () => {
     expect(tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
   });
 
+  it.each([
+    ['a keyword cut at its @', 'text @', { start: 5, end: 6 }],
+    ['an @ alone', '@', { start: 0, end: 1 }],
+    ['an @import cut before its list', '@import x', { start: 8, end: 9 }],
+    ['an @ ending the content after an element', '<p>{ a }</p>@', { start: 12, end: 13 }],
+    ['an @ ending the bindings of a tag', '<p @', { start: 2, end: 4 }],
+    ['a keyword that is none, before other content', 'text @x y', { start: 5, end: 7 }]
+  ])('locates the error of %s inside the template, never past its end', (_description, template, span) => {
+    const error = new Lexer(template).tokenizeTolerant().error;
+
+    expect(error?.span).toEqual(span);
+    expect(error!.span!.end).toBeLessThanOrEqual(template.length);
+  });
+
   it('ends in the cast of a template ending inside one while tolerant, the expression it casts read', () => {
     const { tokens, state, error } = new Lexer('<p>x</p>{ a as str').tokenizeTolerant();
 
