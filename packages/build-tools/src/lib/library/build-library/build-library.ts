@@ -41,7 +41,8 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
  * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, checked before anything is
- *   written, or its folder of the package is not one the build may empty (see {@link assertSafeOutDir}).
+ *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir}), or its
+ *   `package.json` names another package (see {@link assertPackageName}).
  */
 export async function buildLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
@@ -50,6 +51,7 @@ export async function buildLibrary(options: BuildLibraryOptions): Promise<void> 
   const outDir = resolvePosixPath(process.cwd(), options.outDir);
   assertSafeOutDir(outDir, library.root, resolvePosixPath(process.cwd(), '.'));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
+  assertPackageName(packageJson, library);
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
   const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
@@ -93,6 +95,20 @@ export async function buildLibrary(options: BuildLibraryOptions): Promise<void> 
 function assertSafeOutDir(outDir: string, root: string, cwd: string): void {
   if (isWithin(root, outDir) || isWithin(cwd, outDir) || !isWithin(outDir, cwd)) {
     throw new Error(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
+  }
+}
+
+/**
+ * Checks that the `package.json` of a library names the package it is built as: its manifest records the name of the
+ * library, which the applications compare with the one of the package they install.
+ *
+ * @param packageJson - The `package.json` of the library.
+ * @param library - The library, named by its options (the key of `libs` in `xaendar.json`).
+ * @throws If the `package.json` names another package, or none.
+ */
+function assertPackageName(packageJson: LibraryPackageJson, library: LibraryBuild): void {
+  if (packageJson.name !== library.name) {
+    throw new Error(`The library ${library.root} is named ${library.name}, but its package.json ${packageJson.name === undefined ? 'names no package' : `names the package ${packageJson.name}`}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
   }
 }
 

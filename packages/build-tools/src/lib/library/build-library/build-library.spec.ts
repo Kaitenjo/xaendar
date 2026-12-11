@@ -126,6 +126,18 @@ describe('buildLibrary()', () => {
     expect(readFile).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['names another package', '{ "name": "@acme/components", "version": "1.4.0" }', 'its package.json names the package @acme/components'],
+    ['names no package', '{ "version": "1.4.0" }', 'its package.json names no package']
+  ])('refuses a library whose package.json %s, before writing anything', async (_, packageJson, message) => {
+    vi.mocked(readFile).mockResolvedValueOnce(packageJson);
+
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' })).rejects.toThrow(`The library ${ROOT} is named @acme/ui, but ${message}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
+    expect(createLibraryProgram).not.toHaveBeenCalled();
+    expect(build).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
   it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {
     vi.mocked(checkLibraryDeclarations).mockImplementationOnce(() => {
       throw new Error('TS5051');
@@ -147,6 +159,7 @@ describe('buildLibrary()', () => {
   });
 
   it('forgets what an earlier build registered, and reads the libraries of the workspace it depends on from their builds', async () => {
+    vi.mocked(readFile).mockResolvedValueOnce('{ "name": "charts", "version": "1.0.0" }');
     await buildLibrary({ name: 'charts', root: '/ws/libraries/charts', outDir: '/ws/dist/charts', dependencies: { '@acme/ui': '/ws/dist/ui' }, xaendarVersion: '1.2.0' });
 
     expect(clearMetadataRegistry).toHaveBeenCalledOnce();
