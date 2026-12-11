@@ -533,6 +533,27 @@ describe('getTemplateSelectorCompletions', () => {
     expect(completions![1].additionalEdits).toEqual([{ span: { start: insertAt, end: insertAt }, newText: ', Media' }]);
   }, TIMEOUT);
 
+  it('imports a component named like a name the template declares under another name', async () => {
+    project.write('src/other/child.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'other-child\', templateUrl: \'./child.html\' })\nexport class Child { }\nexport const OTHER = 1;\n');
+    project.write('src/other/child.html', '');
+    /**
+     * Returns the edit importing the component other-child after the header given, and the template it gives.
+     */
+    const importOf = async (header: string) => {
+      const source = `${header}\n<`;
+      const { span, newText } = (await getTemplateSelectorCompletions(project.path('src/app.html'), source, source.length))!.find(({ name }) => name === 'other-child')!.additionalEdits![0];
+      return { newText, template: `${source.slice(0, span.start)}${newText}${source.slice(span.end)}other-child></other-child>` };
+    };
+
+    const renamed = await importOf('@import { Child } from \'./child\';');
+    expect(renamed.newText).toBe('\n@import { Child as Child2 } from \'./other/child\';');
+    expect((await project.analyze(renamed.template)).error).toBeUndefined();
+    expect((await importOf('@import { Child } from \'./child\';\n@import { Tooltip as Child2 } from \'./directives\';')).newText).toBe('\n@import { Child as Child3 } from \'./other/child\';');
+    const added = await importOf('@import { Child } from \'./child\';\n@import { OTHER } from \'./other/child\';');
+    expect(added.newText).toBe(', Child as Child2');
+    expect((await project.analyze(added.template)).error).toBeUndefined();
+  }, TIMEOUT);
+
   it('writes the import of a component not imported yet after the last statement', async () => {
     const header = '@import { Tooltip, Media } from \'./directives\';';
     const [completion] = (await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}\n<`, header.length + 2))!;

@@ -1,4 +1,4 @@
-import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, parseImportStatements, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
 import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
@@ -452,17 +452,41 @@ export async function getTemplateSelectorCompletions(templatePath: string, sourc
   const candidates = await resolveImportCandidates(templatePath);
   if (candidates) {
     const templateDir = dirname(templatePath);
+    // The names the statements declare: a class named like one of them is imported under another name
+    const locals = new Set(parseImportStatements(source).flatMap(({ specifiers }) => specifiers.map(({ local }) => local)));
     for (let i = 0; i < candidates.length; i++) {
       const { fileName, metadata } = candidates[i];
       const { type, selector, className } = metadata;
       if (type === kind && !importedSelectors.has(selector)) {
         const path = toModulePath(templateDir, fileName);
-        completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: '1', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, className)] });
+        completions.push({ name: toSelectorCompletion(metadata), kind, detail: `${className} - ${path}`, sortText: '1', replacementSpan: span, additionalEdits: [getImportInsertion(source, path, toImportedName(className, locals))] });
       }
     }
   }
 
   return completions;
+}
+
+/**
+ * Writes how a template imports a class: by its name, or under the first name its name followed by a number gives that
+ * the statements of the template do not declare, when they declare its name already (`Child as Child2`): a template
+ * declares a name once, and a tag finds its class by its selector, whatever its name.
+ *
+ * @param className - The name of the class.
+ * @param locals - The names the `@import` statements of the template declare.
+ * @returns The symbol to import.
+ */
+function toImportedName(className: string, locals: ReadonlySet<string>): string {
+  if (!locals.has(className)) {
+    return className;
+  }
+
+  let index = 2;
+  while (locals.has(`${className}${index}`)) {
+    index++;
+  }
+
+  return `${className} as ${className}${index}`;
 }
 
 /**
