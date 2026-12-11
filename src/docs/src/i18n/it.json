@@ -3808,7 +3808,7 @@
         "scope": {
           "title": "Scope e ordine",
           "p1": "Un ref è visibile in tutto il suo scope, anche dentro altri elementi e prima del suo elemento. Uno scope è il template, un ramo di <code>@if</code>, un case di <code>@switch</code>, una riga di <code>@for</code>, oppure il contenuto di un elemento a cui è applicata una direttiva strutturale: un ref dichiarato lì non è visibile fuori, e uno scope annidato può dichiarare un ref con lo stesso nome di uno esterno, che nasconde.",
-          "p2": "Un elemento però viene creato quando il render lo raggiunge. Un handler può usare un ref dichiarato dopo, mentre ogni altra espressione, un’interpolazione, un binding o una condizione, legge solo quelli dichiarati prima: il compilatore rifiuta gli altri.",
+          "p2": "Un elemento però viene creato quando il render lo raggiunge. Un handler può usare un ref dichiarato dopo, e così il contenuto di un <code>@defer</code>, renderizzato quando il template lo è già, mentre ogni altra espressione, un’interpolazione, un binding o una condizione, legge solo quelli dichiarati prima: il compilatore rifiuta gli altri.",
           "example1": "Un ref per ogni riga",
           "p3": "Ogni riga del <code>@for</code> ha il suo <code>note</code>. Invertire la lista sposta le righe insieme ai loro campi, e a quello che ci hai scritto.",
           "p4": "Il compilatore segnala i ref usati dove non possono esserlo:"
@@ -3862,7 +3862,7 @@
           "p1": "Una <code>@let</code> ha lo scope di un <a href=\"#/it/templates/element-refs\">element ref</a>: tutto il template, un ramo di <code>@if</code>, un caso di <code>@switch</code>, una riga di <code>@for</code>, il contenuto di un template o di un elemento a cui è applicata una direttiva strutturale, anche dentro altri elementi. Uno scope annidato può dichiarare una <code>@let</code> con lo stesso nome di una esterna, che nasconde.",
           "example1": "Una @let per ogni riga",
           "p2": "Ogni riga ha il suo <code>stats</code>, calcolato dall’item della riga: completare un’attività dà a quella persona un nuovo oggetto con la stessa chiave, quindi la sua riga viene riusata, <code>stats</code> viene ricalcolato, e si aggiornano solo i testi di quella riga.",
-          "p3": "Una <code>@let</code> viene inizializzata quando il render la raggiunge: un handler può leggerla ovunque nel suo scope, mentre ogni altra espressione, compreso il suo stesso valore, la legge solo dopo il suo <code>;</code>. Il contenuto di un template la legge solo se ogni <code>@render</code> del template viene dopo. Il compilatore segnala gli altri casi:"
+          "p3": "Una <code>@let</code> viene inizializzata quando il render la raggiunge: un handler, o il contenuto di un <code>@defer</code>, può leggerla ovunque nel suo scope, mentre ogni altra espressione, compreso il suo stesso valore, la legge solo dopo il suo <code>;</code>. Il contenuto di un template la legge solo se ogni <code>@render</code> del template viene dopo. Il compilatore segnala gli altri casi:"
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -5603,9 +5603,9 @@
       "cause": "L’opzione ssr di @WebComponent in un progetto senza ssr in xaendar.json: ha senso solo per una pagina renderizzata sul server.",
       "fix": "Rimuovi l’opzione, o dichiara ssr in xaendar.json."
     },
-    "[TypeChecker] \"field\" is read before the element it names is created: only an event handler can read an element ref declared after it": {
+    "[TypeChecker] \"field\" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it": {
       "cause": "Un’interpolazione, un binding, una condizione, l’iterabile di un @for o un argomento di un @render che legge un element ref il cui elemento viene dopo nel suo scope.",
-      "fix": "Sposta l’elemento prima dell’espressione, oppure leggi la variabile da un handler, che viene eseguito quando il template è renderizzato."
+      "fix": "Sposta l’elemento prima dell’espressione, oppure leggi la variabile da un handler o in un @defer, eseguiti quando il template è renderizzato."
     },
     "[TypeChecker] The track expression of a @for cannot read the element ref \"field\": it only reads the item of the @for and its implicit variables": {
       "cause": "Un element ref letto dall’espressione di track di un @for.",
@@ -5635,9 +5635,9 @@
       "cause": "Il contenuto di un template legge un element ref di uno scope esterno, fuori da un handler, e un @render del template viene prima dell’elemento del ref.",
       "fix": "Sposta il @render dopo l’elemento, oppure passa il valore come argomento."
     },
-    "[TypeChecker] \"total\" is read before its @let: only an event handler can read a @let declared after it": {
+    "[TypeChecker] \"total\" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it": {
       "cause": "Un’interpolazione, un binding, una condizione, l’iterabile di un @for, un argomento di un @render o il valore di una @let, compreso il suo, che legge una @let che viene dopo nel suo scope.",
-      "fix": "Sposta la @let prima dell’espressione, oppure leggila da un handler, che viene eseguito quando il template è renderizzato."
+      "fix": "Sposta la @let prima dell’espressione, oppure leggila da un handler o in un @defer, eseguiti quando il template è renderizzato."
     },
     "[TypeChecker] \"total\" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler": {
       "cause": "Il contenuto di un template legge una @let di uno scope esterno, fuori da un handler, e un @render del template viene prima della @let.",

@@ -3808,7 +3808,7 @@
         "scope": {
           "title": "Scope and order",
           "p1": "A ref is visible in the whole of its scope, inside other elements and before its own element too. A scope is the template, a branch of <code>@if</code>, a case of <code>@switch</code>, a row of <code>@for</code>, or the content of an element a structural directive is applied to: a ref declared there is not visible outside, and a nested scope can declare a ref named like an outer one, which it hides.",
-          "p2": "An element is created when the render reaches it, though. An event handler can use a ref declared after it, while any other expression, an interpolation, a binding or a condition, only reads the ones declared before: the compiler rejects the others.",
+          "p2": "An element is created when the render reaches it, though. An event handler can use a ref declared after it, and so can the content of a <code>@defer</code>, rendered once the template is, while any other expression, an interpolation, a binding or a condition, only reads the ones declared before: the compiler rejects the others.",
           "example1": "A ref for every row",
           "p3": "Each row of the <code>@for</code> has its own <code>note</code>. Reversing the list moves the rows together with their fields, and with what you typed in them.",
           "p4": "The compiler reports the refs used where they cannot be:"
@@ -3862,7 +3862,7 @@
           "p1": "A <code>@let</code> has the scope of an <a href=\"#/en/templates/element-refs\">element ref</a>: the whole of the template, of a branch of <code>@if</code>, of a case of <code>@switch</code>, of a row of <code>@for</code>, of the content of a template or of an element a structural directive is applied to, inside other elements too. A nested scope can declare a <code>@let</code> named like an outer one, which it hides.",
           "example1": "A @let for every row",
           "p2": "Each row has its own <code>stats</code>, computed from the item of the row: completing a task gives that member a new object with the same key, so its row is reused, <code>stats</code> is computed again, and only the texts of that row are updated.",
-          "p3": "A <code>@let</code> is initialized when the render reaches it: an event handler can read it anywhere in its scope, while any other expression, its own value included, only reads it after its <code>;</code>. The content of a template reads it only if every <code>@render</code> of the template comes after it. The compiler reports the others:"
+          "p3": "A <code>@let</code> is initialized when the render reaches it: an event handler, or the content of a <code>@defer</code>, can read it anywhere in its scope, while any other expression, its own value included, only reads it after its <code>;</code>. The content of a template reads it only if every <code>@render</code> of the template comes after it. The compiler reports the others:"
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -5603,9 +5603,9 @@
       "cause": "The ssr option of @WebComponent in a project without ssr in xaendar.json: it only means something for a page rendered on the server.",
       "fix": "Remove the option, or declare ssr in xaendar.json."
     },
-    "[TypeChecker] \"field\" is read before the element it names is created: only an event handler can read an element ref declared after it": {
+    "[TypeChecker] \"field\" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it": {
       "cause": "An interpolation, a binding, a condition, the iterable of a @for or an argument of a @render reading an element ref whose element comes after it in its scope.",
-      "fix": "Move the element before the expression, or read the variable from an event handler, which runs once the template is rendered."
+      "fix": "Move the element before the expression, or read the variable from an event handler or in a @defer, which run once the template is rendered."
     },
     "[TypeChecker] The track expression of a @for cannot read the element ref \"field\": it only reads the item of the @for and its implicit variables": {
       "cause": "An element ref read by the track expression of a @for.",
@@ -5635,9 +5635,9 @@
       "cause": "The content of a template reads an element ref of an enclosing scope, outside of an event handler, and a @render of the template comes before the element of the ref.",
       "fix": "Move the @render after the element, or pass the value as an argument."
     },
-    "[TypeChecker] \"total\" is read before its @let: only an event handler can read a @let declared after it": {
+    "[TypeChecker] \"total\" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it": {
       "cause": "An interpolation, a binding, a condition, the iterable of a @for, an argument of a @render or the value of a @let, its own included, reading a @let that comes after it in its scope.",
-      "fix": "Move the @let before the expression, or read it from an event handler, which runs once the template is rendered."
+      "fix": "Move the @let before the expression, or read it from an event handler or in a @defer, which run once the template is rendered."
     },
     "[TypeChecker] \"total\" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler": {
       "cause": "The content of a template reads a @let of an enclosing scope, outside of an event handler, and a @render of the template comes before the @let.",

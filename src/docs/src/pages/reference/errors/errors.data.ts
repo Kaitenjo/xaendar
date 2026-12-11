@@ -970,7 +970,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it',
+    message: '[TypeChecker] "field" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it',
     page: 'templates/element-refs'
   },
   {
@@ -990,7 +990,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] "total" is read before its @let: only an event handler can read a @let declared after it',
+    message: '[TypeChecker] "total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it',
     page: 'templates/let'
   },
   {
