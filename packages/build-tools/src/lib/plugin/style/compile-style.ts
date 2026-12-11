@@ -79,15 +79,17 @@ const HEX_DIGIT = /[0-9a-f]/i;
 
 /**
  * A character a token may end with, which the one after a comment would go on (`1px/**\/2px`, `a/**\/b`) or make
- * another token of (`.` or `+` before a number, `#` or `@` before a name, `/` before `*`).
+ * another token of (`.` or `+` before a number, `#` or `@` before a name, `/` before `*`, `<` or `!` before the rest of
+ * `<!--`, the first character of a match operator, `~=`, or of `||`).
  */
-const JOINS_BEFORE = /[\w\-\u0080-\uffff#@.+/]/;
+const JOINS_BEFORE = /[\w\-\u0080-￿#@.+/<!~|^$*]/;
 
 /**
  * A character a token may start with, which would go on the one before a comment (`a/**\/(` a function, `1/**\/%` a
- * percentage, an escape of a name).
+ * percentage, an escape of a name, the `!` of `<!--`, the `>` of `-->`, the `=` of a match operator, the second `|` of
+ * `||`).
  */
-const JOINS_AFTER = /[\w\-\u0080-\uffff(%*\\]/;
+const JOINS_AFTER = /[\w\-\u0080-￿(%*\\!>=|]/;
 
 /**
  * The start of a number written with a sign or without its integer part (`+5`, `.5`, `+.5`), which would go on the
@@ -96,11 +98,17 @@ const JOINS_AFTER = /[\w\-\u0080-\uffff(%*\\]/;
 const NUMBER_START = /^\+?\.?\d/;
 
 /**
+ * An escape of a name: up to six hexadecimal digits with the whitespace ending them, or any other character.
+ */
+const ESCAPE = /\\(?:([0-9a-f]{1,6})[ \t\n]?|([^]))/gi;
+
+/**
  * Removes the block comments (`/* ... *\/`) of a stylesheet, read as the tokenizer of CSS reads them, its line breaks
  * read as `\n`: a string (`content: "/*"`), up to its closing quote or the end of its line (an escape going on past it),
  * and an unquoted URL (`url(a/*b)`), up to its `)`, hold none. A comment never closed runs to the end of the
  * stylesheet. A comment separating two tokens a removal would join (`1px/**\/2px`) is kept empty, `/**\/`: the token
- * before it may end with an escape too, whatever its last character (`a\:/**\/b`, `a\31 /**\/b`).
+ * before it may end with an escape too, whatever its last character (`a\:/**\/b`, `a\31 /**\/b`), and a hexadecimal
+ * escape would take the whitespace after the comment for its end (`\31/**\/ .b`).
  *
  * @param css - The stylesheet.
  * @returns The stylesheet without comments.
@@ -109,16 +117,14 @@ function stripCssComments(css: string): string {
   css = css.replace(LINE_BREAK, '\n');
   let stripped = '';
   let kept = 0;
-  // The offset after the last escape read, and whether the stylesheet stripped so far ends with an escape
+  // The offset after the last escape read, and whether the stylesheet stripped so far ends with an escape, and with a
+  // hexadecimal one no whitespace ended
   let escapeEnd = -1;
   let escaped = false;
+  let openEscape = false;
   for (let i = 0; i < css.length; i++) {
     const char = css[i];
-    if (char === '\\') {
-      // An escape, part of a name: the next character, or hexadecimal digits and the whitespace ending them
-      escapeEnd = skipEscape(css, i + 1);
-      i = escapeEnd - 1;
-    } else if (char === '"' || char === '\'') {
+    if (char === '"' || char === '\'') {
       i = skipString(css, i + 1, char);
     } else if (char === '/' && css[i + 1] === '*') {
       const end = css.indexOf('*/', i + 2);
@@ -126,21 +132,66 @@ function stripCssComments(css: string): string {
       if (i > kept) {
         stripped += css.slice(kept, i);
         escaped = escapeEnd === i;
+        openEscape = escaped && HEX_DIGIT.test(css[i - 1]);
       }
 
       kept = end === -1 ? css.length : end + 2;
-      if ((escaped || JOINS_BEFORE.test(stripped.at(-1) ?? '')) && (JOINS_AFTER.test(css[kept] ?? '') || NUMBER_START.test(css.slice(kept, kept + 3)))) {
+      const next = css[kept] ?? '';
+      if (
+        ((escaped || JOINS_BEFORE.test(stripped.at(-1) ?? '')) && (JOINS_AFTER.test(next) || NUMBER_START.test(css.slice(kept, kept + 3)))) ||
+        (openEscape && next !== '' && WHITESPACE.includes(next))
+      ) {
         stripped += '/**/';
-        escaped = false;
+        escaped = openEscape = false;
       }
 
       i = kept - 1;
-    } else if ((char === 'u' || char === 'U') && css.slice(i, i + 4).toLowerCase() === 'url(' && !NAME_CHAR.test(css[i - 1] ?? '')) {
-      i = skipUrl(css, i + 4);
+    } else if (char === '<' && css.startsWith('!--', i + 1)) {
+      // The `--` of a `<!--` is no start of a name: the name after it is read from its own start (`<!--url(`)
+      i += 3;
+    } else if (startsName(css, i)) {
+      // A name, with its escapes, read whole: it is `url` whatever the escapes it is written with, and only as a whole
+      // (`my-url(` and `a\:url(` are functions, `#url(` a hash and `@url(` an at-keyword followed by a parenthesis)
+      let end = i;
+      while (end < css.length && startsName(css, end)) {
+        end = css[end] === '\\' ? escapeEnd = skipEscape(css, end + 1) : end + 1;
+      }
+
+      const isUrl = css[end] === '(' && css[i - 1] !== '#' && css[i - 1] !== '@' && readName(css.slice(i, end)).toLowerCase() === 'url';
+      i = isUrl ? skipUrl(css, end + 1) : end - 1;
     }
   }
 
   return stripped + css.slice(kept);
+}
+
+/**
+ * Tells whether a character of a stylesheet is part of a name: a character of a name, or the `\` of an escape, which a
+ * line break after it makes a character of its own.
+ *
+ * @param css - The stylesheet, its line breaks read as `\n`.
+ * @param index - The offset of the character.
+ * @returns `true` when a name starts or goes on with the character.
+ */
+function startsName(css: string, index: number): boolean {
+  return css[index] === '\\' ? css[index + 1] !== '\n' : NAME_CHAR.test(css[index]);
+}
+
+/**
+ * Reads a name as the tokenizer of CSS does, its escapes replaced by the characters they stand for.
+ *
+ * @param name - The name as written.
+ * @returns The name.
+ */
+function readName(name: string): string {
+  return name.replace(ESCAPE, (_escape, hex: string | undefined, char: string) => {
+    if (hex === undefined) {
+      return char;
+    }
+
+    const code = parseInt(hex, 16);
+    return code > 0x10ffff ? '�' : String.fromCodePoint(code);
+  });
 }
 
 /**

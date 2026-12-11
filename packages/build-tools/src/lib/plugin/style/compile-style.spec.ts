@@ -71,6 +71,46 @@ describe('compileStyle()', () => {
     expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
   });
 
+  it.each([
+    ['a hexadecimal escape and the whitespace that would end it', '.\\31/* one */ .b{color:red}', '.\\31/**/ .b{color:red}'],
+    ['a hexadecimal escape and the line break that would end it', 'a{margin:\\31/**/\n2px}', 'a{margin:\\31/**/\n2px}'],
+    ['a hexadecimal escape of six digits and a tab, through two comments', '.a\\000031/* b *//* c */\t.d {}', '.a\\000031/**/\t.d {}'],
+    ['a < and the rest of a <!--', 'a{x:</**/!--}', 'a{x:</**/!--}'],
+    ['a <! and the rest of a <!--', 'a{x:<!/* b */--}', 'a{x:<!/**/--}'],
+    ['a -- and the > of a -->', 'a{x: --/* b */>}', 'a{x: --/**/>}'],
+    ['the two characters of a match operator', '[a~/* b */=b], [a|/**/=b], [a^/**/=b], [a$/**/=b], [a*/**/=b] {}', '[a~/**/=b], [a|/**/=b], [a^/**/=b], [a$/**/=b], [a*/**/=b] {}'],
+    ['the two characters of a column combinator', 'a |/* b */| b {}', 'a |/**/| b {}']
+  ])('keeps a comment empty between %s', async (_, css, cssText) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
+  });
+
+  it('removes a comment after an escape that is not a hexadecimal one, or one its whitespace ended, before a whitespace', async () => {
+    expect((await compileStyle('/src/a.css', createHost('.a\\g/* b */ .c, .d\\31 /* e */ .f, .g\\31/* h */{}'))).cssText).toBe('.a\\g .c, .d\\31  .f, .g\\31{}');
+    expect((await compileStyle('/src/a.css', createHost('.a\\31/* b */'))).cssText).toBe('.a\\31');
+  });
+
+  it.each([
+    ['its u escaped', 'a{background:\\url(a/*b*/c)}'],
+    ['its r escaped by a hexadecimal escape', 'a{background:u\\72l(a/*b*/c)}'],
+    ['its l escaped by a hexadecimal escape ended by a space', 'a{background:ur\\6c (a/*b*/c)}'],
+    ['every letter escaped, in upper case', 'a{background:\\55\\000052 \\4C(a/*b*/c)}'],
+    ['a <!-- before it', 'a{x:<!--url(a/*b*/c)}'],
+    ['a line break after a \\ before it', 'a{x:\\\nurl(a/*b*/c)}']
+  ])('keeps a comment opening in an unquoted URL whose name is written with %s', async (_, css) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(css);
+  });
+
+  it.each([
+    ['a hash', 'a{x:#url(a")/*c*/")}', 'a{x:#url(a")/*c*/")}'],
+    ['an at-keyword', 'a{x:@url(a")/*c*/")}', 'a{x:@url(a")/*c*/")}'],
+    ['a name going on after an escape', 'a{x:a\\:url(a")/*c*/")}', 'a{x:a\\:url(a")/*c*/")}'],
+    ['a name holding the escape of another letter', 'a{x:u\\73l(a/*c*/ b)}', 'a{x:u\\73l(a b)}'],
+    ['a name holding the escape of no character', 'a{x:url\\110000(a/*c*/ b), \\0url(c/*d*/ e)}', 'a{x:url\\110000(a b), \\0url(c e)}'],
+    ['a name ended by a \\ ending the stylesheet', 'a{x:url\\', 'a{x:url\\']
+  ])('reads as code, strings and comments included, what follows a url( that is the end of %s', async (_, css, cssText) => {
+    expect((await compileStyle('/src/a.css', createHost(css))).cssText).toBe(cssText);
+  });
+
   it('removes a comment between tokens its removal does not join', async () => {
     expect((await compileStyle('/src/a.css', createHost('.a/* b */.c, .d/* e */ .f { g: h/* i */; }'))).cssText).toBe('.a.c, .d .f { g: h; }');
     expect((await compileStyle('/src/a.css', createHost('.a {}/* b */'))).cssText).toBe('.a {}');
