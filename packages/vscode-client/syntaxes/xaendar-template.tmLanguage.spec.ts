@@ -6,13 +6,30 @@ import { createOnigScanner, createOnigString, loadWASM } from 'vscode-oniguruma'
 import { INITIAL, parseRawGrammar, Registry, type IGrammar, type IRawGrammar, type StateStack } from 'vscode-textmate';
 
 /**
- * A minimal HTML grammar standing for the one of VS Code: tags, attributes and comments.
+ * A minimal HTML grammar standing for the one of VS Code: tags, attributes and comments, the content of `<style>` and
+ * `<script>` and the value of a `style` attribute embedding CSS and JavaScript as it does.
  */
 const HTML_GRAMMAR = {
   scopeName: 'text.html.basic',
-  patterns: [{ include: '#comment' }, { include: '#tag-close' }, { include: '#tag' }],
+  patterns: [{ include: '#comment' }, { include: '#tag-close' }, { include: '#style' }, { include: '#script' }, { include: '#tag' }],
   repository: {
     comment: { begin: '<!--', end: '-->', name: 'comment.block.html' },
+    style: {
+      begin: '(<)(style)(>)',
+      beginCaptures: { 2: { name: 'entity.name.tag.html' } },
+      end: '(</)(style)(>)',
+      endCaptures: { 2: { name: 'entity.name.tag.html' } },
+      name: 'meta.embedded.block.html',
+      patterns: [{ begin: '(?<=>)', end: '(?=</style>)', name: 'source.css', patterns: [{ include: 'source.css' }] }]
+    },
+    script: {
+      begin: '(<)(script)(>)',
+      beginCaptures: { 2: { name: 'entity.name.tag.html' } },
+      end: '(</)(script)(>)',
+      endCaptures: { 2: { name: 'entity.name.tag.html' } },
+      name: 'meta.embedded.block.html',
+      patterns: [{ begin: '(?<=>)', end: '(?=</script>)', name: 'source.js', patterns: [{ include: 'source.js' }] }]
+    },
     'tag-close': {
       match: '(</)([a-zA-Z][\\w-]*)(>)',
       captures: { 2: { name: 'entity.name.tag.html' } }
@@ -26,6 +43,12 @@ const HTML_GRAMMAR = {
     },
     attribute: {
       patterns: [{
+        begin: '(style)(=)(")',
+        beginCaptures: { 1: { name: 'entity.other.attribute-name.html' } },
+        end: '"',
+        contentName: 'meta.embedded.line.css source.css',
+        patterns: [{ include: 'source.css' }]
+      }, {
         begin: '([^\\s"\'<>/=]+)',
         beginCaptures: { 1: { name: 'entity.other.attribute-name.html' } },
         end: '(?=\\s*+[^=\\s])',
@@ -62,6 +85,29 @@ const TYPESCRIPT_GRAMMAR = {
   }
 };
 
+/**
+ * A minimal CSS grammar standing for the one of VS Code: at-rules and blocks of declarations.
+ */
+const CSS_GRAMMAR = {
+  scopeName: 'source.css',
+  patterns: [
+    { match: '@[a-z-]+', name: 'keyword.control.at-rule.css' },
+    { begin: '\\{', end: '\\}', name: 'meta.property-list.css', patterns: [{ match: '[a-z-]+(?=\\s*:)', name: 'support.type.property-name.css' }] },
+    { match: '[a-z-]+(?=\\s*:)', name: 'support.type.property-name.css' }
+  ]
+};
+
+/**
+ * A minimal JavaScript grammar standing for the one of VS Code: keywords and blocks.
+ */
+const JAVASCRIPT_GRAMMAR = {
+  scopeName: 'source.js',
+  patterns: [
+    { match: '\\b(?:function|return)\\b', name: 'keyword.control.js' },
+    { begin: '\\{', end: '\\}', name: 'meta.block.js', patterns: [{ match: '\\b(?:function|return)\\b', name: 'keyword.control.js' }] }
+  ]
+};
+
 let grammar: IGrammar;
 
 beforeAll(async () => {
@@ -72,6 +118,8 @@ beforeAll(async () => {
   const grammars: Record<string, IRawGrammar> = {
     'text.html.basic': parseRawGrammar(JSON.stringify(HTML_GRAMMAR), 'html.json'),
     'source.ts': parseRawGrammar(JSON.stringify(TYPESCRIPT_GRAMMAR), 'typescript.json'),
+    'source.css': parseRawGrammar(JSON.stringify(CSS_GRAMMAR), 'css.json'),
+    'source.js': parseRawGrammar(JSON.stringify(JAVASCRIPT_GRAMMAR), 'javascript.json'),
     'xaendar.template.injection': parseRawGrammar(readFileSync(join(import.meta.dirname, 'xaendar-template.tmLanguage.json'), 'utf-8'), 'xaendar-template.tmLanguage.json')
   };
   const registry = new Registry({
@@ -109,6 +157,26 @@ function scopesOf(template: string, text: string, occurrence = 0): string[] {
 }
 
 describe('xaendar-template grammar', () => {
+  it('leaves the content of <style> and <script> to their grammars, an HTML file holding them', () => {
+    const template = '<style>@import url(a.css); body { margin: 0; }</style>\n<p class="x">{ y }</p>\n<script>function f() { return 1; }</script>';
+
+    expect(scopesOf(template, 'margin')).not.toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'margin')).toContain('support.type.property-name.css');
+    expect(scopesOf(template, '@import')).not.toContain('keyword.control.xaendar');
+    expect(scopesOf(template, 'class')).toContain('entity.other.attribute-name.html');
+    expect(scopesOf(template, 'class')).not.toContain('meta.import.xaendar');
+    expect(scopesOf(template, 'y }')).toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'return')).not.toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'return')).toContain('keyword.control.js');
+  });
+
+  it('colors an interpolation in the value of a style attribute, which embeds CSS', () => {
+    const template = '<p style="color: { c }"></p>';
+
+    expect(scopesOf(template, 'color')).toContain('source.css');
+    expect(scopesOf(template, 'c }')).toContain('meta.embedded.expression.xaendar');
+  });
+
   it('colors the @import statements, also spanning several lines', () => {
     const template = '@import { Child, Card as C, default as D, * as all } from \'./child\';\n@import {\n  Tooltip\n} from "./directives"\n<p></p>';
 
