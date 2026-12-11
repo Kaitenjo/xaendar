@@ -42,7 +42,9 @@ const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
  * N.B. The parser of the browser reads the name of an attribute in any case, so the HTML of the server holding `Style`
  * holds a `style` attribute, and `CLASS="a"` beside `class.b` two `class` attributes, of which the browser keeps the
  * first: the template names them as every stage after the parser compares them, in lower case, as it names its tags
- * (see `assertTagCase`). The inputs of a directive are properties, named in any case: this is not called for them.
+ * (see `assertTagCase`). The inputs of a directive are properties, named in any case, and the static attributes of a
+ * `<template>` declaring a template the keys of a record of JavaScript (see `ContentTemplate`), which no browser
+ * parses: this is not called for them.
  *
  * @param cursor - Parser cursor, on the ATTRIBUTE token.
  * @param token - The ATTRIBUTE token.

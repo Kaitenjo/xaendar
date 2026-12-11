@@ -604,6 +604,21 @@ describe('parseElement', () => {
       expect((parse('<template row()></template>')[0] as TemplateNode).attributes).toBeUndefined();
     });
 
+    it('keeps the static attributes of a template as written, keys of a record no browser parses, before its name too', () => {
+      const node = parse('<template Align="end" column() header="a" Header="b" Class="numeric" STYLE="c"></template>')[0] as TemplateNode;
+
+      expect(node.attributes?.map(({ name }) => name)).toEqual(['Align', 'header', 'Header', 'Class', 'STYLE']);
+      expect(() => parse('<template column() header="a" header="b"></template>')).toThrow('Attribute "header" is bound more than once on <template>');
+    });
+
+    it('names class, style, part and attr. in lower case on a standard <template>, an element whose attributes the browser parses', () => {
+      expect(() => parse('<template id="a" Class="b"></template>')).toThrow(expect.objectContaining({
+        detail: '"Class" is read by the parser of the browser in lower case, and a template names class so: write class',
+        span: { start: 17, end: 22 }
+      }));
+      expect(() => parse('<template id="a" ID="b"></template>')).toThrow('Attribute "ID" is bound more than once on <template>');
+    });
+
     it('throws for invalid parameters', () => {
       expect(() => parse('<template row(item?)></template>')).toThrow('The parameter \'item?\' of template "row" needs a type, e.g. item?: string');
     });

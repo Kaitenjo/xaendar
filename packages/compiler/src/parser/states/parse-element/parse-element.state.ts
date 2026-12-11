@@ -1,6 +1,7 @@
 import { describeInvalidScopeName, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
+import type { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
 import type { CaseToken } from '../../../lexer/types/tokens/case-token.type';
 import type { DefaultToken } from '../../../lexer/types/tokens/default-token.type';
 import type { ElseIfToken } from '../../../lexer/types/tokens/else-if-token.type';
@@ -66,8 +67,10 @@ const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeT
  * The `is` attribute of a customized built-in element (`<button is="copy-button">`) is taken out of the attributes into
  * `ElementNode.is` (see {@link takeIs}).
  *
- * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute, a class or a
- *   directive is bound more than once, the element declares more than one element ref
+ * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute names `class`,
+ *   `style`, `part` or `attr.` with upper-case letters (but on a `<template>` declaring a template, see
+ *   `assertAttributeCase`), an attribute, a class or a directive is bound more than once, the element declares more
+ *   than one element ref
  *   or one it may not render, a `<template>` declaring a template declares anything but its name and its parameters, a
  *   standard `<template>` declares a shadow root or its content binds anything, the `is` attribute is not a static
  *   custom element name on a native element, or the element is not closed correctly.
@@ -95,6 +98,8 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const conditionalBindings = new Array<ConditionalBindingNode>();
   const directives = new Array<DirectiveNode>();
   const structuralDirectives = new Array<StructuralDirectiveNode>();
+  // The attributes of a `<template>`, which may declare a template after them: their names are checked once it is known
+  const templateAttributes = new Array<AttributeToken>();
   let ref: ElementRefNode | undefined;
   let declaration: TemplateDeclarationNode | undefined;
   // The text of the parameters of a template, declared by a `<template>` after its name
@@ -120,7 +125,12 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
         break;
 
       case TokenType.ATTRIBUTE:
-        assertAttributeCase(cursor, token);
+        if (tagName === 'template') {
+          templateAttributes.push(token);
+        } else {
+          assertAttributeCase(cursor, token);
+        }
+
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);
@@ -154,8 +164,18 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
     }
   }
 
+  /*
+    The static attributes of a template, which only a `<template>` declares, are the keys of a record of JavaScript (see
+    `ContentTemplate`), which no browser parses: named in any case, like the ones of a custom element, which may be inputs
+  */
+  if (!declaration) {
+    for (let i = 0; i < templateAttributes.length; i++) {
+      assertAttributeCase(cursor, templateAttributes[i]);
+    }
+  }
+
   const is = takeIs(tagName, attributes, conditionalBindings);
-  const keyOf = isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
+  const keyOf = declaration || isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
   // Named as written: the key of an attribute of a native element is in lower case
   assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
