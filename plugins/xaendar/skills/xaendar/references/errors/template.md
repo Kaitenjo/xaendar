@@ -213,7 +213,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] Attribute "title" is bound more than once on <p>`
 
-- **Cause:** The same attribute written both outside and inside a conditional binding.
+- **Cause:** The same attribute written twice on an element, or both outside and inside a conditional binding. On a native element two names differing only by their case (id and ID) are the same attribute: the parser of the browser reads the name in any case and keeps the first.
 - **Fix:** Bind it only inside the condition, in every branch that needs it.
 
 ### `[Parser] Class "on" is bound more than once on <p>`
@@ -410,6 +410,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** An element inside <textarea>, <title>, a raw text element (<xmp>, <iframe>…) or a <noscript>, whose content the HTML parser reads as text (a <noscript> in the browser running the scripts, the one hydrating the page): the browser rendering the template creates the element, while the HTML of the server holds its tags as text, which hydration cannot adopt.
 - **Fix:** Write text and interpolations only, computing the text with an expression, e.g. <textarea>{ bold ? '*' + text + '*' : text }</textarea>, or move the element out.
+
+### `[Parser] "Style" is read by the parser of the browser in lower case, and a template names style so: write style`
+
+- **Cause:** An attribute of an element naming class, style, part or the prefix attr. with upper-case letters (Style="…", CLASS="…", Class.active, ATTR.title). The parser of the browser reads the name of an attribute in any case, so the HTML of the server would hold a style attribute the template did not merge, or two class attributes of which the browser keeps the first, while a template reads these names in lower case only.
+- **Fix:** Write the name as the message says: class, style, part and attr. in lower case. The inputs of a directive keep their case.
 
 ### `[Parser] <DIV> is read by the parser of the browser as <div>: write <div>`
 
