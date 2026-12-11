@@ -3594,7 +3594,7 @@
           "p1Li4": "un namespace (<code>* as utils</code>) legge ogni export del suo modulo.",
           "p1End": "Un evento può chiamare una funzione importata: <code>(click)=\"addItem()\"</code>.",
           "p2": "Un signal di modulo resta reattivo: un binding che lo legge, o che chiama una funzione esportata che ne legge uno, si aggiorna quando cambia, come un binding che legge un membro signal. Il browser importa solo i nomi che le espressioni leggono: un tipo o un’interfaccia serve solo al type-check, ad esempio come type argument, <code>&lt;my-list(Row)&gt;</code>.",
-          "p3": "Le variabili del template (l’item di un <code>@for</code> e i suoi alias) nascondono un import con lo stesso nome. Non si può importare un nome che è anche un membro del componente, ereditati compresi: un’espressione che lo legge sarebbe ambigua, quindi va importato con un altro nome con <code>as</code>. <code>root</code>, <code>$event</code> e i nomi che iniziano con <code>__</code> sono riservati al compilatore."
+          "p3": "Le variabili del template (l’item di un <code>@for</code> e i suoi alias) nascondono un import con lo stesso nome. Non si può importare un nome che è anche un membro del componente, ereditati compresi: un’espressione che lo legge sarebbe ambigua, quindi va importato con un altro nome con <code>as</code>. <code>root</code>, <code>$event</code>, <code>globalThis</code>, <code>ReturnType</code>, <code>InstanceType</code> e i nomi che iniziano con <code>__</code> sono riservati al compilatore."
         },
         "whenToImport": {
           "title": "Quando importare",

@@ -3594,7 +3594,7 @@
           "p1Li4": "a namespace (<code>* as utils</code>) reads every export of its module.",
           "p1End": "An event can call an imported function: <code>(click)=\"addItem()\"</code>.",
           "p2": "A module signal stays reactive: a binding reading it, or calling an exported function that reads one, is updated when it changes, like a binding reading a signal member. The browser imports only the names the expressions read: a type or an interface is only for the type-check, e.g. as a type argument, <code>&lt;my-list(Row)&gt;</code>.",
-          "p3": "The variables of the template (the item of a <code>@for</code> and its aliases) hide an import named like them. A name cannot be imported if it is also a member of the component, inherited ones included: an expression reading it would be ambiguous, so import it under another name with <code>as</code>. <code>root</code>, <code>$event</code> and the names starting with <code>__</code> are reserved by the compiler."
+          "p3": "The variables of the template (the item of a <code>@for</code> and its aliases) hide an import named like them. A name cannot be imported if it is also a member of the component, inherited ones included: an expression reading it would be ambiguous, so import it under another name with <code>as</code>. <code>root</code>, <code>$event</code>, <code>globalThis</code>, <code>ReturnType</code>, <code>InstanceType</code> and the names starting with <code>__</code> are reserved by the compiler."
         },
         "whenToImport": {
           "title": "When to import",
