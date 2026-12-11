@@ -1,5 +1,5 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire, findPackageJSON } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { XaendarPackageJson } from '../types/xaendar-package-json.type.js';
@@ -61,6 +61,8 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     serverWatchPatterns,
   } = options;
 
+  assertVscodeEngine(pkg);
+
   const entry = pkg.xaendar?.entry ?? 'src/public-api.ts';
   const outDir = resolve(projectPath, '../../dist/@xaendar', projectName);
   const distDir = resolve(outDir, 'dist');
@@ -91,6 +93,41 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     watch,
     watchPatterns: serverWatchPatterns,
   });
+}
+
+/**
+ * Reads the lowest version of VS Code a range of `engines.vscode` accepts (`^1.91.0` gives `[1, 91, 0]`).
+ *
+ * @param range - The range.
+ * @returns The parts of the version, or `undefined` for a range not starting with one.
+ */
+function readLowestVersion(range: string | undefined): number[] | undefined {
+  const match = range && /^[\^~>=\s]*(\d+)\.(\d+)\.(\d+)/.exec(range);
+  return match ? match.slice(1).map(Number) : undefined;
+}
+
+/**
+ * Checks that the extension asks for at least the version of VS Code its `vscode-languageclient` requires: the client
+ * throws at activation on an older one, which the Marketplace would still install the extension on, so a later update
+ * of the client must raise `engines.vscode` too.
+ *
+ * @param pkg - The `package.json` of the extension.
+ * @throws If `engines.vscode` accepts an older version than the client, or either range cannot be read.
+ */
+function assertVscodeEngine(pkg: XaendarPackageJson): void {
+  const clientPackageJson = JSON.parse(readFileSync(findPackageJSON('vscode-languageclient', import.meta.url)!, 'utf-8')) as XaendarPackageJson;
+  const declared = pkg.engines?.['vscode'];
+  const required = clientPackageJson.engines?.['vscode'];
+  const declaredVersion = readLowestVersion(declared);
+  const requiredVersion = readLowestVersion(required);
+  if (!declaredVersion || !requiredVersion) {
+    throw new Error(`The engines.vscode ${declared} of ${pkg.name} or the ${required} of vscode-languageclient is not a range starting with a version`);
+  }
+
+  const difference = declaredVersion.map((part, i) => part - requiredVersion[i]).find(part => part !== 0) ?? 0;
+  if (difference < 0) {
+    throw new Error(`The engines.vscode ${declared} of ${pkg.name} is below the ${required} vscode-languageclient requires: raise it`);
+  }
 }
 
 /**
