@@ -30,6 +30,21 @@ describe('parseElement', () => {
   });
 
   it.each([
+    ['a stylesheet holding an at-rule', '<style>@media (max-width: 1px) { a { color: red } }</style>', 'style', 1],
+    ['a stylesheet holding a rule', '<p>x</p><style>a { color: red; } b > c { }</style>', 'style', 9],
+    ['a script holding a comparison and a block', '<script>if (a < b) { run(`${a}`) } // @x</script>', 'script', 1],
+    ['a script holding a tag in a string', '<div><script>document.write("<p>{")</script></div>', 'script', 6],
+    ['a script never closed', '<div><script>if (a) {</div>', 'script', 6],
+    ['a <STYLE> closed in another case', '<STYLE>@x {</style>', 'STYLE', 1],
+    ['a <plaintext> holding what the template would not read', '<plaintext>a @b { <p', 'plaintext', 1]
+  ])('throws for %s at its tag, whatever its content holds', (_description, template, tagName, start) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: expect.stringContaining(`<${tagName}> cannot be written in a template`),
+      span: { start, end: start + tagName.length }
+    }));
+  });
+
+  it.each([
     ['holding a text', '<br>x</br>', 'br'],
     ['holding nothing', '<input></input>', 'input']
   ])('throws for a void element %s, which only closes with />', (_description, template, tagName) => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
+import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
+import type { Token } from '../../types/token.type';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { lexText } from './lex-text.state';
 
@@ -134,8 +135,86 @@ describe('lexText', () => {
     expect(() => lexText(fakeCursor, context)).toThrow(boom);
   });
 
+  describe('the content of an element the parser of HTML does not parse', () => {
+    const token = (type: TokenType, ...parts: string[]) => ({ type, parts, span: { start: 0, end: 1 } }) as Token;
+    const after = (name: string): LexerTransitionFunctionContext => ({
+      history: [],
+      tokens: [token(TokenType.TAG_OPEN_NAME, name), token(TokenType.ATTRIBUTE, 'title'), token(TokenType.TAG_OPEN_END)]
+    });
+
+    const lex = (content: string, name: string) => {
+      const cursor = new LexerCursor(content);
+      return { result: lexText(cursor, after(name)), index: cursor.currentChar.index };
+    };
+
+    it.each([
+      ['a stylesheet', 'style', '@media (max-width: 1px) { a { color: red } }', '</style>'],
+      ['a script', 'script', 'if (a < b) { run(`${a}`) } // @x <!-- {', '</script>'],
+      ['a script holding tags', 'script', 'a = "<p></p><style></style>"', '</script>'],
+      ['an element named in upper case', 'STYLE', '@x {', '</style>'],
+      ['an end tag in upper case', 'style', '@x {', '</STYLE>'],
+      ['an end tag followed by a space', 'script', '@x {', '</script >'],
+      ['an end tag followed by a line break', 'script', '@x {', '</script\n>'],
+      ['an end tag followed by a /', 'script', '@x {', '</script/>'],
+      ['a name only starting like the one of the element', 'style', 'a </styles> { </stylex', '</style>']
+    ])('reads %s as it is written, up to the end tag', (_description, name, content, endTag) => {
+      expect(lex(`${content}${endTag}<p>`, name)).toEqual({
+        result: { state: LexerState.TAG_CLOSE, tokens: [{ type: TokenType.TEXT, parts: [content] }] },
+        index: content.length - 1
+      });
+    });
+
+    it.each([
+      ['empty', ''],
+      ['blank', ' \n\t']
+    ])('emits no token for an %s content', (_description, content) => {
+      expect(lex(`${content}</style>`, 'style')).toEqual({ result: { state: LexerState.TAG_CLOSE, tokens: undefined }, index: content.length - 1 });
+    });
+
+    it.each([
+      ['an element never closed', 'script', 'a { <p>'],
+      ['an end tag cut before its end', 'script', 'a {</script'],
+      ['the end tag of another element', 'script', 'a {</style>'],
+      ['a <plaintext>, which nothing closes', 'plaintext', 'a @b { </plaintext> <p>'],
+      ['a <PLAINTEXT>', 'PLAINTEXT', 'a {</PLAINTEXT>']
+    ])('reads up to the end of the input for %s', (_description, name, content) => {
+      expect(lex(content, name)).toEqual({
+        result: { state: LexerState.TEXT, tokens: [{ type: TokenType.TEXT, parts: [content] }] },
+        index: content.length - 1
+      });
+    });
+
+    it('emits no token for a blank content ending the input, then throws the end of the input', () => {
+      const cursor = new LexerCursor('  ');
+      expect(lexText(cursor, after('script'))).toEqual({ state: LexerState.TEXT, tokens: undefined });
+      expect(() => lexText(cursor, after('script'))).toThrow(expect.objectContaining({ cause: endOfFile }));
+    });
+
+    it('throws the end of the input when nothing follows the opening tag', () => {
+      expect(() => lexText(new LexerCursor(''), after('style'))).toThrow(expect.objectContaining({ cause: endOfFile }));
+    });
+
+    it('looks for each end tag from where its content starts', () => {
+      expect(lex('a{}</style>', 'style').result.tokens).toEqual([{ type: TokenType.TEXT, parts: ['a{}'] }]);
+      expect(lex('b{}</style>a{}</style>', 'style').result.tokens).toEqual([{ type: TokenType.TEXT, parts: ['b{}'] }]);
+    });
+
+    it.each([
+      ['another element', [token(TokenType.TAG_OPEN_NAME, 'styles'), token(TokenType.TAG_OPEN_END)]],
+      ['a self-closed <style />', [token(TokenType.TAG_OPEN_NAME, 'style'), token(TokenType.TAG_SELF_CLOSE)]],
+      ['what follows the end tag', [token(TokenType.TAG_OPEN_NAME, 'style'), token(TokenType.TAG_OPEN_END), token(TokenType.TAG_CLOSE_NAME, 'style')]],
+      ['an element opened after it', [token(TokenType.TAG_OPEN_NAME, 'style'), token(TokenType.TAG_SELF_CLOSE), token(TokenType.TAG_OPEN_NAME, 'p'), token(TokenType.TAG_OPEN_END)]]
+    ])('reads the content of %s as a content of the template', (_description, tokens) => {
+      expect(lexText(new LexerCursor('a @if'), { history: [], tokens })).toEqual({ state: LexerState.FLOW_CONTROL, tokens: [{ type: TokenType.TEXT, parts: ['a '] }] });
+    });
+  });
+
   describe('whitespace between inline nodes', () => {
-    const after = (type: TokenType): LexerTransitionFunctionContext => ({ history: [], tokens: [{ type, parts: [], span: { start: 0, end: 1 } } as never] });
+    // The > of an opening tag always follows the name of its tag
+    const after = (type: TokenType): LexerTransitionFunctionContext => ({
+      history: [],
+      tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['p'], span: { start: 0, end: 2 } }, { type, parts: [], span: { start: 2, end: 3 } } as never]
+    });
 
     it.each([
       ['two interpolations', TokenType.INTERPOLATION_EXPRESSION, ' {b}'],
@@ -169,7 +248,7 @@ describe('lexText', () => {
       ['a zero width no-break space', '\uFEFF'],
       ['a vertical tab', '\v']
     ])('keeps a text made of %s, which the browser renders', (_name, text) => {
-      const after: LexerTransitionFunctionContext = { history: [], tokens: [{ type: TokenType.TAG_OPEN_END, parts: [], span: { start: 0, end: 1 } } as never] };
+      const after: LexerTransitionFunctionContext = { history: [], tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['td'], span: { start: 0, end: 3 } }, { type: TokenType.TAG_OPEN_END, parts: [], span: { start: 3, end: 4 } }] };
       expect(lexInput(`${text}</td>`, after).tokens).toEqual([{ type: TokenType.TEXT, parts: [text] }]);
     });
 

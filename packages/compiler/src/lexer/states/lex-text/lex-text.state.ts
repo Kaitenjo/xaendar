@@ -4,9 +4,25 @@ import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
 import type { TokenWithOptionalSpan } from '../../types/token-with-optional-span.type.js';
 import { Token } from '../../types/token.type.js';
+import type { TagOpenNameToken } from '../../types/tokens/tag-open-name-token.type.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
 import { isNotBlank } from '../../utils/chars/chars.utils.js';
+
+/**
+ * The end tag of each element whose content the parser of HTML does not parse, by the name of the element in lower
+ * case: the content of `<script>` and `<style>` is text up to their end tag, the one of `<plaintext>` up to the end
+ * of the input.
+ *
+ * N.B. None of them can be written in a template, which the parser tells at their tag: the lexer only has to get
+ * there. Read as a content of the template, a stylesheet or a script failed first on its `@media` or its `{`, with an
+ * error about a keyword or an interpolation that said nothing of the element.
+ */
+const UNPARSED_END_TAGS: ReadonlyMap<string, RegExp> = new Map([
+  ['script', /<\/script[\s/>]/gi],
+  ['style', /<\/style[\s/>]/gi],
+  ['plaintext', /(?!)/g]
+]);
 
 /**
  * Consumes plain text content, accumulating characters until a structural boundary
@@ -24,6 +40,10 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
   let lineBreak = false;
   let retVal!: LexerTransitionFunctionReturnType
   const start = cursor.currentChar.index + 1;
+  const endTag = findUnparsedEndTag(context.tokens);
+  if (endTag) {
+    return lexUnparsedText(cursor, endTag);
+  }
 
   try {
     while (read) {
@@ -142,6 +162,54 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
     : undefined);
 
   return retVal
+}
+
+/**
+ * Finds the end tag of the element whose content starts after the tokens, when the parser of HTML does not parse it.
+ *
+ * @param tokens - The tokens emitted so far.
+ * @returns The pattern of the end tag when the last token closes the opening tag of a `<script>`, a `<style>` or a
+ *   `<plaintext>`, in any case; `undefined` otherwise.
+ */
+function findUnparsedEndTag(tokens: readonly Token[]): RegExp | undefined {
+  if (tokens.at(-1)?.type !== TokenType.TAG_OPEN_END) {
+    return undefined;
+  }
+
+  // No tag is written among the bindings of another one: the last name is the one of the tag just closed
+  const name = tokens.findLast((token): token is TagOpenNameToken => token.type === TokenType.TAG_OPEN_NAME)!;
+  return UNPARSED_END_TAGS.get(name.parts[0].toLowerCase());
+}
+
+/**
+ * Reads the content of an element the parser of HTML does not parse as it is written, up to its end tag or to the
+ * end of the input: no comment, interpolation, block nor tag is read in it.
+ *
+ * @param cursor - The lexer cursor, after the `>` of the opening tag.
+ * @param endTag - The pattern of the end tag (see {@link UNPARSED_END_TAGS}).
+ * @returns Transition result with the TEXT token of the content, unless it is blank, and the state of the end tag,
+ *   or the one of a text when the element is never closed.
+ * @throws The end of the input, when nothing follows the opening tag.
+ */
+function lexUnparsedText(cursor: LexerCursor, endTag: RegExp): LexerTransitionFunctionReturnType {
+  const { source } = cursor;
+  const start = cursor.currentChar.index + 1;
+  if (start === source.length) {
+    // Throws the end of the input, which ends the lexer as after any text
+    cursor.peekVerbatim();
+  }
+
+  endTag.lastIndex = start;
+  const end = endTag.exec(source)?.index ?? source.length;
+  if (end > start) {
+    cursor.advance(end - start);
+  }
+
+  const text = source.slice(start, end);
+  return {
+    state: end === source.length ? LexerState.TEXT : LexerState.TAG_CLOSE,
+    tokens: isNotBlank(text) ? [{ type: TokenType.TEXT, parts: [text] }] : undefined
+  };
 }
 
 /**

@@ -713,6 +713,51 @@ describe('Lexer', () => {
   });
 });
 
+describe('Lexer: the content of an element the parser of HTML does not parse', () => {
+  const read = (template: string) => (new Lexer(template).tokenize() as ReadToken[]).map(({ type, parts, span }) => [type, parts?.join('|') ?? '', span!.start, span!.end]);
+
+  it('reads the content of a <style> as one text, then its end tag and what follows it', () => {
+    expect(read('<style>@media (max-width: 1px) { a { } }</style><p>{ b }</p>')).toEqual([
+      [TokenType.TAG_OPEN_NAME, 'style', 0, 6],
+      [TokenType.TAG_OPEN_END, '', 6, 7],
+      [TokenType.TEXT, '@media (max-width: 1px) { a { } }', 7, 40],
+      [TokenType.TAG_CLOSE_NAME, 'style', 40, 48],
+      [TokenType.TAG_OPEN_NAME, 'p', 48, 50],
+      [TokenType.TAG_OPEN_END, '', 50, 51],
+      [TokenType.INTERPOLATION_EXPRESSION, 'b', 53, 56],
+      [TokenType.TAG_CLOSE_NAME, 'p', 56, 60]
+    ]);
+  });
+
+  it('reads the content of a <script> as one text, a comment and a tag included', () => {
+    expect(read('<script title="{ a }">if (a < b) { /* <!-- */ c = "</p>" }</script>')).toEqual([
+      [TokenType.TAG_OPEN_NAME, 'script', 0, 7],
+      [TokenType.ATTRIBUTE, 'title', 8, 15],
+      [TokenType.INTERPOLATION_EXPRESSION, 'a', 17, 21],
+      [TokenType.TAG_OPEN_END, '', 21, 22],
+      [TokenType.TEXT, 'if (a < b) { /* <!-- */ c = "</p>" }', 22, 58],
+      [TokenType.TAG_CLOSE_NAME, 'script', 58, 67]
+    ]);
+  });
+
+  it('reads the content of an element never closed up to the end of the template', () => {
+    expect(read('<div><script>a {</div>').at(-1)).toEqual([TokenType.TEXT, 'a {</div>', 13, 22]);
+    expect(read('<plaintext>a @b {</plaintext>').at(-1)).toEqual([TokenType.TEXT, 'a @b {</plaintext>', 11, 29]);
+    expect(read('<script>').at(-1)).toEqual([TokenType.TAG_OPEN_END, '', 7, 8]);
+    expect(read('<script> \n').at(-1)).toEqual([TokenType.TAG_OPEN_END, '', 7, 8]);
+  });
+
+  it('emits no text for an empty or a blank content', () => {
+    expect(read('<style></style>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TAG_CLOSE_NAME]);
+    expect(read('<style>\n</style>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TAG_CLOSE_NAME]);
+  });
+
+  it('reads the content of a self-closed <style /> and of the other elements as a content of the template', () => {
+    expect(read('<style />@if (a) { }').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_SELF_CLOSE, TokenType.IF, TokenType.CONDITION, TokenType.BLOCK_OPEN, TokenType.BLOCK_CLOSE]);
+    expect(read('<xmp>{ a }</xmp>').map(([type]) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.INTERPOLATION_EXPRESSION, TokenType.TAG_CLOSE_NAME]);
+  });
+});
+
 describe('Lexer.tokenizeTolerant', () => {
   it('returns the tokens and the state the lexer ended in, without an error, when the input can be tokenized', () => {
     const result = new Lexer('<p>text</p>').tokenizeTolerant();
