@@ -16,6 +16,7 @@ import type { LayoutTemplateDeclaration } from '../../types/template-layout/layo
 import type { Reader } from '../../types/template-layout/reader.type';
 import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
 import { isAsciiWhitespace } from '../chars/chars.utils';
+import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 
 /**
  * The elements whose content is kept as written, named in lower case: its spaces and line breaks are part of what is
@@ -106,7 +107,7 @@ class TemplateLayoutError extends Error { }
  */
 export function parseTemplateLayout(source: string): LayoutAtom[] | undefined {
   try {
-    return readContent({ source, position: 0, depth: 0 }, 'document');
+    return readContent({ source, position: 0, depth: 0, namespace: 'html' }, 'document');
   } catch {
     return undefined;
   }
@@ -397,8 +398,12 @@ function readElement(reader: Reader): LayoutElement {
     element.typeArguments = typeArguments;
   }
 
-  // The parser of the browser names an element whatever the case of its tag: `<PRE>` keeps its content as `<pre>` does
-  if (selfClosing || isVoidElement(name)) {
+  // The parser of the browser names an element whatever the case of its tag: `<PRE>` keeps its content as `<pre>` does,
+  // `<SVG>` opens the namespace of SVG. Only an element of HTML is void, as for the parser (`assertNotVoid`): the
+  // `<param>` or the `<source>` of SVG or MathML holds content and is closed by its end tag
+  const tagName = readTagName(name, reader.namespace);
+  const namespace = getElementNamespace(tagName, reader.namespace);
+  if (selfClosing || (namespace === 'html' && isVoidElement(tagName))) {
     return element;
   }
 
@@ -411,7 +416,15 @@ function readElement(reader: Reader): LayoutElement {
     element.raw = source.slice(reader.position, end);
     reader.position = end;
   } else {
+    /*
+      The children are read in the namespace the parser creates them in, but for an `<annotation-xml>`, whose `encoding`
+      is not read: its children are read as MathML, where no element is void, and a template that compiles self-closes
+      the void elements of HTML anyway
+    */
+    const parentNamespace = reader.namespace;
+    reader.namespace = getChildrenNamespace(tagName, namespace);
     element.children = readContent(reader, 'tag');
+    reader.namespace = parentNamespace;
   }
 
   reader.position += 2;

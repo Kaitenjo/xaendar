@@ -1,3 +1,5 @@
+import type { ElementNamespace } from '../../../types/element-namespace.type';
+
 /**
  * What the layout of a template is read from, and where it is read at.
  */
@@ -15,4 +17,9 @@ export type Reader = {
    * of a tag, of the parentheses of a directive or of the braces of a conditional binding.
    */
   depth: number;
+  /**
+   * The namespace the elements being read are created in, as the parser tells it (`getChildrenNamespace`): only an
+   * element of HTML is void.
+   */
+  namespace: ElementNamespace;
 };

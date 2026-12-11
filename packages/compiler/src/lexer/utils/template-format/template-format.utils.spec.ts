@@ -568,6 +568,23 @@ describe('formatTemplate', () => {
     ])('reads a void element %s without a closing tag, as the parser does', (_name, source, expected) => {
       expect(format(source)).toBe(expected);
     });
+
+    it.each([
+      ['the <param> of SVG', '<svg>\n<param>\n<g></g>\n</param>\n</svg>', lines('<svg>', '  <param>', '    <g></g>', '  </param>', '</svg>')],
+      ['the <source> of MathML', '<math><source><mi>x</mi></source></math>', lines('<math>', '  <source>', '    <mi>x</mi>', '  </source>', '</math>')],
+      ['the <param> of SVG in a block', '<svg>@if (a) {<param><g></g></param>}</svg>', lines('<svg>', '  @if (a) {', '    <param>', '      <g></g>', '    </param>', '  }', '</svg>')]
+    ])('reads %s, named like a void element of HTML, with its content and its closing tag, as the parser does', (_name, source, expected) => {
+      expect(() => parseTemplate(source)).not.toThrow();
+      expect(format(source)).toBe(expected);
+    });
+
+    it.each([
+      ['an <svg> written in upper case, which opens the namespace of SVG', '<SVG><param><g></g></param></SVG>', lines('<SVG>', '  <param>', '    <g></g>', '  </param>', '</SVG>')],
+      ['an HTML integration point, whose children are HTML elements', '<svg><foreignObject><div><BR><span>a</span></div></foreignObject></svg>', lines('<svg>', '  <foreignObject>', '    <div>', '      <BR>', '      <span>a</span>', '    </div>', '  </foreignObject>', '</svg>')],
+      ['the </svg>, after which the elements are of HTML again', '<svg><param></param></svg><div><param name="a"><span>b</span></div>', lines('<svg>', '  <param></param>', '</svg>', '<div>', '  <param name="a">', '  <span>b</span>', '</div>')]
+    ])('reads the namespace of the elements as the parser of the browser does after %s', (_name, source, expected) => {
+      expect(format(source)).toBe(expected);
+    });
   });
 
   describe('the characters only JavaScript reads as whitespace, which the browser renders', () => {
