@@ -13,7 +13,7 @@ import { parseImport } from './parse-import.state';
 const run = (specifiers: string[]) => {
   const tokens: Token[] = [
     ...specifiers.map<Token>((s, i) => ({ type: TokenType.IMPORT, parts: [s], span: { start: i, end: i + 1 }, specifierSpan: { start: i, end: i + 1 } })),
-    { type: TokenType.IMPORT_PATH, parts: ['./x'], span: { start: 90, end: 95 } }
+    { type: TokenType.IMPORT_PATH, parts: ['./x'], span: { start: 90, end: 95 }, pathSpan: { start: 91, end: 94 } }
   ];
   const cursor = new ParserCursor('', tokens);
   return parseImport(cursor, () => undefined, cursor.peek() as ImportPathToken);
@@ -56,6 +56,25 @@ describe('parseImport', () => {
     // A path containing the `from` keyword is located after the keyword
     expect(node.pathSpan).toEqual({ start: 57, end: 63 });
     expect(text(node.pathSpan)).toBe('./from');
+  });
+
+  it.each([
+    ['an escaped quote, read as the quote', '@import { A } from \'./o\\\'brien\';', './o\'brien', './o\\\'brien'],
+    ['an escaped backslash', '@import { A } from "./a\\\\b";', './a\\b', './a\\\\b'],
+    ['the other quote', '@import { A } from "./it\'s";', './it\'s', './it\'s'],
+    ['nothing', '@import { A } from \'\';', '', ''],
+    ['the text a comment before the from keyword holds', '@import { A } <!-- from \'./x\' --> from \'./x\';', './x', './x'],
+    ['the text a comment after the from keyword holds', '@import { A } from <!-- \'./x\' --> \'./x\';', './x', './x'],
+    ['the text a comment between the braces holds', '@import { A <!-- from \'./x\' --> } from \'./x\';', './x', './x']
+  ])('locates a path holding %s where it is written, between its quotes', (_name, template, path, written) => {
+    const [node] = new Parser(template, new Lexer(template).tokenize()).parse() as ImportNode[];
+    // The statement ends with the quote closing its path, then its `;`
+    const end = template.length - 2;
+
+    expect(node.path).toBe(path);
+    expect(node.pathSpan).toEqual({ start: end - written.length, end });
+    expect(template.slice(node.pathSpan.start, node.pathSpan.end)).toBe(written);
+    expect(template[node.pathSpan.start - 1]).toBe(template[end]);
   });
 
   it.each([

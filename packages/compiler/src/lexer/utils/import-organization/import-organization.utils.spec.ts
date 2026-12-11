@@ -112,6 +112,31 @@ describe('organizeImports', () => {
   it('organizes only the header of the template', () => {
     expect(organize('@import { B, A } from \'./a\';\n<p>@import { D, C } from \'./c\';</p>', { sort: true })).toBe('@import { A, B } from \'./a\';\n<p>@import { D, C } from \'./c\';</p>');
   });
+
+  it.each([
+    ['holding the other quote', '@import {B,A} from "./it\'s";\n<p></p>', '@import { A, B } from "./it\'s";\n<p></p>'],
+    ['holding its quote escaped', '@import {B,A} from \'./it\\\'s\'\n<p></p>', '@import { A, B } from \'./it\\\'s\'\n<p></p>'],
+    ['ending with an escaped backslash', '@import {B,A} from \'./a\\\\\';\n<p></p>', '@import { A, B } from \'./a\\\\\';\n<p></p>'],
+    ['holding what opens a comment', '@import {B,A} from \'./<!--a\';\n<p></p>', '@import { A, B } from \'./<!--a\';\n<p></p>']
+  ])('writes again a statement whose path is written %s with its path as written', (_description, source, expected) => {
+    expect(organize(source, { sort: true })).toBe(expected);
+  });
+
+  it('writes the semicolon of a statement right after its path, whatever spaces precede it', () => {
+    expect(organize('@import { A } from \'./a\' \t;\n@import { B } from "./b"   ;<p></p>')).toBe('@import { A } from \'./a\';\n@import { B } from "./b";<p></p>');
+  });
+
+  it('merges and sorts the statements by the path they name, however it is written', () => {
+    const source = '@import { C } from \'./o\\\'brien\';\n@import { B } from \'./a\';\n@import { A } from "./o\'brien";\n<p></p>';
+
+    expect(organize(source, { sort: true })).toBe('@import { B } from \'./a\';\n@import { A, C } from \'./o\\\'brien\';\n<p></p>');
+  });
+
+  it('removes the unused specifiers of a module by the path its statement names, however it is written', () => {
+    const source = '@import { A, B } from \'./o\\\'brien\';\n<p></p>';
+
+    expect(organize(source, { unused: new Set([toImportKey('./o\'brien', 'B')]) })).toBe('@import { A } from \'./o\\\'brien\';\n<p></p>');
+  });
 });
 
 describe('organizeImports with comments', () => {

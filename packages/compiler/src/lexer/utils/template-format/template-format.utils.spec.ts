@@ -803,6 +803,20 @@ describe('formatTemplate', () => {
       expect(format('@import { A } from \'./a\';\n<p></p>')).toBe(lines('@import { A } from \'./a\';', '<p></p>'));
     });
 
+    it.each([
+      ['holds the other quote', '@import {A} from "./it\'s";\n<p></p>', lines('@import { A } from "./it\'s";', '<p></p>')],
+      ['holds its quote escaped', '@import {A} from \'./it\\\'s\';\n<p></p>', lines('@import { A } from \'./it\\\'s\';', '<p></p>')],
+      ['ends with an escaped backslash', '@import {A} from \'./a\\\\\';\n<p></p>', lines('@import { A } from \'./a\\\\\';', '<p></p>')],
+      ['holds what opens a comment', '@import {A} from "./<!--a";\n<p></p>', lines('@import { A } from "./<!--a";', '<p></p>')]
+    ])('writes an @import statement whose path %s with its path as written', (_description, source, expected) => {
+      expect(format(source)).toBe(expected);
+      expect(format(expected)).toBe(expected);
+    });
+
+    it('writes the ; closing an @import statement right after its path, whatever spaces precede it', () => {
+      expect(format('@import { A } from \'./a\' ;\n@import { B } from "./b"\t;<p></p>')).toBe(lines('@import { A } from \'./a\';', '@import { B } from "./b";', '<p></p>'));
+    });
+
     it('keeps the comments of the @import statements', () => {
       const source = '@import {A} from \'./a\';   <!-- a -->\n@import {B} from \'./b\';  <!-- b -->\n<p></p>';
       expect(format(source)).toBe(lines('@import { A } from \'./a\';   <!-- a -->', '@import { B } from \'./b\';  <!-- b -->', '<p></p>'));

@@ -56,10 +56,12 @@ export function lexImportPath(cursor: LexerCursor, _context: LexerTransitionFunc
   }
 
   const delimiter = singleQuote ? SINGLE_QUOTE : DOUBLE_QUOTE;
+  const pathStart = cursor.currentChar.index + 1;
 
   while (read) {
     switch (cursor.peekVerbatim()) {
-      case delimiter:
+      case delimiter: {
+        const pathEnd = cursor.currentChar.index + 1;
         cursor.advance();
         // The `;` closing the statement, as in JavaScript, is part of it with the spaces before it: it is not a text of the template
         if (cursor.peekMatch(STATEMENT_END)) {
@@ -72,11 +74,13 @@ export function lexImportPath(cursor: LexerCursor, _context: LexerTransitionFunc
           state: LexerState.TEXT,
           tokens: [{
             type: TokenType.IMPORT_PATH,
-            parts: [path]
+            parts: [path],
+            pathSpan: { start: pathStart, end: pathEnd }
           }]
         }
         break;
-      
+      }
+
       // A string of JavaScript holds no line break: the path is never closed
       case LF:
       case CR:

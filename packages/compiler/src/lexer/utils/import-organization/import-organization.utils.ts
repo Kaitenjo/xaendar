@@ -4,7 +4,7 @@ import type { ImportStatement } from '../../types/import-statement.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
 import { findContentEnd, findContentStart } from '../chars/chars.utils';
-import { IMPORT_STATEMENT_END, lexImportHeader } from '../import-header/import-header.utils';
+import { lexImportHeader, readStatementEnd } from '../import-header/import-header.utils';
 
 /**
  * The comments written on a line after the last `@import` statement, with the spaces before them.
@@ -104,12 +104,9 @@ function readStatements(source: string): ImportStatement[] {
 
       case TokenType.IMPORT_PATH: {
         const braceEnd = tokens[tokens.length - 1].span.end;
-        // The lexer only emits the path of a statement that has its braces and its quoted path, which the pattern matches
-        const [text, quote, semicolon] = IMPORT_STATEMENT_END.exec(source.slice(braceEnd))!;
         const start = source.lastIndexOf('@import', tokens[0].span.start);
-        const end = braceEnd + text.length;
         const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
-        statements.push({ start, end, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, quote, semicolon, multiline: source.slice(start, braceEnd).includes('\n'), comments: '' });
+        statements.push({ ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes('\n'), comments: '' });
         tokens = [];
         break;
       }
@@ -212,7 +209,7 @@ function compareText(first: string, second: string): number {
  * @param newline - The line break of the template.
  * @returns The text of the statement.
  */
-function writeStatement({ path, specifiers, lazy, quote, semicolon, multiline, comments }: ImportStatement, newline: string): string {
+function writeStatement({ writtenPath, specifiers, lazy, quote, semicolon, multiline, comments }: ImportStatement, newline: string): string {
   const names = multiline ? `{${newline}  ${specifiers.join(`,${newline}  `)}${newline}}` : `{ ${specifiers.join(', ')} }`;
-  return `@import ${lazy ? 'lazy ' : ''}${names} from ${quote}${path}${quote}${semicolon}${comments}`;
+  return `@import ${lazy ? 'lazy ' : ''}${names} from ${quote}${writtenPath}${quote}${semicolon}${comments}`;
 }

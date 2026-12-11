@@ -42,14 +42,14 @@ export function parseImport(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
 
   // Consume TokenType.IMPORT_PATH
   cursor.advance();
-  const { parts: [path], span } = cursor.getCurrentToken<ImportPathToken>().value;
+  // Where the path is written is the lexer's to tell: looked for in the template, a path written with an escape is not found
+  const { parts: [path], pathSpan } = cursor.getCurrentToken<ImportPathToken>().value;
 
   const node: MaybeASTNodeWithSpan<ImportNode> = {
     type: ASTNodeType.Import,
     specifiers,
     path,
-    // The token starts with the `from` keyword, which the path may contain too
-    pathSpan: cursor.findSpan(path, cursor.findSpan('from', span.start).end)
+    pathSpan
   };
   if (lazy) {
     node.lazy = true;

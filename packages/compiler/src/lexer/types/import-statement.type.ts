@@ -11,9 +11,13 @@ export type ImportStatement = {
    */
   readonly end: number;
   /**
-   * The path of the module, as written.
+   * The path of the module, its escapes read (`./it's` for `'./it\'s'`): what tells one module from another.
    */
   readonly path: string;
+  /**
+   * The path as written between its quotes, with its escapes: what a statement written again holds.
+   */
+  readonly writtenPath: string;
   /**
    * The specifiers between the braces as written (`A`, `A as B`), the empty ones left by a trailing comma excluded.
    */

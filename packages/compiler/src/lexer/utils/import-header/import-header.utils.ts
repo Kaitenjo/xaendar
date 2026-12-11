@@ -1,12 +1,10 @@
+import { SEMICOLON } from '../../../costants/chars.constant';
 import { Lexer } from '../../lexer/lexer';
+import type { ImportStatementEnd } from '../../types/import-statement-end.type';
 import type { LexerTolerantResult } from '../../types/lexer-tolerant-result.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
-
-/**
- * What follows the braces of an `@import` statement: the `from` keyword, the quoted path of the module and the optional `;`.
- */
-export const IMPORT_STATEMENT_END = /^\}\s*from\s*(['"])[^'"]*\1(;?)/;
+import type { ImportPathToken } from '../../types/tokens/import-path-token.type';
 
 /**
  * The text that may separate the `@import` statements: the whitespace laying out a template (see `isAsciiWhitespace`)
@@ -60,4 +58,28 @@ function isAfterImportHeader(token: Token): boolean {
  */
 export function lexImportHeader(source: string): LexerTolerantResult {
   return new Lexer(source).tokenizeTolerant(isAfterImportHeader);
+}
+
+/**
+ * Reads how an `@import` statement ends from the token of its path, where the lexer recorded it.
+ *
+ * N.B. The end of a statement is never read again with a pattern: only the lexer tells the quotes of a path from
+ * the ones it holds (`"./it's"`, `'./it\'s'`) and passes over a comment written before the path, so a pattern
+ * matched no statement written so, or ended it inside its path.
+ *
+ * @example
+ * readStatementEnd('@import { A } from "./it\'s" ;', token);  // { end: 29, quote: '"', semicolon: ';', writtenPath: './it\'s' }
+ *
+ * @param source - The source of the template.
+ * @param token - The token of the path of the statement.
+ * @returns Where the statement ends, the quote of its path, its `;` and its path as written.
+ */
+export function readStatementEnd(source: string, { span: { end }, pathSpan }: ImportPathToken): ImportStatementEnd {
+  return {
+    end,
+    quote: source[pathSpan.start - 1],
+    // The token ends after the quote closing the path, or after the `;` closing the statement
+    semicolon: source.charCodeAt(end - 1) === SEMICOLON ? ';' : '',
+    writtenPath: source.slice(pathSpan.start, pathSpan.end)
+  };
 }
