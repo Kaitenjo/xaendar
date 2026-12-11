@@ -23007,7 +23007,7 @@ function lexCast(cursor, context) {
 }
 
 // ../packages/compiler/src/lexer/utils/conditional-binding/conditional-binding.utils.ts
-var KEYWORD = /@(?:if|else|switch|case|default) /y;
+var KEYWORD = /@(?:if|else|switch|case|default)[ \t\r\n]/y;
 function isConditionalBindingKeyword(cursor) {
   return cursor.peekMatch(KEYWORD);
 }
