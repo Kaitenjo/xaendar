@@ -32295,7 +32295,9 @@ function addToStatement(source, specifiers, symbol) {
   }
   if (lastNamed < 0) {
     const start2 = source.indexOf("{", specifiers[0].span.start) + 1;
-    return { span: { start: start2, end: specifiers[specifiers.length - 1].span.end }, newText: ` ${symbol} ` };
+    const end2 = specifiers[specifiers.length - 1].span.end;
+    const commentEnd = source.slice(start2, end2).lastIndexOf(COMMENT_END);
+    return { span: { start: commentEnd === -1 ? start2 : start2 + commentEnd + COMMENT_END.length, end: end2 }, newText: ` ${symbol} ` };
   }
   const { start, end } = specifiers[lastNamed].span;
   const position = start + source.slice(start, end).trimEnd().length;
@@ -32348,7 +32350,9 @@ function readStatements(source) {
         const braceEnd = tokens[tokens.length - 1].span.end;
         const start = source.lastIndexOf("@import", tokens[0].span.start);
         const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
-        statements.push({ ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes("\n"), comments: "" });
+        const statement = { ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes("\n"), comments: "" };
+        const held = readHeldComments(source.slice(start, token.pathSpan.start));
+        statements.push(held ? { ...statement, written: { text: source.slice(start, statement.end), specifiers: specifiers.join(), comments: held } } : statement);
         tokens = [];
         break;
       }
@@ -32362,6 +32366,16 @@ function readStatements(source) {
     statements[i2].comments = after.slice(0, findContentEnd(after));
   }
   return statements;
+}
+function readHeldComments(head) {
+  let comments = "";
+  let start = head.indexOf(COMMENT_START);
+  while (start !== -1) {
+    const end = head.indexOf(COMMENT_END, start + COMMENT_START.length) + COMMENT_END.length;
+    comments = `${comments} ${head.slice(start, end)}`;
+    start = head.indexOf(COMMENT_START, end);
+  }
+  return comments;
 }
 function getHeaderEnd(statements) {
   const last = statements[statements.length - 1];
@@ -32379,7 +32393,7 @@ function mergeStatements(statements) {
           existing.specifiers.push(statement.specifiers[j]);
         }
       }
-      existing.comments = `${existing.comments}${statement.comments}`;
+      existing.comments = `${existing.comments}${statement.written?.comments ?? ""}${statement.comments}`;
     } else {
       merged.set(key, { ...statement, specifiers: [...statement.specifiers] });
     }
@@ -32396,9 +32410,12 @@ function compareText(first, second) {
   const [lowerFirst, lowerSecond] = [first.toLowerCase(), second.toLowerCase()];
   return lowerFirst < lowerSecond ? -1 : lowerFirst > lowerSecond ? 1 : 0;
 }
-function writeStatement({ writtenPath, specifiers, lazy, quote: quote2, semicolon, multiline, comments }, newline) {
+function writeStatement({ writtenPath, specifiers, lazy, quote: quote2, semicolon, multiline, comments, written }, newline) {
+  if (written && written.specifiers === specifiers.join()) {
+    return `${written.text}${comments}`;
+  }
   const names = multiline ? `{${newline}  ${specifiers.join(`,${newline}  `)}${newline}}` : `{ ${specifiers.join(", ")} }`;
-  return `@import ${lazy ? "lazy " : ""}${names} from ${quote2}${writtenPath}${quote2}${semicolon}${comments}`;
+  return `@import ${lazy ? "lazy " : ""}${names} from ${quote2}${writtenPath}${quote2}${semicolon}${written?.comments ?? ""}${comments}`;
 }
 
 // ../packages/compiler/src/lexer/utils/import-path-context/import-path-context.utils.ts
