@@ -25696,7 +25696,7 @@ function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describe
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const key = keyOf(attributes[i2]);
     if (bound.has(key)) {
-      throw new Error(describeDuplicate2(key), { cause: attributes[i2].span });
+      throw new Error(describeDuplicate2(key, attributes[i2]), { cause: attributes[i2].span });
     }
     bound.add(key);
   }
@@ -26202,6 +26202,15 @@ function parseInterpolation(cursor, _parseNode, token) {
 
 // ../packages/compiler/src/parser/states/parse-attribute/parse-attribute.state.ts
 var ATTRIBUTE_PREFIX = "attr.";
+var LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
+function assertAttributeCase(cursor, token) {
+  const [name] = token.parts;
+  const written = LOWER_CASE_NAME.exec(name)?.[0];
+  const expected = written?.toLowerCase();
+  if (written !== expected) {
+    throw new Error(`"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${expected}${name.slice(written.length)}`, { cause: cursor.findSpan(name, token.span.start) });
+  }
+}
 function parseAttribute(cursor, parseNode, token) {
   const node = readAttribute2(cursor, parseNode, token);
   const { name, nameSpan } = node;
@@ -26895,6 +26904,7 @@ function parseBranch(cursor, parseNode, start, condition, conditionSpans) {
     const token = cursor.peek();
     switch (token.type) {
       case 5 /* ATTRIBUTE */:
+        assertAttributeCase(cursor, token);
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);
@@ -27028,6 +27038,7 @@ function parseElement(cursor, parseNode, token) {
         parameters = token2.parts[1];
         break;
       case 5 /* ATTRIBUTE */:
+        assertAttributeCase(cursor, token2);
         if (isTwoWayBinding(token2)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token2);
           attributes.push(attribute);
@@ -27056,7 +27067,8 @@ function parseElement(cursor, parseNode, token) {
     }
   }
   const is = takeIs(tagName, attributes, conditionalBindings);
-  assertUniqueAttributes(attributes, conditionalBindings, isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey, (name) => `Attribute "${name}" is bound more than once on <${tagName}>`);
+  const keyOf = isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
+  assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
   assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName);
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
@@ -27261,7 +27273,7 @@ function isIsAttribute({ name }) {
   return name.toLowerCase() === "is";
 }
 function nativeAttributeKey({ name, attribute }) {
-  return attribute ?? name;
+  return (attribute ?? name).toLowerCase();
 }
 function writtenAttributeKey({ name }) {
   return name;
@@ -30450,7 +30462,8 @@ function assertUniqueComponentAttributes(node, metadata) {
   assertUniqueAttributes(
     node.attributes,
     node.conditionalBindings,
-    ({ name, attribute }) => attribute === void 0 && metadata.properties.has(name) ? name : `attr.${attribute ?? name}`,
+    // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
+    ({ name, attribute }) => attribute === void 0 && metadata.properties.has(name) ? name : `attr.${(attribute ?? name).toLowerCase()}`,
     (key) => {
       const name = key.slice("attr.".length);
       return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`;
@@ -30458,7 +30471,7 @@ function assertUniqueComponentAttributes(node, metadata) {
   );
 }
 function assertUniqueForeignAttributes(node) {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => attribute ?? name, (name) => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => (attribute ?? name).toLowerCase(), (name) => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`);
 }
 function typeCheckDirectives(directives, element, nativeEvents, context) {
   const lines = new Array();
