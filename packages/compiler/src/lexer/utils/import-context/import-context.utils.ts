@@ -10,9 +10,10 @@ import { findOpeningBrace, lexImportHeader } from '../import-header/import-heade
 const SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, 'u');
 
 /**
- * The end of the part of a symbol following the cursor: the first character that cannot be in a name, or the end of the text.
+ * The end of the part of a symbol following the cursor: before the first character that cannot be in a name, or the end
+ * of the text.
  */
-const SYMBOL_END = /[^\w$]|$/;
+const SYMBOL_END = new RegExp(`(?!${IDENTIFIER_PART})`, 'u');
 
 /**
  * Tells whether a symbol is being written between the braces of an `@import` statement at an offset of a template.

@@ -43,6 +43,9 @@ describe('getImportContext', () => {
 
   it('reads a symbol written with letters beyond ASCII whole', () => {
     expect(contextOf('@import { Città| } from "./child";')).toEqual({ path: './child', span: { start: 10, end: 15 }, imported: [] });
+    expect(contextOf('@import { Cit|tà } from "./child";')).toEqual({ path: './child', span: { start: 10, end: 15 }, imported: [] });
+    expect(contextOf('@import { Citt|à, A } from "./child";')).toEqual({ path: './child', span: { start: 10, end: 15 }, imported: ['A'] });
+    expect(contextOf('@import { A|𝑥 } from "./child";')).toEqual({ path: './child', span: { start: 10, end: 12 }, imported: [] });
     expect(contextOf('@import { A, È| } from "./child";')).toEqual({ path: './child', span: { start: 13, end: 14 }, imported: ['A'] });
     expect(contextOf('@import { a€| } from "./child";')).toBeUndefined();
   });
