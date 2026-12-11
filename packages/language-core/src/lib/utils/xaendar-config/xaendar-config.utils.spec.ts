@@ -70,6 +70,25 @@ describe('the libraries of a workspace', () => {
     expect(readSsr(join(dir, 'src'))).toBe(true);
     expect(readCustomElements(join(dir, 'libraries', 'ui-kit'))).toEqual(['app-*']);
   });
+
+  it('reads no library from libraries still being written, which hold no folder yet, the options of the project applying', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({
+      customElements: ['app-*'],
+      strictEvents: false,
+      security: { urls: 'warn' },
+      ssr: { entry: 'src/entry-server' },
+      libs: { a: {}, b: null, c: { root: 5 } }
+    }));
+    const unwritten = freshDir();
+    writeFileSync(join(unwritten, 'xaendar.json'), JSON.stringify({ customElements: ['app-*'], libs: 'ui' }));
+
+    expect(readSsr(dir)).toBe(true);
+    expect(readCustomElements(dir)).toEqual(['app-*']);
+    expect(readStrictEvents(dir)).toBe(false);
+    expect(readSecurity(dir)).toEqual({ urls: 'warn' });
+    expect(readCustomElements(unwritten)).toEqual(['app-*']);
+  });
 });
 
 describe('readCustomElements()', () => {
