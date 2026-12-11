@@ -5263,6 +5263,10 @@
       "cause": "L’alias di un input dato come costante o valore calcolato: il plugin lo legge dal codice sorgente, e legherebbe l’input con il nome della sua proprietà.",
       "fix": "Scrivi l’alias come stringa letterale."
     },
+    "XCard has two inputs a template binds as size, label and size: give one of them another alias - <path>": {
+      "cause": "Due input del componente, propri o ereditati, legati con lo stesso nome: un input con alias uguale alla proprietà di un altro (@Property('', { alias: 'size' }) accessor label accanto ad accessor size), o due input con lo stesso alias. Un binding potrebbe impostare l’uno o l’altro.",
+      "fix": "Dai a uno dei due un altro alias, o rimuovilo."
+    },
     "The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>": {
       "cause": "hostDirectives dato come costante o valore calcolato, o con uno spread, o con le proprietà e gli eventi esposti dati così: il plugin lo legge dal codice sorgente, e non esporrebbe nulla.",
       "fix": "Scrivi le host directive come array letterale nel decoratore, ogni esposizione come stringa letterale o { name, alias } con stringhe letterali."

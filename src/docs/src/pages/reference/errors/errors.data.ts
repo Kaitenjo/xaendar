@@ -885,6 +885,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'XCard has two inputs a template binds as size, label and size: give one of them another alias - <path>',
+    page: 'components/inputs'
+  },
+  {
+    phase: 'Build',
     message: 'The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>',
     page: 'directives/custom'
   },
