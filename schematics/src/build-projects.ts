@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
@@ -234,7 +234,8 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
 /**
  * Builds a Xaendar library of components and directives with the build of the libraries of the CLI, run from its
  * sources as the documentation site runs it: a workspace of its own, created for the build and deleted afterwards,
- * declares the library, built into `dist/@xaendar/<name>` with its manifest, its declarations and its `package.json`.
+ * declares the library, built in it with its manifest, its declarations and its `package.json`, then moved to
+ * `dist/@xaendar/<name>`.
  *
  * The workspace is inside the repository, so that Babel finds the plugin of the decorators in its `node_modules`.
  *
@@ -247,11 +248,18 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
   const repositoryRoot = resolve(projectsPath, '..');
   const folder = basename(projectPath);
   const workspace = resolve(repositoryRoot, 'dist', `.xaendar-library-${folder}`);
-  const config = { libs: { [pkg.name!]: { root: projectPath, outDir: resolve(repositoryRoot, 'dist/@xaendar', folder) } } };
+  // The build empties the outDir of a library, so it refuses one outside the workspace: the package is built in the
+  // workspace, then moved to dist/@xaendar/<name>
+  const builtDir = resolve(workspace, 'package');
+  const outDir = resolve(repositoryRoot, 'dist/@xaendar', folder);
+  const config = { libs: { [pkg.name!]: { root: projectPath, outDir: builtDir } } };
   mkdirSync(workspace, { recursive: true });
   writeFileSync(resolve(workspace, 'xaendar.json'), JSON.stringify(config, null, 2), 'utf-8');
   try {
     await runCliBuild(repositoryRoot, workspace);
+    rmSync(outDir, { recursive: true, force: true });
+    mkdirSync(dirname(outDir), { recursive: true });
+    renameSync(builtDir, outDir);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
