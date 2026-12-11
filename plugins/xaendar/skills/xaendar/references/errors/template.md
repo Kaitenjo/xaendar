@@ -318,7 +318,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `'nope' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.`
 
-- **Cause:** A warning of the editor and of the build (from the browser environment): a name before the `:` of a static `exportparts` entry that the template of the component (or the manifest of its library) does not expose. Not reported when the component computes `part`/`exportparts` with an expression or renders a template it is given.
+- **Cause:** A warning of the editor and of the build (from the browser environment): a name before the `:` of a static `exportparts` entry (also written `attr.exportparts`) that the template of the component (or the manifest of its library) does not expose. Not reported when the component computes `part`/`exportparts` with an expression or renders a template it is given.
 - **Fix:** Use a part the component exposes (the hover of its tag lists them), or expose it in the component.
 
 ### `@HostAttribute('part.') names no part` / `@HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`
