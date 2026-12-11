@@ -14,10 +14,13 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  *
  * A native element with only static and expression attributes, the most common case, is written as HTML, each attribute
  * bound to an expression written when it is rendered by `_ssrAttribute`, which escapes its value and leaves it out for
- * `null` and `undefined`, as the client removes it. An element with a `style`, which the runtime moves into the `<style>`
- * of its tree since a `Content-Security-Policy` blocks the `style` attributes of the HTML, toggling classes, with
- * conditional bindings or applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives as the client
- * applies them, receiving a constant of the module describing the element (`div0$element`), whose expressions are
+ * `null` and `undefined`, as the client removes it. An element with a `style`, static or bound, which the runtime moves
+ * into the `<style>` of its tree since a `Content-Security-Policy` blocks the `style` attributes of the HTML, with a
+ * `class` or a `part` bound to an expression, whose value the styling setter reads as the client does (see
+ * {@link hasRuntimeAttribute}), toggling classes or parts, setting style properties, with conditional bindings or
+ * applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives
+ * as the client applies them, receiving a constant of the module describing the element (`div0$element`), whose
+ * expressions are
  * functions of the module named after the element and called with the component and the context, and a component through
  * `_ssrComponent`, which renders it, `_ssrIsland` for an interactive one a static template renders, or
  * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The components the light DOM
