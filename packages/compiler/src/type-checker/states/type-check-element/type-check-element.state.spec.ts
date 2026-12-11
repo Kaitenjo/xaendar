@@ -680,13 +680,15 @@ describe('typeCheckElement', () => {
         title: new ComponentPropertyMetadata('title', 'string', { required: true }),
         label: new ComponentPropertyMetadata('label', 'string')
       }, { done: 'void' });
-      const notAlwaysBound = 'Required property "title" of <my-el> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.';
+      const notAlwaysBound = 'Required property "title" of <my-el> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.';
 
       it.each([
         ['both branches of an @if closed by an @else', '<my-el @if (cond) { title="b" } @else { title="c" }></my-el>'],
         ['every branch of an @if chain closed by an @else', '<my-el @if (a) { title="b" } @else if (b) { title="c" } @else if (c) { title="d" } @else { title="e" }></my-el>'],
         ['every branch of a @switch closed by a @default', '<my-el @switch (mode) { @case (1) @case (2) { title="b" } @case (3) { title="c" } @default { title="d" } }></my-el>'],
         ['the only branch of a @switch, its @default', '<my-el @switch (mode) { @default { title="b" } }></my-el>'],
+        ['every case of a @switch closed by @default never;', '<my-el @switch (mode) { @case (1) @case (2) { title="b" } @case (3) { title="c" } @default never; }></my-el>'],
+        ['every case of a @switch closed by @default never;, nested in a branch', '<my-el @if (a) { @switch (mode) { @case (1) { title="b" } @default never; } } @else { title="c" }></my-el>'],
         ['a conditional binding nested in a branch, which always binds it in turn', '<my-el @if (a) { @if (b) { title="b" } @else { title="c" } } @else { title="d" }></my-el>'],
         ['conditional bindings nested in every branch, which always bind it in turn', '<my-el @if (a) { @switch (mode) { @default { title="b" } } } @else { @if (b) { title="c" } @else { title="d" } }></my-el>'],
         ['every branch, next to other bindings', '<my-el @if (cond) { title="b" label="x" (done)="f()" } @else { title="c" }></my-el>'],
@@ -1119,11 +1121,12 @@ describe('typeCheckElement directives', () => {
   });
 
   describe('required properties bound inside conditional bindings', () => {
-    const notAlwaysBound = 'Required property "visible" of @@myDirective must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.';
+    const notAlwaysBound = 'Required property "visible" of @@myDirective must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.';
 
     it.each([
       ['both branches of an @if closed by an @else', '<div @@myDirective(@if (cond()) { visible="{isVisible()}" } @else { visible="{isHidden()}" })></div>'],
       ['every branch of a @switch closed by a @default', '<div @@myDirective(@switch (kind) { @case (1) { visible="{isVisible()}" } @default { visible="{isHidden()}" } })></div>'],
+      ['every case of a @switch closed by @default never;', '<div @@myDirective(@switch (kind) { @case (1) { visible="{isVisible()}" } @case (2) { visible="{isHidden()}" } @default never; })></div>'],
       ['a conditional binding nested in a branch, which always binds it in turn', '<div @@myDirective(@if (cond()) { @if (inner) { visible="{a}" } @else { visible="{b}" } } @else { visible="{c}" display="none" })></div>'],
       ['every branch of its own conditional binding, when the directive is applied by a branch of the element', '<div @if (cond()) { @@myDirective(@if (inner) { visible="{a}" } @else { visible="{b}" }) }></div>']
     ])('accepts a required property of a directive bound in %s', (_description, template) => {

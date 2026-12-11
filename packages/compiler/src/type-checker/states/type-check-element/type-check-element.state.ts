@@ -805,7 +805,7 @@ function assertRequiredPropertiesAlwaysBound(attributes: AttributeNode[], metada
   for (let i = 0; i < attributes.length; i++) {
     const { name, span } = attributes[i];
     if (metadata.properties.get(name)?.required && !alwaysBoundAttributes.has(name)) {
-      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.`, { cause: span });
+      throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`, { cause: span });
     }
   }
 }
@@ -814,7 +814,8 @@ function assertRequiredPropertiesAlwaysBound(attributes: AttributeNode[], metada
  * Collects the names of the attributes a list of conditional bindings binds whatever branch is selected.
  *
  * A conditional binding always binds an attribute when it always selects a branch, i.e. it ends with an
- * `@else` or a `@default` branch, and each of its branches binds the attribute: directly, or through the
+ * `@else` or a `@default` branch, or is a `@switch` ending with `@default never;` (whose cases the type-check requires
+ * to cover every value), and each of its branches binds the attribute: directly, or through the
  * conditional bindings nested in the branch, which must in turn always bind it.
  *
  * @param conditionalBindings - The conditional bindings declared on an element, in a directive or in a branch.
@@ -824,10 +825,11 @@ function getAlwaysBoundAttributes(conditionalBindings: ConditionalBindingNode[])
   const alwaysBoundAttributes = new Set<string>();
 
   for (let i = 0; i < conditionalBindings.length; i++) {
-    const { branches } = conditionalBindings[i];
+    const conditionalBinding = conditionalBindings[i];
+    const { branches } = conditionalBinding;
 
-    // Without an `@else` or a `@default` branch closing it, a conditional binding may select no branch at all
-    if (branches.at(-1)?.condition !== null) {
+    // Without an `@else`, a `@default` branch or a `@default never;` closing it, a conditional binding may select no branch at all
+    if (branches.at(-1)?.condition !== null && !(conditionalBinding.type === ASTNodeType.SwitchBinding && conditionalBinding.exhaustive)) {
       continue;
     }
 
