@@ -94,6 +94,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The alias of an input given as a constant or a computed value: the plugin reads it from the source code, and would bind the input by the name of its property.
 - **Fix:** Write the alias as a string literal.
 
+### `XCard has two inputs a template binds as size, label and size: give one of them another alias - <path>`
+
+- **Cause:** Two inputs of the component, its own or inherited, bound by the same name: an input aliased as the property of another one (`@Property('', { alias: 'size' }) accessor label` next to `accessor size`), or two inputs with the same alias. A binding could set either.
+- **Fix:** Give one of them another alias, or remove it.
+
 ### `The hostDirectives option of XCard must be an array literal: the compiler reads it from the source - <path>`
 
 - **Cause:** hostDirectives given as a constant or a computed value, or listing a spread, or the exposed properties and events given so: the plugin reads them from the source code, and would expose nothing.
