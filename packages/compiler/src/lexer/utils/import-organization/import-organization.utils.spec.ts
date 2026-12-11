@@ -109,6 +109,11 @@ describe('organizeImports', () => {
     expect(organize('@import { B, A, } from \'./a\';\n@import oops', { sort: true })).toBe('@import { A, B } from \'./a\';\n@import oops');
   });
 
+  it('keeps a character only JavaScript reads as whitespace in the specifier holding it, as the lexer reads it', () => {
+    expect(organize('@import {  B\u00A0,   \fA } from \'./a\';')).toBe('@import { B\u00A0, \fA } from \'./a\';');
+    expect(organize('@import {\u00A0} from \'./a\';')).toBe('@import { \u00A0 } from \'./a\';');
+  });
+
   it('organizes only the header of the template', () => {
     expect(organize('@import { B, A } from \'./a\';\n<p>@import { D, C } from \'./c\';</p>', { sort: true })).toBe('@import { A, B } from \'./a\';\n<p>@import { D, C } from \'./c\';</p>');
   });

@@ -21,7 +21,7 @@ const run = (specifiers: string[]) => {
 
 describe('parseImport', () => {
   it('parses named, aliased, default and namespace specifiers', () => {
-    expect(run(['foo', ' bar as baz ', 'default as D', '* as ns'])).toMatchObject({
+    expect(run(['foo', 'bar as baz', 'default  as  D', '*  as ns'])).toMatchObject({
       type: ASTNodeType.Import,
       specifiers: [
         { imported: 'foo', local: 'foo' },
@@ -31,6 +31,27 @@ describe('parseImport', () => {
       ],
       path: './x'
     });
+  });
+
+  it.each([
+    ['a form feed before its name', '@import {\fA } from \'./a\';', '\fA'],
+    ['a form feed after its name', '@import { A\f} from \'./a\';', 'A\f'],
+    ['a no-break space before its name', '@import {\u00A0A } from \'./a\';', '\u00A0A'],
+    ['a no-break space after its name', '@import { A\u00A0} from \'./a\';', 'A\u00A0'],
+    ['a no-break space before its as', '@import { A\u00A0as B } from \'./a\';', 'A\u00A0as B'],
+    ['an ideographic space after its as', '@import { * as\u3000ns } from \'./a\';', '* as\u3000ns'],
+    ['a vertical tab after its default', '@import { default\vas D } from \'./a\';', 'default\vas D']
+  ])('throws for a specifier holding %s, a character of its names: only the whitespace of the template lays a specifier out', (_description, template, raw) => {
+    expect(() => new Parser(template, new Lexer(template).tokenize()).parse()).toThrow(`Invalid import specifier "${raw}".`);
+  });
+
+  it('locates the names of a specifier written on several lines, with a comment between its words', () => {
+    const template = '@import {\n\tA <!-- as --> as\r\n B\n} from \'./a\';';
+    const [{ specifiers: [specifier] }] = new Parser(template, new Lexer(template).tokenize()).parse() as ImportNode[];
+
+    expect(specifier).toMatchObject({ imported: 'A', local: 'B' });
+    expect(template.slice(specifier.importedSpan.start, specifier.importedSpan.end)).toBe('A');
+    expect(template.slice(specifier.localSpan.start, specifier.localSpan.end)).toBe('B');
   });
 
   it('marks the node of an @import lazy, and only that one', () => {

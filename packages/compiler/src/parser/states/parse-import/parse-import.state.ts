@@ -87,21 +87,23 @@ export function parseSpecifier(raw: string, span: Span): ImportSpecifier {
  * @throws If the specifier format is invalid.
  */
 function matchSpecifier(raw: string, span: Span): ImportSpecifier {
-  const trimmed = raw.trim();
+  // The lexer gives a specifier without the whitespace of the template around it, and with spaces between its
+  // words: any other character the JavaScript reads as whitespace (a form feed, a no-break space) is part of the
+  // names, which it makes invalid. Trimmed away, it stayed in the span the names are located with.
   // Namespace import: `* as ns`
-  const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);
+  const namespaceMatch = raw.match(/^\* +as +([A-Za-z_$][\w$]*)$/);
   if (namespaceMatch) {
     return toSpecifier('*', namespaceMatch[1], span);
   }
 
   // Default import with alias: `default as D`
-  const defaultMatch = trimmed.match(/^default\s+as\s+([A-Za-z_$][\w$]*)$/);
+  const defaultMatch = raw.match(/^default +as +([A-Za-z_$][\w$]*)$/);
   if (defaultMatch) {
     return toSpecifier('default', defaultMatch[1], span);
   }
 
   // Named import with optional alias: `foo` or `foo as bar`
-  const namedMatch = trimmed.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+  const namedMatch = raw.match(/^([A-Za-z_$][\w$]*)(?: +as +([A-Za-z_$][\w$]*))?$/);
   if (namedMatch) {
     return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }

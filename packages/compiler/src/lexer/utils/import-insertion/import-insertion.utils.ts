@@ -113,7 +113,7 @@ function writePath(path: string, quote: string): string {
 function addToStatement(source: string, specifiers: readonly ImportToken[], symbol: string): ImportInsertion {
   // A specifier ends at the comma or the brace closing it: the one left by a trailing comma is empty
   let lastNamed = specifiers.length - 1;
-  while (lastNamed >= 0 && !specifiers[lastNamed].parts[0].trim()) {
+  while (lastNamed >= 0 && !specifiers[lastNamed].parts[0]) {
     lastNamed--;
   }
 
@@ -126,7 +126,10 @@ function addToStatement(source: string, specifiers: readonly ImportToken[], symb
     return { span: { start: commentEnd === -1 ? start : start + commentEnd + COMMENT_END.length, end }, newText: ` ${symbol} ` };
   }
 
-  const { start, end } = specifiers[lastNamed].span;
-  const position = start + source.slice(start, end).trimEnd().length;
+  // After the specifier and the comments following it, which only the whitespace the lexer reads there separates from
+  // its comma or its brace: a no-break space or a form feed is a character of the specifier
+  const { span: { end }, specifierSpan } = specifiers[lastNamed];
+  const commentEnd = source.slice(specifierSpan.end, end).lastIndexOf(COMMENT_END);
+  const position = commentEnd === -1 ? specifierSpan.end : specifierSpan.end + commentEnd + COMMENT_END.length;
   return { span: { start: position, end: position }, newText: `, ${symbol}` };
 }

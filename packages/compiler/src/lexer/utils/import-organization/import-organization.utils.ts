@@ -109,7 +109,8 @@ function readStatements(source: string): ImportStatement[] {
       case TokenType.IMPORT_PATH: {
         const braceEnd = tokens[tokens.length - 1].span.end;
         const start = source.lastIndexOf('@import', tokens[0].span.start);
-        const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
+        // The lexer gives a specifier without the whitespace around it: nothing to trim, which would take a no-break space
+        const specifiers = tokens.map(({ parts: [specifier] }) => specifier).filter(Boolean);
         const statement: ImportStatement = { ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes('\n'), comments: '' };
         // The lexer passes over a comment anywhere before the quote opening the path; in the path it is text
         const held = readHeldComments(source.slice(start, token.pathSpan.start));
