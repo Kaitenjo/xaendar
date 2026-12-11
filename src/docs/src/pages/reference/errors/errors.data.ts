@@ -1280,12 +1280,17 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Cannot create project: no permission to write in <path>',
+    message: '✖  Cannot create project: EACCES: permission denied, mkdir \'<path>\'',
     page: 'tools/cli'
   },
   {
     phase: 'CLI',
     message: '✖  Cannot create project: ENOSPC: no space left on device, mkdir \'<path>\'',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  ENOENT: no such file or directory, open \'<path>\'',
     page: 'tools/cli'
   },
   {
