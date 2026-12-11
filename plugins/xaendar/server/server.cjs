@@ -22340,36 +22340,48 @@ function readsContentAsText(tagName) {
 var EOF = 0;
 var TAB = 9;
 var LF = 10;
+var VERTICAL_TAB = 11;
 var FF = 12;
 var CR = 13;
 var SPACE = 32;
+var EXCLAMATION = 33;
 var DOUBLE_QUOTE = 34;
 var HASHTAG = 35;
 var DOLLAR = 36;
+var PERCENTAGE = 37;
+var AMPERSAND = 38;
 var SINGLE_QUOTE = 39;
 var LPAREN = 40;
 var RPAREN = 41;
 var STAR = 42;
+var PLUS = 43;
 var COMMA = 44;
+var MINUS = 45;
+var PERIOD = 46;
 var SLASH = 47;
 var ZERO = 48;
 var NINE = 57;
+var COLON = 58;
 var SEMICOLON = 59;
 var LESS_THAN = 60;
 var EQUAL_THEN = 61;
 var GREATER_THEN = 62;
+var QUESTION = 63;
 var AT_SIGN = 64;
 var A = 65;
 var Z = 90;
 var LEFT_BRACKET = 91;
 var BACKSLASH = 92;
 var RIGHT_BRACKET = 93;
+var CARET = 94;
 var UNDERSCORE = 95;
 var GRAVE_ACCENT = 96;
 var a = 97;
 var z = 122;
 var LEFT_BRACE = 123;
+var VERTICAL_BAR = 124;
 var RIGHT_BRACE = 125;
+var TILDE = 126;
 var DELETE = 127;
 var BYTE_ORDER_MARK = 65279;
 
@@ -22693,6 +22705,10 @@ var CLOSERS = /* @__PURE__ */ new Map([
 ]);
 
 // ../packages/compiler/src/models/expression-scanner/expression-scanner.model.ts
+var LINE_SEPARATOR = 8232;
+var PARAGRAPH_SEPARATOR = 8233;
+var MAX_REGEX_LENGTH = 512;
+var END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t]*>/iy;
 var OPENERS = new Map([...CLOSERS].filter(([opener, closer]) => opener !== closer).map(([opener, closer]) => [closer, opener]));
 function isTerminator(char, terminators) {
   for (let i2 = 0; i2 < terminators.length; i2++) {
@@ -22701,6 +22717,39 @@ function isTerminator(char, terminators) {
     }
   }
   return false;
+}
+function isLineBreak(char) {
+  return char === LF || char === CR || char === LINE_SEPARATOR || char === PARAGRAPH_SEPARATOR;
+}
+function findRegexEnd(text, start) {
+  const end = Math.min(text.length, start + MAX_REGEX_LENGTH);
+  let inClass = false;
+  let escaped = false;
+  for (let i2 = start; i2 < end; i2++) {
+    const char = text.charCodeAt(i2);
+    if (isLineBreak(char)) {
+      break;
+    }
+    if (escaped) {
+      escaped = false;
+    } else if (char === SLASH && !inClass) {
+      return i2;
+    } else if (char === BACKSLASH) {
+      escaped = true;
+    } else if (char === LEFT_BRACKET) {
+      inClass = true;
+    } else if (char === RIGHT_BRACKET) {
+      inClass = false;
+    }
+  }
+  return -1;
+}
+function isTagSlash(text, index) {
+  if (text.charCodeAt(index + 1) === GREATER_THEN) {
+    return true;
+  }
+  END_TAG.lastIndex = index + 1;
+  return text.charCodeAt(index - 1) === LESS_THAN && END_TAG.test(text);
 }
 var ExpressionScanner = class {
   /**
@@ -22724,6 +22773,20 @@ var ExpressionScanner = class {
    */
   _comment = null;
   /**
+   * The index of the `/` closing the regular expression literal the scan is in, `-1` outside of one.
+   */
+  _regexEnd = -1;
+  /**
+   * Whether the code read last, whitespace and comments aside, ends a value (a name, a number, a literal, a group):
+   * the `/` following one divides it, any other one may open a regular expression literal.
+   *
+   * N.B. Deliberate: where the characters alone do not tell (after a keyword, `typeof /a/`, or a `>`, a comparison as
+   * much as the end of type arguments) the `/` divides. A template that compiles holds no regular expression literal:
+   * one read as a division only gets a less precise error, while a division read as a literal would break an
+   * expression that is valid.
+   */
+  _afterValue = false;
+  /**
    * Whether the last character read, in a literal, escapes the next one.
    */
   _escaped = false;
@@ -22733,12 +22796,13 @@ var ExpressionScanner = class {
    */
   _previous = 0;
   /**
-   * Whether the scan is in code: outside of the strings, of the text of the template literals and of the comments.
+   * Whether the scan is in code: outside of the strings, of the text of the template literals, of the regular
+   * expression literals and of the comments.
    *
    * @returns `true` in code.
    */
   get isCode() {
-    return this._quote === null && this._comment === null && this._nesting.at(-1) !== GRAVE_ACCENT;
+    return this._quote === null && this._comment === null && this._regexEnd === -1 && this._nesting.at(-1) !== GRAVE_ACCENT;
   }
   /**
    * Whether the scan is in a comment, from the character following its `/` (`/*`, `//`) to the one ending it: the `/`
@@ -22755,7 +22819,7 @@ var ExpressionScanner = class {
    * @returns `true` outside of any literal, comment and group.
    */
   get isTopLevel() {
-    return this._quote === null && this._comment === null && !this._nesting.length;
+    return this._quote === null && this._comment === null && this._regexEnd === -1 && !this._nesting.length;
   }
   /**
    * The characters closing the groups and the template literals open, the innermost first: what closes the text read
@@ -22786,14 +22850,19 @@ var ExpressionScanner = class {
     return opener === void 0 ? !this._nesting.length : this._isClosing(char, this._previous) && !this._nesting.includes(opener);
   }
   /**
-   * Reads a character, following the text past it.
+   * Reads a character of a text, following the text past it. The characters of a text are read in their order, each
+   * one with the text it is part of: a regular expression literal is told by the characters following its `/`.
    *
-   * @param char - The code of the character.
+   * @param text - The text.
+   * @param index - The index of the character in the text.
    */
-  read(char) {
+  read(text, index) {
+    const char = text.charCodeAt(index);
     const previous = this._previous;
     this._previous = this._escaped ? 0 : char;
-    if (this._escaped) {
+    if (this._regexEnd !== -1) {
+      this._readRegex(index);
+    } else if (this._escaped) {
       this._escaped = false;
     } else if (this._comment !== null) {
       this._readComment(char, previous);
@@ -22803,7 +22872,7 @@ var ExpressionScanner = class {
     } else if (this._nesting.at(-1) === GRAVE_ACCENT) {
       this._readTemplateText(char, previous);
     } else {
-      this._readCode(char, previous);
+      this._readCode(text, index, previous);
     }
   }
   /**
@@ -22813,7 +22882,19 @@ var ExpressionScanner = class {
    */
   readText(text) {
     for (let i2 = 0; i2 < text.length; i2++) {
-      this.read(text.charCodeAt(i2));
+      this.read(text, i2);
+    }
+  }
+  /**
+   * Reads a character of a regular expression literal: the `/` closing it, a value as any other literal.
+   *
+   * @param index - The index of the character.
+   */
+  _readRegex(index) {
+    if (index >= this._regexEnd) {
+      this._regexEnd = -1;
+      this._afterValue = true;
+      this._previous = 0;
     }
   }
   /**
@@ -22844,10 +22925,12 @@ var ExpressionScanner = class {
         break;
       case GRAVE_ACCENT:
         this._nesting.pop();
+        this._afterValue = true;
         break;
       case LEFT_BRACE:
         if (previous === DOLLAR) {
           this._nesting.push(LEFT_BRACE);
+          this._afterValue = false;
         }
         break;
     }
@@ -22855,10 +22938,14 @@ var ExpressionScanner = class {
   /**
    * Reads a character of code: the start of a literal or of a comment, a character opening or closing a group.
    *
-   * @param char - The code of the character.
+   * @param text - The text.
+   * @param index - The index of the character in the text.
    * @param previous - The code of the character read before it.
    */
-  _readCode(char, previous) {
+  _readCode(text, index, previous) {
+    const char = text.charCodeAt(index);
+    const afterValue = this._afterValue;
+    this._afterValue = this._endsValue(char, previous);
     switch (char) {
       case SINGLE_QUOTE:
       case DOUBLE_QUOTE:
@@ -22880,16 +22967,91 @@ var ExpressionScanner = class {
       case STAR:
         if (previous === SLASH) {
           this._comment = char;
+          this._afterValue = afterValue;
           this._previous = 0;
+        } else if (char === SLASH) {
+          this._readSlash(text, index, afterValue);
         }
         break;
       default: {
         const opener = OPENERS.get(char);
-        const index = opener === void 0 || !this._isClosing(char, previous) ? -1 : this._nesting.lastIndexOf(opener);
-        if (index !== -1) {
-          this._nesting.length = index;
+        const closed = opener === void 0 || !this._isClosing(char, previous) ? -1 : this._nesting.lastIndexOf(opener);
+        if (closed !== -1) {
+          this._nesting.length = closed;
         }
       }
+    }
+  }
+  /**
+   * Reads a `/` of code following no `/`:
+   * - the one opening a comment with the character after it leaves what the comment follows as it is;
+   * - the one written where a value is expected opens the regular expression literal closed on its line, if any (see
+   *   {@link findRegexEnd}, {@link isTagSlash}): the scan is in the literal up to the `/` closing it;
+   * - any other one is an operator.
+   *
+   * @param text - The text.
+   * @param index - The index of the `/` in the text.
+   * @param afterValue - Whether the code read before the `/` ends a value.
+   */
+  _readSlash(text, index, afterValue) {
+    const next = text.charCodeAt(index + 1);
+    if (next === SLASH || next === STAR) {
+      this._afterValue = afterValue;
+    } else if (!afterValue) {
+      const end = findRegexEnd(text, index + 1);
+      if (end !== -1 && !isTagSlash(text, end)) {
+        this._regexEnd = end;
+      }
+    }
+  }
+  /**
+   * Tells whether a character of code ends a value, which a `/` after it divides (see `_afterValue`).
+   *
+   * @param char - The code of the character.
+   * @param previous - The code of the character read before it.
+   * @returns `true` if a `/` following the character divides, `false` if it may open a regular expression literal.
+   */
+  _endsValue(char, previous) {
+    switch (char) {
+      // What these follow decides: whitespace stands for nothing, and a `!` and a `.` follow a value (`a!`, `1.`) as
+      // they precede one (`!a`, `.5`)
+      case SPACE:
+      case TAB:
+      case LF:
+      case VERTICAL_TAB:
+      case FF:
+      case CR:
+      case EXCLAMATION:
+      case PERIOD:
+        return this._afterValue;
+      // A value follows the characters opening a group, the separators and the operators
+      case LPAREN:
+      case LEFT_BRACKET:
+      case LEFT_BRACE:
+      case COMMA:
+      case SEMICOLON:
+      case COLON:
+      case QUESTION:
+      case EQUAL_THEN:
+      case LESS_THAN:
+      case SLASH:
+      case STAR:
+      case PERCENTAGE:
+      case AMPERSAND:
+      case VERTICAL_BAR:
+      case CARET:
+      case TILDE:
+        return false;
+      // `a++` and `a--` are values
+      case PLUS:
+      case MINUS:
+        return previous === char;
+      // An arrow is followed by its body, while the `>` of a comparison is not told from the one ending type arguments
+      case GREATER_THEN:
+        return previous !== EQUAL_THEN;
+      // A name, a number, the quote of a string, a character closing a group, and any other character
+      default:
+        return true;
     }
   }
   /**
@@ -22921,7 +23083,7 @@ function lexExpressionText(cursor, terminators, options) {
     }
     cursor.advance();
     text = `${text}${cursor.currentChar.value}`;
-    scanner.read(char);
+    scanner.read(cursor.source, cursor.currentChar.index);
   }
   return text;
 }
@@ -24196,6 +24358,13 @@ var LexerCursor = class extends Cursor {
     return this._currentChar;
   }
   /**
+   * The full source being tokenised, for a reading that looks past the next characters: the one of an expression,
+   * which tells a regular expression literal by the `/` closing it.
+   */
+  get source() {
+    return this.input;
+  }
+  /**
    * Creates a new cursor for the given input source.
    *
    * @param input - Full source string to be tokenised.
@@ -24998,7 +25167,7 @@ function findEnd(text, start, terminators, scanner = new ExpressionScanner(), en
     if (scanner.endsAt(char, terminators)) {
       return i2;
     }
-    scanner.read(char);
+    scanner.read(text, i2);
   }
   return void 0;
 }
@@ -29903,7 +30072,7 @@ function blankComments(text) {
   let start = 0;
   let commentStart = -1;
   for (let i2 = 0; i2 < text.length; i2++) {
-    scanner.read(text.charCodeAt(i2));
+    scanner.read(text, i2);
     if (commentStart === -1 && scanner.isComment) {
       commentStart = i2 - 1;
     } else if (commentStart !== -1 && !scanner.isComment) {
