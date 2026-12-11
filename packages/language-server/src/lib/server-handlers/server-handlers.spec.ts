@@ -416,11 +416,50 @@ describe('XaendarLanguageServer', () => {
       await vi.runAllTimersAsync();
       expect(analyzeTemplate).not.toHaveBeenCalled();
       expect(removeTemplateAnalysis).toHaveBeenCalledWith(pathOf(TEMPLATE_URI));
+      expect(removeDocumentOverlay).toHaveBeenCalledWith(pathOf(TEMPLATE_URI));
       expect(connection.sendDiagnostics).toHaveBeenCalledWith({ uri: TEMPLATE_URI, diagnostics: [] });
 
       await server.onDidClose(component);
       expect(removeDocumentOverlay).toHaveBeenCalledWith(pathOf(COMPONENT_URI));
       expect(registry.index).toHaveBeenCalledWith(pathOf(COMPONENT_URI));
+    });
+
+    it('validates again the open templates whose analysis reads a template saved, created or deleted, leaving the others alone', async () => {
+      const childPath = normalizeFileName(pathOf('file:///src/child.xd.component.html'));
+      const unrelated = TextDocument.create('file:///src/unrelated.xd.component.html', 'html', 1, '<u></u>');
+      const { server } = setup(template(), unrelated);
+      vi.mocked(analyzeTemplate).mockImplementation(async templatePath => analysisOf('', templatePath === pathOf(TEMPLATE_URI) ? [childPath] : []));
+      await server.validate(TEMPLATE_URI);
+      await server.validate(unrelated.uri);
+      vi.mocked(analyzeTemplate).mockClear();
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///src/child.xd.component.html', type: FileChangeType.Changed }] });
+      await vi.runAllTimersAsync();
+
+      expect(vi.mocked(analyzeTemplate).mock.calls.map(([templatePath]) => templatePath)).toEqual([pathOf(TEMPLATE_URI)]);
+    });
+
+    it('reads the unsaved text of a template, validating it with the open templates reading it, and its file on disk once closed', async () => {
+      const childUri = 'file:///src/child.xd.component.html';
+      const child = TextDocument.create(childUri, 'html', 1, '<b part="label"></b>');
+      const { server, openDocuments } = setup(template(), child);
+      vi.mocked(analyzeTemplate).mockImplementation(async templatePath => analysisOf('', templatePath === pathOf(TEMPLATE_URI) ? [normalizeFileName(pathOf(childUri))] : []));
+      await server.validate(TEMPLATE_URI);
+      vi.mocked(analyzeTemplate).mockClear();
+
+      await server.onDidChangeContent(child);
+      await vi.runAllTimersAsync();
+
+      expect(setDocumentOverlay).toHaveBeenCalledExactlyOnceWith(pathOf(childUri), '<b part="label"></b>');
+      expect(vi.mocked(analyzeTemplate).mock.calls.map(([templatePath]) => templatePath).sort()).toEqual([pathOf(childUri), pathOf(TEMPLATE_URI)].sort());
+
+      vi.mocked(analyzeTemplate).mockClear();
+      openDocuments.delete(childUri);
+      await server.onDidClose(child);
+      await vi.runAllTimersAsync();
+
+      expect(removeDocumentOverlay).toHaveBeenCalledExactlyOnceWith(pathOf(childUri));
+      expect(vi.mocked(analyzeTemplate).mock.calls.map(([templatePath]) => templatePath)).toEqual([pathOf(TEMPLATE_URI)]);
     });
 
     it('applies the changes of the watched files, removing the deleted components from the index', async () => {

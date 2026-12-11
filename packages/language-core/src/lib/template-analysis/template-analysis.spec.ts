@@ -1,5 +1,5 @@
 import { TemplateError } from '@xaendar/compiler';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTemplateHover } from '../template-hover/template-hover';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
@@ -36,9 +36,31 @@ describe('analyzeTemplate', () => {
       normalizeFileName(project.path('src/child.ts')),
       // The base class of Child, whose events it inherits
       normalizeFileName(project.path('src/child-base.ts')),
+      // The template of Child, whose parts the exportparts of the template read
+      normalizeFileName(project.path('src/child.html')),
       normalizeFileName(project.path('src/directives.ts')),
       normalizeFileName(project.path('stubs/core.ts'))
     ].sort());
+  }, TIMEOUT);
+
+  it('lists no template for a component of a compiled library or one without a template', async () => {
+    project.write('src/plain.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'plain-button\', extends: \'button\' })\nexport class PlainButton extends HTMLButtonElement {}\n');
+    project.write('node_modules/@acme/parts/package.json', JSON.stringify({ name: '@acme/parts', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
+    project.write('node_modules/@acme/parts/public-api.d.ts', 'export declare class Badge {}\n');
+    project.write('node_modules/@acme/parts/xaendar-manifest.json', JSON.stringify({
+      schemaVersion: 1, name: '@acme/parts', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['parts-badge'],
+      exports: { '.': { Badge: 'public-api#Badge' } },
+      declarations: { 'public-api#Badge': { type: 'component', className: 'Badge', selector: 'parts-badge', module: '.', types: './public-api.d.ts', inputs: [], events: [] } }
+    }));
+    try {
+      const { analysis } = await project.analyze('@import { PlainButton } from \'./plain\';\n@import { Badge } from \'@acme/parts\';\n<button is="plain-button"></button><parts-badge></parts-badge>');
+
+      expect(analysis!.metadatas.map(({ selector }) => selector)).toEqual(['plain-button', 'parts-badge']);
+      expect([...analysis!.dependencies].filter(path => path.endsWith('.html'))).toEqual([]);
+    } finally {
+      // The other specs list the components of the project
+      rmSync(project.path('src/plain.ts'));
+    }
   }, TIMEOUT);
 
   it('finds the components and the directives of a scope by their qualified selector, reporting a scope that cannot be read', async () => {

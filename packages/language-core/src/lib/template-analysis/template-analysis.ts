@@ -107,12 +107,23 @@ async function analyze(templatePath: string, source: string, components: Readonl
       shimPath: shim.path,
       bodyLineOffset: shim.bodyLineOffset,
       languageService,
-      dependencies: new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName(modulePath))])
+      dependencies: new Set([...dependencies, ...metadatas.flatMap(({ modulePath }) => [normalizeFileName(modulePath), ...cache.getDependencies(modulePath)]), ...symbols.map(({ modulePath }) => normalizeFileName(modulePath)), ...findComponentTemplates(metadatas)])
     };
     return { analysis, error: undefined, ast };
   } catch (error) {
     return { analysis: undefined, error: toError(error), ast };
   }
+}
+
+/**
+ * Finds the templates of the components of the project a template uses, whose parts its `exportparts` read (see
+ * `getComponentParts`): the template of a component of a compiled library is compiled already.
+ *
+ * @param metadatas - The components and directives the template uses.
+ * @returns The normalized paths of their templates.
+ */
+function findComponentTemplates(metadatas: readonly ComponentOrDirectiveMetadata[]): string[] {
+  return metadatas.flatMap(metadata => metadata.type === 'component' && !('library' in metadata) && metadata.templateUrl ? [normalizeFileName(resolve(dirname(metadata.modulePath), metadata.templateUrl))] : []);
 }
 
 /**

@@ -199,9 +199,10 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Validates a template again after a change, or applies the change of a TypeScript file to the templates depending on it.
-   * A document that is not a file on disk, such as the copy of a file a diff shows (`git:`), is left out: its text would
-   * replace the one of the file.
+   * Validates a template again after a change, with the open templates whose analysis reads it (the `exportparts` of
+   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it.
+   * Both are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
+   * copy of a file a diff shows (`git:`), is left out: its text would replace the one of the file.
    *
    * @param document - The changed document.
    */
@@ -211,7 +212,10 @@ export class XaendarLanguageServer {
     }
 
     if (isTemplate(document)) {
+      const fileName = fromUri(document.uri);
+      setDocumentOverlay(fileName, document.getText());
       this._scheduleValidation(document.uri);
+      this._scheduleDependentTemplates(normalizeFileName(fileName));
     } else {
       const fileName = fromUri(document.uri);
       setDocumentOverlay(fileName, document.getText());
@@ -220,8 +224,8 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Forgets a closed template, or reads the file on disk again for a closed TypeScript file. A document that is not a
-   * file on disk is left out, as by `onDidChangeContent`.
+   * Forgets a closed template, whose file on disk the open templates reading it read again, or reads the file on disk
+   * again for a closed TypeScript file. A document that is not a file on disk is left out, as by `onDidChangeContent`.
    *
    * @param document - The closed document.
    */
@@ -231,9 +235,12 @@ export class XaendarLanguageServer {
     }
 
     if (isTemplate(document)) {
+      const fileName = fromUri(document.uri);
       this._validations.cancel(document.uri);
       this._analyses.delete(document.uri);
-      removeTemplateAnalysis(fromUri(document.uri));
+      removeTemplateAnalysis(fileName);
+      removeDocumentOverlay(fileName);
+      this._scheduleDependentTemplates(normalizeFileName(fileName));
       await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
     } else {
       const fileName = fromUri(document.uri);
@@ -248,7 +255,7 @@ export class XaendarLanguageServer {
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
    * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
    * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
-   * component file.
+   * component file, and the ones of a template to the open templates whose analysis reads it.
    *
    * @param params - The changes.
    */
@@ -272,7 +279,9 @@ export class XaendarLanguageServer {
       }
 
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
-        if (!DECORATOR_FILE.test(fileName)) {
+        if (DECORATOR_FILE.test(fileName)) {
+          this._scheduleDependentTemplates(normalizeFileName(fileName));
+        } else {
           await this._onFolderChanged(fileName, type);
         }
 
@@ -651,7 +660,17 @@ export class XaendarLanguageServer {
       await this._registry.index(fileName);
     }
 
-    const key = normalizeFileName(fileName);
+    this._scheduleDependentTemplates(normalizeFileName(fileName));
+    this._scheduleOpenComponentsValidation();
+  }
+
+  /**
+   * Validates again the open templates depending on a file: the ones whose last analysis lists it in its `dependencies`,
+   * and the ones of the components it declares.
+   *
+   * @param key - The normalized path of the file (see `normalizeFileName`).
+   */
+  private _scheduleDependentTemplates(key: string): void {
     const templates = this._documents.all().filter(isTemplate);
     for (let i = 0; i < templates.length; i++) {
       const document = templates[i];
@@ -671,8 +690,6 @@ export class XaendarLanguageServer {
         this._scheduleValidation(document.uri);
       }
     }
-
-    this._scheduleOpenComponentsValidation();
   }
 
   /**
