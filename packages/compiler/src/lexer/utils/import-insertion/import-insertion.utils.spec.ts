@@ -75,6 +75,16 @@ describe('getImportInsertion', () => {
   });
 
   it.each([
+    ['alone between the braces', '@import { <!-- A, --> } from \'./b\';', '@import { <!-- A, --> B } from \'./b\';'],
+    ['followed by a comma', '@import {<!-- A --> , } from \'./b\';', '@import {<!-- A --> B } from \'./b\';'],
+    ['on its line, the brace on the next one', '@import {\n  <!-- A, -->\n} from \'./b\';', '@import {\n  <!-- A, --> B } from \'./b\';'],
+    ['and another one', '@import { <!-- A, --><!-- C, -->} from \'./b\';', '@import { <!-- A, --><!-- C, --> B } from \'./b\';'],
+    ['after a specifier', '@import { A <!-- C, --> } from \'./b\';', '@import { A <!-- C, -->, B } from \'./b\';']
+  ])('keeps a comment written between the braces of the statement it adds the symbol to: %s', (_name, source, expected) => {
+    expect(importInto(source)).toBe(expected);
+  });
+
+  it.each([
     ['with its quote escaped', '@import { A } from \'./o\\\'brien\';', '@import { A, B } from \'./o\\\'brien\';'],
     ['between the other quotes', '@import { A } from "./o\'brien";', '@import { A, B } from "./o\'brien";']
   ])('adds the symbol to the statement importing from the module whose path is written %s, read as the lexer reads it', (_name, source, expected) => {

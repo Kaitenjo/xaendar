@@ -39,6 +39,13 @@ export type ImportStatement = {
    */
   readonly multiline: boolean;
   /**
+   * What a statement holding comments between its keyword and its path (`@import { A, <!-- B, --> C } from './a';`)
+   * is written with, `undefined` when it holds none: its text as written, the specifiers it was read with, joined by
+   * commas, and its comments, each after a space. Such a statement is left as written while what it imports does not
+   * change; written again, it is followed by its comments.
+   */
+  readonly written?: { readonly text: string, readonly specifiers: string, readonly comments: string };
+  /**
    * The comments written after the statement, as written with the whitespace before them: the ones up to the next
    * statement, or the ones on the line of the last statement. Empty when there are none.
    */

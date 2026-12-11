@@ -817,6 +817,23 @@ describe('formatTemplate', () => {
       expect(format('@import { A } from \'./a\' ;\n@import { B } from "./b"\t;<p></p>')).toBe(lines('@import { A } from \'./a\';', '@import { B } from "./b";', '<p></p>'));
     });
 
+    it.each([
+      ['among its specifiers', '@import {A, <!-- B, --> C} from \'./a\';'],
+      ['on a line of its own between its braces', '@import {\n    A,\n  <!-- B, -->\n  C\n} from \'./a\';'],
+      ['between its keyword and its braces', '@import <!-- c --> {A} from \'./a\';'],
+      ['around its from keyword', '@import {A} <!-- c --> from <!-- d --> \'./a\''],
+      ['inside a specifier', '@import {A <!-- a --> as B} from \'./a\';']
+    ])('writes an @import statement holding a comment %s as it is, the other ones in a regular form', (_description, statement) => {
+      const expected = lines('@import { X } from \'./x\';', statement, '@import { Y } from \'./y\';', '<p></p>');
+
+      expect(format(`@import {X} from './x';\n${statement}\n@import {Y} from './y';\n<p></p>`)).toBe(expected);
+      expect(format(expected)).toBe(expected);
+    });
+
+    it('keeps the comment held by an @import statement of a template written with CRLF', () => {
+      expect(format('@import {\r\n  A, <!-- B, -->\r\n  C\r\n} from \'./a\';\r\n  <p></p>')).toBe('@import {\r\n  A, <!-- B, -->\r\n  C\r\n} from \'./a\';\r\n<p></p>\r\n');
+    });
+
     it('keeps the comments of the @import statements', () => {
       const source = '@import {A} from \'./a\';   <!-- a -->\n@import {B} from \'./b\';  <!-- b -->\n<p></p>';
       expect(format(source)).toBe(lines('@import { A } from \'./a\';   <!-- a -->', '@import { B } from \'./b\';  <!-- b -->', '<p></p>'));

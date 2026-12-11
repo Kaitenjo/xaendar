@@ -1,4 +1,5 @@
 import { BYTE_ORDER_MARK } from '../../../costants/chars.constant';
+import { COMMENT_END } from '../../../costants/comment.costant';
 import type { ImportInsertion } from '../../types/import-insertion.type';
 import type { ImportStatementEnd } from '../../types/import-statement-end.type';
 import { TokenType } from '../../types/token-type.enum';
@@ -102,7 +103,7 @@ function writePath(path: string, quote: string): string {
 
 /**
  * Computes how to add a symbol to the braces of an existing statement: after its last specifier, or between the
- * braces when it has none.
+ * braces when it has none, after the comments they hold.
  *
  * @param source - The source of the template.
  * @param specifiers - The tokens of the specifiers of the statement.
@@ -117,9 +118,12 @@ function addToStatement(source: string, specifiers: readonly ImportToken[], symb
   }
 
   if (lastNamed < 0) {
-    // The spaces between the braces are replaced, so that the symbol is surrounded by one on each side
+    // What the braces hold is replaced, so that the symbol is surrounded by a space on each side: all of it but the
+    // comments, which stay before the symbol
     const start = source.indexOf('{', specifiers[0].span.start) + 1;
-    return { span: { start, end: specifiers[specifiers.length - 1].span.end }, newText: ` ${symbol} ` };
+    const end = specifiers[specifiers.length - 1].span.end;
+    const commentEnd = source.slice(start, end).lastIndexOf(COMMENT_END);
+    return { span: { start: commentEnd === -1 ? start : start + commentEnd + COMMENT_END.length, end }, newText: ` ${symbol} ` };
   }
 
   const { start, end } = specifiers[lastNamed].span;

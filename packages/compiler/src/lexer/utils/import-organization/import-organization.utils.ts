@@ -1,3 +1,4 @@
+import { COMMENT_END, COMMENT_START } from '../../../costants/comment.costant';
 import type { ImportInsertion } from '../../types/import-insertion.type';
 import type { ImportOrganizationOptions } from '../../types/import-organization-options.type';
 import type { ImportStatement } from '../../types/import-statement.type';
@@ -30,6 +31,8 @@ export function toImportKey(path: string, specifier: string): string {
  * statements left without any, and the statements are merged and sorted. Every statement is written again in a regular
  * form (`@import { A, B } from './a';`, on several lines if it was), with the quote and the `;` of the one it comes from.
  * The comments written after a statement follow it, as written: they move with it, and go with it when it is removed.
+ * A statement holding comments (`@import { A, <!-- B, --> C } from './a';`) is left as written while what it imports
+ * does not change; written again, it is followed by its comments: none is ever dropped from a statement that stays.
  *
  * The header of the template is lexed as far as it can be, so that it works while the rest of the template does not compile.
  *
@@ -69,7 +72,8 @@ export function organizeImports(source: string, { unused, sort = false }: Import
 /**
  * Writes the `@import` statements of the header of a template again in a regular form (`@import { A, B } from './a';`, on
  * several lines if it was), with the quote and the `;` of each, without changing their order nor what they import. The
- * comments written between them, and on the line of the last one, are kept as written.
+ * comments written between them, and on the line of the last one, are kept as written, and so is a statement holding
+ * comments, whose regular form has no place for them.
  *
  * @param source - The source of the template, with `\n` line breaks.
  * @returns The offsets the header starts and ends at, and the text writing it, `undefined` if the template has no statements.
@@ -106,7 +110,10 @@ function readStatements(source: string): ImportStatement[] {
         const braceEnd = tokens[tokens.length - 1].span.end;
         const start = source.lastIndexOf('@import', tokens[0].span.start);
         const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
-        statements.push({ ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes('\n'), comments: '' });
+        const statement: ImportStatement = { ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes('\n'), comments: '' };
+        // The lexer passes over a comment anywhere before the quote opening the path; in the path it is text
+        const held = readHeldComments(source.slice(start, token.pathSpan.start));
+        statements.push(held ? { ...statement, written: { text: source.slice(start, statement.end), specifiers: specifiers.join(), comments: held } } : statement);
         tokens = [];
         break;
       }
@@ -124,6 +131,29 @@ function readStatements(source: string): ImportStatement[] {
   }
 
   return statements;
+}
+
+/**
+ * Reads the comments an `@import` statement holds before its path: among its specifiers, around its braces and its
+ * `from` keyword, where the lexer passes over them.
+ *
+ * @example
+ * readHeldComments('@import { A, <!-- B, --> C } <!-- c --> from \'');  // ' <!-- B, --> <!-- c -->'
+ *
+ * @param head - The statement as written, up to the quote opening its path.
+ * @returns The comments as written, each after a space; empty when the statement holds none.
+ */
+function readHeldComments(head: string): string {
+  let comments = '';
+  let start = head.indexOf(COMMENT_START);
+  while (start !== -1) {
+    // The lexer read the statement, so every comment it holds is closed
+    const end = head.indexOf(COMMENT_END, start + COMMENT_START.length) + COMMENT_END.length;
+    comments = `${comments} ${head.slice(start, end)}`;
+    start = head.indexOf(COMMENT_START, end);
+  }
+
+  return comments;
 }
 
 /**
@@ -157,8 +187,8 @@ function mergeStatements(statements: ImportStatement[]): ImportStatement[] {
         }
       }
 
-      // The comments of a statement merged into another one follow the one it is merged into
-      existing.comments = `${existing.comments}${statement.comments}`;
+      // The comments of a statement merged into another one follow the one it is merged into, the ones it holds first
+      existing.comments = `${existing.comments}${statement.written?.comments ?? ''}${statement.comments}`;
     } else {
       merged.set(key, { ...statement, specifiers: [...statement.specifiers] });
     }
@@ -205,11 +235,19 @@ function compareText(first: string, second: string): number {
 /**
  * Writes an `@import` statement, followed by the comments written after it.
  *
+ * N.B. The regular form of a statement has no place for the comments it holds (`@import { A, <!-- B, --> C } from './a';`):
+ * such a statement is written as it is while it imports what it did, and its comments follow it once it is written
+ * again. Never drop them: a comment is the only trace of what the user commented out.
+ *
  * @param statement - The statement.
  * @param newline - The line break of the template.
  * @returns The text of the statement.
  */
-function writeStatement({ writtenPath, specifiers, lazy, quote, semicolon, multiline, comments }: ImportStatement, newline: string): string {
+function writeStatement({ writtenPath, specifiers, lazy, quote, semicolon, multiline, comments, written }: ImportStatement, newline: string): string {
+  if (written && written.specifiers === specifiers.join()) {
+    return `${written.text}${comments}`;
+  }
+
   const names = multiline ? `{${newline}  ${specifiers.join(`,${newline}  `)}${newline}}` : `{ ${specifiers.join(', ')} }`;
-  return `@import ${lazy ? 'lazy ' : ''}${names} from ${quote}${writtenPath}${quote}${semicolon}${comments}`;
+  return `@import ${lazy ? 'lazy ' : ''}${names} from ${quote}${writtenPath}${quote}${semicolon}${written?.comments ?? ''}${comments}`;
 }

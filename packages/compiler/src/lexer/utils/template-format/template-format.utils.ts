@@ -79,7 +79,8 @@ class RowBuilder {
  * A comment stays on the line it is written on, wherever the lexer passes over one: in a content, before the first
  * `@import` statement, among the items of a tag (written one item per line then, the comment on the line of the item it
  * follows or on one of its own), between the branches of a block and the cases of a `@switch`. One written after what
- * opens a group (the name of a tag, the `{` of a block or of a `@switch`) goes on the first line of the group.
+ * opens a group (the name of a tag, the `{` of a block or of a `@switch`) goes on the first line of the group. An
+ * `@import` statement holding one (among its specifiers, around its braces or its `from`) is written as it is.
  *
  * N.B. The whitespace of a text is the one laying out a template, the ASCII whitespace of HTML (`isAsciiWhitespace`,
  * `isNotBlank`), as the lexer reads it: never `\s`, `trim()` nor `trimEnd()` on a text, which take a no-break space or
