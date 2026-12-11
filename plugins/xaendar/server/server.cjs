@@ -33149,7 +33149,7 @@ function printBranchHeader(branch) {
   return branch.never ? "@default never;" : `@${branch.keyword}${branch.condition === void 0 ? "" : ` (${trimExpression(branch.condition)})`}`;
 }
 function printBlock(block, level, options, printBody) {
-  if (block.keyword === "switch") {
+  if (block.expression !== void 0) {
     const cases = block.branches.map((branch) => `${printRows(branch.comments ?? [], level + 1, options)}
 ${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join("");
     return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
