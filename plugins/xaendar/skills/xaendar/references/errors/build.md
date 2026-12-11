@@ -144,6 +144,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The dev server rendering a page with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
+### `Error: The library <path>/libraries/ui is named @acme/ui, but its package.json names the package @acme/components: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`
+
+- **Cause:** xd build of a library whose key in `libs` of xaendar.json differs from the `name` of its package.json, or whose package.json has no `name` (`names no package`): the manifest would record one name and the package another, and every application would reject the package.
+- **Fix:** Give the library the same name in `libs` and in its package.json.
+
 ### `Error: The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
 
 - **Cause:** xd build of a library whose `entry` in `libs` of xaendar.json is written without its extension, or names a file its tsconfig.json leaves out: the package would export nothing.
