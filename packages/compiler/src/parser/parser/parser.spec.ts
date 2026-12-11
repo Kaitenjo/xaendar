@@ -204,6 +204,8 @@ describe('Parser', () => {
     ['@if (/\\)/.test(name())) { <p>a</p> }', 5, 9],
     ['@let found = /;/.test(name());', 13, 16],
     ['@switch (kind()) { @case (/a,b/, 2) { x } }', 26, 31],
+    ['@switch (kind()) { @case (2, /a,b/) { x } }', 29, 34],
+    ['<p @switch (kind()) { @case (2, /a,b/) { title="x" } }></p>', 32, 37],
     ['@render row(/)/)', 12, 15],
     ['<template row(pattern = /)/)><p>a</p></template>', 24, 27]
   ])('rejects a regular expression literal by its name, whatever it holds: %s', (template, start, end) => {

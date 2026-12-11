@@ -61,12 +61,13 @@ export function findClosing(text: string, openIndex: number): number | undefined
  */
 export function splitTopLevel(source: string, separator = ',', types = false): Array<{ text: string, start: number }> {
   const parts = new Array<{ text: string, start: number }>();
-  const scanner = new ExpressionScanner(types);
   let start = 0;
   let end: number | undefined;
 
   do {
-    end = findEnd(source, start, separator, scanner);
+    // A scanner of its own for each part, which starts where a value is expected, as after a separator: a `/` there
+    // opens a regular expression literal (`2, /a,b/`), and none opens a comment with a `/` ending the part before
+    end = findEnd(source, start, separator, new ExpressionScanner(types));
     const raw = source.slice(start, end);
     const trimmed = raw.trimStart();
     parts.push({ text: trimmed.trimEnd(), start: start + raw.length - trimmed.length });

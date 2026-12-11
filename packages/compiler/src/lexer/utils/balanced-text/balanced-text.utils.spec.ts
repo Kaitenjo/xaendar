@@ -76,6 +76,11 @@ describe('splitTopLevel', () => {
     expect(splitTopLevel('/a,b/, 2').map(({ text }) => text)).toEqual(['/a,b/', '2']);
   });
 
+  it('reads each part from its start, where a value is expected: a / there opens a regular expression literal, and none a comment with the / before it', () => {
+    expect(splitTopLevel('2, /a,b/').map(({ text }) => text)).toEqual(['2', '/a,b/']);
+    expect(splitTopLevel('a/,/b/, c').map(({ text }) => text)).toEqual(['a/', '/b/', 'c']);
+  });
+
   it('splits on another separator', () => {
     expect(splitTopLevel('item of f(a; b); track item()', ';').map(({ text }) => text)).toEqual(['item of f(a; b)', 'track item()']);
   });
