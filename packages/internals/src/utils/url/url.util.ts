@@ -159,7 +159,7 @@ export function holdsUnsafeUrl(name: string, value: string): boolean {
 /**
  * Tells whether every image of a `srcset` passes a test. The candidates are read as the browser reads them: a URL up to
  * a white space, a URL ending with `,` ending its candidate, otherwise the descriptors (`2x`, `640w`) up to the next `,`
- * outside parentheses.
+ * outside parentheses, the first `)` closing every `(` before it.
  *
  * @param srcset - The value of the attribute.
  * @param test - The test of a URL.
@@ -260,27 +260,29 @@ function isHtmlWhitespace(code: number): boolean {
 }
 
 /**
- * Skips the descriptors of a candidate of a `srcset` (`2x`, `640w`), up to the `,` ending it outside parentheses.
+ * Skips the descriptors of a candidate of a `srcset` (`2x`, `640w`), up to the `,` ending it outside parentheses. The
+ * parentheses don't nest: the first `)` closes every `(` before it, as the browser reads them (`a ((), b` holds two
+ * candidates).
  *
  * @param srcset - The value of the attribute.
  * @param position - The position after the URL of the candidate.
  * @returns The position after the `,`, the length of the value without one.
  */
 function skipDescriptors(srcset: string, position: number): number {
-  let depth = 0;
+  let inParens = false;
   for (; position < srcset.length; position++) {
     switch (srcset.charCodeAt(position)) {
       // `(`
       case 40:
-        depth++;
+        inParens = true;
         break;
       // `)`
       case 41:
-        depth = Math.max(0, depth - 1);
+        inParens = false;
         break;
       // `,`
       case 44:
-        if (depth === 0) {
+        if (!inParens) {
           return position + 1;
         }
 

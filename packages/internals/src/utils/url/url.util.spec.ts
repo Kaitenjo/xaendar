@@ -81,6 +81,7 @@ describe('holdsUnsafeUrl()', () => {
 
   it('checks every image of a srcset', () => {
     expect(holdsUnsafeUrl('srcset', 'a.png 1x, javascript:alert(1) 2x')).toBe(true);
+    expect(holdsUnsafeUrl('srcset', 'a ((), javascript:alert(1) 1x')).toBe(true);
     expect(holdsUnsafeUrl('imagesrcset', 'a.png 1x, b.png 2x')).toBe(false);
   });
 
@@ -95,6 +96,12 @@ describe('everySrcsetUrl()', () => {
     const urls = new Array<string>();
     expect(everySrcsetUrl(' a.png 1x,b.png,, c.png (x, y) 2x , d.png', url => urls.push(url) > 0)).toBe(true);
     expect(urls).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
+  });
+
+  it('closes every parenthesis of the descriptors at the first `)`, as the browser does', () => {
+    const urls = new Array<string>();
+    expect(everySrcsetUrl('a ((), javascript:alert(1) 1x, b (x(y), c 1x, d ), e', url => urls.push(url) > 0)).toBe(true);
+    expect(urls).toEqual(['a', 'javascript:alert(1)', 'b', 'c', 'd', 'e']);
   });
 
   it('drops the commas ending a URL in a time linear in their number', () => {

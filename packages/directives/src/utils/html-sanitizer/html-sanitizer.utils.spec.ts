@@ -38,6 +38,8 @@ const attacks = [
   '<a href="vbscript:msgbox(1)">x</a>',
   '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>',
   '<img srcset="a.png 1x, javascript:alert(1) 2x">',
+  // The first `)` closes both parentheses: the browser reads a second candidate
+  '<img srcset="a ((), javascript:alert(1) 1x">',
   '<iframe src="javascript:alert(1)"></iframe>',
   '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
   '<object data="javascript:alert(1)"></object>',
@@ -106,6 +108,11 @@ describe('sanitizeHtml', () => {
       // What it writes is read back as it is written
       expect(sanitizeHtml(sanitized), attacks[i]).toBe(sanitized);
     }
+  });
+
+  it('reads the candidates of a srcset as the browser does, the first `)` closing every parenthesis', () => {
+    expect(sanitizeHtml('<img srcset="a ((), javascript:alert(1) 1x">')).toBe('<img>');
+    expect(sanitizeHtml('<img srcset="a ((), b 1x">')).toBe('<img srcset="a ((), b 1x">');
   });
 
   it('keeps by default the elements and the attributes Angular keeps, and the aria-* attributes', () => {

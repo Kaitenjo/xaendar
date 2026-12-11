@@ -110,7 +110,7 @@ export function isSafeUrl(url: string, schemes: ReadonlySet<string>): boolean {
 /**
  * Tells whether every image of a `srcset` has a URL allowed. The candidates are read as the browser reads them: a URL
  * up to a white space, a URL ending with `,` ending its candidate, otherwise the descriptors up to the next `,` outside
- * parentheses.
+ * parentheses, the first `)` closing every `(` before it.
  *
  * @param srcset - The value of the attribute, its character references decoded.
  * @param schemes - The schemes allowed, lowercase.
