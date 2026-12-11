@@ -88,6 +88,13 @@ describe('getImportInsertion', () => {
   });
 
   it.each([
+    ['a brace', '@import <!-- { --> { } from \'./b\';\n<p></p>', '@import <!-- { --> { B } from \'./b\';\n<p></p>'],
+    ['braces holding a specifier', '@import <!-- {Foo} -->{  } from \'./b\';', '@import <!-- {Foo} -->{ B } from \'./b\';']
+  ])('adds the symbol between the braces of a statement whose comment before them holds %s, which opens no braces', (_name, source, expected) => {
+    expect(importInto(source)).toBe(expected);
+  });
+
+  it.each([
     ['with its quote escaped', '@import { A } from \'./o\\\'brien\';', '@import { A, B } from \'./o\\\'brien\';'],
     ['between the other quotes', '@import { A } from "./o\'brien";', '@import { A, B } from "./o\'brien";']
   ])('adds the symbol to the statement importing from the module whose path is written %s, read as the lexer reads it', (_name, source, expected) => {

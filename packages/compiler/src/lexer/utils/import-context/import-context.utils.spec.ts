@@ -17,7 +17,9 @@ describe('getImportContext', () => {
     ['a statement after another', '@import { A } from "./a";\n@import { | } from "./b";', { path: './b', span: { start: 36, end: 36 }, imported: [] }],
     ['a statement on several lines', '@import {\n  A,\n  |\n} from "./a";', { path: './a', span: { start: 17, end: 17 }, imported: ['A'] }],
     ['a statement followed by a template that cannot be lexed', '@import { | } from "./a";\n<button (click)="onClick foo()"></button>', { path: './a', span: { start: 10, end: 10 }, imported: [] }],
-    ['an indented statement', '  @import { | } from "./a"', { path: './a', span: { start: 12, end: 12 }, imported: [] }]
+    ['an indented statement', '  @import { | } from "./a"', { path: './a', span: { start: 12, end: 12 }, imported: [] }],
+    ['a statement holding a brace in a comment before its braces', '@import <!-- { --> { Ch| } from "./child";', { path: './child', span: { start: 21, end: 23 }, imported: [] }],
+    ['a lazy statement holding a brace in a comment before its braces', '@import lazy <!-- { --> { | } from "./child";', { path: './child', span: { start: 26, end: 26 }, imported: [] }]
   ])('finds the symbol being written: %s', (_name, template, expected) => {
     expect(contextOf(template)).toEqual(expected);
   });
@@ -33,6 +35,7 @@ describe('getImportContext', () => {
     ['the space between the keyword and the braces', '@import | { Child } from "./child";'],
     ['a statement without the from keyword', '@import { | } "./child";'],
     ['a template that cannot be lexed up to the offset', '<button (click)="onClick foo()"></button>\n@import { | } from "./a";'],
+    ['a brace in a comment before the braces', '@import <!-- {| --> { Child } from "./child";'],
     ['plain text', 'hel|lo']
   ])('finds nothing on %s', (_name, template) => {
     expect(contextOf(template)).toBeUndefined();

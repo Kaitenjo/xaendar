@@ -4,7 +4,7 @@ import type { ImportInsertion } from '../../types/import-insertion.type';
 import type { ImportStatementEnd } from '../../types/import-statement-end.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
-import { lexImportHeader, readStatementEnd } from '../import-header/import-header.utils';
+import { findOpeningBrace, lexImportHeader, readStatementEnd } from '../import-header/import-header.utils';
 
 /**
  * The characters of a path written with an escape between the quotes of an `@import`: the backslash, which starts an
@@ -120,7 +120,7 @@ function addToStatement(source: string, specifiers: readonly ImportToken[], symb
   if (lastNamed < 0) {
     // What the braces hold is replaced, so that the symbol is surrounded by a space on each side: all of it but the
     // comments, which stay before the symbol
-    const start = source.indexOf('{', specifiers[0].span.start) + 1;
+    const start = findOpeningBrace(source, specifiers[0]) + 1;
     const end = specifiers[specifiers.length - 1].span.end;
     const commentEnd = source.slice(start, end).lastIndexOf(COMMENT_END);
     return { span: { start: commentEnd === -1 ? start : start + commentEnd + COMMENT_END.length, end }, newText: ` ${symbol} ` };

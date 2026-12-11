@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportPathToken } from '../../types/tokens/import-path-token.type';
-import { lexImportHeader, readStatementEnd } from './import-header.utils';
+import type { ImportToken } from '../../types/tokens/import-token.type';
+import { findOpeningBrace, lexImportHeader, readStatementEnd } from './import-header.utils';
 
 /**
  * Reads the end of the first statement of a template.
  */
 const endOf = (source: string) => readStatementEnd(source, lexImportHeader(source).tokens.find((token): token is ImportPathToken => token.type === TokenType.IMPORT_PATH)!);
+
+/**
+ * Finds the opening brace of the first statement of a template.
+ */
+const braceOf = (source: string) => findOpeningBrace(source, lexImportHeader(source).tokens.find((token): token is ImportToken => token.type === TokenType.IMPORT)!);
 
 describe('readStatementEnd', () => {
   it.each([
@@ -29,5 +35,19 @@ describe('readStatementEnd', () => {
 
   it('reads the end of a statement following a byte order mark, which the offsets count', () => {
     expect(endOf('﻿@import { A } from \'./a\';')).toEqual({ end: 26, quote: '\'', semicolon: ';', writtenPath: './a' });
+  });
+});
+
+describe('findOpeningBrace', () => {
+  it.each([
+    ['after a space', '@import { A } from \'./a\';', 8],
+    ['after spaces and line breaks', '@import \n\t{ A } from \'./a\';', 10],
+    ['after the lazy modifier', '@import lazy { A } from \'./a\';', 13],
+    ['after a comment holding a brace', '@import <!-- { --> { } from \'./a\';', 19],
+    ['after a comment holding braces and a specifier, on both sides of the lazy modifier', '@import <!-- {Foo} --> lazy <!-- { -->{ A } from \'./a\';', 38],
+    ['after a comment starting with <!--->, which does not close it, holding a brace', '@import <!--->{ --> { A } from \'./a\';', 20]
+  ])('finds the brace of a statement written %s', (_description, source, expected) => {
+    expect(braceOf(source)).toBe(expected);
+    expect(source[expected]).toBe('{');
   });
 });

@@ -2,7 +2,7 @@ import type { ImportContext } from '../../types/import-context.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
 import { IDENTIFIER_PART } from '../chars/chars.utils';
-import { lexImportHeader } from '../import-header/import-header.utils';
+import { findOpeningBrace, lexImportHeader } from '../import-header/import-header.utils';
 
 /**
  * What precedes the cursor in the specifier it is in: the name being written, with nothing else before it.
@@ -42,8 +42,8 @@ export function getImportContext(source: string, offset: number): ImportContext 
         break;
 
       case TokenType.IMPORT_PATH: {
-        // Nothing but spaces separates the keyword from the opening brace, which the span of the first specifier starts before
-        const braceStart = source.indexOf('{', specifiers[0].span.start);
+        // The span of the first specifier starts before the opening brace, after the keyword
+        const braceStart = findOpeningBrace(source, specifiers[0]);
         if (braceStart < offset && offset <= specifiers[specifiers.length - 1].span.end) {
           return toImportContext(source, offset, braceStart, specifiers, token.parts[0]);
         }

@@ -1,10 +1,12 @@
-import { SEMICOLON } from '../../../costants/chars.constant';
+import { LEFT_BRACE, SEMICOLON } from '../../../costants/chars.constant';
+import { COMMENT_END, COMMENT_START } from '../../../costants/comment.costant';
 import { Lexer } from '../../lexer/lexer';
 import type { ImportStatementEnd } from '../../types/import-statement-end.type';
 import type { LexerTolerantResult } from '../../types/lexer-tolerant-result.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
 import type { ImportPathToken } from '../../types/tokens/import-path-token.type';
+import type { ImportToken } from '../../types/tokens/import-token.type';
 
 /**
  * The text that may separate the `@import` statements: the whitespace laying out a template (see `isAsciiWhitespace`)
@@ -82,4 +84,29 @@ export function readStatementEnd(source: string, { span: { end }, pathSpan }: Im
     semicolon: source.charCodeAt(end - 1) === SEMICOLON ? ';' : '',
     writtenPath: source.slice(pathSpan.start, pathSpan.end)
   };
+}
+
+/**
+ * Finds the `{` opening the braces of an `@import` statement from the token of its first specifier, whose span starts
+ * right after the keyword: what the lexer passes over up to the brace is skipped, the whitespace, the `lazy` modifier and
+ * the comments, each ended at the first `-->` after its `<!--`, as the lexer ends it.
+ *
+ * N.B. Never the first `{` after the keyword: a comment written before the braces may hold one (`@import <!-- { --> {`),
+ * and a change written after it went inside the comment, the brace of the statement replaced.
+ *
+ * @example
+ * findOpeningBrace('@import <!-- { --> { A } from \'./a\';', token);  // 19
+ *
+ * @param source - The source of the template.
+ * @param token - The token of the first specifier of the statement.
+ * @returns The offset of the `{`.
+ */
+export function findOpeningBrace(source: string, { span: { start } }: ImportToken): number {
+  let index = start;
+  // The lexer read the statement up to its braces: every comment written before them is closed
+  while (source.charCodeAt(index) !== LEFT_BRACE) {
+    index = source.startsWith(COMMENT_START, index) ? source.indexOf(COMMENT_END, index + COMMENT_START.length) + COMMENT_END.length : index + 1;
+  }
+
+  return index;
 }
