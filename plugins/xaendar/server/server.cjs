@@ -33152,7 +33152,7 @@ function printBlock(block, level, options, printBody) {
   if (block.keyword === "switch") {
     const cases = block.branches.map((branch) => `${printRows(branch.comments ?? [], level + 1, options)}
 ${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join("");
-    return `@switch (${block.expression}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
+    return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}
 ${pad(level, options)}}`;
   }
   return block.branches.map((branch, index) => {
