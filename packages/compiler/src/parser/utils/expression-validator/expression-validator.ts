@@ -248,10 +248,17 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
   try {
     validateCode(MEMBER_PREFIX, handler, templateOffset);
   } catch (error) {
-    // The receiver is not written: the error of what starts with it starts with the handler
+    // The receiver is not written: the error of what starts with it starts with the handler, and the one of the
+    // receiver alone (the node nested deepest of a handler nesting too deep) is the one of the head read on it
     const span = (error as Error).cause as Span | undefined;
     if (span) {
-      span.start = Math.max(span.start, templateOffset!);
+      if (span.end <= templateOffset!) {
+        const head = readHandlerHead(handler)!;
+        span.start = templateOffset! + head.start;
+        span.end = templateOffset! + head.end;
+      } else {
+        span.start = Math.max(span.start, templateOffset!);
+      }
     }
 
     throw error;

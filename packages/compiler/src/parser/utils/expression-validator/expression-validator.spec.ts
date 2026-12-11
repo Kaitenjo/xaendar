@@ -345,6 +345,39 @@ describe('parseReservedHandler', () => {
   });
 });
 
+describe('parseReservedHandler: a handler nesting too deep', () => {
+  const read = (handler: string, offset: number) => {
+    try {
+      parseReservedHandler(handler, offset);
+    } catch (thrown) {
+      return thrown as Error;
+    }
+
+    return undefined;
+  };
+
+  it.each([
+    ['members', '.a'],
+    ['keys', '[0]'],
+    ['optional members', '?.a'],
+    ['non-null assertions', '!']
+  ])('locates the error of %s nested at the limit on the head of the handler, the receiver nested deepest not being written', (_description, member) => {
+    const error = read(`delete${member.repeat(255)}`, 12);
+
+    expect(error?.message).toContain('The expression nests more than 256 operations');
+    expect(error?.cause).toEqual({ start: 12, end: 18 });
+  });
+
+  it('locates it on the head written after a comment and a line break, and inside the handler past the limit', () => {
+    expect(read(`/* row */\n in${'.a'.repeat(255)}`, 30)?.cause).toEqual({ start: 41, end: 43 });
+
+    const { start, end } = read(`delete${'.a'.repeat(256)}`, 12)!.cause as { start: number, end: number };
+    expect(start).toBe(12);
+    expect(end).toBeGreaterThan(start);
+    expect(read(`delete${'.a'.repeat(254)}`, 12)).toBeUndefined();
+  });
+});
+
 describe('readHandlerHead', () => {
   it('reads the name before the first member, key, non-null assertion or tagged template of a handler, and where it is written', () => {
     expect(readHandlerHead('save')).toEqual({ name: 'save', start: 0, end: 4 });
