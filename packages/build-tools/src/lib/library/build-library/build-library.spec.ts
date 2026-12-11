@@ -179,4 +179,31 @@ describe('buildLibrary()', () => {
     expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
     expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements);
   });
+
+  it('runs builds started together one after the other, in the order of the calls, the compiler keeping its registries for the process', async () => {
+    let finish!: () => void;
+    vi.mocked(build).mockReturnValueOnce(new Promise(resolve => finish = () => resolve(undefined as never)));
+    vi.mocked(readFile).mockResolvedValueOnce('{ "name": "@acme/ui", "version": "1.4.0" }').mockResolvedValueOnce('{ "name": "charts", "version": "1.0.0" }');
+
+    const first = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    const second = buildLibrary({ name: 'charts', root: '/ws/libraries/charts', outDir: '/ws/dist/charts', xaendarVersion: '1.2.0' });
+    await vi.waitFor(() => expect(build).toHaveBeenCalledOnce());
+    expect(clearMetadataRegistry).toHaveBeenCalledOnce();
+    expect(createLibraryProgram).toHaveBeenCalledOnce();
+
+    finish();
+    await first;
+    await second;
+    expect(clearMetadataRegistry).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(createLibraryProgram).mock.calls.map(([library]) => library.name)).toEqual(['@acme/ui', 'charts']);
+  });
+
+  it('runs a build once the one before failed', async () => {
+    const failed = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' });
+    const built = buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    await expect(failed).rejects.toThrow('is outside the workspace');
+    await expect(built).resolves.toBeUndefined();
+    expect(build).toHaveBeenCalledOnce();
+  });
 });

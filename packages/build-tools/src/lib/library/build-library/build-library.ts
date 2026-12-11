@@ -20,6 +20,11 @@ import { createLibraryManifest, createLibraryPackageJson } from '../library-pack
 const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
 
 /**
+ * The builds of libraries started, each one starting once the one before is over, whether it failed or not.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
  * Builds a library of components and directives into a package ready to be published (`npm publish <outDir>`), already
  * compiled: the applications installing it import its components and directives in their templates, by the name of
  * the package, without compiling them.
@@ -36,7 +41,9 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
  * library of the workspace compiled from its sources, are forgotten first, and so is the program type-checking its
- * templates, whose options were the ones of that library.
+ * templates, whose options were the ones of that library. The compiler keeps them for the whole process, so builds
+ * started together run one after the other, in the order of the calls; a dev server of the same process is not
+ * supported beside them.
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
@@ -44,7 +51,19 @@ const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
  *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir}), or its
  *   `package.json` names another package (see {@link assertPackageName}).
  */
-export async function buildLibrary(options: BuildLibraryOptions): Promise<void> {
+export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
+  const result = queue.then(() => compileLibrary(options));
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+/**
+ * Builds a library into its package, alone in the process (see {@link buildLibrary}).
+ *
+ * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
+ * @returns A promise resolving once the package is written.
+ */
+async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
   const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
