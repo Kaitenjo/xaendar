@@ -32,6 +32,17 @@ describe('lexExpressionText', () => {
     expect(lex(input, ',)')[0]).toBe(text);
   });
 
+  it('reads the terminators inside a regular expression literal as part of the text, the literal told by the input after the cursor', () => {
+    expect(lex('/}/.test(a) } b', '}')).toEqual(['/}/.test(a) ', '} b']);
+    expect(lex('a.replace(/\'|,|\\)/g, "") || /[)/]/, x)', ',)')).toEqual(['a.replace(/\'|,|\\)/g, "") || /[)/]/', ', x)']);
+  });
+
+  it('ends at the terminator following a / that opens no regular expression literal: one a tag closes the line of, or closed on another line', () => {
+    expect(lex('a + / }</p>', '}')).toEqual(['a + / ', '}</p>']);
+    expect(lex('a + / } />', '}')).toEqual(['a + / ', '} />']);
+    expect(lex('a + / }\n<p>{ b / 2 }</p>', '}')).toEqual(['a + / ', '}\n<p>{ b / 2 }</p>']);
+  });
+
   it('ends at a closing terminator no group of the text opened, the groups left open included', () => {
     expect(lex('format(a }', '}')).toEqual(['format(a ', '}']);
     expect(lex('[a)"', ',)')).toEqual(['[a', ')"']);

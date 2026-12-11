@@ -38,7 +38,7 @@ export function lexExpressionText(cursor: LexerCursor, terminators: string, opti
 
     cursor.advance();
     text = `${text}${cursor.currentChar.value}`;
-    scanner.read(char);
+    scanner.read(cursor.source, cursor.currentChar.index);
   }
 
   return text;

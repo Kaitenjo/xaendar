@@ -43,6 +43,21 @@ describe('formatTemplate', () => {
     });
   });
 
+  describe('an expression holding a regular expression literal', () => {
+    it.each([
+      ['a text interpolation', '<p>{a ? /}/ : /{/}</p>', '<p>{ a ? /}/ : /{/ }</p>'],
+      ['a property interpolation', '<p title="{ name().replace(/}|\'/g, \'\') }"></p>', '<p title="{name().replace(/}|\'/g, \'\')}"></p>'],
+      ['a condition', '@if ( /\\)/.test(a) ) {x}', '@if (/\\)/.test(a)) {x}'],
+      ['a @let', '@let found   =  /;/.test(a) ;', '@let found = /;/.test(a);']
+    ])('reads the braces, the quotes and the delimiters the literal holds as part of %s, as the lexer does', (_name, source, expected) => {
+      const formatted = format(source);
+
+      expect(formatted.trimEnd()).toBe(expected);
+      expect(tokensOf(formatted)).toEqual(tokensOf(source));
+      expect(format(formatted)).toBe(formatted);
+    });
+  });
+
   describe('the spaces inside the braces of an interpolation', () => {
     it.each([
       ['an attribute', '<p title="{ title() }"></p>', '<p title="{title()}"></p>'],

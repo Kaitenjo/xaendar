@@ -58,7 +58,7 @@ function blankComments(text: string): string {
   let start = 0;
   let commentStart = -1;
   for (let i = 0; i < text.length; i++) {
-    scanner.read(text.charCodeAt(i));
+    scanner.read(text, i);
     if (commentStart === -1 && scanner.isComment) {
       // The comment starts at the `/` before the character opening it
       commentStart = i - 1;

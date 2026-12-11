@@ -57,6 +57,14 @@ export class LexerCursor extends Cursor {
   }
 
   /**
+   * The full source being tokenised, for a reading that looks past the next characters: the one of an expression,
+   * which tells a regular expression literal by the `/` closing it.
+   */
+  public get source(): string {
+    return this.input;
+  }
+
+  /**
    * Creates a new cursor for the given input source.
    *
    * @param input - Full source string to be tokenised.

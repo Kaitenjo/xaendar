@@ -24,7 +24,7 @@ export function findEnd(text: string, start: number, terminators: string, scanne
       return i;
     }
 
-    scanner.read(char);
+    scanner.read(text, i);
   }
 
   return undefined;

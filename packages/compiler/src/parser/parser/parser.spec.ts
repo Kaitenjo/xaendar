@@ -191,6 +191,36 @@ describe('Parser', () => {
     expect(capture('<div></div></span>').span).toEqual({ start: 11, end: 18 });
   });
 
+  it.each([
+    ['<p>{ /}/.test(name()) }</p>', 5, 8],
+    ['<p>{ name().replace(/\'/g, \'\') }</p>', 20, 24],
+    ['<p title="{ !/"/.test(name()) }"></p>', 13, 16],
+    ['<p>{ url().replace(/^https?:\\/\\//, \'\') }</p>', 19, 33],
+    ['<p>{ `${ /}/.test(name()) }` }</p>', 9, 12],
+    ['<p class.a="{ /}/.test(name()) }">a</p>', 14, 17],
+    ['<p @@tip(text="{ /}/.source }")>a</p>', 17, 20],
+    ['<p (click)="go(/,/.test(name()), 1)">a</p>', 15, 18],
+    ['<p @if (/\\)/.test(name())) { title="x" }>a</p>', 8, 12],
+    ['@if (/\\)/.test(name())) { <p>a</p> }', 5, 9],
+    ['@let found = /;/.test(name());', 13, 16],
+    ['@switch (kind()) { @case (/a,b/, 2) { x } }', 26, 31],
+    ['@render row(/)/)', 12, 15],
+    ['<template row(pattern = /)/)><p>a</p></template>', 24, 27]
+  ])('rejects a regular expression literal by its name, whatever it holds: %s', (template, start, end) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: '\'RegularExpressionLiteral\' is not allowed inside template expressions.',
+      span: { start, end }
+    }));
+  });
+
+  it.each([
+    ['<p>{ a + / }</p>', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 9, 10],
+    ['<a href="{ /users }">Users</a>', '\'/users\' is not a valid expression: Unterminated regular expression literal.', 11, 17],
+    ['<img alt="{ a + / }" />', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 16, 17]
+  ])('reports a / opening no regular expression literal where it is written, the tag closing its line read as a tag: %s', (template, detail, start, end) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail, span: { start, end } }));
+  });
+
   it('accepts the @import statements at the beginning of the template, separated by spaces and semicolons', () => {
     const nodes = parse('\n@import { A } from \'./a\';\n  @import { B } from \'./b\'\n\n<div></div>');
 

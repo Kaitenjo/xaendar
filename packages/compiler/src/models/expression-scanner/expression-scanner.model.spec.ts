@@ -11,6 +11,18 @@ const scan = (text: string, types?: boolean) => {
 };
 
 /**
+ * Reads the characters of a text before an index with a new scanner, which sees the whole text.
+ */
+const scanUpTo = (text: string, end: number) => {
+  const scanner = new ExpressionScanner();
+  for (let i = 0; i < end; i++) {
+    scanner.read(text, i);
+  }
+
+  return scanner;
+};
+
+/**
  * Tells whether the text ends before a character, after reading what precedes it.
  */
 const endsAt = (text: string, terminators: string, types?: boolean) => scan(text.slice(0, -1), types).endsAt(text.charCodeAt(text.length - 1), terminators);
@@ -85,6 +97,123 @@ describe('ExpressionScanner', () => {
     expect(scan('f(a) + b').isTopLevel).toBe(true);
     expect(scan('f(a').isTopLevel).toBe(false);
     expect(scan('\'a').isTopLevel).toBe(false);
+  });
+
+  describe('regular expression literals', () => {
+    it.each([
+      ['a brace', '/}/.test(a) + ('],
+      ['a quote', 'a.replace(/\'/g, "") + ('],
+      ['a double quote, after a !', '!/"/.test(a) + ('],
+      ['a backtick', 'f(/`/) + ('],
+      ['a parenthesis', 'f(/)/, /(/) + ('],
+      ['a / in a class', '/[/\']/ + ('],
+      ['an escaped /', '/\\/\'/ + ('],
+      ['an escaped bracket, opening no class', '/\\[\'/ + ('],
+      ['a bracket closing no class', '/]\'/ + ('],
+      ['the characters opening a line comment, escaped', 'a.replace(/^https?:\\/\\/\'/, "") + ('],
+      ['a quote, in an array', '[/\'/] + ('],
+      ['a brace, in each branch of a conditional', '(a ? /}/ : /{/) + ('],
+      ['a brace, in a substitution of a template literal', '`${/}/.test(a)}` + ('],
+      ['a quote, in the body of an arrow', '((a) => /\'/.test(a)) + ('],
+      ['a quote, in a property of an object', '{ a: /\'/, b: /\'/ }.a + ('],
+      ['a quote, after a comma, a ;, an =, a ?, a :, an operator', 'f(a, /\'/); a = /\'/; a ? /\'/ : /\'/; a && /\'/; a || /\'/; a + /\'/; a - /\'/; a * /\'/; a % /\'/; a < /\'/; a ^ /\'/; ~/\'/; a / /\'/; ('],
+      ['a quote, after a block comment written where a value is expected', 'f(/* note */ /\'/) + ('],
+      ['a quote, after a line comment written where a value is expected', 'f(a, // note\n/\'/) + ('],
+      ['a quote, after a spread', '[.../\'/.exec(a)] + ('],
+      ['a < before the / closing it, no tag following', '/\'</.test(a) + ('],
+      ['a < before the / closing it, its flags following', '/\'</i.test(a) + (']
+    ])('reads %s of a regular expression literal as part of it: %s', (_name, text) => {
+      const scanner = scan(text);
+
+      expect([scanner.isCode, scanner.closers]).toEqual([true, ')']);
+    });
+
+    it('reads a regular expression literal in a type too, where none is valid either', () => {
+      const scanner = scan('Map</\'/, (', true);
+
+      expect([scanner.isCode, scanner.closers]).toEqual([true, ')>']);
+    });
+
+    it.each([
+      ['a name', 'a / b / ('],
+      ['a number', '1 / 2 / ('],
+      ['a number ending with a period', '1. / 2 / ('],
+      ['a group', '(a) / 2 / ('],
+      ['an index', 'a[0] / 2 / ('],
+      ['an object', '{ a: 1 }.a / 2 / ('],
+      ['a string', '\'a\' / 2 / ('],
+      ['a template literal', '`a` / 2 / ('],
+      ['a template literal ending with a substitution', '`${a}` / 2 / ('],
+      ['a non-null assertion', 'a! / 2 / ('],
+      ['a postfix ++', 'a++ / 2 / ('],
+      ['a postfix --', 'a-- / 2 / ('],
+      ['a block comment following a value', 'a /* note */ / 2 / ('],
+      ['a line comment following a value', 'a // note\n / 2 / ('],
+      ['a regular expression literal', '/a/g / 2 / ('],
+      ['the / closing a regular expression literal, which opens no line comment', '/a// 2 / ('],
+      ['the type arguments of a cast', 'a as Map<string, number> / 2 / ('],
+      ['a keyword, not told from a name', 'typeof / 2 / ('],
+      ['a tab', 'a\t/ 2 / ('],
+      ['a line feed', 'a\n/ 2 / ('],
+      ['a carriage return', 'a\r/ 2 / ('],
+      ['a vertical tab', 'a\v/ 2 / ('],
+      ['a form feed', 'a\f/ 2 / ('],
+      ['a character that is no whitespace of the code read', 'a\u00A0/ 2 / (']
+    ])('reads a / following %s as a division: %s', (_name, text) => {
+      const scanner = scan(text);
+
+      expect([scanner.isCode, scanner.closers]).toEqual([true, ')']);
+    });
+
+    it('reads the * following the / closing a regular expression literal as an operator, not as the start of a comment', () => {
+      expect(scan('/a/* 2').isComment).toBe(false);
+    });
+
+    it.each([
+      ['the text ends', '(/ ('],
+      ['its line ends', '(/a\n/ ('],
+      ['its line ends with a carriage return', '(/a\r/ ('],
+      ['its line ends with a line separator', '(/a\u2028/ ('],
+      ['its line ends with a paragraph separator', '(/a\u2029/ ('],
+      ['the only / of its line is in a class', '(/[/] ('],
+      ['the only / of its line is escaped', '(/\\/ (']
+    ])('reads a / written where a value is expected as an operator when no literal is closed before %s', (_name, text) => {
+      const scanner = scan(text);
+
+      expect([scanner.isCode, scanner.closers]).toEqual([true, '))']);
+    });
+
+    it('ends the line of a regular expression literal at an escaped line break too', () => {
+      // Read as part of a literal closed on the next line, the brace would end nothing
+      expect(scanUpTo('(/}\\\n/', 2).endsAt('}'.charCodeAt(0), '}')).toBe(true);
+    });
+
+    it('looks for the / closing a regular expression literal in a limited number of characters', () => {
+      const closed = scan(`/'${'a'.repeat(510)}/ + (`);
+      const tooLong = scan(`/'${'a'.repeat(511)}/ + (`);
+
+      expect([closed.isCode, closed.closers]).toEqual([true, ')']);
+      // The quote opens a string
+      expect(tooLong.isCode).toBe(false);
+    });
+
+    it.each([
+      ['an end tag', 'a + / }</p>'],
+      ['an end tag whose > follows whitespace', 'a + / }</my-list \t>'],
+      ['an end tag naming a scope', 'a + / }</legacy:acme-button>'],
+      ['a self-closing tag', 'a + / } />']
+    ])('reads a / written where a value is expected as an operator when the / closing its line is the one of %s', (_name, text) => {
+      expect(scanUpTo(text, 5).endsAt('}'.charCodeAt(0), '}')).toBe(true);
+    });
+
+    it('is in a regular expression literal from the / opening it to the one closing it', () => {
+      const text = 'f(/a, b/, c)';
+
+      expect([2, 3, 7, 8].map(end => scanUpTo(text, end).isCode)).toEqual([true, false, false, true]);
+      expect([3, 7, 12].map(end => scanUpTo(text, end).isTopLevel)).toEqual([false, false, true]);
+      expect(scanUpTo(text, 4).endsAt(','.charCodeAt(0), ',)')).toBe(false);
+      expect(scanUpTo('/a, b/, c', 6).endsAt(','.charCodeAt(0), ',)')).toBe(true);
+    });
   });
 
   describe('endsAt', () => {

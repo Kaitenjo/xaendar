@@ -1,5 +1,24 @@
-import { BACKSLASH, CR, DOLLAR, DOUBLE_QUOTE, EQUAL_THEN, GRAVE_ACCENT, GREATER_THEN, LEFT_BRACE, LEFT_BRACKET, LESS_THAN, LF, LPAREN, SINGLE_QUOTE, SLASH, STAR } from '../../costants/chars.constant';
+import { AMPERSAND, BACKSLASH, CARET, COLON, COMMA, CR, DOLLAR, DOUBLE_QUOTE, EQUAL_THEN, EXCLAMATION, FF, GRAVE_ACCENT, GREATER_THEN, LEFT_BRACE, LEFT_BRACKET, LESS_THAN, LF, LPAREN, MINUS, PERCENTAGE, PERIOD, PLUS, QUESTION, RIGHT_BRACKET, SEMICOLON, SINGLE_QUOTE, SLASH, SPACE, STAR, TAB, TILDE, VERTICAL_BAR, VERTICAL_TAB } from '../../costants/chars.constant';
 import { CLOSERS } from '../../costants/closers.costant';
+
+/**
+ * The line and the paragraph separator, which end a line of code as a line feed and a carriage return do.
+ */
+const LINE_SEPARATOR = 0x2028;
+const PARAGRAPH_SEPARATOR = 0x2029;
+
+/**
+ * The characters a regular expression literal is looked for in, after the `/` opening it.
+ *
+ * N.B. Deliberate, for speed: without a limit, a line holding thousands of `/`, each one hidden to the one before it
+ * by a class never closed (`[/[/[/…`), was read up to its end from each of them, a time growing with its square.
+ */
+const MAX_REGEX_LENGTH = 512;
+
+/**
+ * The name of an end tag and the `>` closing it, from the character following its `</`.
+ */
+const END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t]*>/iy;
 
 /**
  * The character opening the group each character closes.
@@ -25,14 +44,83 @@ function isTerminator(char: number, terminators: string): boolean {
 }
 
 /**
+ * Tells whether a character ends a line of code, which a regular expression literal does not go past.
+ *
+ * @param char - The code of the character.
+ * @returns `true` for a line feed, a carriage return, a line separator or a paragraph separator.
+ */
+function isLineBreak(char: number): boolean {
+  return char === LF || char === CR || char === LINE_SEPARATOR || char === PARAGRAPH_SEPARATOR;
+}
+
+/**
+ * Finds the `/` closing a regular expression literal, as the scanner of TypeScript reads one: the first `/` neither
+ * escaped nor in a class (`[…]`), on the line of the `/` opening the literal.
+ *
+ * @param text - The text.
+ * @param start - The index of the character following the `/` opening the literal.
+ * @returns The index of the `/` closing the literal, `-1` when the line, the text or {@link MAX_REGEX_LENGTH} ends
+ *   before one.
+ */
+function findRegexEnd(text: string, start: number): number {
+  const end = Math.min(text.length, start + MAX_REGEX_LENGTH);
+  let inClass = false;
+  let escaped = false;
+
+  for (let i = start; i < end; i++) {
+    const char = text.charCodeAt(i);
+    // An escaped line break ends the line too
+    if (isLineBreak(char)) {
+      break;
+    }
+
+    if (escaped) {
+      escaped = false;
+    } else if (char === SLASH && !inClass) {
+      return i;
+    } else if (char === BACKSLASH) {
+      escaped = true;
+    } else if (char === LEFT_BRACKET) {
+      inClass = true;
+    } else if (char === RIGHT_BRACKET) {
+      inClass = false;
+    }
+  }
+
+  return -1;
+}
+
+/**
+ * Tells whether a `/` is the one of a tag: the one ending a self-closing tag (`/>`), or the one of an end tag
+ * (`</name>`). A `/` of code written where a value is expected, which is not valid (`{ a + / }</p>`), finds the one of
+ * the tag closing its line, not the end of a regular expression literal.
+ *
+ * @param text - The text.
+ * @param index - The index of the `/`.
+ * @returns `true` if the `/` is written as the one of a tag.
+ */
+function isTagSlash(text: string, index: number): boolean {
+  if (text.charCodeAt(index + 1) === GREATER_THEN) {
+    return true;
+  }
+
+  END_TAG.lastIndex = index + 1;
+  return text.charCodeAt(index - 1) === LESS_THAN && END_TAG.test(text);
+}
+
+/**
  * Follows an expression, or a type, of the template character by character, telling where it is: in code, in a
- * literal (a string, the text of a template literal) or in a comment, and in which groups (`(…)`, `[…]`, `{…}`, and
- * `<…>` in a type).
+ * literal (a string, the text of a template literal, a regular expression) or in a comment, and in which groups
+ * (`(…)`, `[…]`, `{…}`, and `<…>` in a type).
  * It is the only reading of the literals and of the groups of the template: the lexer reads the expressions and the
  * types with it, the parser splits them, the formatter and the editor find where they end.
  *
  * - In a literal an escaped character closes nothing, and a template literal reads its substitutions (`${…}`) as groups.
  * - In a comment (`/* … *\/`, `// …` up to the line break) no character closes or ends anything.
+ * - A `/` opening no comment divides the value it follows (`a / b`, `(a) / 2`, `a! / 2`). Where the code expects a
+ *   value (`test(/}/)`, `!/'/.test(a)`) it opens a regular expression literal, when one is closed on its line by a `/`
+ *   that is not the one of a tag: no expression may hold one, but the parser can only tell so once the literal is read
+ *   whole, its quotes and its braces opening and closing nothing. Any other `/` is read as an operator.
  * - A closing character closes the innermost group it matches and the ones left open in it, as `)` does in `f([a)`; one
  *   matching no open group closes nothing.
  * - The `>` of an arrow (`() => void`) closes nothing.
@@ -52,6 +140,20 @@ export class ExpressionScanner {
    */
   private _comment: number | null = null;
   /**
+   * The index of the `/` closing the regular expression literal the scan is in, `-1` outside of one.
+   */
+  private _regexEnd = -1;
+  /**
+   * Whether the code read last, whitespace and comments aside, ends a value (a name, a number, a literal, a group):
+   * the `/` following one divides it, any other one may open a regular expression literal.
+   *
+   * N.B. Deliberate: where the characters alone do not tell (after a keyword, `typeof /a/`, or a `>`, a comparison as
+   * much as the end of type arguments) the `/` divides. A template that compiles holds no regular expression literal:
+   * one read as a division only gets a less precise error, while a division read as a literal would break an
+   * expression that is valid.
+   */
+  private _afterValue = false;
+  /**
    * Whether the last character read, in a literal, escapes the next one.
    */
   private _escaped = false;
@@ -62,12 +164,13 @@ export class ExpressionScanner {
   private _previous = 0;
 
   /**
-   * Whether the scan is in code: outside of the strings, of the text of the template literals and of the comments.
+   * Whether the scan is in code: outside of the strings, of the text of the template literals, of the regular
+   * expression literals and of the comments.
    *
    * @returns `true` in code.
    */
   public get isCode(): boolean {
-    return this._quote === null && this._comment === null && this._nesting.at(-1) !== GRAVE_ACCENT;
+    return this._quote === null && this._comment === null && this._regexEnd === -1 && this._nesting.at(-1) !== GRAVE_ACCENT;
   }
 
   /**
@@ -86,7 +189,7 @@ export class ExpressionScanner {
    * @returns `true` outside of any literal, comment and group.
    */
   public get isTopLevel(): boolean {
-    return this._quote === null && this._comment === null && !this._nesting.length;
+    return this._quote === null && this._comment === null && this._regexEnd === -1 && !this._nesting.length;
   }
 
   /**
@@ -127,15 +230,20 @@ export class ExpressionScanner {
   }
 
   /**
-   * Reads a character, following the text past it.
+   * Reads a character of a text, following the text past it. The characters of a text are read in their order, each
+   * one with the text it is part of: a regular expression literal is told by the characters following its `/`.
    *
-   * @param char - The code of the character.
+   * @param text - The text.
+   * @param index - The index of the character in the text.
    */
-  public read(char: number): void {
+  public read(text: string, index: number): void {
+    const char = text.charCodeAt(index);
     const previous = this._previous;
     this._previous = this._escaped ? 0 : char;
 
-    if (this._escaped) {
+    if (this._regexEnd !== -1) {
+      this._readRegex(index);
+    } else if (this._escaped) {
       this._escaped = false;
     } else if (this._comment !== null) {
       this._readComment(char, previous);
@@ -145,7 +253,7 @@ export class ExpressionScanner {
     } else if (this._nesting.at(-1) === GRAVE_ACCENT) {
       this._readTemplateText(char, previous);
     } else {
-      this._readCode(char, previous);
+      this._readCode(text, index, previous);
     }
   }
 
@@ -156,7 +264,21 @@ export class ExpressionScanner {
    */
   public readText(text: string): void {
     for (let i = 0; i < text.length; i++) {
-      this.read(text.charCodeAt(i));
+      this.read(text, i);
+    }
+  }
+
+  /**
+   * Reads a character of a regular expression literal: the `/` closing it, a value as any other literal.
+   *
+   * @param index - The index of the character.
+   */
+  private _readRegex(index: number): void {
+    if (index >= this._regexEnd) {
+      this._regexEnd = -1;
+      this._afterValue = true;
+      // The `/` closing the literal opens no comment with the character after it: `/a//2` divides
+      this._previous = 0;
     }
   }
 
@@ -190,11 +312,13 @@ export class ExpressionScanner {
 
       case GRAVE_ACCENT:
         this._nesting.pop();
+        this._afterValue = true;
         break;
 
       case LEFT_BRACE:
         if (previous === DOLLAR) {
           this._nesting.push(LEFT_BRACE);
+          this._afterValue = false;
         }
         break;
     }
@@ -203,10 +327,15 @@ export class ExpressionScanner {
   /**
    * Reads a character of code: the start of a literal or of a comment, a character opening or closing a group.
    *
-   * @param char - The code of the character.
+   * @param text - The text.
+   * @param index - The index of the character in the text.
    * @param previous - The code of the character read before it.
    */
-  private _readCode(char: number, previous: number): void {
+  private _readCode(text: string, index: number, previous: number): void {
+    const char = text.charCodeAt(index);
+    const afterValue = this._afterValue;
+    this._afterValue = this._endsValue(char, previous);
+
     switch (char) {
       case SINGLE_QUOTE:
       case DOUBLE_QUOTE:
@@ -231,18 +360,100 @@ export class ExpressionScanner {
       case STAR:
         if (previous === SLASH) {
           this._comment = char;
+          // A comment stands for nothing: what follows it follows what precedes it
+          this._afterValue = afterValue;
           // The `*` opening a block comment is not the one of the `*/` closing it, as in `/*/`
           this._previous = 0;
+        } else if (char === SLASH) {
+          this._readSlash(text, index, afterValue);
         }
         break;
 
       default: {
         const opener = OPENERS.get(char);
-        const index = opener === undefined || !this._isClosing(char, previous) ? -1 : this._nesting.lastIndexOf(opener);
-        if (index !== -1) {
-          this._nesting.length = index;
+        const closed = opener === undefined || !this._isClosing(char, previous) ? -1 : this._nesting.lastIndexOf(opener);
+        if (closed !== -1) {
+          this._nesting.length = closed;
         }
       }
+    }
+  }
+
+  /**
+   * Reads a `/` of code following no `/`:
+   * - the one opening a comment with the character after it leaves what the comment follows as it is;
+   * - the one written where a value is expected opens the regular expression literal closed on its line, if any (see
+   *   {@link findRegexEnd}, {@link isTagSlash}): the scan is in the literal up to the `/` closing it;
+   * - any other one is an operator.
+   *
+   * @param text - The text.
+   * @param index - The index of the `/` in the text.
+   * @param afterValue - Whether the code read before the `/` ends a value.
+   */
+  private _readSlash(text: string, index: number, afterValue: boolean): void {
+    const next = text.charCodeAt(index + 1);
+    if (next === SLASH || next === STAR) {
+      this._afterValue = afterValue;
+    } else if (!afterValue) {
+      const end = findRegexEnd(text, index + 1);
+      if (end !== -1 && !isTagSlash(text, end)) {
+        this._regexEnd = end;
+      }
+    }
+  }
+
+  /**
+   * Tells whether a character of code ends a value, which a `/` after it divides (see `_afterValue`).
+   *
+   * @param char - The code of the character.
+   * @param previous - The code of the character read before it.
+   * @returns `true` if a `/` following the character divides, `false` if it may open a regular expression literal.
+   */
+  private _endsValue(char: number, previous: number): boolean {
+    switch (char) {
+      // What these follow decides: whitespace stands for nothing, and a `!` and a `.` follow a value (`a!`, `1.`) as
+      // they precede one (`!a`, `.5`)
+      case SPACE:
+      case TAB:
+      case LF:
+      case VERTICAL_TAB:
+      case FF:
+      case CR:
+      case EXCLAMATION:
+      case PERIOD:
+        return this._afterValue;
+
+      // A value follows the characters opening a group, the separators and the operators
+      case LPAREN:
+      case LEFT_BRACKET:
+      case LEFT_BRACE:
+      case COMMA:
+      case SEMICOLON:
+      case COLON:
+      case QUESTION:
+      case EQUAL_THEN:
+      case LESS_THAN:
+      case SLASH:
+      case STAR:
+      case PERCENTAGE:
+      case AMPERSAND:
+      case VERTICAL_BAR:
+      case CARET:
+      case TILDE:
+        return false;
+
+      // `a++` and `a--` are values
+      case PLUS:
+      case MINUS:
+        return previous === char;
+
+      // An arrow is followed by its body, while the `>` of a comparison is not told from the one ending type arguments
+      case GREATER_THEN:
+        return previous !== EQUAL_THEN;
+
+      // A name, a number, the quote of a string, a character closing a group, and any other character
+      default:
+        return true;
     }
   }
 
