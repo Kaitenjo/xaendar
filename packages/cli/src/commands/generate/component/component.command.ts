@@ -1,14 +1,15 @@
 import { isValidCustomElementName } from '@xaendar/internals';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Style } from '../../../types/style.type';
 import { toComponentClassName } from '../../../utils/component-class-name/component-class-name.utils';
+import { createDirectory } from '../../../utils/directory/directory.utils';
 import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Scaffolds a new Xaendar component inside a dedicated folder.
  *
- * Creates the directory `<path>/<name>/` and writes the following files:
+ * Creates the directory `<path>/<name>/`, with its missing parents (see `createDirectory`), and writes the following files:
  * - `<name>.xd.component.ts`      — class decorated with `@WebComponent`
  * - `<name>.xd.component.html`    — minimal template
  * - `<name>.xd.component.<style>` — empty stylesheet (`.css`, `.scss`, `.sass` or `.less`)
@@ -46,7 +47,7 @@ export function generateComponent(name: string, path: string, force?: boolean, s
     }
   }
 
-  mkdirSync(dir, { recursive: true });
+  createDirectory(dir);
 
   const files: [string, string][] = [
     [`${name}.xd.component.ts`, tsTemplate(name, style)],

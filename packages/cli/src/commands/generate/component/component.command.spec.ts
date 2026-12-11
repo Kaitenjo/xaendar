@@ -1,18 +1,22 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
-  mkdirSync: vi.fn(),
   rmSync: vi.fn(),
   writeFileSync: vi.fn()
+}));
+
+vi.mock('../../../utils/directory/directory.utils', () => ({
+  createDirectory: vi.fn()
 }));
 
 vi.mock('../../../utils/xaendar-config/xaendar-config.utils', () => ({
   readProjectStyle: vi.fn()
 }));
 
+import { createDirectory } from '../../../utils/directory/directory.utils';
 import { readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { generateComponent } from './component.command';
 
@@ -30,7 +34,7 @@ describe('generateComponent()', () => {
     expect(() => generateComponent('InvalidName', '/projects')).toThrow('process.exit called');
 
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(mkdirSync).not.toHaveBeenCalled();
+    expect(createDirectory).not.toHaveBeenCalled();
     expect(writeFileSync).not.toHaveBeenCalled();
   });
 
@@ -45,7 +49,7 @@ describe('generateComponent()', () => {
 
     expect(consoleErrorSpy).toHaveBeenCalledWith('✖  Directory "my-button" already exists.');
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(mkdirSync).not.toHaveBeenCalled();
+    expect(createDirectory).not.toHaveBeenCalled();
   });
 
   it('deletes the existing directory and regenerates the component when force is set', () => {
@@ -58,7 +62,8 @@ describe('generateComponent()', () => {
     expect(rmSync).toHaveBeenCalledWith(dir, { recursive: true, force: true });
     expect(consoleLogSpy).toHaveBeenCalledWith('Deleting "my-button"...');
     expect(consoleLogSpy).toHaveBeenCalledWith('✔  Component Deleted.');
-    expect(mkdirSync).toHaveBeenCalledWith(dir, { recursive: true });
+    // With its missing parents, one at a time: a recursive creation never returns under a folder as /proc
+    expect(createDirectory).toHaveBeenCalledExactlyOnceWith(dir);
     expect(writeFileSync).toHaveBeenCalledTimes(4);
   });
 

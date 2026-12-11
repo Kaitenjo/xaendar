@@ -25,4 +25,16 @@ program.addCommand(buildCommand());
 program.addCommand(prerenderCommand());
 program.addCommand(testCommand());
 
-program.parse();
+/*
+  A failure of the file system (a folder the user may not write in, a file a command reads that is missing, a path
+  leading through a file) is an error of the command, printed as the other ones: its stack tells the user nothing.
+  Any other error is a defect, thrown with its stack.
+*/
+program.parseAsync().catch((error: unknown) => {
+  if (!(error instanceof Error) || typeof (error as NodeJS.ErrnoException).syscall !== 'string') {
+    throw error;
+  }
+
+  console.error(`✖  ${error.message}`);
+  process.exit(1);
+});

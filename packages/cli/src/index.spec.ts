@@ -12,12 +12,14 @@ const startCommandMock = vi.fn();
 const buildCommandMock = vi.fn();
 const prerenderCommandMock = vi.fn();
 const testCommandMock = vi.fn();
+const catchMock = vi.fn();
 const programMock = {
   name: vi.fn().mockReturnThis(),
   description: vi.fn().mockReturnThis(),
   version: vi.fn().mockReturnThis(),
   addCommand: vi.fn().mockReturnThis(),
-  parse: vi.fn().mockReturnThis()
+  // The promise of the parse, of which the entry point only handles the rejection
+  parseAsync: vi.fn(() => ({ catch: catchMock }))
 };
 
 vi.mock('commander', () => ({
@@ -87,10 +89,50 @@ describe('CLI entry point', () => {
     expect(programMock.addCommand).toHaveBeenCalledWith('test-command');
   });
 
-  it('parses the process arguments', async () => {
+  it('parses the process arguments, waiting for the command', async () => {
     await vi.resetModules();
     await import('./index');
 
-    expect(programMock.parse).toHaveBeenCalled();
+    expect(programMock.parseAsync).toHaveBeenCalledExactlyOnceWith();
+    expect(catchMock).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
+  describe('a command that fails', () => {
+    /**
+     * Loads the entry point and gives what it does with the error a command fails with.
+     *
+     * @returns The handler of the rejection of the parse.
+     */
+    const loadHandler = async (): Promise<(error: unknown) => void> => {
+      await vi.resetModules();
+      await import('./index');
+      return catchMock.mock.calls[0][0];
+    };
+
+    it('prints a failure of the file system as an error of the command, without its stack, and exits with code 1', async () => {
+      const handle = await loadHandler();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+
+      handle(Object.assign(new Error('ENOENT: no such file or directory, open \'/projects/shop/tsconfig.json\''), { code: 'ENOENT', syscall: 'open' }));
+
+      expect(error).toHaveBeenCalledExactlyOnceWith('✖  ENOENT: no such file or directory, open \'/projects/shop/tsconfig.json\'');
+      expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+      error.mockRestore();
+      exit.mockRestore();
+    });
+
+    it('throws any other error, a defect, with its stack', async () => {
+      const handle = await loadHandler();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const defect = new TypeError('Cannot read properties of undefined');
+      const coded = Object.assign(new Error('Command failed: npm i'), { code: 'ERR_CHILD_PROCESS' });
+
+      expect(() => handle(defect)).toThrow(defect);
+      expect(() => handle(coded)).toThrow(coded);
+      expect(() => handle('text')).toThrow('text');
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
   });
 });
