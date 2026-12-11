@@ -11,6 +11,7 @@
     "build:schematics": "npm run build --prefix schematics",
     "build:schematics:watch": "npm run build:watch --prefix schematics",
     "build:watch:extension": "npm run build:watch:extension --prefix schematics",
+    "check:claude-plugin": "npm run check-claude-plugin --prefix schematics",
     "check:dependencies": "npm run check-dependencies --prefix schematics",
     "check:extension-token": "npm run publish-extension --prefix schematics -- --check",
     "deploy": "npm run build:schematics && npm run deploy --prefix schematics --",

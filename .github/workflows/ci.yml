@@ -56,6 +56,10 @@ jobs:
           npm run build:schematics
           npm run typecheck:projects
 
+      # The plugin is installed from the repository: its server must be the one the sources build
+      - name: Check the language server of the Claude plugin
+        run: npm run check:claude-plugin
+
       - name: Test the documentation site
         run: npm test --prefix src/docs
 

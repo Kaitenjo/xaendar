@@ -69,6 +69,7 @@ function listSteps(bump: string): DeployStep[] {
   const checks: DeployStep[] = [
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
     schematic('Check the dependencies of the packages', 'check-dependencies'),
+    schematic('Check the language server of the Claude plugin', 'check-claude-plugin'),
     schematic('Type-check the specs', 'typecheck-specs'),
     { label: 'Run the tests', command: 'node', args: [resolve(REPOSITORY_ROOT, 'node_modules/vitest/vitest.mjs'), 'run'], cwd: REPOSITORY_ROOT },
     schematic('Type-check the packages', 'typecheck-projects')
