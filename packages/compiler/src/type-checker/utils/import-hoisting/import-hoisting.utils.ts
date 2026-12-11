@@ -15,12 +15,16 @@ const IMPORT_START = 'import(';
  * (`'/home/o\'brien/card'`).
  *
  * N.B. An `import` going on with a name (`root.reimport('./data')`, `my_import`, `\u{72}import`, whose escape ends with
- * `}`) or following a `.`, whitespace and comments aside (`root.loader.import('./data')`), is the name of a member a line
- * copies from an expression of the template: hoisted, the shim imported a module that may not exist, and read a member
- * named otherwise. One after a keyword (`typeof import('/src/a').a`, `readonly import(…)`) or the `...` of a spread
- * (`[...import('/src/a').Items]`, which `qualifyType` writes for the rest element of a tuple) is a type.
+ * `}`) is the name of a member a line copies from an expression of the template, as one following a `.` (see
+ * {@link hoistLine}): hoisted, the shim imported a module that may not exist, and read a member named otherwise. One
+ * after a keyword (`typeof import('/src/a').a`, `readonly import(…)`) is a type.
  */
-const IMPORT_TYPE = new RegExp(`(?<!${IDENTIFIER_PART}|\\}|(?<!\\.\\.)\\.(?:\\s|\\/\\*(?:[^*]|\\*(?!\\/))*\\*\\/|\\/\\/.*)*)import\\(('(?:[^'\\\\]|\\\\.)+')\\)`, 'uy');
+const IMPORT_TYPE = new RegExp(`(?<!${IDENTIFIER_PART}|\\})import\\(('(?:[^'\\\\]|\\\\.)+')\\)`, 'uy');
+
+/**
+ * A white space of JavaScript, a line terminator included: what may separate the `.` of a member from its name.
+ */
+const WHITE_SPACE = /\s/;
 
 /**
  * The prefix of the namespaces the modules referenced by the `import()` types are imported as.
@@ -63,7 +67,10 @@ export function hoistImportTypes(lines: Line[]): Line[] {
  * (`{ "import('./nope')" }`, `` { `${'`'}import('./nope')` } ``) is no type, while hoisted it made the shim import a
  * module that may not exist, and replaced the text it was part of. The line is read as an expression: a `<` of a
  * comparison opens no group, which a `>` in a substitution read as types closed, the text of the template literal then
- * read as code.
+ * read as code. An `import(` following a `.`, white spaces and comments aside (`root.loader.import('./data')`,
+ * `root.loader?.import(…)`), is the name of a member, but after the `...` of a spread (`[...import('/src/a').Items]`,
+ * which `qualifyType` writes for the rest element of a tuple): the `.` is the last character of code the scanner read,
+ * never one of the text of a comment (`// e.g.`), which a type may follow.
  *
  * @param currentLine - The line.
  * @param aliases - The namespace of each module, filled with the modules met for the first time.
@@ -76,14 +83,28 @@ function hoistLine(currentLine: Line, aliases: Map<string, string>): Line {
   let hoisted = '';
   let copied = 0;
   let read = 0;
+  // The index of the last character of code read, white spaces and comments aside, and of the one read before it
+  let last = -1;
+  let beforeLast = -1;
   for (let start = text.indexOf(IMPORT_START); start !== -1; start = text.indexOf(IMPORT_START, start + 1)) {
     // Read up to the `import(`: in a string, the text of a template literal or a comment, it is text
     for (; read < start; read++) {
+      const inCode = scanner.isCode;
       scanner.read(text, read);
+      if (scanner.isComment) {
+        // The `/` opening the comment, read as code before the character following it, is part of it
+        if (inCode) {
+          last = beforeLast;
+        }
+      } else if (inCode && !WHITE_SPACE.test(text[read])) {
+        beforeLast = last;
+        last = read;
+      }
     }
 
+    const member = text[last] === '.' && text[last - 1] !== '.';
     IMPORT_TYPE.lastIndex = start;
-    const match = scanner.isCode ? IMPORT_TYPE.exec(text) : null;
+    const match = scanner.isCode && !member ? IMPORT_TYPE.exec(text) : null;
     if (match) {
       const [{ length }, specifier] = match;
       let alias = aliases.get(specifier);

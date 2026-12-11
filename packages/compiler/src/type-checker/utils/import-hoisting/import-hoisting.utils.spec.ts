@@ -54,6 +54,7 @@ describe('hoistImportTypes', () => {
     ['a member named import', '  (root.loader.import(\'./data\')) satisfies unknown;'],
     ['a member named import, read through an optional chain', '  (root.loader?.import(\'./data\')) satisfies unknown;'],
     ['a member named import, after whitespace and comments', '  (root.loader. /* a */ // b\n    import(\'./data\')) satisfies unknown;'],
+    ['a member named import, after a no-break space', '  (root.loader.\u00a0import(\'./data\')) satisfies unknown;'],
     ['a name ending with import', '  (root.reimport(\'./data\'), root.my_import(\'./data\'), root.$import(\'./data\'), root.città̀import(\'./data\')) satisfies unknown;'],
     ['a name ending with import written with an escape', '  (root.\\u{72}import(\'./data\')) satisfies unknown;']
   ])('leaves the call of %s as it is, which is no type', (_description, text) => {
@@ -79,6 +80,16 @@ describe('hoistImportTypes', () => {
       'import type * as __module0 from \'/src/a\';',
       'import type * as __module1 from \'/src/b\';',
       '  (root.a < root.b ? `${root.c > root.d}` : 0) satisfies [...__module0.Items] | __module1./* b */B | /* c */ __module0.C;'
+    ]);
+  });
+
+  it('hoists the import() types following a comment whose text ends with a dot, which is no member', () => {
+    const lines: Line[] = [{ text: '  x satisfies Map<string, // e.g.\n    import(\'/src/a\').A> | /* a. /* b */ import(\'/src/b\').B;' }];
+
+    expect(hoistImportTypes(lines).map(({ text }) => text)).toEqual([
+      'import type * as __module0 from \'/src/a\';',
+      'import type * as __module1 from \'/src/b\';',
+      '  x satisfies Map<string, // e.g.\n    __module0.A> | /* a. /* b */ __module1.B;'
     ]);
   });
 
