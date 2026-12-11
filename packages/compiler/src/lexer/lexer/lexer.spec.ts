@@ -183,6 +183,14 @@ describe('Lexer', () => {
     ]);
   });
 
+  it('gives the text ending a block and the } closing it each its own span', () => {
+    const template = '@if (a) { some text }\n@else {  }';
+    const tokens = new Lexer(template).tokenize() as ReadToken[];
+    const spans = tokens.filter(({ type }) => type === TokenType.TEXT || type === TokenType.BLOCK_CLOSE).map(({ type, span }) => [type, template.slice(span!.start, span!.end)]);
+
+    expect(spans).toEqual([[TokenType.TEXT, ' some text '], [TokenType.BLOCK_CLOSE, '}'], [TokenType.BLOCK_CLOSE, '}']]);
+  });
+
   it('tokenizes the render of a template, the keyword spanning from the @ and the call from the name to the closing parenthesis', () => {
     const template = '<ul>@render row(item, \')\')</ul>';
     const tokens: ReadToken[] = new Lexer(template).tokenize();

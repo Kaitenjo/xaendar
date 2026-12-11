@@ -54,9 +54,22 @@ describe('lexText', () => {
     const blockContext: LexerTransitionFunctionContext = { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: [] };
     expect(lexText(cursor, blockContext)).toEqual({
       state: LexerState.TEXT,
-      tokens: [{ type: TokenType.TEXT, parts: ['hello'] }, { type: TokenType.BLOCK_CLOSE }],
+      tokens: [{ type: TokenType.TEXT, parts: ['hello'], span: { start: 0, end: 5 } }, { type: TokenType.BLOCK_CLOSE, span: { start: 5, end: 6 } }],
       popState: true
     });
+  });
+
+  it('gives the text and the } closing a block each its own span, the comments and the spaces around the text in its own', () => {
+    const input = '<!-- a --> hello <!-- b --> }';
+    const cursor = new LexerCursor(input);
+    const blockContext: LexerTransitionFunctionContext = { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: [] };
+    const { tokens } = lexText(cursor, blockContext);
+
+    expect(tokens).toEqual([
+      { type: TokenType.TEXT, parts: [' hello  '], span: { start: 0, end: 28 } },
+      { type: TokenType.BLOCK_CLOSE, span: { start: 28, end: 29 } }
+    ]);
+    expect(input.slice(28, 29)).toBe('}');
   });
 
   it('emits only BLOCK_CLOSE when no text precedes the closing }', () => {
@@ -64,7 +77,7 @@ describe('lexText', () => {
     const blockContext: LexerTransitionFunctionContext = { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: [] };
     expect(lexText(cursor, blockContext)).toEqual({
       state: LexerState.TEXT,
-      tokens: [{ type: TokenType.BLOCK_CLOSE }],
+      tokens: [{ type: TokenType.BLOCK_CLOSE, span: { start: 2, end: 3 } }],
       popState: true
     });
   });
@@ -114,6 +127,7 @@ describe('lexText', () => {
   it('rethrows a non-EOF error encountered while reading', () => {
     const boom = new Error('boom');
     const fakeCursor = {
+      currentChar: { index: -1 },
       peek: () => { throw boom; }
     } as unknown as LexerCursor;
 
@@ -165,7 +179,7 @@ describe('lexText', () => {
 
     it('keeps a text made of a no-break space before the } closing a block', () => {
       const blockContext: LexerTransitionFunctionContext = { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: [] };
-      expect(lexInput('\u00A0}', blockContext).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\u00A0'] }, { type: TokenType.BLOCK_CLOSE }]);
+      expect(lexInput('\u00A0}', blockContext).tokens).toEqual([{ type: TokenType.TEXT, parts: ['\u00A0'], span: { start: 0, end: 1 } }, { type: TokenType.BLOCK_CLOSE, span: { start: 1, end: 2 } }]);
     });
 
     it('still drops a text made of the ASCII whitespace of HTML, a form feed included', () => {

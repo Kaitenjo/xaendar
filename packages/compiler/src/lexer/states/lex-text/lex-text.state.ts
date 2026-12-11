@@ -23,6 +23,7 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
   let text = '';
   let lineBreak = false;
   let retVal!: LexerTransitionFunctionReturnType
+  const start = cursor.currentChar.index + 1;
 
   try {
     while (read) {
@@ -56,12 +57,17 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
         case RIGHT_BRACE:
           if (context.history[context.history.length - 1] === LexerState.FLOW_CONTROL_BLOCK) {
             cursor.advance();
+            /*
+              Each token gets its own span: sharing the range of the state, an error on the `}` underlined the text
+              before it, and one on the text the `}` too
+            */
+            const brace = cursor.currentChar.index;
             const tokens = new Array<TokenWithOptionalSpan>;
             if (isNotBlank(text)) {
-              tokens.push({ type: TokenType.TEXT, parts: [text] });
+              tokens.push({ type: TokenType.TEXT, parts: [text], span: { start, end: brace } });
             }
-            tokens.push({ type: TokenType.BLOCK_CLOSE });
-            
+            tokens.push({ type: TokenType.BLOCK_CLOSE, span: { start: brace, end: brace + 1 } });
+
             retVal = { 
               state: LexerState.TEXT,
               tokens,
