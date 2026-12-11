@@ -13,6 +13,9 @@ type ReadToken = { type: TokenType, parts?: readonly (string | undefined)[], spa
 describe('Lexer', () => {
   it.each([
     ['a "<" followed by a space and a word', 'a < b', 2],
+    ['a "<" ending a text', 'a <', 2],
+    ['a "<" alone', '<', 0],
+    ['a "<" ending the content of an element', '<p>a <', 5],
     ['an opening tag cut at its name', '<p>x</p><div', 8],
     ['an interpolation never closed', '<p>x</p>{ a', 8],
     ['an interpolation opened at the end', '<p>x</p>{ a }{', 13],

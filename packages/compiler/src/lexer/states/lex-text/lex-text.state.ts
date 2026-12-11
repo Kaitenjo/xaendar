@@ -1,4 +1,4 @@
-import { AT_SIGN, CR, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE, SLASH } from '../../../costants/chars.constant.js';
+import { AT_SIGN, CR, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE } from '../../../costants/chars.constant.js';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model.js';
 import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
@@ -28,8 +28,12 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
     while (read) {
       switch (cursor.peek()) {
         case LESS_THAN:
-          // If after '<' we read a '/', we suppose we're approaching a ClosureTag, otherwise an OpenTag
-          const nextState = cursor.peek(1, { offset: 1 }) === SLASH ? LexerState.TAG_CLOSE : LexerState.TAG_OPEN_NAME;
+          /*
+            If after '<' we read a '/', we suppose we're approaching a ClosureTag, otherwise an OpenTag: also for a
+            '<' ending the input, which the state of the tag reports as a tag never closed. Peeking at the character
+            after it would end the text here, dropping the '<' without an error
+          */
+          const nextState = cursor.peekMatch('</') ? LexerState.TAG_CLOSE : LexerState.TAG_OPEN_NAME;
           retVal = { state: nextState }
           read = false;
           break;

@@ -24,6 +24,14 @@ describe('lexText', () => {
     });
   });
 
+  it('transitions to TAG_OPEN_NAME before a < ending the input, which that state reports: the < is not dropped', () => {
+    expect(lexText(new LexerCursor('hello <'), context)).toEqual({
+      state: LexerState.TAG_OPEN_NAME,
+      tokens: [{ type: TokenType.TEXT, parts: ['hello '] }]
+    });
+    expect(lexText(new LexerCursor('<'), context)).toEqual({ state: LexerState.TAG_OPEN_NAME });
+  });
+
   it('transitions to INTERPOLATION and pushes state before {', () => {
     const cursor = new LexerCursor('hello{value}');
     expect(lexText(cursor, context)).toEqual({
