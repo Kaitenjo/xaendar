@@ -1,4 +1,4 @@
-import { CSS_UNITS, parseStyleDeclarations, stylePriority, styleValue, toCssPropertyName } from '@xaendar/internals';
+import { CSS_UNITS, readStyleValue, stylePriority, styleValue, toCssPropertyName } from '@xaendar/internals';
 import type { ElementStyles } from '../../types/element-styles.type';
 
 /**
@@ -44,8 +44,9 @@ export function toStyleString(styles: ElementStyles): string | undefined {
  *
  * @param key - The name of the property, followed by its unit, if any.
  * @param value - The value, not empty.
- * @returns The declaration, `undefined` when the name or the value would end it and write other properties, or when a
- *   unit has nothing to measure.
+ * @returns The declaration, its value read back without its comments, `undefined` when the name or the value would not
+ *   stay that one declaration (see `readStyleValue`: ended by a `;`, or leaving open what takes in the declarations
+ *   joined after it), or when a unit has nothing to measure.
  * @throws If the key is not a style property, followed by a unit of CSS if any, nor a custom property.
  */
 function toDeclaration(key: string, value: string | number): string | undefined {
@@ -76,7 +77,7 @@ function toDeclaration(key: string, value: string | number): string | undefined 
     }
   }
 
-  const declaration = `${name}: ${written}`;
-  const parsed = parseStyleDeclarations(declaration);
-  return parsed?.length === 2 && parsed[0] === name && styleValue(parsed[1]) === styleValue(written.trim()) ? declaration : undefined;
+  // Read back as the declarations joined after it read it, without its comments
+  const read = readStyleValue(name, written);
+  return read === undefined ? undefined : `${name}: ${read}`;
 }

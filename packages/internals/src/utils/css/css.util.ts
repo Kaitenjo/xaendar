@@ -88,91 +88,281 @@ export const LINEAR_LOOKUP_LIMIT = 16;
 
 /**
  * Parses the text of a `style` attribute into its declarations, as a flat list of names and values
- * (`['display', 'flex', 'gap', '4px']`). The declarations are separated by `;` and the name from the value by the first
- * `:`, both outside parentheses and quotes, so that `url(a;b)`, `var(--x, a)` and `"a;b"` stay whole. The name of a
- * property that is not custom is lowercased, as CSS compares them, and a value keeps `!important`, normalized to
- * ` !important`. A declaration without name or value is left out, and a property declared
- * twice keeps its last value, as the browser does.
+ * (`['display', 'flex', 'gap', '4px']`), each property once, as the browser keeps it: its last declaration with
+ * `!important` if any, else its last one, at its place (see {@link readStyleDeclarations}, which keeps them all).
+ *
+ * N.B. A list keeping one value per property cannot keep a fallback (`height: 100vh; height: 100dvh`), which the
+ * browser resolves only reading the whole text: a style merged key by key keeps the last one.
  *
  * @param text - The text of the attribute.
  * @returns The names and the values, `undefined` when there are none.
  */
 export function parseStyleDeclarations(text: string): string[] | undefined {
+  const { declarations } = scanStyleDeclarations(text);
+  return declarations && keepLastDeclarations(declarations);
+}
+
+/**
+ * Reads the text of a `style` attribute into its declarations, as a flat list of names and values in the order they are
+ * written, a property declared twice included. The text is read as the tokenizer of CSS reads it:
+ * - the declarations are separated by `;` and the name from the value by the first `:`, both outside the blocks (`()`,
+ *   `[]`, `{}`, a function), the strings and the URLs without quotes, so that `url(a;b)`, `var(--x, a)`, `"a;b"` and
+ *   `{ a: b; c: d }` stay whole; a `}` ends nothing;
+ * - a comment is dropped from the name and the value, standing for a space, and so is the rest of the text after a
+ *   comment left open;
+ * - a string ends at its quote, or at a line break it does not escape, and a URL without quotes (`url(`, its name read
+ *   with its escapes) at its first `)` it does not escape, its quotes and parentheses included;
+ * - a block, a string or a URL left open is closed by the end of the text;
+ * - a declaration holding what makes the browser drop it whatever the property, a string ended by a line break, a bad
+ *   URL (holding a quote, a `(`, a white space or a character that cannot be printed: see {@link findCssUrlEnd}) or
+ *   a `)`, `]` or `}` closing no block, is left out, and so is one without name or value.
+ * The name of a property that is not custom is lowercased, as CSS compares them, its escapes decoded, and a value keeps
+ * `!important`, normalized to ` !important`.
+ *
+ * @param text - The text of the attribute.
+ * @returns The names and the values, `undefined` when there are none.
+ */
+export function readStyleDeclarations(text: string): string[] | undefined {
+  return scanStyleDeclarations(text).declarations;
+}
+
+/**
+ * Reads a value of a style property as it is given to `setProperty`, written into a `style` attribute (`name: value`)
+ * among other declarations, or into the block of a rule of a stylesheet: the value read back (see
+ * {@link readStyleDeclarations}), without its comments.
+ *
+ * N.B. In a rule, a value holding a brace outside its strings is left out: since CSS nests rules, the browser reads a
+ * declaration holding a `{}` block besides other values (`a: hover { color: red }`) as a rule styling other elements
+ * (`a:hover`), which the attribute cannot. So is a URL without quotes holding a `{`, a `[` or a `/*`, which a browser
+ * reading the name before its `url(` otherwise (see {@link NON_ASCII_NAME_CHARACTER}) reads as a function holding a
+ * block or a comment, taking in the rules after it. Do not let such a value into a rule.
+ *
+ * @param name - The name of the property, as {@link readStyleDeclarations} gives it.
+ * @param value - The value.
+ * @param rule - Whether the value is written into the block of a rule.
+ * @returns The value read back, `undefined` when it would not stay that one declaration: a `;` ends it, a comment, a
+ *   block, a string or a URL it leaves open, or a backslash it ends with, would take in the declarations after it, the
+ *   browser would drop it, or, in a rule, read a rule from it.
+ */
+export function readStyleValue(name: string, value: string, rule = false): string | undefined {
+  const { declarations, count, closed, nestsInRule } = scanStyleDeclarations(`${name}: ${value}`);
+  return closed && count === 1 && declarations?.length === 2 && declarations[0] === name && !endsWithBackslash(declarations[1]) && !(rule && nestsInRule) ? declarations[1] : undefined;
+}
+
+/**
+ * Tells whether a value ends with a backslash escaping nothing yet, which would escape the `;` written after it: one
+ * the text ends with, or one the white space after it was trimmed from (`a\ `).
+ *
+ * @param value - The value.
+ * @returns `true` when it ends with an odd number of backslashes.
+ */
+function endsWithBackslash(value: string): boolean {
+  let count = 0;
+  while (value[value.length - 1 - count] === '\\') {
+    count++;
+  }
+
+  return count % 2 === 1;
+}
+
+/**
+ * What {@link scanStyleDeclarations} reads of the text of a `style` attribute.
+ */
+type StyleDeclarationsScan = {
+  /**
+   * The names and the values of the declarations kept, in the order they are written.
+   */
+  readonly declarations: string[] | undefined;
+  /**
+   * The number of the declarations the `;` separate, the empty ones and the ones left out included.
+   */
+  readonly count: number;
+  /**
+   * Whether the text ends with no comment, block, string or URL left open.
+   */
+  readonly closed: boolean;
+  /**
+   * Whether the text holds what the block of a rule could read as a rule or a block taking in what follows (see
+   * {@link readStyleValue}): a brace outside its strings, or a `{`, a `[` or a `/*` in a URL without quotes.
+   */
+  readonly nestsInRule: boolean;
+};
+
+/**
+ * Reads the declarations of the text of a `style` attribute (see {@link readStyleDeclarations}), in a time linear in
+ * its length: a text bound to a style may come from a user.
+ *
+ * @param text - The text of the attribute.
+ * @returns What it holds.
+ */
+function scanStyleDeclarations(text: string): StyleDeclarationsScan {
   let declarations: string[] | undefined;
-  let start = 0;
-  let colon = -1;
-  let depth = 0;
+  let count = 0;
+  let closed = true;
+  let nestsInRule = false;
+  // The text of the declaration read up to `segment`, its comments standing for spaces
+  let written = '';
+  let segment = 0;
+  // The name of the declaration, as written, once its `:` is read
+  let name: string | undefined;
+  let invalid = false;
+  // The closing characters of the blocks open, the last one last
+  const closing = new Array<string>();
   let quote = '';
+  // The name written right before the character, its escapes decoded, which makes a `(` open a URL when it is `url`:
+  // past three characters it can no longer be, and is no longer read
+  let ident = '';
   for (let i = 0; i <= text.length; i++) {
     const char = text[i];
-    if (quote) {
+    if (quote && char !== undefined) {
       if (char === '\\') {
-        i++;
+        // An escape, of a line break too, which goes on with the string; at the end of the text it escapes nothing
+        if (i + 1 < text.length) {
+          i += text[i + 1] === '\r' && text[i + 2] === '\n' ? 2 : 1;
+        }
       } else if (char === quote) {
         quote = '';
+      } else if (isCssLineBreak(char)) {
+        // A bad string: the line break is a white space of the declaration
+        quote = '';
+        invalid = true;
       }
 
       continue;
     }
 
+    if (char === '\\' && !endsCssLine(text[i + 1])) {
+      const end = findCssEscapeEnd(text, i + 1);
+      if (ident.length < 4) {
+        ident = `${ident}${decodeCssEscape(text.slice(i + 1, end))}`;
+      }
+
+      i = end - 1;
+      continue;
+    }
+
+    if (char !== undefined && isCssNameCharacter(char)) {
+      if (ident.length < 4) {
+        ident = `${ident}${char}`;
+      }
+
+      continue;
+    }
+
+    if (char === '(' && ident.toLowerCase() === 'url' && !opensQuotedCssUrl(text, i + 1)) {
+      let end = findCssUrlEnd(text, i + 1);
+      if (end === -1) {
+        invalid = true;
+        end = skipBadCssUrl(text, i + 1);
+      } else {
+        nestsInRule ||= URL_NESTING.test(text.slice(i + 1, end));
+      }
+
+      ident = '';
+      if (end === text.length) {
+        // Left open: the end of the text closes it, and the next character read is the end
+        closed = false;
+        i = end - 1;
+      } else {
+        i = end;
+      }
+
+      continue;
+    }
+
+    // `#` and `@` start a hash or an at-keyword taking in the name that follows: `#url(` and `@url(` open no URL
+    ident = char === '#' || char === '@' ? char : '';
     switch (char) {
       case '"':
       case '\'':
         quote = char;
         break;
 
+      case '/':
+        if (text[i + 1] === '*') {
+          const end = text.indexOf('*/', i + 2);
+          written = `${written}${text.slice(segment, i)} `;
+          if (end === -1) {
+            // Left open, it takes in the rest of the text
+            closed = false;
+            segment = text.length;
+          } else {
+            segment = end + 2;
+          }
+
+          i = segment - 1;
+        }
+        break;
+
       case '(':
-        depth++;
+        closing.push(')');
+        break;
+
+      case '[':
+        closing.push(']');
+        break;
+
+      case '{':
+        closing.push('}');
+        nestsInRule = true;
         break;
 
       case ')':
-        depth && depth--;
+      case ']':
+      case '}':
+        nestsInRule ||= char === '}';
+        if (closing[closing.length - 1] === char) {
+          closing.pop();
+        } else {
+          invalid = true;
+        }
         break;
 
       case ':':
-        if (!depth && colon === -1) {
-          colon = i;
+        if (!closing.length && name === undefined) {
+          name = `${written}${text.slice(segment, i)}`;
+          written = '';
+          segment = i + 1;
         }
         break;
 
       case ';':
       case undefined:
-        if (!depth || char === undefined) {
-          declarations = addDeclaration(declarations, text, start, colon, i);
-          start = i + 1;
-          colon = -1;
-          depth = 0;
+        if (!closing.length || char === undefined) {
+          count++;
+          if (name !== undefined && !invalid) {
+            declarations = addDeclaration(declarations, name, `${written}${text.slice(segment, i)}`);
+          }
+
+          written = '';
+          segment = i + 1;
+          name = undefined;
+          invalid = false;
         }
         break;
     }
   }
 
-  return declarations && keepLastDeclarations(declarations);
+  return { declarations, count, closed: closed && !quote && !closing.length, nestsInRule };
 }
-
 /**
- * Adds a declaration of the text of a `style` attribute to the list (see {@link keepLastDeclarations}).
+ * Adds a declaration of the text of a `style` attribute to the list (see {@link readStyleDeclarations}).
  *
  * @param declarations - The declarations found so far.
- * @param text - The text of the attribute.
- * @param start - The offset the declaration starts at.
- * @param colon - The offset of the `:` separating its name from its value, `-1` when it has none.
- * @param end - The offset the declaration ends at.
+ * @param writtenName - The name, as written, its comments standing for spaces.
+ * @param writtenValue - The value, as written, its comments standing for spaces.
  * @returns The declarations.
  */
-function addDeclaration(declarations: string[] | undefined, text: string, start: number, colon: number, end: number): string[] | undefined {
-  if (colon === -1) {
-    return declarations;
-  }
-
-  const written = text.slice(start, colon).trim();
-  const trimmed = text.slice(colon + 1, end).trim();
+function addDeclaration(declarations: string[] | undefined, writtenName: string, writtenValue: string): string[] | undefined {
+  const trimmedName = writtenName.trim();
+  const trimmed = writtenValue.trim();
   const important = findImportant(trimmed);
   const value = important === -1 ? trimmed : `${trimmed.slice(0, important)} !important`;
-  if (!written || !value || value === ' !important') {
+  if (!trimmedName || !value || value === ' !important') {
     return declarations;
   }
 
+  const written = trimmedName.includes('\\') ? decodeCssEscapes(trimmedName) : trimmedName;
   const name = written.startsWith('--') ? written : written.toLowerCase();
   if (!declarations) {
     return [name, value];
@@ -183,45 +373,68 @@ function addDeclaration(declarations: string[] | undefined, text: string, start:
 }
 
 /**
- * Keeps of the declarations of a property declared more than once the last one, at its place, in a time linear in their
- * number: the names are looked up at the even indexes only, since a value can be written as a name
- * (`will-change: transform`).
+ * Keeps of the declarations of a property declared more than once the one the browser applies, at its place: the last
+ * one with `!important` if any, else the last one. In a time linear in their number: the names are looked up at the
+ * even indexes only, since a value can be written as a name (`will-change: transform`).
  *
- * @param declarations - The names and the values, in the order they are written.
+ * @param declarations - The names and the values, in the order they are written, a value with `!important` ending with
+ *   ` !important` (see {@link addDeclaration}).
  * @returns The declarations, each property once.
  */
 function keepLastDeclarations(declarations: string[]): string[] {
-  if (declarations.length <= LINEAR_LOOKUP_LIMIT * 2) {
-    for (let i = declarations.length - 2; i > 0; i -= 2) {
-      const name = declarations[i];
-      for (let j = i - 2; j >= 0; j -= 2) {
-        if (declarations[j] === name) {
-          declarations.splice(j, 2);
-          i -= 2;
-        }
+  let winners: Map<string, number> | undefined;
+  if (declarations.length > LINEAR_LOOKUP_LIMIT * 2) {
+    winners = new Map<string, number>();
+    for (let i = 0; i < declarations.length; i += 2) {
+      const winner = winners.get(declarations[i]);
+      if (winner === undefined || isImportant(declarations, i) || !isImportant(declarations, winner)) {
+        winners.set(declarations[i], i);
       }
     }
-
-    return declarations;
   }
 
-  const last = new Map<string, number>();
+  let kept: string[] | undefined;
   for (let i = 0; i < declarations.length; i += 2) {
-    last.set(declarations[i], i);
-  }
-
-  if (last.size * 2 === declarations.length) {
-    return declarations;
-  }
-
-  const kept = new Array<string>();
-  for (let i = 0; i < declarations.length; i += 2) {
-    if (last.get(declarations[i]) === i) {
-      kept.push(declarations[i], declarations[i + 1]);
+    if (winners ? winners.get(declarations[i]) === i : isApplied(declarations, i)) {
+      kept?.push(declarations[i], declarations[i + 1]);
+    } else {
+      kept ??= declarations.slice(0, i);
     }
   }
 
-  return kept;
+  return kept ?? declarations;
+}
+
+/**
+ * Tells whether the browser applies a declaration of a short list (see {@link keepLastDeclarations}): none of the
+ * other declarations of its property comes after it with the same priority or a higher one, nor before it with a
+ * higher one.
+ *
+ * @param declarations - The names and the values.
+ * @param index - The index of the name of the declaration.
+ * @returns `true` when it is the one applied.
+ */
+function isApplied(declarations: string[], index: number): boolean {
+  const name = declarations[index];
+  const important = isImportant(declarations, index);
+  for (let j = 0; j < declarations.length; j += 2) {
+    if (j !== index && declarations[j] === name && (j > index ? isImportant(declarations, j) || !important : isImportant(declarations, j) && !important)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Tells whether a declaration of the list is declared with `!important`.
+ *
+ * @param declarations - The names and the values, a value with `!important` ending with ` !important`.
+ * @param index - The index of the name of the declaration.
+ * @returns `true` for a declaration with `!important`.
+ */
+function isImportant(declarations: string[], index: number): boolean {
+  return declarations[index + 1].endsWith(' !important');
 }
 
 /**
@@ -259,4 +472,245 @@ export function styleValue(value: string): string {
 function findImportant(value: string): number {
   const bang = value.lastIndexOf('!');
   return bang !== -1 && value.slice(bang + 1).trim().toLowerCase() === 'important' ? value.slice(0, bang).trimEnd().length : -1;
+}
+
+/**
+ * What a URL without quotes holds that a function would read as a block or a comment (see {@link readStyleValue}).
+ */
+const URL_NESTING = /[{[]|\/\*/;
+
+/**
+ * A hexadecimal digit, of an escape of CSS.
+ */
+const HEX_DIGIT = /^[0-9a-f]$/i;
+
+/**
+ * The character an escape of CSS writing the code of no character stands for: U+FFFD.
+ */
+const REPLACEMENT_CHARACTER = String.fromCharCode(0xfffd);
+
+/**
+ * A character of ASCII that can be part of a name of CSS: a letter, a digit, `-` or `_`.
+ */
+const NAME_CHARACTER = /^[\w-]$/;
+
+/**
+ * A code unit outside ASCII that can be part of a name of CSS: a non-ASCII ident code point of CSS Syntax, a surrogate
+ * standing for a code point past U+FFFF, all of which are.
+ *
+ * N.B. Deliberate: CSS Syntax took any character outside ASCII before, and older browsers still do. `×url(` is then a
+ * function for one, a delimiter followed by a URL for the other: the name ends there, so that a value is kept only when
+ * both readings stay in the declaration (a URL without quotes ends at the `)` a function would end at). Do not take
+ * every character outside ASCII again.
+ */
+const NON_ASCII_NAME_CHARACTER = /^(?:‌|‍|[·À-ÖØ-öø-ͽͿ-῿‿⁀⁰-↏Ⰰ-⿯、-\uDFFF豈-﷏ﷰ-�])$/;
+
+/**
+ * Tells whether a character is a white space of CSS: a space, a tab, a line feed, a carriage return or a form feed.
+ *
+ * @param char - The character, `undefined` past the end of the text.
+ * @returns `true` for a white space.
+ */
+function isCssWhitespace(char: string | undefined): boolean {
+  return char === ' ' || char === '\t' || isCssLineBreak(char);
+}
+
+/**
+ * Tells whether a character is a line break of CSS: a line feed, a carriage return or a form feed.
+ *
+ * @param char - The character, `undefined` past the end of the text.
+ * @returns `true` for a line break.
+ */
+function isCssLineBreak(char: string | undefined): boolean {
+  return char === '\n' || char === '\r' || char === '\f';
+}
+
+/**
+ * Tells whether a character ends a line in CSS, which neither an escape nor a string may hold: the end of the text, a
+ * line feed, a carriage return or a form feed.
+ *
+ * @param char - The character, `undefined` past the end of the text.
+ * @returns `true` when it ends a line.
+ */
+function endsCssLine(char: string | undefined): boolean {
+  return char === undefined || isCssLineBreak(char);
+}
+
+/**
+ * Finds the end of an escape of CSS, after its backslash: up to six hexadecimal digits with the white space following
+ * them, a carriage return and a line feed counting as one, or a single character.
+ *
+ * @param text - The text.
+ * @param start - The position after the backslash, of a character ending no line.
+ * @returns The position after the escape.
+ */
+function findCssEscapeEnd(text: string, start: number): number {
+  let end = start;
+  while (end < text.length && end - start < 6 && HEX_DIGIT.test(text[end])) {
+    end++;
+  }
+
+  if (end === start) {
+    return start + 1;
+  }
+
+  if (text[end] === '\r' && text[end + 1] === '\n') {
+    return end + 2;
+  }
+
+  return isCssWhitespace(text[end]) ? end + 1 : end;
+}
+
+/**
+ * Decodes an escape of CSS (see {@link findCssEscapeEnd}), as the tokenizer does: the character of the code its
+ * hexadecimal digits write, U+FFFD for a code no character has, or the character escaped.
+ *
+ * @param escape - The escape, without its backslash.
+ * @returns The character.
+ */
+function decodeCssEscape(escape: string): string {
+  if (!HEX_DIGIT.test(escape[0])) {
+    return escape;
+  }
+
+  const code = parseInt(escape, 16);
+  return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? REPLACEMENT_CHARACTER : String.fromCodePoint(code);
+}
+
+/**
+ * Decodes the escapes of a name of CSS (see {@link decodeCssEscape}); a backslash before a line break escapes nothing.
+ *
+ * @param text - The name.
+ * @returns The name decoded.
+ */
+function decodeCssEscapes(text: string): string {
+  let decoded = '';
+  let start = 0;
+  for (let i = text.indexOf('\\'); i !== -1; i = text.indexOf('\\', i)) {
+    if (endsCssLine(text[i + 1])) {
+      i++;
+      continue;
+    }
+
+    const end = findCssEscapeEnd(text, i + 1);
+    decoded = `${decoded}${text.slice(start, i)}${decodeCssEscape(text.slice(i + 1, end))}`;
+    start = end;
+    i = end;
+  }
+
+  return `${decoded}${text.slice(start)}`;
+}
+
+/**
+ * Tells whether a character can be part of a name of CSS: a letter, a digit, `-`, `_`, or a character outside of
+ * ASCII CSS Syntax counts as such (see {@link NON_ASCII_NAME_CHARACTER}).
+ *
+ * @param char - The character, a code unit.
+ * @returns `true` for a character of a name.
+ */
+function isCssNameCharacter(char: string): boolean {
+  return NAME_CHARACTER.test(char) || NON_ASCII_NAME_CHARACTER.test(char);
+}
+
+/**
+ * Tells whether the URL `url(` opens holds its address between quotes, the first character after its white spaces
+ * being one: CSS reads it as a function holding a string.
+ *
+ * @param text - The text.
+ * @param start - The position after the `(`.
+ * @returns `true` for a URL between quotes.
+ */
+function opensQuotedCssUrl(text: string, start: number): boolean {
+  let i = start;
+  while (isCssWhitespace(text[i])) {
+    i++;
+  }
+
+  return text[i] === '"' || text[i] === '\'';
+}
+
+/**
+ * Finds the `)` ending a URL without quotes, as the tokenizer of CSS reads it: its address up to the white spaces before
+ * the `)`, if any. A quote, a `(`, a character that cannot be printed, an escape ending a line or a white space before
+ * other characters make it a bad URL, which CSS ends at its next `)` whatever it is in, a string included (see
+ * {@link skipBadCssUrl}).
+ *
+ * @param text - The text.
+ * @param start - The position after the `(`.
+ * @returns The position of the `)`, the length of the text for a URL left open, `-1` for a bad URL.
+ */
+function findCssUrlEnd(text: string, start: number): number {
+  let i = start;
+  while (isCssWhitespace(text[i])) {
+    i++;
+  }
+
+  for (; i < text.length; i++) {
+    const char = text[i];
+    switch (char) {
+      case ')':
+        return i;
+
+      case '"':
+      case '\'':
+      case '(':
+        return -1;
+
+      case '\\':
+        if (endsCssLine(text[i + 1])) {
+          return text[i + 1] === undefined ? text.length : -1;
+        }
+
+        i++;
+        break;
+
+      default:
+        if (isNonPrintable(char.charCodeAt(0))) {
+          return -1;
+        }
+
+        if (isCssWhitespace(char)) {
+          while (isCssWhitespace(text[i])) {
+            i++;
+          }
+
+          return text[i] === ')' || i === text.length ? i : -1;
+        }
+    }
+  }
+
+  return text.length;
+}
+
+/**
+ * Finds the end of a bad URL (see {@link findCssUrlEnd}), as the tokenizer of CSS reads what is left of it: its first
+ * `)` it does not escape.
+ *
+ * @param text - The text.
+ * @param start - The position after the `(`.
+ * @returns The position of the `)`, the length of the text when it has none.
+ */
+function skipBadCssUrl(text: string, start: number): number {
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === ')') {
+      return i;
+    }
+
+    if (text[i] === '\\' && !endsCssLine(text[i + 1])) {
+      i++;
+    }
+  }
+
+  return text.length;
+}
+
+/**
+ * Tells whether a character cannot be printed, which makes a URL without quotes holding it a bad URL: a control but the
+ * white spaces (U+0000 to U+0008, U+000B, U+000E to U+001F), or DELETE.
+ *
+ * @param code - The code of the character.
+ * @returns `true` for a character that cannot be printed.
+ */
+function isNonPrintable(code: number): boolean {
+  return code <= 0x08 || code === 0x0b || (code >= 0x0e && code <= 0x1f) || code === 0x7f;
 }

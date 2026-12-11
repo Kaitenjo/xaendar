@@ -1,4 +1,4 @@
-import { parseStyleDeclarations, stylePriority, styleValue } from '@xaendar/internals';
+import { parseStyleDeclarations, readStyleValue, stylePriority, styleValue } from '@xaendar/internals';
 import { ServerAttributeModel } from '../server-attribute-model/server-attribute-model';
 import type { AttributeOwner } from '../types/attribute-owner.type';
 
@@ -65,8 +65,9 @@ function toPropertyName(key: string): string {
  * The inline style of an element of the server DOM: the members of `CSSStyleDeclaration` the runtime uses, which read and
  * write the `style` attribute as a browser serializes it, the declarations in order, each one `name: value;`, followed by
  * `!important` for a property set with that priority, separated by a space. The attribute is read as the runtime parses
- * a `style` string (see `parseStyleDeclarations`), so a `;` inside parentheses or quotes stays in its value, once, and
- * written once it is read (see `ServerAttributeModel`).
+ * a `style` string (see `parseStyleDeclarations`), so a `;` inside a block, a string or a URL stays in its value, each
+ * property once (the one the browser applies: a fallback written before it is not kept), and written once it is read
+ * (see `ServerAttributeModel`).
  */
 export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, string>> {
   /**
@@ -135,10 +136,12 @@ export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, str
   /**
    * Sets a property, keeping its place when the attribute declares it already, or removes it for an empty value.
    *
-   * N.B. A value that would not stay a single declaration of the attribute (`red; position: fixed`, `red;`, `red(`) is ignored,
-   * as a browser's `setProperty` rejects it: a value bound to a single key may come from a user, and joined into the
-   * text of the attribute it would end its declaration and add others, which the browser then adopts as they are, since
-   * hydration does not write a value already present. Do not write such a value into the attribute.
+   * N.B. A value that would not stay a single declaration of the attribute (`red; position: fixed`, `red;`, `red(`,
+   * `red /*`, `red\`) is ignored, as a browser's `setProperty` rejects it, and so is one holding its priority
+   * (`red !important`): a value bound to a single key may come from a user, and joined into the text of the attribute
+   * it would end its declaration and add others, which the browser then adopts as they are, since hydration does not
+   * write a value already present. Do not write such a value into the attribute. A value is kept as the browser reads
+   * it, without its comments (see `readStyleValue`).
    *
    * @param property - The name of the property.
    * @param value - The value.
@@ -150,8 +153,10 @@ export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, str
       return;
     }
 
-    if (this._isSingleDeclaration(property, value)) {
-      this._change().set(property, priority === 'important' ? `${value} !important` : value);
+    // As the attribute names it: CSS compares the names of the properties that are not custom in lower case
+    const read = readStyleValue(property.startsWith('--') ? property : property.toLowerCase(), value);
+    if (read !== undefined && !stylePriority(read)) {
+      this._change().set(property, priority === 'important' ? `${read} !important` : read);
     }
   }
 
@@ -202,20 +207,5 @@ export class ServerStyleDeclaration extends ServerAttributeModel<Map<string, str
     }
 
     return parts.join(' ');
-  }
-
-  /**
-   * Tells whether a value of a property, written into the attribute, is read back as that one declaration, leaving the
-   * next one whole: no `;` outside parentheses and quotes ends it, and no parenthesis or quote left open takes in the
-   * declarations after it.
-   *
-   * @param property - The name of the property.
-   * @param value - The value.
-   * @returns `true` when the attribute would hold the property, with the value, and the declaration after it.
-   */
-  private _isSingleDeclaration(property: string, value: string): boolean {
-    // A declaration of another name follows the value, to find what it leaves open
-    const parsed = parseStyleDeclarations(`${property}: ${value}; ${property}-: 0`);
-    return parsed?.length === 4 && parsed[1] === value.trim();
   }
 }

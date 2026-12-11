@@ -954,6 +954,17 @@ describe('renderToString', () => {
       expect(html.replace(/<script nonce="n&quot;1">\(.*?<\/script>/s, '')).toBe(`<styled-card><template shadowrootmode="open"><style nonce="n&quot;1">:host { display: block }</style>${serverStyle('n&quot;1', 'color: red;', 'width: 4px;')}<p data-xd-style="0">a</p><i data-xd-style="0"></i><b data-xd-style="1"></b><span></span></template></styled-card>`);
     });
 
+    it('moves into the rule the declarations of a static style as the browser reads them, its comments dropped, each property once as the browser writes it', async () => {
+      /**
+       * A component styling an element with a comment and a fallback.
+       */
+      class CommentedElement extends CustomElement { }
+      customElements.define('commented-card', CommentedElement);
+      _defineServerRender(CommentedElement, await compile('<p style="color: red; /* note */ background: blue; height: 100vh; height: 100dvh"></p>'));
+
+      expect(await renderToString(CommentedElement)).toBe(`<commented-card><template shadowrootmode="open">${serverStyle('', 'color: red; background: blue; height: 100dvh;')}<p data-xd-style="0"></p></template></commented-card>`);
+    });
+
     it('moves the inline style of the root of a page into a <style> right before it, and the one of a component into the <style> of the shadow root rendering it', async () => {
       const childMetadata: DecoratorMetadataObject = {};
       declareHostAttribute('style.color', 'color', childMetadata);

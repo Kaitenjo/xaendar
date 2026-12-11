@@ -114,6 +114,35 @@ describe('ServerStyleDeclaration', () => {
     expect(style.cssText).toBe('color: blue; background: url("a;b");');
   });
 
+  it('ignores a value leaving open a comment or ending with a backslash, and one holding its priority', () => {
+    const style = new ServerStyleDeclaration(ownerWith('color: blue;'));
+
+    style.setProperty('color', 'red /*');
+    style.setProperty('width', '1px\\');
+    style.setProperty('top', '1px !important');
+    style.setProperty('--x', 'a) b');
+
+    expect(style.cssText).toBe('color: blue;');
+  });
+
+  it('keeps a value as the browser reads it, without its comments, for a name in any case', () => {
+    const style = new ServerStyleDeclaration(ownerWith(''));
+
+    style.setProperty('color', 'red /* note */');
+    style.setProperty('Width', '1px', 'important');
+
+    expect(style.cssText).toBe('color: red; Width: 1px !important;');
+  });
+
+  it('reads each property once, as the browser applies it: the last one with !important, else the last one', () => {
+    const style = new ServerStyleDeclaration(ownerWith('color: red !important; /* note */ color: blue; height: 100vh; height: 100dvh'));
+
+    expect(style.getPropertyValue('color')).toBe('red');
+    expect(style.getPropertyPriority('color')).toBe('important');
+    expect(style.getPropertyValue('height')).toBe('100dvh');
+    expect(style.length).toBe(2);
+  });
+
   it('keeps a ; inside parentheses or quotes in its value', () => {
     const owner = ownerWith('background: url(a;b.png); content: "x;y";');
     const style = new ServerStyleDeclaration(owner);

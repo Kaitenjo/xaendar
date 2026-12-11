@@ -41,6 +41,15 @@ describe('toStyleString', () => {
       .toBe('top: 0');
   });
 
+  it('leaves out a value leaving open what would take in the declarations after it, or ending with a backslash', () => {
+    expect(toStyleString({ color: 'red /*', content: '"a', width: 'calc(1px', '--a': 'url(a', '--b': 'x\\', top: 0 })).toBe('top: 0');
+  });
+
+  it('writes a value as the browser reads it, without its comments', () => {
+    expect(toStyleString({ color: 'red /* note */', '--w': '1px /* a */ !important', content: '"/* kept */"' }))
+      .toBe('color: red; --w: 1px !important; content: "/* kept */"');
+  });
+
   it('throws for a key that is not a style property, or a unit that CSS does not have', () => {
     expect(() => toStyleString({ 'font size': '1px' })).toThrow('"font size" names no style property');
     expect(() => toStyleString({ 'width.pixels': 1 })).toThrow('sets width in "pixels", which is not a unit of CSS');

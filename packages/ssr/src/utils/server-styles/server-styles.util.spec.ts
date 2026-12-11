@@ -50,7 +50,9 @@ describe('server styles', () => {
     });
 
     it('leaves out a declaration whose name is no property', () => {
-      expect(blockOf('}p{color: red; color: blue')).toBe('color: blue;');
+      expect(blockOf('}p; color: blue')).toBe('color: blue;');
+      // The { opens a block taking in the rest of the text, as CSS reads it
+      expect(blockOf('}p{color: red; color: blue')).toBeUndefined();
       expect(blockOf('9x: 1; a b: 2; --: 3')).toBeUndefined();
     });
 
@@ -58,7 +60,6 @@ describe('server styles', () => {
       const values = [
         'red} p {color: blue',
         'red{',
-        'red /* comment',
         '"open',
         '\'open',
         '"a\nb"',
@@ -68,15 +69,32 @@ describe('server styles', () => {
         'a]',
         '[a',
         'red\\',
-        'red\\\n',
-        // An escaped quote opens no string in CSS, while the parser of the attribute reads one, keeping the ;
-        'a\\"; b"'
+        'red\\\n'
       ];
       for (let i = 0; i < values.length; i++) {
         expect(blockOf(`color: ${values[i]}`), values[i]).toBeUndefined();
       }
 
       expect(blockOf('color: red}; width: 1px')).toBe('width: 1px;');
+      // An escaped quote opens no string, as CSS reads it: the ; ends the value
+      expect(blockOf('color: a\\"; b"')).toBe('color: a\\";');
+    });
+
+    it('drops the comments of the declarations, one left open with the rest of the text', () => {
+      expect(blockOf('color: red; /* note */ background: blue /* a; b */ !important; width: 1px /* open; height: 2px')).toBe('color: red; background: blue !important; width: 1px;');
+    });
+
+    it('keeps the declarations of a property declared twice, in their order, for the browser to apply the one it reads', () => {
+      expect(blockOf('height: 100vh; height: 100dvh; color: red !important; color: blue')).toBe('height: 100vh; height: 100dvh; color: red !important; color: blue;');
+    });
+
+    it('leaves out a value holding a brace, which the browser could read as a rule nested into the one of the element', () => {
+      const values = ['hover { background: red }', '{ a: b }', 'a{b}', 'url({)', 'url([)', 'url(/*)', '\u00D7url({)'];
+      for (let i = 0; i < values.length; i++) {
+        expect(blockOf(`a: ${values[i]}`), values[i]).toBeUndefined();
+      }
+
+      expect(blockOf('content: "{}"; background: url(a.png)')).toBe('content: "{}"; background: url(a.png);');
     });
 
     it('leaves out a URL without quotes holding what makes CSS end it at its first parenthesis, which opens no string there', () => {
@@ -102,10 +120,14 @@ describe('server styles', () => {
     });
 
     it('reads url after # or @ as the name of a hash or an at-keyword, whose ( opens a block where comments and strings count', () => {
-      const values = ['#url(/*)"*/);}*{background:red}"', '@url(/*)"*/);}*{background:red}"', '#url({)', '#\\75rl(/*)', '@\\000075rl(/*)'];
+      const values = ['#url({)', '#\\75rl(/*)', '@\\000075rl(/*)', '#url("a)'];
       for (let i = 0; i < values.length; i++) {
         expect(blockOf(`color: ${values[i]}`), values[i]).toBeUndefined();
       }
+
+      // The comment is dropped, its quote with it
+      expect(blockOf('color: #url(/*)"*/);}*{background:red}"')).toBe('color: #url( );');
+      expect(blockOf('color: @url(/*)"*/)')).toBe('color: @url( );');
 
       expect(blockOf('background: # url(a)')).toBe('background: # url(a);');
     });
