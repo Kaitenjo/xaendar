@@ -38,9 +38,11 @@ import { LexerTransitionFunction } from '../types/transition-function/transition
 
 /**
  * The states reading a construct that emit its first token only once it is read whole: the input ending while one of
- * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}).
+ * them reads would drop the construct with no token telling the parser of it (see {@link Lexer.tokenize}). So does the
+ * cast closing an interpolation or a parameter of an event: the token of the expression it casts is emitted, which
+ * reads as a whole interpolation, and nothing tells the parser the cast, and the `}` after it, were never read.
  */
-const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION, LexerState.IMPORT]);
+const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([LexerState.TAG_OPEN_NAME, LexerState.TAG_CLOSE, LexerState.INTERPOLATION, LexerState.CAST, LexerState.IMPORT]);
 
 /**
  * Utility class that emulates a cursor navigating through a template string.
@@ -228,9 +230,9 @@ export class Lexer {
         if (isError && err.cause === endOfFile) {
           eof = true;
           /*
-            A tag name, a closing tag or an interpolation the input ends inside of has emitted no token yet: the parser
-            would never know of it. The other constructs have emitted their opening token, and the parser reports
-            what they miss
+            A tag name, a closing tag, an interpolation or a cast the input ends inside of has emitted no token yet:
+            the parser would never know of it. The other constructs have emitted their opening token, and the parser
+            reports what they miss
           */
           if (UNANNOUNCED_STATES.has(this._state)) {
             this._unclosedStart = stateStartIndex;

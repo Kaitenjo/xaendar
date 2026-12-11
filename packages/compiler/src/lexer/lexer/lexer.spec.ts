@@ -16,6 +16,10 @@ describe('Lexer', () => {
     ['an opening tag cut at its name', '<p>x</p><div', 8],
     ['an interpolation never closed', '<p>x</p>{ a', 8],
     ['an interpolation opened at the end', '<p>x</p>{ a }{', 13],
+    ['the cast of an interpolation never closed', '<p>x</p>{ a as string', 11],
+    ['the cast of an interpolation never closed, before other content', '{ a as string\n<p>text</p>', 3],
+    ['the cast of a bound value never closed', '<p title="{ a as string', 13],
+    ['the cast of a parameter of an event never closed', '<p (click)="go($event as MouseEvent', 21],
     ['a closing tag never closed', '<p>x</p></p', 8],
     ['an @import list never closed', "@import { Foo from './foo';\n<p>text</p>", 8],
     ['a lazy @import list never closed', '<p>x</p>@import lazy { Foo', 16]
@@ -32,6 +36,14 @@ describe('Lexer', () => {
 
     expect(error).toBeUndefined();
     expect(tokens.map(({ type }) => type)).toEqual([TokenType.TAG_OPEN_NAME, TokenType.TAG_OPEN_END, TokenType.TEXT, TokenType.TAG_CLOSE_NAME]);
+  });
+
+  it('ends in the cast of a template ending inside one while tolerant, the expression it casts read', () => {
+    const { tokens, state, error } = new Lexer('<p>x</p>{ a as str').tokenizeTolerant();
+
+    expect(error).toBeUndefined();
+    expect(state).toBe(LexerState.CAST);
+    expect(tokens.at(-1)).toMatchObject({ type: TokenType.INTERPOLATION_EXPRESSION, parts: ['a'] });
   });
 
   it.each([
