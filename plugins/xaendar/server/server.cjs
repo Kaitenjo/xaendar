@@ -24558,6 +24558,7 @@ function lexText(cursor, context) {
   let text = "";
   let lineBreak = false;
   let retVal;
+  const start = cursor.currentChar.index + 1;
   try {
     while (read) {
       switch (cursor.peek()) {
@@ -24582,11 +24583,12 @@ function lexText(cursor, context) {
         case RIGHT_BRACE:
           if (context.history[context.history.length - 1] === "flow-control-block" /* FLOW_CONTROL_BLOCK */) {
             cursor.advance();
+            const brace = cursor.currentChar.index;
             const tokens = new Array();
             if (isNotBlank(text)) {
-              tokens.push({ type: 0 /* TEXT */, parts: [text] });
+              tokens.push({ type: 0 /* TEXT */, parts: [text], span: { start, end: brace } });
             }
-            tokens.push({ type: 20 /* BLOCK_CLOSE */ });
+            tokens.push({ type: 20 /* BLOCK_CLOSE */, span: { start: brace, end: brace + 1 } });
             retVal = {
               state: "text" /* TEXT */,
               tokens,
@@ -32130,7 +32132,6 @@ function findWrittenParts(source, offset) {
 }
 
 // ../packages/compiler/src/lexer/utils/expression-context/expression-context.utils.ts
-var PARTIAL_IDENTIFIER = /[\w$]*$/;
 var PLACEHOLDER = "__xaendarCompletion__";
 var WITHOUT_EXPRESSION = /* @__PURE__ */ new Set([36 /* CATCH */, 39 /* ERROR */, 34 /* PLACEHOLDER */, 38 /* LOADING */]);
 function getExpressionContext(source, offset) {
@@ -32140,8 +32141,8 @@ function getExpressionContext(source, offset) {
   if (error) {
     return void 0;
   }
-  const partial = PARTIAL_IDENTIFIER.exec(before)[0];
-  const span = { start: offset - partial.length, end: offset };
+  const span = { start: findIdentifierStart(before), end: offset };
+  const partial = before.slice(span.start);
   const head = `${before}${partial ? "" : PLACEHOLDER}`;
   const lastToken = tokens.findLast((token) => token.type !== 42 /* EOF */);
   switch (lexer.state) {
@@ -32190,6 +32191,13 @@ function getExpressionContext(source, offset) {
     default:
       return void 0;
   }
+}
+function findIdentifierStart(text) {
+  let start = text.length;
+  while (start > 0 && isIdentifierChar(text.charCodeAt(start - 1))) {
+    start--;
+  }
+  return start;
 }
 function closeExpression(source, start, offset, terminator) {
   const scanner = new ExpressionScanner();
@@ -32528,12 +32536,16 @@ function findOpenBlock(tokens, end) {
 }
 function getClosedBlockKeyword(tokens) {
   const last = tokens.length - 1;
-  return tokens[last]?.type === 20 /* BLOCK_CLOSE */ ? getBlockKeyword(tokens, findOpenBlock(tokens, last)) : void 0;
+  const open = tokens[last]?.type === 20 /* BLOCK_CLOSE */ ? findOpenBlock(tokens, last) : -1;
+  return open === -1 ? void 0 : getBlockKeyword(tokens, open);
 }
 function getDeferBlocks(tokens) {
   const written = /* @__PURE__ */ new Set();
   for (let end = tokens.length - 1; tokens[end]?.type === 20 /* BLOCK_CLOSE */; ) {
     const open = findOpenBlock(tokens, end);
+    if (open === -1) {
+      return void 0;
+    }
     const keyword = getBlockKeyword(tokens, open);
     if (keyword === 37 /* DEFER */) {
       return written;
