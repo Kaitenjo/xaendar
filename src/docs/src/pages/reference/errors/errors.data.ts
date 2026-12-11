@@ -310,6 +310,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] "Style" is read by the parser of the browser in lower case, and a template names style so: write style',
+    page: 'templates/overview'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] The encoding of an <annotation-xml> decides whether the browser reads its content as HTML or as MathML: write it as a static attribute, e.g. encoding="text/html"',
     page: 'templates/overview'
   },

@@ -5016,7 +5016,7 @@
       "fix": "Spostalo dentro le graffe dello @switch a cui appartiene."
     },
     "[Parser] Attribute \"title\" is bound more than once on <p>": {
-      "cause": "Lo stesso attributo scritto sia fuori sia dentro un binding condizionale.",
+      "cause": "Lo stesso attributo scritto due volte su un elemento, oppure sia fuori sia dentro un binding condizionale. Su un elemento nativo due nomi che differiscono solo per le maiuscole (id e ID) sono lo stesso attributo: il parser del browser legge il nome in qualsiasi forma e tiene il primo.",
       "fix": "Legalo solo dentro la condizione, in ogni ramo che ne ha bisogno."
     },
     "[Parser] Class \"on\" is bound more than once on <p>": {
@@ -5082,6 +5082,10 @@
     "[Parser] <b> cannot be written inside <textarea>, whose content the HTML parser reads as text: its tags would be text in the HTML of the server. Write text and interpolations only": {
       "cause": "Un elemento dentro <textarea>, <title>, un elemento raw text (<xmp>, <iframe>…) o un <noscript>, il cui contenuto il parser HTML legge come testo (un <noscript> nel browser che esegue gli script, quello che idrata la pagina): il browser che renderizza il template crea l’elemento, mentre l’HTML del server ne contiene i tag come testo, che l’idratazione non può adottare.",
       "fix": "Scrivi solo testo e interpolazioni, calcolando il testo con un’espressione, ad esempio <textarea>{ bold ? '*' + text + '*' : text }</textarea>, o sposta l’elemento fuori."
+    },
+    "[Parser] \"Style\" is read by the parser of the browser in lower case, and a template names style so: write style": {
+      "cause": "Un attributo di un elemento che chiama class, style, part o il prefisso attr. con lettere maiuscole (Style=\"…\", CLASS=\"…\", Class.active, ATTR.title). Il parser del browser legge il nome di un attributo in qualsiasi forma, quindi l’HTML del server conterrebbe un attributo style che il template non ha unito, o due attributi class di cui il browser tiene il primo, mentre un template legge questi nomi solo in minuscolo.",
+      "fix": "Scrivi il nome come indica il messaggio: class, style, part e attr. in minuscolo. Gli input di una direttiva mantengono le loro maiuscole."
     },
     "[Parser] <DIV> is read by the parser of the browser as <div>: write <div>": {
       "cause": "Un tag scritto diversamente da come il parser del browser chiama l’elemento: un elemento HTML o MathML non in minuscolo (<DIV>, <SVG>, <My-Card>), un elemento SVG non chiamato come lo chiama il parser (<clippath> per <clipPath>, <foreignobject>). Il browser dà il proprio nome all’elemento scritto dal server, mentre il codice che renderizza il template creerebbe l’elemento come è scritto, che nessuno stile, query o idratazione trova, o un elemento HTML che non disegna nulla per un <SVG>.",
