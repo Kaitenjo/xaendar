@@ -213,7 +213,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] Attribute "title" is bound more than once on <p>`
 
-- **Cause:** The same attribute written twice on an element, or both outside and inside a conditional binding. On a native element two names differing only by their case (id and ID) are the same attribute: the parser of the browser reads the name in any case and keeps the first.
+- **Cause:** The same attribute written twice on an element, or both outside and inside a conditional binding. On a native element two names differing only by the case of their ASCII letters (id and ID) are the same attribute: the parser of the browser reads them in lower case and keeps the first (data-É and data-é stay two).
 - **Fix:** Bind it only inside the condition, in every branch that needs it.
 
 ### `[Parser] Class "on" is bound more than once on <p>`
