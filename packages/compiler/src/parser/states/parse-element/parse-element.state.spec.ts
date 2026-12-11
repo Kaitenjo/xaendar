@@ -238,7 +238,7 @@ describe('parseElement', () => {
       ['ATTR.title="a"', 'ATTR.title', 'attr', 'attr.title'],
       ['Attr.Title="{ a() }"', 'Attr.Title', 'attr', 'attr.Title']
     ])('rejects %s, which the parser of the browser reads in lower case, pointing to the name', (written, name, expected, fixed) => {
-      for (const template of [`<p ${written}></p>`, `<my-el ${written}></my-el>`, `<p @if (c()) { ${written} }></p>`]) {
+      for (const template of [`<p ${written}></p>`, `<my-el ${written}></my-el>`, `<p @if (c()) { ${written} }></p>`, `<p @if (c()) { @switch (m()) { @case (1) { ${written} } } }></p>`]) {
         expect(() => parse(template)).toThrow(expect.objectContaining({
           detail: `"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${fixed}`,
           span: { start: template.indexOf(name), end: template.indexOf(name) + name.length }
