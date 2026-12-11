@@ -414,7 +414,7 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 ### `[Parser] "Style" is read by the parser of the browser in lower case, and a template names style so: write style`
 
 - **Cause:** An attribute of an element naming class, style, part or the prefix attr. with upper-case letters (Style="…", CLASS="…", Class.active, ATTR.title). The parser of the browser reads the name of an attribute in any case, so the HTML of the server would hold a style attribute the template did not merge, or two class attributes of which the browser keeps the first, while a template reads these names in lower case only.
-- **Fix:** Write the name as the message says: class, style, part and attr. in lower case. The inputs of a directive keep their case, and so do the static attributes of a <template> declaring a template (`<template column() Header="…">`), keys of `ContentTemplate.attributes` that no browser parses.
+- **Fix:** Write the name as the message says: class, style, part and attr. in lower case. The inputs of a directive keep their case, in its conditional bindings too, and so do the static attributes of a <template> declaring a template (`<template column() Header="…">`), keys of `ContentTemplate.attributes` that no browser parses.
 
 ### `[Parser] <DIV> is read by the parser of the browser as <div>: write <div>`
 
