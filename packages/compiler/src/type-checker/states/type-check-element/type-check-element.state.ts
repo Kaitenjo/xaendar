@@ -40,6 +40,7 @@ import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/li
 import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
+import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 import { getContentFunction, getExpectedParametersType } from '../../utils/template-types/template-types.utils';
 
 /**
@@ -305,16 +306,16 @@ function typeCheckComponentBindings(node: ElementNode, declaredMetadata: Compone
     Checked before the missing required properties, so that a required property bound
     inside a conditional binding that may not bind it gets the more specific error.
   */
-  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, branch => {
+  const conditionalBindingLines = typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => {
     assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, `<${node.tagName}>`, alwaysBoundAttributes);
 
     return [
-      ...typeCheckComponentAttributes(branch.attributes, metadata, context, node),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+      ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, node),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ];
   });
 
@@ -425,13 +426,13 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
       Checked before the missing required properties, so that a required property bound
       inside a conditional binding that may not bind it gets the more specific error.
     */
-    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, branch => {
+    const conditionalBindingLines = typeCheckConditionalBindings(conditionalBindings, context, (branch, branchContext) => {
       assertDirectiveProperties(branch.attributes, metadata, owner);
       assertRequiredPropertiesAlwaysBound(branch.attributes, metadata, owner, alwaysBoundAttributes);
 
       return [
-        ...typeCheckComponentAttributes(branch.attributes, metadata, context, element),
-        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, context)
+        ...typeCheckComponentAttributes(branch.attributes, metadata, branchContext, element),
+        ...typeCheckComponentEvents(branch.events, metadata, nativeEvents, branchContext)
       ];
     });
 
@@ -909,13 +910,13 @@ function typeCheckNativeBindings(node: ElementNode, nativeEvents: NativeEvents, 
     ...typeCheckClassBindings(node.partBindings, context),
     ...typeCheckStyleBindings(node.styleBindings, context),
     ...typeCheckNativeEvents(node.events, nativeEvents, context),
-    ...typeCheckConditionalBindings(node.conditionalBindings, context, branch => [
-      ...typeCheckNativeAttributes(branch.attributes, node, context),
-      ...typeCheckClassBindings(branch.classBindings, context),
-      ...typeCheckClassBindings(branch.partBindings, context),
-      ...typeCheckStyleBindings(branch.styleBindings, context),
-      ...typeCheckNativeEvents(branch.events, nativeEvents, context),
-      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, context)
+    ...typeCheckConditionalBindings(node.conditionalBindings, context, (branch, branchContext) => [
+      ...typeCheckNativeAttributes(branch.attributes, node, branchContext),
+      ...typeCheckClassBindings(branch.classBindings, branchContext),
+      ...typeCheckClassBindings(branch.partBindings, branchContext),
+      ...typeCheckStyleBindings(branch.styleBindings, branchContext),
+      ...typeCheckNativeEvents(branch.events, nativeEvents, branchContext),
+      ...typeCheckDirectives([...branch.directives, ...branch.structuralDirectives], node, nativeEvents, branchContext)
     ])
   ];
 }
@@ -1315,6 +1316,12 @@ function isEventBeginning(expression: Expression): expression is Identifier {
 }
 
 /**
+ * Emits the type-check lines of the attributes, events and directives of a branch of a conditional binding, in the scope
+ * of the branch: the one of its chain, where the signals its conditions narrow are read through their constants.
+ */
+type BranchBindings = (branch: ConditionalBindingBranchNode, context: TypeCheckContext) => Line[];
+
+/**
  * Type-checks conditional bindings as real, nested TypeScript control flow, exactly like the `@if`
  * and `@switch` blocks declared in the template content: an `@if` chain becomes an `if` / `else if` / `else`
  * chain and a `@switch` a `switch` statement. Conditions and expressions are therefore checked (and narrow
@@ -1326,7 +1333,7 @@ function isEventBeginning(expression: Expression): expression is Identifier {
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNode[], context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNode[], context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const lines = new Array<Line>();
 
   for (let i = 0; i < conditionalBindings.length; i++) {
@@ -1349,9 +1356,9 @@ function typeCheckConditionalBindings(conditionalBindings: ConditionalBindingNod
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines, indented.
  */
-function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   return indentLines([
-    ...bindings(branch),
+    ...bindings(branch, context),
     ...typeCheckConditionalBindings(branch.conditionalBindings, context, bindings)
   ]);
 }
@@ -1360,14 +1367,18 @@ function typeCheckBranch(branch: ConditionalBindingBranchNode, context: TypeChec
  * Type-checks an `@if` conditional binding as a real TypeScript `if` / `else if` / `else` chain,
  * which gives each branch the negated narrowing of every condition preceding it.
  *
+ * As in an `@if` block, the signals the conditions call are read, in the whole chain, through constants declared before
+ * it (see `narrowSignals`), so that `@if (user()) { title="{ user().name }" }` reads a user that is not `null`.
+ *
  * @param node - The `@if` conditional binding to type-check.
  * @param context - Current type-check scope.
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
-  const lines = new Array<Line>();
+function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches } = node;
+  const chainContext = new TypeCheckContext(context);
+  const lines = narrowSignals(branches.flatMap(({ condition }) => condition ?? []), `__if${node.span.start}`, context, chainContext);
 
   for (let i = 0; i < branches.length; i++) {
     const branch = branches[i];
@@ -1376,9 +1387,9 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
     lines.push(
       // Only the first branch opens the chain, only the `@else` one has no condition
       condition
-        ? line(i ? 'else if (' : 'if (', mappedExpression(condition, context, span), ') {')
+        ? line(i ? 'else if (' : 'if (', mappedExpression(condition, chainContext, span), ') {')
         : plain('else {'),
-      ...typeCheckBranch(branch, context, bindings),
+      ...typeCheckBranch(branch, chainContext, bindings),
       plain('}')
     );
   }
@@ -1398,7 +1409,7 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
  * @param bindings - Emits the type-check lines for the attributes, events and directives of a single branch.
  * @returns The generated type-check lines.
  */
-function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckContext, bindings: (branch: ConditionalBindingBranchNode) => Line[]): Line[] {
+function typeCheckSwitchBinding(node: SwitchBindingNode, context: TypeCheckContext, bindings: BranchBindings): Line[] {
   const { branches, exhaustive, span } = node;
   const lines = typeCheckSwitchHeader(node.expression, span, !!exhaustive, context);
   for (let i = 0; i < branches.length; i++) {

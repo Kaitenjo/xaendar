@@ -243,6 +243,55 @@ describe('typeCheckElement', () => {
       expect(lines[0].mappings![0]).toBeDefined();
     });
 
+    it('reads the signals the conditions of an @if chain call through constants in the whole chain, which narrows them as in an @if block', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addSignalClassField('user');
+      context.addSignalClassField('count');
+      const template = '<a @if (user()) { title="{ user().name }" (click)="f(user())" @if (count()) { id="{ count() + user().id }" } } @else if (count() > 1) { lang="{ count() }" } @else { dir="{ user() }" }></a>';
+
+      expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
+        'const __if3_user = root.user();',
+        'const __if3_count = root.count();',
+        'if ((root.user(), __if3_user)) {',
+        '  (root.user(), __if3_user).name;',
+        '  root.f((root.user(), __if3_user));',
+        '  if ((root.count(), __if3_count)) {',
+        '    (root.count(), __if3_count) + (root.user(), __if3_user).id;',
+        '  }',
+        '}',
+        'else if ((root.count(), __if3_count) > 1) {',
+        '  (root.count(), __if3_count);',
+        '}',
+        'else {',
+        '  (root.user(), __if3_user);',
+        '}'
+      ]);
+    });
+
+    it('narrows the signals of an @if chain in the bindings of a component and of a directive too', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addSignalClassField('user');
+      context.addImport(metadata({ label: new ComponentPropertyMetadata('label', 'string') }), directiveMetadata({ tip: new ComponentPropertyMetadata('tip', 'string') }));
+      const template = '<my-el @if (user()) { label="{ user().name }" } @@myDirective(@if (user()) { tip="{ user().name }" })></my-el>';
+
+      expect(text(typeCheckElement(parse(template), processNode, context))).toEqual([
+        'const __if7_user = root.user();',
+        'if ((root.user(), __if7_user)) {',
+        '  {',
+        '    ((root.user(), __if7_user).name) satisfies string;',
+        '  }',
+        '}',
+        'const __if62_user = root.user();',
+        'if ((root.user(), __if62_user)) {',
+        '  {',
+        '    ((root.user(), __if62_user).name) satisfies string;',
+        '  }',
+        '}'
+      ]);
+    });
+
     it('type-checks an @if chain as an if / else if / else chain, mapping each condition to its branch', () => {
       const template = '<div @if (a()) { title="{x}" } @else if (b) { title="{y}" } @else { (click)="f()" }></div>';
       const lines = run(template);
