@@ -3,8 +3,8 @@ import { dirname, posix } from 'node:path';
 import type { ComponentContentTemplateMetadata } from '../../types/component-content-template-metadata.type';
 import type { LibraryComponentMetadata } from '../../types/library-component-metadata.type';
 import type { LibraryDirectiveMetadata } from '../../types/library-directive-metadata.type';
-import { findForbiddenNameChar } from '../../lexer/utils/chars/chars.utils';
-import type { LibraryManifestDeclaration } from '../../types/library-manifest/library-manifest-declaration.type';
+import { findForbiddenNameChar, IDENTIFIER } from '../../lexer/utils/chars/chars.utils';
+import { isValidIdentifier } from '../../parser/utils/identifier/identifier.utils';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
 import type { PackageJson } from '../../types/package-json.type';
 import type { PackageLibrary } from '../../types/package-library.type';
@@ -16,9 +16,15 @@ import { toLibraryMetadata } from '../library-manifest/library-manifest.utils';
 const SCHEMA_VERSION: number = 1;
 
 /**
- * A name of JavaScript a class or a property of a manifest has: the name of a class, or of the accessor of an input.
+ * A name of JavaScript a member of a manifest has, a reserved word included: the accessor of an input, a content template,
+ * a type parameter.
  */
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+const MEMBER_NAME = new RegExp(`^${IDENTIFIER}$`, 'u');
+
+/**
+ * The version of Xaendar compiling a library, whose numbers `parseVersion` reads.
+ */
+const VERSION = /^\d+\.\d+\.\d+(?:[-+]|$)/;
 
 /**
  * Matches the name of a part a component exposes: no whitespace, comma nor colon, which `exportparts` could not
@@ -211,54 +217,103 @@ function loadLibrary(root: string, packageJson: PackageJson): PackageLibrary | u
   }
 
   const path = posix.join(root, manifestPath);
-  let manifest: LibraryManifest;
+  let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(path, 'utf-8'));
   } catch (error) {
     throw new Error(`Cannot read the manifest of ${packageJson.name}, ${path}: ${error}`, { cause: error });
   }
 
-  checkManifest(manifest, root);
-  const invalid = findInvalidDeclaration(manifest, packageJson);
+  // A later format may be shaped otherwise: told before its fields are checked
+  if (isRecord(manifest)) {
+    checkFormat(manifest);
+  }
+
+  const invalid = isRecord(manifest) ? findInvalidDeclaration(manifest, packageJson) : 'it is not an object';
   if (invalid !== undefined) {
     throw new Error(`The manifest of ${packageJson.name}, ${path}, is not one Xaendar writes: ${invalid}. Build the library again with xd build.`);
   }
 
-  return { root, packageJson, manifest, subpaths: readSubpaths(packageJson, root), metadatas: new Map() };
+  // The checks above make it one
+  const library = manifest as LibraryManifest;
+  checkCoreVersion(library, root);
+  return { root, packageJson, manifest: library, subpaths: readSubpaths(packageJson, root), metadatas: new Map() };
+}
+
+/**
+ * Tells whether a value read from a manifest is an object holding fields, as JSON writes one: not `null` nor a list.
+ *
+ * @param value - The value.
+ * @returns `true` for an object.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
  * Finds what a manifest holds that Xaendar never writes in one: the code generated for the templates of an application
  * writes the names of its components, directives, inputs and events as they are (`name: 'label'`), so a manifest is
  * read only when they are names a template or a class declares, and its paths only when they are inside the package.
+ * Every field read is checked to have the type Xaendar writes, so that a manifest damaged otherwise is told by this
+ * error naming its package, never by a `TypeError` of the code reading it.
  *
  * N.B. A manifest comes from a package of `node_modules`, not from the project: a name holding a quote would write code
  * into the application (`"property": "x'+alert(1)+'"`), and a path out of the package would read another one. Do not
  * read a manifest without this check.
  *
- * @param manifest - The manifest.
+ * @param manifest - The manifest, its format checked (see {@link checkFormat}).
  * @param packageJson - The `package.json` of its package.
  * @returns What is wrong, `undefined` when nothing is.
  */
-function findInvalidDeclaration({ name, exports, declarations }: LibraryManifest, packageJson: PackageJson): string | undefined {
+function findInvalidDeclaration({ schemaVersion, name, version, xaendar, ssr, exports, declarations }: Record<string, unknown>, packageJson: PackageJson): string | undefined {
+  if (schemaVersion !== SCHEMA_VERSION) {
+    return `it has the format ${String(schemaVersion)}`;
+  }
+
   if (name !== packageJson.name) {
-    return `it names the package ${name}`;
+    return `it names the package ${String(name)}`;
+  }
+
+  if (typeof version !== 'string') {
+    return `it has the version ${String(version)}`;
+  }
+
+  if (typeof xaendar !== 'string' || !VERSION.test(xaendar)) {
+    return `it was compiled by Xaendar ${String(xaendar)}`;
+  }
+
+  if (typeof ssr !== 'boolean') {
+    return `it renders on the server: ${String(ssr)}`;
+  }
+
+  if (!isRecord(declarations)) {
+    return 'it has declarations that are not an object';
   }
 
   const keys = Object.keys(declarations);
   for (let i = 0; i < keys.length; i++) {
-    const invalid = findInvalidMembers(declarations[keys[i]]);
+    const declaration = declarations[keys[i]];
+    const invalid = isRecord(declaration) ? findInvalidMembers(declaration) : 'is not an object';
     if (invalid !== undefined) {
       return `${keys[i]} ${invalid}`;
     }
   }
 
+  if (!isRecord(exports)) {
+    return 'it has exports that are not an object';
+  }
+
   const subpaths = Object.keys(exports);
   for (let i = 0; i < subpaths.length; i++) {
     const exported = exports[subpaths[i]];
+    if (!isRecord(exported)) {
+      return `the exports of ${subpaths[i]} are not an object`;
+    }
+
     const names = Object.keys(exported);
     for (let j = 0; j < names.length; j++) {
-      if (!Object.hasOwn(declarations, exported[names[j]])) {
+      const key = exported[names[j]];
+      if (typeof key !== 'string' || !Object.hasOwn(declarations, key)) {
         return `the export ${names[j]} of ${subpaths[i]} has no declaration`;
       }
     }
@@ -273,54 +328,115 @@ function findInvalidDeclaration({ name, exports, declarations }: LibraryManifest
  * @param declaration - The declaration.
  * @returns What is wrong, `undefined` when nothing is.
  */
-function findInvalidMembers({ className, selector, module, types, inputs, events, contentTemplates, parts }: LibraryManifestDeclaration): string | undefined {
-  if (!IDENTIFIER.test(className)) {
-    return `has the class name ${className}`;
+function findInvalidMembers(declaration: Record<string, unknown>): string | undefined {
+  const { type, className, selector, extends: extended, module, types, typeParameters, ssr } = declaration;
+  if (type !== 'component' && type !== 'directive') {
+    return `is a ${String(type)}, neither a component nor a directive`;
+  }
+
+  if (typeof className !== 'string' || !isValidIdentifier(className)) {
+    return `has the class name ${String(className)}`;
   }
 
   if (!isName(selector)) {
-    return `has the selector ${selector}`;
+    return `has the selector ${String(selector)}`;
+  }
+
+  if (extended !== undefined && !isName(extended)) {
+    return `extends ${String(extended)}`;
   }
 
   if (module !== '.' && !isPackagePath(module)) {
-    return `has the module ${module}, not a path of the exports of the package`;
+    return `has the module ${String(module)}, not a path of the exports of the package`;
   }
 
   if (!isPackagePath(types)) {
-    return `has the declarations ${types}, not a file of the package`;
+    return `has the declarations ${String(types)}, not a file of the package`;
   }
 
-  for (let i = 0; i < inputs.length; i++) {
-    const { name, property, attribute } = inputs[i];
-    if (!isName(name) || (property !== undefined && !IDENTIFIER.test(property))) {
-      return `has the input ${property ?? name}`;
-    }
-
-    if (attribute !== undefined && (typeof attribute !== 'string' || !isName(attribute))) {
-      return `has the input ${property ?? name} written by the attribute ${String(attribute)}`;
-    }
+  if (typeParameters !== undefined && !(Array.isArray(typeParameters) && typeParameters.every(isTypeParameter))) {
+    return 'has type parameters that are not a list of names';
   }
 
-  for (let i = 0; i < events.length; i++) {
-    if (!isName(events[i].name)) {
-      return `has the event ${events[i].name}`;
-    }
+  if (ssr !== undefined && !(isRecord(ssr) && ssr.render === false && (ssr.hydrate === undefined || typeof ssr.hydrate === 'string'))) {
+    return 'renders on the server otherwise than with render: false';
+  }
+
+  return findInvalidBindings(declaration) ?? findInvalidParts(declaration);
+}
+
+/**
+ * Finds what the inputs, the events and the content templates of a declaration of a manifest hold that Xaendar never
+ * writes in one (see {@link findInvalidDeclaration}).
+ *
+ * @param declaration - The declaration.
+ * @returns What is wrong, `undefined` when nothing is.
+ */
+function findInvalidBindings({ inputs, events, contentTemplates }: Record<string, unknown>): string | undefined {
+  if (!Array.isArray(inputs)) {
+    return 'has inputs that are not a list';
+  }
+
+  if (!Array.isArray(events)) {
+    return 'has events that are not a list';
   }
 
   if (contentTemplates !== undefined && !Array.isArray(contentTemplates)) {
     return 'has content templates that are not a list';
   }
 
-  const invalidTemplate = contentTemplates?.find(({ name, kind }) => typeof name !== 'string' || !IDENTIFIER.test(name) || !CONTENT_TEMPLATE_KINDS.includes(kind));
-  if (invalidTemplate !== undefined) {
-    return `has the content template ${String(invalidTemplate.name)} read as ${String(invalidTemplate.kind)}`;
+  for (let i = 0; i < inputs.length; i++) {
+    const input: unknown = inputs[i];
+    if (!isRecord(input)) {
+      return 'has an input that is not an object';
+    }
+
+    const { name, property, type, required, exposed, attribute } = input;
+    if (!isName(name) || (property !== undefined && !isMemberName(property))) {
+      return `has the input ${String(property ?? name)}`;
+    }
+
+    if (typeof type !== 'string' || (required !== undefined && required !== true) || (exposed !== undefined && exposed !== true)) {
+      return `has the input ${property ?? name} described otherwise than by a type`;
+    }
+
+    if (attribute !== undefined && !isName(attribute)) {
+      return `has the input ${property ?? name} written by the attribute ${String(attribute)}`;
+    }
   }
 
-  if (parts !== undefined && (!Array.isArray(parts.names) || (parts.open !== undefined && parts.open !== true))) {
+  for (let i = 0; i < events.length; i++) {
+    const event: unknown = events[i];
+    if (!isRecord(event) || !isName(event.name) || typeof event.type !== 'string') {
+      return `has the event ${isRecord(event) ? String(event.name) : String(event)}`;
+    }
+  }
+
+  const invalidTemplate: unknown = contentTemplates?.find((template: unknown) => !isRecord(template) || !isMemberName(template.name) || typeof template.type !== 'string' || !CONTENT_TEMPLATE_KINDS.includes(template.kind as string));
+  if (invalidTemplate !== undefined) {
+    return isRecord(invalidTemplate) ? `has the content template ${String(invalidTemplate.name)} read as ${String(invalidTemplate.kind)}` : `has the content template ${String(invalidTemplate)}`;
+  }
+
+  return undefined;
+}
+
+/**
+ * Finds what the parts of a declaration of a manifest hold that Xaendar never writes in one (see
+ * {@link findInvalidDeclaration}).
+ *
+ * @param declaration - The declaration.
+ * @returns What is wrong, `undefined` when nothing is.
+ */
+function findInvalidParts({ parts }: Record<string, unknown>): string | undefined {
+  if (parts === undefined) {
+    return undefined;
+  }
+
+  if (!isRecord(parts) || !Array.isArray(parts.names) || (parts.open !== undefined && parts.open !== true)) {
     return 'has parts that are not a list of names';
   }
 
-  const invalidPart = parts?.names.find(name => typeof name !== 'string' || !PART_NAME.test(name));
+  const invalidPart: unknown = parts.names.find((name: unknown) => typeof name !== 'string' || !PART_NAME.test(name));
   if (invalidPart !== undefined) {
     return `has the part ${String(invalidPart)}`;
   }
@@ -329,13 +445,34 @@ function findInvalidMembers({ className, selector, module, types, inputs, events
 }
 
 /**
+ * Tells whether a type parameter of a manifest is one Xaendar writes: a name, and whether it has a default type.
+ *
+ * @param parameter - The type parameter.
+ * @returns `true` when it is.
+ */
+function isTypeParameter(parameter: unknown): boolean {
+  return isRecord(parameter) && isMemberName(parameter.name) && typeof parameter.hasDefault === 'boolean';
+}
+
+/**
  * Tells whether a name of a manifest is one a template can write: a selector, an input or an event.
  *
  * @param name - The name.
  * @returns `true` for a text holding no character a name of a template cannot hold (`isForbiddenNameChar`).
  */
-function isName(name: string): boolean {
-  return name !== '' && findForbiddenNameChar(name) === -1;
+function isName(name: unknown): name is string {
+  return typeof name === 'string' && name !== '' && findForbiddenNameChar(name) === -1;
+}
+
+/**
+ * Tells whether a name of a manifest is the one of a member of a class: the accessor of an input, a content template,
+ * a type parameter.
+ *
+ * @param name - The name.
+ * @returns `true` for a name of JavaScript, a reserved word included.
+ */
+function isMemberName(name: unknown): name is string {
+  return typeof name === 'string' && MEMBER_NAME.test(name);
 }
 
 /**
@@ -345,24 +482,32 @@ function isName(name: string): boolean {
  * @param path - The path.
  * @returns `true` for a path inside the package.
  */
-function isPackagePath(path: string): boolean {
+function isPackagePath(path: unknown): path is string {
   return typeof path === 'string' && path.startsWith('./') && !path.split(/[/\\]/).includes('..');
 }
 
 /**
- * Checks that a manifest has the format this version of Xaendar reads, and that the `@xaendar/core` the code of its
- * library imports, when it is found, can run it: the same major version as the one compiling the library, not an older
- * one, since the code calls the internal helpers of that version.
+ * Checks that a manifest has the format this version of Xaendar reads, when it tells one: a manifest telling none is not
+ * one Xaendar writes (see {@link findInvalidDeclaration}).
  *
  * @param manifest - The manifest.
- * @param root - The absolute path of the root of the package.
- * @throws If the manifest has another format, or the version of `@xaendar/core` cannot run the library.
+ * @throws If the manifest has another format.
  */
-function checkManifest({ schemaVersion, name, version, xaendar }: LibraryManifest, root: string): void {
-  if (schemaVersion !== SCHEMA_VERSION) {
-    throw new Error(`The manifest of ${name} ${version} has the format ${schemaVersion}, which this version of Xaendar does not read: update the Xaendar packages of the project.`);
+function checkFormat({ schemaVersion, name, version }: Record<string, unknown>): void {
+  if (typeof schemaVersion === 'number' && schemaVersion !== SCHEMA_VERSION) {
+    throw new Error(`The manifest of ${String(name)} ${String(version)} has the format ${schemaVersion}, which this version of Xaendar does not read: update the Xaendar packages of the project.`);
   }
+}
 
+/**
+ * Checks that the `@xaendar/core` the code of a library imports, when it is found, can run it: the same major version as
+ * the one compiling the library, not an older one, since the code calls the internal helpers of that version.
+ *
+ * @param manifest - The manifest of the library.
+ * @param root - The absolute path of the root of the package.
+ * @throws If the version of `@xaendar/core` cannot run the library.
+ */
+function checkCoreVersion({ name, version, xaendar }: LibraryManifest, root: string): void {
   const coreRoot = findDependencyRoot(root, '@xaendar/core');
   const core = coreRoot === undefined ? undefined : readPackageJson(coreRoot).version;
   if (core !== undefined && !isCompatibleVersion(core, xaendar)) {

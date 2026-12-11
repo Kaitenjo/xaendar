@@ -188,8 +188,8 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
    * @param fields - The fields replacing the ones of the card, or of the manifest.
    * @returns What reading it throws.
    */
-  function readEvil(name: string, fields: { card?: object, manifest?: Partial<LibraryManifest>, packageJson?: object }): () => unknown {
-    const manifest = manifestOf(`@evil/${name}`, fields.manifest);
+  function readEvil(name: string, fields: { card?: object, manifest?: object, packageJson?: object }): () => unknown {
+    const manifest = manifestOf(`@evil/${name}`, fields.manifest as Partial<LibraryManifest>);
     write({
       [`app/node_modules/@evil/${name}/package.json`]: packageJsonOf(`@evil/${name}`, fields.packageJson),
       [`app/node_modules/@evil/${name}/xaendar-manifest.json`]: fields.card ? Object.assign(manifest, { declarations: { [card]: Object.assign({}, manifest.declarations[card], fields.card) } }) : manifest
@@ -217,13 +217,77 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['module', { card: { module: '/etc/card' } }, `${card} has the module /etc/card, not a path of the exports of the package`],
     ['types', { card: { types: './../other/card.d.ts' } }, `${card} has the declarations ./../other/card.d.ts, not a file of the package`],
     ['name', { manifest: { name: '@acme/ui' } }, 'it names the package @acme/ui'],
-    ['export', { manifest: { exports: { '.': { Card: 'toString' } } } }, 'the export Card of . has no declaration']
+    ['export', { manifest: { exports: { '.': { Card: 'toString' } } } }, 'the export Card of . has no declaration'],
+    ['export-type', { manifest: { exports: { '.': { Card: 1 } } } }, 'the export Card of . has no declaration'],
+    ['exported', { manifest: { exports: { '.': 'Card' } } }, 'the exports of . are not an object'],
+    ['exports', { manifest: { exports: null } }, 'it has exports that are not an object'],
+    ['declarations', { manifest: { declarations: [] } }, 'it has declarations that are not an object'],
+    ['declaration', { manifest: { declarations: { [card]: null } } }, `${card} is not an object`],
+    ['format', { manifest: { schemaVersion: undefined } }, 'it has the format undefined'],
+    ['format-type', { manifest: { schemaVersion: '1' } }, 'it has the format 1'],
+    ['version', { manifest: { version: 1 } }, 'it has the version 1'],
+    ['xaendar', { manifest: { xaendar: 'latest' } }, 'it was compiled by Xaendar latest'],
+    ['xaendar-type', { manifest: { xaendar: ['1.2.0'] } }, 'it was compiled by Xaendar 1.2.0'],
+    ['ssr', { manifest: { ssr: 'yes' } }, 'it renders on the server: yes'],
+    ['type', { card: { type: 'widget' } }, `${card} is a widget, neither a component nor a directive`],
+    ['class-type', { card: { className: ['Card'] } }, `${card} has the class name Card`],
+    ['class-reserved', { card: { className: 'class' } }, `${card} has the class name class`],
+    ['selector-type', { card: { selector: { length: 0 } } }, `${card} has the selector [object Object]`],
+    ['extends', { card: { extends: 1 } }, `${card} extends 1`],
+    ['type-parameters', { card: { typeParameters: 'T' } }, `${card} has type parameters that are not a list of names`],
+    ['type-parameter', { card: { typeParameters: [1] } }, `${card} has type parameters that are not a list of names`],
+    ['type-parameter-name', { card: { typeParameters: [{ name: '1T', hasDefault: false }] } }, `${card} has type parameters that are not a list of names`],
+    ['type-parameter-default', { card: { typeParameters: [{ name: 'T' }] } }, `${card} has type parameters that are not a list of names`],
+    ['server', { card: { ssr: 'client' } }, `${card} renders on the server otherwise than with render: false`],
+    ['server-render', { card: { ssr: { render: true } } }, `${card} renders on the server otherwise than with render: false`],
+    ['server-hydrate', { card: { ssr: { render: false, hydrate: 1 } } }, `${card} renders on the server otherwise than with render: false`],
+    ['inputs', { card: { inputs: {} } }, `${card} has inputs that are not a list`],
+    ['events', { card: { events: 'done' } }, `${card} has events that are not a list`],
+    ['input-object', { card: { inputs: [null] } }, `${card} has an input that is not an object`],
+    ['input-name', { card: { inputs: [{ name: { length: 0 }, type: 'string' }] } }, `${card} has the input [object Object]`],
+    ['input-property', { card: { inputs: [{ name: 'label', property: ['text'], type: 'string' }] } }, `${card} has the input text`],
+    ['input-type', { card: { inputs: [{ name: 'label', type: 5 }] } }, `${card} has the input label described otherwise than by a type`],
+    ['input-required', { card: { inputs: [{ name: 'label', type: 'string', required: false }] } }, `${card} has the input label described otherwise than by a type`],
+    ['input-exposed', { card: { inputs: [{ name: 'label', property: 'text', type: 'string', exposed: 'yes' }] } }, `${card} has the input text described otherwise than by a type`],
+    ['event-object', { card: { events: [null] } }, `${card} has the event null`],
+    ['event-name', { card: { events: [{ name: 7, type: 'void' }] } }, `${card} has the event 7`],
+    ['event-type', { card: { events: [{ name: 'done', type: null }] } }, `${card} has the event done`],
+    ['template-object', { card: { contentTemplates: [null] } }, `${card} has the content template null`],
+    ['template-value', { card: { contentTemplates: [{ name: 'row', type: 1, kind: 'optional' }] } }, `${card} has the content template row read as optional`],
+    ['parts-object', { card: { parts: null } }, `${card} has parts that are not a list of names`]
   ])('throws on a manifest holding what no template or class declares: %s', (name, fields, reason) => {
     expect(readEvil(name, fields)).toThrow(`The manifest of @evil/${name}, ${app}/node_modules/@evil/${name}/xaendar-manifest.json, is not one Xaendar writes: ${reason}. Build the library again with xd build.`);
   });
 
   it('reads a declaration of the entry of the package, and a key event or any name a template writes', () => {
     expect(readEvil('entry', { card: { module: '.', inputs: [{ name: 'my-label', property: 'label', type: 'string' }], events: [{ name: 'done:x.y', type: 'void' }], contentTemplates: [{ name: '$row', type: '[]', kind: 'all' }] } })()).toBeDefined();
+  });
+
+  it('reads every field Xaendar writes, and names of JavaScript beyond ASCII, a member named by a reserved word included', () => {
+    const card = {
+      className: 'Città',
+      extends: 'button',
+      typeParameters: [{ name: 'T', hasDefault: true }],
+      inputs: [{ name: 'via', property: 'città', type: 'string', required: true, exposed: true, attribute: 'via' }, { name: 'default', type: 'boolean' }],
+      contentTemplates: [{ name: 'riga', type: '[]', kind: 'optional' }],
+      ssr: { render: false, hydrate: 'idle' },
+      parts: { names: ['label'], open: true }
+    };
+
+    expect(readEvil('fields', { card, manifest: { ssr: true, xaendar: '1.0.0+build.1' } })()).toBeDefined();
+    expect(readEvil('client', { card: { ssr: { render: false } } })()).toBeDefined();
+  });
+
+  it('throws on a manifest that is not an object', () => {
+    write({
+      'app/node_modules/@evil/null/package.json': packageJsonOf('@evil/null'),
+      'app/node_modules/@evil/null/xaendar-manifest.json': 'null',
+      'app/node_modules/@evil/list/package.json': packageJsonOf('@evil/list'),
+      'app/node_modules/@evil/list/xaendar-manifest.json': '[1]'
+    });
+
+    expect(() => readLibrary(`${app}/node_modules/@evil/null`)).toThrow(`The manifest of @evil/null, ${app}/node_modules/@evil/null/xaendar-manifest.json, is not one Xaendar writes: it is not an object. Build the library again with xd build.`);
+    expect(() => readLibrary(`${app}/node_modules/@evil/list`)).toThrow('is not one Xaendar writes: it is not an object');
   });
 
   it('throws on a manifest that is not a file of the package', () => {
