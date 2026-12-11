@@ -5320,7 +5320,7 @@
       "fix": "Import it under another name: @import { title as heading } from './utils.ts'."
     },
     "[TypeChecker] \"root\" is reserved in templates: import it under another name (… as name).": {
-      "cause": "A symbol imported as root, $event or a name starting with __, which the compiler uses for itself.",
+      "cause": "A symbol imported as root, $event, globalThis, ReturnType, InstanceType or a name starting with __, which the compiler uses for itself.",
       "fix": "Import it under another name with as."
     },
     "XCard does not seem to have a Render Function": {
