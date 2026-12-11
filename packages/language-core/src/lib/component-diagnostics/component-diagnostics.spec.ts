@@ -72,6 +72,16 @@ describe('getComponentDiagnostics', () => {
     expect(diagnostics.map(({ message }) => message)).toEqual(['Card already has a member named "reset", which Tip cannot expose as an input']);
   }, TIMEOUT);
 
+  it('reports two inputs a template binds by the same name on the second one, also with host directives', async () => {
+    project.write('src/tip.directive.ts', '@Directive({ selector: \'tip\' })\nexport class Tip {\n  @Property(\'\') public accessor text!: InputSignal<string>;\n}\n');
+    const text = '@WebComponent({ selector: \'x-card\', hostDirectives: [Tip], templateUrl: \'./card.xd.component.html\' })\nexport class Card {\n  @Property(\'\', { alias: \'size\' }) public accessor a!: InputSignal<string>;\n  @Property(\'\') public accessor size!: InputSignal<string>;\n}\n';
+    const diagnostics = await getComponentDiagnostics(project.path(COMPONENT_FILE), `import { Tip } from './tip.directive';\n${text}`);
+
+    expect(diagnostics.map(({ span, message }) => [`import { Tip } from './tip.directive';\n${text}`.slice(span.start, span.end), message])).toEqual([
+      ['size', 'Card has two inputs a template binds as size, a and size: give one of them another alias']
+    ]);
+  }, TIMEOUT);
+
   it('reports a selector that is not a valid custom element name', async () => {
     expect(await diagnose('@WebComponent({ selector: \'card\', templateUrl: \'./card.xd.component.html\' })')).toEqual([
       ['\'card\'', 'Invalid custom element name "card" in component Card']

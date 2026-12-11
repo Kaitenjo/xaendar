@@ -314,7 +314,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       await expect(extract(component(`
         @Property('x', { alias: 'b' }) accessor a!: string;
         @Property() accessor b!: string;
-      `))).rejects.toContain('A property identified by name b was already defined');
+      `))).rejects.toThrow('A property identified by name b was already defined');
     });
   });
 
@@ -518,7 +518,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           @Property() accessor caption!: string;
         }
         ${subclass('extends Base', '@Property(\'a\', { alias: \'caption\' }) accessor label!: string;')}
-      `)).rejects.toMatch(/component\.ts\n\[Ln 3, Col 32\] - A property identified by name caption was already defined/);
+      `)).rejects.toThrow(/component\.ts\n\[Ln 3, Col 32\] - A property identified by name caption was already defined/);
     });
 
     it('stops on circular inheritance and skips the base classes it cannot resolve', async () => {
@@ -613,7 +613,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
         it('throws, pointing at the property of the class, when it resolves to the name of an inherited input', async () => {
           const code = `import { AcmeButton } from '@acme/ui';\n${subclass('extends AcmeButton', '@Property(\'a\', { alias: \'label\' }) accessor caption!: string;')}`;
 
-          await expect(extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true))).rejects.toMatch(/my-el\.ts\n\[Ln 4, Col 25\] - A property identified by name label was already defined/);
+          await expect(extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true))).rejects.toThrow(/my-el\.ts\n\[Ln 4, Col 25\] - A property identified by name label was already defined/);
         });
 
         it('gives the types of a generic base class the type arguments the class extends it with, any for the missing ones', async () => {
@@ -703,11 +703,14 @@ describe('extractDirectivesMetadataFromSourceFile', () => {
     expect(await extractDirectives(directive('', decorator))).toBeUndefined();
   });
 
-  it('throws when two properties resolve to the same name', async () => {
-    await expect(extractDirectives(directive(`
+  it('throws an error when two properties resolve to the same name', async () => {
+    const extracted = extractDirectives(directive(`
       @Property('x', { alias: 'b' }) accessor a!: string;
       @Property() accessor b!: string;
-    `))).rejects.toContain('Failed to extract metadata from an imported directive in the template');
+    `));
+
+    await expect(extracted).rejects.toBeInstanceOf(Error);
+    await expect(extracted).rejects.toThrow('Failed to extract metadata from an imported directive in the template');
   });
 
   it('inherits the properties and events of its base classes', async () => {
@@ -940,6 +943,24 @@ describe('findWebComponentErrors', () => {
     ['an alias in a getter', '@Property(1, { get alias() { return \'a\'; } })', 'The alias option of @Property of MyEl.size must be a string literal', 'get alias() { return \'a\'; }']
   ])('reports the options of an input given as %s', (_name, decorator, message, text) => {
     expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', `${decorator} accessor size;`)).toEqual([[message, text]]);
+  });
+
+  it.each([
+    ['an alias and a name', '@Property(\'\', { alias: \'size\' }) accessor a;\n@Property(\'\') accessor size;', 'size, a and size', 'size'],
+    ['two aliases', '@Property(\'\', { alias: \'size\' }) accessor a;\n@Property.required({ alias: \'size\' }) accessor b;', 'size, a and b', '\'size\''],
+    ['a model and an alias', '@Model(\'\') accessor value;\n@Property(\'\', { alias: \'value\' }) accessor other;', 'value, value and other', '\'value\'']
+  ])('reports two inputs a template binds by the same name: %s', (_name, body, names, text) => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', body)).toEqual([[`MyEl has two inputs a template binds as ${names}: give one of them another alias`, text]]);
+  });
+
+  it('reports an input named like an inherited one where it is declared, and two inherited ones on the name of the class', () => {
+    const base = 'class Base {\n@Property(\'\') accessor size;\n@Property(\'\', { alias: \'label\' }) accessor a;\n@Property(\'\', { alias: \'label\' }) accessor b;\n}';
+    const sourceFile = sourceFileOf(`${base}\n@WebComponent({ selector: 'a-b', templateUrl: './t' })\nclass MyEl extends Base {\n@Property('', { alias: 'size' }) accessor c;\n}`);
+
+    expect(findWebComponentErrors(sourceFile, true).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)])).toEqual([
+      ['MyEl has two inputs a template binds as label, a and b: give one of them another alias', 'MyEl'],
+      ['MyEl has two inputs a template binds as size, size and c: give one of them another alias', '\'size\'']
+    ]);
   });
 
   describe('customized built-in elements', () => {

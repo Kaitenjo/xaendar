@@ -179,8 +179,8 @@ function reportAt(errors: WebComponentError[], sourceFile: SourceFile, message: 
  * from the source code: a component declared in a file not following the component convention, whose
  * `selector`, `extends`, `templateUrl` or `styleUrl` is not a string literal (`selector` is required, and so is
  * `templateUrl` without `extends`), whose `selector` is not a valid custom element name, or whose `ssr` cannot be read
- * (see {@link findSsrError}) or is declared in a project that does not render on the server. The build and the editor
- * report the same errors.
+ * (see {@link findSsrError}) or is declared in a project that does not render on the server, or with two inputs a
+ * template binds by the same name (see {@link reportInputConflicts}). The build and the editor report the same errors.
  *
  * A customized built-in element (`extends`) names the tag of a native element, renders a template only when the tag
  * accepts a shadow root, has a stylesheet only with a template, and extends `customElementOf` of the class of its tag
@@ -219,6 +219,7 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
 
     reportHostDirectiveOptions(errors, sourceFile, className, findOption(options, 'hostDirectives'));
     reportInputOptions(errors, sourceFile, klass);
+    reportInputConflicts(errors, sourceFile, klass, compilerOptions);
 
     let selector = false;
     let templateUrl: ObjectLiteralElementLike | undefined;
@@ -519,7 +520,8 @@ export function findHostDirectiveErrors(sourceFile: SourceFile, compilerOptions?
       continue;
     }
 
-    const component = Object.assign(extractBindingsMetadata(klass, sourceFile, 'component', compilerOptions), { className: klass.name.text, members: collectMemberNames(resolved, compilerOptions) });
+    // Two inputs named alike are an error of findWebComponentErrors
+    const component = Object.assign(extractBindingsMetadata(klass, sourceFile, 'component', compilerOptions, ignoreConflict), { className: klass.name.text, members: collectMemberNames(resolved, compilerOptions) });
     checkHostDirectives(sources, component, compilerOptions, directive => extractHostDirectiveBindings(directive, compilerOptions), (message, node) => reportAt(errors, sourceFile, message, node ?? klass.name));
   }
 
@@ -772,13 +774,15 @@ function extractTypeParameters(klass: ClassDeclarationWithName): ClassTypeParame
  * @param sourceFile - The source file declaring the class, used in the error messages and to reference the types of the accessors.
  * @param kind - Whether the class is a component or a directive, used in the error messages.
  * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ * @param onConflict - Told of two properties resolving to the same name, the first one kept (see `onConflict` of
+ *   `CollectedBindings`).
  * @returns The properties, keyed by their alias or name, and the events, keyed by name.
- * @throws If two properties resolve to the same name.
+ * @throws If two properties resolve to the same name, without `onConflict`.
  */
-function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates' | 'unknownContentTemplates'> {
+function extractBindingsMetadata(klass: ClassDeclarationWithName, sourceFile: SourceFile, kind: ComponentMetadata['type'] | DirectiveMetadata['type'], compilerOptions: CompilerOptions | undefined, onConflict?: CollectedBindings['onConflict']): Pick<ComponentMetadata, 'properties' | 'events' | 'contentTemplates' | 'unknownContentTemplates'> {
   // Inherited accessors are referenced through the class too: its type exposes them, even when the base class isn't exported
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
-  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map(), unknownContentTemplates: false };
+  const bindings: CollectedBindings = { properties: new Map(), events: new Map(), contentTemplates: new Map(), unknownContentTemplates: false, onConflict };
   collectBindingsMetadata({ sourceFile, declaration: klass }, kind, accessorOwner, compilerOptions, new Set([klass]), bindings);
 
   const mappedProperties = new Map<string, ComponentPropertyMetadata>();
@@ -968,12 +972,14 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
           if (model) {
             events.set(toModelChangeEvent(actualPropName), { type: metadata.type, declaration: metadata.declaration });
           }
+        } else if (bindings.onConflict) {
+          bindings.onConflict(actualPropName, conflictingProperty, metadata, declaration);
         } else {
           // An input of a compiled library has no source: the error points at the property of the class
           const { span: { start, end }, sourceFile: conflictingSourceFile } = conflictingProperty instanceof ComponentPropertyMetadataWithSpan ? conflictingProperty : metadata;
           const { line, character } = conflictingSourceFile.getLineAndCharacterOfPosition(start);
           const { fileName, text } = conflictingSourceFile;
-          throw `Failed to extract metadata from an imported ${kind} in the template - ${fileName}\n[Ln ${line + 1}, Col ${character + 1}] - A property identified by name ${actualPropName} was already defined\n ---> ${slice(text, start - character, end)}`;
+          throw new Error(`Failed to extract metadata from an imported ${kind} in the template - ${fileName}\n[Ln ${line + 1}, Col ${character + 1}] - A property identified by name ${actualPropName} was already defined\n ---> ${slice(text, start - character, end)}`);
         }
       }
 
@@ -1395,6 +1401,30 @@ function reportInputOptions(errors: WebComponentError[], sourceFile: SourceFile,
       reportAt(errors, sourceFile, `The alias option of ${described} must be a string literal`, alias);
     }
   }
+}
+
+/**
+ * Reports two inputs of a component, its own or inherited, that a template binds by the same name (`a` aliased `size`
+ * and `size`): a binding could set either. The second one is reported where it is declared, on the name of the class
+ * when an ancestor declares it.
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the component.
+ * @param klass - The class of the component.
+ * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
+ */
+function reportInputConflicts(errors: WebComponentError[], sourceFile: SourceFile, klass: ClassDeclarationWithName, compilerOptions: CompilerOptions): void {
+  extractBindingsMetadata(klass, sourceFile, 'component', compilerOptions, (name, first, second, declaration) => {
+    const message = `${klass.name.text} has two inputs a template binds as ${name}, ${first.name} and ${second.name}: give one of them another alias`;
+    declaration === klass ? errors.push({ message, span: second.span }) : reportAt(errors, sourceFile, message, klass.name);
+  });
+}
+
+/**
+ * Leaves two inputs named alike to the check reporting them (see {@link reportInputConflicts}), the first one kept.
+ */
+function ignoreConflict(): void {
+  // Reported by findWebComponentErrors
 }
 
 /**
