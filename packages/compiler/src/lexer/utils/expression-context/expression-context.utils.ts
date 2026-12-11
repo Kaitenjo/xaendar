@@ -4,12 +4,8 @@ import type { ExpressionContext } from '../../types/expression-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import { findEnd } from '../balanced-text/balanced-text.utils';
+import { isIdentifierChar } from '../chars/chars.utils';
 import { isTriggerExpression } from '../trigger-context/trigger-context.utils';
-
-/**
- * The part of an identifier written right before an offset.
- */
-const PARTIAL_IDENTIFIER = /[\w$]*$/;
 
 /**
  * The identifier written at the offset when no identifier is, read from the component like any unknown name, so
@@ -52,8 +48,8 @@ export function getExpressionContext(source: string, offset: number): Expression
     return undefined;
   }
 
-  const partial = PARTIAL_IDENTIFIER.exec(before)![0];
-  const span = { start: offset - partial.length, end: offset };
+  const span = { start: findIdentifierStart(before), end: offset };
+  const partial = before.slice(span.start);
   // The template up to the offset, followed by the placeholder when no identifier is written
   const head = `${before}${partial ? '' : PLACEHOLDER}`;
   // The `{` opening an interpolation, or the `(` opening a condition, follows the last token emitted
@@ -122,6 +118,25 @@ export function getExpressionContext(source: string, offset: number): Expression
     default:
       return undefined;
   }
+}
+
+/**
+ * Finds where the part of an identifier a text ends with starts.
+ *
+ * N.B. Deliberate, for speed: a loop, not a regular expression. The one anchored at the end of the text (`/[\w$]*$/`)
+ * read every run of identifier characters again from each of its characters, quadratic for a long one written before
+ * the offset (seconds at every completion request for 40,000 of them).
+ *
+ * @param text - The text.
+ * @returns The offset of the first of the identifier characters the text ends with, its length when it ends with none.
+ */
+function findIdentifierStart(text: string): number {
+  let start = text.length;
+  while (start > 0 && isIdentifierChar(text.charCodeAt(start - 1))) {
+    start--;
+  }
+
+  return start;
 }
 
 /**
