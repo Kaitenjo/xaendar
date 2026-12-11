@@ -1,6 +1,6 @@
 import { type BinaryExpression, createSourceFile } from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { getTemplateSpan, readHandlerHead, validateExpression } from './expression-validator';
+import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from './expression-validator';
 
 vi.mock('typescript', async importOriginal => {
   const actual = await importOriginal<typeof import('typescript')>();
@@ -315,6 +315,33 @@ describe('validateExpression', () => {
 
       expect(capture(() => validateExpression('a'))).toBe(failure);
     });
+  });
+});
+
+describe('parseReservedHandler', () => {
+  it('reads a handler headed by a reserved word on this, its nodes located in the template', () => {
+    const expression = parseReservedHandler('delete[kind]', 20)!;
+
+    expect(expression.getText()).toBe('this.delete[kind]');
+    expect(getTemplateSpan(expression)).toEqual({ start: 15, end: 32 });
+    expect(parseReservedHandler('save[kind]', 20)).toBeUndefined();
+    expect(parseReservedHandler('this.save', 20)).toBeUndefined();
+  });
+
+  it('throws the error of what starts with its receiver from the handler on, without a span when the handler is not located', () => {
+    const read = (offset?: number) => {
+      try {
+        parseReservedHandler('delete.run++', offset);
+      } catch (thrown) {
+        return thrown as Error;
+      }
+
+      return undefined;
+    };
+
+    expect(read(20)).toMatchObject({ message: '\'++\' and \'--\' are not allowed inside template expressions: they assign.', cause: { start: 20, end: 32 } });
+    expect(read()?.message).toBe('\'++\' and \'--\' are not allowed inside template expressions: they assign.');
+    expect(read()?.cause).toBeUndefined();
   });
 });
 

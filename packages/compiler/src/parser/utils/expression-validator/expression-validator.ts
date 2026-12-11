@@ -11,6 +11,12 @@ import type { HandlerHead } from '../../types/handler-head.type';
 const EXPRESSION_PREFIX = 'const x = ';
 
 /**
+ * Text the handler of an event headed by a reserved word is prefixed with to be validated: read after a receiver, as
+ * the name of a member, which a reserved word can be (see {@link parseReservedHandler}).
+ */
+const MEMBER_PREFIX = `${EXPRESSION_PREFIX}x.`;
+
+/**
  * The codes of the errors of the parser of TypeScript for an expression it recovers by dropping it: "Expression
  * expected." (`a + `) and "Argument expression expected." (`row(, item)`).
  */
@@ -137,12 +143,27 @@ const HEAD_ENDS: ReadonlySet<SyntaxKind> = new Set([
  * // throws "'await' is not allowed inside template expressions."
  */
 export function validateExpression(source: string, templateOffset?: number): ExpressionValidationResult {
-  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, source, '', templateOffset);
+  return validateCode(EXPRESSION_PREFIX, source, templateOffset);
+}
+
+/**
+ * Validates a text of the template as an expression (see {@link validateExpression}), read after the code making it
+ * parse as what it is: an expression, or the members read on a receiver the template does not write.
+ *
+ * @param prefix - The code before the text: {@link EXPRESSION_PREFIX} or {@link MEMBER_PREFIX}.
+ * @param source - The text of the template, the only one the errors quote.
+ * @param templateOffset - The offset of `source` in the template, if known.
+ * @returns A {@link ExpressionValidationResult} containing the parsed AST node, the receiver of the prefix included.
+ * @throws An `Error` describing the first disallowed construct found, carrying its span in the template as `cause`
+ *   when known: one starting before the text for a node starting with the receiver.
+ */
+function validateCode(prefix: string, source: string, templateOffset?: number): ExpressionValidationResult {
+  const sourceFile = parseTemplateCode(prefix, source, '', templateOffset);
   const statement = sourceFile.statements[0] as VariableStatement;
   const expression = statement.declarationList.declarations[0].initializer!;
   // Nothing but whitespace and comments: the parser gives a missing identifier, which would be written as nothing
   if (isIdentifier(expression) && !expression.text) {
-    throw new Error('Expected an expression.', { cause: toTemplateSpan(sourceFile, EXPRESSION_PREFIX.length, sourceFile.text.length) });
+    throw new Error('Expected an expression.', { cause: toTemplateSpan(sourceFile, prefix.length, sourceFile.text.length) });
   }
 
   // The parser recovers a missing expression by dropping it: `row(, item)` would pass `item` as the first argument
@@ -161,7 +182,9 @@ export function validateExpression(source: string, templateOffset?: number): Exp
   SCANNER.setText(undefined);
   if (trailing !== SyntaxKind.EndOfFileToken) {
     const rest = slice(sourceFile.text, expression.end);
-    throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${expression.getText()}'.`, {
+    // As written: an expression starting with the receiver of the prefix is quoted from the text on
+    const written = slice(sourceFile.text, Math.max(expression.getStart(sourceFile), prefix.length), expression.end);
+    throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${written}'.`, {
       cause: toTemplateSpan(sourceFile, expression.end + rest.length - rest.trimStart().length, sourceFile.text.trimEnd().length)
     });
   }
@@ -222,7 +245,18 @@ export function parseReservedHandler(handler: string, templateOffset?: number): 
     return undefined;
   }
 
-  validateExpression(`x.${handler}`, templateOffset === undefined ? undefined : templateOffset - 'x.'.length);
+  try {
+    validateCode(MEMBER_PREFIX, handler, templateOffset);
+  } catch (error) {
+    // The receiver is not written: the error of what starts with it starts with the handler
+    const span = (error as Error).cause as Span | undefined;
+    if (span) {
+      span.start = Math.max(span.start, templateOffset!);
+    }
+
+    throw error;
+  }
+
   const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, `this.${handler}`, '', templateOffset === undefined ? undefined : templateOffset - 'this.'.length);
   return (sourceFile.statements[0] as VariableStatement).declarationList.declarations[0].initializer!;
 }

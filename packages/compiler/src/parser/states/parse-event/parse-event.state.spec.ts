@@ -103,6 +103,18 @@ describe('parseEvent', () => {
   });
 
   it.each([
+    ['delete.run++', '\'++\' and \'--\' are not allowed inside template expressions: they assign.', { start: 12, end: 24 }],
+    ['/*row*/delete.run++', '\'++\' and \'--\' are not allowed inside template expressions: they assign.', { start: 12, end: 31 }],
+    ['delete.run<a>', '\'ExpressionWithTypeArguments\' is not allowed inside template expressions.', { start: 12, end: 25 }],
+    ['delete?.run`a`', 'An optional chain cannot tag a template literal, e.g. a?.b`text`.', { start: 12, end: 26 }],
+    ['delete`', '\'delete`\' is not a valid expression: Unterminated template literal.', { start: 19, end: 19 }],
+    ['delete[]', '\'delete[]\' is not a valid expression: An element access expression should take an argument.', { start: 19, end: 19 }],
+    ['delete.run/**/save', '\'delete.run/**/save\' must be a single expression, got \'/**/save\' after \'delete.run\'.', { start: 22, end: 30 }]
+  ])('throws for the handler %s headed by a reserved word inside the handler, quoting it as written: its receiver is not', (handler, message, cause) => {
+    expect(() => run(`<a (click)="${handler}(1)">`)).toThrow(expect.objectContaining({ message, cause }));
+  });
+
+  it.each([
     ['this', 'this.save', { start: 12, end: 16 }],
     ['this', 'this', { start: 12, end: 16 }],
     ['this', 'this[0]', { start: 12, end: 16 }],
