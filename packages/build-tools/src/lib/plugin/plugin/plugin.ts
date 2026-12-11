@@ -86,6 +86,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   const host = new NodeCompilerHost;
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
   const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
+  const libraries = resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd());
   let logger: Logger | undefined;
 
   const logError = (error: unknown, prefix: string): void => {
@@ -107,7 +108,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     isBuild: false,
     root: process.cwd(),
     ssr: options.ssr,
-    libraries: resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd()),
+    libraries,
+    library: options.library && Object.assign({ dependencies: options.library.dependencies }, libraries![0]),
     staticReport: options.staticReport ?? false,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),

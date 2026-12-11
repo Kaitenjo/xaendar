@@ -1,6 +1,8 @@
-import type { PackageLibrary } from '@xaendar/compiler';
+import { findPackageLibraries, readLibrary, type PackageLibrary } from '@xaendar/compiler';
 import type { UserConfig } from 'vite';
 import { registerLibrarySelectors } from '../../registry/metadata-registry/metadata-registry';
+import type { LibraryBuild } from '../../types/library-build.type';
+import { resolvePosixPath } from '../path/path.utils';
 
 /**
  * The packages of Xaendar the compiled code imports: an application and its libraries share one copy of each, as
@@ -50,4 +52,45 @@ export function registerPackageLibraries(libraries: readonly PackageLibrary[]): 
   }
 
   return conflicts;
+}
+
+/**
+ * Finds the compiled libraries a library being built depends on, as an application installing it finds them: the ones
+ * its own `package.json` depends on, and the builds of the libraries of the workspace it depends on, with what they
+ * depend on in turn. Their selectors are the ones the library cannot declare.
+ *
+ * @param library - The library, with the folders of the builds of the libraries of the workspace it depends on.
+ * @returns The libraries, `undefined` when it depends on none.
+ * @throws If the manifest of a library cannot be read (see `readLibrary` of the compiler).
+ */
+export function findLibraryBuildLibraries(library: LibraryBuild): PackageLibrary[] | undefined {
+  const libraries = new Array<PackageLibrary>();
+  addLibraries(libraries, findPackageLibraries(library.root));
+  if (library.dependencies) {
+    const dirs = Object.values(library.dependencies);
+    for (let i = 0; i < dirs.length; i++) {
+      const root = resolvePosixPath(process.cwd(), dirs[i]);
+      addLibraries(libraries, [readLibrary(root)]);
+      addLibraries(libraries, findPackageLibraries(root));
+    }
+  }
+
+  return libraries.length ? libraries : undefined;
+}
+
+/**
+ * Adds some libraries to a list, but for the ones it holds.
+ *
+ * @param libraries - The list.
+ * @param found - The libraries, `undefined` for a package that is not one.
+ */
+function addLibraries(libraries: PackageLibrary[], found: ReadonlyArray<PackageLibrary | undefined> | undefined): void {
+  if (found) {
+    for (let i = 0; i < found.length; i++) {
+      const library = found[i];
+      if (library && !libraries.some(({ root }) => root === library.root)) {
+        libraries.push(library);
+      }
+    }
+  }
 }

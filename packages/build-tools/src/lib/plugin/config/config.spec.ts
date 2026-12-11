@@ -66,6 +66,15 @@ describe('createConfigHook() with compiled libraries', () => {
     expect(config.optimizeDeps).toEqual({ include: ['@acme/ui'], exclude: expect.arrayContaining(['@xaendar/core']) });
   });
 
+  it('reads the compiled libraries of a library built from its own package.json, not from the folder Vite is launched from', () => {
+    vi.mocked(findPackageLibraries).mockClear().mockReturnValue([library]);
+    const state: Parameters<typeof createConfigHook>[0] = { security: {}, libraries: [LIBRARY], library: LIBRARY };
+    run(createConfigHook(state));
+
+    expect(findPackageLibraries).toHaveBeenCalledExactlyOnceWith(LIBRARY.root);
+    expect(state.packageLibraries).toEqual([library]);
+  });
+
   it('keeps the aliases of the libraries of the workspace beside them', () => {
     vi.mocked(findPackageLibraries).mockReturnValue([library]);
     const config = run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' }, libraries: [LIBRARY] })) as UserConfig;
