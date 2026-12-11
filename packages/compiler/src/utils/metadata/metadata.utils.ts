@@ -29,7 +29,7 @@ import { getNativeClassMembers, getNativeClassOfTag, HTML_ELEMENT } from '../dom
 import { findOption, findUnnamedOption, getOptionName, getOptionValue, getStringOption, unwrapOption } from '../decorator-options/decorator-options.utils';
 import { addHostDirectiveBindings, checkHostDirectives, describeUnreadableHostDirectives, hasHostDirectives } from '../host-directives/host-directives.utils';
 import { readLibraryClass } from '../package-libraries/package-libraries.utils';
-import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
+import { DEFAULT_COMPILER_OPTIONS, getBaseClassExpression, getClassMembers, getCoreImport, readDecoratorPath, resolveBaseClassOf, resolveExportedClass, resolveModulePath } from '../resolve-declaration/resolve-declaration.utils';
 import { toTypeCheckModuleSpecifier } from '../symbol-imports/symbol-imports.utils';
 
 /**
@@ -597,7 +597,8 @@ function collectMemberNames(klass: ResolvedClass, compilerOptions: CompilerOptio
  * @param declaration - The class.
  * @param names - The names of the members, filled in place.
  */
-function addOwnMemberNames({ members }: ClassDeclaration, names: Set<string>): void {
+function addOwnMemberNames(declaration: ClassDeclaration, names: Set<string>): void {
+  const members = getClassMembers(declaration);
   for (let i = 0; i < members.length; i++) {
     const member = members[i];
     const name = member.name;

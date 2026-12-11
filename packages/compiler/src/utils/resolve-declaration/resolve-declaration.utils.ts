@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { ClassDeclaration, CompilerOptions, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isStringLiteral, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, createModuleResolutionCache, createSourceFile, isClassDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isPropertyAccessExpression, isStringLiteralLike, resolveModuleName, sys } from 'typescript';
+import { ClassDeclaration, ClassElement, CompilerOptions, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isConstructorDeclaration, isParameterPropertyDeclaration, isStringLiteral, ParameterPropertyDeclaration, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, createModuleResolutionCache, createSourceFile, isClassDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isPropertyAccessExpression, isStringLiteralLike, resolveModuleName, sys } from 'typescript';
 import type { CachedSourceFile } from '../../types/cached-source-file.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
 import type { ResolutionContext } from '../../types/resolution-context.type';
@@ -179,6 +179,17 @@ export function resolveBaseClass({ sourceFile, declaration }: ResolvedClass, con
 export function getBaseClassExpression(declaration: ClassDeclaration): Expression | undefined {
   const extendsClause = declaration.heritageClauses?.find(clause => clause.token === SyntaxKind.ExtendsKeyword);
   return extendsClause?.types[0].expression;
+}
+
+/**
+ * Lists the members of a class, the parameter properties of a constructor (`constructor(public name = 'x')`) in place of
+ * it: they declare members of the instances as fields do.
+ *
+ * @param declaration - The class declaration to inspect.
+ * @returns The members, in declaration order.
+ */
+export function getClassMembers(declaration: ClassDeclaration): (ClassElement | ParameterPropertyDeclaration)[] {
+  return declaration.members.flatMap<ClassElement | ParameterPropertyDeclaration>(member => isConstructorDeclaration(member) ? member.parameters.filter(parameter => isParameterPropertyDeclaration(parameter, member)) : [member]);
 }
 
 /**

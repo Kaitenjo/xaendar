@@ -214,6 +214,14 @@ describe('findHostDirectiveErrors', () => {
     ]);
   });
 
+  it('reports a name of a parameter property of a constructor, which declares a member as a field does', () => {
+    const hostDirectives = '[{ directive: Tooltip, properties: [{ name: \'text\', alias: \'label\' }, { name: \'pos\', alias: \'other\' }] }]';
+
+    expect(errorsOf(component('constructor(public label = \'\', other = 1) { }', decorator(hostDirectives))).map(([message]) => message)).toEqual([
+      'MyEl already has a member named "label", which Tooltip cannot expose as an input'
+    ]);
+  });
+
   it('reads nothing from an ancestor whose options are not an object literal', () => {
     expect(errorsOf(`@WebComponent(options)
 class Base { }
