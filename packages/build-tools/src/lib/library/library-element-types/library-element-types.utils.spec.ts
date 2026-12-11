@@ -7,9 +7,9 @@ import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, createElementsDeclarations, createJsxDeclarations, createVueDeclarations, writeLibraryElementTypes } from './library-element-types.utils';
 
 /**
- * A component or a directive of a library, with the selector given.
+ * A component or a directive of a library, with the selector given, and the type parameters given for a generic class.
  */
-const metadata = (type: 'component' | 'directive', selector: string, extended?: string) => ({ type, selector, extends: extended }) as unknown as ComponentOrDirectiveMetadata;
+const metadata = (type: 'component' | 'directive', selector: string, extended?: string, typeParameters?: Array<{ name: string; hasDefault: boolean }>) => ({ type, selector, extends: extended, typeParameters }) as unknown as ComponentOrDirectiveMetadata;
 
 /**
  * What the build reads of a library declaring the components and directives given, its entry the one given.
@@ -30,6 +30,12 @@ const ELEMENTS = collectLibraryElements(analysisOf([
   ['card/card#Card', metadata('component', 'ui-card')]
 ]))!;
 
+const GENERIC_ELEMENTS = collectLibraryElements(analysisOf([
+  ['table/table#Table', metadata('component', 'ui-table', undefined, [{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: false }, { name: 'Other', hasDefault: true }])],
+  ['list/list#List', metadata('component', 'ui-list', undefined, [{ name: 'Item', hasDefault: false }])],
+  ['grid/grid#Grid', metadata('component', 'ui-grid', undefined, [{ name: 'Item', hasDefault: true }])]
+]))!;
+
 let outDir: string | undefined;
 
 afterEach(() => {
@@ -42,8 +48,16 @@ afterEach(() => {
 describe('collectLibraryElements', () => {
   it('gives the components by selector, two classes named alike imported under different names', () => {
     expect(ELEMENTS).toEqual([
-      { selector: 'ui-card', local: 'Card2', className: 'Card', module: 'card/card' },
-      { selector: 'ui-tile', local: 'Card', className: 'Card', module: 'tile/tile' }
+      { selector: 'ui-card', local: 'Card2', className: 'Card', module: 'card/card', type: 'Card2' },
+      { selector: 'ui-tile', local: 'Card', className: 'Card', module: 'tile/tile', type: 'Card' }
+    ]);
+  });
+
+  it('types a generic class with any for each of its type parameters up to the first one with a default, which an element created from its tag has none of', () => {
+    expect(GENERIC_ELEMENTS.map(({ selector, type }) => [selector, type])).toEqual([
+      ['ui-grid', 'Grid'],
+      ['ui-list', 'List<any>'],
+      ['ui-table', 'Table<any, any>']
     ]);
   });
 
@@ -70,6 +84,13 @@ describe('createElementsDeclarations', () => {
       ''
     ].join('\n'));
   });
+
+  it('types a generic class with its type arguments, importing it by its name', () => {
+    const declarations = createElementsDeclarations(GENERIC_ELEMENTS);
+
+    expect(declarations).toContain('import type { Table } from \'./table/table.js\';');
+    expect(declarations).toContain('    \'ui-grid\': Grid;\n    \'ui-list\': List<any>;\n    \'ui-table\': Table<any, any>;');
+  });
 });
 
 describe('createJsxDeclarations', () => {
@@ -79,6 +100,7 @@ describe('createJsxDeclarations', () => {
     expect(declarations).toContain('import type { DetailedHTMLProps, HTMLAttributes } from \'react\';');
     expect(declarations).toContain('as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'react\' {\n  namespace JSX {\n    interface IntrinsicElements {\n      \'ui-card\': XaendarJsxProps<Card2>;');
+    expect(createJsxDeclarations(GENERIC_ELEMENTS)).toContain('      \'ui-table\': XaendarJsxProps<Table<any, any>>;');
   });
 });
 
@@ -89,6 +111,7 @@ describe('createVueDeclarations', () => {
     expect(declarations).toContain('import type { HTMLAttributes, PublicProps } from \'vue\';');
     expect(declarations).toContain('Name extends Lowercase<Name> ? `on${Capitalize<Name>}` : never');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2>;');
+    expect(createVueDeclarations(GENERIC_ELEMENTS)).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
   });
 });
 

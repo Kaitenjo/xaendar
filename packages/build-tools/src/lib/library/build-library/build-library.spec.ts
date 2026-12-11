@@ -169,7 +169,7 @@ describe('buildLibrary()', () => {
   });
 
   it('writes the declarations typing its elements when the library defines some', async () => {
-    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card' }];
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
     vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });

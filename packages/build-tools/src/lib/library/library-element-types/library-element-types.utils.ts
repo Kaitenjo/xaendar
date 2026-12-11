@@ -20,7 +20,9 @@ export const VUE_DECLARATIONS = 'xaendar-vue.d.ts';
 
 /**
  * Gives the elements a library defines: its components, a customized built-in element excepted, since its tag is the
- * native one it extends. Two classes with the same name get different local names.
+ * native one it extends. Two classes with the same name get different local names, and a generic class is typed with
+ * `any` for each of its type parameters up to the first one with a default, which the others follow: an element created
+ * from its tag has no type arguments.
  *
  * @param analysis - The analysis of the library.
  * @returns The elements, by selector, or `undefined` when the library defines none.
@@ -41,7 +43,11 @@ export function collectLibraryElements(analysis: LibraryAnalysis): LibraryElemen
     }
 
     locals.add(local);
-    elements.push({ selector: metadata.selector, local, className, module: key.slice(0, separator) });
+    const parameters = metadata.typeParameters ?? [];
+    const firstDefault = parameters.findIndex(({ hasDefault }) => hasDefault);
+    const required = firstDefault === -1 ? parameters.length : firstDefault;
+    const type = required ? `${local}<${new Array<string>(required).fill('any').join(', ')}>` : local;
+    elements.push({ selector: metadata.selector, local, className, module: key.slice(0, separator), type });
   }
 
   return elements.length ? elements.sort((first, second) => first.selector.localeCompare(second.selector, 'en')) : undefined;
@@ -79,7 +85,7 @@ export function createElementsDeclarations(elements: LibraryElement[]): string {
     '',
     'declare global {',
     '  interface HTMLElementTagNameMap {',
-    toEntries(elements, '    ', element => element.local),
+    toEntries(elements, '    ', element => element.type),
     '  }',
     '}',
     ''
@@ -110,7 +116,7 @@ export function createJsxDeclarations(elements: LibraryElement[]): string {
     'declare module \'react\' {',
     '  namespace JSX {',
     '    interface IntrinsicElements {',
-    toEntries(elements, '      ', element => `XaendarJsxProps<${element.local}>`),
+    toEntries(elements, '      ', element => `XaendarJsxProps<${element.type}>`),
     '    }',
     '  }',
     '}',
@@ -145,7 +151,7 @@ export function createVueDeclarations(elements: LibraryElement[]): string {
     '',
     'declare module \'vue\' {',
     '  interface GlobalComponents {',
-    toEntries(elements, '    ', element => `XaendarVueElement<${element.local}>`),
+    toEntries(elements, '    ', element => `XaendarVueElement<${element.type}>`),
     '  }',
     '}',
     ''

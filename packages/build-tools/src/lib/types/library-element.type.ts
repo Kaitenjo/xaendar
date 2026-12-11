@@ -19,4 +19,9 @@ export type LibraryElement = {
    * The name of its module in the build, relative to the folder of the package and without extension.
    */
   readonly module: string;
+  /**
+   * The type of the element: its local name, followed by `any` for each of the type parameters of a generic class up to
+   * the first one with a default (`TableComponent<any>`).
+   */
+  readonly type: string;
 };
