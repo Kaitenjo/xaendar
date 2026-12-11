@@ -116,7 +116,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `[TypeChecker] Attribute "lang" is written more than once on <x-card>: "lang" is not an input of XCard, so lang="…" and attr.lang="…" write the same attribute of the element`
 
-- **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template".
+- **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template". Two names differing only by the case of their ASCII letters (lang and LANG, Lang and attr.lang) write one attribute too, since the parser of the browser reads the name of an attribute in any case: the message then names both as written, `Attribute "LANG" is written more than once on <x-card>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element`.
 - **Fix:** Keep one of them.
 
 ### `Type 'string' does not satisfy the expected type 'number'.`
