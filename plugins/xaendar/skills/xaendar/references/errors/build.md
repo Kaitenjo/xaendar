@@ -181,7 +181,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Error: The manifest of @acme/ui, <path>/xaendar-manifest.json, is not one Xaendar writes: card/card.xd.component#Card has the input x'+y+'. Build the library again with xd build.`
 
-- **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, or an export without declaration. The compiled code writes these names as they are, so a manifest holding them could write code into the application.
+- **Cause:** A xaendar-manifest.json edited by hand or written by another tool: a class name or an input property that is not a JavaScript name, a selector, input or event holding a character no template name holds, a module or declaration file outside the package, a manifest naming another package, an export without declaration, or a manifest damaged otherwise: not an object, a field missing or of another type (a list that is not one, a name that is not a string). The compiled code writes these names as they are, so a manifest holding them could write code into the application.
 - **Fix:** Build the library again with xd build; if it comes from a package of someone else, do not use that version.
 
 ### `Error: The manifest of @acme/ui, ../ui/xaendar-manifest.json, is not a file of the package: write xaendar.manifest of its package.json as a path inside it, e.g. ./xaendar-manifest.json`
