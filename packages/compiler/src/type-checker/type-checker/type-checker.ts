@@ -6,7 +6,7 @@ import { catchErrorWithPrefix, formatErrorWithPrefix } from '../../utils/catch-e
 import { TypeCheckContext } from '../models/context/context.js';
 import { typeCheckClient } from '../states/type-check-client/type-check-client.state.js';
 import { typeCheckDefer } from '../states/type-check-defer/type-check-defer.state.js';
-import { typeCheckElement } from '../states/type-check-element/type-check-element.state.js';
+import { declareFailedContentTemplates, typeCheckElement, typeCheckElementContent } from '../states/type-check-element/type-check-element.state.js';
 import { typeCheckFor } from '../states/type-check-for/type-check-for.state.js';
 import { typeCheckHydrate } from '../states/type-check-hydrate/type-check-hydrate.state.js';
 import { typeCheckIf } from '../states/type-check-if/type-check-if.state.js';
@@ -268,8 +268,9 @@ export class TypeChecker {
    * own children inline.
    *
    * While the errors are being collected, a node failing is recorded and generates no lines, but for the
-   * children of an element, which are checked on their own, and for the function of a template, declared taking any
-   * arguments: its scope declares the template at its start from the function (see `declareTemplate`).
+   * content of an element, checked as it would be had the element passed (see `typeCheckElementContent`; the parameters
+   * expected of the templates it passes to its component taken as `any[]`), and for the function of a template, declared
+   * taking any arguments: its scope declares the template at its start from the function (see `declareTemplate`).
    */
   private _processNode = (node: ASTNode, context: TypeCheckContext): Line[] => {
     const state = this._states[node.type];
@@ -286,10 +287,10 @@ export class TypeChecker {
       return state(node as never, this._processNode, context);
     } catch (err) {
       this._errors.push(formatErrorWithPrefix('TypeChecker', this._input, err));
-      // The state of an element fails on its own bindings before it reaches the children, which have not been checked
+      // The state of an element fails on its own bindings before it reaches its content, which has not been checked
       switch (node.type) {
         case ASTNodeType.Element:
-          return node.children.flatMap(child => this._processNode(child, context));
+          return [...declareFailedContentTemplates(node, context), ...typeCheckElementContent(node, this._processNode, context)];
 
         case ASTNodeType.Template:
           return [plain(`const ${getContentFunction(node)} = (..._params: any[]): void => {};`)];

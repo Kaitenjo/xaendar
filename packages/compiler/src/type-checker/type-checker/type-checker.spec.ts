@@ -244,6 +244,38 @@ describe('TypeChecker', () => {
       expect(text).toContain('root.name;');
     });
 
+    it('checks the content of an element failing as it would be had it passed: in a scope of its own and in the namespace of its children', async () => {
+      const structural = '<a-a *b><span #box></span>{ box.id }</a-a>';
+      const svg = '<svg is="x-y"><circle (click)="name($event)" /></svg>';
+      const { errors, text } = await tolerant(`${structural}${svg}`);
+
+      expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([
+        '[TypeChecker] a-a selector is not associated to any WebComponent imported in the template, nor declared in customElements',
+        expect.stringContaining('[TypeChecker] <svg> is not an HTML element')
+      ]);
+      // The ref of the content is declared by the scope of the content, which reads it
+      expect(text).toContain('  {\n    let box!: (globalThis.HTMLElementTagNameMap extends { \'span\': infer Type } ? Type : globalThis.HTMLElement);\n    box.id;\n  }\n');
+      expect(text).toContain('globalThis.SVGElementEventMap');
+    });
+
+    it('takes the parameters expected of the templates an element failing passes to its component as any[], but on a native element or one of another library', async () => {
+      const component = '<a-a><template row(item)>{ item }</template></a-a>';
+      const { errors, text } = await tolerant(component);
+
+      expect(errors.map(({ message }) => message.split('\n')[0])).toEqual([
+        '[TypeChecker] a-a selector is not associated to any WebComponent imported in the template, nor declared in customElements'
+      ]);
+      expect(text).toContain('type __Expected5 = any[];');
+      expect(text).toContain('__template5 satisfies (...params: __Expected5) => void;');
+
+      for (const [template, customElements] of [['<div @@nope><template row(item)>{ item }</template></div>', []], ['<sl-a @@nope><template row(item)>{ item }</template></sl-a>', ['sl-*']]] as const) {
+        const result = await new TypeChecker(template, parse(template)).generateTolerant([], ['name'], customElements);
+
+        expect(result.errors.map(({ message }) => message.split('\n')[0])).toContainEqual(expect.stringContaining('The parameter \'item\' of template "row" needs a type or a default value'));
+        expect(result.text).not.toContain('any[];');
+      }
+    });
+
     it('declares the function of a template failing as taking any arguments, which the declaration of the template reads', async () => {
       const template = '<template row(item)>{ item }</template>@render row(1)';
       const { errors, text } = await tolerant(template);

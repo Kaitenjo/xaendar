@@ -129,6 +129,29 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the content of an element failing', () => {
+  it('reports only the error of the element, its content checked as it would be had it passed', async () => {
+    project.write('src/sheet.html', '');
+    project.write('src/sheet.ts', [
+      'import { InputSignal, Property, Query, QuerySignal, TemplateRef, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-sheet\', templateUrl: \'./sheet.html\' })',
+      'export class Sheet<Row> {',
+      '  @Property.required() public accessor rows!: InputSignal<Row[]>;',
+      '  @Query.contentTemplate(\'cell\') public accessor cell!: QuerySignal<TemplateRef<[row: Row]> | null>;',
+      '}',
+      ''
+    ].join('\n'));
+
+    expect(await diagnose('@import { Sheet } from \'./sheet\';\n<my-sheet><template cell(row)>{ row.id }</template></my-sheet>')).toEqual([
+      ['my-sheet', expect.stringContaining('my-sheet is missing the following required properties'), DiagnosticCategory.Error]
+    ]);
+    expect(await diagnose('@import { Media } from \'./directives\';\n<my-nope *media(query="{ title }")><span #box></span>{ box.offsetWidth } { box.nope }</my-nope>')).toEqual([
+      ['my-nope', expect.stringContaining('my-nope selector is not associated to any WebComponent'), DiagnosticCategory.Error],
+      ['nope', 'Property \'nope\' does not exist on type \'HTMLSpanElement\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a @hydrate', () => {
   it('reports a trigger without elements to watch at the trigger, checking the content of the block too', async () => {
     const diagnostics = await diagnose('@hydrate (visible) { @client { <x-unknown></x-unknown> } }');

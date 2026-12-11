@@ -114,23 +114,75 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
     context.addInstantiation(node.span.start);
   }
 
-  // The content of a standard <template> is static HTML, cloned by the code using it: nothing of it binds anything
+  lines.push(...typeCheckElementContent(node, processNode, context));
+  return lines;
+}
+
+/**
+ * Type-checks the content of an element, once its tag and its bindings are: its children in the namespace they belong
+ * to, in a scope of their own for an element a structural directive is applied to, then the templates it passes as
+ * content to its component. The content of a standard `<template>` is static HTML, cloned by the code using it: nothing
+ * of it binds anything, so it gives no lines.
+ *
+ * The tolerant type-check calls it for an element whose own checks failed (see {@link declareFailedContentTemplates}),
+ * so that its content is checked as it would be had they passed.
+ *
+ * @param node - The element.
+ * @param processNode - Callback used to type-check each child node.
+ * @param context - The scope of the element.
+ * @returns The lines of its content.
+ */
+export function typeCheckElementContent(node: ElementNode, processNode: ProcessNode, context: TypeCheckContext): Line[] {
   if (node.content !== undefined) {
-    return lines;
+    return [];
   }
 
-  const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
+  const { tagName, children } = node;
+  const childrenNamespace = getChildrenNamespace(tagName, getElementNamespace(tagName, context.namespace), node.attributes);
   const childrenContext = childrenNamespace === context.namespace ? context : new TypeCheckContext(context, childrenNamespace);
-  const children = node.children;
   if (isStructuralElement(node)) {
     const { declarations, lines: content } = typeCheckScope(children, new TypeCheckContext(childrenContext), processNode);
-    lines.push(...(declarations.length ? [plain('{'), ...indentLines(declarations.concat(content)), plain('}')] : content));
-  } else {
-    for (let i = 0; i < children.length; i++) {
-      lines.push(...processNode(children[i], childrenContext))
-    }
+    return declarations.length ? [plain('{'), ...indentLines(declarations.concat(content)), plain('}')] : content;
+  }
 
-    lines.push(...typeCheckContentTemplates(node, context));
+  const lines = new Array<Line>();
+  for (let i = 0; i < children.length; i++) {
+    lines.push(...processNode(children[i], childrenContext))
+  }
+
+  lines.push(...typeCheckContentTemplates(node, context));
+  return lines;
+}
+
+/**
+ * Declares, for the tolerant type-check, the parameters expected of the templates an element whose own checks failed
+ * passes as content, when it is a custom element other than one of another library: its component may read them, and
+ * the lines that would declare what it expects of them, if any, were lost with the error. Their parameters written
+ * without type are then `any`, rather than an error the element's own one caused.
+ *
+ * @example
+ * // <user-list nope><template row(user)>…</template></user-list>
+ * type __Expected12 = any[];
+ *
+ * @param node - The element whose checks failed.
+ * @param context - The scope of the element.
+ * @returns The lines declaring the expected parameters.
+ */
+export function declareFailedContentTemplates(node: ElementNode, context: TypeCheckContext): Line[] {
+  const selector = getElementSelector(node);
+  if (!isCustomElementSelector(selector) || context.isForeignElement(selector)) {
+    return [];
+  }
+
+  const lines = new Array<Line>();
+  const { children } = node;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.type === ASTNodeType.Template) {
+      context.addContentTemplate(child.span.start);
+      context.addExpectedParameters(child.span.start);
+      lines.push(plain(`type ${getExpectedParametersType(child)} = any[];`));
+    }
   }
 
   return lines;
