@@ -3493,7 +3493,7 @@
           "title": "Iterables: Map, Set and generators",
           "p1": "Any iterable can be iterated, a <code>Map</code>, a <code>Set</code> or the result of a generator: the item is what the iterable yields, the entries <code>[key, value]</code> of a <code>Map</code>, typed as TypeScript types them. Its values are read at each run, and the rows follow them as they follow an array. Since a <code>Map</code> yields a new entry each time, track it by its key, <code>track entry[0]</code>.",
           "example1": "The scores of a Map, counted with $count",
-          "p2": "A string is not accepted, although it is iterable: iterated by mistake, it would render a row per character. <code>null</code> and <code>undefined</code> are not accepted either: the type-check reports them, and the runtime throws an error naming what it got."
+          "p2": "A string is not accepted, although it is iterable: iterated by mistake, it would render a row per character. Nor is a value that may be one, as <code>string | string[]</code>. <code>null</code> and <code>undefined</code> are not accepted either: the type-check reports them, and the runtime throws an error naming what it got."
         },
         "nestedLoops": {
           "title": "Nested loops",
@@ -5876,7 +5876,7 @@
       "fix": "Remove them: @empty { … }."
     },
     "Argument of type 'string' is not assignable to parameter of type 'never'.": {
-      "cause": "A @for iterating a string, which would render a row per character.",
+      "cause": "A @for iterating a string, which would render a row per character, or a value that may be one, as string | string[] (the message then names that type).",
       "fix": "Iterate an array of what you need, e.g. [...word] in a computed signal."
     },
     "@for iterates an array, a number or an iterable (a Map, a Set…), not a string": {

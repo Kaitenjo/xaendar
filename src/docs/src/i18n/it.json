@@ -3493,7 +3493,7 @@
           "title": "Iterabili: Map, Set e generatori",
           "p1": "Si può iterare qualunque iterabile, una <code>Map</code>, un <code>Set</code> o il risultato di un generatore: l’item è ciò che l’iterabile produce, le voci <code>[chiave, valore]</code> di una <code>Map</code>, tipizzate come le tipizza TypeScript. I suoi valori vengono letti a ogni esecuzione, e le righe li seguono come seguono un array. Poiché una <code>Map</code> produce ogni volta una voce nuova, tracciala per la sua chiave, <code>track entry[0]</code>.",
           "example1": "I punteggi di una Map, contati con $count",
-          "p2": "Una stringa non è accettata, anche se è iterabile: iterata per errore, renderizzerebbe una riga per carattere. Non sono accettati neanche <code>null</code> e <code>undefined</code>: il type-check li segnala, e il runtime lancia un errore che dice cosa ha ricevuto."
+          "p2": "Una stringa non è accettata, anche se è iterabile: iterata per errore, renderizzerebbe una riga per carattere. Né un valore che può esserlo, come <code>string | string[]</code>. Non sono accettati neanche <code>null</code> e <code>undefined</code>: il type-check li segnala, e il runtime lancia un errore che dice cosa ha ricevuto."
         },
         "nestedLoops": {
           "title": "Cicli annidati",
@@ -5876,7 +5876,7 @@
       "fix": "Toglile: @empty { … }."
     },
     "Argument of type 'string' is not assignable to parameter of type 'never'.": {
-      "cause": "Un @for che itera una stringa, che renderizzerebbe una riga per carattere.",
+      "cause": "Un @for che itera una stringa, che renderizzerebbe una riga per carattere, o un valore che può esserlo, come string | string[] (il messaggio nomina allora quel tipo).",
       "fix": "Itera un array di ciò che ti serve, ad esempio [...word] in un computed signal."
     },
     "@for iterates an array, a number or an iterable (a Map, a Set…), not a string": {
