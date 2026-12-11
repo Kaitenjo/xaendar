@@ -31,6 +31,8 @@ const deepCheckOptions = {
     '*.scss',
     '*.html',
     'vite.config.ts',
+    // The launcher of the CLI from its sources (bin/xd.mjs), which is not published
+    'bin'
   ],
   detectors: [
     depcheck.detector.requireCallExpression,
@@ -39,14 +41,47 @@ const deepCheckOptions = {
 };
 
 /**
- * The options of `depcheck` for a Xaendar library (`xaendar.library`), whose classes are written with the decorators of
- * the standard, `accessor` included, which the TypeScript parser of `depcheck` (`decorators-legacy`) rejects.
+ * A detector of `depcheck` as `depcheck` calls it: with the declared dependencies too, which its types leave out and
+ * the detector of the imports reads for an `import type` (`@types/<name>` when declared). A detector throwing counts as
+ * detecting nothing, so a wrapper must hand them on.
  */
-const libraryCheckOptions = Object.assign({}, deepCheckOptions, {
-  parsers: {
-    '**/*.ts': parseDecoratedTypescript
-  }
-});
+type DetectorWithDependencies = (node: Parameters<depcheck.Detector>[0], deps: string[]) => ReturnType<depcheck.Detector>;
+
+/**
+ * Reduces the specifier of a module to the name of its package: `@scope/name`, or the first segment of a name without
+ * scope (`@xaendar/core/signals` gives `@xaendar/core`, `typescript/lib/tsserverlibrary` gives `typescript`).
+ *
+ * @param specifier - The specifier of the module.
+ * @returns The name of its package.
+ */
+function toPackageName(specifier: string): string {
+  return specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+}
+
+/**
+ * Creates the options of `depcheck` for a package, whose detectors record in `imported` the packages its files import
+ * themselves: `depcheck` also counts as used the peers of every package a file imports (`vite` declares `tsx` as an
+ * optional one), so a dependency only another one could need would never be found unused.
+ *
+ * A Xaendar library (`xaendar.library`) is parsed with the decorators of the standard, `accessor` included, which the
+ * TypeScript parser of `depcheck` (`decorators-legacy`) rejects.
+ *
+ * @param library - Whether the package is a Xaendar library.
+ * @param imported - The set receiving the names of the packages the files import.
+ * @returns The options.
+ */
+function createCheckOptions(library: boolean, imported: Set<string>): depcheck.Options {
+  const detectors = (deepCheckOptions.detectors as DetectorWithDependencies[]).map<DetectorWithDependencies>(detector => (node, deps) => {
+    const names = detector(node, deps);
+    for (const name of typeof names === 'string' ? [names] : names) {
+      imported.add(toPackageName(name));
+    }
+
+    return names;
+  });
+
+  return Object.assign({}, deepCheckOptions, { detectors: detectors as depcheck.Detector[] }, library ? { parsers: { '**/*.ts': parseDecoratedTypescript } } : {});
+}
 
 /**
  * Parses a TypeScript file written with the decorators of the standard, auto-accessors included.
@@ -64,7 +99,7 @@ function parseDecoratedTypescript(fileName: string): ReturnType<typeof parse> {
  *
  * 1. **No invalid files** – files that depcheck could not parse are reported.
  * 2. **No unused  dependencies** – every entry in `dependencies` must
- *    appear at least once in the source code.
+ *    be imported at least once by the source code itself (not as a peer of a package it imports).
  * 3. **No self-dependency** – a package must not import itself, either in the
  *    source code or in its own `dependencies`.
  * 4. **No missing  dependencies** – every import that is not already
@@ -83,7 +118,8 @@ async function checkDependencies(): Promise<void> {
   for (let i = 0; i < projectPaths.length; i++) {
     const projectPath = projectPaths[i];
     const packageJson = getPackageJson(projectPath);
-    const depCheckResult = await depcheck(projectPath, (packageJson as XaendarPackageJson).xaendar?.library ? libraryCheckOptions : deepCheckOptions);
+    const imported = new Set<string>();
+    const depCheckResult = await depcheck(projectPath, createCheckOptions((packageJson as XaendarPackageJson).xaendar?.library === true, imported));
 
     // Rule 1 – invalid files
     const realAllInvalidFiles = Object.keys(depCheckResult.invalidFiles);
@@ -94,9 +130,7 @@ async function checkDependencies(): Promise<void> {
     }
 
     // Rule 2 – self-dependency in source code
-    const realAllDependenciesUsedNames = Object.keys(depCheckResult.using);
-    const selfDepOnSourceCode = realAllDependenciesUsedNames.findIndex(d => d === packageJson.name);
-    if (selfDepOnSourceCode > -1) {
+    if (imported.has(packageJson.name!)) {
       console.log('Package', packageJson.name, 'has a self dep, remove it');
       hasError = true;
     }
@@ -106,11 +140,11 @@ async function checkDependencies(): Promise<void> {
       process.exit(1);
     }
 
-    // Rule 3 – unused dependencies
+    // Rule 3 – unused dependencies: the ones no file imports itself
     const dependenciesNames = packageJson.dependencies ? Object.keys(packageJson.dependencies) : undefined;
     if (dependenciesNames?.length) {
       dependenciesNames
-        .filter(depName => realAllDependenciesUsedNames.indexOf(depName) < 0)
+        .filter(depName => !imported.has(depName) && !deepCheckOptions.ignoreMatches.includes(depName))
         .forEach(depName => {
           console.log(`Package ${packageJson.name} import unused library ${depName}\nIt will be removed automatically`);
           delete packageJson.dependencies![depName]
