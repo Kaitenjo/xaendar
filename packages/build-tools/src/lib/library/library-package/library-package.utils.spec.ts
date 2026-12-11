@@ -212,6 +212,13 @@ describe('createLibraryPackageJson()', () => {
     });
   });
 
+  it('keeps the peer dependencies on core and ssr a library declares at the exact version compiling it', () => {
+    const source = { name: '@acme/ui', peerDependencies: { '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' } };
+
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.2.0', NONE).peerDependencies).toEqual({ '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' });
+    expect(createLibraryPackageJson(source, analysisOf([]), true, '1.3.0', NONE).peerDependencies).toEqual({ '@xaendar/core': '^1.3.0', '@xaendar/ssr': '^1.3.0' });
+  });
+
   it('requires the other packages of Xaendar the package imports, unless the library declares them or is one of them', () => {
     const imported = new Set(['@xaendar/directives', '@xaendar/core', '@xaendar/types', '@xaendar/forms', '@xaendar/internals', '@xaendar/ssr', '@xaendar/kit', '@xaendar/common']);
     const source = {

@@ -68,13 +68,27 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
 }
 
 /**
+ * Gives the range of the peer dependency of the package of a library on `@xaendar/core` or `@xaendar/ssr`: the version
+ * compiling the library, exact when the library declares that very version (a library pinning core, as the ones of
+ * Xaendar do since core pins `@xaendar/internals` exactly), else from that version on, so that a library declaring an
+ * older range still requires the runtime it was compiled for.
+ *
+ * @param declared - The range the `package.json` of the library declares, if any.
+ * @param xaendarVersion - The version of Xaendar compiling the library.
+ * @returns The range of the peer dependency.
+ */
+function toRuntimePeer(declared: string | undefined, xaendarVersion: string): string {
+  return declared === xaendarVersion ? xaendarVersion : `^${xaendarVersion}`;
+}
+
+/**
  * Writes the `package.json` of the package of a library: the fields of the one of the library but the ones of its
  * development and the ones naming its source files, an ES module whose `exports` lead its entry (`.`) and the module of each exported component and directive
  * to their JavaScript, with their declarations (`types`) and, when the library renders on the server, their code for the
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
- * the server), with every other package of Xaendar the package imports that its dependencies do not declare (the
- * packages of Xaendar are released together), and its manifest.
+ * the server; see {@link toRuntimePeer}), with every other package of Xaendar the package imports that its
+ * dependencies do not declare (the packages of Xaendar are released together), and its manifest.
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
@@ -96,9 +110,9 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   result.types = `./${analysis.entry}.d.ts`;
   result.exports = createExports(analysis, ssr);
   result.sideEffects = createSideEffects(analysis, ssr, packageJson.sideEffects !== false);
-  const peerDependencies = Object.assign({}, packageJson.peerDependencies, { '@xaendar/core': `^${xaendarVersion}` });
+  const peerDependencies = Object.assign({}, packageJson.peerDependencies, { '@xaendar/core': toRuntimePeer(packageJson.peerDependencies?.['@xaendar/core'], xaendarVersion) });
   if (ssr) {
-    peerDependencies['@xaendar/ssr'] = `^${xaendarVersion}`;
+    peerDependencies['@xaendar/ssr'] = toRuntimePeer(packageJson.peerDependencies?.['@xaendar/ssr'], xaendarVersion);
     result.peerDependenciesMeta = Object.assign({}, packageJson.peerDependenciesMeta, { '@xaendar/ssr': { optional: true } });
   }
 
