@@ -621,9 +621,9 @@ describe('parseElement', () => {
     });
 
     it('keeps the static attributes of a template as written, keys of a record no browser parses, before its name too', () => {
-      const node = parse('<template Align="end" column() header="a" Header="b" Class="numeric" STYLE="c"></template>')[0] as TemplateNode;
+      const node = parse('<template Part="end" column() header="a" Header="b" Class="numeric" STYLE="c"></template>')[0] as TemplateNode;
 
-      expect(node.attributes?.map(({ name }) => name)).toEqual(['Align', 'header', 'Header', 'Class', 'STYLE']);
+      expect(node.attributes?.map(({ name }) => name)).toEqual(['Part', 'header', 'Header', 'Class', 'STYLE']);
       expect(() => parse('<template column() header="a" header="b"></template>')).toThrow('Attribute "header" is bound more than once on <template>');
     });
 
