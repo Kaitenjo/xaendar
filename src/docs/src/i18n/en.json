@@ -4836,7 +4836,7 @@
         },
         "syntaxHighlighting": {
           "title": "Syntax highlighting",
-          "p1": "The grammar is injected into the HTML grammar of VS Code: templates keep the highlighting of HTML, and the Xaendar constructs get their own colors. The tags of custom elements, the ones whose name contains a hyphen, are azure, to tell them apart from the native ones, and the directives and the control flow are magenta: the extension gives the Xaendar constructs and their expressions the same colors in every theme. Once a template compiles, the server adds semantic colors to inputs, events, directives and the variables of the template."
+          "p1": "The grammar is injected into the HTML grammar of VS Code: templates keep the highlighting of HTML, and the Xaendar constructs get their own colors. The content of a <code>&lt;style&gt;</code> or a <code>&lt;script&gt;</code> of an HTML file, which a template cannot hold, keeps the highlighting of its language. The tags of custom elements, the ones whose name contains a hyphen, are azure, to tell them apart from the native ones, and the directives and the control flow are magenta: the extension gives the Xaendar constructs and their expressions the same colors in every theme. Once a template compiles, the server adds semantic colors to inputs, events, directives and the variables of the template."
         },
         "theLanguageServer": {
           "title": "The language server",

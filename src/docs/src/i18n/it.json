@@ -4836,7 +4836,7 @@
         },
         "syntaxHighlighting": {
           "title": "Evidenziazione della sintassi",
-          "p1": "La grammatica viene iniettata in quella HTML di VS Code: i template mantengono l’evidenziazione dell’HTML, e i costrutti di Xaendar ricevono colori propri. I tag dei custom element, quelli il cui nome contiene un trattino, sono azzurri, per distinguerli da quelli nativi, e le direttive e il control flow sono magenta: l’estensione dà ai costrutti di Xaendar e alle loro espressioni gli stessi colori con ogni tema. Quando un template compila, il server aggiunge i colori semantici a input, eventi, direttive e variabili del template."
+          "p1": "La grammatica viene iniettata in quella HTML di VS Code: i template mantengono l’evidenziazione dell’HTML, e i costrutti di Xaendar ricevono colori propri. Il contenuto di uno <code>&lt;style&gt;</code> o di uno <code>&lt;script&gt;</code> di un file HTML, che un template non può contenere, mantiene l’evidenziazione del suo linguaggio. I tag dei custom element, quelli il cui nome contiene un trattino, sono azzurri, per distinguerli da quelli nativi, e le direttive e il control flow sono magenta: l’estensione dà ai costrutti di Xaendar e alle loro espressioni gli stessi colori con ogni tema. Quando un template compila, il server aggiunge i colori semantici a input, eventi, direttive e variabili del template."
         },
         "theLanguageServer": {
           "title": "Il language server",
