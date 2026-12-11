@@ -394,7 +394,8 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
  * @returns The text of the block, whose first line is not indented.
  */
 function printBlock<Body>(block: LayoutBlock<Body>, level: number, options: TemplateFormatOptions, printBody: (body: Body, bodyLevel: number) => string): string {
-  if (block.keyword === 'switch') {
+  // Only a @switch is on an expression
+  if (block.expression !== undefined) {
     const cases = block.branches.map(branch => `${printRows(branch.comments ?? [], level + 1, options)}\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
     return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
   }
