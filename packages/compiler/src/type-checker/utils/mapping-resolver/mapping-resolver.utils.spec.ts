@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTemplateMapping, resolveShimPosition, resolveTemplateSpan } from './mapping-resolver.utils';
+import { findTemplateMapping, resolveShimPosition, resolveTemplateSpan, toTemplateMessage } from './mapping-resolver.utils';
 
 const first = { start: 0, end: 5 };
 const second = { start: 10, end: 15 };
@@ -34,6 +34,11 @@ describe('resolveTemplateSpan', () => {
     expect(resolveTemplateSpan(fineTable, { line: 1, character: 15 })).toBe(expression);
   });
 
+  it('returns the span of the narrowest mapping containing the columns starting at the position', () => {
+    expect(resolveTemplateSpan(fineTable, { line: 1, character: 7 }, 3)).toBe(foo);
+    expect(resolveTemplateSpan(fineTable, { line: 1, character: 7 }, 8)).toBe(expression);
+  });
+
   it('falls back to the closest mapping when the position is outside every range', () => {
     expect(resolveTemplateSpan(table, { line: 2, character: 7 })).toBe(first);
     expect(resolveTemplateSpan(table, { line: 2, character: 9 })).toBe(second);
@@ -48,6 +53,38 @@ describe('findTemplateMapping', () => {
   it('returns undefined when no mapping contains the position', () => {
     expect(findTemplateMapping(fineTable, { line: 1, character: 0 })).toBeUndefined();
     expect(findTemplateMapping(fineTable, { line: 5, character: 0 })).toBeUndefined();
+  });
+
+  it('returns the narrowest mapping containing the columns starting at the position, or the narrowest containing it', () => {
+    // `root.foo`, whole, starts at column 2
+    expect(findTemplateMapping(fineTable, { line: 1, character: 7 }, 3)?.original).toBe(foo);
+    expect(findTemplateMapping(fineTable, { line: 1, character: 7 }, 6)?.original).toBe(expression);
+    // Past every mapping
+    expect(findTemplateMapping(fineTable, { line: 1, character: 7 }, 30)?.original).toBe(foo);
+  });
+
+  it('prefers, of two mappings covering as many columns, the one covering fewer characters of the template', () => {
+    const access = { start: 4, end: 9 };
+    const binding = { start: 0, end: 12 };
+    const tied = new Map([[0, [
+      { columnStart: 0, columnEnd: 10, original: binding },
+      { columnStart: 0, columnEnd: 10, original: access },
+      { columnStart: 0, columnEnd: 10, original: binding }
+    ]]]);
+
+    expect(findTemplateMapping(tied, { line: 0, character: 0 })?.original).toBe(access);
+    expect(findTemplateMapping(tied, { line: 0, character: 0 }, 10)?.original).toBe(access);
+  });
+});
+
+describe('toTemplateMessage', () => {
+  it('drops the root. the shim reads the members through, as the template names them', () => {
+    expect(toTemplateMessage('\'root.maybe\' is possibly \'null\'.')).toBe('\'maybe\' is possibly \'null\'.');
+    expect(toTemplateMessage('\'root.a + root.città\' and root.$b')).toBe('\'a + città\' and $b');
+    // A member named root keeps its name, and a property or a string named so is left as it is
+    expect(toTemplateMessage('\'root.root.inner\' is possibly \'null\'.')).toBe('\'root.inner\' is possibly \'null\'.');
+    expect(toTemplateMessage('\'item.root.x\', \'xroot.y\', \'$root.z\' and \'"root.w"\'')).toBe('\'item.root.x\', \'xroot.y\', \'$root.z\' and \'"root.w"\'');
+    expect(toTemplateMessage('root. or root.1')).toBe('root. or root.1');
   });
 });
 

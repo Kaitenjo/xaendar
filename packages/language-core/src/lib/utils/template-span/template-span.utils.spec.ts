@@ -16,8 +16,12 @@ describe('toTemplateSpan', () => {
 
   it('converts a position copied one to one into the exact characters of the template', () => {
     expect(toTemplateSpan(typeCheck, shimFile, 1, 7 + 6, 2)).toEqual({ start: 3, end: 5 });
-    // Never beyond the end of the mapping
-    expect(toTemplateSpan(typeCheck, shimFile, 1, 7 + 5, 10)).toEqual({ start: 2, end: 5 });
+    // Past every mapping, on the narrowest one containing its start, never beyond its end
+    expect(toTemplateSpan(typeCheck, shimFile, 1, 7 + 5, 30)).toEqual({ start: 2, end: 5 });
+  });
+
+  it('converts a position followed by more than the narrowest mapping holds into the span of the mapping covering all of it', () => {
+    expect(toTemplateSpan(typeCheck, shimFile, 1, 7 + 5, 10)).toEqual({ start: 0, end: 13 });
   });
 
   it('converts any other position into the span of the whole mapping', () => {

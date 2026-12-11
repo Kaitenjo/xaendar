@@ -9,7 +9,7 @@ import { mappedExpression, mappedInterpolation } from './mapped-expression.utils
 describe('mappedExpression', () => {
   const span = { start: 0, end: 20 };
 
-  it('maps the whole fragment and, finely, the identifiers and the verbatim pieces of the expression', () => {
+  it('maps the whole fragment and, finely, the identifiers and the verbatim pieces of the expression, then each node reading a member onto its span', () => {
     // `{ user.name + 1 }`: the expression starts at offset 2
     const { node } = validateExpression('user.name + 1', 2);
 
@@ -23,8 +23,12 @@ describe('mappedExpression', () => {
     // The pieces copied verbatim: the name of the member and the literal
     expect(segments).toContainEqual({ columnStart: 10, columnEnd: 14, original: { start: 7, end: 11 } });
     expect(segments).toContainEqual({ columnStart: 17, columnEnd: 18, original: { start: 14, end: 15 } });
-    // Every finer mapping covers as many columns as characters of the template
-    expect(segments.every(({ columnStart, columnEnd, original }) => columnEnd - columnStart === original.end - original.start)).toBe(true);
+    // The finer mappings covering as many columns as characters of the template but the ones of what reads a member
+    expect(segments.filter(({ columnStart, columnEnd, original }) => columnEnd - columnStart !== original.end - original.start)).toEqual([
+      { columnStart: 0, columnEnd: 9, original: { start: 2, end: 6 } },
+      { columnStart: 0, columnEnd: 14, original: { start: 2, end: 11 } },
+      { columnStart: 0, columnEnd: 18, original: { start: 2, end: 15 } }
+    ]);
   });
 
   it('resolves the expression with the given options', () => {
@@ -71,13 +75,23 @@ describe('mappedInterpolation', () => {
     return node;
   };
 
-  it('resolves the expression of an interpolation, mapped onto the span of the interpolation', () => {
+  it('resolves the expression of an interpolation, mapped onto the expression, not onto the braces around it', () => {
     const template = '{ user }';
     const { text, mappings } = line(mappedInterpolation(interpolation(template, 'user'), new TypeCheckContext(), ';'));
 
     expect(text).toBe('root.user;');
-    expect(mappings).toContainEqual({ columnStart: 0, columnEnd: 10, original: { start: 0, end: template.length } });
+    expect(mappings).toContainEqual({ columnStart: 0, columnEnd: 10, original: { start: 2, end: 6 } });
     expect(mappings).toContainEqual({ columnStart: 5, columnEnd: 9, original: { start: 2, end: 6 } });
+  });
+
+  it('maps an interpolation onto its cast too, and the one of a two-way binding onto its target alone', () => {
+    const template = '{ user as User }';
+    const cast = line(mappedInterpolation(interpolation(template, 'user', 'User'), new TypeCheckContext(), ';'));
+    // The expression of `[(value)]="count"` is `count()`, the span of the interpolation the one of `count`
+    const twoWay: InterpolationNode = { type: ASTNodeType.Interpolation, expression: validateExpression('count()', 10).node, span: { start: 10, end: 15 } };
+
+    expect(cast.mappings![0]).toEqual({ columnStart: 0, columnEnd: 22, original: { start: 2, end: 14 } });
+    expect(line(mappedInterpolation(twoWay, new TypeCheckContext())).mappings![0]).toEqual({ columnStart: 0, columnEnd: 12, original: { start: 10, end: 15 } });
   });
 
   it('casts the expression to the type of its cast, mapped onto the type', () => {

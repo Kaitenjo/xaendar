@@ -263,7 +263,17 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
     // A shorthand property ({ name }) keeps its name, and takes the resolved value
     const expression = isShorthandPropertyAssignment(parent) && resolved.expression !== text ? `${text}: ${resolved.expression}` : resolved.expression;
     // The name of the identifier ends the resolved access (`root.name`), unless it is read through the context
-    const segments = segmentOf(expression, span, expression.endsWith(text) ? expression.length - text.length : 0);
+    const nameStart = expression.endsWith(text) ? expression.length - text.length : 0;
+    const segments = segmentOf(expression, span, nameStart);
+    /*
+      The whole access is mapped onto the name too, so that what TypeScript reports on it, starting at `root`
+      (`'root.maybe' is possibly 'null'`), falls on the name rather than on the whole binding: as it is not one to one, no
+      offset of the template is converted through it
+    */
+    if (nameStart && span) {
+      segments.push({ columnStart: 0, columnEnd: expression.length, original: span });
+    }
+
     return { ...resolved, expression, segments };
   }
 
@@ -310,6 +320,12 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
 
   // Append any trailing text after the last child (e.g. closing paren)
   appendEmitted(result, sourceText, templateDelta, lastEnd, node.getEnd());
+  /*
+    The whole node is mapped onto its span too, so that what TypeScript reports on it (`Object is possibly 'null'` on
+    `root.user()`) falls on it rather than on the whole binding: as it is not one to one, no offset of the template is
+    converted through it
+  */
+  result.segments.push(...segmentOf(result.expression, span));
   return result;
 }
 

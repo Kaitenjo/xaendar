@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeVariableCall, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -411,7 +411,7 @@ export function describeDiagnostic(templateSource: string, diagnostic: Diagnosti
     return message;
   }
 
-  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? message;
+  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
   const templatePosition = new Cursor(templateSource).getPositionFromCharacterIndex(templateSpan.start);
   return `${templatePosition} - ${message}\n ---> ${slice(templateSource, templateSpan.start, templateSpan.end)}`;
 }
@@ -450,7 +450,7 @@ function locateDiagnostic(diagnostic: Diagnostic, bodyLineOffset: number, mappin
 
   const shimPosition = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
   const bodyLine = shimPosition.line - bodyLineOffset;
-  return bodyLine < 0 ? undefined : resolveTemplateSpan(mappingTable, { line: bodyLine, character: shimPosition.character });
+  return bodyLine < 0 ? undefined : resolveTemplateSpan(mappingTable, { line: bodyLine, character: shimPosition.character }, diagnostic.length);
 }
 
 /**

@@ -699,6 +699,21 @@ describe('describeDiagnostic()', () => {
     expect(result).toBe('[Ln 1, Col 1] - Something went wrong\n ---> line');
   });
 
+  it('names the members of the component as the template does, located with the length of the diagnostic', () => {
+    vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
+    const diagnostic = {
+      messageText: '\'root.line\' is possibly \'null\'.',
+      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      start: 10,
+      length: 9
+    } as unknown as Diagnostic;
+
+    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck);
+
+    expect(result).toBe('[Ln 1, Col 1] - \'line\' is possibly \'null\'.\n ---> line');
+    expect(resolveTemplateSpan).toHaveBeenLastCalledWith(typeCheck.mappingTable, { line: 2, character: 3 }, 9);
+  });
+
   it('tells that a variable of the template called while its value is not a function is not a signal', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
     const diagnostic = {

@@ -4,38 +4,89 @@ import type { TemplatePosition } from '../../types/template-position.type.js';
 import { TypeCheckResult } from '../../types/type-checker-result.type.js';
 
 /**
+ * The `root.` the shim reads the members of the component through, as TypeScript quotes it in a message
+ * (`'root.maybe' is possibly 'null'`): not after a name or a `.` (`item.root.x`, where `root` is a property), nor in a
+ * string literal type, written between double quotes.
+ */
+const SHIM_ROOT = /(?<![."\\$\u200c-\u200d\p{ID_Continue}])root\.(?=[\p{ID_Start}$_\\])/gu;
+
+/**
  * Finds the narrowest mapping containing a {line, character} position in the generated shim (0-based, same
  * convention as `ts.getLineAndCharacterOfPosition`): an identifier of an expression rather than the whole
  * expression, when both contain the position.
  *
+ * Given the length of what starts at the position (a diagnostic), the narrowest mapping containing all of it is
+ * preferred, if any: a diagnostic on `root.user()` falls on the mapping of the call, `user()`, rather than on the one of
+ * `root.user`, which contains only its start. Of two mappings covering as many columns, the one covering fewer
+ * characters of the template is the narrower (see {@link isNarrower}).
+ *
  * @param table - The mapping table of the shim.
  * @param position - The position in the shim body.
+ * @param length - The number of columns starting at the position, e.g. the length of a diagnostic.
  * @returns The narrowest mapping containing the position, or `undefined` if none does.
  */
-export function findTemplateMapping(table: TypeCheckResult['mappingTable'], position: TemplatePosition): LineMapping | undefined {
+export function findTemplateMapping(table: TypeCheckResult['mappingTable'], position: TemplatePosition, length = 0): LineMapping | undefined {
   const mappings = table.get(position.line);
   if (!mappings?.length) {
     return undefined;
   }
 
   let narrowest: LineMapping | undefined;
+  let covering: LineMapping | undefined;
+  const { character } = position;
 
   for (let i = 0; i < mappings.length; i++) {
     const mapping = mappings[i];
-    const contains = position.character >= mapping.columnStart && position.character < mapping.columnEnd;
-    if (contains && (!narrowest || width(mapping) < width(narrowest))) {
+    if (character < mapping.columnStart || character >= mapping.columnEnd) {
+      continue;
+    }
+
+    if (!narrowest || isNarrower(mapping, narrowest)) {
       narrowest = mapping;
+    }
+
+    if (character + length <= mapping.columnEnd && (!covering || isNarrower(mapping, covering))) {
+      covering = mapping;
     }
   }
 
-  return narrowest;
+  return covering ?? narrowest;
+}
+
+/**
+ * Tells whether a mapping is narrower than another one: it covers fewer columns of the shim, or as many and fewer
+ * characters of the template, as the read of a member (`root.title`) mapped onto its name rather than onto the whole
+ * binding it is the only part of.
+ *
+ * @param mapping - The candidate mapping.
+ * @param current - The narrowest mapping found so far.
+ * @returns `true` if `mapping` is narrower.
+ */
+function isNarrower(mapping: LineMapping, current: LineMapping): boolean {
+  const columns = width(mapping) - width(current);
+  return columns < 0 || (columns === 0 && mapping.original.end - mapping.original.start < current.original.end - current.original.start);
+}
+
+/**
+ * Writes the message of a diagnostic TypeScript reports on the shim of a template with the names the template writes:
+ * a member of the component without the `root.` the shim reads it through.
+ *
+ * @example
+ * toTemplateMessage("'root.maybe' is possibly 'null'."); // "'maybe' is possibly 'null'."
+ *
+ * @param message - The message.
+ * @returns The message, naming the members as the template does.
+ */
+export function toTemplateMessage(message: string): string {
+  return message.replace(SHIM_ROOT, '');
 }
 
 /**
  * Given a {line, character} position in the generated shim (0-based, same
  * convention as `ts.getLineAndCharacterOfPosition`), resolves the
- * corresponding span in the original template: the one of the narrowest mapping containing the position
- * (see {@link findTemplateMapping}), or of the closest mapping of the line when none contains it.
+ * corresponding span in the original template: the one of the narrowest mapping containing the position, and the
+ * columns after it if one can (see {@link findTemplateMapping}), or of the closest mapping of the line when none
+ * contains it.
  *
  * Returns `undefined` if the line has no mapping at all (e.g. a purely
  * structural/boilerplate line: `function typeCheck() {`, `}`, the
@@ -43,10 +94,10 @@ export function findTemplateMapping(table: TypeCheckResult['mappingTable'], posi
  * back to the nearest enclosing node, if tracked elsewhere, or to show the
  * "raw" error on the shim line itself.
  */
-export function resolveTemplateSpan(table: TypeCheckResult['mappingTable'], position: TemplatePosition): Span | undefined {
+export function resolveTemplateSpan(table: TypeCheckResult['mappingTable'], position: TemplatePosition, length = 0): Span | undefined {
   const mappings = table.get(position.line);
   if (mappings) {
-    const narrowest = findTemplateMapping(table, position);
+    const narrowest = findTemplateMapping(table, position, length);
     if (narrowest) return narrowest.original;
 
     return mappings.reduce((closest, mapping) => {

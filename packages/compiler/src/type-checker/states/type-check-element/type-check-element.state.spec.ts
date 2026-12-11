@@ -1343,7 +1343,9 @@ describe('typeCheckElement structural directives', () => {
         { columnStart: 5, columnEnd: 11, original: at(template, 'delete') },
         { columnStart: 11, columnEnd: 12, original: at(template, '[') },
         { columnStart: 17, columnEnd: 21, original: at(template, 'kind') },
-        { columnStart: 21, columnEnd: 22, original: at(template, ']') }
+        { columnStart: 12, columnEnd: 21, original: at(template, 'kind') },
+        { columnStart: 21, columnEnd: 22, original: at(template, ']') },
+        { columnStart: 5, columnEnd: 22, original: at(template, 'delete[kind]') }
       ]);
     });
 

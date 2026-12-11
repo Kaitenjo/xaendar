@@ -34,8 +34,10 @@ export function mappedExpression(expression: Expression, context: TypeCheckConte
 }
 
 /**
- * Resolves the expression of an interpolation like {@link mappedExpression}, mapped as a whole onto the span of the
- * interpolation, and casts it to the type of its cast, if any (see `castExpression`).
+ * Resolves the expression of an interpolation like {@link mappedExpression}, mapped as a whole onto the expression and
+ * its cast, if any, and casts it to the type of its cast (see `castExpression`). The span of the interpolation ends
+ * with its `}` (and the quote of an attribute): what is reported on the whole fragment, as the `satisfies` checking
+ * the value of a binding, falls on what the template writes, not on them.
  *
  * @param interpolation - The interpolation.
  * @param context - Current type-check scope.
@@ -45,7 +47,10 @@ export function mappedExpression(expression: Expression, context: TypeCheckConte
 export function mappedInterpolation({ expression, cast, span }: InterpolationNode, context: TypeCheckContext, suffix = ''): LinePart {
   const segments = new Array<LineMapping>();
   const resolved = resolveMappedExpression(expression, context, ROOT_OPTIONS, segments);
-  return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, span, segments);
+  // The expression of a two-way binding is the call of its target, `count()`, only `count` written in the template
+  const { start, end } = getTemplateSpan(expression)!;
+  const written = { start, end: Math.min(cast?.span.end ?? end, span.end) };
+  return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, written, segments);
 }
 
 /**

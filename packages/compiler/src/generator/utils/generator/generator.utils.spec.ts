@@ -19,18 +19,22 @@ describe('resolveExpression', () => {
     };
     const columns = (expression: string, segments: LineMapping[]) => segments.map(({ columnStart, columnEnd, original }) => [expression.slice(columnStart, columnEnd), original.start, original.end]);
 
-    it('maps every resolved identifier and every piece copied verbatim, without changing the expression', () => {
+    it('maps every resolved identifier and every piece copied verbatim, then the whole access of an identifier and each node holding one onto its span', () => {
       const { expression, segments } = collect('a.b + c', 10);
 
       expect(expression).toBe('root.a.b + root.c');
       expect(columns(expression, segments)).toEqual([
         ['a', 10, 11],
+        ['root.a', 10, 11],
         ['.', 11, 12],
         ['b', 12, 13],
+        ['root.a.b', 10, 13],
         [' ', 13, 14],
         ['+', 14, 15],
         [' ', 15, 16],
-        ['c', 16, 17]
+        ['c', 16, 17],
+        ['root.c', 16, 17],
+        ['root.a.b + root.c', 10, 17]
       ]);
     });
 
@@ -67,10 +71,13 @@ describe('resolveExpression', () => {
       expect(expression).toBe('(root.user(), __if0_user).name');
       expect(columns(expression, segments)).toEqual([
         ['user', 4, 8],
+        ['root.user', 4, 8],
         ['()', 8, 10],
+        ['root.user()', 4, 10],
         ['(root.user(), __if0_user)', 4, 10],
         ['.', 10, 11],
-        ['name', 11, 15]
+        ['name', 11, 15],
+        ['(root.user(), __if0_user).name', 4, 15]
       ]);
     });
 

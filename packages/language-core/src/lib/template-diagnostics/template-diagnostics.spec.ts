@@ -129,6 +129,40 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of a member read', () => {
+  it('reports what TypeScript reports on the read of a member on the member, or on the part of the expression it covers, naming it as the template does', async () => {
+    project.write('src/record.ts', [
+      'import { CustomElement, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-record\', templateUrl: \'./record.html\' })',
+      'export class Record extends CustomElement {',
+      '  maybe: { name: string } | null = null;',
+      '  title = \'x\';',
+      '  root: { inner: { a: string } | null } = { inner: null };',
+      '  select(value: number): number { return value; }',
+      '}',
+      ''
+    ].join('\n'));
+    const source = [
+      '<p>{ select(title) }</p>',
+      '<p>{ maybe.name }</p>',
+      '<p style.width.px="{ maybe }">a</p>',
+      '<p>{ select(title + title) }</p>',
+      '<p>{ root.inner.a }</p>'
+    ].join('\n');
+    const analysis = await analyzeTemplate(project.path('src/record.html'), source, new Map([[project.path('src/record.ts'), ['Record']]]));
+    const at = (text: string, from = 0) => source.indexOf(text, from);
+
+    expect(getTemplateDiagnostics(analysis).map(({ span, message }) => [span.start, source.slice(span.start, span.end), message.split('\n')[0]])).toEqual([
+      [at('title'), 'title', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.'],
+      [at('maybe'), 'maybe', '\'maybe\' is possibly \'null\'.'],
+      [at('maybe', at('style')), 'maybe', 'Type \'{ name: string; } | null\' does not satisfy the expected type \'number | null | undefined\'.'],
+      [at('title + title'), 'title + title', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.'],
+      // A member named root keeps its name
+      [at('root.inner'), 'root.inner', '\'root.inner\' is possibly \'null\'.']
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the content of an element failing', () => {
   it('reports only the error of the element, its content checked as it would be had it passed', async () => {
     project.write('src/sheet.html', '');
@@ -302,7 +336,7 @@ describe('getTemplateDiagnostics', () => {
 
     expect(await diagnose(source)).toEqual([
       ['key', 'Property \'key\' does not exist on type \'InputEvent\'.', DiagnosticCategory.Error],
-      ['formatDate', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.', DiagnosticCategory.Error]
+      ['formatDate($event.detail)', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 
@@ -856,7 +890,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
 
     // Only the read outside of the @if keeps null
     expect(await diagnoseProfile(source)).toEqual([
-      ['user().name }', 'Object is possibly \'null\'.']
+      ['user()', 'Object is possibly \'null\'.']
     ]);
   }, TIMEOUT);
 
@@ -869,7 +903,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
     ].join('\n');
 
     expect(await diagnoseProfile(source)).toEqual([
-      ['current', '\'current.address\' is possibly \'undefined\'.']
+      ['current.address', '\'current.address\' is possibly \'undefined\'.']
     ]);
   }, TIMEOUT);
 });
@@ -913,7 +947,7 @@ describe('getTemplateDiagnostics of the iterable of a @for', () => {
     const source = `@for (item of ${name}; track $index) { a }`;
 
     expect(await diagnoseListing(source)).toEqual([
-      [source, expect.stringContaining(`Argument of type '${type}' is not assignable to parameter of type 'never'.`)]
+      [name, expect.stringContaining(`Argument of type '${type}' is not assignable to parameter of type 'never'.`)]
     ]);
   }, TIMEOUT);
 
