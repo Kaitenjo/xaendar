@@ -410,6 +410,25 @@ describe('FocusTrap', () => {
     expect(document.activeElement?.id).toBe('a1');
   });
 
+  it('never counts the <body> owed as taking the focus, when it holds it once the container of the trap deactivated is removed', async () => {
+    // Nothing holds the focus when the first trap is activated: the browser gives none to the <body>
+    vi.spyOn(document.body, 'focus').mockImplementation(() => undefined);
+    const outer = create('<button id="a1">a1</button>');
+    outer.opener.remove();
+    await activate(outer.trap);
+    const inner = create('<button id="b1">b1</button>');
+    inner.opener.remove();
+    await activate(inner.trap);
+
+    outer.trap.update(false, true);
+    // Removed before its trap is deactivated, as a block no longer shown: the focus is lost
+    inner.container.remove();
+    expect(document.activeElement).toBe(document.body);
+    inner.trap.update(false, true);
+
+    expect(document.activeElement?.id).toBe('a1');
+  });
+
   it('keeps what a trap owed when another one, activated before it and deactivated after it, owes an element gone', async () => {
     const { opener, traps: [drawer, filters, confirm] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
     opener.remove();
