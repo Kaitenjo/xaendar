@@ -184,7 +184,7 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** @default never written without its semicolon, or followed by a block.
 - **Fix:** Write @default never; without block, or a @default block without never.
 
-### `'root.prices.coffee' is possibly 'undefined'.`
+### `'prices.coffee' is possibly 'undefined'.`
 
 - **Cause:** The strict options of tsconfig.json, such as noUncheckedIndexedAccess, apply to templates too.
 - **Fix:** Use ?. or ??, or a precise type.
