@@ -2,7 +2,7 @@ import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeE
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
 import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator/generator.utils';
-import { parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
 import type { ClassBindingNode } from '../../../parser/types/nodes/class-binding-node.type';
@@ -1206,7 +1206,8 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
  * Type-checks an event binding by emitting a call to the handler on `root`, or as written for a handler the template
  * imports, with its resolved arguments, each one cast to the type of its cast, if any (see `castExpression`).
  * When an argument reads `$event`, whole or in part, the call is wrapped in a block declaring `$event` with the type
- * of the event, so that the following events can declare it again.
+ * of the event, so that the following events can declare it again. An argument that is the beginning of `$event` is
+ * declared there too, as the member of the component it may name.
  *
  * @param event - The event node to type-check.
  * @param eventType - The type of `$event`.
@@ -1216,6 +1217,7 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
 function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckContext): Line[] {
   const { handler, handlerSpan, parameters, casts, span } = event;
   const eventContext = new TypeCheckContext(context);
+  const members = new Array<Line>();
   eventContext.addUnresolvableIdentifier('$event');
   for (let i = 0; i < parameters.length; i++) {
     /*
@@ -1225,6 +1227,15 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     const parameter = parameters[i];
     if (isEventBeginning(parameter) && parameter.text !== '$event' && parameters.findIndex(other => isIdentifier(other) && other.text === parameter.text) === i) {
       eventContext.addUnresolvableIdentifier(parameter.text);
+      /*
+        It may be the whole name of a member of the component (`$`, `$e`): the name left as written is then a constant
+        holding the member, declared beside `$event`. Not for a variable of the template or an import, read as written
+      */
+      const member = resolveExpression(parameter, context, { resolver: 'root', preserveTypeScript: true }).expression;
+      if (member !== parameter.text) {
+        // Mapped whole onto the argument, where an unknown member is reported: its columns are the ones of the call
+        members.push(line(`const ${parameter.text} = `, mapped(member, getTemplateSpan(parameter)!), ';'));
+      }
     }
   }
 
@@ -1269,6 +1280,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
       plain('{'),
       ...indentLines([
         line(mappedEventName(`let $event!: ${eventType};`, event)),
+        ...members,
         callLine
       ]),
       plain('}')

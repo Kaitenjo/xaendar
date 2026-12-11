@@ -141,7 +141,29 @@ describe('typeCheckElement', () => {
       expect(text(run(`<div (click)="f(${beginning})"></div>`))).toEqual([
         '{',
         '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        `  const ${beginning} = root.${beginning};`,
         `  root.f(${beginning});`,
+        '}'
+      ]);
+    });
+
+    it('reads a beginning of $event as the member of the component it may name, mapped onto the argument', () => {
+      const template = '<div (click)="f($e, 1)"></div>';
+      const lines = run(template);
+
+      expect(lines[2].text).toBe('  const $e = root.$e;');
+      expect(lines[2].mappings).toEqual([{ columnStart: 13, columnEnd: 20, original: { start: template.indexOf('$e'), end: template.indexOf('$e') + 2 } }]);
+    });
+
+    it('reads a beginning of $event naming a variable or an import of the template as written, declaring no constant', () => {
+      const context = new TypeCheckContext();
+      context.strictEvents = false;
+      context.addUnresolvableIdentifier('$', 'variable');
+
+      expect(text(typeCheckElement(parse('<div (click)="f($)"></div>'), processNode, context))).toEqual([
+        '{',
+        '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  root.f($);',
         '}'
       ]);
     });
@@ -150,6 +172,7 @@ describe('typeCheckElement', () => {
       expect(text(run('<div (click)="f($ev, $ev)"></div>'))).toEqual([
         '{',
         '  let $event!: (HTMLElementEventMap extends { \'click\': infer Event } ? Event : Event);',
+        '  const $ev = root.$ev;',
         '  root.f($ev, $ev);',
         '}'
       ]);

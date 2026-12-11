@@ -1,7 +1,7 @@
 import { type ComponentContentTemplateMetadata, type ComponentOrDirectiveMetadata, getBindingContext, getContentTemplateContext, getExpressionContext, getImportContext, getImportInsertion, getImportPathContext, getKeywordContext, getSelectorContext, getTriggerContext, type KeywordContext, parseExportParts, resolveShimPosition, type Span, type TriggerContext } from '@xaendar/compiler';
 import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals';
 import { dirname } from 'node:path';
-import { forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
+import { type Declaration, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type TypeChecker } from 'typescript';
 import { analyzeCompletionTemplate, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
 import type { ShimPosition } from '../types/shim-position.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -665,7 +665,8 @@ function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis,
 
 /**
  * Tells whether a variable in scope in the shim is a name the template declares: declared by the type-check body, and
- * not internal (named with `$$` or `__` first).
+ * not internal (named with `$$` or `__` first), nor the constant holding the member of the component the beginning of
+ * `$event` may name (`const $e = root.$e;`, see `typeCheckEvent`), which is a member, not a variable.
  *
  * @param symbol - The variable.
  * @param shimFile - The shim.
@@ -673,7 +674,18 @@ function getTemplateNames({ languageService, bodyLineOffset }: TemplateAnalysis,
  * @returns `true` for a name of the template.
  */
 function isTemplateName({ name, valueDeclaration }: Symbol, shimFile: SourceFile, bodyStart: number): boolean {
-  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name);
+  return valueDeclaration?.getSourceFile() === shimFile && valueDeclaration.getStart() >= bodyStart && !/^(\$\$|__)/.test(name) && !isMemberConstant(valueDeclaration, name);
+}
+
+/**
+ * Tells whether a declaration of the shim is the constant holding the member of the component named like it.
+ *
+ * @param declaration - The declaration.
+ * @param name - The name it declares.
+ * @returns `true` for `const name = root.name`.
+ */
+function isMemberConstant(declaration: Declaration, name: string): boolean {
+  return isVariableDeclaration(declaration) && declaration.initializer?.getText() === `root.${name}`;
 }
 
 /**
