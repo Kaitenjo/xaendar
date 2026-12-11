@@ -965,6 +965,19 @@ describe('renderToString', () => {
       expect(await renderToString(CommentedElement)).toBe(`<commented-card><template shadowrootmode="open">${serverStyle('', 'color: red; background: blue; height: 100dvh;')}<p data-xd-style="0"></p></template></commented-card>`);
     });
 
+    it('leaves out of the rule a bound value which a browser would read as the end of the rule, as <!-- before url( makes it', async () => {
+      /**
+       * A component binding to a custom property a value which could come from a user.
+       */
+      class InjectedElement extends CustomElement {
+        public value = '<!--url(a")}*{color:red}")';
+      }
+      customElements.define('injected-card', InjectedElement);
+      _defineServerRender(InjectedElement, await compile('<p style.--a="{ value }" style.color="{ \'blue\' }"></p>'));
+
+      expect(await renderToString(InjectedElement)).toBe(`<injected-card><template shadowrootmode="open">${serverStyle('', 'color: blue;')}<p data-xd-style="0"></p></template></injected-card>`);
+    });
+
     it('moves the inline style of the root of a page into a <style> right before it, and the one of a component into the <style> of the shadow root rendering it', async () => {
       const childMetadata: DecoratorMetadataObject = {};
       declareHostAttribute('style.color', 'color', childMetadata);
