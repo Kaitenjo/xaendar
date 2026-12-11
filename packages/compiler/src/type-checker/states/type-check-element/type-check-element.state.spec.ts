@@ -872,12 +872,13 @@ describe('typeCheckElement', () => {
       expect(() => run('<my-el title="{ 1 }" attr.id="a" @if (cond) { id="b" }></my-el>', component)).toThrow('Attribute "id" is written more than once on <my-el>');
     });
 
-    it('throws when an attribute that is not an input is written twice in another case, which the browser reads as one', () => {
-      expect(() => run('<my-el title="{ 1 }" lang="it" LANG="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>: "lang" is not an input of MyEl');
-      expect(() => run('<my-el title="{ 1 }" Lang="it" attr.lang="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>');
+    it('throws when an attribute that is not an input is written twice in another case, which the browser reads as one, naming both as written', () => {
+      expect(() => run('<my-el title="{ 1 }" lang="it" LANG="en"></my-el>', component)).toThrow('Attribute "LANG" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element');
+      expect(() => run('<my-el title="{ 1 }" Lang="it" attr.lang="en"></my-el>', component)).toThrow('Attribute "lang" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so Lang="…" and attr.lang="…" write the same attribute of the element');
+      expect(() => run('<my-el title="{ 1 }" attr.lang="it" @if (cond) { attr.LANG="en" }></my-el>', component)).toThrow('Attribute "LANG" is written more than once on <my-el>: the parser of the browser reads the name of an attribute in any case, so attr.lang="…" and attr.LANG="…" write the same attribute of the element');
       const context = new TypeCheckContext();
       context.addCustomElementPatterns('sl-*');
-      expect(() => typeCheckElement(parse('<sl-button Title="a" title="b"></sl-button>'), processNode, context)).toThrow('Attribute "title" is written more than once on <sl-button>: it is not a component imported in the template');
+      expect(() => typeCheckElement(parse('<sl-button Title="a" title="b"></sl-button>'), processNode, context)).toThrow('Attribute "title" is written more than once on <sl-button>: the parser of the browser reads the name of an attribute in any case, so Title="…" and title="…" write the same attribute of the element');
     });
 
     it('tells apart the attributes differing by the case of letters beyond ASCII, which the parser of the browser keeps apart', () => {

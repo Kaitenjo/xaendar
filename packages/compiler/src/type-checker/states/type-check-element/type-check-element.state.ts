@@ -417,10 +417,7 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
     node.conditionalBindings,
     // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
     ({ name, attribute }) => attribute === undefined && metadata.properties.has(name) ? name : `attr.${readAttributeName(attribute ?? name)}`,
-    key => {
-      const name = key.slice('attr.'.length);
-      return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
-    }
+    (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous, metadata.className)
   );
 }
 
@@ -432,7 +429,28 @@ function assertUniqueComponentAttributes(node: ElementNode, metadata: ComponentM
  * @throws If an attribute is written twice.
  */
 function assertUniqueForeignAttributes(node: ElementNode): void {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => readAttributeName(attribute ?? name), name => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="…" and attr.${name}="…" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => readAttributeName(attribute ?? name), (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous));
+}
+
+/**
+ * Builds the message of an attribute of a custom element written twice, naming it as written: `title` written also
+ * with `attr.`, where `title` is no input, or two names differing by their case, which the parser of the browser reads
+ * as one (`lang` and `LANG`, `Lang` and `attr.lang`).
+ *
+ * @param tagName - The tag name of the element.
+ * @param attribute - The attribute writing it again.
+ * @param previous - The attribute writing it before.
+ * @param className - The class of the component of the element, `undefined` for a custom element of another library.
+ * @returns The message.
+ */
+function describeDuplicateAttribute(tagName: string, attribute: AttributeNode, previous: AttributeNode, className?: string): string {
+  const name = attribute.attribute ?? attribute.name;
+  if ((previous.attribute ?? previous.name) !== name) {
+    return `Attribute "${name}" is written more than once on <${tagName}>: the parser of the browser reads the name of an attribute in any case, so ${previous.name}="…" and ${attribute.name}="…" write the same attribute of the element`;
+  }
+
+  const reason = className === undefined ? 'it is not a component imported in the template' : `"${name}" is not an input of ${className}`;
+  return `Attribute "${name}" is written more than once on <${tagName}>: ${reason}, so ${name}="…" and attr.${name}="…" write the same attribute of the element`;
 }
 
 /**
