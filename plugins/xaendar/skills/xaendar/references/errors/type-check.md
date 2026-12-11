@@ -141,7 +141,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `Argument of type 'string' is not assignable to parameter of type 'never'.`
 
-- **Cause:** A @for iterating a string, which would render a row per character.
+- **Cause:** A @for iterating a string, which would render a row per character, or a value that may be one, as string | string[] (the message then names that type).
 - **Fix:** Iterate an array of what you need, e.g. [...word] in a computed signal.
 
 ### `[Parser] @empty must follow the block of a @for`
