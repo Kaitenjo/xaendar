@@ -135,6 +135,31 @@ describe('createConfigureServerHook()', () => {
     expect(Symbol.for('xaendar.devServer') in globalThis).toBe(false);
   });
 
+  it('keeps the logger, the server and the mark of the next server Vite configures before closing the one it restarts', () => {
+    const state = createState();
+    const hook = createConfigureServerHook(state);
+    const closes = new Array<() => void>();
+    const createServer = () => ({ config: { logger: {} }, httpServer: { on: vi.fn((_event: string, close: () => void) => { closes.push(close); }) } }) as unknown as ViteDevServer;
+    const [first, second] = [createServer(), createServer()];
+
+    hook.call({} as unknown as MinimalPluginContextWithoutEnvironment, first);
+    hook.call({} as unknown as MinimalPluginContextWithoutEnvironment, second);
+    (globalThis as Record<symbol, unknown>)[Symbol.for('xaendar.devServer')] = true;
+    closes[0]();
+
+    // What the first server filled is still cleared: the next one starts from a clean state
+    expect(clearTransformRegistry).toHaveBeenCalledTimes(1);
+    expect(disposeLanguageService).toHaveBeenCalledTimes(1);
+    expect(state.server).toBe(second);
+    expect(state.setLogger).toHaveBeenLastCalledWith(second.config.logger);
+    expect(Symbol.for('xaendar.devServer') in globalThis).toBe(true);
+
+    closes[1]();
+    expect(state.server).toBeUndefined();
+    expect(state.setLogger).toHaveBeenLastCalledWith(undefined);
+    expect(Symbol.for('xaendar.devServer') in globalThis).toBe(false);
+  });
+
   it('keeps the dev server, adding no middleware when the plugin does not render on the server', () => {
     const state = createState();
     const server = { config: { logger: {} }, httpServer: null } as unknown as ViteDevServer;

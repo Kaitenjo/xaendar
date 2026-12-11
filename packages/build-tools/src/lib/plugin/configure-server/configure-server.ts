@@ -23,7 +23,8 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
  * When the plugin renders on the server, it adds the middleware rendering each page (see {@link renderPage}), after
  * the ones of Vite, so that it only receives the requests no other middleware serves.
  *
- * @param state - The shared plugin state, whose logger and server are set on configure and reset on close.
+ * @param state - The shared plugin state, whose logger and server are set on configure and reset on close, unless
+ *   another server was configured meanwhile.
  * @returns The `configureServer` hook handler.
  */
 export function createConfigureServerHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['configureServer']>> {
@@ -41,9 +42,14 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
       state.typeCheckQueue?.cancel();
       state.typeCheckQueue = undefined;
       disposeLanguageService();
-      state.setLogger(undefined);
-      state.server = undefined;
-      delete (globalThis as Record<symbol, unknown>)[DEV_SERVER];
+      // Vite restarting (a change of `.env` or of its configuration) configures the next server, with these same
+      // plugins, before it closes this one: the logger, the server and the mark that one set are its own. Reset, the
+      // hot updates of the next server found no server to reload the page with
+      if (state.server === server) {
+        state.setLogger(undefined);
+        state.server = undefined;
+        delete (globalThis as Record<symbol, unknown>)[DEV_SERVER];
+      }
     });
 
     const ssr = state.ssr;
