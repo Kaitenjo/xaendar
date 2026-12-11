@@ -422,7 +422,7 @@ describe('FocusTrap', () => {
     expect(document.activeElement?.id).toBe('a');
   });
 
-  it('gives the focus to what the trap activated first owed, whatever the order the others handed theirs in', async () => {
+  it('gives the focus to what the trap activated first owed, whatever the order the others handed theirs in, focusing none of the others', async () => {
     const { opener, traps: [outer, middle, inner] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
     const order = new Array<string>();
     [opener, ...document.querySelectorAll<HTMLElement>('#a, #x')].forEach(element => element.addEventListener('focus', () => order.push(element.id)));
@@ -432,8 +432,63 @@ describe('FocusTrap', () => {
     expect(order).toEqual([]);
     inner.update(false, true);
 
-    // As deactivated last first: the inner trap to the middle one, the middle one to the outer one, the outer one to the opener
-    expect(order).toEqual(['x', 'a', 'opener']);
+    // Where the traps deactivated last first would end, the outer one giving the focus to the opener last
+    expect(order).toEqual(['opener']);
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('gives the focus to the next element owed when one still in the document cannot take it', async () => {
+    const { opener, traps: [outer, middle, inner] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+    const order = new Array<string>();
+    [opener, ...document.querySelectorAll<HTMLElement>('#a, #x')].forEach(element => element.addEventListener('focus', () => order.push(element.id)));
+
+    middle.update(false, true);
+    outer.update(false, true);
+    opener.disabled = true;
+    inner.update(false, true);
+
+    expect(order).toEqual(['a']);
+    expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('never gives the focus to an element a trap still active would bring it back from, the traps above it deactivated in any order', async () => {
+    // A drawer staying open, a dialog it opened placed outside it (by @@portal), and a confirmation the dialog opened
+    const drawer = create('<button id="d0">d0</button><button id="open1">open1</button>');
+    await activate(drawer.trap);
+    const openDialog = drawer.container.querySelector<HTMLElement>('#open1')!;
+    openDialog.focus();
+    const dialog = create('<button id="x0">x0</button>');
+    await activate(dialog.trap);
+    const confirm = create('<button id="c0">c0</button>');
+    await activate(confirm.trap);
+    const traps = [drawer.trap, dialog.trap, confirm.trap];
+    traps.forEach(trap => document.addEventListener('focusin', trap, { capture: true }));
+    const order = new Array<string>();
+    document.querySelectorAll<HTMLElement>('#d0, #open1, #x0').forEach(element => element.addEventListener('focus', () => order.push(element.id)));
+
+    dialog.trap.update(false, true);
+    confirm.trap.update(false, true);
+
+    expect(order).toEqual(['open1']);
+    expect(document.activeElement).toBe(openDialog);
+    traps.forEach(trap => document.removeEventListener('focusin', trap, { capture: true }));
+    drawer.trap.update(false, false);
+  });
+
+  it('leaves the focus where the element owed first moves it as it takes it, as the traps deactivated last first would', async () => {
+    const { opener, traps: [outer, middle, inner] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+    // The opener hands the focus over to a field as it gets it
+    const field = document.body.appendChild(document.createElement('input'));
+    field.id = 'field';
+    opener.addEventListener('focus', () => field.focus());
+    const order = new Array<string>();
+    [field, ...document.querySelectorAll<HTMLElement>('#a, #x')].forEach(element => element.addEventListener('focus', () => order.push(element.id)));
+
+    middle.update(false, true);
+    outer.update(false, true);
+    inner.update(false, true);
+
+    expect(order).toEqual(['field']);
+    expect(document.activeElement).toBe(field);
   });
 });

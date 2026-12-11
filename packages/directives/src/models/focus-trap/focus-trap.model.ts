@@ -46,8 +46,8 @@ export class FocusTrap implements EventListenerObject {
   /**
    * The elements the traps deactivated under this one, which held the focus, would have given it back to, the one of
    * the trap activated first coming first: deactivated after this one, each would have moved the focus in its turn, the
-   * first one last. This trap gives the focus to the first of them that takes it once deactivated, whatever its own
-   * `restoreFocus`.
+   * first one last. This trap gives the focus to the first of them that takes it once deactivated, leaving it where
+   * that one's focus moves it, whatever its own `restoreFocus`.
    */
   private _owed = NOTHING_OWED;
   /**
@@ -101,12 +101,22 @@ export class FocusTrap implements EventListenerObject {
           // it owes already comes from traps activated after this one
           above._owed = targets.length ? [...targets, ...above._owed] : above._owed;
         } else {
-          // Each element is given the focus as the traps deactivated last first would have: the innermost one's first,
-          // so the last one that takes it keeps it. One that cannot (the `<body>` holding it when nothing did, an
-          // element gone or disabled since) leaves it to the one before
-          for (let i = targets.length - 1; i >= 0; i--) {
-            if (targets[i].isConnected) {
-              targets[i].focus();
+          // The focus ends where the first element taking it leaves it, the one of the trap activated first first, as
+          // with the traps deactivated last first, that one moving it last: on it, or where its focus moves it (a
+          // listener, a trap still active bringing it back from outside its container). One that cannot take it (the
+          // `<body>` holding it when nothing did, an element gone or disabled since) leaves it to the next one. None
+          // after it is focused: a trap still active would bring the focus back from one outside its container to its
+          // first element in between
+          let held = deepActiveElement();
+          for (const target of targets) {
+            if (target.isConnected) {
+              target.focus();
+              const active = deepActiveElement();
+              if (target !== document.body && (active === target || active !== held)) {
+                break;
+              }
+
+              held = active;
             }
           }
         }
