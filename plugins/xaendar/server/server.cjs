@@ -20563,7 +20563,13 @@ function parseReservedHandler(handler, templateOffset) {
   } catch (error) {
     const span = error.cause;
     if (span) {
-      span.start = Math.max(span.start, templateOffset);
+      if (span.end <= templateOffset) {
+        const head = readHandlerHead(handler);
+        span.start = templateOffset + head.start;
+        span.end = templateOffset + head.end;
+      } else {
+        span.start = Math.max(span.start, templateOffset);
+      }
     }
     throw error;
   }
