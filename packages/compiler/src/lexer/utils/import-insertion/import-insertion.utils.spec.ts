@@ -100,4 +100,8 @@ describe('getImportInsertion', () => {
   ])('adds the symbol to the statement importing from the module whose path is written %s, read as the lexer reads it', (_name, source, expected) => {
     expect(importInto(source, './o\'brien')).toBe(expected);
   });
+
+  it('adds the symbol to the statement whose path is written with a Unicode escape, read as JavaScript reads it', () => {
+    expect(importInto('@import { A } from \'./\\u0062\';\n<p></p>')).toBe('@import { A, B } from \'./\\u0062\';\n<p></p>');
+  });
 });

@@ -37,6 +37,13 @@ describe('compile', () => {
     expect(cache.getImport).toHaveBeenCalledWith('default', 'D', '/base', './a');
   });
 
+  it('imports the module an @import names with escapes, read as JavaScript reads the string', async () => {
+    const cache = createCache();
+    await compile('@import { A } from \'./\\u0061\';\n<p>{ A }</p>', { baseDir: '/base', cache });
+
+    expect(cache.getImport).toHaveBeenCalledWith('A', 'A', '/base', './a');
+  });
+
   it('compiles the custom elements of other libraries matching the customElements patterns like native elements', async () => {
     const template = '<sl-button @if (cond) { variant="primary" } (sl-click)="f($event)"></sl-button>';
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: [], customElements: ['sl-*'], cache: createCache() });
@@ -344,6 +351,13 @@ describe('parseTemplate', () => {
 
   it('throws a TemplateError for a template that cannot be parsed', () => {
     expect(() => parseTemplate('<b>')).toThrow(TemplateError);
+  });
+
+  it.each([
+    ['the character that is not a digit of a hexadecimal escape', '@import { A } from \'./\\x4g\';', 'Col 26'],
+    ['the digit taking a Unicode escape past the last code point', '@import { A } from \'./\\u{1100000}\';', 'Col 31']
+  ])('reports the escape of the path of an @import a module rejects on %s', (_name, template, column) => {
+    expect(() => parseTemplate(template)).toThrow(`[Lexer] [Ln 1, ${column}] - The path of an @import holds an escape a module rejects`);
   });
 });
 

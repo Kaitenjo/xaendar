@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
+import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportPathToken } from '../../types/tokens/import-path-token.type';
@@ -52,6 +52,53 @@ describe('lexImportPath', () => {
 
     expect(tokens).toEqual([{ type: TokenType.IMPORT_PATH, parts: [path], pathSpan: { start: 6, end: 6 + written.length } }]);
     expect(input.slice(6, 6 + written.length)).toBe(written);
+  });
+
+  it.each([
+    ['a Unicode escape', 'from \'./\\u0061\'', './a'],
+    ['a Unicode escape written in upper case', 'from \'./\\u00C8\'', './\u00C8'],
+    ['a Unicode escape of a code point between braces', 'from \'./\\u{1F600}\'', './\u{1F600}'],
+    ['a Unicode escape of a code point starting with zeros', 'from \'./\\u{000061}\'', './a'],
+    ['a hexadecimal escape', 'from \'./\\x41\'', './A'],
+    ['the escape of a tab', 'from \'./a\\tb\'', './a\tb'],
+    ['the escapes of the other control characters', 'from "\\b\\f\\n\\r\\v"', '\b\f\n\r\v'],
+    ['the escape of the null character, before no digit', 'from \'./a\\0b\'', './a\0b'],
+    ['the escape of a character escaping nothing, which stands for itself', 'from \'./\\a\\U\\X\'', './aUX']
+  ])('reads a path holding %s as JavaScript reads the string, the whole escape', (_description, input, path) => {
+    expect(lexImportPath(new LexerCursor(input), context).tokens).toMatchObject([{ parts: [path] }]);
+  });
+
+  it.each([
+    ['a line feed', '\n'],
+    ['a carriage return', '\r'],
+    ['a carriage return and a line feed, one line break', '\r\n'],
+    ['a line separator', '\u2028'],
+    ['a paragraph separator', '\u2029']
+  ])('reads a line continuation before %s as nothing, as JavaScript does', (_description, lineBreak) => {
+    const input = `from './a\\${lineBreak}b';`;
+
+    expect(lexImportPath(new LexerCursor(input), context).tokens).toEqual([{ type: TokenType.IMPORT_PATH, parts: ['./ab'], pathSpan: { start: 6, end: input.length - 2 } }]);
+  });
+
+  it.each([
+    ['a legacy octal escape', '\\1'],
+    ['a legacy octal escape starting with 0', '\\01'],
+    ['the escape of 8, no octal digit', '\\8'],
+    ['a hexadecimal escape with one digit', '\\x4g'],
+    ['a Unicode escape with three digits', '\\u004g'],
+    ['a Unicode escape without digits between its braces', '\\u{}'],
+    ['a Unicode escape of a code point past the last one', '\\u{110000}']
+  ])('throws for a path holding %s, which a module rejects', (_description, escape) => {
+    expect(() => lexImportPath(new LexerCursor(`from './${escape}'`), context)).toThrow('The path of an @import holds an escape a module rejects: write \\x with two hexadecimal digits, \\u with four or a code point between braces, and no octal escape but \\0 before no other digit');
+  });
+
+  it.each([
+    ['after the backslash', 'from \'./a\\'],
+    ['in the digits of a Unicode escape', 'from \'./\\u00'],
+    ['between the braces of a Unicode escape', 'from \'./\\u{61'],
+    ['after the carriage return of a line continuation', 'from \'./a\\\r']
+  ])('stops at the end of the input %s, as it does in the rest of the path', (_description, input) => {
+    expect(() => lexImportPath(new LexerCursor(input), context)).toThrow(expect.objectContaining({ cause: endOfFile }));
   });
 
   it.each([
