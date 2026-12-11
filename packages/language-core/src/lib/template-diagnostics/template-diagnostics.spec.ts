@@ -1,7 +1,7 @@
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
-import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
+import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
 import { getTemplateDiagnostics } from './template-diagnostics';
@@ -181,6 +181,20 @@ describe('getTemplateDiagnostics of a member read', () => {
       [at('title + title'), 'title + title', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.'],
       // A member named root keeps its name
       [at('root.inner'), 'root.inner', '\'root.inner\' is possibly \'null\'.']
+    ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of a two-way binding', () => {
+  it('reports what TypeScript reports on the write into the signal on the signal, not on the text after it', async () => {
+    project.write(COUNTER_FIXTURE.path, COUNTER_FIXTURE.text);
+    const source = '@import { Counter } from \'./counter\';\n<my-counter [(value)]="title"></my-counter>\n<my-counter [(value)]="items.length"></my-counter>';
+
+    expect(await diagnose(source)).toEqual([
+      ['title', 'This expression is not callable.\n  Type \'String\' has no call signatures.', DiagnosticCategory.Error],
+      ['title', 'Property \'set\' does not exist on type \'string\'.', DiagnosticCategory.Error],
+      ['length', 'This expression is not callable.\n  Type \'Number\' has no call signatures.', DiagnosticCategory.Error],
+      ['items.length', 'Property \'set\' does not exist on type \'number\'.', DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 });

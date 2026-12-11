@@ -1219,7 +1219,7 @@ function typeCheckNativeEvent(event: EventNode, nativeEvents: NativeEvents, cont
  * @param handlerSpan - The span of the handler in the template.
  * @param context - Current type-check scope.
  * @param segments - The mappings of the handler, filled in place: the whole handler onto its span (the handler alone,
- *   when it is written as is after its receiver), then finer ones.
+ *   when it is written as is after its receiver), then finer ones, within its span.
  * @returns The resolved handler.
  */
 function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckContext, segments: LineMapping[]): string {
@@ -1253,7 +1253,10 @@ function resolveHandler(handler: string, handlerSpan: Span, context: TypeCheckCo
   segments.push({ columnStart: start, columnEnd: resolved.length, original: handlerSpan });
   for (let i = 0; i < handlerSegments.length; i++) {
     const { columnStart, columnEnd, original } = handlerSegments[i];
-    segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original });
+    // The handler of a two-way binding, `count.set`, writes `.set` after its signal, the only part the template writes
+    if (original.start < handlerSpan.end) {
+      segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
+    }
   }
 
   return resolved;

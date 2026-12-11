@@ -816,6 +816,17 @@ describe('typeCheckElement', () => {
       ]);
     });
 
+    it('maps the handler writing into the signal onto the signal, never onto the text after it', () => {
+      const template = '<my-el [(value)]="form.count"></my-el>';
+      const signal = { start: template.indexOf('form.count'), end: template.indexOf('"></') };
+      const call = run(template, model)[5];
+
+      expect(call.text).toBe('  root.form.count.set($event.detail);');
+      // The whole call is mapped onto the whole binding, each part of the handler, its `.set` included, onto the signal
+      expect(call.mappings!.slice(1).every(({ original }) => original.start >= signal.start && original.end <= signal.end)).toBe(true);
+      expect(call.mappings).toContainEqual({ columnStart: 2, columnEnd: 21, original: signal });
+    });
+
     it.each([
       ['an input without event of change', metadata({ value: new ComponentPropertyMetadata('value', 'number') })],
       ['an event of change without input', metadata({}, { valueChange: 'number' })]
