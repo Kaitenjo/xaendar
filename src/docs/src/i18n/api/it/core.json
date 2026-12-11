@@ -462,7 +462,7 @@
     "description": "<p>Ogni <code>&lt;template column(…)&gt;</code> scritto tra i figli dell’elemento del componente è uno di essi, nell’ordine in cui sono scritti. <code>template</code> è il template come valore, renderizzato con <code>@render column.template(row)</code>; <code>attributes</code> contiene gli attributi statici scritti sul <code>&lt;template&gt;</code>, per nome, <code>''</code> per un attributo senza valore, e un oggetto vuoto quando non ce n’è nessuno. Entrambi, e l’array che li contiene, sono congelati.</p><p>Gli attributi descrivono il template al componente, come l’intestazione di una colonna o il suo allineamento: sono solo statici, perché un binding su un <code>&lt;template&gt;</code> che dichiara un template è un errore.</p>",
     "members": {
       "template": "<p>Il template, un <a href=\"#/it/reference/api/core/TemplateRef\"><code>TemplateRef</code></a> con i parametri dell’argomento di tipo, renderizzato da <code>@render</code>.</p>",
-      "attributes": "<p>Gli attributi statici del <code>&lt;template&gt;</code>, per nome: <code>{ header: 'Totale' }</code> per <code>&lt;template column(order) header=\"Totale\"&gt;</code>, <code>''</code> per un attributo scritto senza valore.</p>"
+      "attributes": "<p>Gli attributi statici del <code>&lt;template&gt;</code>, per nome come è scritto, maiuscole comprese: <code>{ header: 'Totale' }</code> per <code>&lt;template column(order) header=\"Totale\"&gt;</code>, <code>''</code> per un attributo scritto senza valore.</p>"
     }
   },
   "ElementEventMap": {

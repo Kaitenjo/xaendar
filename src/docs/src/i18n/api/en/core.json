@@ -462,7 +462,7 @@
     "description": "<p>Each <code>&lt;template column(…)&gt;</code> written among the children of the element of the component is one of them, in the order they are written. <code>template</code> is the template as a value, rendered with <code>@render column.template(row)</code>; <code>attributes</code> holds the static attributes written on the <code>&lt;template&gt;</code>, by name, <code>''</code> for an attribute without value, and an empty object when there is none. Both, and the array holding them, are frozen.</p><p>The attributes describe the template to the component, as the header of a column or its alignment: they are only static, since a binding on a <code>&lt;template&gt;</code> declaring a template is an error.</p>",
     "members": {
       "template": "<p>The template, a <a href=\"#/en/reference/api/core/TemplateRef\"><code>TemplateRef</code></a> with the parameters of the type argument, rendered by <code>@render</code>.</p>",
-      "attributes": "<p>The static attributes of the <code>&lt;template&gt;</code>, by name: <code>{ header: 'Total' }</code> for <code>&lt;template column(order) header=\"Total\"&gt;</code>, <code>''</code> for an attribute written without value.</p>"
+      "attributes": "<p>The static attributes of the <code>&lt;template&gt;</code>, by name as written, in any case: <code>{ header: 'Total' }</code> for <code>&lt;template column(order) header=\"Total\"&gt;</code>, <code>''</code> for an attribute written without value.</p>"
     }
   },
   "ElementEventMap": {
