@@ -3,9 +3,15 @@ import { collectTabbables, deepActiveElement, type FocusableElement } from '../.
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds
  * it, and gives it back to the outer one once closed. A trap deactivated under another one leaves the focus to it,
- * which gives it back in its turn: the focus ends on the same element in whatever order they are deactivated.
+ * which gives it back in its turn: the focus ends on the same element in whatever order they are deactivated, the one
+ * it would end on with the traps deactivated last first.
  */
 const ACTIVE_TRAPS = new Array<FocusTrap>();
+
+/**
+ * The elements owed by a trap no other one was deactivated under: none.
+ */
+const NOTHING_OWED: readonly FocusableElement[] = [];
 
 /**
  * The `focusin` handled: one can be heard by the shadow root holding a container, then by the document. A set, not the
@@ -38,10 +44,12 @@ export class FocusTrap implements EventListenerObject {
    */
   private _previous: FocusableElement | null = null;
   /**
-   * The element a trap deactivated under this one, which held the focus, would have given it back to: this trap gives
-   * it the focus once deactivated, whatever its own `restoreFocus`, as the other one would have after it.
+   * The elements the traps deactivated under this one, which held the focus, would have given it back to, the one of
+   * the trap activated first coming first: deactivated after this one, each would have moved the focus in its turn, the
+   * first one last. This trap gives the focus to the first of them that takes it once deactivated, whatever its own
+   * `restoreFocus`.
    */
-  private _owed: FocusableElement | null = null;
+  private _owed = NOTHING_OWED;
   /**
    * The shadow root holding the container whose `focusin` the trap listens to while active: the one of its activation,
    * kept since `@@portal` can move the container to another one.
@@ -82,16 +90,25 @@ export class FocusTrap implements EventListenerObject {
         ACTIVE_TRAPS.splice(index, 1);
         this._root?.removeEventListener('focusin', this, { capture: true });
         this._root = null;
-        // What a trap deactivated under this one owed comes first: deactivated after this one, it would have moved the
-        // focus last
-        const target = this._owed?.isConnected ? this._owed : restoreFocus ? this._previous : null;
-        this._previous = this._owed = null;
+        // What the traps deactivated under this one owed comes first: deactivated after this one, they would have
+        // moved the focus last
+        const targets = restoreFocus && this._previous ? [...this._owed, this._previous] : this._owed;
+        this._previous = null;
+        this._owed = NOTHING_OWED;
         const above = ACTIVE_TRAPS[index];
         if (above) {
-          // A trap activated after this one holds the focus, and would take it back: it gives it back in its turn
-          above._owed = target ?? above._owed;
-        } else if (target?.isConnected) {
-          target.focus();
+          // A trap activated after this one holds the focus, and would take it back: it gives it back in its turn. What
+          // it owes already comes from traps activated after this one
+          above._owed = targets.length ? [...targets, ...above._owed] : above._owed;
+        } else {
+          // Each element is given the focus as the traps deactivated last first would have: the innermost one's first,
+          // so the last one that takes it keeps it. One that cannot (the `<body>` holding it when nothing did, an
+          // element gone or disabled since) leaves it to the one before
+          for (let i = targets.length - 1; i >= 0; i--) {
+            if (targets[i].isConnected) {
+              targets[i].focus();
+            }
+          }
         }
       }
   

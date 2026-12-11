@@ -390,4 +390,50 @@ describe('FocusTrap', () => {
     third.traps[1].update(false, true);
     expect(document.activeElement?.id).toBe('a');
   });
+
+  it('gives the focus to the element it would end on with the traps deactivated last first, when the one a trap owed cannot take it', async () => {
+    // Nothing holds the focus when the first trap is activated: the browser gives none to the <body>
+    const body = vi.spyOn(document.body, 'focus').mockImplementation(() => undefined);
+    const outer = create('<button id="a1">a1</button>');
+    outer.opener.remove();
+    await activate(outer.trap);
+    const inner = create('<button id="b1">b1</button>');
+    inner.opener.remove();
+    await activate(inner.trap);
+    expect(document.activeElement?.id).toBe('b1');
+
+    outer.trap.update(false, true);
+    expect(document.activeElement?.id).toBe('b1');
+    inner.trap.update(false, true);
+
+    expect(body).toHaveBeenCalledOnce();
+    expect(document.activeElement?.id).toBe('a1');
+  });
+
+  it('keeps what a trap owed when another one, activated before it and deactivated after it, owes an element gone', async () => {
+    const { opener, traps: [drawer, filters, confirm] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+    opener.remove();
+
+    filters.update(false, true);
+    drawer.update(false, true);
+    confirm.update(false, true);
+
+    // The filters owed the element of the drawer holding the focus when they opened, the drawer an opener gone
+    expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('gives the focus to what the trap activated first owed, whatever the order the others handed theirs in', async () => {
+    const { opener, traps: [outer, middle, inner] } = await nest('<button id="x">x</button>', '<button id="y">y</button>');
+    const order = new Array<string>();
+    [opener, ...document.querySelectorAll<HTMLElement>('#a, #x')].forEach(element => element.addEventListener('focus', () => order.push(element.id)));
+
+    middle.update(false, true);
+    outer.update(false, true);
+    expect(order).toEqual([]);
+    inner.update(false, true);
+
+    // As deactivated last first: the inner trap to the middle one, the middle one to the outer one, the outer one to the opener
+    expect(order).toEqual(['x', 'a', 'opener']);
+    expect(document.activeElement).toBe(opener);
+  });
 });
