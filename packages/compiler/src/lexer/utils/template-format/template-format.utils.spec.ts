@@ -910,6 +910,27 @@ describe('formatTemplate', () => {
       ));
     });
 
+    it.each([
+      ['elements', (depth: number) => `${'<div>'.repeat(depth)}x${'</div>'.repeat(depth)}`],
+      ['blocks', (depth: number) => `${'@if (a) {'.repeat(depth)}x${'}'.repeat(depth)}`],
+      ['conditional bindings', (depth: number) => `<div ${'@if (a) {'.repeat(depth)}title="x"${'}'.repeat(depth)}></div>`],
+      ['directives', (depth: number) => `<div ${'@@a('.repeat(depth)}b="x"${')'.repeat(depth)}></div>`]
+    ])('formats the %s nested as deep as the parser accepts, and leaves a template nesting more of them as written', (_name, nest) => {
+      const formatted = formatTemplate(nest(512), options)!;
+
+      expect(formatTemplate(formatted, options)).toBe(formatted);
+      // Neither the reader nor the writer exhausts the stack: no RangeError reaches the editor
+      expect(formatTemplate(nest(521), options)).toBeUndefined();
+      expect(formatTemplate(nest(5_000), options)).toBeUndefined();
+      expect(formatTemplate(nest(100_000), options)).toBeUndefined();
+    });
+
+    it('counts only the groups enclosing an element: thousands of siblings holding children are formatted', () => {
+      const formatted = formatTemplate('<div @if (a) { title="x" }><b @@tip(text="a")>a</b>@if (b) {<i></i>}</div>'.repeat(2_000), options)!;
+
+      expect(formatted.split('\n').filter(line => line === '</div>')).toHaveLength(2_000);
+    });
+
     it('does not format a template whose layout cannot be read, as one whose @import statements follow its content', () => {
       expect(formatTemplate('<p>', options)).toBeUndefined();
       expect(formatTemplate('<p></p>\n@import { A } from \'./a\';', options)).toBeUndefined();

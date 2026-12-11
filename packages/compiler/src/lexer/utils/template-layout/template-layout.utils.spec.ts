@@ -8,6 +8,16 @@ import { parseTemplateLayout } from './template-layout.utils';
 type ElementAtom = Extract<LayoutAtom, { kind: 'element' }>;
 
 describe('parseTemplateLayout', () => {
+  it.each([
+    ['the content of elements', (depth: number) => `${'<div>'.repeat(depth)}x${'</div>'.repeat(depth)}`, 519],
+    ['the content of blocks', (depth: number) => `${'@if (a) {'.repeat(depth)}x${'}'.repeat(depth)}`, 519],
+    ['the braces of conditional bindings', (depth: number) => `<div ${'@if (a) {'.repeat(depth)}title="x"${'}'.repeat(depth)}></div>`, 518],
+    ['the parentheses of directives', (depth: number) => `<div ${'@@a('.repeat(depth)}b="x"${')'.repeat(depth)}></div>`, 518]
+  ])('reads %s nested into one another up to a limit, past which the layout is not read', (_name, nest, deepest) => {
+    expect(parseTemplateLayout(nest(deepest))).toBeDefined();
+    expect(parseTemplateLayout(nest(deepest + 1))).toBeUndefined();
+  });
+
   it('reads text, interpolations and comments, with the whitespace as written', () => {
     expect(parseTemplateLayout('  Hello { name }!\n<!-- note -->\n')).toEqual([
       { kind: 'text', value: '  Hello ' },

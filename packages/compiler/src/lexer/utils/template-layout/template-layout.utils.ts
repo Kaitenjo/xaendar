@@ -61,6 +61,18 @@ const NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 const TAG_NAME = /[^ \t\n\f\r/>(]+/y;
 
 /**
+ * How many groups (see `Reader.depth`) the layout of a template nests into one another: the 512 nodes and conditional
+ * bindings the parser nests at most (`MAX_DEPTH`), and the groups the reader counts besides them (the content of the
+ * template, the items of the innermost tag, the parentheses of its directive).
+ *
+ * N.B. The reader and the formatter writing the layout walk the groups recursively: a template nesting a thousand of
+ * them exhausted the stack, a `RangeError` thrown at the editor asking for a format. One nesting deeper than the
+ * parser accepts does not compile: its layout is not read, and it is left as written. Do not raise the limit past
+ * what the formatter writes without exhausting the stack (650 conditional bindings nested in a tag).
+ */
+const MAX_LAYOUT_DEPTH = 520;
+
+/**
  * Thrown when a template is not written in a form its layout can be read from.
  */
 class TemplateLayoutError extends Error { }
@@ -80,11 +92,12 @@ class TemplateLayoutError extends Error { }
  *
  * @param source - The text of the template, with `\n` line breaks.
  * @returns The content of the template, `undefined` if its layout cannot be read (a tag or a block that is not closed, a
- *   closing tag that doesn't match, a character that is not valid in the text).
+ *   closing tag that doesn't match, a character that is not valid in the text, more groups nested into one another
+ *   than `MAX_LAYOUT_DEPTH`).
  */
 export function parseTemplateLayout(source: string): LayoutAtom[] | undefined {
   try {
-    return readContent({ source, position: 0 }, 'document');
+    return readContent({ source, position: 0, depth: 0 }, 'document');
   } catch {
     return undefined;
   }
@@ -98,6 +111,20 @@ export function parseTemplateLayout(source: string): LayoutAtom[] | undefined {
  */
 function fail(message: string): never {
   throw new TemplateLayoutError(message);
+}
+
+/**
+ * Counts a group among those enclosing what is read next, until the reader leaves it (`reader.depth--`).
+ *
+ * @param reader - The reader.
+ * @throws If `MAX_LAYOUT_DEPTH` groups already enclose it.
+ */
+function enterGroup(reader: Reader): void {
+  if (reader.depth === MAX_LAYOUT_DEPTH) {
+    fail('The template nests too many elements, blocks and bindings into one another');
+  }
+
+  reader.depth++;
 }
 
 /**
@@ -144,6 +171,7 @@ function readContent(reader: Reader, stop: 'document' | 'tag' | 'block'): Layout
   const atoms = new Array<LayoutAtom>();
   let text = '';
   let closed = false;
+  enterGroup(reader);
 
   while (!closed && reader.position < source.length) {
     const char = source[reader.position];
@@ -171,6 +199,7 @@ function readContent(reader: Reader, stop: 'document' | 'tag' | 'block'): Layout
     fail('The content is not closed');
   }
 
+  reader.depth--;
   return atoms;
 }
 
@@ -418,6 +447,7 @@ function readContentBody(reader: Reader): LayoutAtom[] {
 function readItems(reader: Reader, end: 'tag' | 'paren' | 'brace'): LayoutItem[] {
   const { source } = reader;
   const items = new Array<LayoutItem>();
+  enterGroup(reader);
 
   for (;;) {
     const start = reader.position;
@@ -428,6 +458,7 @@ function readItems(reader: Reader, end: 'tag' | 'paren' | 'brace'): LayoutItem[]
     }
 
     if (end === 'tag' ? char === '>' || source.startsWith('/>', reader.position) : char === (end === 'paren' ? ')' : '}')) {
+      reader.depth--;
       return items;
     }
 
