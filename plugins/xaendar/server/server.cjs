@@ -24389,7 +24389,7 @@ function lexText(cursor, context) {
     while (read) {
       switch (cursor.peek()) {
         case LESS_THAN:
-          const nextState = cursor.peek(1, { offset: 1 }) === SLASH ? "tag-close" /* TAG_CLOSE */ : "tag-open-name" /* TAG_OPEN_NAME */;
+          const nextState = cursor.peekMatch("</") ? "tag-close" /* TAG_CLOSE */ : "tag-open-name" /* TAG_OPEN_NAME */;
           retVal = { state: nextState };
           read = false;
           break;
@@ -24486,7 +24486,7 @@ function isInlineNodeStart(state) {
 }
 
 // ../packages/compiler/src/lexer/lexer/lexer.ts
-var UNANNOUNCED_STATES = /* @__PURE__ */ new Set(["tag-open-name" /* TAG_OPEN_NAME */, "tag-close" /* TAG_CLOSE */, "interpolation" /* INTERPOLATION */, "import" /* IMPORT */]);
+var UNANNOUNCED_STATES = /* @__PURE__ */ new Set(["tag-open-name" /* TAG_OPEN_NAME */, "tag-close" /* TAG_CLOSE */, "interpolation" /* INTERPOLATION */, "cast" /* CAST */, "import" /* IMPORT */]);
 var Lexer = class {
   /**
    * Creates a new Lexer instance for the given template content.
@@ -24662,7 +24662,7 @@ var Lexer = class {
             }
           }
           const currentIndex = cursor.currentChar.index;
-          const stateEndIndex = currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1;
+          const stateEndIndex = Math.min(currentIndex <= stateStartIndex ? currentIndex + 2 : currentIndex + 1, this._input.length);
           let endInterval = this._input.length;
           i2 = stateEndIndex;
           stop = false;
