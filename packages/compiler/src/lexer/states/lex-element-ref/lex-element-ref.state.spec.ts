@@ -55,4 +55,13 @@ describe('lexElementRef', () => {
   it('throws for a ref without a name', () => {
     expect(() => lexElementRef(afterHash('# type="text"'), context)).toThrow('An element ref needs a name');
   });
+
+  it('reads a name of JavaScript written with letters beyond ASCII', () => {
+    expect(lexElementRef(afterHash('#città>'), context).tokens).toEqual([{ type: TokenType.ELEMENT_REF, parts: ['città'] }]);
+    expect(lexElementRef(afterHash('#\u{1D4B3} '), context).tokens).toEqual([{ type: TokenType.ELEMENT_REF, parts: ['\u{1D4B3}'] }]);
+  });
+
+  it('throws for a character no identifier holds', () => {
+    expect(() => lexElementRef(afterHash('#a€>'), context)).toThrow('\'€\' cannot be part of an element ref');
+  });
 });

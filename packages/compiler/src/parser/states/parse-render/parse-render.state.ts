@@ -2,6 +2,7 @@ import type { NoArgsFunction } from '@xaendar/types';
 import { isSpreadElement, type CallExpression } from 'typescript';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import type { RenderToken } from '../../../lexer/types/tokens/render-token.type';
+import { IDENTIFIER_PART } from '../../../lexer/utils/chars/chars.utils';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import type { ASTNode } from '../../types/ast.type';
 import type { MaybeASTNodeWithSpan } from '../../types/maybe-ast-node-with-span.type';
@@ -9,6 +10,11 @@ import { ASTNodeType } from '../../types/node.enum';
 import type { RenderNode } from '../../types/nodes/render-node.type';
 import { getTemplateSpan, validateExpression } from '../../utils/expression-validator/expression-validator';
 import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
+
+/**
+ * What a `@render` calls when it is a name alone, written with the characters of an identifier: the name of a template.
+ */
+const NAME = new RegExp(`^${IDENTIFIER_PART}+$`, 'u');
 
 /**
  * Parses a `@render`, consuming the RENDER token and the RENDER_CALL token following it, e.g. `@render row(item, 1)`,
@@ -36,7 +42,7 @@ export function parseRender(cursor: ParserCursor, _parseNode: NoArgsFunction<AST
   const [callee, args] = callToken.parts;
   const { start } = callToken.span;
   const calleeSpan = { start, end: start + callee.length };
-  if (/^[\w$]+$/.test(callee) && !isValidIdentifier(callee)) {
+  if (NAME.test(callee) && !isValidIdentifier(callee)) {
     throw new Error(`'${callee}' cannot name a template: it must be an identifier`, { cause: calleeSpan });
   }
 

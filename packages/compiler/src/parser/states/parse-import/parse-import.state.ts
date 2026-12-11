@@ -3,6 +3,7 @@ import type { Span } from '../../../types/span.type';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import { ImportPathToken } from '../../../lexer/types/tokens/import-path-token.type';
 import { ImportToken } from '../../../lexer/types/tokens/import-token.type';
+import { IDENTIFIER } from '../../../lexer/utils/chars/chars.utils';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
 import type { MaybeASTNodeWithSpan } from '../../types/maybe-ast-node-with-span.type';
@@ -10,6 +11,21 @@ import { ASTNodeType } from '../../types/node.enum';
 import { ImportNode } from '../../types/nodes/import-node.type';
 import { ImportSpecifier } from '../../types/nodes/import-specifier.type';
 import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
+
+/**
+ * A namespace import, `* as ns`, as the lexer gives it: its words separated by spaces.
+ */
+const NAMESPACE_SPECIFIER = new RegExp(`^\\* +as +(${IDENTIFIER})$`, 'u');
+
+/**
+ * A default import with its alias, `default as D`.
+ */
+const DEFAULT_SPECIFIER = new RegExp(`^default +as +(${IDENTIFIER})$`, 'u');
+
+/**
+ * A named import with its optional alias, `foo` or `foo as bar`.
+ */
+const NAMED_SPECIFIER = new RegExp(`^(${IDENTIFIER})(?: +as +(${IDENTIFIER}))?$`, 'u');
 
 /**
  * Parses an `@import` statement.
@@ -91,19 +107,19 @@ function matchSpecifier(raw: string, span: Span): ImportSpecifier {
   // words: any other character the JavaScript reads as whitespace (a form feed, a no-break space) is part of the
   // names, which it makes invalid. Trimmed away, it stayed in the span the names are located with.
   // Namespace import: `* as ns`
-  const namespaceMatch = raw.match(/^\* +as +([A-Za-z_$][\w$]*)$/);
+  const namespaceMatch = raw.match(NAMESPACE_SPECIFIER);
   if (namespaceMatch) {
     return toSpecifier('*', namespaceMatch[1], span);
   }
 
   // Default import with alias: `default as D`
-  const defaultMatch = raw.match(/^default +as +([A-Za-z_$][\w$]*)$/);
+  const defaultMatch = raw.match(DEFAULT_SPECIFIER);
   if (defaultMatch) {
     return toSpecifier('default', defaultMatch[1], span);
   }
 
   // Named import with optional alias: `foo` or `foo as bar`
-  const namedMatch = raw.match(/^([A-Za-z_$][\w$]*)(?: +as +([A-Za-z_$][\w$]*))?$/);
+  const namedMatch = raw.match(NAMED_SPECIFIER);
   if (namedMatch) {
     return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }

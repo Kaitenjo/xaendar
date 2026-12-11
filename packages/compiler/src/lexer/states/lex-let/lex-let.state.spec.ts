@@ -66,4 +66,19 @@ describe('lexLet', () => {
     ]);
     expect(new Lexer('@let a = 1').tokenize().map(({ type }) => type)).toEqual([TokenType.LET]);
   });
+
+  it.each([
+    ['a letter beyond ASCII alone', '@let à = 1;', 'à'],
+    ['letters beyond ASCII', '@let città = 1;', 'città'],
+    ['a letter outside the basic plane', '@let \u{1D4B3}x = 1;', '\u{1D4B3}x']
+  ])('reads a name of JavaScript written with %s', (_description, input, name) => {
+    expect(lexLet(afterKeyword(input), context).tokens).toEqual([expect.objectContaining({ parts: [name, ' 1'] })]);
+  });
+
+  it.each([
+    ['a no-break space', '@let a\u00A0b = 1;'],
+    ['a symbol', '@let a€ = 1;']
+  ])('throws when the name holds %s, which no identifier holds', (_description, input) => {
+    expect(() => lexLet(afterKeyword(input), context)).toThrow(LET_SYNTAX_ERROR);
+  });
 });

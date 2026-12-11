@@ -4,17 +4,18 @@ import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type';
+import { IDENTIFIER_PART } from '../../utils/chars/chars.utils';
 import { lexExpressionText, lexGroup } from '../../utils/expression-text/expression-text.utils';
 
 /**
  * A character of a name.
  */
-const IDENTIFIER_CHAR = /[\w$]/y;
+const IDENTIFIER_CHAR = new RegExp(IDENTIFIER_PART, 'uy');
 
 /**
  * The start of a member access continuing what a `@render` calls: a dot, or `?.`, followed by a name.
  */
-const MEMBER_ACCESS = /\??\.[\w$]/y;
+const MEMBER_ACCESS = new RegExp(`\\??\\.${IDENTIFIER_PART}`, 'uy');
 
 /**
  * Consumes the call of a template after `@render`, already consumed by the flow-control state, and transitions back

@@ -1,12 +1,13 @@
 import type { ImportContext } from '../../types/import-context.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { ImportToken } from '../../types/tokens/import-token.type';
+import { IDENTIFIER_PART } from '../chars/chars.utils';
 import { lexImportHeader } from '../import-header/import-header.utils';
 
 /**
  * What precedes the cursor in the specifier it is in: the name being written, with nothing else before it.
  */
-const SYMBOL_BEFORE = /^\s*([\w$]*)$/;
+const SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, 'u');
 
 /**
  * The end of the part of a symbol following the cursor: the first character that cannot be in a name, or the end of the text.

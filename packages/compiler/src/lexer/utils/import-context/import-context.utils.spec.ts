@@ -37,4 +37,10 @@ describe('getImportContext', () => {
   ])('finds nothing on %s', (_name, template) => {
     expect(contextOf(template)).toBeUndefined();
   });
+
+  it('reads a symbol written with letters beyond ASCII whole', () => {
+    expect(contextOf('@import { Città| } from "./child";')).toEqual({ path: './child', span: { start: 10, end: 15 }, imported: [] });
+    expect(contextOf('@import { A, È| } from "./child";')).toEqual({ path: './child', span: { start: 13, end: 14 }, imported: ['A'] });
+    expect(contextOf('@import { a€| } from "./child";')).toBeUndefined();
+  });
 });

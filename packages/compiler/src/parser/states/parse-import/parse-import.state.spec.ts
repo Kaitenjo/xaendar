@@ -148,4 +148,20 @@ describe('parseImport', () => {
       span: { start: template.lastIndexOf(local), end: template.lastIndexOf(local) + local.length }
     }));
   });
+
+  it('parses the names of JavaScript written with letters beyond ASCII', () => {
+    expect(run(['Città', 'A as È', 'default as Ò', '* as ù', '\u{1D4B3} as \u{1D4B3}x'])).toMatchObject({
+      specifiers: [
+        { imported: 'Città', local: 'Città' },
+        { imported: 'A', local: 'È' },
+        { imported: 'default', local: 'Ò' },
+        { imported: '*', local: 'ù' },
+        { imported: '\u{1D4B3}', local: '\u{1D4B3}x' }
+      ]
+    });
+  });
+
+  it.each(['a€', '1à', 'A as 1è', '* as €', 'default as à-b'])('throws for the specifier %j, which holds no identifier', raw => {
+    expect(() => run([raw])).toThrow(`Invalid import specifier "${raw}".`);
+  });
 });

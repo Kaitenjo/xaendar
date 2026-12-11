@@ -64,4 +64,18 @@ describe('parseRender', () => {
     expect(() => parse(template)).toThrow('@render passes each argument to its parameter: spread the values in separate arguments, e.g. @render row(pair()[0], pair()[1])');
     expect(() => parse(template)).toThrow(expect.objectContaining({ span: { start: template.indexOf('...'), end: template.length - 1 } }));
   });
+
+  it('parses the name of a template written with letters beyond ASCII', () => {
+    const [node] = parse('@render città(x)') as RenderNode[];
+    expect(node).toMatchObject({ type: ASTNodeType.Render, callee: 'città' });
+    expect(isIdentifier(node.calleeExpression)).toBe(true);
+  });
+
+  it('throws when a name written with letters beyond ASCII is not an identifier, pointing to it', () => {
+    const template = '@render 2à()';
+    expect(() => parse(template)).toThrow(expect.objectContaining({
+      detail: '\'2à\' cannot name a template: it must be an identifier',
+      span: { start: 8, end: 10 }
+    }));
+  });
 });

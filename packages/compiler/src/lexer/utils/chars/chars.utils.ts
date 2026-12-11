@@ -83,14 +83,43 @@ export function trimAsciiWhitespace(text: string): string {
 }
 
 /**
+ * The first character of an identifier of JavaScript, as the source of a pattern with the `u` flag: `$`, `_` or a
+ * character of `ID_Start`, a letter of any script.
+ *
+ * N.B. A name a template declares or reads is an identifier of JavaScript, not of ASCII alone: `città` names a member
+ * of a component, so it names a `@let`, a template or an import too. Every pattern reading one is built from these
+ * sources: a pattern of its own (`[\w$]`) read some names and not others, with a generic error for the ones it missed.
+ */
+export const IDENTIFIER_START = '[$_\\p{ID_Start}]';
+
+/**
+ * A character an identifier of JavaScript goes on with, as the source of a pattern with the `u` flag: `$`, a character
+ * of `ID_Continue` (letters, digits, `_`, combining marks) or a zero width joiner. The second half of a character
+ * outside the basic plane is one too, for the patterns matched one character of the text at a time: the name is then
+ * checked whole (`isValidIdentifier`).
+ */
+export const IDENTIFIER_PART = '[$\\p{ID_Continue}\\u200c\\u200d\\udc00-\\udfff]';
+
+/**
+ * An identifier of JavaScript, as the source of a pattern with the `u` flag.
+ */
+export const IDENTIFIER = `${IDENTIFIER_START}${IDENTIFIER_PART}*`;
+
+/**
+ * A character beyond ASCII an identifier goes on with, either half of a character outside the basic plane included.
+ */
+const UNICODE_IDENTIFIER_PART = /[\ud800-\udfff\p{ID_Continue}\u200c-\u200d]/u;
+
+/**
  * Tells whether a character can be part of a name the template declares, e.g. the one of a template in `@render row()`
- * or the one of a `@let`.
+ * or the one of a `@let`: a character of an identifier of JavaScript (see {@link IDENTIFIER_PART}).
  *
  * @param code - The code of the character.
- * @returns `true` for a letter, a digit, `_` or `$`.
+ * @returns `true` for a letter of any script, a digit, `_` or `$`.
  */
 export function isIdentifierChar(code: number): boolean {
-  return (code >= a && code <= z) || (code >= A && code <= Z) || (code >= ZERO && code <= NINE) || code === UNDERSCORE || code === DOLLAR;
+  return (code >= a && code <= z) || (code >= A && code <= Z) || (code >= ZERO && code <= NINE) || code === UNDERSCORE || code === DOLLAR ||
+    (code > DELETE && UNICODE_IDENTIFIER_PART.test(String.fromCharCode(code)));
 }
 
 /**

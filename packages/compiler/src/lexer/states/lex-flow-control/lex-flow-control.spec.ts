@@ -112,6 +112,14 @@ describe('lexFlowControl', () => {
     });
   });
 
+
+  it('reads a @default whose block follows a name going on after never with a letter beyond ASCII as a @default', () => {
+    expect(lexFlowControl(new LexerCursor('@default neverà {'), context)).toEqual({
+      state: LexerState.FLOW_CONTROL_BLOCK,
+      tokens: [{ type: TokenType.DEFAULT }]
+    });
+  });
+
   it('throws on @default never without a semicolon', () => {
     expect(() => lexFlowControl(new LexerCursor('@default never }'), context)).toThrow('@default never declares no branch: end it with a semicolon, as in @default never;');
     expect(() => lexFlowControl(new LexerCursor('@default never'), context)).toThrow('@default never declares no branch');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeNameChar, findContentEnd, findContentStart, findForbiddenNameChar, isAsciiLetter, isAsciiWhitespace, isForbiddenNameChar, isNotBlank, isWhitespace, trimAsciiWhitespace } from './chars.utils';
+import { IDENTIFIER, IDENTIFIER_PART, IDENTIFIER_START, describeNameChar, findContentEnd, findContentStart, findForbiddenNameChar, isAsciiLetter, isAsciiWhitespace, isForbiddenNameChar, isIdentifierChar, isNotBlank, isWhitespace, trimAsciiWhitespace } from './chars.utils';
 
 describe('isNotBlank', () => {
   it('returns true for a string containing non-whitespace characters', () => {
@@ -133,5 +133,35 @@ describe('describeNameChar', () => {
     expect(describeNameChar('\\'.charCodeAt(0))).toBe('\'\\\'');
     expect(describeNameChar(7)).toBe('U+0007');
     expect(describeNameChar(127)).toBe('U+007F');
+  });
+});
+
+describe('isIdentifierChar', () => {
+  it.each(['a', 'Z', '0', '_', '$', 'à', 'È', 'ß', 'я', '語', '\u0301', '\u200C', '\u200D', '\uD835', '\uDCB3'])('accepts %j, a character an identifier of JavaScript goes on with', char => {
+    expect(isIdentifierChar(char.charCodeAt(0))).toBe(true);
+  });
+
+  it.each(['-', '.', ' ', '(', '\u007F', '\u00A0', '€', '×', '\u3000', '\uFEFF'])('rejects %j', char => {
+    expect(isIdentifierChar(char.charCodeAt(0))).toBe(false);
+  });
+});
+
+describe('IDENTIFIER', () => {
+  const identifier = new RegExp(`^${IDENTIFIER}$`, 'u');
+
+  it.each(['a', '$', '_', 'a1', 'città', 'è', 'я_1', '語$', 'a\u0301', 'a\u200Db', '\u{1D4B3}', 'x\u{1D4B3}'])('matches the identifier %j', name => {
+    expect(identifier.test(name)).toBe(true);
+  });
+
+  it.each(['', '1a', '1à', 'a-b', 'a b', 'a€', '\u00A0a', 'a\u00A0', '\u0301a', '\u200Da', '\u{1F600}', 'a\u{1F600}'])('does not match %j', name => {
+    expect(identifier.test(name)).toBe(false);
+  });
+
+  it('gives the characters starting an identifier and the ones it goes on with, the second half of a character outside the basic plane included', () => {
+    expect(new RegExp(`^${IDENTIFIER_START}$`, 'u').test('à')).toBe(true);
+    expect(new RegExp(`^${IDENTIFIER_START}$`, 'u').test('1')).toBe(false);
+    expect(new RegExp(`^${IDENTIFIER_PART}$`, 'u').test('1')).toBe(true);
+    expect(new RegExp(IDENTIFIER_PART, 'uy').test('\uDCB3')).toBe(true);
+    expect(new RegExp(IDENTIFIER_PART, 'uy').test('\uD83D')).toBe(false);
   });
 });

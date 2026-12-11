@@ -3,11 +3,12 @@ import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
+import { IDENTIFIER_PART } from '../../utils/chars/chars.utils.js';
 
 /**
  * The `never` of `@default never;`, a whole word: matched from the cursor (see `peekMatch`).
  */
-const NEVER_KEYWORD = /never(?![\w$])/y;
+const NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, 'uy');
 
 /**
  * The keywords of the blocks, each one followed by whitespace (a space, a tab or a line break), as the other states read

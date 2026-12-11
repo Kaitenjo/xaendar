@@ -1,11 +1,12 @@
 import type { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model';
 import { TokenType } from '../../types/token-type.enum';
 import type { Token } from '../../types/token.type';
+import { IDENTIFIER } from '../chars/chars.utils';
 
 /**
  * The start of the declaration of a template: a name directly followed by the parenthesis opening its parameters.
  */
-const DECLARATION_START = /[A-Za-z_$][\w$]*\(/y;
+const DECLARATION_START = new RegExp(`${IDENTIFIER}\\(`, 'uy');
 
 /**
  * What the tokens emitted so far tell, for each list of tokens: how many were read, and whether the last opening tag

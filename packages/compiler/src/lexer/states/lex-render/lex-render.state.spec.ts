@@ -72,4 +72,17 @@ describe('lexRender', () => {
   ])('throws when %s', (_description, input) => {
     expect(() => lexRender(afterKeyword(input), context)).toThrow('@render calls a template by its name, followed by its arguments in parentheses, e.g. @render row(item), or an expression whose value is a template, e.g. @render row()(item)');
   });
+
+  it.each([
+    ['a name', '@render città(x)', 'città'],
+    ['a member', '@render righe.città(x)', 'righe.città'],
+    ['an optional member', '@render righe?.è(x)', 'righe?.è'],
+    ['a name outside the basic plane', '@render \u{1D4B3}(x)', '\u{1D4B3}']
+  ])('reads %s of JavaScript written with letters beyond ASCII', (_description, input, callee) => {
+    expect(lexRender(afterKeyword(input), context)).toMatchObject({ tokens: [{ parts: [callee, 'x'] }] });
+  });
+
+  it('ends the name at a character no identifier holds', () => {
+    expect(() => lexRender(afterKeyword('@render row€(x)'), context)).toThrow('@render calls a template by its name');
+  });
 });

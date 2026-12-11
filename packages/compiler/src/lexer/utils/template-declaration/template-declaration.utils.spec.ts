@@ -46,4 +46,17 @@ describe('expectsTemplateDeclaration', () => {
   ])('expects no declaration in %s', (_description, tokens) => {
     expect(expectsTemplateDeclaration(tokens as Token[], new LexerCursor('row()>'))).toBe(false);
   });
+
+  it.each([
+    ['città(x)>', true],
+    ['è()>', true],
+    ['\u{1D4B3}x()>', true],
+    ['$à_1()>', true],
+    ['1à()>', false],
+    ['è-a()>', false],
+    ['a€()>', false],
+    ['\u00A0a()>', false]
+  ])('reads the name of the declaration as an identifier of JavaScript: %j', (source, expected) => {
+    expect(expectsTemplateDeclaration([openTag('template')], new LexerCursor(source))).toBe(expected);
+  });
 });
