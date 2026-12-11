@@ -27553,16 +27553,15 @@ function parseSpecifier(raw, span) {
   return specifier;
 }
 function matchSpecifier(raw, span) {
-  const trimmed = raw.trim();
-  const namespaceMatch = trimmed.match(/^\*\s+as\s+([A-Za-z_$][\w$]*)$/);
+  const namespaceMatch = raw.match(/^\* +as +([A-Za-z_$][\w$]*)$/);
   if (namespaceMatch) {
     return toSpecifier("*", namespaceMatch[1], span);
   }
-  const defaultMatch = trimmed.match(/^default\s+as\s+([A-Za-z_$][\w$]*)$/);
+  const defaultMatch = raw.match(/^default +as +([A-Za-z_$][\w$]*)$/);
   if (defaultMatch) {
     return toSpecifier("default", defaultMatch[1], span);
   }
-  const namedMatch = trimmed.match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
+  const namedMatch = raw.match(/^([A-Za-z_$][\w$]*)(?: +as +([A-Za-z_$][\w$]*))?$/);
   if (namedMatch) {
     return toSpecifier(namedMatch[1], namedMatch[2] ?? namedMatch[1], span);
   }
@@ -32331,17 +32330,18 @@ function writePath(path, quote2) {
 }
 function addToStatement(source, specifiers, symbol) {
   let lastNamed = specifiers.length - 1;
-  while (lastNamed >= 0 && !specifiers[lastNamed].parts[0].trim()) {
+  while (lastNamed >= 0 && !specifiers[lastNamed].parts[0]) {
     lastNamed--;
   }
   if (lastNamed < 0) {
-    const start2 = source.indexOf("{", specifiers[0].span.start) + 1;
+    const start = source.indexOf("{", specifiers[0].span.start) + 1;
     const end2 = specifiers[specifiers.length - 1].span.end;
-    const commentEnd = source.slice(start2, end2).lastIndexOf(COMMENT_END);
-    return { span: { start: commentEnd === -1 ? start2 : start2 + commentEnd + COMMENT_END.length, end: end2 }, newText: ` ${symbol} ` };
+    const commentEnd2 = source.slice(start, end2).lastIndexOf(COMMENT_END);
+    return { span: { start: commentEnd2 === -1 ? start : start + commentEnd2 + COMMENT_END.length, end: end2 }, newText: ` ${symbol} ` };
   }
-  const { start, end } = specifiers[lastNamed].span;
-  const position = start + source.slice(start, end).trimEnd().length;
+  const { span: { end }, specifierSpan } = specifiers[lastNamed];
+  const commentEnd = source.slice(specifierSpan.end, end).lastIndexOf(COMMENT_END);
+  const position = commentEnd === -1 ? specifierSpan.end : specifierSpan.end + commentEnd + COMMENT_END.length;
   return { span: { start: position, end: position }, newText: `, ${symbol}` };
 }
 
@@ -32390,7 +32390,7 @@ function readStatements(source) {
       case 22 /* IMPORT_PATH */: {
         const braceEnd = tokens[tokens.length - 1].span.end;
         const start = source.lastIndexOf("@import", tokens[0].span.start);
-        const specifiers = tokens.map(({ parts: [specifier] }) => specifier.trim()).filter(Boolean);
+        const specifiers = tokens.map(({ parts: [specifier] }) => specifier).filter(Boolean);
         const statement = { ...readStatementEnd(source, token), start, path: token.parts[0], specifiers, lazy: tokens[0].lazy === true, multiline: source.slice(start, braceEnd).includes("\n"), comments: "" };
         const held = readHeldComments(source.slice(start, token.pathSpan.start));
         statements.push(held ? { ...statement, written: { text: source.slice(start, statement.end), specifiers: specifiers.join(), comments: held } } : statement);
@@ -32649,7 +32649,8 @@ var FOLLOWING_BRANCHES = /* @__PURE__ */ new Map([
   ["try", ["catch"]],
   ["defer", ["placeholder", "loading", "error"]]
 ]);
-var NAME = /[^ \t\n\f\r=<>/(){}"'@*]+/y;
+var NAME = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
+var NAME_CHAR = /[^ \t\n\f\r=<>/(){}"']/;
 var NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 var TAG_NAME = /[^ \t\n\f\r/>(]+/y;
 var MAX_LAYOUT_DEPTH = 520;
@@ -32865,8 +32866,7 @@ function readItems(reader, end) {
   }
 }
 function readItemComment(reader, start, isFirst) {
-  NAME.lastIndex = start - 1;
-  if (start === reader.position && NAME.test(reader.source)) {
+  if (start === reader.position && NAME_CHAR.test(reader.source[start - 1])) {
     fail("A comment is written in a name");
   }
   return readComment(reader, isFirst ? void 0 : reader.source.slice(start, reader.position));
@@ -32946,7 +32946,7 @@ function readDirective(reader) {
   const prefix = source.startsWith("@@", reader.position) ? "@@" : "*";
   reader.position += prefix.length;
   const directive = { kind: "directive", prefix, name: readName(reader, NAME) };
-  if (source[reader.position] === "<") {
+  if (source[reader.position] === "<" && !source.startsWith("<!--", reader.position)) {
     const end = findClosing(source, reader.position);
     if (end === void 0) {
       return fail("The type arguments of a directive are not closed");
