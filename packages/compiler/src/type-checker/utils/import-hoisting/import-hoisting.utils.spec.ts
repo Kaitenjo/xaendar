@@ -40,12 +40,46 @@ describe('hoistImportTypes', () => {
     ['a string in double quotes', '  (root.log("import(\'./nope\')")) satisfies unknown;'],
     ['a string holding an escaped quote', '  (root.log("a\\" import(\'./nope\')")) satisfies unknown;'],
     ['a template literal', '  (root.log(`a\nimport(\'./nope\')`)) satisfies unknown;'],
+    ['a template literal whose substitution holds a backtick', '  (root.log(`${"`"}import(\'./nope\')`)) satisfies unknown;'],
+    ['a template literal after a comparison, whose substitution holds a >', '  (root.a < root.b ? `${root.c > root.d} import(\'./nope\')` : \'\') satisfies unknown;'],
     ['a block comment', '  (root.a /* import(\'./nope\') */) satisfies unknown;'],
     ['a line comment', '  (root.a) satisfies unknown; // import(\'./nope\')']
   ])('leaves the text of %s as it is, which is no type', (_description, text) => {
     const lines: Line[] = [{ text }];
 
     expect(hoistImportTypes(lines)).toBe(lines);
+  });
+
+  it.each([
+    ['a member named import', '  (root.loader.import(\'./data\')) satisfies unknown;'],
+    ['a member named import, read through an optional chain', '  (root.loader?.import(\'./data\')) satisfies unknown;'],
+    ['a member named import, after whitespace and comments', '  (root.loader. /* a */ // b\n    import(\'./data\')) satisfies unknown;'],
+    ['a name ending with import', '  (root.reimport(\'./data\'), root.my_import(\'./data\'), root.$import(\'./data\'), root.città̀import(\'./data\')) satisfies unknown;'],
+    ['a name ending with import written with an escape', '  (root.\\u{72}import(\'./data\')) satisfies unknown;']
+  ])('leaves the call of %s as it is, which is no type', (_description, text) => {
+    const lines: Line[] = [{ text }];
+
+    expect(hoistImportTypes(lines)).toBe(lines);
+  });
+
+  it('hoists the import() types following a keyword or a template literal, next to the call of a member named import', () => {
+    const lines: Line[] = [{ text: '  (root.loader.import(\'./data\'), root.log(`${root.a}`) as import(\'/src/a\').A) satisfies typeof import(\'/src/b\').b | readonly import(\'/src/a\').A[];' }];
+
+    expect(hoistImportTypes(lines).map(({ text }) => text)).toEqual([
+      'import type * as __module0 from \'/src/a\';',
+      'import type * as __module1 from \'/src/b\';',
+      '  (root.loader.import(\'./data\'), root.log(`${root.a}`) as __module0.A) satisfies typeof __module1.b | readonly __module0.A[];'
+    ]);
+  });
+
+  it('hoists the import() types following a spread or a comment, after a comparison and a member followed by a comment', () => {
+    const lines: Line[] = [{ text: '  (root.a < root.b ? `${root.c > root.d}` : 0) satisfies [...import(\'/src/a\').Items] | import(\'/src/b\')./* b */B | /* c */ import(\'/src/a\').C;' }];
+
+    expect(hoistImportTypes(lines).map(({ text }) => text)).toEqual([
+      'import type * as __module0 from \'/src/a\';',
+      'import type * as __module1 from \'/src/b\';',
+      '  (root.a < root.b ? `${root.c > root.d}` : 0) satisfies [...__module0.Items] | __module1./* b */B | /* c */ __module0.C;'
+    ]);
   });
 
   it('hoists the import() types written around a string and a comment', () => {
