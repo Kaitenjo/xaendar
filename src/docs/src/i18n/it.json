@@ -5016,7 +5016,7 @@
       "fix": "Spostalo dentro le graffe dello @switch a cui appartiene."
     },
     "[Parser] Attribute \"title\" is bound more than once on <p>": {
-      "cause": "Lo stesso attributo scritto due volte su un elemento, oppure sia fuori sia dentro un binding condizionale. Su un elemento nativo due nomi che differiscono solo per le maiuscole (id e ID) sono lo stesso attributo: il parser del browser legge il nome in qualsiasi forma e tiene il primo.",
+      "cause": "Lo stesso attributo scritto due volte su un elemento, oppure sia fuori sia dentro un binding condizionale. Su un elemento nativo due nomi che differiscono solo per le maiuscole delle lettere ASCII (id e ID) sono lo stesso attributo: il parser del browser li legge in minuscolo e tiene il primo (data-É e data-é restano due).",
       "fix": "Legalo solo dentro la condizione, in ogni ramo che ne ha bisogno."
     },
     "[Parser] Class \"on\" is bound more than once on <p>": {
