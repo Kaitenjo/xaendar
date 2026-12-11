@@ -10,10 +10,13 @@ import { findOpeningBrace, lexImportHeader } from '../import-header/import-heade
 const SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, 'u');
 
 /**
- * The end of the part of a symbol following the cursor: before the first character that cannot be in a name, or the end
- * of the text.
+ * What follows the cursor in the name being written: the characters that can be in a name, up to the first that cannot
+ * or the end of the text, read by code point so that a character outside the basic plane is never split.
+ *
+ * N.B. Matched from the cursor, not searched: V8 tries a pattern matching nothing (`(?!…)`) between the two halves of
+ * such a character too, where it ends the name.
  */
-const SYMBOL_END = new RegExp(`(?!${IDENTIFIER_PART})`, 'u');
+const SYMBOL_AFTER = new RegExp(`^${IDENTIFIER_PART}*`, 'u');
 
 /**
  * Tells whether a symbol is being written between the braces of an `@import` statement at an offset of a template.
@@ -84,5 +87,5 @@ function toImportContext(source: string, offset: number, braceStart: number, spe
     .filter((_specifier, index) => index !== current)
     .map(({ parts: [specifier] }) => specifier.split(/\s+as\s+/)[0].trim())
     .filter(name => name.length > 0);
-  return { path, span: { start: offset - partial.length, end: offset + source.slice(offset).search(SYMBOL_END) }, imported };
+  return { path, span: { start: offset - partial.length, end: offset + SYMBOL_AFTER.exec(source.slice(offset))![0].length }, imported };
 }
