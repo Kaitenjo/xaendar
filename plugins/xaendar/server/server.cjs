@@ -24553,12 +24553,21 @@ var LexerCursor = class extends Cursor {
 };
 
 // ../packages/compiler/src/lexer/states/lex-text/lex-text.state.ts
+var UNPARSED_END_TAGS = /* @__PURE__ */ new Map([
+  ["script", /<\/script[\s/>]/gi],
+  ["style", /<\/style[\s/>]/gi],
+  ["plaintext", /(?!)/g]
+]);
 function lexText(cursor, context) {
   let read = true;
   let text = "";
   let lineBreak = false;
   let retVal;
   const start = cursor.currentChar.index + 1;
+  const endTag = findUnparsedEndTag(context.tokens);
+  if (endTag) {
+    return lexUnparsedText(cursor, endTag);
+  }
   try {
     while (read) {
       switch (cursor.peek()) {
@@ -24635,6 +24644,30 @@ function lexText(cursor, context) {
   }
   retVal.tokens ??= isNotBlank(text) || separatesInlineNodes(text, lineBreak, context.tokens.at(-1), retVal.state) ? [{ type: 0 /* TEXT */, parts: [text] }] : void 0;
   return retVal;
+}
+function findUnparsedEndTag(tokens) {
+  if (tokens.at(-1)?.type !== 3 /* TAG_OPEN_END */) {
+    return void 0;
+  }
+  const name = tokens.findLast((token) => token.type === 1 /* TAG_OPEN_NAME */);
+  return UNPARSED_END_TAGS.get(name.parts[0].toLowerCase());
+}
+function lexUnparsedText(cursor, endTag) {
+  const { source } = cursor;
+  const start = cursor.currentChar.index + 1;
+  if (start === source.length) {
+    cursor.peekVerbatim();
+  }
+  endTag.lastIndex = start;
+  const end = endTag.exec(source)?.index ?? source.length;
+  if (end > start) {
+    cursor.advance(end - start);
+  }
+  const text = source.slice(start, end);
+  return {
+    state: end === source.length ? "text" /* TEXT */ : "tag-close" /* TAG_CLOSE */,
+    tokens: isNotBlank(text) ? [{ type: 0 /* TEXT */, parts: [text] }] : void 0
+  };
 }
 function separatesInlineNodes(text, lineBreak, previousToken, nextState) {
   return !!text && !lineBreak && !!previousToken && isInlineNodeEnd(previousToken.type) && isInlineNodeStart(nextState);
@@ -32608,8 +32641,7 @@ function getSelectorContext(source, offset) {
 }
 
 // ../packages/compiler/src/lexer/utils/template-layout/template-layout.utils.ts
-var RAW_ELEMENTS = /* @__PURE__ */ new Set(["pre", "textarea", "script", "style"]);
-var VOID_ELEMENTS2 = /* @__PURE__ */ new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+var RAW_ELEMENTS = /* @__PURE__ */ new Set(["pre", "listing", "xmp", "textarea", "script", "style"]);
 var UNCONDITIONAL_BRANCHES = /* @__PURE__ */ new Set(["else", "empty", "default", "client", "placeholder", "try", "catch", "loading", "error", "hydrate", "defer"]);
 var FOLLOWING_BRANCHES = /* @__PURE__ */ new Map([
   ["for", ["empty"]],
@@ -32620,17 +32652,24 @@ var FOLLOWING_BRANCHES = /* @__PURE__ */ new Map([
 var NAME = /[^ \t\n\f\r=<>/(){}"'@*]+/y;
 var NEVER = /^[ \t\n\f\r]*never[ \t\n\f\r]*;/;
 var TAG_NAME = /[^ \t\n\f\r/>(]+/y;
+var MAX_LAYOUT_DEPTH = 520;
 var TemplateLayoutError = class extends Error {
 };
 function parseTemplateLayout(source) {
   try {
-    return readContent({ source, position: 0 }, "document");
+    return readContent({ source, position: 0, depth: 0 }, "document");
   } catch {
     return void 0;
   }
 }
 function fail(message) {
   throw new TemplateLayoutError(message);
+}
+function enterGroup(reader) {
+  if (reader.depth === MAX_LAYOUT_DEPTH) {
+    fail("The template nests too many elements, blocks and bindings into one another");
+  }
+  reader.depth++;
 }
 function skipWhitespace(reader) {
   while (isAsciiWhitespace(reader.source.charCodeAt(reader.position))) {
@@ -32651,6 +32690,7 @@ function readContent(reader, stop) {
   const atoms = new Array();
   let text = "";
   let closed = false;
+  enterGroup(reader);
   while (!closed && reader.position < source.length) {
     const char = source[reader.position];
     if (char === "<" || char === "{" || char === "@" || char === "}") {
@@ -32673,6 +32713,7 @@ function readContent(reader, stop) {
   if (stop !== "document" && !closed) {
     fail("The content is not closed");
   }
+  reader.depth--;
   return atoms;
 }
 function closesContent(reader, stop) {
@@ -32774,10 +32815,10 @@ function readElement(reader) {
   if (typeArguments !== void 0) {
     element.typeArguments = typeArguments;
   }
-  if (selfClosing || VOID_ELEMENTS2.has(name)) {
+  if (selfClosing || isVoidElement(name)) {
     return element;
   }
-  if (RAW_ELEMENTS.has(name)) {
+  if (RAW_ELEMENTS.has(name.toLowerCase())) {
     const end = source.indexOf(`</${name}`, reader.position);
     if (end === -1) {
       return fail(`<${name}> is not closed`);
@@ -32808,6 +32849,7 @@ function readContentBody(reader) {
 function readItems(reader, end) {
   const { source } = reader;
   const items = new Array();
+  enterGroup(reader);
   for (; ; ) {
     const start = reader.position;
     skipWhitespace(reader);
@@ -32816,6 +32858,7 @@ function readItems(reader, end) {
       return fail("The items are not closed");
     }
     if (end === "tag" ? char === ">" || source.startsWith("/>", reader.position) : char === (end === "paren" ? ")" : "}")) {
+      reader.depth--;
       return items;
     }
     items.push(source.startsWith("<!--", reader.position) ? readItemComment(reader, start, !items.length) : readItem(reader));
