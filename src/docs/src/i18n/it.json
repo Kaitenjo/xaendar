@@ -5392,7 +5392,7 @@
       "fix": "Correggi --path, o collega l’unità."
     },
     "✖  Cannot create project: EACCES: permission denied, mkdir '<path>'": {
-      "cause": "L’utente che esegue il comando non può creare <path>, una cartella del progetto, nella più vicina delle parti del suo percorso che esiste; con scandir al posto di mkdir, non può elencare la cartella del progetto, che il comando legge per sapere se è vuota. Lo dice solo il file system, quando le cartelle vengono create: una volta scelto lo stile.",
+      "cause": "L’utente che esegue il comando non può creare <path>, una cartella del progetto, nella più vicina delle parti del suo percorso che esiste; con scandir al posto di mkdir, non può elencare la cartella del progetto, che il comando legge per sapere se è vuota. Lo dice solo il file system: quando la cartella viene letta, prima che venga chiesto lo stile, per scandir; quando le cartelle vengono create, una volta scelto lo stile, per mkdir.",
       "fix": "Crea il progetto in una tua cartella, o cambia i permessi della cartella che il messaggio indica."
     },
     "✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'": {
