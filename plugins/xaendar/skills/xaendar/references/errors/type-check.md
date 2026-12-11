@@ -201,7 +201,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `[TypeChecker] "root" is reserved in templates: import it under another name (… as name).`
 
-- **Cause:** A symbol imported as root, $event or a name starting with __, which the compiler uses for itself.
+- **Cause:** A symbol imported as root, $event, globalThis, ReturnType, InstanceType or a name starting with __, which the compiler uses for itself.
 - **Fix:** Import it under another name with as.
 
 ### `[TypeChecker] "field" is read before the element it names is created: only an event handler can read an element ref declared after it`
