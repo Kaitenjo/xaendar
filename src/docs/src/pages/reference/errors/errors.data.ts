@@ -94,6 +94,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/imports'
   },
   {
+    phase: 'Lexer',
+    message: '[Lexer] The path of an @import holds an escape a module rejects: write \\x with two hexadecimal digits, \\u with four or a code point between braces, and no octal escape but \\0 before no other digit',
+    page: 'templates/imports'
+  },
+  {
     phase: 'Parser',
     message: "[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }",
     page: 'templates/imports'

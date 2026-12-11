@@ -4967,6 +4967,10 @@
       "cause": "Il percorso di un @import senza la virgoletta di chiusura sulla stessa riga, perché una stringa di JavaScript non può contenere un a capo.",
       "fix": "Chiudi la virgoletta del percorso; fai l’escape di una virgoletta che contiene ('./o\\'brien')."
     },
+    "[Lexer] The path of an @import holds an escape a module rejects: write \\x with two hexadecimal digits, \\u with four or a code point between braces, and no octal escape but \\0 before no other digit": {
+      "cause": "Un escape che la stringa di un modulo JavaScript non può contenere, nel percorso di un @import: un escape esadecimale o Unicode senza tutte le sue cifre ('./\\x4', './\\u{}'), un code point oltre 10FFFF ('./\\u{110000}'), o un backslash prima di una cifra che non sia un \\0 isolato ('./\\1', './\\01', './\\8'): un modulo rifiuta gli escape ottali legacy, \\8 e \\9. Il percorso è letto come JavaScript legge la stringa, compresi i suoi altri escape: './\\u0061' importa './a', e un backslash prima di un a capo non aggiunge nulla.",
+      "fix": "Scrivi il carattere stesso, o il suo escape esadecimale o Unicode: './\\x01', './\\u00e8', './\\u{1F600}'. \\0 è il carattere nullo quando nessuna cifra lo segue."
+    },
     "[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }": {
       "cause": "Un import chiamato con una parola riservata di JavaScript, come in @import { A as class } o @import { default }: nessuna espressione potrebbe leggerlo, e il modulo generato non potrebbe importarlo.",
       "fix": "Chiama l’import con un identificatore: @import { A as Klass }, o @import { default as Card } per un export di default."
