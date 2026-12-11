@@ -64,6 +64,11 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** The path of an @import without its closing quote on the same line, as a string of JavaScript cannot hold a line break.
 - **Fix:** Close the quote of the path; escape a quote it holds ('./o\'brien').
 
+### `[Lexer] The path of an @import holds an escape a module rejects: write \x with two hexadecimal digits, \u with four or a code point between braces, and no octal escape but \0 before no other digit`
+
+- **Cause:** An escape the string of a JavaScript module cannot hold, in the path of an @import: a hexadecimal or a Unicode escape without all its digits ('./\x4', './\u{}'), a code point past 10FFFF ('./\u{110000}'), or a backslash before a digit but a lone \0 ('./\1', './\01', './\8'): a module rejects the legacy octal escapes, \8 and \9. The path is read as JavaScript reads the string, its other escapes included: './\u0061' imports './a', and a backslash before a line break stands for nothing.
+- **Fix:** Write the character itself, or its hexadecimal or Unicode escape: './\x01', './\u00e8', './\u{1F600}'. \0 is the null character when no digit follows it.
+
 ### `[Parser] 'class' is not a valid name for an import: it must be an identifier, e.g. { default as Card }`
 
 - **Cause:** An import named by a reserved word of JavaScript, as in @import { A as class } or @import { default }: no expression could read it, and the generated module could not import it.
