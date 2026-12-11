@@ -20491,6 +20491,7 @@ function forEachExpressionChild(node, callback) {
 
 // ../packages/compiler/src/parser/utils/expression-validator/expression-validator.ts
 var EXPRESSION_PREFIX = "const x = ";
+var MEMBER_PREFIX = `${EXPRESSION_PREFIX}x.`;
 var MISSING_EXPRESSION_CODES = /* @__PURE__ */ new Set([1109, 1135]);
 var LINE_BREAK = /[\r\n]/;
 var LOGICAL_OPERATORS = /* @__PURE__ */ new Set([import_typescript2.SyntaxKind.BarBarToken, import_typescript2.SyntaxKind.AmpersandAmpersandToken]);
@@ -20509,11 +20510,14 @@ var HEAD_ENDS = /* @__PURE__ */ new Set([
   import_typescript2.SyntaxKind.EndOfFileToken
 ]);
 function validateExpression(source, templateOffset) {
-  const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, source, "", templateOffset);
+  return validateCode(EXPRESSION_PREFIX, source, templateOffset);
+}
+function validateCode(prefix, source, templateOffset) {
+  const sourceFile = parseTemplateCode(prefix, source, "", templateOffset);
   const statement = sourceFile.statements[0];
   const expression = statement.declarationList.declarations[0].initializer;
   if ((0, import_typescript2.isIdentifier)(expression) && !expression.text) {
-    throw new Error("Expected an expression.", { cause: toTemplateSpan(sourceFile, EXPRESSION_PREFIX.length, sourceFile.text.length) });
+    throw new Error("Expected an expression.", { cause: toTemplateSpan(sourceFile, prefix.length, sourceFile.text.length) });
   }
   const { parseDiagnostics } = sourceFile;
   const missing = parseDiagnostics.find((diagnostic) => MISSING_EXPRESSION_CODES.has(diagnostic.code));
@@ -20525,7 +20529,8 @@ function validateExpression(source, templateOffset) {
   SCANNER.setText(void 0);
   if (trailing !== import_typescript2.SyntaxKind.EndOfFileToken) {
     const rest = slice(sourceFile.text, expression.end);
-    throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${expression.getText()}'.`, {
+    const written = slice(sourceFile.text, Math.max(expression.getStart(sourceFile), prefix.length), expression.end);
+    throw new Error(`'${source.trim()}' must be a single expression, got '${rest.trim()}' after '${written}'.`, {
       cause: toTemplateSpan(sourceFile, expression.end + rest.length - rest.trimStart().length, sourceFile.text.trimEnd().length)
     });
   }
@@ -20553,7 +20558,15 @@ function parseReservedHandler(handler, templateOffset) {
   if (keyword === void 0 || keyword === import_typescript2.SyntaxKind.ThisKeyword || keyword < import_typescript2.SyntaxKind.FirstReservedWord || keyword > import_typescript2.SyntaxKind.LastReservedWord) {
     return void 0;
   }
-  validateExpression(`x.${handler}`, templateOffset === void 0 ? void 0 : templateOffset - "x.".length);
+  try {
+    validateCode(MEMBER_PREFIX, handler, templateOffset);
+  } catch (error) {
+    const span = error.cause;
+    if (span) {
+      span.start = Math.max(span.start, templateOffset);
+    }
+    throw error;
+  }
   const sourceFile = parseTemplateCode(EXPRESSION_PREFIX, `this.${handler}`, "", templateOffset === void 0 ? void 0 : templateOffset - "this.".length);
   return sourceFile.statements[0].declarationList.declarations[0].initializer;
 }
@@ -22266,11 +22279,22 @@ function declareVariable(scopeVariables, variables, name) {
   return scopeVariables;
 }
 
+// ../packages/compiler/src/utils/unicode-escapes/unicode-escapes.utils.ts
+var UNICODE_ESCAPE = /\\u(?:\{([0-9a-fA-F]+)\}|([0-9a-fA-F]{4}))/g;
+var LAST_CODE_POINT = 1114111;
+function readUnicodeEscapes(text) {
+  return text.includes("\\u") ? text.replace(UNICODE_ESCAPE, toCharacter) : text;
+}
+function toCharacter(escape, braced, plain2) {
+  const codePoint = parseInt(braced ?? plain2, 16);
+  return codePoint > LAST_CODE_POINT ? escape : String.fromCodePoint(codePoint);
+}
+
 // ../packages/compiler/src/utils/event-reads/event-reads.utils.ts
 var import_typescript6 = require("typescript");
-var HANDLER_EVENT = /(?<![\p{ID_Continue}$.])\$event(?![\p{ID_Continue}$])/u;
+var HANDLER_EVENT = /(?<![\p{ID_Continue}$]|(?<!\.\.)\.)\$event(?![\p{ID_Continue}$])/u;
 function handlerReadsEvent(handler) {
-  return HANDLER_EVENT.test(handler);
+  return HANDLER_EVENT.test(readUnicodeEscapes(handler));
 }
 function readsEvent(node) {
   if ((0, import_typescript6.isIdentifier)(node)) {
