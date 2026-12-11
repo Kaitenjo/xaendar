@@ -43,6 +43,9 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   }
 
   const typeCheckFiles = (options?.typeCheckFiles ?? []).map(path => resolve(dirName, path).replace(/\\/g, '/'));
+  // The `Signal` global of @xaendar/signals is included to type-check every package (ssr reaches the sources of core),
+  // but published only by signals: two packages declaring it would make TypeScript report duplicate identifiers
+  const removedGlobalFiles = fileName === 'xaendar-signals' ? typeCheckFiles : [...typeCheckFiles, resolve(dirName, '../signals/src/globals.d.ts').replace(/\\/g, '/')];
   const plugins: PluginOption[] = [
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints),
     createCopyReadmePlugin(dirName, outDir),
@@ -97,10 +100,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           for (const filePath of dts) {
             removeGlobalDeclarations(filePath);
           }
-        } else if (typeCheckFiles.length) {
+        } else if (removedGlobalFiles.length) {
           const blocks = new Set<string>();
-          for (let i = 0; i < typeCheckFiles.length; i++) {
-            const path = typeCheckFiles[i];
+          for (let i = 0; i < removedGlobalFiles.length; i++) {
+            const path = removedGlobalFiles[i];
             const source = ts.createSourceFile(path, readFileSync(path, 'utf-8'), ts.ScriptTarget.Latest, true);
             const globalBlocks = getGlobalBlocks(source);
             for (let j = 0; j < globalBlocks.length; j++) {
