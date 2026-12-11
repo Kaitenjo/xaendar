@@ -73,15 +73,17 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
  * to their JavaScript, with their declarations (`types`) and, when the library renders on the server, their code for the
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
- * the server), and its manifest.
+ * the server), with every other package of Xaendar the package imports that its dependencies do not declare (the
+ * packages of Xaendar are released together), and its manifest.
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
  * @param ssr - Whether the library renders on the server.
  * @param xaendarVersion - The version of Xaendar compiling the library.
+ * @param xaendarPackages - The packages of Xaendar the code and the declarations of the package import.
  * @returns The content of the `package.json` of the package.
  */
-export function createLibraryPackageJson(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, ssr: boolean, xaendarVersion: string): LibraryPackageJson {
+export function createLibraryPackageJson(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, ssr: boolean, xaendarVersion: string, xaendarPackages: ReadonlySet<string>): LibraryPackageJson {
   const result: LibraryPackageJson = {};
   const fields = Object.keys(packageJson);
   for (let i = 0; i < fields.length; i++) {
@@ -98,6 +100,14 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   if (ssr) {
     peerDependencies['@xaendar/ssr'] = `^${xaendarVersion}`;
     result.peerDependenciesMeta = Object.assign({}, packageJson.peerDependenciesMeta, { '@xaendar/ssr': { optional: true } });
+  }
+
+  const declared = Object.assign({ [packageJson.name!]: '' }, packageJson.dependencies, packageJson.optionalDependencies, peerDependencies);
+  const imported = Array.from(xaendarPackages).sort();
+  for (let i = 0; i < imported.length; i++) {
+    if (!Object.hasOwn(declared, imported[i])) {
+      peerDependencies[imported[i]] = `^${xaendarVersion}`;
+    }
   }
 
   result.peerDependencies = peerDependencies;

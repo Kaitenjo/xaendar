@@ -29,17 +29,21 @@ const ANALYSIS = {
 } as LibraryAnalysis;
 
 describe('createExternalMatcher()', () => {
-  it('leaves out the Xaendar packages and the dependencies of the library, by name or by path', () => {
-    const external = createExternalMatcher({ dependencies: { lit: '^3.0.0' }, peerDependencies: { '@acme/icons': '^1.0.0' } });
+  it('leaves out the Xaendar packages, recording them, and the dependencies of the library, optional ones too, by name or by path', () => {
+    const xaendarPackages = new Set<string>();
+    const external = createExternalMatcher({ dependencies: { lit: '^3.0.0' }, peerDependencies: { '@acme/icons': '^1.0.0' }, optionalDependencies: { 'web-vitals': '^4.0.0' } }, xaendarPackages);
 
     expect(external('@xaendar/core')).toBe(true);
     expect(external('@xaendar/core/signals')).toBe(true);
+    expect(external('@xaendar/directives')).toBe(true);
     expect(external('lit')).toBe(true);
     expect(external('lit/decorators.js')).toBe(true);
     expect(external('@acme/icons')).toBe(true);
+    expect(external('web-vitals')).toBe(true);
     expect(external('lit-element')).toBe(false);
     expect(external('./card')).toBe(false);
-    expect(createExternalMatcher({})('lit')).toBe(false);
+    expect(xaendarPackages).toEqual(new Set(['@xaendar/core', '@xaendar/directives']));
+    expect(createExternalMatcher({}, new Set())('lit')).toBe(false);
   });
 });
 

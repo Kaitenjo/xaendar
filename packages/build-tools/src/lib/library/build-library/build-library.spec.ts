@@ -109,8 +109,12 @@ describe('buildLibrary()', () => {
     expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0');
     expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
-    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, `${ROOT}/src`);
-    expect(createLibraryPackageJson).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, false, '1.2.0');
+    const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
+    expect(createExternalMatcher).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, new Set());
+    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, `${ROOT}/src`, xaendarPackages);
+    expect(vi.mocked(emitLibraryDeclarations).mock.calls[0][2]).toBe(xaendarPackages);
+    expect(createLibraryPackageJson).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, false, '1.2.0', xaendarPackages);
+    expect(vi.mocked(createLibraryPackageJson).mock.calls[0][4]).toBe(xaendarPackages);
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, '{\n  "schemaVersion": 1\n}\n', 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/package.json`, '{\n  "name": "@acme/ui"\n}\n', 'utf-8');
     expect(copyFile).toHaveBeenCalledExactlyOnceWith(`${ROOT}/README.md`, `${OUT_DIR}/README.md`);
@@ -165,7 +169,7 @@ describe('buildLibrary()', () => {
 
     expect(build).toHaveBeenNthCalledWith(1, { server: false });
     expect(build).toHaveBeenNthCalledWith(2, { server: true });
-    expect(createLibraryPackageJson).toHaveBeenCalledWith(expect.anything(), ANALYSIS, true, '1.2.0');
+    expect(createLibraryPackageJson).toHaveBeenCalledWith(expect.anything(), ANALYSIS, true, '1.2.0', new Set());
   });
 
   it('forgets what an earlier build registered, and reads the libraries of the workspace it depends on from their builds', async () => {

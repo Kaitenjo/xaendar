@@ -17,4 +17,8 @@ export type DeclarationsRewrite = {
    * writes them beside the emitted ones.
    */
   readonly declarationFiles: Set<string>;
+  /**
+   * The packages of Xaendar the declarations import (see `addXaendarPackage`), filled.
+   */
+  readonly xaendarPackages: Set<string>;
 };

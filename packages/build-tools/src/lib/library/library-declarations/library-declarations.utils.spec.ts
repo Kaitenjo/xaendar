@@ -36,7 +36,7 @@ const DIAGNOSTIC = { category: 1, code: 6059, file: undefined, start: undefined,
  * @param files - The files of the library, by path relative to its folder.
  * @returns The folder of the declarations.
  */
-function emitLibrary(name: string, files: Record<string, string>): string {
+function emitLibrary(name: string, files: Record<string, string>, xaendarPackages = new Set<string>()): string {
   const libraryRoot = `${root}/${name}`;
   const all: Record<string, string> = Object.assign({
     'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', noEmit: true, strict: true, paths: { '@ui/*': ['./src/*'] } }, include: ['src/**/*.ts'] })
@@ -47,7 +47,7 @@ function emitLibrary(name: string, files: Record<string, string>): string {
   }
 
   const library = { name: '@acme/ui', root: libraryRoot, entry: `${libraryRoot}/src/public-api.ts`, ssr: false, customElements: [] };
-  emitLibraryDeclarations(createLibraryProgram(library, `${libraryRoot}/dist`), `${libraryRoot}/src`);
+  emitLibraryDeclarations(createLibraryProgram(library, `${libraryRoot}/dist`), `${libraryRoot}/src`, xaendarPackages);
   return `${libraryRoot}/dist`;
 }
 
@@ -102,6 +102,22 @@ describe('emitLibraryDeclarations()', () => {
     expect(card).toContain('other(): import(\'fake-pkg\').Fake;');
   });
 
+  it('records the packages of Xaendar the declarations import, type-only imports and import() types included', () => {
+    const xaendarPackages = new Set<string>();
+    emitLibrary('xaendar-packages', {
+      'src/public-api.ts': 'export * from \'./card/card\';\nexport type { Theme } from \'@xaendar/theme\';\n',
+      'src/card/card.ts': 'import type { Mode } from \'@xaendar/types/mode\';\nexport class Card {\n  public mode: Mode = \'a\';\n  public focus(): import(\'@xaendar/focus\').Focus { return 1; }\n}\n',
+      'node_modules/@xaendar/types/package.json': JSON.stringify({ name: '@xaendar/types', exports: { './mode': { types: './mode.d.ts' } } }),
+      'node_modules/@xaendar/types/mode.d.ts': 'export type Mode = string;\n',
+      'node_modules/@xaendar/theme/package.json': JSON.stringify({ name: '@xaendar/theme', types: 'index.d.ts' }),
+      'node_modules/@xaendar/theme/index.d.ts': 'export type Theme = string;\n',
+      'node_modules/@xaendar/focus/package.json': JSON.stringify({ name: '@xaendar/focus', types: 'index.d.ts' }),
+      'node_modules/@xaendar/focus/index.d.ts': 'export type Focus = number;\n'
+    }, xaendarPackages);
+
+    expect(xaendarPackages).toEqual(new Set(['@xaendar/theme', '@xaendar/types', '@xaendar/focus']));
+  });
+
   it('leaves as it is a bundle of declarations', () => {
     const bundle = factory.createBundle([]);
     let transformed: unknown;
@@ -116,7 +132,7 @@ describe('emitLibraryDeclarations()', () => {
       }
     } as unknown as Program;
 
-    emitLibraryDeclarations(program, '/lib/src');
+    emitLibraryDeclarations(program, '/lib/src', new Set());
 
     expect(transformed).toBe(bundle);
   });
@@ -124,7 +140,7 @@ describe('emitLibraryDeclarations()', () => {
   it('throws on what TypeScript reports emitting them', () => {
     const emitted = { getSourceFiles: () => [], emit: () => ({ diagnostics: [DIAGNOSTIC] }) } as unknown as Program;
 
-    expect(() => emitLibraryDeclarations(emitted, '/lib/src')).toThrow('File is not under rootDir.');
+    expect(() => emitLibraryDeclarations(emitted, '/lib/src', new Set())).toThrow('File is not under rootDir.');
   });
 });
 

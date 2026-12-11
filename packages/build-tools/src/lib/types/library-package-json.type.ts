@@ -23,6 +23,10 @@ export type LibraryPackageJson = {
    */
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   /**
+   * The packages it may run with, installed when they can be.
+   */
+  optionalDependencies?: Record<string, string>;
+  /**
    * The other fields.
    */
   [field: string]: unknown;

@@ -76,21 +76,22 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
   // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
   checkLibraryDeclarations(program);
-  const external = createExternalMatcher(packageJson);
+  const xaendarPackages = new Set<string>();
+  const external = createExternalMatcher(packageJson, xaendarPackages);
 
   await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
   if (library.ssr) {
     await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
   }
 
-  emitLibraryDeclarations(program, analysis.base);
+  emitLibraryDeclarations(program, analysis.base, xaendarPackages);
   const elements = collectLibraryElements(analysis);
   if (elements?.length) {
     await writeLibraryElementTypes(outDir, analysis, elements);
   }
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
-  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion), null, 2)}\n`, 'utf-8');
+  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages), null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {
     const file = `${library.root}/${PACKAGE_FILES[i]}`;
     if (existsSync(file)) {

@@ -3,6 +3,7 @@ import { xaendarPlugin } from '../../plugin/plugin/plugin';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
+import { addXaendarPackage } from '../xaendar-packages/xaendar-packages.utils';
 
 /**
  * The extensions of the stylesheets Vite builds as such, its id holding no query.
@@ -11,17 +12,19 @@ const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
 
 /**
  * Creates the matcher of the imports a library leaves to the application installing it: the Xaendar packages, which the
- * application provides once for every library (their module state is shared), and the packages the library depends on,
- * by their name or by a path of theirs.
+ * application provides once for every library (their module state is shared), recorded so that the package requires
+ * them, and the packages the library depends on, optionally too, by their name or by a path of theirs.
  *
  * @param packageJson - The `package.json` of the library.
+ * @param xaendarPackages - The packages of Xaendar the library imports, filled as the builds ask the matcher.
  * @returns Whether an import is left out of the build.
  */
-export function createExternalMatcher(packageJson: LibraryPackageJson): (id: string) => boolean {
+export function createExternalMatcher(packageJson: LibraryPackageJson, xaendarPackages: Set<string>): (id: string) => boolean {
   const names = new Array<string>();
   addNames(names, packageJson.dependencies);
   addNames(names, packageJson.peerDependencies);
-  return id => id.startsWith('@xaendar/') || names.some(name => id === name || id.startsWith(`${name}/`));
+  addNames(names, packageJson.optionalDependencies);
+  return id => addXaendarPackage(xaendarPackages, id) || names.some(name => id === name || id.startsWith(`${name}/`));
 }
 
 /**
