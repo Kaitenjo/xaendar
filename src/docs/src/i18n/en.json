@@ -3342,7 +3342,7 @@
           "title": "Edge cases",
           "callout2": {
             "heading": "Required inputs in every branch",
-            "p1": "A required input bound conditionally must be bound in every branch, including an <code>@else</code> or a <code>@default</code>, or outside the condition."
+            "p1": "A required input bound conditionally must be bound in every branch, including an <code>@else</code> or a <code>@default</code>, or in every <code>@case</code> of a <code>@switch</code> ending with <code>@default never;</code>, or outside the condition."
           },
           "callout3": {
             "heading": "An attribute is either static or conditional",
@@ -5127,9 +5127,9 @@
       "cause": "A required input not bound.",
       "fix": "Bind it on the tag."
     },
-    "[TypeChecker] Required property \"name\" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.": {
+    "[TypeChecker] Required property \"name\" of <x-card> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.": {
       "cause": "A required input bound only in some branches.",
-      "fix": "Add an @else or @default branch binding it, or bind it outside the condition."
+      "fix": "Add an @else or @default branch binding it (or close a @switch whose cases cover every value with @default never;), or bind it outside the condition."
     },
     "'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set \"strictEvents\": false in xaendar.json to turn this warning off.": {
       "cause": "A listener for an event that is neither an output of the component nor an event of its element: a different case, a misspelled name, or an event bubbling up from the content of the element. It is a warning: the build does not fail.",

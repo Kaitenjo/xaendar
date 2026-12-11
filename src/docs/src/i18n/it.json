@@ -3342,7 +3342,7 @@
           "title": "Casi limite",
           "callout2": {
             "heading": "Input obbligatori in ogni ramo",
-            "p1": "Un input obbligatorio legato in modo condizionale deve essere legato in ogni ramo, compreso un <code>@else</code> o un <code>@default</code>, oppure fuori dalla condizione."
+            "p1": "Un input obbligatorio legato in modo condizionale deve essere legato in ogni ramo, compreso un <code>@else</code> o un <code>@default</code>, o in ogni <code>@case</code> di uno <code>@switch</code> che finisce con <code>@default never;</code>, oppure fuori dalla condizione."
           },
           "callout3": {
             "heading": "Un attributo è statico oppure condizionale",
@@ -5127,9 +5127,9 @@
       "cause": "Un input required non legato.",
       "fix": "Legalo sul tag."
     },
-    "[TypeChecker] Required property \"name\" of <x-card> must always be bound: bind it in every branch of its conditional binding, including an @else or @default one, or outside of it.": {
+    "[TypeChecker] Required property \"name\" of <x-card> must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.": {
       "cause": "Un input required legato solo in alcuni rami.",
-      "fix": "Aggiungi un ramo @else o @default che lo lega, o legalo fuori dalla condizione."
+      "fix": "Aggiungi un ramo @else o @default che lo lega (o chiudi con @default never; uno @switch i cui casi coprono ogni valore), o legalo fuori dalla condizione."
     },
     "'valuechange' is not an event of <ex-quantity-picker>: the listener hears it only when it is dispatched on the element, or bubbles up to it from its content (composed, to leave a shadow root). Set \"strictEvents\": false in xaendar.json to turn this warning off.": {
       "cause": "Un listener per un evento che non è né un output del componente né un evento del suo elemento: maiuscole diverse, un nome sbagliato, o un evento che risale dal contenuto dell’elemento. È un warning: la build non fallisce.",
