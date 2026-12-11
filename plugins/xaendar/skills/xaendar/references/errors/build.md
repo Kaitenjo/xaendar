@@ -231,15 +231,20 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** No part of the path of the project exists, not even its root: a drive that is not connected.
 - **Fix:** Fix --path, or connect the drive.
 
-### `✖  Cannot create project: no permission to write in <path>`
+### `✖  Cannot create project: EACCES: permission denied, mkdir '<path>'`
 
-- **Cause:** The user running the command may not create a folder in <path>, the closest part of the path of the project that exists.
-- **Fix:** Create the project in a folder of yours, or change the permissions of <path>.
+- **Cause:** The user running the command may not create <path>, a folder of the project, in the closest part of its path that exists; with scandir in place of mkdir, may not list the folder of the project, which the command reads to tell whether it is empty. Only the file system tells it, when the folders are created: once the style is chosen.
+- **Fix:** Create the project in a folder of yours, or change the permissions of the folder the message names.
 
 ### `✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'`
 
 - **Cause:** The file system refused to create a folder of the project, for the reason it gives: no room left, a name too long, a folder taking no new ones.
 - **Fix:** Fix what the message names, or pick another --path.
+
+### `✖  ENOENT: no such file or directory, open '<path>'`
+
+- **Cause:** The file system refused what a command asked for, for the reason it gives, naming what it did and where: a file the command reads that is missing (the tsconfig.json of the project for xd add library), a folder the user may not write in (EACCES), a path leading through a file (ENOTDIR) or through a link leading nowhere (EEXIST).
+- **Fix:** Fix what the message names: create the missing file, change the permissions of the folder, or give the command another path.
 
 ### `✖  Cannot read <path>: Expected double-quoted property name in JSON at position 20 (line 3 column 1)`
 
