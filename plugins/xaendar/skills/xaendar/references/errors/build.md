@@ -149,6 +149,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library whose key in `libs` of xaendar.json differs from the `name` of its package.json, or whose package.json has no `name` (`names no package`): the manifest would record one name and the package another, and every application would reject the package.
 - **Fix:** Give the library the same name in `libs` and in its package.json.
 
+### `Error: <path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
+
+- **Cause:** xd build of a library one of whose modules imports a stylesheet (`import './theme.css'`, a CSS module, Sass or Less): the package would hold it as a file no module loads and `exports` does not name, so the applications would never get it. A stylesheet imported with a query (`?inline`, `?url`) is a value of the module and is allowed.
+- **Fix:** Move the styles into the `styleUrl` of the components (shared rules with Sass `@use`), or leave the document styles to the application.
+
 ### `Error: The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
 
 - **Cause:** xd build of a library whose `entry` in `libs` of xaendar.json is written without its extension, or names a file its tsconfig.json leaves out: the package would export nothing.
