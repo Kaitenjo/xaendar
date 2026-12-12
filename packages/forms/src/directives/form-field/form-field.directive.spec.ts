@@ -122,6 +122,92 @@ describe('FormFieldDirective', () => {
     expect(control.pristine()).toBe(false);
   });
 
+  it('is reset by the form its form attribute names, inserted after it', async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    input.setAttribute('form', 'search');
+    const control = apply(input);
+    const form = document.createElement('form');
+    form.id = 'search';
+    document.body.appendChild(form);
+    dispatch(control, 'input');
+    dispatch(control, 'focusout');
+
+    form.dispatchEvent(new Event('reset'));
+    await task();
+
+    expect([control.untouched(), control.pristine()]).toEqual([true, true]);
+  });
+
+  it('follows the reset of the form it was moved into, no longer the one of the form it left', async () => {
+    const first = document.body.appendChild(document.createElement('form'));
+    const second = document.body.appendChild(document.createElement('form'));
+    const input = first.appendChild(document.createElement('input'));
+    const control = apply(input);
+    second.appendChild(input);
+    dispatch(control, 'input');
+
+    first.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.pristine()).toBe(false);
+
+    second.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.pristine()).toBe(true);
+  });
+
+  it('hears the reset of its form in the shadow root holding both, which the event does not leave', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const form = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input);
+    dispatch(control, 'input');
+
+    form.dispatchEvent(new Event('reset'));
+    await task();
+
+    expect(control.pristine()).toBe(true);
+  });
+
+  it('is reset by the form a component joined after the directive started', async () => {
+    const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null as HTMLFormElement | null };
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });
+    const selector = `x-joining-field-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('');
+
+      public onInit(): void {
+        this.hostDirectives.get(FormAssociatedDirective)!.setValue(this.value);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const control = apply(element);
+    const form = document.body.appendChild(document.createElement('form'));
+    internals.form = form;
+    dispatch(control, 'input');
+
+    form.dispatchEvent(new Event('reset'));
+    await task();
+
+    expect([control.pristine(), [...internals.states]]).toEqual([true, []]);
+    control.onDestroy();
+  });
+
+  it('no longer hears the resets once destroyed', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input);
+    dispatch(control, 'input');
+
+    control.onDestroy();
+    form.dispatchEvent(new Event('reset'));
+    await task();
+
+    expect(control.pristine()).toBe(false);
+  });
+
   it('gives a disabled native field no errors, as the browser leaves it out of the validation, until enabled', async () => {
     const fieldset = document.body.appendChild(document.createElement('fieldset'));
     const input = fieldset.appendChild(document.createElement('input'));

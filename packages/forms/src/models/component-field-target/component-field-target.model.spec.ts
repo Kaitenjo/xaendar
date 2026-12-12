@@ -40,6 +40,16 @@ describe('ComponentFieldTarget', () => {
     expect(() => { target.edited(); target.reset(); }).not.toThrow();
   });
 
+  it('gives the form owning the component now, as its ElementInternals tell it', () => {
+    const internals = { form: null as HTMLFormElement | null, states: new Set<string>() };
+    const target = new ComponentFieldTarget(bridgeOf(internals as unknown as ElementInternals, null));
+    expect(target.form).toBeNull();
+
+    const form = document.createElement('form');
+    internals.form = form;
+    expect(target.form).toBe(form);
+  });
+
   it('removes the custom states touched and dirty when it is destroyed, keeping the other ones', () => {
     const states = new Set<string>(['checked']);
     const target = new ComponentFieldTarget(bridgeOf({ form: null, states } as unknown as ElementInternals, () => 3));

@@ -7,7 +7,8 @@ import type { FormError } from './form-error.type';
  */
 export type FormFieldTarget = {
   /**
-   * The form holding the field when the directive started, whose reset makes it untouched and pristine.
+   * The form owning the field now, read at each reset, whose reset makes it untouched and pristine: the one holding it,
+   * or the one its `form` attribute names, also when it is rendered after the field or the field was moved into it.
    */
   readonly form: HTMLFormElement | null;
   /**

@@ -41,8 +41,11 @@ function findBridge(element: CustomElement): FormAssociatedDirective | undefined
  *
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
  * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
- * the form. A component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the
- * directive stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing there.
+ * the form owning the field at the reset: the one holding it, the one its `form` attribute names, rendered after it or
+ * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets. A
+ * component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive
+ * stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing
+ * there.
  *
  * @example
  * ```html
@@ -108,12 +111,23 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private _target!: FormFieldTarget;
   /**
-   * Listens to the reset of the form: the form fires `reset` before resetting its fields, so the field is read once the
-   * reset is done, in a task: a reset the user starts runs the microtasks between the listeners and the reset of the
-   * fields. Only the reset of the form itself counts, if no listener cancelled it: a `reset` bubbling from an element
-   * of the form, or cancelled, resets nothing.
+   * The document or the shadow root holding the element when the directive started, where its form lives: listened to
+   * for the resets, since `reset` is not composed.
    */
-  private readonly _onReset = (event: Event): void => void setTimeout(() => event.target === this._target.form && !event.defaultPrevented && this._reset());
+  private _root!: Node;
+  /**
+   * Listens to the resets of the forms of the root, in the capture phase, and takes the one of the form owning the field
+   * now: the form fires `reset` before resetting its fields, so the field is read once the reset is done, in a task: a
+   * reset the user starts runs the microtasks between the listeners and the reset of the fields. Only the reset of the
+   * form itself counts, if no listener cancelled it: a `reset` bubbling from an element of the form, the one of another
+   * form, or one cancelled, resets nothing. The owner is read as the event is dispatched, when it cannot change, so that
+   * the other resets queue no task.
+   */
+  private readonly _onReset = (event: Event): void => {
+    if (event.target === this._target.form) {
+      setTimeout(() => !event.defaultPrevented && this._reset());
+    }
+  };
 
   /**
    * Creates the directive, exposing the state signals without their `set` (see `Signal.asReadonly`): the ones the
@@ -128,7 +142,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Chooses the field the directive works on, starts following its validity and listens to the reset of its form.
+   * Chooses the field the directive works on, starts following its validity and listens to the resets of the forms of
+   * its root.
    *
    * @throws When the element is neither a native field nor a component declaring `FormAssociatedDirective`, or a
    *   subclass of it.
@@ -144,8 +159,10 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       throw new Error(`FormFieldDirective is applied to <${element.localName}>, which is neither a native field (<input>, <select>, <textarea>) nor a component declaring FormAssociatedDirective among its host directives`);
     }
 
+    // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
+    this._root = element.getRootNode();
+    this._root.addEventListener('reset', this._onReset, true);
     this.effect(() => this._validate());
-    this._target.form?.addEventListener('reset', this._onReset);
   }
 
   /**
@@ -215,8 +232,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Stops listening to the form, and removes the errors and the custom states the directive gave the field. Nothing to
-   * stop when `onInit` threw, the element being no field: the runtime destroys the directive all the same.
+   * Stops listening to the resets, and removes the errors and the custom states the directive gave the field. Nothing
+   * to stop when `onInit` threw, the element being no field: the runtime destroys the directive all the same.
    */
   public onDestroy(): void {
     const target = this._target as FormFieldTarget | undefined;
@@ -224,7 +241,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       return;
     }
 
-    target.form?.removeEventListener('reset', this._onReset);
+    this._root.removeEventListener('reset', this._onReset, true);
     target.setCustomErrors(NO_FORM_ERRORS);
     target.destroy();
   }

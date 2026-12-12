@@ -30,10 +30,6 @@ const FIELDSET_OPTIONS: MutationObserverInit = { attributes: true, attributeFilt
  */
 export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   /**
-   * The form holding the field when the directive started.
-   */
-  public readonly form: HTMLFormElement | null;
-  /**
    * The value of the field, as `readNativeValue` gives it.
    */
   private readonly _value = signal<unknown>(undefined);
@@ -57,14 +53,13 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   private readonly _field: NativeFormField;
 
   /**
-   * Takes a native field, reading its form and its value, then its value again in a microtask: a directive starts before
-   * its element renders its content, the options of a `<select>` and the text of a `<textarea>` included.
+   * Takes a native field, reading its value, then its value again in a microtask: a directive starts before its element
+   * renders its content, the options of a `<select>` and the text of a `<textarea>` included.
    *
    * @param field - The field.
    */
   constructor(field: NativeFormField) {
     this._field = field;
-    this.form = field.form;
     this._value.set(readNativeValue(field));
     this._observer = new MutationObserver(() => this.edited());
     this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
@@ -75,6 +70,15 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
     this._group = field.type === 'radio' ? field.getRootNode() : null;
     this._group?.addEventListener('change', this, true);
     queueMicrotask(() => this.edited());
+  }
+
+  /**
+   * The form owning the field now, as the browser tells it: the one holding it, or the one its `form` attribute names.
+   *
+   * @returns The form, `null` when none owns it.
+   */
+  public get form(): HTMLFormElement | null {
+    return this._field.form;
   }
 
   /**

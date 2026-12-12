@@ -36,6 +36,23 @@ describe('NativeFieldTarget', () => {
     expect(new NativeFieldTarget(document.createElement('textarea')).form).toBeNull();
   });
 
+  it('gives the form owning the field now: the one it was moved into, or the one its form attribute names, inserted after it', () => {
+    const first = document.body.appendChild(document.createElement('form'));
+    const input = first.appendChild(document.createElement('input'));
+    const target = new NativeFieldTarget(input);
+    const second = document.body.appendChild(document.createElement('form'));
+
+    second.appendChild(input);
+    expect(target.form).toBe(second);
+
+    input.setAttribute('form', 'native-target-owner');
+    document.body.appendChild(input);
+    expect(target.form).toBeNull();
+    first.id = 'native-target-owner';
+    expect(target.form).toBe(first);
+    document.body.replaceChildren();
+  });
+
   it('reads the value again once the template rendered the content of a <select> or a <textarea>, which follows the start of the directive', async () => {
     const select = document.createElement('select');
     const textarea = document.createElement('textarea');
