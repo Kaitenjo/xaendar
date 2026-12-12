@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { DeployStep } from './types/deploy-step.type.js';
 
@@ -55,6 +56,18 @@ function readBump(): string {
 }
 
 /**
+ * Tells whether the lockfile does not carry the version of the root `package.json` yet: a release stopped before the
+ * install updating it, finished with `none`.
+ *
+ * @returns `true` when the lockfile lags behind the root `package.json`.
+ */
+function lockfileLags(): boolean {
+  const { version } = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package.json'), { encoding: 'utf-8' })) as { version?: string };
+  const lockfile = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'package-lock.json'), { encoding: 'utf-8' })) as { version?: string, packages?: Record<string, { version?: string }> };
+  return lockfile.version !== version || lockfile.packages?.['']?.version !== version;
+}
+
+/**
  * Creates the step running a compiled schematic.
  *
  * @param label - What the step does.
@@ -73,8 +86,9 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * names the commit holding its version. The packages and the extension are published last: a version on npm always has
  * its commit and its tag, and a publication failing is finished with `none`, which skips the commit and the tag made.
  *
- * With `none` the version is not updated and the published versions are not installed again: the release finishes one
- * stopped halfway, whose commit is already made, and the later steps skip what is already done.
+ * With `none` the version is not updated: the release finishes one stopped halfway, and the later steps skip what is
+ * already done. The lockfile is updated only when it lags behind the version, the release having stopped before its
+ * install: once the commit is made it carries the version, and an install could still change it.
  *
  * @param bump - The part of the version to increase, or `none`.
  * @returns The steps.
@@ -98,15 +112,14 @@ function listSteps(bump: string): DeployStep[] {
     schematic('Publish the VS Code extension', 'publish-extension')
   ];
 
-  return bump === 'none'
-    ? checks.concat(release)
-    : checks.concat(
-      schematic('Update the version', 'update-version', [`--bump=${bump}`]),
-      // The root depends on no package of the repository: the install only writes the new version into the lockfile.
-      // Without the scripts of the dependencies, as every install of the repository and of its workflows
-      { label: 'Update the lockfile', command: 'npm', args: ['i', '--ignore-scripts'], cwd: REPOSITORY_ROOT },
-      release
-    );
+  // The root depends on no package of the repository: the install only writes the new version into the lockfile.
+  // Without the scripts of the dependencies, as every install of the repository and of its workflows
+  const lockfile: DeployStep = { label: 'Update the lockfile', command: 'npm', args: ['i', '--ignore-scripts'], cwd: REPOSITORY_ROOT };
+  if (bump === 'none') {
+    return checks.concat(lockfileLags() ? lockfile : [], release);
+  }
+
+  return checks.concat(schematic('Update the version', 'update-version', [`--bump=${bump}`]), lockfile, release);
 }
 
 /**

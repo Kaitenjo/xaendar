@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PackageJson } from 'type-fest';
 
 /**
@@ -23,6 +23,21 @@ const RELEASE_FILES = [
   /^plugins\/xaendar\/\.claude-plugin\/plugin\.json$/,
   /^\.claude-plugin\/marketplace\.json$/
 ];
+
+/**
+ * Folder of the packages, each `package.json` of which `update-version` writes the version into.
+ */
+const PACKAGES_DIR = '../packages';
+
+/**
+ * Manifest of the Claude plugin, whose version `update-version` writes.
+ */
+const PLUGIN_JSON = '../plugins/xaendar/.claude-plugin/plugin.json';
+
+/**
+ * Catalog of the Claude plugin, which installs it from the tag of the version `update-version` writes.
+ */
+const MARKETPLACE_JSON = '../.claude-plugin/marketplace.json';
 
 /**
  * Runs git and returns what it prints, trimmed.
@@ -63,6 +78,48 @@ function readBump(): string {
 function readVersion(): string {
   const packageJson: PackageJson = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, { encoding: 'utf-8' }));
   return packageJson.version ?? fail(`${ROOT_PACKAGE_JSON} has no version`);
+}
+
+/**
+ * Lists the versions `update-version` writes that are not the version of the release: the ones of the packages, of
+ * their `@xaendar/*` dependencies and peers, of the Claude plugin and of the tag its catalog installs it from.
+ *
+ * @param version - The version of the release.
+ * @returns Where each one is written, with its value.
+ */
+function readOtherVersions(version: string): string[] {
+  const others = new Array<string>();
+  const packages = readdirSync(PACKAGES_DIR);
+  for (let i = 0; i < packages.length; i++) {
+    const path = `packages/${packages[i]}/package.json`;
+    const packageJson: PackageJson = JSON.parse(readFileSync(`../${path}`, { encoding: 'utf-8' }));
+    if (packageJson.version !== version) {
+      others.push(`${path}: ${packageJson.version}`);
+    }
+
+    for (const dependencies of [packageJson.dependencies, packageJson.peerDependencies]) {
+      for (const name in dependencies) {
+        if (name.startsWith('@xaendar') && dependencies[name] !== version) {
+          others.push(`${path}: ${name}@${dependencies[name]}`);
+        }
+      }
+    }
+  }
+
+  const pluginJson: { version?: string } = JSON.parse(readFileSync(PLUGIN_JSON, { encoding: 'utf-8' }));
+  if (pluginJson.version !== version) {
+    others.push(`${PLUGIN_JSON.slice('../'.length)}: ${pluginJson.version}`);
+  }
+
+  const marketplaceJson: { plugins: Array<{ source: { ref?: string } }> } = JSON.parse(readFileSync(MARKETPLACE_JSON, { encoding: 'utf-8' }));
+  for (let i = 0; i < marketplaceJson.plugins.length; i++) {
+    const { ref } = marketplaceJson.plugins[i].source;
+    if (ref !== `xaendar--v${version}`) {
+      others.push(`${MARKETPLACE_JSON.slice('../'.length)}: ${ref}`);
+    }
+  }
+
+  return others;
 }
 
 /**
@@ -117,9 +174,10 @@ function readTagCommit(tag: string): string | undefined {
  * With `--bump=none`, which finishes a release stopped halfway, the release must be finished from its own commit: the
  * one its tag `xaendar--v<version>` names when the tag exists (locally or on `origin`), else the commit
  * `Release <version>` at `HEAD`, both with a clean working tree; or, when the release stopped before its commit, a
- * working tree changing only the files of the release (see {@link RELEASE_FILES}). Otherwise the remaining packages of
- * the version would be built from later commits than the ones already published and tagged: a new version is released
- * instead.
+ * working tree changing only the files of the release (see {@link RELEASE_FILES}), every version `update-version` writes
+ * being the one of the release: a release stopped while writing them would build packages of mixed versions (`deploy`
+ * updates the lockfile when it lags). Otherwise the remaining packages of the version would be built from later commits
+ * than the ones already published and tagged: a new version is released instead.
  *
  * Exits the process with code `1` when the release cannot start.
  */
@@ -157,6 +215,11 @@ function checkRelease(): void {
     const others = changed.filter(file => !RELEASE_FILES.some(pattern => pattern.test(file)));
     if (!changed.length || others.length) {
       fail(`HEAD is not the commit "Release ${version}" and ${changed.length ? `the working tree changes files no release changes (${others.join(', ')})` : 'the working tree holds no release stopped before its commit'}: finish the release from its commit, or release a new version`);
+    }
+
+    const versions = readOtherVersions(version);
+    if (versions.length) {
+      fail(`The release ${version} stopped while writing its versions, still ${versions.join(', ')}: restore the files of the release and start it again with its bump`);
     }
   }
 
