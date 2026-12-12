@@ -48,7 +48,9 @@ async function displayed(outlet: DocsOutletComponent, title: string): Promise<vo
   await vi.waitFor(() => expect(heading(outlet)).toBe(title), { timeout: 10_000 });
 }
 
-describe('DocsOutletComponent', () => {
+// the modules of the pages are compiled at their first load: up to ten seconds on a cold cache,
+// with every spec running, beyond the default timeout of five seconds
+describe('DocsOutletComponent', { timeout: 30_000 }, () => {
   afterEach(() => {
     destroyFixtures();
     vi.restoreAllMocks();

@@ -23,7 +23,9 @@ describe('PagesService', () => {
     });
   });
 
-  describe('loadPage', () => {
+  // the modules of the pages are compiled at their first load: up to ten seconds on a cold cache,
+  // with every spec running, beyond the default timeout of five seconds
+  describe('loadPage', { timeout: 30_000 }, () => {
     // A module is evaluated once per file: this case runs first, before any other page is loaded
     it('loads the not found page, and not the home page, for the folder of the home page', async () => {
       await new PagesService().loadPage('home');

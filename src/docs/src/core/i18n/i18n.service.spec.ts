@@ -7,7 +7,9 @@ import { I18nService } from './i18n.service';
  */
 const settled = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
 
-describe('I18nService', () => {
+// the texts of a language are compiled at their first load: up to ten seconds on a cold cache,
+// with every spec running, beyond the default timeout of five seconds
+describe('I18nService', { timeout: 30_000 }, () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('keeps the texts and the language of the document when the ones of another language cannot be loaded, and tries again at the next switch', async () => {

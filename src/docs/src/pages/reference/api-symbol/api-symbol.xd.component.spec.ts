@@ -28,7 +28,9 @@ beforeAll(async () => {
 
 afterAll(() => resetRoot());
 
-describe('ReferenceApiSymbolPage', () => {
+// the texts of the symbols are compiled at their first load: up to ten seconds on a cold cache,
+// with every spec running, beyond the default timeout of five seconds
+describe('ReferenceApiSymbolPage', { timeout: 30_000 }, () => {
   afterEach(() => {
     destroyFixtures();
     vi.restoreAllMocks();
