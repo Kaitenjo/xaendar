@@ -12,14 +12,26 @@ export type Theme = 'light' | 'dark';
 @ProvideIn('root')
 export class ThemeService {
   /**
-   * The theme currently applied, as set on `<html data-theme>` by `index.html`.
+   * The theme currently applied.
+   *
+   * It starts dark, as the server renders it: the server has neither the storage nor the document of the reader. The
+   * browser hydrates that HTML with the same theme, so that it adopts the icon the server rendered instead of finding
+   * another one there, then applies the theme of the document (see {@link followDocument}).
    */
-  public readonly current = signal<Theme>(this._readTheme());
+  public readonly current = signal<Theme>('dark');
   /**
    * Key under which the theme chosen by the reader is stored. Also read by the inline script of
    * `index.html`, which applies the theme before the first paint.
    */
   private static readonly _storageKey = 'xaendar-docs-theme';
+
+  /**
+   * Makes the theme follow the document of the browser, once the page the server rendered is hydrated: the theme the
+   * reader chose last, otherwise the one of `<html data-theme>`, otherwise the dark one, which is applied.
+   */
+  public followDocument(): void {
+    this.current.set(this._readTheme());
+  }
 
   /**
    * Switches between the light and the dark theme, and remembers the choice.
@@ -39,16 +51,12 @@ export class ThemeService {
   }
 
   /**
-   * Reads the theme to apply: the stored one, otherwise the one of `<html data-theme>`, otherwise the dark one, which is
-   * applied. The server, which has neither the storage nor the document, renders the dark one.
+   * Reads the theme to apply: the stored one, otherwise the one of `<html data-theme>`, which the inline script of
+   * `index.html` applies before the first paint, otherwise the dark one, which is applied.
    *
    * @returns The theme.
    */
   private _readTheme(): Theme {
-    if (!globalThis.document) {
-      return 'dark';
-    }
-
     let storageValue = ThemeService._readStoredTheme();
     if (storageValue === 'light' || storageValue === 'dark') {
       document.documentElement.dataset['theme'] = storageValue;

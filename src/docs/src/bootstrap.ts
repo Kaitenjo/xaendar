@@ -2,6 +2,7 @@ import { inject, provideInitializer, provideRoot } from '@xaendar/di';
 import { I18nService } from './core/i18n/i18n.service';
 import { PagesService } from './core/pages/pages.service';
 import { RouterService } from './core/router/router.service';
+import { ThemeService } from './core/theme/theme.service';
 
 /*
   The root of the document creates the services the components inject, and its initializer prepares them, so that
@@ -15,7 +16,9 @@ import { RouterService } from './core/router/router.service';
 
   The server never sees the hash of the URL, so it renders the home page in English: the shell hydrates with that
   route, adopting every block the server rendered, and only then the router follows the location. The page and the
-  texts of the location are loaded meanwhile, so that the outlet displays them at once.
+  texts of the location are loaded meanwhile, so that the outlet displays them at once. Likewise the server knows
+  nothing of the theme the reader chose and renders the dark one: the theme follows the document once the shell is
+  hydrated.
 */
 
 // The root starts at once, calling its initializer: the shell is imported once it is over
@@ -33,3 +36,4 @@ await provideRoot([
 ]);
 await import('./shell/docs-app/docs-app.xd.component');
 inject(document, RouterService).followLocation();
+inject(document, ThemeService).followDocument();
