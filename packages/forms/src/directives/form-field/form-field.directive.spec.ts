@@ -215,6 +215,34 @@ describe('FormFieldDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
+  it('removes the custom states of a component when it is destroyed, so that a directive applied again starts untouched and pristine', () => {
+    const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null } as unknown as ElementInternals;
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });
+    const selector = `x-reapplied-field-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('');
+
+      public onInit(): void {
+        this.hostDirectives.get(FormAssociatedDirective)!.setValue(this.value);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const control = apply(element);
+    dispatch(control, 'input');
+    dispatch(control, 'focusout');
+    expect([...internals.states].sort()).toEqual(['dirty', 'touched']);
+
+    control.onDestroy();
+    expect([...internals.states]).toEqual([]);
+
+    const again = apply(element);
+    expect([again.untouched(), again.pristine(), [...internals.states]]).toEqual([true, true, []]);
+    again.onDestroy();
+  });
+
   it('takes a component whose host directive extends the bridge', () => {
     const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null } as unknown as ElementInternals;
     Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });

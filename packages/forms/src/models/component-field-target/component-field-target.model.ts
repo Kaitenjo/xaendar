@@ -94,9 +94,11 @@ export class ComponentFieldTarget implements FormFieldTarget {
   }
 
   /**
-   * Does nothing: the component follows its value itself.
+   * Removes the custom states the directive gave the component, which a directive applied later starts without: the
+   * component follows its value itself, nothing else to stop.
    */
   public destroy(): void {
-    // Nothing is observed
+    this.writeState('touched', false);
+    this.writeState('dirty', false);
   }
 }

@@ -40,6 +40,17 @@ describe('ComponentFieldTarget', () => {
     expect(() => { target.edited(); target.reset(); }).not.toThrow();
   });
 
+  it('removes the custom states touched and dirty when it is destroyed, keeping the other ones', () => {
+    const states = new Set<string>(['checked']);
+    const target = new ComponentFieldTarget(bridgeOf({ form: null, states } as unknown as ElementInternals, () => 3));
+    target.writeState('touched', true);
+    target.writeState('dirty', true);
+
+    target.destroy();
+
+    expect([...states]).toEqual(['checked']);
+  });
+
   it('is validated while the component is not disabled', () => {
     const bridge = bridgeOf(null, null);
     const target = new ComponentFieldTarget(bridge);

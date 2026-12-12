@@ -51,7 +51,7 @@ export type FormFieldTarget = {
    */
   writeState(state: string, on: boolean): void;
   /**
-   * Stops following the field, as the directive is destroyed.
+   * Stops following the field, as the directive is destroyed, removing the states it showed to CSS.
    */
   destroy(): void;
 };

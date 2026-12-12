@@ -41,8 +41,8 @@ function findBridge(element: CustomElement): FormAssociatedDirective | undefined
  *
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
  * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
- * the form. A component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`); a native field has
- * `:user-invalid` already. On the server there are no effects nor events: it does nothing there.
+ * the form. A component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the
+ * directive stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing there.
  *
  * @example
  * ```html
@@ -215,8 +215,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Stops listening to the form, and removes the errors the directive gave the field. Nothing to stop when `onInit`
-   * threw, the element being no field: the runtime destroys the directive all the same.
+   * Stops listening to the form, and removes the errors and the custom states the directive gave the field. Nothing to
+   * stop when `onInit` threw, the element being no field: the runtime destroys the directive all the same.
    */
   public onDestroy(): void {
     const target = this._target as FormFieldTarget | undefined;
