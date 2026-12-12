@@ -972,10 +972,10 @@ describe('renderToString', () => {
       class InjectedElement extends CustomElement {
         public value = '<!--url(a")}*{color:red}")';
       }
-      customElements.define('injected-card', InjectedElement);
+      customElements.define('ending-card', InjectedElement);
       _defineServerRender(InjectedElement, await compile('<p style.--a="{ value }" style.color="{ \'blue\' }"></p>'));
 
-      expect(await renderToString(InjectedElement)).toBe(`<injected-card><template shadowrootmode="open">${serverStyle('', 'color: blue;')}<p data-xd-style="0"></p></template></injected-card>`);
+      expect(await renderToString(InjectedElement)).toBe(`<ending-card><template shadowrootmode="open">${serverStyle('', 'color: blue;')}<p data-xd-style="0"></p></template></ending-card>`);
     });
 
     it('moves the inline style of the root of a page into a <style> right before it, and the one of a component into the <style> of the shadow root rendering it', async () => {
