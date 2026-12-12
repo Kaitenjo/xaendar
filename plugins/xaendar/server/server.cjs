@@ -22737,7 +22737,8 @@ var CLOSERS = /* @__PURE__ */ new Map([
 var LINE_SEPARATOR = 8232;
 var PARAGRAPH_SEPARATOR = 8233;
 var MAX_REGEX_LENGTH = 512;
-var END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t]*>/iy;
+var END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t\n\f\r]*>/iy;
+var LITERAL_FOLLOWER = new RegExp(`${IDENTIFIER_PART}*\\s*(?!\\s|${IDENTIFIER_PART}|['"{]|<[a-zA-Z/])`, "uy");
 var OPENERS = new Map([...CLOSERS].filter(([opener, closer]) => opener !== closer).map(([opener, closer]) => [closer, opener]));
 function isTerminator(char, terminators) {
   for (let i2 = 0; i2 < terminators.length; i2++) {
@@ -22756,7 +22757,7 @@ function findRegexEnd(text, start) {
   let escaped = false;
   for (let i2 = start; i2 < end; i2++) {
     const char = text.charCodeAt(i2);
-    if (isLineBreak(char)) {
+    if (isLineBreak(char) || isAsciiWhitespace(char)) {
       break;
     }
     if (escaped) {
@@ -22779,6 +22780,10 @@ function isTagSlash(text, index) {
   }
   END_TAG.lastIndex = index + 1;
   return text.charCodeAt(index - 1) === LESS_THAN && END_TAG.test(text);
+}
+function closesLiteral(text, index) {
+  LITERAL_FOLLOWER.lastIndex = index + 1;
+  return !isTagSlash(text, index) && LITERAL_FOLLOWER.test(text);
 }
 var ExpressionScanner = class {
   /**
@@ -23015,7 +23020,7 @@ var ExpressionScanner = class {
    * Reads a `/` of code following no `/`:
    * - the one opening a comment with the character after it leaves what the comment follows as it is;
    * - the one written where a value is expected opens the regular expression literal closed on its line, if any (see
-   *   {@link findRegexEnd}, {@link isTagSlash}): the scan is in the literal up to the `/` closing it;
+   *   {@link findRegexEnd}, {@link closesLiteral}): the scan is in the literal up to the `/` closing it;
    * - any other one is an operator.
    *
    * @param text - The text.
@@ -23028,7 +23033,7 @@ var ExpressionScanner = class {
       this._afterValue = afterValue;
     } else if (!afterValue) {
       const end = findRegexEnd(text, index + 1);
-      if (end !== -1 && !isTagSlash(text, end)) {
+      if (end !== -1 && closesLiteral(text, end)) {
         this._regexEnd = end;
       }
     }
@@ -23792,6 +23797,17 @@ function lexBlockWithParameters(cursor, type) {
 
 // ../packages/compiler/src/lexer/states/lex-import-path/lex-import-path.state.ts
 var STATEMENT_END = /[ \t]*;/y;
+var DIGIT_ESCAPE = /[1-9]|0[0-9]/y;
+var LETTER_ESCAPES = {
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "	",
+  v: "\v"
+};
+var LAST_CODE_POINT2 = 1114111;
+var INVALID_ESCAPE = "The path of an @import holds an escape a module rejects: write \\x with two hexadecimal digits, \\u with four or a code point between braces, and no octal escape but \\0 before no other digit";
 function lexImportPath(cursor, _context) {
   let read = true;
   let path = "";
@@ -23840,10 +23856,10 @@ Found character ${cursor.currentChar.value}`;
       case LF:
       case CR:
         throw "The path of an @import ends on its line: close its quote before the line break";
-      // An escaped character, the delimiter included, is read as JavaScript reads it
+      // An escape, the one of the delimiter included, is read as JavaScript reads it
       case BACKSLASH:
-        cursor.advance(2);
-        path = `${path}${fromStringLiteral(`\\${cursor.currentChar.value}`)}`;
+        cursor.advance();
+        path = `${path}${readEscape(cursor)}`;
         break;
       default:
         cursor.advance();
@@ -23851,6 +23867,64 @@ Found character ${cursor.currentChar.value}`;
     }
   }
   return retVal;
+}
+function readEscape(cursor) {
+  if (cursor.peekMatch(DIGIT_ESCAPE)) {
+    throw INVALID_ESCAPE;
+  }
+  cursor.advance();
+  const { value } = cursor.currentChar;
+  switch (value) {
+    case "x":
+      return String.fromCharCode(readHexDigits(cursor, 2));
+    case "u":
+      return readUnicodeEscape(cursor);
+    case "0":
+      return "\0";
+    // A line continuation stands for nothing, a CR followed by a LF being one line break
+    case "\r":
+      if (cursor.peekVerbatim() === LF) {
+        cursor.advance();
+      }
+      return "";
+    case "\n":
+    case "\u2028":
+    case "\u2029":
+      return "";
+    default:
+      return LETTER_ESCAPES[value] ?? value;
+  }
+}
+function readUnicodeEscape(cursor) {
+  if (cursor.peekVerbatim() !== LEFT_BRACE) {
+    return String.fromCharCode(readHexDigits(cursor, 4));
+  }
+  cursor.advance();
+  let codePoint = 0;
+  do {
+    codePoint = codePoint * 16 + peekHexDigit(cursor);
+    if (codePoint > LAST_CODE_POINT2) {
+      throw INVALID_ESCAPE;
+    }
+    cursor.advance();
+  } while (cursor.peekVerbatim() !== RIGHT_BRACE);
+  cursor.advance();
+  return String.fromCodePoint(codePoint);
+}
+function readHexDigits(cursor, count) {
+  let value = 0;
+  for (let i2 = 0; i2 < count; i2++) {
+    value = value * 16 + peekHexDigit(cursor);
+    cursor.advance();
+  }
+  return value;
+}
+function peekHexDigit(cursor) {
+  const digit = parseInt(String.fromCharCode(cursor.peekVerbatim()), 16);
+  if (Number.isNaN(digit)) {
+    throw INVALID_ESCAPE;
+  }
+  return digit;
 }
 
 // ../packages/compiler/src/lexer/states/lex-import/lex-import.state.ts
@@ -24984,6 +25058,13 @@ function readStatementEnd(source, { span: { end }, pathSpan }) {
     writtenPath: source.slice(pathSpan.start, pathSpan.end)
   };
 }
+function findOpeningBrace(source, { span: { start } }) {
+  let index = start;
+  while (source.charCodeAt(index) !== LEFT_BRACE) {
+    index = source.startsWith(COMMENT_START, index) ? source.indexOf(COMMENT_END, index + COMMENT_START.length) + COMMENT_END.length : index + 1;
+  }
+  return index;
+}
 
 // ../packages/compiler/src/parser/models/parser-cursor/parser-cursor.model.ts
 var MAX_DEPTH = 512;
@@ -25260,11 +25341,10 @@ function findClosing(text, openIndex) {
 }
 function splitTopLevel(source, separator = ",", types = false) {
   const parts = new Array();
-  const scanner = new ExpressionScanner(types);
   let start = 0;
   let end;
   do {
-    end = findEnd(source, start, separator, scanner);
+    end = findEnd(source, start, separator, new ExpressionScanner(types));
     const raw = source.slice(start, end);
     const trimmed = raw.trimStart();
     parts.push({ text: trimmed.trimEnd(), start: start + raw.length - trimmed.length });
@@ -25711,15 +25791,20 @@ function parseTypeArguments(text, offset) {
 }
 
 // ../packages/compiler/src/parser/utils/unique-attributes/unique-attributes.utils.ts
-function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate2, bound = /* @__PURE__ */ new Set()) {
+function assertUniqueAttributes(attributes, conditionalBindings, keyOf, describeDuplicate2, bound = /* @__PURE__ */ new Set(), visited = /* @__PURE__ */ new Map()) {
   for (let i2 = 0; i2 < attributes.length; i2++) {
-    const key = keyOf(attributes[i2]);
+    const attribute = attributes[i2];
+    const key = keyOf(attribute);
     if (bound.has(key)) {
-      throw new Error(describeDuplicate2(key, attributes[i2]), { cause: attributes[i2].span });
+      throw new Error(describeDuplicate2(key, attribute, visited.get(key)), { cause: attribute.span });
     }
     bound.add(key);
+    visited.set(key, attribute);
   }
-  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate2, boundInBranch));
+  assertUniqueInBranches2(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate2, boundInBranch, visited));
+}
+function readAttributeName(name) {
+  return name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
 function assertUniqueInBranches2(conditionalBindings, declared, assertUnique) {
   for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
@@ -26739,7 +26824,7 @@ function parseDirective(cursor, parseNode, token) {
         break;
       case 11 /* IF */:
       case 15 /* SWITCH */:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token2));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token2, false));
         break;
       case 24 /* DIRECTIVE_CLOSE */:
         cursor.advance();
@@ -26815,20 +26900,20 @@ function parseStructuralDirective(cursor, parseNode, token) {
 }
 
 // ../packages/compiler/src/parser/states/parse-conditional-binding/parse-conditional-binding.state.ts
-function parseConditionalBinding(cursor, parseNode, token) {
+function parseConditionalBinding(cursor, parseNode, token, ofElement) {
   cursor.enter(token.span);
-  const node = token.type === 11 /* IF */ ? parseIfBinding(cursor, parseNode, token) : parseSwitchBinding(cursor, parseNode, token);
+  const node = token.type === 11 /* IF */ ? parseIfBinding(cursor, parseNode, token, ofElement) : parseSwitchBinding(cursor, parseNode, token, ofElement);
   cursor.leave();
   return node;
 }
-function parseIfBinding(cursor, parseNode, token) {
+function parseIfBinding(cursor, parseNode, token, ofElement) {
   const branches = new Array();
   let branchToken = token;
   do {
     cursor.advance();
     const conditionToken = parseCondition(cursor, branchToken.type);
     const condition = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, []));
+    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, [], ofElement));
     branchToken = cursor.peek();
     if (branchToken.type === 14 /* ELSE_IF */ || branchToken.type === 13 /* ELSE */) {
       cursor.enter(branchToken.span);
@@ -26836,7 +26921,7 @@ function parseIfBinding(cursor, parseNode, token) {
   } while (branchToken.type === 14 /* ELSE_IF */);
   if (branchToken.type === 13 /* ELSE */) {
     cursor.advance();
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, []));
+    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, [], ofElement));
   }
   cursor.leave(branches.length - 1);
   return {
@@ -26848,7 +26933,7 @@ function parseIfBinding(cursor, parseNode, token) {
     }
   };
 }
-function parseSwitchBinding(cursor, parseNode, token) {
+function parseSwitchBinding(cursor, parseNode, token, ofElement) {
   cursor.advance();
   const conditionToken = parseCondition(cursor, token.type);
   const expression = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
@@ -26870,7 +26955,7 @@ function parseSwitchBinding(cursor, parseNode, token) {
           throw new Error("@default must be the last branch of a @switch");
         }
         const { conditions, conditionSpans } = parseCases(cursor);
-        branches.push(parseBranch(cursor, parseNode, branchToken.span.start, conditions, conditionSpans));
+        branches.push(parseBranch(cursor, parseNode, branchToken.span.start, conditions, conditionSpans, ofElement));
         break;
       case 20 /* BLOCK_CLOSE */:
         cursor.advance();
@@ -26908,7 +26993,7 @@ function parseCases(cursor) {
   } while (cursor.peek().type === 16 /* CASE */);
   return { conditions, conditionSpans };
 }
-function parseBranch(cursor, parseNode, start, condition, conditionSpans) {
+function parseBranch(cursor, parseNode, start, condition, conditionSpans, ofElement) {
   consumeBlockOpen(cursor);
   const attributes = new Array();
   const classBindings = new Array();
@@ -26923,7 +27008,9 @@ function parseBranch(cursor, parseNode, start, condition, conditionSpans) {
     const token = cursor.peek();
     switch (token.type) {
       case 5 /* ATTRIBUTE */:
-        assertAttributeCase(cursor, token);
+        if (ofElement) {
+          assertAttributeCase(cursor, token);
+        }
         if (isTwoWayBinding(token)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token);
           attributes.push(attribute);
@@ -26939,7 +27026,7 @@ function parseBranch(cursor, parseNode, start, condition, conditionSpans) {
         break;
       case 11 /* IF */:
       case 15 /* SWITCH */:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, ofElement));
         break;
       case 23 /* DIRECTIVE */:
         directives.push(parseDirective(cursor, parseNode, token));
@@ -27037,6 +27124,7 @@ function parseElement(cursor, parseNode, token) {
   const conditionalBindings = new Array();
   const directives = new Array();
   const structuralDirectives = new Array();
+  const templateAttributes = new Array();
   let ref;
   let declaration;
   let parameters;
@@ -27057,7 +27145,11 @@ function parseElement(cursor, parseNode, token) {
         parameters = token2.parts[1];
         break;
       case 5 /* ATTRIBUTE */:
-        assertAttributeCase(cursor, token2);
+        if (tagName === "template") {
+          templateAttributes.push(token2);
+        } else {
+          assertAttributeCase(cursor, token2);
+        }
         if (isTwoWayBinding(token2)) {
           const { attribute, event } = parseTwoWayBinding(cursor, parseNode, token2);
           attributes.push(attribute);
@@ -27073,7 +27165,7 @@ function parseElement(cursor, parseNode, token) {
         break;
       case 11 /* IF */:
       case 15 /* SWITCH */:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token2));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token2, true));
         break;
       case 23 /* DIRECTIVE */:
         directives.push(parseDirective(cursor, parseNode, token2));
@@ -27085,8 +27177,13 @@ function parseElement(cursor, parseNode, token) {
         read = false;
     }
   }
+  if (!declaration) {
+    for (let i2 = 0; i2 < templateAttributes.length; i2++) {
+      assertAttributeCase(cursor, templateAttributes[i2]);
+    }
+  }
   const is = takeIs(tagName, attributes, conditionalBindings);
-  const keyOf = isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
+  const keyOf = declaration || isValidCustomElementName(is?.value ?? tagName, false) ? writtenAttributeKey : nativeAttributeKey;
   assertUniqueAttributes(attributes, conditionalBindings, keyOf, (_key, attribute) => `Attribute "${keyOf === writtenAttributeKey ? attribute.name : attribute.attribute ?? attribute.name}" is bound more than once on <${tagName}>`);
   assertUniqueClassBindings(classBindings, conditionalBindings, tagName);
   assertUniqueStyleBindings(styleBindings, conditionalBindings, tagName);
@@ -27292,7 +27389,7 @@ function isIsAttribute({ name }) {
   return name.toLowerCase() === "is";
 }
 function nativeAttributeKey({ name, attribute }) {
-  return (attribute ?? name).toLowerCase();
+  return readAttributeName(attribute ?? name);
 }
 function writtenAttributeKey({ name }) {
   return name;
@@ -30657,15 +30754,20 @@ function assertUniqueComponentAttributes(node, metadata) {
     node.attributes,
     node.conditionalBindings,
     // An attribute is named in any case: of two the HTML of the server holds, differing by their case, the browser keeps the first
-    ({ name, attribute }) => attribute === void 0 && metadata.properties.has(name) ? name : `attr.${(attribute ?? name).toLowerCase()}`,
-    (key) => {
-      const name = key.slice("attr.".length);
-      return `Attribute "${name}" is written more than once on <${node.tagName}>: "${name}" is not an input of ${metadata.className}, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`;
-    }
+    ({ name, attribute }) => attribute === void 0 && metadata.properties.has(name) ? name : `attr.${readAttributeName(attribute ?? name)}`,
+    (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous, metadata.className)
   );
 }
 function assertUniqueForeignAttributes(node) {
-  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => (attribute ?? name).toLowerCase(), (name) => `Attribute "${name}" is written more than once on <${node.tagName}>: it is not a component imported in the template, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`);
+  assertUniqueAttributes(node.attributes, node.conditionalBindings, ({ name, attribute }) => readAttributeName(attribute ?? name), (_key, attribute, previous) => describeDuplicateAttribute(node.tagName, attribute, previous));
+}
+function describeDuplicateAttribute(tagName, attribute, previous, className) {
+  const name = attribute.attribute ?? attribute.name;
+  if ((previous.attribute ?? previous.name) !== name) {
+    return `Attribute "${name}" is written more than once on <${tagName}>: the parser of the browser reads the name of an attribute in any case, so ${previous.name}="\u2026" and ${attribute.name}="\u2026" write the same attribute of the element`;
+  }
+  const reason = className === void 0 ? "it is not a component imported in the template" : `"${name}" is not an input of ${className}`;
+  return `Attribute "${name}" is written more than once on <${tagName}>: ${reason}, so ${name}="\u2026" and attr.${name}="\u2026" write the same attribute of the element`;
 }
 function typeCheckDirectives(directives, element, nativeEvents, context) {
   const lines = new Array();
@@ -30858,7 +30960,7 @@ function getAlwaysBoundAttributes(conditionalBindings) {
   for (let i2 = 0; i2 < conditionalBindings.length; i2++) {
     const conditionalBinding = conditionalBindings[i2];
     const { branches } = conditionalBinding;
-    if (branches.at(-1)?.condition !== null && !(conditionalBinding.type === 13 /* SwitchBinding */ && conditionalBinding.exhaustive)) {
+    if (!branches.length || branches.at(-1).condition !== null && !(conditionalBinding.type === 13 /* SwitchBinding */ && conditionalBinding.exhaustive)) {
       continue;
     }
     const [first, ...others] = branches.map((branch) => /* @__PURE__ */ new Set([
@@ -31062,7 +31164,9 @@ function resolveHandler(handler, handlerSpan, context, segments) {
   segments.push({ columnStart: start, columnEnd: resolved.length, original: handlerSpan });
   for (let i2 = 0; i2 < handlerSegments.length; i2++) {
     const { columnStart, columnEnd, original } = handlerSegments[i2];
-    segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original });
+    if (original.start < handlerSpan.end) {
+      segments.push({ columnStart: columnStart + shift, columnEnd: columnEnd + shift, original: { start: original.start, end: Math.min(original.end, handlerSpan.end) } });
+    }
   }
   return resolved;
 }
@@ -31400,7 +31504,9 @@ function typeCheckTry(node, processNode, context) {
 }
 
 // ../packages/compiler/src/type-checker/utils/import-hoisting/import-hoisting.utils.ts
-var IMPORT_TYPE2 = /\/\/.*|\/\*[^]*?\*\/|'(?:[^'\\\n]|\\[^])*'|"(?:[^"\\\n]|\\[^])*"|`(?:[^`\\]|\\[^])*`|import\(('(?:[^'\\]|\\.)+')\)/g;
+var IMPORT_START = "import(";
+var IMPORT_TYPE2 = new RegExp(`(?<!${IDENTIFIER_PART}|\\})import\\(('(?:[^'\\\\]|\\\\.)+')\\)`, "uy");
+var WHITE_SPACE = /\s/;
 var MODULE_ALIAS = "__module";
 function hoistImportTypes(lines) {
   const aliases = /* @__PURE__ */ new Map();
@@ -31415,27 +31521,50 @@ function hoistImportTypes(lines) {
   return imports.concat(hoisted);
 }
 function hoistLine(currentLine, aliases) {
+  const { text } = currentLine;
   const shifts = new Array();
-  const text = currentLine.text.replace(IMPORT_TYPE2, (match, specifier, offset) => {
-    if (specifier === void 0) {
-      return match;
+  const scanner = new ExpressionScanner();
+  let hoisted = "";
+  let copied = 0;
+  let read = 0;
+  let last = -1;
+  let beforeLast = -1;
+  for (let start = text.indexOf(IMPORT_START); start !== -1; start = text.indexOf(IMPORT_START, start + 1)) {
+    for (; read < start; read++) {
+      const inCode = scanner.isCode;
+      scanner.read(text, read);
+      if (scanner.isComment) {
+        if (inCode) {
+          last = beforeLast;
+        }
+      } else if (inCode && !WHITE_SPACE.test(text[read])) {
+        beforeLast = last;
+        last = read;
+      }
     }
-    let alias = aliases.get(specifier);
-    if (!alias) {
-      alias = `${MODULE_ALIAS}${aliases.size}`;
-      aliases.set(specifier, alias);
+    const member = text[last] === "." && text[last - 1] !== ".";
+    IMPORT_TYPE2.lastIndex = start;
+    const match = scanner.isCode && !member ? IMPORT_TYPE2.exec(text) : null;
+    if (match) {
+      const [{ length }, specifier] = match;
+      let alias = aliases.get(specifier);
+      if (!alias) {
+        alias = `${MODULE_ALIAS}${aliases.size}`;
+        aliases.set(specifier, alias);
+      }
+      hoisted = `${hoisted}${text.slice(copied, start)}${alias}`;
+      copied = start + length;
+      shifts.push({ end: copied, delta: alias.length - length });
     }
-    shifts.push({ end: offset + match.length, delta: alias.length - match.length });
-    return alias;
-  });
+  }
   if (!shifts.length) {
     return currentLine;
   }
-  const hoisted = { text };
+  const hoistedLine = { text: `${hoisted}${text.slice(copied)}` };
   if (currentLine.mappings) {
-    hoisted.mappings = currentLine.mappings.map(({ columnStart, columnEnd, original }) => ({ columnStart: shiftColumn(shifts, columnStart), columnEnd: shiftColumn(shifts, columnEnd), original }));
+    hoistedLine.mappings = currentLine.mappings.map(({ columnStart, columnEnd, original }) => ({ columnStart: shiftColumn(shifts, columnStart), columnEnd: shiftColumn(shifts, columnEnd), original }));
   }
-  return hoisted;
+  return hoistedLine;
 }
 function shiftColumn(shifts, column) {
   return shifts.reduce((shifted, { end, delta }) => end <= column ? shifted + delta : shifted, column);
@@ -32462,7 +32591,7 @@ function closeExpression(source, start, offset, terminator) {
 
 // ../packages/compiler/src/lexer/utils/import-context/import-context.utils.ts
 var SYMBOL_BEFORE = new RegExp(`^\\s*(${IDENTIFIER_PART}*)$`, "u");
-var SYMBOL_END = /[^\w$]|$/;
+var SYMBOL_AFTER = new RegExp(`^${IDENTIFIER_PART}*`, "u");
 function getImportContext(source, offset) {
   const { tokens } = lexImportHeader(source);
   let specifiers = new Array();
@@ -32473,7 +32602,7 @@ function getImportContext(source, offset) {
         specifiers.push(token);
         break;
       case 22 /* IMPORT_PATH */: {
-        const braceStart = source.indexOf("{", specifiers[0].span.start);
+        const braceStart = findOpeningBrace(source, specifiers[0]);
         if (braceStart < offset && offset <= specifiers[specifiers.length - 1].span.end) {
           return toImportContext(source, offset, braceStart, specifiers, token.parts[0]);
         }
@@ -32494,7 +32623,7 @@ function toImportContext(source, offset, braceStart, specifiers, path) {
     return void 0;
   }
   const imported = specifiers.filter((_specifier, index) => index !== current).map(({ parts: [specifier] }) => specifier.split(/\s+as\s+/)[0].trim()).filter((name) => name.length > 0);
-  return { path, span: { start: offset - partial.length, end: offset + source.slice(offset).search(SYMBOL_END) }, imported };
+  return { path, span: { start: offset - partial.length, end: offset + SYMBOL_AFTER.exec(source.slice(offset))[0].length }, imported };
 }
 
 // ../packages/compiler/src/lexer/utils/import-insertion/import-insertion.utils.ts
@@ -32552,7 +32681,7 @@ function addToStatement(source, specifiers, symbol) {
     lastNamed--;
   }
   if (lastNamed < 0) {
-    const start = source.indexOf("{", specifiers[0].span.start) + 1;
+    const start = findOpeningBrace(source, specifiers[0]) + 1;
     const end2 = specifiers[specifiers.length - 1].span.end;
     const commentEnd2 = source.slice(start, end2).lastIndexOf(COMMENT_END);
     return { span: { start: commentEnd2 === -1 ? start : start + commentEnd2 + COMMENT_END.length, end: end2 }, newText: ` ${symbol} ` };
@@ -32876,7 +33005,7 @@ var TemplateLayoutError = class extends Error {
 };
 function parseTemplateLayout(source) {
   try {
-    return readContent({ source, position: 0, depth: 0 }, "document");
+    return readContent({ source, position: 0, depth: 0, namespace: "html" }, "document");
   } catch {
     return void 0;
   }
@@ -33034,7 +33163,9 @@ function readElement(reader) {
   if (typeArguments !== void 0) {
     element.typeArguments = typeArguments;
   }
-  if (selfClosing || isVoidElement(name)) {
+  const tagName = readTagName(name, reader.namespace);
+  const namespace = getElementNamespace(tagName, reader.namespace);
+  if (selfClosing || namespace === "html" && isVoidElement(tagName)) {
     return element;
   }
   if (RAW_ELEMENTS.has(name.toLowerCase())) {
@@ -33045,7 +33176,10 @@ function readElement(reader) {
     element.raw = source.slice(reader.position, end);
     reader.position = end;
   } else {
+    const parentNamespace = reader.namespace;
+    reader.namespace = getChildrenNamespace(tagName, namespace);
     element.children = readContent(reader, "tag");
+    reader.namespace = parentNamespace;
   }
   reader.position += 2;
   const closingName = readName(reader, TAG_NAME);
