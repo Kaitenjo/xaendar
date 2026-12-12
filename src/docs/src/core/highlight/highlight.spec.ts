@@ -9,7 +9,7 @@ const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&l
 /**
  * Lists the highlighted tokens as `class:text` pairs.
  */
-const tokens = (html: string): string[] => [...html.matchAll(/<span class="tok-(\w+)">([^<]*)<\/span>/g)].map(([, cls, text]) => `${cls}:${plain(text ?? '')}`);
+const tokens = (html: string): string[] => [...html.matchAll(/<span class="tok-([\w-]+)">([^<]*)<\/span>/g)].map(([, cls, text]) => `${cls}:${plain(text ?? '')}`);
 
 const SAMPLES: Array<[Parameters<typeof highlight>[1], string]> = [
   ['ts', `import { signal } from '@xaendar/core/signals';\n@WebComponent({ selector: 'x-a' })\nexport class A extends CustomElement {\n  // comment\n  public readonly count = signal(0x1F);\n  /* block */ s = \`t \${1}\`;\n}`],
@@ -140,7 +140,7 @@ describe('highlight', () => {
 
   it('highlights the type arguments following the name of a tag', () => {
     expect(tokens(highlight(`<ex-picker(Row, number) items="a" /></ex-picker>`, 'html'))).toEqual([
-      'punc:<', 'tag:ex-picker', 'punc:(', 'type:Row', 'prim:number', 'punc:)', 'attr:items', 'punc:=', 'str:"a"', 'punc:/>', 'punc:</', 'tag:ex-picker', 'punc:>'
+      'punc:<', 'tag-cus:ex-picker', 'punc:(', 'type:Row', 'prim:number', 'punc:)', 'attr:items', 'punc:=', 'str:"a"', 'punc:/>', 'punc:</', 'tag-cus:ex-picker', 'punc:>'
     ]);
   });
 

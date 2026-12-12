@@ -5,13 +5,14 @@
 export type CodeLang = 'ts' | 'html' | 'css' | 'json' | 'bash' | 'text' | 'error';
 
 /**
- * Classes of the highlighted tokens, rendered as `<span class="tok-<class>">`. Those of TypeScript follow the scopes
+ * Classes of the highlighted tokens, rendered as `<span class="tok-<class>">`. In a template `tag` names a native
+ * element and `tag-cus` a custom one (a name holding `-`). Those of TypeScript follow the scopes
  * of the TextMate grammar of VS Code: `var` a variable, `field` a property where it is declared (a field of a class,
  * a member of an interface or of a type), `key` a key of an object literal, `member` a property where it is accessed
  * (`object.member`), `param` a parameter,
  * `const` a name declared by `const`, `prim` a primitive type, `op` an operator, `br1`…`br3` the brackets, by depth.
  */
-type TokenClass = 'com' | 'str' | 'num' | 'kw' | 'fn' | 'type' | 'dec' | 'punc' | 'tag' | 'tag-cus' |'attr' | 'ctl' | 'dir' | 'evt' | 'interp' | 'prop' | 'sel'
+type TokenClass = 'com' | 'str' | 'num' | 'kw' | 'fn' | 'type' | 'dec' | 'punc' | 'tag' | 'tag-cus' | 'attr' | 'ctl' | 'dir' | 'evt' | 'interp' | 'prop' | 'sel'
   | 'var' | 'field' | 'key' | 'member' | 'param' | 'const' | 'prim' | 'op' | 'br1' | 'br2' | 'br3';
 
 /**
