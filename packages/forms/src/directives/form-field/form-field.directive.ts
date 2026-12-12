@@ -6,6 +6,7 @@ import { NativeFieldTarget } from '../../models/native-field-target/native-field
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { FormValidator } from '../../types/form-validator.type';
+import type { NativeFormField } from '../../types/native-form-field.type';
 import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS } from '../../utils/form-field/form-field.utils';
 import { FormAssociatedDirective } from '../form-associated/form-associated.directive';
 
@@ -45,7 +46,7 @@ function findBridge(element: CustomElement): FormAssociatedDirective | undefined
  * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets. A
  * component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive
  * stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing
- * there.
+ * there, past refusing an element that is no field.
  *
  * @example
  * ```html
@@ -151,13 +152,16 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   public onInit(): void {
     const element = this.element;
     const bridge = element instanceof CustomElement ? findBridge(element) : undefined;
-    if (bridge) {
-      this._target = new ComponentFieldTarget(bridge);
-    } else if (isNativeFormField(element)) {
-      this._target = new NativeFieldTarget(element);
-    } else {
+    if (!bridge && !isNativeFormField(element)) {
       throw new Error(`FormFieldDirective is applied to <${element.localName}>, which is neither a native field (<input>, <select>, <textarea>) nor a component declaring FormAssociatedDirective among its host directives`);
     }
+
+    // The server, whose DOM has no MutationObserver nor getRootNode, runs no effect nor listener: nothing to follow there
+    if (typeof MutationObserver === 'undefined') {
+      return;
+    }
+
+    this._target = bridge ? new ComponentFieldTarget(bridge) : new NativeFieldTarget(element as NativeFormField);
 
     // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
     this._root = element.getRootNode();

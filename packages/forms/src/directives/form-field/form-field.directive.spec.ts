@@ -362,6 +362,20 @@ describe('FormFieldDirective', () => {
     expect(() => apply(new Impostor())).toThrow('which is neither a native field');
   });
 
+  it('follows nothing on the server, whose DOM has no MutationObserver, refusing an element that is no field all the same', () => {
+    vi.stubGlobal('MutationObserver', undefined);
+    try {
+      const field = document.createElement('input');
+      const control = apply(field, [required()]);
+      expect(control.valid()).toBe(true);
+      expect(control.errors()).toEqual([]);
+      expect(() => control.onDestroy()).not.toThrow();
+      expect(() => apply(document.createElement('div'))).toThrow('which is neither a native field');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is destroyed without error once onInit threw, as the runtime destroys it all the same', () => {
     const control = new FormFieldDirective();
     control[core._SET_DIRECTIVE_ELEMENT] = document.createElement('div');
