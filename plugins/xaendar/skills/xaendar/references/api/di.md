@@ -34,7 +34,7 @@ Inject<Value, Class extends Node = Node>(token: Token<Value>, options: OptionalI
 Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value>
 ```
 
-Injects into an accessor, looked up at its first read and kept in its storage (no other cost per element). Read it once connected (`connectedCallback`, `onInit`, the template): reading it before throws, as does a token nobody gives unless `optional`. Kept until its provider disposes of it (`disposeProviders`): the next read while connected looks it up again (a light-DOM child of a provider moved by code gets the new instance), while a disconnected element (its `onDestroy`) still reads the disposed one. Assigning the accessor replaces the value (an element moved under other providers: `this.cart = inject(this, CartService)`).
+Injects into an accessor, looked up at its first read and kept in its storage (no other cost per element). Read it once connected (`connectedCallback`, `onInit`, the template): reading it before throws, as does a token nobody gives unless `optional`. Kept until its provider disposes of it (`disposeProviders`): the next read while connected looks it up again (a light-DOM child of a provider moved by code gets the new instance; a `merge: true` array is merged again once one of its values is; a primitive a factory created stays), while a disconnected element (its `onDestroy`) still reads the disposed one. Assigning the accessor replaces the value (an element moved under other providers: `this.cart = inject(this, CartService)`).
 
 ```ts
 @Inject(CartService)
