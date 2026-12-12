@@ -11,7 +11,8 @@ import { loadDemoFiles } from '../../core/sources/sources';
  *
  * The application is a standalone project in `src/docs/demos`, written in another framework and built with its
  * own toolchain into `public/demos`: the code shown in the tabs is the code of the application that runs above
- * them. The frame is loaded only when the reader scrolls to it, and takes the height of its content.
+ * them. The frame is loaded only when the reader scrolls to it, and takes the height of its content. The files are
+ * tabs, a single stop of the Tab key: the left and right arrows move among them, and the tab focused shows its file.
  *
  * @example
  * <docs-demo name="react" heading="A React application" />
@@ -57,6 +58,10 @@ export class DocsDemoComponent extends CustomElement {
    * The file being shown.
    */
   public readonly current = computed(() => this._computeCurrent());
+  /**
+   * The id of the tab of the file being shown, which names the panel showing it: `null` until the files are loaded.
+   */
+  public readonly currentTab = computed(() => this._computeCurrentTab());
   /**
    * Follows the size of the page in the frame, to keep the frame as tall as its content.
    */
@@ -112,6 +117,16 @@ export class DocsDemoComponent extends CustomElement {
   private _computeCurrent(): SourceFile {
     const files = this.files();
     return files.find(file => file.name === this.selected()) ?? files[0] ?? { name: '', lang: 'text', code: '' };
+  }
+
+  /**
+   * Computes the value of `currentTab`.
+   *
+   * @returns The id of the tab of the file being shown, `null` until the files are loaded.
+   */
+  private _computeCurrentTab(): string | null {
+    const index = this.files().indexOf(this.current());
+    return index < 0 ? null : `tab-${index}`;
   }
 
   /**

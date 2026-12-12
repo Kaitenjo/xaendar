@@ -29,8 +29,9 @@ const KEY_STEP = 16;
  * The files are read from the example folder in `src/examples`, so the code shown is exactly
  * the code that runs.
  *
- * The separator between the list of the files and the code resizes them when dragged, or with the left and right
- * arrows; a double click, or Enter, compacts the list to the icons of the files and expands it again.
+ * The files are tabs, a single stop of the Tab key: the up and down arrows move among them, and the tab focused shows
+ * its file. The separator between the list of the files and the code resizes them when dragged, or with the left and
+ * right arrows; a double click, or Enter, compacts the list to the icons of the files and expands it again.
  *
  * @example
  * <docs-example name="signals/overview/counter" heading="A counter">
@@ -88,6 +89,10 @@ export class DocsExampleComponent extends CustomElement {
    * The file being shown.
    */
   public readonly current = computed(() => this._computeCurrent());
+  /**
+   * The id of the tab of the file being shown, which names the panel showing it: `null` until the files are loaded.
+   */
+  public readonly currentTab = computed(() => this._computeCurrentTab());
   /**
    * The width of the file list chosen by the reader, in pixels, `undefined` until it is resized: the stylesheet
    * decides it.
@@ -257,5 +262,15 @@ export class DocsExampleComponent extends CustomElement {
   private _computeCurrent(): SourceFile {
     const files = this.files();
     return files.find(file => file.name === this.selected()) ?? files[0] ?? { name: '', lang: 'text', code: '' };
+  }
+
+  /**
+   * Computes the value of `currentTab`.
+   *
+   * @returns The id of the tab of the file being shown, `null` until the files are loaded.
+   */
+  private _computeCurrentTab(): string | null {
+    const index = this.files().indexOf(this.current());
+    return index < 0 ? null : `tab-${index}`;
   }
 }

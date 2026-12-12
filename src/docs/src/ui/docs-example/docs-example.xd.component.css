@@ -69,7 +69,8 @@
 
 .toggle:focus-visible,
 .tab:focus-visible,
-.splitter:focus-visible {
+.splitter:focus-visible,
+.panel:focus-visible {
   outline: none;
   box-shadow: var(--xd-focus);
 }
@@ -226,8 +227,11 @@
   background: var(--xd-accent);
 }
 
-docs-code {
+.panel {
   flex: 1;
   min-width: 0;
+}
+
+docs-code {
   margin: 0;
 }

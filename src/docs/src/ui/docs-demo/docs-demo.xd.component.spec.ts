@@ -1,5 +1,5 @@
 import { _scope, _setExpressionInput } from '@xaendar/core';
-import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
 import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -66,5 +66,28 @@ describe('DocsDemoComponent', () => {
     await vi.waitFor(() => expect(element.files().length).toBeGreaterThan(0));
     expect(element.files().map(file => file.name)).toContain('src/App.tsx');
     expect(element.current().code).toContain('onchanged');
+  });
+
+  it('shows the source files in tabs the arrows move through, each selecting its file in the panel it names', async () => {
+    const element = mount('react');
+    const root = element.shadowRoot!;
+    element.toggleCode();
+    await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1));
+    await whenStable();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panel = root.querySelector('[role="tabpanel"]')!;
+
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 0)));
+    expect(tabs.map(tab => tab.tabIndex)).toEqual(tabs.map((_, i) => i === 0 ? 0 : -1));
+    expect(tabs.every(tab => tab.getAttribute('aria-controls') === panel.id)).toBe(true);
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+
+    tabs[0]!.focus();
+    tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await whenStable();
+    expect(root.activeElement).toBe(tabs[1]);
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1]!.id);
+    expect(element.current().name).toBe(tabs[1]!.textContent!.trim());
   });
 });

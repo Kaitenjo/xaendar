@@ -1,3 +1,4 @@
+@import { RovingFocusDirective } from '@xaendar/directives'
 @import { DocsCodeComponent } from '../docs-code/docs-code.xd.component.ts'
 
 <figure class="demo">
@@ -19,15 +20,18 @@
   </div>
   @if (open()) {
     <div class="source">
-      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}">
+      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}" @@rovingFocus(orientation="{ 'horizontal' }")>
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
-            (click)="select(file.name)">
+            id="{`tab-${$index}`}" aria-selected="{file.name === current().name}" aria-controls="source-panel"
+            (focus)="select(file.name)" (click)="select(file.name)">
             { file.name }
           </button>
         }
       </div>
-      <docs-code code="{current().code}" language="{current().lang}" bare="{true}" />
+      <div id="source-panel" class="panel" role="tabpanel" tabindex="0" aria-labelledby="{currentTab()}">
+        <docs-code code="{current().code}" language="{current().lang}" bare="{true}" />
+      </div>
     </div>
   }
 </figure>

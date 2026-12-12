@@ -94,4 +94,25 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
     await fixture.whenStable();
     expect(list.style.width).toBe('216px');
   });
+
+  it('is a list of tabs the arrows move through, each selecting its file in the panel it names', async () => {
+    const { fixture, root } = await mount();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const panel = root.querySelector('[role="tabpanel"]')!;
+    await fixture.whenStable();
+
+    expect(tabs.length).toBeGreaterThan(1);
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 0)));
+    expect(tabs.map(tab => tab.tabIndex)).toEqual(tabs.map((_, i) => i === 0 ? 0 : -1));
+    expect(tabs.every(tab => tab.getAttribute('aria-controls') === panel.id)).toBe(true);
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+
+    tabs[0]!.focus();
+    tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    expect(root.activeElement).toBe(tabs[1]);
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1]!.id);
+    expect(fixture.element.current().name).toBe(tabs[1]!.title);
+  });
 });
