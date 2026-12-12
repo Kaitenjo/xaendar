@@ -160,8 +160,15 @@ function readTagCommit(tag: string): string | undefined {
   try {
     return git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`);
   } catch {
+    let output: string;
+    try {
+      output = git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`);
+    } catch (error) {
+      fail(`Cannot read whether origin holds ${tag}, which a release stopped in another clone may have pushed: ${(error as { stderr?: string }).stderr?.trim() || (error as Error).message}`);
+    }
+
     // An annotated tag is listed twice, the second time with the commit it names (^{})
-    const refs = git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`).split('\n').filter(Boolean).map(line => line.split('\t'));
+    const refs = output.split('\n').filter(Boolean).map(line => line.split('\t'));
     return (refs.find(([, ref]) => ref.endsWith('^{}')) ?? refs[0])?.[0];
   }
 }
