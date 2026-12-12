@@ -86,6 +86,12 @@
 @import lazy { TutorialPage } from '../../pages/tutorial/tutorial.xd.component.ts'
 
 @switch (page()) {
+  @case ('load-error') {
+    <div class="load-error" role="alert">
+      <p>{ i18n.translations().loadError.message }</p>
+      <button type="button" (click)="reload()">{ i18n.translations().loadError.reload }</button>
+    </div>
+  }
   @case ('') {
     <page-home />
   }

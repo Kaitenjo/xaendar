@@ -13,13 +13,13 @@ let i18n: I18nService;
 let router: RouterService;
 let pages: PagesService;
 
-// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them, and a
-// router following the location from the home page, loaded before the outlet as the bootstrap does
+// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them, following
+// the language of a router which follows the location from the home page, loaded before the outlet as the bootstrap does
 beforeAll(async () => {
   location.hash = '';
   i18n = new I18nService();
-  await i18n.load('en');
   router = new RouterService();
+  await i18n.start(router);
   pages = new PagesService();
   await pages.loadInitialPage(router.path());
   provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: router }, { token: PagesService, value: pages }]);
@@ -114,5 +114,46 @@ describe('DocsOutletComponent', () => {
     location.hash = '#/en/signals/options';
     await displayed(outlet, 'Signal options');
     expect(document.activeElement).not.toBe(outlet);
+  });
+
+  it('tells in place of the page that its module cannot be loaded, offering to reload the site, until a page is displayed', async () => {
+    const outlet = createFixture(DocsOutletComponent).element;
+    location.hash = '#/en/signals/overview';
+    await displayed(outlet, 'Signals');
+    outlet.blur();
+
+    const error = new Error('Failed to fetch dynamically imported module');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(pages, 'loadPage').mockRejectedValueOnce(error);
+    location.hash = '#/en/signals/advanced';
+    await vi.waitFor(() => expect(outlet.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
+    const alert = outlet.shadowRoot!.querySelector('[role="alert"]')!;
+    expect(alert.querySelector('p')!.textContent.trim()).toBe('This page could not be loaded: the site may have been updated, or you are offline.');
+    expect(outlet.ready()).toBe('signals/overview');
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(document.activeElement).toBe(outlet);
+
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    alert.querySelector('button')!.click();
+    expect(reload).toHaveBeenCalledOnce();
+
+    location.hash = '#/en/signals/overview';
+    await displayed(outlet, 'Signals');
+    expect(outlet.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('tells in place of the page that the texts of the language cannot be loaded, until they are', async () => {
+    const outlet = createFixture(DocsOutletComponent).element;
+    location.hash = '#/en/signals/overview';
+    await displayed(outlet, 'Signals');
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(i18n, 'loadMessages').mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'));
+    location.hash = '#/it/signals/overview';
+    await vi.waitFor(() => expect(outlet.shadowRoot!.querySelector('[role="alert"] button')?.textContent.trim()).toBe('Reload'));
+
+    location.hash = '#/en/signals/overview';
+    await displayed(outlet, 'Signals');
+    expect(outlet.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   });
 });

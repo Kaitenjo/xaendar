@@ -107,9 +107,18 @@ export class ReferenceApiSymbolPage extends PageElement {
    */
   public readonly view = computed(() => this._computeView());
   /**
+   * Whether the texts the page needs could not be loaded (the site was updated since the document was opened, or the
+   * reader is offline): the page displays an error in place of the symbol, offering to reload the site.
+   */
+  public readonly textsFailed = computed(() => this._computeTextsFailed());
+  /**
    * The texts loaded last, with the key of the file they were loaded from.
    */
   private readonly _loaded = signal<{ key: string; texts: ApiPackageTexts } | undefined>(undefined);
+  /**
+   * The key of the file of texts that could not be loaded last, `undefined` once a file is loaded.
+   */
+  private readonly _failedKey = signal<string | undefined>(undefined);
   /**
    * The symbol of the path, with its package.
    */
@@ -136,14 +145,31 @@ export class ReferenceApiSymbolPage extends PageElement {
   }
 
   /**
-   * Loads a file of texts and, unless another one was asked for in the meantime, stores it.
+   * Reloads the site, offered when the texts cannot be loaded: the document of the site loads the files of its last
+   * build.
+   */
+  public reload(): void {
+    location.reload();
+  }
+
+  /**
+   * Loads a file of texts and, unless another one was asked for in the meantime, stores it, or remembers that it cannot
+   * be loaded. The next display of the file tries again.
    *
    * @param key - The key of the file.
    */
   private async _load(key: string): Promise<void> {
-    const texts = await API_TEXTS[key]();
-    if (this._textsKey() === key) {
-      this._loaded.set({ key, texts });
+    try {
+      const texts = await API_TEXTS[key]();
+      if (this._textsKey() === key) {
+        this._loaded.set({ key, texts });
+        this._failedKey.set(undefined);
+      }
+    } catch (error) {
+      console.error(error);
+      if (this._textsKey() === key) {
+        this._failedKey.set(key);
+      }
     }
   }
 
@@ -173,6 +199,16 @@ export class ReferenceApiSymbolPage extends PageElement {
   private _computeTextsKey(): string | undefined {
     const entry = this._entry();
     return entry && `../../../i18n/api/${this.router.lang()}/${packageFile(entry.apiPackage.name)}.json`;
+  }
+
+  /**
+   * Computes the value of `textsFailed`.
+   *
+   * @returns Whether the file of the texts the page needs is the one that could not be loaded last.
+   */
+  private _computeTextsFailed(): boolean {
+    const key = this._textsKey();
+    return key !== undefined && key === this._failedKey();
   }
 
   /**

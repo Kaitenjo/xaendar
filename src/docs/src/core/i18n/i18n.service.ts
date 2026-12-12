@@ -24,6 +24,12 @@ export class I18nService {
    */
   public readonly translations = computed(() => this._computeTranslations());
   /**
+   * Whether the texts of the language of the route could not be loaded, in the browser (the site was updated since the
+   * document was opened, or the reader is offline): the texts and the language of the document stay the previous ones,
+   * and the outlet tells the reader to reload the site.
+   */
+  public readonly failed = computed(() => this._failed());
+  /**
    * Loads the texts of each language: Vite emits each file as a module of its own, which the browser and the server
    * import alike, the server having no `fetch` for the files of the build.
    */
@@ -39,6 +45,10 @@ export class I18nService {
    * The texts of the language loaded last.
    */
   private readonly _loaded = signal<Messages | undefined>(undefined);
+  /**
+   * Whether the texts of the language of the route could not be loaded.
+   */
+  private readonly _failed = signal(false);
 
   /**
    * Loads the texts of a language, once.
@@ -72,8 +82,9 @@ export class I18nService {
 
   /**
    * Loads the texts of the current language, then, in the browser, keeps {@link translations} in the language of the
-   * route: the texts of another language replace the current ones as soon as they are loaded. The server renders in the
-   * language it starts with, and has no document to write it on.
+   * route: the texts of another language replace the current ones as soon as they are loaded, and the language of the
+   * document with them. Texts that cannot be loaded leave both as they are, and set {@link failed}; the next switch to
+   * the language tries again. The server renders in the language it starts with, and has no document to write it on.
    *
    * @param router - The router whose language the texts follow.
    * @returns A promise resolved once the texts can be read.
@@ -86,11 +97,17 @@ export class I18nService {
 
     effect(() => {
       const target = router.lang();
-      document.documentElement.lang = target;
       this.loadMessages(target).then(messages => {
         // A quicker switch to another language may have happened meanwhile
         if (router.lang() === target) {
           this._loaded.set(messages);
+          this._failed.set(false);
+          document.documentElement.lang = target;
+        }
+      }, (error: unknown) => {
+        console.error(error);
+        if (router.lang() === target) {
+          this._failed.set(true);
         }
       });
     });

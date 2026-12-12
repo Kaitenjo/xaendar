@@ -12,7 +12,9 @@ import { findPage, isApiSymbolPath, pageTitle } from '../../core/routes/routes';
  * page of the symbols reads the path it displays from its input, bound to {@link ready}, not to the path of the router,
  * so that it keeps its symbol meanwhile. Pages are not rendered again when the language changes: their texts follow it
  * on their own, and neither is the page of the symbols when another symbol is displayed. In the browser the title of
- * the document names the page displayed, and the page the reader moves to takes the focus.
+ * the document names the page displayed, and the page the reader moves to takes the focus. When the module of the page
+ * or the texts of the language cannot be loaded (the site was updated since the document was opened, or the reader is
+ * offline), the outlet tells it in its own template, which no other module renders, and offers to reload the site.
  */
 @WebComponent({
   selector: 'docs-outlet',
@@ -42,7 +44,13 @@ export class DocsOutletComponent extends CustomElement {
    */
   public readonly ready = signal<string | undefined>(undefined);
   /**
-   * The page displaying the path whose module is loaded.
+   * Whether the module of the page of the current path could not be loaded: the outlet displays an error in place of
+   * the page, until a page is displayed.
+   */
+  public readonly failed = signal(false);
+  /**
+   * The page displaying the path whose module is loaded, or `load-error`, the path of no page, while a module or the
+   * texts of the language cannot be loaded.
    */
   public readonly page = computed(() => this._computePage());
   /**
@@ -75,20 +83,40 @@ export class DocsOutletComponent extends CustomElement {
   }
 
   /**
-   * Loads the module of a page and, unless the reader moved on in the meantime, displays it. The page the reader moved
-   * to takes the focus; the one of the location the document was opened at leaves it where it is.
+   * Reloads the site, offered when a module cannot be loaded: the document of the site loads the modules of its last
+   * build.
+   */
+  public reload(): void {
+    location.reload();
+  }
+
+  /**
+   * Loads the module of a page and, unless the reader moved on in the meantime, displays it, or the error telling that
+   * it cannot be loaded. The page the reader moved to takes the focus; the one of the location the document was opened
+   * at leaves it where it is.
    *
    * @param target - The path of the page.
    */
   private async _display(target: string): Promise<void> {
-    await this.pages.loadPage(target);
+    let loaded = true;
+    try {
+      await this.pages.loadPage(target);
+    } catch (error) {
+      loaded = false;
+      console.error(error);
+    }
+
     if (this.router.path() !== target) {
       return;
     }
 
-    const previous = this.ready();
-    this.ready.set(target);
-    if (previous !== target && this.router.hasNavigated()) {
+    // Another page, a page in place of the error, or the error in place of a page
+    const changed = loaded ? this.ready() !== target || this.failed() : !this.failed();
+    if (loaded) {
+      this.ready.set(target);
+    }
+    this.failed.set(!loaded);
+    if (changed && this.router.hasNavigated()) {
       this.focus({ preventScroll: true });
     }
   }
@@ -96,9 +124,14 @@ export class DocsOutletComponent extends CustomElement {
   /**
    * Computes the value of `page`.
    *
-   * @returns The page displaying the path whose module is loaded, `undefined` until the first one is.
+   * @returns `load-error` when the module of the page of the current path or the texts of its language cannot be
+   * loaded, otherwise the page displaying the path whose module is loaded, `undefined` until the first one is.
    */
   private _computePage(): string | undefined {
+    if (this.failed() || this.i18n.failed()) {
+      return 'load-error';
+    }
+
     const ready = this.ready();
     return ready === undefined ? undefined : this.pages.pageOf(ready);
   }

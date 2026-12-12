@@ -330,6 +330,13 @@ a.card:hover {
   color: #fff;
 }
 
+/* A button styled as the links above, such as the one reloading the site when the texts of a page cannot be loaded */
+button.button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 @media (max-width: 600px) {
   .hero h1 {
     font-size: 2.2rem;

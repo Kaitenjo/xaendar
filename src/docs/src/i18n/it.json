@@ -39,6 +39,10 @@
     "previous": "Precedente",
     "next": "Successiva"
   },
+  "loadError": {
+    "message": "Impossibile caricare questa pagina: il sito potrebbe essere stato aggiornato, oppure sei offline.",
+    "reload": "Ricarica"
+  },
   "reference": {
     "filter": "Filtra",
     "all": "Tutti",

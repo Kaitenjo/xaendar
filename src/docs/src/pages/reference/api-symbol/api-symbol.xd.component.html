@@ -3,7 +3,14 @@
 @import { DocsApiMemberComponent } from '../../../ui/docs-api-member/docs-api-member.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 
-@if (view().found) {
+@if (textsFailed()) {
+  <div class="load-error" role="alert">
+    <p class="lead">{ i18n.translations().loadError.message }</p>
+    <button class="button button--primary" type="button" (click)="reload()">
+      { i18n.translations().loadError.reload }
+    </button>
+  </div>
+} @else if (view().found) {
   <div class="symbol-meta">
     <docs-api-kind kind="{view().kind}" labelled="{true}" />
     <span class="symbol-package">{ view().packageName }</span>

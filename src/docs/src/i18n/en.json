@@ -39,6 +39,10 @@
     "previous": "Previous",
     "next": "Next"
   },
+  "loadError": {
+    "message": "This page could not be loaded: the site may have been updated, or you are offline.",
+    "reload": "Reload"
+  },
   "reference": {
     "filter": "Filter",
     "all": "All",
