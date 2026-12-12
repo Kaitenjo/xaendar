@@ -49,20 +49,36 @@ function remoteTagExists(tag: string): boolean {
 }
 
 /**
+ * Reads the commit a revision names.
+ *
+ * @param revision - The revision, e.g. `HEAD`.
+ *
+ * @returns The hash of the commit.
+ *
+ * @throws Will throw if the revision names no commit.
+ */
+function readCommit(revision: string): string {
+  return execFileSync('git', ['rev-parse', '--verify', revision], { encoding: 'utf-8' }).trim();
+}
+
+/**
  * Creates the tag `xaendar--v<version>` on the current commit and pushes it to `origin`.
  *
  * The version is the one of the root `package.json`. A tag that already exists, as in a release run again without a
  * bump (`--bump=none`), is not created again but still pushed: the run that stopped may have failed to push it, and
  * pushing a tag `origin` already holds does nothing (one naming another commit fails). A tag only `origin` holds, pushed
  * by the run that stopped from another clone, is fetched instead of created: a tag made again here would not be the
- * same, and `origin` would refuse it (`check-release` checked it names `HEAD`). Exits the process with code `1` if the
- * creation, the fetch or the push fails.
+ * same, and `origin` would refuse it. A tag already made, here or on `origin`, must name `HEAD`, the commit of the
+ * release, as `check-release` checks with `--bump=none` but not with a bump: one naming another commit, left by another
+ * release of the version, stops the release before the tag is pushed and anything is published. Exits the process with
+ * code `1` if the creation, the fetch or the push fails.
  *
  * @example
  * tagRelease(); // creates and pushes xaendar--v1.3.2
  */
 function tagRelease(): void {
-  const tag = `xaendar--v${readVersion()}`;
+  const version = readVersion();
+  const tag = `xaendar--v${version}`;
 
   try {
     // A release run again without a bump (--bump=none) finds its tag already made, pushed or not, here or in another clone
@@ -74,6 +90,15 @@ function tagRelease(): void {
     } else {
       console.log(`🏷️  Creating and pushing the tag ${tag}...`);
       execFileSync('git', ['tag', tag], { stdio: 'inherit' });
+    }
+
+    // A tag made by another run names the commit of the release only when that run stopped on it: check-release
+    // checked it with --bump=none, not with a bump, where it comes from another release of this version
+    const commit = readCommit(`refs/tags/${tag}^{commit}`);
+    const head = readCommit('HEAD');
+    if (commit !== head) {
+      console.error(`❌ ${tag} names ${commit}, not HEAD ${head}: another release of ${version} made it, and it would not name the commit of the packages published. Release a new version`);
+      process.exit(1);
     }
 
     execFileSync('git', ['push', 'origin', tag], { stdio: 'inherit' });
