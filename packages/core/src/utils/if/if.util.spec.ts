@@ -18,6 +18,10 @@ const { _if } = await import('./if.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
 const { signal } = await import('../../signals');
+const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+const { _defineDirective } = await import('../directive-registry/directive-registry.util');
+const { onLeave } = await import('../on-leave/on-leave.util');
+const { _renderElement } = await import('../render-element/render-element.util');
 
 type Context = _Context;
 
@@ -625,6 +629,40 @@ describe('_if with branches leaving', () => {
     expect(text(parent)).toEqual(['a', 'a', 'b']);
     exits[0]();
     exits[2]();
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('lets an element at the top of a branch leave with the handler a directive of its template registered, the directive stopped at once', async () => {
+    const exits = new Array<() => void>();
+    const destroyed = vi.fn();
+    _defineDirective('leavingBranch', class extends CustomDirective {
+      public onInit(): void {
+        onLeave(this.element, () => new Promise<void>(resolve => exits.push(resolve)));
+      }
+
+      public onDestroy(): void {
+        destroyed();
+      }
+    });
+    const leaving = (label: string, condition: () => boolean) => ({
+      condition,
+      block: (parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+        const context = _scope(parentContext, ELEMENT_LAYOUT);
+        _renderElement(parent, context, reference as Comment | null, { tagName: 'span', slot: HEADER, directives: [{ selector: 'leavingBranch' }], children: element => void element.append(label) });
+        return context;
+      }
+    });
+    const parent = document.createElement('div');
+    const selected = signal('a');
+    _if(parent, createRoot(), null, { branches: [leaving('a', () => selected() === 'a'), leaving('b', () => selected() === 'b')] });
+
+    selected.set('b');
+    await flush();
+
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(text(parent)).toEqual(['a', 'b']);
+    exits[0]();
     await flush();
     expect(text(parent)).toEqual(['b']);
   });

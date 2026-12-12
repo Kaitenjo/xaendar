@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { LEAVE_HANDLER, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { _addAppliedDirective, _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
+import { _scope, ELEMENT_LAYOUT } from '../../utils/context/context.util';
+import { endDirective, registerLeave, startDirective } from '../../utils/leave/leave.util';
 import { CustomDirective } from '../custom-directive/custom-directive';
 import { AppliedDirective } from './applied-directive';
 
@@ -14,27 +16,38 @@ class Tooltip extends CustomDirective {
 }
 
 /**
- * Applies a directive to a new element, as a template does.
+ * Applies a directive to a new element, as a template does, the directive registering on it a function with `onLeave`
+ * while it starts.
  */
 function apply(directive: Tooltip): HTMLElement {
   const element = document.createElement('div');
   directive[SET_DIRECTIVE_ELEMENT] = element;
   _addAppliedDirective(element, directive);
+  startDirective(_scope(null, ELEMENT_LAYOUT), directive);
+  registerLeave(element, vi.fn());
+  endDirective();
   return element;
 }
 
+/**
+ * The function an element holds, registered with `onLeave`.
+ */
+const leaveOf = (element: Element) => (element as Element & Partial<Record<typeof LEAVE_HANDLER, unknown>>)[LEAVE_HANDLER];
+
 describe('AppliedDirective', () => {
-  it('disconnects the directive and forgets it among the ones applied to its element', () => {
+  it('disconnects the directive and forgets it among the ones applied to its element, along with the function it registered with onLeave', () => {
     const directive = new Tooltip();
     const element = apply(directive);
+    expect(leaveOf(element)).toBeTypeOf('function');
 
     new AppliedDirective(directive).dispose();
 
     expect(directive.destroyed).toHaveBeenCalledOnce();
     expect(_getAppliedDirectives(element, Tooltip)).toBeUndefined();
+    expect(leaveOf(element)).toBeUndefined();
   });
 
-  it('forgets the directive also when its onDestroy throws, and throws its error', () => {
+  it('forgets the directive and its function also when its onDestroy throws, and throws its error', () => {
     const directive = new Tooltip();
     const element = apply(directive);
     directive.destroyed.mockImplementation(() => {
@@ -43,5 +56,6 @@ describe('AppliedDirective', () => {
 
     expect(() => new AppliedDirective(directive).dispose()).toThrow('destroy');
     expect(_getAppliedDirectives(element, Tooltip)).toBeUndefined();
+    expect(leaveOf(element)).toBeUndefined();
   });
 });

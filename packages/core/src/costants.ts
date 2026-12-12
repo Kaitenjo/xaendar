@@ -127,6 +127,12 @@ export const DIRECTIVE_DISCONNECT = Symbol('DirectiveDisconnect');
  */
 export const LEAVE_HANDLER = Symbol('LeaveHandler');
 /**
+ * Key of the directive that registered the function an element holds under `LEAVE_HANDLER`, `null` when it was
+ * registered outside a directive starting: the function goes with the directive once the directive stops (see
+ * `forgetLeave`).
+ */
+export const LEAVE_OWNER = Symbol('LeaveOwner');
+/**
  * Key of the method of a `CustomElement` initializing the state of its element, called by its constructor and by the one
  * of the classes `customElementOf` creates on the class of a native element, which share its prototype: it tells the
  * element of a component, whatever class it extends.

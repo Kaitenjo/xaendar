@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
@@ -19,7 +19,7 @@ await vi.hoisted(async () => {
 
 const { SVG_NS } = await import('../../costants');
 const { input } = await import('../../signals/input/input');
-const { _declare, _read, _scope, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, update } = await import('../context/context.util');
+const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 
@@ -72,6 +72,7 @@ const { _getAppliedDirectives } = await import('../applied-directives/applied-di
 const { _getElementRef, _queryElementRef } = await import('../element-refs/element-refs.util');
 const { _hasAttributeState } = await import('../attribute-state/attribute-state.util');
 const { _bindHostAttributes } = await import('../host-bindings/host-bindings.util');
+const { onLeave } = await import('../on-leave/on-leave.util');
 
 type Context = _Context;
 
@@ -1195,6 +1196,80 @@ describe('_renderElement', () => {
       expect(dispose).toHaveBeenCalledTimes(2);
       expect(unbound).toEqual(['data-a', 'data-b', 'data-c']);
       dispose.mockRestore();
+    });
+
+    describe('a directive of a branch leaving with onLeave', () => {
+      /**
+       * The layout of a scope holding a block.
+       */
+      const HOLDER: _ScopeLayout = { size: HEADER + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER };
+      const handler = vi.fn(() => new Promise<void>(() => undefined));
+      _defineDirective('leaving', class extends CustomDirective {
+        public onInit(): void {
+          onLeave(this.element, handler);
+        }
+      });
+      _defineDirective('quiet', class extends CustomDirective { });
+
+      /**
+       * Renders an element at the top of a scope held by another one, as the branch of a block, which a block replacing
+       * it clears with `clear(scope, true, holder)`.
+       */
+      function renderHeld(element: Omit<RenderElement, 'tagName'>) {
+        const holder = _scope(null, HOLDER);
+        const scope = _scope(holder, ROOT_LAYOUT);
+        holder[containerSlot(holder)] = scope;
+        const parent = document.createElement('section');
+        return { holder, scope, parent, element: render(parent, scope, element) };
+      }
+
+      it('takes its exit away once the branch is no longer applied: the element is removed at once, without its handler', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, element } = renderHeld({ conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'leaving' }] })] });
+
+        enabled.set(false);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).not.toHaveBeenCalled();
+        expect(element.parentNode).toBeNull();
+        clear(holder);
+      });
+
+      it('makes the element wait again once the branch is applied again, its new directive registering the exit again', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, parent, element } = renderHeld({ conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'leaving' }] })] });
+
+        enabled.set(false);
+        await flush();
+        enabled.set(true);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(element);
+        expect(element.parentNode).toBe(parent);
+        clear(holder);
+        expect(element.parentNode).toBeNull();
+      });
+
+      it('keeps the exit of a directive always applied once a branch applying another directive, registering none, is no longer applied', async () => {
+        handler.mockClear();
+        const enabled = signal(true);
+        const { holder, scope, parent, element } = renderHeld({
+          directives: [{ selector: 'leaving' }],
+          conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'quiet' }] })]
+        });
+
+        enabled.set(false);
+        await flush();
+        clear(scope, true, holder);
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(element);
+        expect(element.parentNode).toBe(parent);
+        clear(holder);
+      });
     });
 
     describe('@if chains', () => {

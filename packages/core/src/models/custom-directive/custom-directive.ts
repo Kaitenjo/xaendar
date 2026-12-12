@@ -9,7 +9,7 @@ import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { keepInstanceEffect, releaseInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
-import { startDirective } from '../../utils/leave/leave.util';
+import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
 /**
@@ -129,12 +129,12 @@ export abstract class CustomDirective<T extends Element = Element> {
       return;
     }
 
-    // A handler `onInit` registers with `onLeave` marks the scope of the element
-    const previous = startDirective(context);
+    // A handler `onInit` registers with `onLeave` marks the scope of the element, and goes once the directive stops
+    startDirective(context, this);
     try {
       this.onInit?.();
     } finally {
-      startDirective(previous);
+      endDirective();
     }
 
     _bindHost(this, this._element, context);
@@ -148,11 +148,11 @@ export abstract class CustomDirective<T extends Element = Element> {
   public [DIRECTIVE_AFTER_RENDER](): void {
     if (this.afterRender) {
       // A handler `afterRender` registers with `onLeave` marks the scope of the element, as in `onInit`
-      const previous = startDirective(this._context);
+      startDirective(this._context, this);
       try {
         this.afterRender();
       } finally {
-        startDirective(previous);
+        endDirective();
       }
     }
   }
