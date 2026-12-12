@@ -5157,7 +5157,7 @@
     },
     "Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): src is left out, as \"security\": { \"resourceUrls\": \"remove\" } in xaendar.json asks.": {
       "cause": "With \"security\": { \"resourceUrls\": \"remove\" }, the default, an absolute URL whose origin is not one of the trustedOrigins bound to an attribute loading a resource into the page: the src of an <iframe>, an <embed> or a <frame>, the data of an <object>, the href of a <link> or of the <base>. The attribute is left out; the warning is written in development only.",
-      "fix": "Add the origin to \"trustedOrigins\" in the security of xaendar.json, or mark the URL with trustResourceUrl()."
+      "fix": "Add the origin to \"trustedOrigins\" in the security of xaendar.json, or mark the URL with trustResourceUrl(). A URL starting with // is read as https: whatever the page: from an http: origin, as in local development, write the URL with http://."
     },
     "Xaendar: the URL bound to href runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set \"security\": { \"urls\": \"remove\" } in xaendar.json to leave it out.": {
       "cause": "With \"security\": { \"urls\": \"warn\" }, a javascript:, vbscript: or non-media data: URL bound to an attribute holding URLs (href, src, srcset, ping…). It is a warning: the URL is written.",
@@ -5165,7 +5165,7 @@
     },
     "Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): it is written as it is. Bind a URL of the application, add its origin to \"trustedOrigins\", or mark it with trustResourceUrl() when the application trusts it, or set \"security\": { \"resourceUrls\": \"remove\" } in xaendar.json to leave it out.": {
       "cause": "With \"security\": { \"resourceUrls\": \"warn\" }, an absolute URL whose origin is not one of the trustedOrigins bound to an attribute loading a resource into the page: the src of an <iframe>, an <embed> or a <frame>, the data of an <object>, the href of a <link> or of the <base>. It is a warning: the URL is written.",
-      "fix": "Add the origin to \"trustedOrigins\" in the security of xaendar.json, mark the URL with trustResourceUrl(), or set \"resourceUrls\": \"remove\" to leave such URLs out."
+      "fix": "Add the origin to \"trustedOrigins\" in the security of xaendar.json, mark the URL with trustResourceUrl(), or set \"resourceUrls\": \"remove\" to leave such URLs out. A URL starting with // is read as https: whatever the page: from an http: origin, as in local development, write the URL with http://."
     },
     "[TypeChecker] Binding sandbox sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set \"security\": { \"rejectUnsafeBindings\": false } in xaendar.json to allow it.": {
       "cause": "A value bound to an attribute restricting the page of an <iframe> (sandbox, allow, allowfullscreen, referrerpolicy, csp, credentialless): the browser applies it only to the page the frame loads next.",
