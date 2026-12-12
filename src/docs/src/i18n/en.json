@@ -178,6 +178,7 @@
       "reference/template-syntax": "Template syntax cheat sheet",
       "reference/errors": "Error encyclopedia",
       "reference/framework-comparison": "Framework comparison",
+      "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Coming from Angular"
     }
   },
@@ -2870,6 +2871,21 @@
           "td2": "Call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method. Key events, such as <code>(keydown.enter)</code>, are the only modifiers",
           "td4": "Pipes",
           "td5": "Methods and computed signals"
+        }
+      },
+      "changelog": {
+        "eyebrow": "Reference",
+        "title": "Changelog",
+        "lead": "The changes of each release of the <code>@xaendar/*</code> packages, of the VS Code extension and of the Claude Code plugin, the latest first: the breaking changes, which ask for a change of the application, then the features and the fixes. The same list is in the <code>CHANGELOG.md</code> of the repository.",
+        "empty": "No release is listed yet.",
+        "types": {
+          "breaking": "Breaking changes",
+          "feature": "Features",
+          "fix": "Fixes"
+        },
+        "packages": {
+          "claude-plugin": "Claude Code plugin",
+          "vscode-client": "VS Code extension"
         }
       }
     },

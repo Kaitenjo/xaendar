@@ -45,6 +45,7 @@
 @import lazy { PatternsThemingPage } from '../../pages/patterns/theming/theming.xd.component.ts'
 @import lazy { ReferenceApiSymbolPage } from '../../pages/reference/api-symbol/api-symbol.xd.component.ts'
 @import lazy { ReferenceApiPage } from '../../pages/reference/api/api.xd.component.ts'
+@import lazy { ReferenceChangelogPage } from '../../pages/reference/changelog/changelog.xd.component.ts'
 @import lazy { ReferenceComingFromAngularPage } from '../../pages/reference/coming-from-angular/coming-from-angular.xd.component.ts'
 @import lazy { ReferenceErrorsPage } from '../../pages/reference/errors/errors.xd.component.ts'
 @import lazy { ReferenceFrameworkComparisonPage } from '../../pages/reference/framework-comparison/framework-comparison.xd.component.ts'
@@ -229,6 +230,9 @@
   }
   @case ('reference/api-symbol') {
     <page-reference-api-symbol path="{ready() ?? ''}" />
+  }
+  @case ('reference/changelog') {
+    <page-reference-changelog />
   }
   @case ('reference/coming-from-angular') {
     <page-reference-coming-from-angular />

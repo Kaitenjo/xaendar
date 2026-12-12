@@ -60,6 +60,13 @@ p {
   line-height: 1.65;
 }
 
+/* The day of a release of the Changelog page, under its version */
+.release-date {
+  margin-top: -0.5rem;
+  color: var(--xd-text-muted);
+  font-size: 0.9rem;
+}
+
 .eyebrow {
   display: inline-block;
   margin-bottom: 0.5rem;

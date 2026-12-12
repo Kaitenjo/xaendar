@@ -178,6 +178,7 @@
       "reference/template-syntax": "Prontuario della sintassi",
       "reference/errors": "Enciclopedia degli errori",
       "reference/framework-comparison": "Confronto tra framework",
+      "reference/changelog": "Changelog",
       "reference/coming-from-angular": "Arrivando da Angular"
     }
   },
@@ -2870,6 +2871,21 @@
           "td2": "Chiama <code>preventDefault()</code> o <code>stopPropagation()</code> su <code>$event</code> nel metodo. Gli eventi di tasto, come <code>(keydown.enter)</code>, sono gli unici modificatori",
           "td4": "Pipe",
           "td5": "Metodi e computed"
+        }
+      },
+      "changelog": {
+        "eyebrow": "Riferimento",
+        "title": "Changelog",
+        "lead": "Le modifiche di ogni release dei pacchetti <code>@xaendar/*</code>, dell'estensione per VS Code e del plugin per Claude Code, dalla più recente: prima le modifiche incompatibili, che chiedono di cambiare l'applicazione, poi le novità e le correzioni. Lo stesso elenco è nel <code>CHANGELOG.md</code> del repository.",
+        "empty": "Nessuna release è ancora elencata.",
+        "types": {
+          "breaking": "Modifiche incompatibili",
+          "feature": "Novità",
+          "fix": "Correzioni"
+        },
+        "packages": {
+          "claude-plugin": "Plugin per Claude Code",
+          "vscode-client": "Estensione per VS Code"
         }
       }
     },
