@@ -15,9 +15,9 @@ const DECORATOR_HELPERS = ['applyDecs2311', 'checkInRHS', 'identity', 'setFuncti
 /**
  * Creates the plugin of Vite giving the modules transpiled by Babel the module {@link BABEL_HELPERS_MODULE}: the helpers
  * of the decorators, as Babel writes them.
-*
-* @returns The plugin.
-*/
+ *
+ * @returns The plugin.
+ */
 export function createBabelHelpersPlugin(): Plugin {
   return {
     name: 'xaendar:babel-helpers',
