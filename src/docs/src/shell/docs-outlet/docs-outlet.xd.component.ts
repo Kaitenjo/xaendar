@@ -54,7 +54,8 @@ export class DocsOutletComponent extends CustomElement {
    */
   public readonly page = computed(() => this._computePage());
   /**
-   * The title of the document while the page whose module is loaded is displayed.
+   * The title of the document while the page whose module is loaded is displayed: '' for the home page, which keeps
+   * the title the document of the site gives it, as the server renders it.
    */
   public readonly documentTitle = computed(() => this._computeDocumentTitle());
   /**
@@ -63,6 +64,12 @@ export class DocsOutletComponent extends CustomElement {
    */
   @HostAttribute('tabindex')
   public readonly hostTabIndex = '-1';
+
+  /**
+   * The title of the document of the site, kept by the home page: read as the outlet first names a page, in the browser
+   * only, before it is replaced.
+   */
+  private _siteTitle: string | undefined;
 
   /**
    * Displays the page loaded before the outlet was created, then loads the page of the current path, and displays it,
@@ -77,7 +84,8 @@ export class DocsOutletComponent extends CustomElement {
     this.effect(() => {
       const title = this.documentTitle();
       if (title !== undefined) {
-        document.title = title;
+        this._siteTitle ??= document.title;
+        document.title = title || this._siteTitle;
       }
     });
   }
@@ -140,12 +148,13 @@ export class DocsOutletComponent extends CustomElement {
    * Computes the value of `documentTitle`.
    *
    * @returns The title of the page whose module is loaded, of the symbol for the pages of the API reference, or of the
-   * not found page, in the current language and followed by the name of the site; `undefined` until a page is loaded.
+   * not found page, in the current language and followed by the name of the site; '' for the home page, which keeps
+   * the title of the site; `undefined` until a page is loaded.
    */
   private _computeDocumentTitle(): string | undefined {
     const ready = this.ready();
-    if (ready === undefined) {
-      return undefined;
+    if (ready === undefined || ready === '') {
+      return ready;
     }
 
     const messages = this.i18n.translations();

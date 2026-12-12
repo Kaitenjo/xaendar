@@ -100,6 +100,21 @@ describe('DocsOutletComponent', { timeout: 30_000 }, () => {
     expect(document.title).toBe('signal — Xaendar');
   });
 
+  it('keeps on the home page the title the document of the site gives it, as the server renders it', async () => {
+    document.title = 'Xaendar — The site';
+    const outlet = createFixture(DocsOutletComponent).element;
+    location.hash = '#/en';
+    await vi.waitFor(() => expect(outlet.documentTitle()).toBe(''), { timeout: 10_000 });
+    expect(document.title).toBe('Xaendar — The site');
+
+    location.hash = '#/en/signals/computed';
+    await displayed(outlet, 'Computed signals');
+    expect(document.title).toBe('Computed signals — Xaendar');
+
+    location.hash = '#/en';
+    await vi.waitFor(() => expect(document.title).toBe('Xaendar — The site'), { timeout: 10_000 });
+  });
+
   it('gives the focus to the page the reader moves to, and not to the one of the location the document was opened at', async () => {
     const outlet = createFixture(DocsOutletComponent).element;
     expect(outlet.getAttribute('tabindex')).toBe('-1');
