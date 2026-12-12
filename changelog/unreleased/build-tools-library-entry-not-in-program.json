@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The build of a library now fails when its `entry` is not a file of its program (for example written without its extension), telling to write it with its extension and include it, instead of producing a package whose manifest exports nothing.",
+  "it": "La build di una libreria ora fallisce quando la sua `entry` non è un file del suo programma (per esempio scritta senza estensione), indicando di scriverla con l'estensione e includerla, invece di produrre un pacchetto il cui manifest non esporta nulla."
+}

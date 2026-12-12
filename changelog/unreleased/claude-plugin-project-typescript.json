@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The language server of the Claude Code plugin now loads the TypeScript of the project, resolved from the project folder as Node does (including a workspace root hoisting it), instead of a copy found above the plugin cache, and stops with a clear message when the project has none.",
+  "it": "Il language server del plugin per Claude Code carica ora il TypeScript del progetto, risolto dalla cartella del progetto come fa Node (anche dalla radice di un workspace che lo solleva), invece di una copia trovata sopra la cache del plugin, e si ferma con un messaggio chiaro quando il progetto non lo ha."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A value assigned to an element before its upgrade now goes to the input of a subclass declaring that input again (with `@Property` or `@Model`), instead of being lost on the input of the parent class.",
+  "it": "Un valore assegnato a un elemento prima del suo upgrade ora va all'input di una sottoclasse che dichiara di nuovo quell'input (con `@Property` o `@Model`), invece di perdersi sull'input della classe padre."
+}

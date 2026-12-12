@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`@HostListener('visualViewport:…')` no longer throws where `visualViewport` is missing or `null`, which also broke the listener for every later instance: the listener is added by the first instance created once `visualViewport` exists.",
+  "it": "`@HostListener('visualViewport:…')` non lancia più errori dove `visualViewport` manca o è `null`, cosa che rompeva il listener anche per tutte le istanze successive: il listener viene aggiunto dalla prima istanza creata quando `visualViewport` esiste."
+}

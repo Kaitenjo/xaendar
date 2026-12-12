@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A template error on its last character (`text @`) is now located within the template, so the editor underlines it, instead of getting a range ending one character past the end.",
+  "it": "Un errore del template sul suo ultimo carattere (`text @`) ora è posizionato dentro il template, così l'editor lo sottolinea, invece di avere un intervallo che finisce un carattere oltre la fine."
+}

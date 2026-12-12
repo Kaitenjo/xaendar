@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core",
+    "build-tools"
+  ],
+  "en": "A type error is now reported on the member or the part of the expression it concerns, also in a two-way binding, instead of covering the whole binding up to its closing `}`, and its message names the members as the template writes them (`maybe`, not `root.maybe`).",
+  "it": "Un errore di tipo ora viene segnalato sul membro o sulla parte dell'espressione che riguarda, anche in un two-way binding, invece di coprire l'intero binding fino alla `}` di chiusura, e il messaggio nomina i membri come li scrive il template (`maybe`, non `root.maybe`)."
+}

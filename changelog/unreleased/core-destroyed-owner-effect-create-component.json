@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`this.effect()` called by a component or a directive already destroyed (code resuming after an `await`) now creates nothing, and `this.createComponent()` throws; before, both created something never released.",
+  "it": "`this.effect()` chiamato da un componente o da una direttiva già distrutti (codice che riprende dopo un `await`) ora non crea nulla, e `this.createComponent()` lancia un errore; prima entrambi creavano qualcosa che non veniva mai rilasciato."
+}

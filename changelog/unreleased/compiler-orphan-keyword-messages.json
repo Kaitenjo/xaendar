@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An orphan `@else`, `@else if`, `@case` or `@default`, an end tag closing no element and a `}` closing a block while an element opened in it is still open now get their own error located on them, instead of messages naming internal token types such as `No transition function for token of type ELSE`.",
+  "it": "Un `@else`, `@else if`, `@case` o `@default` orfano, un tag di chiusura che non chiude alcun elemento e una `}` che chiude un blocco mentre un elemento aperto al suo interno è ancora aperto ora ricevono un errore proprio posizionato su di essi, invece di messaggi con nomi interni di token come `No transition function for token of type ELSE`."
+}

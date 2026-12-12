@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A handler or an expression calling a member the component inherits from its element under the name of a global, as `(click)=\"focus()\"` or `(click)=\"scrollTo(0, 0)\"`, now calls the component's method instead of `window.focus()` or `window.scrollTo()`; a handler with computed keys, as `(click)=\"handlers[kind]()\"`, is no longer rejected by the type-check.",
+  "it": "Un handler o un'espressione che chiama un membro che il componente eredita dal suo elemento con il nome di un globale, come `(click)=\"focus()\"` o `(click)=\"scrollTo(0, 0)\"`, ora chiama il metodo del componente invece di `window.focus()` o `window.scrollTo()`; un handler con chiavi calcolate, come `(click)=\"handlers[kind]()\"`, non viene più rifiutato dal type-check."
+}

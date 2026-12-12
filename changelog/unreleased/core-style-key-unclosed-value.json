@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "On the first render, a style binding by key whose value leaves a quote, a bracket or a comment open (`style.font-family` set to `\"Open Sans`) no longer swallows the style bindings after it, such as `style.color`.",
+  "it": "Al primo render, un binding di stile per chiave il cui valore lascia aperti una virgoletta, una parentesi o un commento (`style.font-family` uguale a `\"Open Sans`) non assorbe più i binding di stile successivi, come `style.color`."
+}

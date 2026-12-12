@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@focusTrap` now also brings back a focus moving, by a click or by `.focus()`, to another element of the shadow root holding its container; before, only a focus leaving the component was brought back, so another focusable element of the same component could take the focus out of the trap.",
+  "it": "`@@focusTrap` ora riporta dentro anche un focus che si sposta, con un click o con `.focus()`, su un altro elemento dello shadow root che contiene il suo contenitore; prima veniva riportato dentro solo il focus che usciva dal componente, quindi un altro elemento focusabile dello stesso componente poteva portare il focus fuori dalla trappola."
+}

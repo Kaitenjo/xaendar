@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "On the server, `createComponent()` now sets and checks the inputs given in its options, and creates the component in the registry of its scope, as in the browser.",
+  "it": "Sul server `createComponent()` ora imposta e controlla gli input passati nelle sue opzioni e crea il componente nel registry del suo scope, come nel browser."
+}

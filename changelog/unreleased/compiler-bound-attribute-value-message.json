@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A bound attribute value holding text or a second expression after its `}` (`title=\"{ name } b\"`) now gets an error explaining that a bound value is one expression and suggesting to bind a template literal instead; a static value with braces not at its start (`title=\"a { b }\"`) stays text.",
+  "it": "Un valore di attributo con binding che contiene testo o una seconda espressione dopo la sua `}` (`title=\"{ name } b\"`) ora riceve un errore che spiega che un valore con binding è una sola espressione e suggerisce di legare invece un template literal; un valore statico con graffe non all'inizio (`title=\"a { b }\"`) resta testo."
+}

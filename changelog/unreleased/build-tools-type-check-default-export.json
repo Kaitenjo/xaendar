@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "language-core"
+  ],
+  "en": "The template of a component exported as `default`, under another name or not exported at all no longer fails its type-check with an import error, in the build and in the editor.",
+  "it": "Il template di un componente esportato come `default`, con un altro nome o non esportato affatto non fallisce più il type-check con un errore di import, sia nella build sia nell'editor."
+}

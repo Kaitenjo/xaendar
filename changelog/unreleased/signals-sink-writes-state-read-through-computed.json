@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "An effect or computed that reads a `Computed` derived from a `State` and writes that `State` while it runs is now still notified of the later changes of the `State`; before it stopped updating for good.",
+  "it": "Un effect o un computed che legge un `Computed` derivato da uno `State` e scrive quello `State` durante l'esecuzione ora continua a essere notificato dei cambi successivi dello `State`; prima smetteva di aggiornarsi per sempre."
+}

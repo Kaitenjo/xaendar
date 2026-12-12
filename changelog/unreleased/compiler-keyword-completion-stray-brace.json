@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Completions in the editor no longer fail on a template holding a `}` that closes no block (`<div @default never; } @`).",
+  "it": "I completamenti nell'editor non falliscono più su un template che contiene una `}` che non chiude alcun blocco (`<div @default never; } @`)."
+}

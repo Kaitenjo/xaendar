@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A template ending inside the path of an `@import` (`@import { Card } from './card`) is now reported as an `@import` never closed, instead of failing with the internal error \"Cannot destructure property…\".",
+  "it": "Un template che finisce dentro il percorso di un `@import` (`@import { Card } from './card`) ora viene segnalato come un `@import` mai chiuso, invece di fallire con l'errore interno \"Cannot destructure property…\"."
+}

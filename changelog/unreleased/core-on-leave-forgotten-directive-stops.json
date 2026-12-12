@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "directives"
+  ],
+  "en": "The exit a directive registers with `onLeave` is now forgotten when the directive stops while its element stays, as when a conditional binding no longer applies it; before, it still ran at the next removal of the element, so `@@animation(leave: …)` removed by a conditional binding kept the element `inert` in the DOM for the length of its animation.",
+  "it": "L'uscita che una direttiva registra con `onLeave` ora viene dimenticata quando la direttiva si ferma mentre il suo elemento resta, come quando un conditional binding smette di applicarla; prima girava comunque alla rimozione successiva dell'elemento, così un `@@animation(leave: …)` tolto da un conditional binding teneva l'elemento `inert` nel DOM per la durata dell'animazione."
+}

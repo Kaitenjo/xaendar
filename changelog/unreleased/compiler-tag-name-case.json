@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "A tag must now name its element as the parser of the browser does: in lower case (`<div>`, `<my-card>`, `<textarea>`), and with the exact case for the SVG elements holding upper-case letters (`clipPath`, `foreignObject`); `<DIV>` or `<clippath>` are compile errors telling the name to write, as the browser created another element than the server or than styles and queries expected.",
+  "it": "Un tag ora deve nominare il suo elemento come fa il parser del browser: in minuscolo (`<div>`, `<my-card>`, `<textarea>`), e con le maiuscole esatte per gli elementi SVG che le contengono (`clipPath`, `foreignObject`); `<DIV>` o `<clippath>` sono errori di compilazione che indicano il nome da scrivere, perché il browser creava un elemento diverso da quello del server o da quello che stili e query si aspettavano."
+}

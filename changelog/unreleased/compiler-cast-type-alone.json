@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The text after the `as` of a cast must now be a type alone: `{ count as number + 1 }`, which rendered `count` and dropped the rest, is now a compile error, as is any text that is not a valid type; cast inside a call (`format(value as Date)`) or compute the value in the class.",
+  "it": "Il testo dopo l'`as` di un cast ora deve essere solo un tipo: `{ count as number + 1 }`, che renderizzava `count` ignorando il resto, ora è un errore di compilazione, come ogni testo che non sia un tipo valido; esegui il cast dentro una chiamata (`format(value as Date)`) o calcola il valore nella classe."
+}

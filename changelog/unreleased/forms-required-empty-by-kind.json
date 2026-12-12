@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "`required()` and the other validators now treat as empty only `null`, `undefined`, an empty string, array, `FileList`, `Set` or `Map`, and `minLength()` and `maxLength()` measure only a string, an array or a `FileList`: a zero-byte `File`, an object with `size: 0` or a function without parameters is no longer a missing value.",
+  "it": "`required()` e gli altri validator ora considerano vuoti solo `null`, `undefined`, una stringa, un array, una `FileList`, un `Set` o una `Map` vuoti, e `minLength()` e `maxLength()` misurano solo una stringa, un array o una `FileList`: un `File` di zero byte, un oggetto con `size: 0` o una funzione senza parametri non sono più un valore mancante."
+}

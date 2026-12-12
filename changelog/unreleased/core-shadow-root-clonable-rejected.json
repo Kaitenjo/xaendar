@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "`@WebComponent` now throws for `shadowRoot: { clonable: true }` (or any `clonable` value), and the server no longer writes `shadowrootclonable`: the clone of such a component rendered its template over the copied shadow root. Remove the option: a clone renders its template into a shadow root of its own.",
+  "it": "`@WebComponent` ora lancia un errore per `shadowRoot: { clonable: true }` (o qualsiasi valore di `clonable`), e il server non scrive più `shadowrootclonable`: il clone di un componente del genere renderizzava il template sopra lo shadow root copiato. Rimuovi l'opzione: un clone renderizza il template in uno shadow root tutto suo."
+}

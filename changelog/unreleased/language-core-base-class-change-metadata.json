@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "The inputs and events a component inherits from a base class in another file are now updated in the editor when that file changes, instead of staying as they were.",
+  "it": "Gli input e gli eventi che un componente eredita da una classe base in un altro file vengono ora aggiornati nell'editor quando quel file cambia, invece di restare quelli di prima."
+}

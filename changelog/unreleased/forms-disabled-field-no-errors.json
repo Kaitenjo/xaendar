@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A field disabled by its own `disabled` attribute or by a `<fieldset disabled>` now has no errors and is valid in `FormFieldDirective` and `FormAssociatedDirective`, as the browser leaves it out of the validation; before, it was still validated and reported as invalid.",
+  "it": "Un campo disabilitato dal proprio attributo `disabled` o da un `<fieldset disabled>` ora non ha errori ed è valido per `FormFieldDirective` e `FormAssociatedDirective`, come il browser che lo esclude dalla validazione; prima veniva comunque validato e risultava non valido."
+}

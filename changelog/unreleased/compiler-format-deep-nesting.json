@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template nested deeper than the compiler accepts now leaves it as written, instead of throwing a `RangeError` at the editor, and formatting a text ending with a long run of spaces no longer takes seconds.",
+  "it": "La formattazione di un template annidato più in profondità di quanto il compilatore accetti ora lo lascia com'è, invece di lanciare un `RangeError` nell'editor, e formattare un testo che finisce con una lunga sequenza di spazi non richiede più secondi."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` now gives back the original `tabindex` of the elements that stop being its items (when `items` changes, an element is moved to another group or the directive stops applying), instead of leaving `tabindex=\"-1\"` on them.",
+  "it": "`@@rovingFocus` ora restituisce il `tabindex` originale agli elementi che smettono di essere suoi item (quando `items` cambia, un elemento viene spostato in un altro gruppo o la direttiva smette di essere applicata), invece di lasciarci `tabindex=\"-1\"`."
+}

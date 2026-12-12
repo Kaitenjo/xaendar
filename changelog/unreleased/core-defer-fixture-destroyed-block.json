@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`DeferBlockFixture.render()` now rejects with a clear error for a destroyed `@defer` block instead of throwing a `TypeError`, and a block destroyed while its modules load shows nothing when they arrive.",
+  "it": "`DeferBlockFixture.render()` ora rifiuta con un errore chiaro per un blocco `@defer` distrutto invece di lanciare un `TypeError`, e un blocco distrutto mentre i suoi moduli si caricano non mostra nulla quando arrivano."
+}

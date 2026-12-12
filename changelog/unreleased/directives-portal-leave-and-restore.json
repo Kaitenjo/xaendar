@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "core"
+  ],
+  "en": "An element moved by `@@portal` now plays its leave (`onLeave`, `@@animation`) before leaving the page, so overlays and drawers keep their exit animation; and when a conditional binding stops applying `@@portal`, the element goes back to its place in the template instead of being removed from the page.",
+  "it": "Un elemento spostato da `@@portal` ora esegue il suo leave (`onLeave`, `@@animation`) prima di lasciare la pagina, così overlay e drawer mantengono l'animazione di uscita; e quando un conditional binding smette di applicare `@@portal`, l'elemento torna al suo posto nel template invece di essere rimosso dalla pagina."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The content, the `@loading` and the `@error` of a `@defer` can now read element refs and `@let` declared after the block, since they render later, instead of being rejected.",
+  "it": "Il contenuto, il `@loading` e l'`@error` di un `@defer` ora possono leggere element ref e `@let` dichiarati dopo il blocco, visto che vengono renderizzati più tardi, invece di essere rifiutati."
+}

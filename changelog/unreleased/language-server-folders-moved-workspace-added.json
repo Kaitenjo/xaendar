@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "vscode-client"
+  ],
+  "en": "The templates of a folder created, renamed, moved or deleted, and those of a workspace folder added after the start, are now followed by the language server, instead of no longer being checked until their component was opened.",
+  "it": "I template di una cartella creata, rinominata, spostata o cancellata, e quelli di una cartella del workspace aggiunta dopo l'avvio, vengono ora seguiti dal language server, invece di non essere più controllati finché non si apriva il loro componente."
+}

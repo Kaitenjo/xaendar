@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@focusTrap` activated while one of its elements already holds the focus now leaves it there instead of moving it to the first element, honors `autofocus` on an element the Tab key does not reach (a title with `tabindex=\"-1\"`), and counts the SVG and MathML elements the Tab key reaches, leaving out those that take no focus.",
+  "it": "`@@focusTrap` attivato mentre uno dei suoi elementi ha già il focus ora lo lascia lì invece di spostarlo sul primo elemento, rispetta `autofocus` su un elemento che il tasto Tab non raggiunge (un titolo con `tabindex=\"-1\"`) e conta gli elementi SVG e MathML che il tasto Tab raggiunge, escludendo quelli che non prendono il focus."
+}

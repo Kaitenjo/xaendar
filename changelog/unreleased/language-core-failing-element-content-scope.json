@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "compiler"
+  ],
+  "en": "In the editor, the content of an element whose binding has an error is now checked as if the element had passed, so it no longer shows false errors such as refs that do not exist or template parameters without type.",
+  "it": "Nell'editor, il contenuto di un elemento con un binding in errore ora viene controllato come se l'elemento fosse valido, quindi non mostra più errori falsi come ref inesistenti o parametri di template senza tipo."
+}

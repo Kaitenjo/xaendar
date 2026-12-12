@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A customized built-in element (`<button is=\"x-btn\">`) rendered before its class is defined now merges its attributes and styles like any component, so after the upgrade the template still wins over its `@HostAttribute` and a `null` of the template gives back the component's value.",
+  "it": "Un customized built-in (`<button is=\"x-btn\">`) renderizzato prima che la sua classe sia definita ora unisce attributi e stili come ogni componente, così dopo l'upgrade il template prevale ancora sul suo `@HostAttribute` e un `null` del template restituisce il valore del componente."
+}

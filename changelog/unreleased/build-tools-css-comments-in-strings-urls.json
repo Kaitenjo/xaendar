@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "Removing the comments of a component stylesheet now leaves strings, URLs and escapes alone: a `content: \"/*\"` or a `url(...)` holding `/*` no longer makes the rules up to the next `*/` disappear, and removing a comment no longer joins the tokens around it.",
+  "it": "La rimozione dei commenti dal foglio di stile di un componente ora lascia intatti stringhe, URL ed escape: un `content: \"/*\"` o un `url(...)` contenente `/*` non fa più sparire le regole fino al `*/` successivo, e togliere un commento non unisce più i token che lo circondano."
+}

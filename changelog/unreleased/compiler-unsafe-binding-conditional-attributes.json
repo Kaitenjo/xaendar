@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The check of unsafe bindings now also reads the static attributes written inside conditional bindings, so a template such as `<set @if (on) { attributeName=\"href\" to=\"{ url }\" } />`, or a `<meta>` binding `content` whose `http-equiv=\"refresh\"` sits in a branch, no longer compiles, as with the same attributes written on the element (unless `security.rejectUnsafeBindings` is `false`).",
+  "it": "Il controllo dei binding non sicuri ora legge anche gli attributi statici scritti dentro i conditional binding, quindi un template come `<set @if (on) { attributeName=\"href\" to=\"{ url }\" } />`, o un `<meta>` che fa il binding di `content` con `http-equiv=\"refresh\"` in un ramo, non compila più, come con gli stessi attributi scritti sull'elemento (a meno che `security.rejectUnsafeBindings` sia `false`)."
+}

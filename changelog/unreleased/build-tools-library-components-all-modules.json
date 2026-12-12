@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The components of a library are now read in every module of its program, so a `tsconfig.json` listing only the entry in `files` no longer produces a package with an empty manifest.",
+  "it": "I componenti di una libreria ora vengono letti in tutti i moduli del suo programma, così un `tsconfig.json` che elenca solo l'entry in `files` non produce più un pacchetto con un manifest vuoto."
+}

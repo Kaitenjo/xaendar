@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@for` whose row throws while rendering, on the first run or in an update, no longer leaves destroyed rows reused as live ones or rows outside its container: items no longer go missing or appear twice afterwards.",
+  "it": "Un `@for` in cui una riga lancia durante il render, alla prima esecuzione o in un aggiornamento, non lascia più righe distrutte riusate come vive o righe fuori dal suo contenitore: gli elementi non mancano più né compaiono due volte in seguito."
+}

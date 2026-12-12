@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@focusTrap` now leaves out the elements with `visibility: hidden`, which the browser does not focus: before, one of them first or last in the container left the focus nowhere on activation or let Tab leave the container.",
+  "it": "`@@focusTrap` ora esclude gli elementi con `visibility: hidden`, che il browser non mette a fuoco: prima, uno di questi primo o ultimo nel contenitore non lasciava il focus da nessuna parte all'attivazione o faceva uscire Tab dal contenitore."
+}

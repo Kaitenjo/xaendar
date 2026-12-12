@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A two-way binding whose signal is followed by a comment (`[(value)]=\"name // why\"`) now updates the signal, instead of generating code where the comment swallowed the call.",
+  "it": "Un two-way binding il cui signal è seguito da un commento (`[(value)]=\"name // why\"`) ora aggiorna il signal, invece di generare codice in cui il commento inghiottiva la chiamata."
+}

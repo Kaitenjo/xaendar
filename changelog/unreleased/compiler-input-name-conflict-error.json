@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Two inputs of a component, own or inherited, that a template would bind by the same name (an alias equal to another input) are now reported as an error on the component, in the build and in the editor, instead of a bare message thrown while compiling the templates using it.",
+  "it": "Due input di un componente, propri o ereditati, che un template collegherebbe con lo stesso nome (un alias uguale a un altro input) ora vengono segnalati come errore sul componente, nella build e nell'editor, invece di un semplice messaggio lanciato durante la compilazione dei template che lo usano."
+}

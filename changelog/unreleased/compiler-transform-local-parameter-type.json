@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An input whose `transform` parameter is typed with a type its file does not export is now type-checked in the templates using the component, its accepted type read through the input, instead of referencing a type name those templates cannot resolve.",
+  "it": "Un input il cui parametro di `transform` ha un tipo che il suo file non esporta ora viene controllato dal type-check nei template che usano il componente, leggendo il tipo accettato attraverso l'input, invece di riferirsi a un nome di tipo che quei template non possono risolvere."
+}

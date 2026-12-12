@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@render` instance whose render throws halfway is now cleared, so its nodes and effects no longer stay for good after another template or `null` is passed; during hydration its server nodes are left in place like the rest of a failed hydration.",
+  "it": "Un'istanza di `@render` il cui render lancia a metà ora viene ripulita, così i suoi nodi e i suoi effect non restano più per sempre dopo che si passa un altro template o `null`; durante l'idratazione i suoi nodi del server restano al loro posto come il resto di un'idratazione fallita."
+}

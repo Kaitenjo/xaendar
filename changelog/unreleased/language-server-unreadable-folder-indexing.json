@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server"
+  ],
+  "en": "A folder of the workspace that cannot be read (for example the data of a Docker container) is now skipped, and the templates of the other folders are still checked instead of none of them.",
+  "it": "Una cartella del workspace che non si può leggere (per esempio i dati di un container Docker) viene ora saltata, e i template delle altre cartelle vengono comunque controllati invece di nessuno."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An effect or a component that a component or a directive creates (`this.effect()`, `createComponent()`) while an `@if` or `@switch` branch is rendering now lives as long as the component or the directive, instead of being disposed when the branch is hidden or never being disposed.",
+  "it": "Un effect o un componente che un componente o una direttiva crea (`this.effect()`, `createComponent()`) mentre si renderizza un ramo di `@if` o `@switch` ora vive quanto il componente o la direttiva, invece di essere rilasciato quando il ramo si nasconde o di non essere mai rilasciato."
+}

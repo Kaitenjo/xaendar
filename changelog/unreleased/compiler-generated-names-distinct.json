@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Two elements whose tag names and positions happened to give the same name in the generated code (`<x-a1>` and `<x-a>` at another index) no longer share the code of their children, which rendered the wrong content without an error.",
+  "it": "Due elementi i cui nomi di tag e posizioni davano lo stesso nome nel codice generato (`<x-a1>` e `<x-a>` a un altro indice) non condividono più il codice dei loro figli, che renderizzava il contenuto sbagliato senza errori."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "The keys of `@@rovingFocus` now move the focus from the place of the focused item when it becomes `aria-disabled` or disabled; before, they did nothing.",
+  "it": "I tasti di `@@rovingFocus` ora spostano il focus a partire dal posto dell'item a fuoco quando diventa `aria-disabled` o disabilitato; prima non facevano nulla."
+}

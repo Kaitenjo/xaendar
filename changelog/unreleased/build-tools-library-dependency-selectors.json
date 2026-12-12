@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The build of a library now rejects the selectors already declared by the compiled libraries it depends on, read from its own `package.json` and from the libraries of the workspace it depends on, instead of from the `package.json` of the folder the build runs in.",
+  "it": "La build di una libreria ora rifiuta i selettori già dichiarati dalle librerie compilate da cui dipende, letti dal suo `package.json` e dalle librerie del workspace da cui dipende, invece che dal `package.json` della cartella da cui parte la build."
+}

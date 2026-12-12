@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Names written with letters beyond ASCII, as JavaScript allows them (`@let à = 1;`, `<template città(x)>`, refs, imports, triggers), are now accepted, instead of giving generic syntax errors.",
+  "it": "I nomi scritti con lettere oltre l'ASCII, come li ammette JavaScript (`@let à = 1;`, `<template città(x)>`, ref, import, trigger), ora sono accettati, invece di dare errori di sintassi generici."
+}

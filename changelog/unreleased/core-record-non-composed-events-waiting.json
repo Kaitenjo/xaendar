@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Events that are not composed, such as `change` and `submit`, fired in the shadow root of a component inside a `@hydrate` block or an element waiting for its hydration trigger are now recorded and replayed once it hydrates; before they were lost, and a `submit` the template listened to left the page.",
+  "it": "Gli eventi non composed, come `change` e `submit`, emessi nello shadow root di un componente dentro un blocco `@hydrate` o un elemento in attesa del trigger di idratazione ora vengono registrati e riprodotti quando si idrata; prima andavano persi, e un `submit` ascoltato dal template faceva lasciare la pagina."
+}

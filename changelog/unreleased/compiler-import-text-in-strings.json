@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An `import('…')` written inside a string, a template literal or a comment of a template expression, or a call of a member named `import`, no longer makes the type-check fail with `Cannot find module`.",
+  "it": "Un `import('…')` scritto in una stringa, in un template literal o in un commento di un'espressione del template, o la chiamata di un membro chiamato `import`, non fa più fallire il type-check con `Cannot find module`."
+}

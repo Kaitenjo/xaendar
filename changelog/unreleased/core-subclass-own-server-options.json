@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A subclass of a decorated component no longer inherits `extends`, `ssr.render` or `ssr.hydrate` from its parent: each `@WebComponent` uses only its own options.",
+  "it": "Una sottoclasse di un componente decorato non eredita più `extends`, `ssr.render` o `ssr.hydrate` dal genitore: ogni `@WebComponent` usa solo le proprie opzioni."
+}

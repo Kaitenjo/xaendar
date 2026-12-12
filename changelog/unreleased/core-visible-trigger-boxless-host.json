@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The `visible` hydration trigger now fires for an element that generates no box, such as a host with `:host { display: contents }`, once the elements rendered in its place enter the viewport; before it never hydrated.",
+  "it": "Il trigger di idratazione `visible` ora scatta per un elemento che non genera box, come un host con `:host { display: contents }`, quando gli elementi renderizzati al suo posto entrano nel viewport; prima non si idratava mai."
+}

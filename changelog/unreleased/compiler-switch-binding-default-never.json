@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A required input bound in every `@case` of a `@switch` binding ending with `@default never;` is now accepted, instead of being reported as missing with a message asking for a `@default`.",
+  "it": "Un input obbligatorio collegato in ogni `@case` di uno `@switch` binding che termina con `@default never;` ora viene accettato, invece di essere segnalato come mancante con un messaggio che chiede un `@default`."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When a part of a `@defer` (its content, `@loading` or `@error`) throws while rendering, the nodes it already inserted are now removed instead of staying orphaned in the DOM, even after the block is removed.",
+  "it": "Quando una parte di un `@defer` (il contenuto, `@loading` o `@error`) lancia durante il render, i nodi che aveva già inserito ora vengono rimossi invece di restare orfani nel DOM, anche dopo la rimozione del blocco."
+}

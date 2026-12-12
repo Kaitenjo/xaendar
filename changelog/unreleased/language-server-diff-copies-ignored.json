@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "vscode-client"
+  ],
+  "en": "The copies of a component file shown by a diff view (`git:` and the like) are now ignored, so they no longer replace the unsaved text of the real file and the template is no longer checked against the class of another version.",
+  "it": "Le copie di un file componente mostrate da una vista diff (`git:` e simili) vengono ora ignorate, quindi non sostituiscono più il testo non salvato del file vero e il template non viene più controllato contro la classe di un'altra versione."
+}

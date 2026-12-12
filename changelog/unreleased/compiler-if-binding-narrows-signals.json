@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An `@if` binding inside a tag now narrows the signals its condition calls, as the `@if` block does: `<a @if (user()) { title=\"{ user().name }\" }>` no longer reports that `user()` is possibly null.",
+  "it": "Un `@if` binding dentro un tag ora restringe i signal che la sua condizione chiama, come fa il blocco `@if`: `<a @if (user()) { title=\"{ user().name }\" }>` non segnala più che `user()` può essere null."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `class` or `style` binding given an array no longer modifies it, so a frozen array no longer makes the render throw.",
+  "it": "Un binding `class` o `style` a cui si passa un array non lo modifica più, quindi un array congelato non fa più lanciare il render."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting now works on valid templates it used to leave unchanged without a word: an HTML comment among the bindings of a tag, between the cases of a `@switch`, before an `@else` or before the first `@import`, and an element of a scope closed by its name alone (`<legacy:acme-button>…</acme-button>`).",
+  "it": "La formattazione ora funziona su template validi che prima lasciava invariati senza alcun avviso: un commento HTML fra i binding di un tag, fra i casi di uno `@switch`, prima di un `@else` o prima del primo `@import`, e un elemento di uno scope chiuso con il solo nome (`<legacy:acme-button>…</acme-button>`)."
+}

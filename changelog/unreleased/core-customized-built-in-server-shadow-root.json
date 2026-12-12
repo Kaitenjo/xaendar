@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "A customized built-in element with a template now gets its shadow root on the server too, with its `shadowRoot` options (`delegatesFocus`…), and `@WebComponent` no longer throws on the server when it declares them.",
+  "it": "Un customized built-in con template ora riceve la sua shadow root anche sul server, con le opzioni di `shadowRoot` (`delegatesFocus`…), e `@WebComponent` non lancia più sul server quando le dichiara."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Events recorded before hydration that cross components inside a `@hydrate (never)` block or a component declaring `hydrate: 'never'`, which never hydrate, are now replayed to the listeners outside them, instead of being held forever.",
+  "it": "Gli eventi registrati prima dell'idratazione che attraversano componenti dentro un blocco `@hydrate (never)` o un componente che dichiara `hydrate: 'never'`, che non si idratano mai, ora vengono riprodotti ai listener esterni, invece di restare trattenuti per sempre."
+}

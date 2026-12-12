@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd build` now exits with an error when `ssr.outDir` in `xaendar.json` contains the output folder of the browser build, which the server build used to empty while the command still exited with code 0.",
+  "it": "`xd build` ora esce con un errore quando `ssr.outDir` in `xaendar.json` contiene la cartella di output della build del browser, che la build del server prima svuotava mentre il comando usciva comunque con codice 0."
+}

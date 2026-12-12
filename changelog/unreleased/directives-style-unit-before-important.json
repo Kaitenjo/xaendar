@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@style` now writes the unit of a key before `!important` (`'width.px': '10 !important'` gives `width: 10px !important`), instead of an invalid declaration the browser ignored; a key with a unit and no value to measure is left out.",
+  "it": "`@@style` ora scrive l'unità di una chiave prima di `!important` (`'width.px': '10 !important'` dà `width: 10px !important`), invece di una dichiarazione non valida che il browser ignorava; una chiave con unità e nessun valore da misurare viene ignorata."
+}

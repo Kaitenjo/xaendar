@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "language-core"
+  ],
+  "en": "With `ssr.staticComponents`, the components inside a `@switch` whose `@case` values read a signal (`@switch (true) { @case (signal()) { … } }`) are now considered dynamic, so their modules are no longer left out of the build and they upgrade when the case changes in the browser.",
+  "it": "Con `ssr.staticComponents`, i componenti dentro uno `@switch` i cui valori di `@case` leggono un signal (`@switch (true) { @case (signal()) { … } }`) sono ora considerati dinamici, quindi i loro moduli non vengono più esclusi dalla build e ricevono l'upgrade quando il caso cambia nel browser."
+}

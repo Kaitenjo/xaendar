@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template now leaves as written a static attribute value whose braces follow whitespace, such as `<p a=\" {x} \">`, instead of trimming it into `<p a=\"{x}\">`, a binding to `this.x`.",
+  "it": "La formattazione di un template ora lascia com'è un valore statico di attributo le cui graffe seguono degli spazi, come `<p a=\" {x} \">`, invece di ripulirlo in `<p a=\"{x}\">`, cioè un binding a `this.x`."
+}

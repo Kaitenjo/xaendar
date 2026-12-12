@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The `xlink:` and `xml:` attributes of SVG and MathML elements (`xlink:href`, `xml:lang`) are now written in their namespace, so that a `<use xlink:href>` rendered in the browser draws what it references.",
+  "it": "Gli attributi `xlink:` e `xml:` degli elementi SVG e MathML (`xlink:href`, `xml:lang`) ora sono scritti nel loro namespace, così un `<use xlink:href>` renderizzato nel browser disegna ciò che referenzia."
+}

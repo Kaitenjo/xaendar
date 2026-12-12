@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "With nested `@@rovingFocus` groups, the outer group now leaves the items of the inner one to their own group: before, it counted and moved them too, giving two tab stops and two moves for a single key.",
+  "it": "Con gruppi `@@rovingFocus` annidati, il gruppo esterno ora lascia gli item di quello interno al loro gruppo: prima li contava e li spostava anch'esso, dando due tab stop e due spostamenti per un solo tasto."
+}

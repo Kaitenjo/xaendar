@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "A library of the workspace reached through a symbolic link (or, on Windows, a junction or another case of the drive letter) is now compiled with its options from `libs` of `xaendar.json`.",
+  "it": "Una libreria del workspace raggiunta tramite un link simbolico (o, su Windows, una junction o un'altra maiuscola della lettera di unità) ora viene compilata con le sue opzioni di `libs` di `xaendar.json`."
+}

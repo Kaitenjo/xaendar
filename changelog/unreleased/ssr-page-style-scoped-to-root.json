@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "When a document holds several roots rendered by `renderToString`, the style rules of each page now apply only to its own root, instead of the roots styling each other.",
+  "it": "Quando un documento contiene più root renderizzate da `renderToString`, le regole di stile di ogni pagina ora valgono solo per la propria root, invece di stilare a vicenda le altre."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the dev server, a style file deleted or renamed after its component compiled now fails with `Could not find style at`, instead of leaving the component without its styles silently.",
+  "it": "Nel dev server, un file di stile cancellato o rinominato dopo la compilazione del suo componente ora fallisce con `Could not find style at`, invece di lasciare il componente senza stili in silenzio."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Adding an import from the editor, organizing the imports and formatting a template no longer throw or cut the path of an `@import` whose path holds the other quote (`\"./it's\"`) or an escaped quote, or with a comment before `from`; paths are written with their escapes.",
+  "it": "L'aggiunta di un import dall'editor, l'organizzazione degli import e la formattazione di un template non lanciano più errori né troncano il percorso di un `@import` che contiene l'altro tipo di apice (`\"./it's\"`) o un apice con escape, o con un commento prima di `from`; i percorsi sono scritti con i loro escape."
+}

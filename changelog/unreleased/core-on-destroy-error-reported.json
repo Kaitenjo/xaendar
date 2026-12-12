@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An error thrown by `onDestroy` is now reported, as the browser reports it, also in other DOMs such as happy-dom (the DOM of `xd test`), where it interrupted the code removing the element: in tests every fixture is now destroyed even when one throws, instead of leaving the next ones mounted with their effects.",
+  "it": "Un errore lanciato da `onDestroy` ora viene riportato, come fa il browser, anche in altri DOM come happy-dom (il DOM di `xd test`), dove interrompeva il codice che rimuoveva l'elemento: nei test ora ogni fixture viene distrutta anche quando una lancia, invece di lasciare montate le successive con i loro effect."
+}

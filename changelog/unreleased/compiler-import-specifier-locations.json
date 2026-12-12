@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The names of an `@import` are now located exactly where they are written, also with several spaces or a line break (`{ Foo  as  Bar }`) or after `lazy`, so type errors and unused imports are underlined on the right name in the editor; organizing the imports or adding one no longer removes a no-break space or a form feed written in a name.",
+  "it": "I nomi di un `@import` ora sono posizionati esattamente dove sono scritti, anche con più spazi o un a capo (`{ Foo  as  Bar }`) o dopo `lazy`, così gli errori di tipo e gli import inutilizzati vengono sottolineati sul nome giusto nell'editor; l'organizzazione degli import o l'aggiunta di un import non tolgono più uno spazio non separabile o un form feed scritto in un nome."
+}

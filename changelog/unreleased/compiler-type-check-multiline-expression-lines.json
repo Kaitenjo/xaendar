@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An expression or a type written on several lines in a template (or a multiline `transform` in the component) no longer moves the type errors of the bindings after it: each error is reported where it is, and a real type error is no longer mistaken for a warning that let `xd build` pass.",
+  "it": "Un'espressione o un tipo scritti su più righe in un template (o una `transform` su più righe nel componente) non spostano più gli errori di tipo dei binding successivi: ogni errore viene segnalato dove si trova, e un vero errore di tipo non viene più scambiato per un avviso che lasciava passare `xd build`."
+}

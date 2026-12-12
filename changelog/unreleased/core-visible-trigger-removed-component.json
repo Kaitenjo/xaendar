@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component waiting for its `visible` hydration trigger and removed from the document before it hydrates is no longer observed and kept in memory; inserted again, it waits for its trigger again.",
+  "it": "Un componente in attesa del suo trigger di idratazione `visible` e rimosso dal documento prima di idratarsi non viene più osservato né trattenuto in memoria; se reinserito, torna ad attendere il suo trigger."
+}

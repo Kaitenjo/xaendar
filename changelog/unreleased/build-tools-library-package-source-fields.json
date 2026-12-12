@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The package of a library no longer copies the `files`, `main`, `module`, `browser`, `typings`, `unpkg` and `jsdelivr` fields of its `package.json`, which name the sources: with `files: [\"dist\"]`, `npm publish` of the package published only its `package.json`, README and license.",
+  "it": "Il pacchetto di una libreria non copia più i campi `files`, `main`, `module`, `browser`, `typings`, `unpkg` e `jsdelivr` del suo `package.json`, che nominano i sorgenti: con `files: [\"dist\"]`, `npm publish` del pacchetto pubblicava solo `package.json`, README e licenza."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A `<` ending a template is now reported as a tag never closed, instead of being silently dropped (`a <` rendered `a `).",
+  "it": "Un `<` alla fine di un template ora viene segnalato come un tag mai chiuso, invece di essere scartato in silenzio (`a <` renderizzava `a `)."
+}

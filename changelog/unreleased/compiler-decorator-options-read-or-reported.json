@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Decorator options written with `as const`, `satisfies`, parentheses, quoted names or a template literal without substitutions are now read, and the ones the compiler cannot read are now build errors instead of being silently ignored: an `alias` of `@Property` that is not a string literal, options given through a spread or a computed name, `hostDirectives` that are not an array literal; write them as literals in the decorator.",
+  "it": "Le opzioni dei decorator scritte con `as const`, `satisfies`, parentesi, nomi fra apici o un template literal senza sostituzioni ora vengono lette, e quelle che il compiler non sa leggere ora sono errori di build invece di essere ignorate in silenzio: un `alias` di `@Property` che non è una stringa letterale, opzioni passate con uno spread o un nome calcolato, `hostDirectives` che non sono un array letterale; scrivile come letterali nel decorator."
+}

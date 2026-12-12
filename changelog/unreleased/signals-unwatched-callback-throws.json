@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A `Computed` whose `unwatched` callback throws while it is evaluated again is now left usable, instead of reporting \"Circular dependency detected\" at every later read.",
+  "it": "Un `Computed` il cui callback `unwatched` lancia un errore durante una nuova valutazione ora resta utilizzabile, invece di segnalare \"Circular dependency detected\" a ogni lettura successiva."
+}

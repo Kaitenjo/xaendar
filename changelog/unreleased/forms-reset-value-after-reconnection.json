@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "The reset of the form now writes back into a `FormAssociatedDirective` component the value its signal had when first given to `setValue()`, also after the component has been removed and connected again; before, it took the value of the reconnection.",
+  "it": "Il reset del form ora riscrive in un componente con `FormAssociatedDirective` il valore che il suo signal aveva quando è stato dato la prima volta a `setValue()`, anche dopo che il componente è stato rimosso e connesso di nuovo; prima prendeva il valore al momento della riconnessione."
+}

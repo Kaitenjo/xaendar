@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An `exportparts` written as `attr.exportparts` or in upper case is now counted among the parts a component exposes and checked by the editor, as the browser reads it.",
+  "it": "Un `exportparts` scritto come `attr.exportparts` o in maiuscolo ora viene contato fra le part che un componente espone e controllato dall'editor, come lo legge il browser."
+}

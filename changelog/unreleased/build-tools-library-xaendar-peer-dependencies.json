@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The package of a library now declares as peer dependencies every `@xaendar/*` package its code or declarations import that its `package.json` does not already list, not only `@xaendar/core`.",
+  "it": "Il pacchetto di una libreria ora dichiara come peer dependency ogni pacchetto `@xaendar/*` importato dal suo codice o dalle sue dichiarazioni che il suo `package.json` non elenca già, non solo `@xaendar/core`."
+}

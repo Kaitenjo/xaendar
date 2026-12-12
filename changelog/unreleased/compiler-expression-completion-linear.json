@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Completions in an expression now find the name before the cursor in linear time, instead of taking seconds at every request after a very long name.",
+  "it": "I completamenti in un'espressione ora trovano il nome prima del cursore in tempo lineare, invece di richiedere secondi a ogni richiesta dopo un nome molto lungo."
+}

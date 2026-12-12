@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A text made only of no-break spaces (U+00A0, U+3000, U+FEFF), such as a `<td>` holding a literal no-break space, is now rendered as content instead of being dropped as whitespace, and the formatter keeps it.",
+  "it": "Un testo fatto solo di spazi non separabili (U+00A0, U+3000, U+FEFF), come un `<td>` che contiene uno spazio non separabile letterale, ora viene renderizzato come contenuto invece di essere scartato come spazio vuoto, e il formatter lo conserva."
+}

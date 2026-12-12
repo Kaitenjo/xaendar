@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "With `security.urls: 'warn'`, a URL running code bound to an attribute loading a resource (such as a `javascript:` or `data:text/html` address in `<iframe src=\"{ url() }\">`) now also goes through the `resourceUrls` check after the warning, so with its default `'remove'` it is left out of the element and of the server HTML, as with `urls: 'off'`, instead of being written.",
+  "it": "Con `security.urls: 'warn'` un URL che esegue codice in binding su un attributo che carica una risorsa (come un indirizzo `javascript:` o `data:text/html` in `<iframe src=\"{ url() }\">`) ora passa anche dal controllo di `resourceUrls` dopo l'avviso, quindi con il suo default `'remove'` viene escluso dall'elemento e dall'HTML del server, come con `urls: 'off'`, invece di essere scritto."
+}

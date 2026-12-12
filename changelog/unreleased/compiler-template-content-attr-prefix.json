@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An attribute written with `attr.` inside the content of a `<template>` is now rendered by the name of the attribute (`title=\"x\"`) instead of literally as `attr.title=\"x\"`.",
+  "it": "Un attributo scritto con `attr.` dentro il contenuto di un `<template>` ora viene renderizzato col nome dell'attributo (`title=\"x\"`) invece che alla lettera come `attr.title=\"x\"`."
+}

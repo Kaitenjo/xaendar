@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`buildLibrary` now checks that the declarations of a library can be emitted before emptying its `outDir`, so an error no longer leaves half a package in place of the previous one; the source map options of the `tsconfig.json`, such as `inlineSources` without `sourceMap`, no longer make the build fail.",
+  "it": "`buildLibrary` ora verifica che le dichiarazioni di una libreria possano essere generate prima di svuotarne l'`outDir`, così un errore non lascia più un pacchetto a metà al posto di quello precedente; le opzioni delle source map del `tsconfig.json`, come `inlineSources` senza `sourceMap`, non fanno più fallire la build."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "Completing the selector of a project component whose class name the template already imports for something else now adds the import under another name (`@import { Child as Child2 }`) instead of a second `Child`.",
+  "it": "Il completamento del selettore di un componente del progetto il cui nome di classe il template importa già per altro aggiunge ora l'import con un altro nome (`@import { Child as Child2 }`) invece di un secondo `Child`."
+}

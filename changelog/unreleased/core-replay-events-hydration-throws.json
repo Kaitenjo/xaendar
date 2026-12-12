@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The events recorded by an element waiting for its hydration trigger are now replayed, and the recording stopped, even when its hydration throws; before, the element kept swallowing every event crossing it.",
+  "it": "Gli eventi registrati da un elemento in attesa del trigger di idratazione ora vengono riprodotti, e la registrazione fermata, anche quando la sua idratazione lancia un errore; prima l'elemento continuava a bloccare ogni evento che lo attraversava."
+}

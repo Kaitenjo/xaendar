@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "`++` and `--` are no longer accepted in template expressions, handlers and their arguments included, since they assign: on a template variable they produced a module that did not parse; increment the value in a method of the class instead.",
+  "it": "`++` e `--` non sono più accettati nelle espressioni di template, handler e loro argomenti compresi, perché assegnano: su una variabile di template producevano un modulo non valido; incrementa il valore in un metodo della classe."
+}

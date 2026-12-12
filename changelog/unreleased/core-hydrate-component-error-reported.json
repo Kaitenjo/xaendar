@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component throwing while it hydrates outside a `@try` now has its error reported and the hydration of the components holding it goes on, as in a render in the browser; before it stopped the hydration of all its ancestors, which stayed half hydrated.",
+  "it": "Un componente che lancia un errore durante l'idratazione fuori da un `@try` ora riporta l'errore e l'idratazione dei componenti che lo contengono prosegue, come nel render nel browser; prima interrompeva l'idratazione di tutti i suoi antenati, che restavano idratati a metà."
+}

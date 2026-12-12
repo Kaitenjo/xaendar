@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The iterable of a `@for` that may be a string, as a `string | string[]`, is now a type error like a plain `string`, since a string throws at runtime: narrow the type or convert the value before the loop.",
+  "it": "L'iterabile di un `@for` che può essere una stringa, come un `string | string[]`, ora è un errore di tipo come una semplice `string`, perché una stringa lancia un errore a runtime: restringi il tipo o converti il valore prima del ciclo."
+}

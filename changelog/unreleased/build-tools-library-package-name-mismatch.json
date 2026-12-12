@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The build of a library now fails when the name of the library in `libs` of `xaendar.json` differs from the name in its `package.json`, instead of producing a package every application rejected.",
+  "it": "La build di una libreria ora fallisce quando il nome della libreria in `libs` di `xaendar.json` è diverso da quello del suo `package.json`, invece di produrre un pacchetto che ogni applicazione rifiutava."
+}

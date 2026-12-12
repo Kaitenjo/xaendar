@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "The completion of `@import { } from './x'` now proposes the exports of the module even when one of its components cannot be read (for example inputs in conflict), instead of losing every completion.",
+  "it": "Il completamento di `@import { } from './x'` propone ora le esportazioni del modulo anche quando uno dei suoi componenti non può essere letto (per esempio input in conflitto), invece di perdere tutti i completamenti."
+}

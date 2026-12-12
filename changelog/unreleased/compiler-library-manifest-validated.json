@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A damaged `xaendar-manifest.json` in a library is now reported with an error naming the package and telling to build the library again with `xd build`, instead of a raw `TypeError`, and every field of the manifest is checked.",
+  "it": "Un `xaendar-manifest.json` danneggiato in una libreria ora viene segnalato con un errore che nomina il pacchetto e indica di ricompilare la libreria con `xd build`, invece di un `TypeError` grezzo, e ogni campo del manifest viene controllato."
+}

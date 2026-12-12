@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "language-server"
+  ],
+  "en": "After a change of `tsconfig.json` (or `jsconfig.json`), which the language server now watches, the open templates are checked again with the new options, and hover, diagnostics, completions and go to definition keep working in them instead of failing until each template is edited.",
+  "it": "Dopo una modifica del `tsconfig.json` (o `jsconfig.json`), che il language server ora osserva, i template aperti vengono ricontrollati con le nuove opzioni, e hover, diagnostiche, completamenti e vai alla definizione continuano a funzionare invece di fallire finché ogni template non viene modificato."
+}

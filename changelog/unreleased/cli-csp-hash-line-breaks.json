@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The hashes `xd prerender` writes in the Content Security Policy now read the line breaks of inline styles and scripts as the browser does, so that pages with Windows line endings (CRLF) are no longer blocked.",
+  "it": "Gli hash che `xd prerender` scrive nella Content Security Policy ora leggono gli a capo di style e script inline come il browser, così le pagine con fine riga Windows (CRLF) non vengono più bloccate."
+}

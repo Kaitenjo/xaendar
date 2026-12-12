@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A void element of HTML holding content or an end tag (`<br>x</br>`, `<input></input>`) is now a compile error: close it with `/>`, as `<input />`; the browser put the content inside the element while the server wrote it next to it, so hydration did not match.",
+  "it": "Un void element di HTML con contenuto o con un tag di chiusura (`<br>x</br>`, `<input></input>`) ora è un errore di compilazione: chiudilo con `/>`, come `<input />`; il browser metteva il contenuto dentro l'elemento mentre il server lo scriveva accanto, quindi l'idratazione non corrispondeva."
+}

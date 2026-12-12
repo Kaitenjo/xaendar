@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "The input expressions of an island are evaluated once on the server, so its HTML and `data-xd-inputs` always agree, and a custom element written without its class or server render keeps its `data-xd-inputs` and `data-xd-scope`, so the browser receives its inputs and creates it in its scoped registry.",
+  "it": "Le espressioni degli input di un'isola vengono valutate una volta sul server, quindi il suo HTML e `data-xd-inputs` coincidono sempre, e un custom element scritto senza la sua classe o il suo render server conserva `data-xd-inputs` e `data-xd-scope`, quindi il browser ne riceve gli input e lo crea nel registry del suo scope."
+}

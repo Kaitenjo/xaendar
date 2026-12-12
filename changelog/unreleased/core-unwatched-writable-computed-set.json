@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A writable `computed` that no effect reads now keeps the value given to `set()` when its callback reads a computed returning a new object at every evaluation; before the write was ignored.",
+  "it": "Un `computed` scrivibile non letto da nessun effect ora mantiene il valore passato a `set()` quando il callback legge un computed che restituisce un oggetto nuovo a ogni valutazione; prima la scrittura veniva ignorata."
+}

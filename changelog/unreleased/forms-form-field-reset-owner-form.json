@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "`FormFieldDirective` now follows the reset of the form owning the field at the time of the reset, also one its `form` attribute names that is rendered later or one the field is moved into; before, a field reset by such a form stayed `touched` and `dirty`.",
+  "it": "`FormFieldDirective` ora segue il reset del form che possiede il campo al momento del reset, anche uno nominato dal suo attributo `form` e renderizzato dopo, o uno in cui il campo viene spostato; prima un campo svuotato dal reset di un form del genere restava `touched` e `dirty`."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The formatter now reads an SVG or MathML element named like a void element of HTML (such as `<source>`) with its content and its closing tag, as the browser does, so a template holding one is formatted instead of being left as it is.",
+  "it": "Il formatter ora legge un elemento SVG o MathML con il nome di un void element di HTML (come `<source>`) insieme al suo contenuto e al suo tag di chiusura, come fa il browser, quindi un template che ne contiene uno viene formattato invece di essere lasciato com'è."
+}

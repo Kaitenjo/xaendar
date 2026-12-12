@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A conditional binding now selects its branch again when a directive the branch applies writes, in its `onInit`, a signal the conditions read, instead of keeping the branch with a false condition; it throws an error once the conditions keep changing.",
+  "it": "Un conditional binding ora seleziona di nuovo il ramo quando una direttiva applicata dal ramo scrive, nel suo `onInit`, un signal letto dalle condizioni, invece di tenere il ramo con una condizione falsa; lancia un errore se le condizioni continuano a cambiare."
+}

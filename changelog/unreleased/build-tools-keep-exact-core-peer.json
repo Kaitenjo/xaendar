@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "directives",
+    "forms"
+  ],
+  "en": "The library build now keeps an exact peer dependency on `@xaendar/core` or `@xaendar/ssr` when the library declares the very version compiling it, so that the published `@xaendar/directives` and `@xaendar/forms` require exactly the `@xaendar/core` they were built with instead of `^<version>`.",
+  "it": "La build di libreria ora mantiene una peer dependency esatta su `@xaendar/core` o `@xaendar/ssr` quando la libreria dichiara proprio la versione che la compila, così `@xaendar/directives` e `@xaendar/forms` pubblicati richiedono esattamente il `@xaendar/core` con cui sono stati costruiti invece di `^<versione>`."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A recorded event whose class cannot be constructed again is now replayed as an `Event` of the same type, instead of stopping the replay: the events after it are no longer lost and the ones before it are no longer replayed again at every hydration.",
+  "it": "Un evento registrato la cui classe non si può ricostruire ora viene riprodotto come `Event` dello stesso tipo, invece di interrompere il replay: gli eventi successivi non vanno più persi e quelli precedenti non vengono più riprodotti a ogni idratazione."
+}

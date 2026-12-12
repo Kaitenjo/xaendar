@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "compiler"
+  ],
+  "en": "An attribute name given to an input with an uppercase letter (`@Property({ attribute: 'userId' })`) is now used in lowercase, as HTML writes it, so the attribute is observed; before, it was never heard.",
+  "it": "Un nome di attributo dato a un input con una lettera maiuscola (`@Property({ attribute: 'userId' })`) ora viene usato in minuscolo, come lo scrive l'HTML, quindi l'attributo viene osservato; prima non veniva mai rilevato."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr",
+    "internals"
+  ],
+  "en": "A bound style value can no longer end its rule in the `<style>` the server writes and add rules of its own (with `#url(`, `@url(` or a non-ASCII character before `url(`): such values are now read as browsers read them, and a value holding a brace, even inside a string, is left out of the server rule.",
+  "it": "Un valore di stile in binding non può più chiudere la sua regola nello `<style>` scritto dal server e aggiungerne di proprie (con `#url(`, `@url(` o un carattere non ASCII prima di `url(`): questi valori ora vengono letti come li leggono i browser, e un valore che contiene una graffa, anche dentro una stringa, viene escluso dalla regola del server."
+}

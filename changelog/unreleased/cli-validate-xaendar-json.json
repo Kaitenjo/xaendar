@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The CLI now validates `xaendar.json` field by field before using it, naming the file and the field with a wrong value (a wrong type, a style that is not a format, an empty `ssr.entry` or library root, an `ssr.entry` written with its extension), instead of failing with a raw `TypeError`, sometimes only after the whole build.",
+  "it": "La CLI ora valida `xaendar.json` campo per campo prima di usarlo, indicando il file e il campo con un valore sbagliato (un tipo errato, uno stile che non è un formato, un `ssr.entry` o una root di libreria vuoti, un `ssr.entry` scritto con l'estensione), invece di fallire con un `TypeError` grezzo, a volte solo dopo l'intera build."
+}

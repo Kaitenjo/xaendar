@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@HostListener` of a key event declaring `once` (`@HostListener('keydown.enter', { once: true })`) is now removed at the first event of its key; before, the first key pressed, whatever it was, consumed it.",
+  "it": "Un `@HostListener` di un evento di tastiera che dichiara `once` (`@HostListener('keydown.enter', { once: true })`) ora viene rimosso al primo evento del suo tasto; prima lo consumava il primo tasto premuto, qualunque fosse."
+}

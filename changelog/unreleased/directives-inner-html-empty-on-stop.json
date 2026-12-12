@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "core"
+  ],
+  "en": "When a conditional binding stops applying `@@innerHtml` and the element stays, the element is now emptied; before, it kept the last HTML, no longer following the input, with its custom elements still active. An element the template removes keeps its HTML during its exit animation.",
+  "it": "Quando un conditional binding smette di applicare `@@innerHtml` e l'elemento resta, ora l'elemento viene svuotato; prima conservava l'ultimo HTML, che non seguiva più l'input, con i suoi custom element ancora attivi. Un elemento che il template rimuove conserva il suo HTML durante l'animazione di uscita."
+}

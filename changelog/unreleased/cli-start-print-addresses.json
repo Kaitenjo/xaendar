@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd start` now prints the addresses of the dev server once it listens.",
+  "it": "`xd start` ora stampa gli indirizzi del dev server appena è in ascolto."
+}

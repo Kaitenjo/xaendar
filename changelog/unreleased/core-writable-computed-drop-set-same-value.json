@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A writable `computed` read by an effect now drops the value given to `set()` when a source changes and its callback derives the same value it had before the write; before it kept returning the value set.",
+  "it": "Un `computed` scrivibile letto da un effect ora scarta il valore passato a `set()` quando una sorgente cambia e il callback ricalcola lo stesso valore che aveva prima della scrittura; prima continuava a restituire il valore impostato."
+}

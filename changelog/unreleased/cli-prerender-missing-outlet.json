@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` now exits with an error when the built `index.html` holds no `<!--xd-ssr-->`, instead of writing pages without their rendered content and exiting with code 0.",
+  "it": "`xd prerender` ora esce con un errore quando l'`index.html` della build non contiene `<!--xd-ssr-->`, invece di scrivere pagine senza il contenuto renderizzato e uscire con codice 0."
+}

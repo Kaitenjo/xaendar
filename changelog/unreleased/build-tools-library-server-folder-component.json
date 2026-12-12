@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The build of a library rendering on the server now fails, naming the file, on a component declared in a `server` folder beside the entry, which the server build used to delete from the package while reporting success.",
+  "it": "La build di una libreria che renderizza sul server ora fallisce, indicando il file, su un componente dichiarato in una cartella `server` accanto all'entry, che la build del server cancellava dal pacchetto pur risultando riuscita."
+}

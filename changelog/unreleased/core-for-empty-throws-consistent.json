@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@for` whose `@empty` throws once (for example a binding reading data not loaded yet) now renders its rows when items arrive, instead of staying broken for the whole life of the component.",
+  "it": "Un `@for` il cui `@empty` lancia una volta (per esempio un binding che legge dati non ancora caricati) ora renderizza le sue righe quando arrivano gli elementi, invece di restare rotto per tutta la vita del componente."
+}

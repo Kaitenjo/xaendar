@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` now writes `tabindex=\"-1\"` on items the browser does not focus by their nature (`li`, `div`), so they take the focus by the mouse and by code; before, the attribute was missing and those items could not be focused.",
+  "it": "`@@rovingFocus` ora scrive `tabindex=\"-1\"` sugli item che il browser non mette a fuoco per natura (`li`, `div`), così prendono il focus con il mouse e da codice; prima l'attributo mancava e quegli item non potevano ricevere il focus."
+}

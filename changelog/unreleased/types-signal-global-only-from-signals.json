@@ -1,0 +1,12 @@
+{
+  "type": "fix",
+  "packages": [
+    "types",
+    "common",
+    "internals",
+    "di",
+    "ssr"
+  ],
+  "en": "The global `Signal` namespace is now declared only by `@xaendar/signals`: `@xaendar/types`, `@xaendar/common`, `@xaendar/internals`, `@xaendar/di` and `@xaendar/ssr` no longer publish their own copy, which made TypeScript report duplicate identifiers in projects without `skipLibCheck`.",
+  "it": "Il namespace globale `Signal` ora è dichiarato solo da `@xaendar/signals`: `@xaendar/types`, `@xaendar/common`, `@xaendar/internals`, `@xaendar/di` e `@xaendar/ssr` non ne pubblicano più una copia propria, che faceva segnalare a TypeScript identificatori duplicati nei progetti senza `skipLibCheck`."
+}

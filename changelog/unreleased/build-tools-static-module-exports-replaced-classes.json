@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "With `ssr.staticComponents`, the browser build no longer fails with `MISSING_EXPORT` when an interactive component renders a static one: the module left out of the bundle still exports the classes the templates import from it.",
+  "it": "Con `ssr.staticComponents`, la build del browser non fallisce più con `MISSING_EXPORT` quando un componente interattivo renderizza un componente statico: il modulo escluso dal bundle esporta ancora le classi che i template importano da esso."
+}

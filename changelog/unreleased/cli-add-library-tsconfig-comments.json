@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd add library` in a workspace whose `tsconfig.json` holds comments or trailing commas now goes on once the paths of the library are added to it by hand, as its message suggests, leaving the file as it is, instead of failing again with the same error.",
+  "it": "`xd add library` in un workspace il cui `tsconfig.json` contiene commenti o virgole finali ora prosegue una volta aggiunti a mano i path della libreria, come suggerisce il suo messaggio, lasciando il file com'è, invece di fallire di nuovo con lo stesso errore."
+}

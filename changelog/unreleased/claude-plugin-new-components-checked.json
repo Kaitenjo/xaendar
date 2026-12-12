@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin",
+    "language-server"
+  ],
+  "en": "In the Claude Code plugin, the templates of component files created or changed during the session are now checked against their component, looked for next to the template, instead of reporting no error.",
+  "it": "Nel plugin per Claude Code, i template dei file componente creati o modificati durante la sessione vengono ora controllati contro il loro componente, cercato accanto al template, invece di non segnalare alcun errore."
+}

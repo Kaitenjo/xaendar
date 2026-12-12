@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A `reset` cancelled with `preventDefault()`, or one bubbling up from an element inside the form, no longer makes a `FormFieldDirective` field untouched and pristine: only the actual reset of its form does.",
+  "it": "Un `reset` annullato con `preventDefault()`, o uno che risale da un elemento dentro il form, non rende più untouched e pristine un campo con `FormFieldDirective`: lo fa solo il reset vero del suo form."
+}

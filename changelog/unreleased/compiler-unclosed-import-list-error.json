@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A template ending inside the braces of an `@import` (`@import {` never closed) is now a compile error, also shown in the editor, instead of compiling silently into an empty template.",
+  "it": "Un template che finisce dentro le graffe di un `@import` (`@import {` mai chiuso) ora è un errore di compilazione, mostrato anche nell'editor, invece di compilare in silenzio in un template vuoto."
+}

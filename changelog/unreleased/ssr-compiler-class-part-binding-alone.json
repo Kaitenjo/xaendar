@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr-compiler"
+  ],
+  "en": "A `class=\"{ expr }\"` or `part=\"{ expr }\"` bound alone on a native element is now rendered on the server as the browser renders it, so `false`, `true` or values with extra spaces no longer give another attribute than the client (no attribute on the server where the browser writes `class=\"false\"`, the spaces kept where the browser drops them).",
+  "it": "Un `class=\"{ expr }\"` o `part=\"{ expr }\"` con binding da solo su un elemento nativo ora viene renderizzato sul server come lo renderizza il browser, quindi `false`, `true` o valori con spazi in più non danno più un attributo diverso dal client (nessun attributo sul server dove il browser scrive `class=\"false\"`, gli spazi mantenuti dove il browser li elimina)."
+}

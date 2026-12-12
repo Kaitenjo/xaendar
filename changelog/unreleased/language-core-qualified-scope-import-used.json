@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "An `@import` scope used only by qualified tags and directives (`<legacy:old-child>`, `@@legacy:tip`) is no longer reported as unused, so \"Organize Imports\" and the quick fix no longer remove it and break the template.",
+  "it": "Uno scope di `@import` usato solo da tag e direttive qualificati (`<legacy:old-child>`, `@@legacy:tip`) non viene più segnalato come inutilizzato, quindi \"Organize Imports\" e il quick fix non lo rimuovono più rompendo il template."
+}

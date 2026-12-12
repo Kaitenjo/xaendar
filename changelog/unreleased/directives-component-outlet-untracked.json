@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@componentOutlet` now destroys and creates its component outside its own tracking, so the signals read by the `onDestroy` of the component it replaces (or of its directives) or by the new component no longer make it destroy and recreate the component shown, losing its state.",
+  "it": "`@@componentOutlet` ora distrugge e crea il suo componente fuori dal proprio tracking, così i signal letti dall'`onDestroy` del componente che sostituisce (o delle sue direttive) o dal nuovo componente non gli fanno più distruggere e ricreare il componente mostrato, perdendone lo stato."
+}

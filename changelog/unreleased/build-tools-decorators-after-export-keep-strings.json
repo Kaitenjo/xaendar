@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "Moving the decorators written after `export` (`export @WebComponent(...) class`) no longer rewrites the matching text inside strings and comments of the file.",
+  "it": "Lo spostamento dei decorator scritti dopo `export` (`export @WebComponent(...) class`) non riscrive più il testo corrispondente dentro le stringhe e i commenti del file."
+}

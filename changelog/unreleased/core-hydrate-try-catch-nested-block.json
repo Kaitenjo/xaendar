@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A hydrating `@try` whose content throws in the last node of a nested block now renders its `@catch` instead of throwing a `DOMException`.",
+  "it": "Un `@try` in idratazione il cui contenuto lancia un errore nell'ultimo nodo di un blocco annidato ora renderizza il suo `@catch` invece di lanciare una `DOMException`."
+}

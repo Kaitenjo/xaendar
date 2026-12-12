@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`@if`, `@switch` and `@for` now read their conditions or items again after rendering, so a synchronous write by the content just rendered is no longer lost; they throw an error after 16 renders in a row if the content keeps changing them.",
+  "it": "`@if`, `@switch` e `@for` ora rileggono le condizioni o gli elementi dopo il render, così una scrittura sincrona del contenuto appena renderizzato non va più persa; lanciano un errore dopo 16 render di fila se il contenuto continua a cambiarli."
+}

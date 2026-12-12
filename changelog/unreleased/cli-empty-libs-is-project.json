@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "A `xaendar.json` with `\"libs\": {}` is now treated as a project without libraries: `xd build` and `xd test` work on the project instead of silently doing nothing, and `xd generate library` can create a library workspace inside it.",
+  "it": "Un `xaendar.json` con `\"libs\": {}` ora è trattato come un progetto senza librerie: `xd build` e `xd test` lavorano sul progetto invece di non fare nulla in silenzio, e `xd generate library` può crearvi dentro un workspace di librerie."
+}

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A name declared twice in one scope (two `@let`, two refs, a ref and a `@let`, a `@let` named like a parameter of the template, an alias of `@for` named like its item) is now reported on the second declaration, in the build and in the editor, instead of failing the build with an error without position.",
+  "it": "Un nome dichiarato due volte nello stesso scope (due `@let`, due ref, un ref e un `@let`, un `@let` chiamato come un parametro del template, un alias di `@for` chiamato come il suo item) ora viene segnalato sulla seconda dichiarazione, nella build e nell'editor, invece di far fallire la build con un errore senza posizione."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An `@import` whose local name is a reserved word (`{ A as class }`, `{ default }`) or a name another `@import` of the template already declares is now a compile error on that name, instead of producing a module that did not parse.",
+  "it": "Un `@import` il cui nome locale è una parola riservata (`{ A as class }`, `{ default }`) o un nome già dichiarato da un altro `@import` del template ora è un errore di compilazione su quel nome, invece di produrre un modulo non valido."
+}

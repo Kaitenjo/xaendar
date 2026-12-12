@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template now keeps the line break after a line comment ending the expression of a `@switch`, instead of joining `) {` into the comment and producing a template that no longer compiles.",
+  "it": "La formattazione di un template ora conserva l'a capo dopo un commento di riga che chiude l'espressione di uno `@switch`, invece di far finire `) {` dentro il commento producendo un template che non compila più."
+}

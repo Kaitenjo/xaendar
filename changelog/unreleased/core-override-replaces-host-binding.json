@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A subclass decorating again with `@HostListener` or `@HostAttribute` a member it overrides now replaces the binding of the parent; before, both ran, so the method was called twice per event.",
+  "it": "Una sottoclasse che decora di nuovo con `@HostListener` o `@HostAttribute` un membro di cui fa l'override ora sostituisce il binding del padre; prima giravano entrambi, quindi il metodo veniva chiamato due volte per ogni evento."
+}

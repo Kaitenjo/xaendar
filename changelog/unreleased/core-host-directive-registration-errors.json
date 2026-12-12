@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core"
+  ],
+  "en": "A component exposing two events of the same host directive under one name now throws when its class is registered, and so does one listing among its `hostDirectives` a class that is not a `CustomDirective`, which before failed only when the component connected.",
+  "it": "Un componente che espone due eventi della stessa host directive con lo stesso nome ora lancia un errore quando la sua classe viene registrata, e lo stesso vale per uno che elenca tra le sue `hostDirectives` una classe che non è una `CustomDirective`, che prima falliva solo alla connessione del componente."
+}

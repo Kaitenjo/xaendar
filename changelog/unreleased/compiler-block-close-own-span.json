@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "An error on the `}` closing a block is now underlined on the brace alone, no longer on the text before it.",
+  "it": "Un errore sulla `}` che chiude un blocco ora viene sottolineato solo sulla graffa, non più sul testo che la precede."
+}

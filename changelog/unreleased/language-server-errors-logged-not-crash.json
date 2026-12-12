@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server"
+  ],
+  "en": "An error while validating or handling an opened, changed or closed document is now written to the output of the language server instead of ending it, so the server no longer crashes repeatedly until VS Code stops restarting it.",
+  "it": "Un errore durante la validazione o la gestione di un documento aperto, modificato o chiuso viene ora scritto nell'output del language server invece di terminarlo, quindi il server non va più in crash ripetutamente finché VS Code smette di riavviarlo."
+}

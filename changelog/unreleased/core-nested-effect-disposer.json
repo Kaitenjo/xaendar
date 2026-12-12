@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An effect created inside the run of another effect no longer becomes a dependency of it: calling its disposer now stops it, while before it kept running at every change.",
+  "it": "Un effect creato dentro l'esecuzione di un altro effect non ne diventa più una dipendenza: chiamare il suo disposer ora lo ferma, mentre prima continuava a girare a ogni cambio."
+}

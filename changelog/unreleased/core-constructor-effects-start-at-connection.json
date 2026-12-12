@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core"
+  ],
+  "en": "An effect created with `this.effect()` in the constructor or a field initializer of a component or a directive (host directives included) no longer runs at once: it starts when the element is inserted (for a component waiting for its hydration, when it hydrates), once its inputs are set and before `onInit`, so an element never inserted (a clone, an element created and discarded) runs none. The effects of the host directives of a component removed while it waits for its hydration are now disposed too.",
+  "it": "Un effect creato con `this.effect()` nel costruttore o in un field initializer di un componente o di una direttiva (host directive comprese) non gira più subito: parte quando l'elemento viene inserito (per un componente in attesa dell'idratazione, quando viene idratato), una volta impostati gli input e prima di `onInit`, quindi un elemento mai inserito (un clone, un elemento creato e scartato) non ne esegue nessuno. Ora vengono rilasciati anche gli effect delle host directive di un componente rimosso mentre attende l'idratazione."
+}

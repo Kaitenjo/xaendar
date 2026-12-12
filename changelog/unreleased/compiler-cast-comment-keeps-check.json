@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "A comment after the type of a cast (`{ count as number // note }`) no longer turns off the type-check of its binding, nor does a `/* @ts-ignore */` there silence the next binding; the editor no longer shows a confusing `')' expected`.",
+  "it": "Un commento dopo il tipo di un cast (`{ count as number // nota }`) non disattiva più il type-check del suo binding, né un `/* @ts-ignore */` in quel punto silenzia il binding successivo; l'editor non mostra più un confuso `')' expected`."
+}

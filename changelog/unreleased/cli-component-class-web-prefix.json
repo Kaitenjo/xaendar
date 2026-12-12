@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd generate component web-` now names the class `WebComponentComponent` instead of `WebComponent`, which clashed with the `@WebComponent` decorator the generated module imports.",
+  "it": "`xd generate component web-` ora chiama la classe `WebComponentComponent` invece di `WebComponent`, che collideva con il decorator `@WebComponent` importato dal modulo generato."
+}

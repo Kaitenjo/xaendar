@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "compiler",
+    "ssr-compiler",
+    "language-core"
+  ],
+  "en": "A template parameter with a default value now takes it also when the `@render` passes `undefined`, as a JavaScript function does, on the client and on the server; the type-check accordingly accepts an argument that may be `undefined` for an optional parameter or one with a default value.",
+  "it": "Un parametro di template con un valore predefinito ora lo prende anche quando il `@render` passa `undefined`, come fa una funzione JavaScript, sul client e sul server; di conseguenza il type-check accetta un argomento che può essere `undefined` per un parametro opzionale o con un valore predefinito."
+}

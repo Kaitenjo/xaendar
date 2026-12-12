@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "On the server, `removeAttribute` and `toggleAttribute(name, false)` no longer call `attributeChangedCallback` for an attribute the element does not have.",
+  "it": "Sul server `removeAttribute` e `toggleAttribute(name, false)` non chiamano più `attributeChangedCallback` per un attributo che l'elemento non ha."
+}

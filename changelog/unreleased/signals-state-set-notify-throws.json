@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "Setting a `State` now marks every signal depending on it even when the `notify` of a `Watcher` throws; before the remaining ones kept their old value.",
+  "it": "Impostare uno `State` ora marca tutti i signal che ne dipendono anche quando il `notify` di un `Watcher` lancia un errore; prima i rimanenti restavano con il valore vecchio."
+}

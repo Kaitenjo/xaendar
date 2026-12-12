@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "With nested `@@focusTrap`, the focus now goes back to the element that opened them whatever order they are deactivated in: before, deactivating the outer trap first lost it.",
+  "it": "Con `@@focusTrap` annidati, il focus ora torna all'elemento che li ha aperti qualunque sia l'ordine in cui vengono disattivati: prima, disattivare per primo quello esterno lo faceva perdere."
+}

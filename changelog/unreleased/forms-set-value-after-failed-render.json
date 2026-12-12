@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "A component with `FormAssociatedDirective` whose first render threw no longer throws `setValue() was already called` at each later connection: it gives its signal again as after any removal.",
+  "it": "Un componente con `FormAssociatedDirective` il cui primo render ha lanciato un errore non lancia più `setValue() was already called` a ogni connessione successiva: ridà il suo signal come dopo qualunque rimozione."
+}

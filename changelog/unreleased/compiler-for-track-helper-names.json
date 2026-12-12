@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "The item or an alias of a `@for` named like a helper of the generated code (`_read`, `_templateRef`, `globalThis`) or like a constant of the template no longer hides it in the `track` expression, which then read the wrong value.",
+  "it": "L'item o un alias di un `@for` chiamato come un helper del codice generato (`_read`, `_templateRef`, `globalThis`) o come una costante del template non lo nasconde più nell'espressione di `track`, che leggeva così un valore sbagliato."
+}

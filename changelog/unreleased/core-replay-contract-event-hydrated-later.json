@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Replaying the events recorded before hydration no longer throws or replays an event twice when a replayed event hydrates a component another recorded event was waiting for: that event is now replayed once to the hydrated component.",
+  "it": "Il replay degli eventi registrati prima dell'idratazione non lancia più errori né riproduce due volte un evento quando un evento riprodotto idrata un componente atteso da un altro evento registrato: quell'evento ora viene riprodotto una volta al componente idratato."
+}

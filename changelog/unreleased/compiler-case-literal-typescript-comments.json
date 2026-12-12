@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A `@case` of literal values holding TypeScript or comments (`('a'!)`, `(1 // done)`) now compiles to valid code and is type-checked, instead of being written as it is into a module the browser could not run.",
+  "it": "Un `@case` di valori letterali che contiene TypeScript o commenti (`('a'!)`, `(1 // done)`) ora compila in codice valido e viene controllato dal type-check, invece di essere scritto così com'è in un modulo che il browser non poteva eseguire."
+}

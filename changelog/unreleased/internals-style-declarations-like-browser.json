@@ -1,0 +1,12 @@
+{
+  "type": "fix",
+  "packages": [
+    "internals",
+    "compiler",
+    "core",
+    "directives",
+    "ssr"
+  ],
+  "en": "`style` attributes, `style` bindings, `@@style` and the server rendering now read style declarations as the browser does: CSS comments, `{}` and `[]` blocks, unterminated strings and `url(...)` without quotes (`url(it's.png)`) no longer give the next declaration a wrong name or drop the following ones. On the server a property declared twice now keeps the value the browser applies (the last `!important` one, else the last one), and a value bound to a single property (`@@style`, or `style.name` on the server) that leaves a comment open or ends with a backslash is left out as the browser does.",
+  "it": "Gli attributi `style`, i binding `style`, `@@style` e il rendering sul server ora leggono le dichiarazioni di stile come il browser: commenti CSS, blocchi `{}` e `[]`, stringhe non terminate e `url(...)` senza virgolette (`url(it's.png)`) non danno più un nome sbagliato alla dichiarazione successiva né fanno perdere quelle seguenti. Sul server una proprietà dichiarata due volte ora tiene il valore che il browser applica (l'ultimo con `!important`, altrimenti l'ultimo), e un valore legato a una singola proprietà (`@@style`, o `style.name` sul server) che lascia aperto un commento o termina con un backslash viene scartato come fa il browser."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@HostAttribute` binding whose first evaluation throws is now released with its component or directive; before, it stayed registered on the element for good.",
+  "it": "Un binding di `@HostAttribute` la cui prima valutazione lancia un errore ora viene rilasciato con il suo componente o la sua direttiva; prima restava registrato sull'elemento per sempre."
+}

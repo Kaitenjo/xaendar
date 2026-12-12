@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "The VS Code extension now requires VS Code 1.91 or later, the version its language client needs, instead of installing on 1.90 and failing at startup.",
+  "it": "L'estensione per VS Code ora richiede VS Code 1.91 o successivo, la versione di cui ha bisogno il suo language client, invece di installarsi sulla 1.90 e fallire all'avvio."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "With `ssr.staticComponents`, a template that imports a function, a constant or a directive from the module of a static component no longer breaks the browser build with `MISSING_EXPORT`: that module stays in the bundle.",
+  "it": "Con `ssr.staticComponents`, un template che importa una funzione, una costante o una direttiva dal modulo di un componente statico non rompe più la build del browser con `MISSING_EXPORT`: quel modulo resta nel bundle."
+}

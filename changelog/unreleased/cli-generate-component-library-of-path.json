@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd generate component` now finds the library from the folder given with `--path`, not from the current folder, so that the component is exported from the `public-api.ts` of the right library, also when the command runs outside of the workspace.",
+  "it": "`xd generate component` ora trova la libreria dalla cartella indicata con `--path`, non da quella corrente, così il componente viene esportato dal `public-api.ts` della libreria giusta, anche quando il comando gira fuori dal workspace."
+}

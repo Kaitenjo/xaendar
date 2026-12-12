@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "On the server, setting `id`, `className`, `title`, `lang`, `dir`, `slot`, `hidden` or a camelCase property of `style` (`style.backgroundColor = …`) now writes the matching attribute into the HTML instead of being silently lost.",
+  "it": "Sul server l'assegnazione di `id`, `className`, `title`, `lang`, `dir`, `slot`, `hidden` o di una proprietà camelCase di `style` (`style.backgroundColor = …`) ora scrive l'attributo corrispondente nell'HTML invece di andare persa in silenzio."
+}
