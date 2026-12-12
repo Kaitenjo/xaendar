@@ -247,6 +247,16 @@ class PartialElements {
 let rootStarts = new WeakMap<InjectionNode, Started>();
 
 /**
+ * The objects and the functions {@link disposeProviders} forgot after creating them: the values of the classes and the
+ * factories, and the arrays of the multiple tokens, of the nodes and of the roots. `@Inject` looks them up again (see
+ * {@link isForgotten}). `null` until a provider disposes of one.
+ *
+ * N.B. Deliberate, to save memory: one weak entry per value forgotten, never one per element injecting it, which keeps
+ * nothing but the value in the storage of its accessor. Do not keep the elements injecting a value.
+ */
+let forgottenValues: WeakSet<object> | null = null;
+
+/**
  * Reads and writes whether the injector of a node started, in the node itself (see {@link INITIALIZED}).
  */
 const NODE_STARTS: Starts = {
@@ -535,10 +545,11 @@ export function resetRoot(): void {
 
 /**
  * Disposes of the values the providers of a node created, calling their `[Symbol.dispose]()`, and forgets them: the
- * next injection creates them again. For a document, the values its root created too. It ends the injector: its
- * initializers still pending are not called, and the node starts again at its next connection, calling them again (see
- * {@link provideInitializer}). The values a provider received (`value`) or took from another token (`existing`) are not
- * disposed of.
+ * next injection creates them again, and an accessor `@Inject` holding one looks it up again at its next read while its
+ * element is connected (see {@link isForgotten}). For a document, the values its root created too. It ends the
+ * injector: its initializers still pending are not called, and the node starts again at its next connection, calling
+ * them again (see {@link provideInitializer}). The values a provider received (`value`) or took from another token
+ * (`existing`) are not disposed of.
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again.
@@ -561,6 +572,7 @@ export function disposeProviders(node: Node): void {
     if (holdsOne(providers)) {
       target[STATE] = undefined;
       if (createsValue(providers[0])) {
+        forget(state);
         errors = disposeValue(state, errors);
       }
     } else {
@@ -568,8 +580,11 @@ export function disposeProviders(node: Node): void {
       for (let i = values.length - 1; i >= 0; i--) {
         const value = values[i];
         values[i] = NOT_CREATED;
-        // The arrays of the multiple tokens follow the values: their elements are disposed of in their own slots
-        if (i < providers.length && createsValue(providers[i])) {
+        // The arrays of the multiple tokens follow the values, forgotten: their elements are disposed of in their own slots
+        if (i >= providers.length) {
+          forget(value);
+        } else if (createsValue(providers[i])) {
+          forget(value);
           errors = disposeValue(value, errors);
         }
       }
@@ -591,6 +606,17 @@ export function disposeProviders(node: Node): void {
 
 // The DOM of the server destroys no component: it disposes of the providers of each page through this function
 (globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
+
+/**
+ * Tells whether a value is one {@link disposeProviders} forgot after creating it, and has not created again since: an
+ * accessor `@Inject` holding it looks it up again.
+ *
+ * @param value - The value.
+ * @returns `true` when it is forgotten; `false` for a primitive, and before any provider disposes of a value.
+ */
+export function isForgotten(value: unknown): boolean {
+  return forgottenValues !== null && forgottenValues.has(value as object);
+}
 
 /**
  * Declares the providers and the initializers of the elements of a class (see `@Provide`), after the ones of its parent
@@ -1374,17 +1400,24 @@ function rootMultipleOf(token: Token<unknown>): readonly GivenProvider[] | null 
 function disposeRootValue(token: Token<unknown>, value: unknown, errors: unknown[] | undefined): unknown[] | undefined {
   const providers = rootMultipleOf(token);
   if (!providers) {
-    return createsValue(rootProviderOf(token) as GivenProvider | ProviderRecord) ? disposeValue(value, errors) : errors;
+    if (!createsValue(rootProviderOf(token) as GivenProvider | ProviderRecord)) {
+      return errors;
+    }
+
+    forget(value);
+    return disposeValue(value, errors);
   }
 
   // Only the elements created before one threw, when it did
   const elements = value instanceof PartialElements ? value.elements : value as readonly unknown[];
   const created = value instanceof PartialElements ? value.created : elements.length;
+  forget(elements);
   let next = 0;
   for (let i = 0; i < providers.length && next < created; i++) {
     const provider = providers[i];
     if (tokenOf(provider) === token) {
       if (createsValue(provider)) {
+        forget(elements[next]);
         errors = disposeValue(elements[next], errors);
       }
 
@@ -1438,7 +1471,7 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
 function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, token: Token<unknown>): unknown {
   const record = provider as ProviderFields;
   if (typeof provider !== 'function' && !createsValue(provider) && record.existing === undefined) {
-    return record.value;
+    return remember(record.value);
   }
 
   const previous = creator;
@@ -1453,8 +1486,13 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
       return lookup(owner, record.existing, 0);
     }
 
-    // The factory receives the node as the public type says, which is a node of the server DOM on the server
-    return record.class !== undefined ? new record.class() : record.factory!(owner as Node);
+    if (record.class !== undefined) {
+      return new record.class();
+    }
+
+    // The factory receives the node as the public type says, which is a node of the server DOM on the server; it may
+    // give again an object a disposal forgot, as a constant of a module
+    return remember(record.factory!(owner as Node));
   } finally {
     creator = previous;
     creating.pop();
@@ -1798,6 +1836,32 @@ function createState(providers: readonly GivenProvider[]): unknown[] {
  */
 function createsValue(provider: GivenProvider | ProviderRecord): boolean {
   return typeof provider === 'function' || (provider as ProviderFields).class !== undefined || (provider as ProviderFields).factory !== undefined;
+}
+
+/**
+ * Records an object or a function among the values forgotten (see {@link forgottenValues}), created at the first one.
+ *
+ * @param value - The value forgotten.
+ */
+function forget(value: unknown): void {
+  if ((typeof value === 'object' && value !== null) || typeof value === 'function') {
+    (forgottenValues ??= new WeakSet()).add(value);
+  }
+}
+
+/**
+ * Takes a value a provider gives again out of the values forgotten (see {@link forgottenValues}): the accessors holding
+ * it keep it.
+ *
+ * @param value - The value given.
+ * @returns The value.
+ */
+function remember(value: unknown): unknown {
+  if (forgottenValues !== null) {
+    forgottenValues.delete(value as object);
+  }
+
+  return value;
 }
 
 /**

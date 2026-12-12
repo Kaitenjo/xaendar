@@ -4,7 +4,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
+import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
 let tags = 0;
 
@@ -413,6 +413,66 @@ describe('disposeProviders', () => {
     expect(resource.disposed).toBe(1);
     expect(received.disposed).toBe(0);
     expect(inject(document, Resource)).not.toBe(resource);
+  });
+
+  it('records the values of a node it forgets after creating them, the arrays of the multiple tokens and their elements included, and only those', () => {
+    const received = new Resource();
+    const callback = () => undefined;
+    const RECEIVED = new DIToken<Resource>('RECEIVED');
+    const FACTORY = new DIToken<Resource>('FACTORY');
+    const CALLBACK = new DIToken<() => undefined>('CALLBACK');
+    const EMPTY = new DIToken<null>('EMPTY');
+    const PLUGINS = new DIToken<readonly Resource[], true>('PLUGINS', { multi: true });
+    const page = connect([Resource, { token: RECEIVED, value: received }, { token: FACTORY, factory: () => new Resource() }, { token: CALLBACK, factory: () => callback }, { token: EMPTY, factory: () => null }, { token: PLUGINS, class: Resource }, { token: PLUGINS, value: received }]);
+    const resource = inject(page, Resource);
+    const fromFactory = inject(page, FACTORY);
+    const plugins = inject(page, PLUGINS);
+    inject(page, RECEIVED);
+    inject(page, CALLBACK);
+    inject(page, EMPTY);
+    const single = connect([Resource]);
+    const lone = inject(single, Resource);
+    expect(isForgotten(resource)).toBe(false);
+
+    disposeProviders(page);
+    disposeProviders(single);
+
+    expect([resource, fromFactory, callback, plugins, plugins[0], lone].map(isForgotten)).toEqual([true, true, true, true, true, true]);
+    expect([received, null, undefined, '/api'].map(isForgotten)).toEqual([false, false, false, false]);
+    expect(isForgotten(inject(page, Resource))).toBe(false);
+  });
+
+  it('records the values of the root it forgets after creating them, the arrays of the multiple tokens and their elements included', () => {
+    const received = new Resource();
+    const RECEIVED = new DIToken<Resource>('RECEIVED');
+    const PLUGINS = new DIToken<readonly Resource[], true>('PLUGINS', { multi: true });
+    const DEFAULTED = new DIToken<readonly string[], true>('DEFAULTED', { multi: true, factory: () => ['default'] });
+    provideRoot([Resource, { token: RECEIVED, value: received }, { token: PLUGINS, class: Resource }, { token: PLUGINS, value: received }]);
+    const resource = inject(document, Resource);
+    const plugins = inject(document, PLUGINS);
+    const defaulted = inject(document, DEFAULTED);
+    inject(document, RECEIVED);
+
+    disposeProviders(document);
+
+    expect([resource, plugins, plugins[0], defaulted].map(isForgotten)).toEqual([true, true, true, true]);
+    expect(isForgotten(received)).toBe(false);
+  });
+
+  it('no longer counts as forgotten an object a provider gives again, as a constant of a module a factory returns', () => {
+    const shared = { url: '/api' };
+    const CONFIG = new DIToken<{ url: string }>('CONFIG');
+    const page = connect([{ token: CONFIG, factory: () => shared }]);
+    inject(page, CONFIG);
+    disposeProviders(page);
+    expect(isForgotten(shared)).toBe(true);
+
+    expect(inject(page, CONFIG)).toBe(shared);
+    expect(isForgotten(shared)).toBe(false);
+
+    disposeProviders(page);
+    expect(inject(connect([{ token: CONFIG, value: shared }]), CONFIG)).toBe(shared);
+    expect(isForgotten(shared)).toBe(false);
   });
 
   it('throws what a disposal throws once every value is disposed of', () => {

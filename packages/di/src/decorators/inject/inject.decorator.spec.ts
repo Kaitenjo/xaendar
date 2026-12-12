@@ -2,7 +2,7 @@
 import type { AccessorDecorator } from '@xaendar/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIToken } from '../../models/di-token/di-token.model';
-import { provideRoot, resetRoot } from '../../utils/injector/injector.utils';
+import { disposeProviders, provideRoot, resetRoot } from '../../utils/injector/injector.utils';
 import { Provide } from '../provide/provide.decorator';
 import { Inject } from './inject.decorator';
 
@@ -107,6 +107,63 @@ describe('Inject', () => {
     const url = decorate(Inject(API_URL, { skipSelf: true }));
     url.attach(page);
     expect(url.read(page)).toBe('/root');
+  });
+
+  describe('once its provider disposed of the value', () => {
+    /**
+     * A service counting its instances, telling whether it is disposed of.
+     */
+    class CartService {
+      public static created = 0;
+      public readonly id = ++CartService.created;
+      public disposed = false;
+
+      public [Symbol.dispose](): void {
+        this.disposed = true;
+      }
+    }
+
+    it('looks the value up again at the next read while the element is connected, as a provider moved and disposed of when disconnected', () => {
+      const { page, badge } = connect([CartService]);
+      const cart = decorate(Inject(CartService));
+      cart.attach(badge);
+      const first = cart.read(badge);
+
+      page.remove();
+      disposeProviders(page);
+      expect(cart.read(badge)).toBe(first);
+      document.body.append(page);
+
+      const second = cart.read(badge);
+      expect(first.disposed).toBe(true);
+      expect(second).not.toBe(first);
+      expect(second.disposed).toBe(false);
+      expect(cart.read(badge)).toBe(second);
+    });
+
+    it('keeps a value received or taken from another token, which a disposal does not forget, and a value assigned', () => {
+      const config = { url: '/api' };
+      const CONFIG = new DIToken<{ url: string }>('CONFIG');
+      const ALIAS = new DIToken<{ url: string }>('ALIAS');
+      const { page, badge } = connect([{ token: CONFIG, value: config }, { token: ALIAS, existing: CONFIG }, CartService]);
+      const received = decorate(Inject(CONFIG));
+      const aliased = decorate(Inject(ALIAS));
+      const cart = decorate(Inject(CartService));
+      const assigned = new CartService();
+      for (const accessor of [received, aliased, cart]) {
+        accessor.attach(badge);
+      }
+
+      expect(received.read(badge)).toBe(config);
+      expect(aliased.read(badge)).toBe(config);
+      cart.read(badge);
+      cart.write(badge, assigned);
+      disposeProviders(page);
+
+      expect(received.read(badge)).toBe(config);
+      expect(aliased.read(badge)).toBe(config);
+      expect(cart.read(badge)).toBe(assigned);
+    });
   });
 
   it('throws when the accessor is read before the element is connected', () => {
