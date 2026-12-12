@@ -1430,7 +1430,7 @@
         "rendering": {
           "title": "Rendering a string of HTML",
           "example1": "A Markdown preview",
-          "p1": "<code>@@innerHtml(html=\"{html()}\")</code> renders its input as the content of the element, and again whenever it changes, so the preview follows every keystroke. The Markdown converter escapes the source before adding its own tags: the HTML typed in the editor comes out as text.",
+          "p1": "<code>@@innerHtml(html=\"{html()}\")</code> renders its input as the content of the element, and again whenever it changes, so the preview follows every keystroke. A conditional binding that stops applying the directive empties the element, while an element the template removes keeps its HTML, during its exit animation too. The Markdown converter escapes the source before adding its own tags: the HTML typed in the editor comes out as text.",
           "p2": "The inserted elements live in the shadow root of the component, so its stylesheet styles them: the headings and the code of the preview use the rules of <code>markdown-preview.css</code>. On a page rendered on the server, the HTML is written into the page."
         },
         "sanitizing": {

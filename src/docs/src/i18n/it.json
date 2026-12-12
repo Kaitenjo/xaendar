@@ -1430,7 +1430,7 @@
         "rendering": {
           "title": "Renderizzare una stringa di HTML",
           "example1": "Un’anteprima Markdown",
-          "p1": "<code>@@innerHtml(html=\"{html()}\")</code> renderizza il suo input come contenuto dell’elemento, e di nuovo a ogni cambio, quindi l’anteprima segue ogni tasto premuto. Il convertitore Markdown fa l’escape del sorgente prima di aggiungere i suoi tag: l’HTML scritto nell’editor esce come testo.",
+          "p1": "<code>@@innerHtml(html=\"{html()}\")</code> renderizza il suo input come contenuto dell’elemento, e di nuovo a ogni cambio, quindi l’anteprima segue ogni tasto premuto. Un binding condizionale che smette di applicare la direttiva svuota l’elemento, mentre un elemento che il template rimuove conserva il suo HTML, anche durante la sua animazione di uscita. Il convertitore Markdown fa l’escape del sorgente prima di aggiungere i suoi tag: l’HTML scritto nell’editor esce come testo.",
           "p2": "Gli elementi inseriti vivono nella shadow root del componente, quindi il suo foglio di stile li stila: i titoli e il codice dell’anteprima usano le regole di <code>markdown-preview.css</code>. In una pagina renderizzata sul server, l’HTML viene scritto nella pagina."
         },
         "sanitizing": {
