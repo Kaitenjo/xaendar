@@ -1,4 +1,4 @@
-import { isApiSymbolPath } from '../routes/routes';
+import { findPage, isApiSymbolPath } from '../routes/routes';
 
 /**
  * Loads the module of each page on demand. In the browser the root of the document creates it and an initializer of
@@ -16,30 +16,41 @@ export class PagesService {
    */
   private readonly _apiSymbolPage = 'reference/api-symbol';
   /**
+   * The page shown for the paths no page displays.
+   */
+  private readonly _notFoundPage = 'not-found';
+  /**
    * The path whose page was loaded before the outlet was created (see {@link loadInitialPage}), `undefined` when none
    * was.
    */
   private _preloaded: string | undefined;
 
   /**
-   * Finds the page displaying a path.
+   * Finds the page displaying a path: the only mapping from paths to pages, which the outlet renders and whose module
+   * {@link loadPage} loads. The folder of a page is not a path: `home`, `not-found` or `reference/api-symbol` display
+   * the not found page, as every path the routes do not know.
    *
    * @param target - The path, `''` for the home page.
-   * @returns The path of the page, the path itself for every page but the ones of the symbols of the API reference.
+   * @returns The path of the page: the path itself for the pages of the routes, `reference/api-symbol` for the ones of
+   * the symbols of the API reference, `not-found` for any other path.
    */
   public pageOf(target: string): string {
-    return isApiSymbolPath(target) ? this._apiSymbolPage : target;
+    if (isApiSymbolPath(target)) {
+      return this._apiSymbolPage;
+    }
+
+    return findPage(target) ? target : this._notFoundPage;
   }
 
   /**
-   * Loads the module of the page displaying a path: a path with no page is the not found page, loaded on demand like
-   * the others.
+   * Loads the module of the page displaying a path (see {@link pageOf}): a path with no page loads the not found page,
+   * on demand like the others.
    *
    * @param target - The path, `''` for the home page.
    * @returns A promise resolved once the module is loaded.
    */
   public async loadPage(target: string): Promise<void> {
-    await (this._findPageLoader(target) ?? this._findPageLoader('not-found'))?.();
+    await this._findPageLoader(target)();
   }
 
   /**
@@ -65,13 +76,13 @@ export class PagesService {
   }
 
   /**
-   * Finds the loader of the module of a page.
+   * Finds the loader of the module of the page displaying a path, in the folder of the page (see {@link pageOf}).
    *
-   * @param target - The path of the page, `''` for the home page.
-   * @returns The loader, `undefined` if no page has that path.
+   * @param target - The path, `''` for the home page.
+   * @returns The loader.
    */
-  private _findPageLoader(target: string): (() => Promise<unknown>) | undefined {
-    const folder = target === '' ? 'home' : this.pageOf(target);
+  private _findPageLoader(target: string): () => Promise<unknown> {
+    const folder = this.pageOf(target) || 'home';
     return this._pageModules[`../../pages/${folder}/${folder.slice(folder.lastIndexOf('/') + 1)}.xd.component.ts`];
   }
 }
