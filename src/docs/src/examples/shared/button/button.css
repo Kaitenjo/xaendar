@@ -27,13 +27,13 @@
 
 :host([variant='primary']) {
   border-color: transparent;
-  background: var(--xd-gradient);
+  background: var(--xd-accent-fill);
   color: #fff;
   transition: background-color 0.15s ease-in-out;
 }
 
 :host([variant='primary']:hover) {
-  background-color: color-mix(in oklab, var(--xd-gradient), black 30%);
+  background-color: color-mix(in oklab, var(--xd-accent-fill), black 30%);
 }
 
 :host([disabled]) {
