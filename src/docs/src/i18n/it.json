@@ -1917,7 +1917,7 @@
         },
         "disposing": {
           "title": "Rilasciare i valori",
-          "p1": "Nulla viene rilasciato da solo, perché un elemento disconnesso può essere spostato e connesso di nuovo. Un componente i cui servizi tengono socket o timer chiama <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> nel suo <code>onDestroy</code>: i valori creati dalle sue classi e factory ricevono la chiamata al loro <code>[Symbol.dispose]()</code>. Sul server, dove nessun componente viene distrutto, <code>renderToString()</code> rilascia ciò che i provider dei componenti e della radice della pagina hanno creato una volta scritta la pagina, o fallita."
+          "p1": "Nulla viene rilasciato da solo, perché un elemento disconnesso può essere spostato e connesso di nuovo. Un componente i cui servizi tengono socket o timer chiama <a href=\"#/it/reference/api/di/disposeProviders\"><code>disposeProviders(this)</code></a> nel suo <code>onDestroy</code>: i valori creati dalle sue classi e factory ricevono la chiamata al loro <code>[Symbol.dispose]()</code>, e un accessor <code>@Inject</code> che ne tiene uno lo cerca di nuovo alla lettura successiva mentre il suo elemento è connesso, come un figlio rimasto nel light DOM di un provider spostato dal codice. Sul server, dove nessun componente viene distrutto, <code>renderToString()</code> rilascia ciò che i provider dei componenti e della radice della pagina hanno creato una volta scritta la pagina, o fallita."
         },
         "memory": {
           "title": "Quanto costa",
