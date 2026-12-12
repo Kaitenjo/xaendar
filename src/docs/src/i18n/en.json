@@ -1320,7 +1320,7 @@
           "li1": "the block goes on as if the element were gone: a branch selected is inserted at its place, and the rows of a <code>@for</code> are placed and inserted ignoring it. With quick changes (A → B → A), several copies may leave together.",
           "li2": "a key coming back while its row leaves gets a new row: the old one finishes leaving, since Xaendar never inserts again an element it removed.",
           "li3": "the queries stop finding the element at once, not at the end of the animation.",
-          "li4": "only the elements at the top of the block wait: an element inside them, or in a block beside them, leaves with them. A component destroyed, or a block removed with the one holding it, removes its elements at once, the ones still leaving included, without calling their function.",
+          "li4": "only the elements at the top of the block wait: an element inside them, or in a block beside them, leaves with them. A component destroyed, or a block removed with the one holding it, removes its elements at once, the ones still leaving included, without calling their function. A directive a conditional binding stops applying, while its element stays, takes its function away: the element then leaves at once.",
           "p2": "A function returning no promise lets the element go at once; one throwing, or rejecting, too, its error reported. A function wrapping the element where it is lets it leave through the wrapper, which is removed in its place; one moving it elsewhere, into a layer above the page, takes charge of it: the block no longer removes it. The runtime never waits more than 5 seconds. A directive of your own can register its exit with <code>onLeave</code>, in its <code>onInit</code>, on its own element:"
         },
         "edgeCases": {
@@ -1339,7 +1339,7 @@
           },
           "callout4": {
             "heading": "Imported by the template",
-            "p1": "The directive is imported like any other (<code>@import { AnimationDirective } from '@xaendar/directives'</code>), and <code>@xaendar/directives</code> takes <code>@xaendar/core</code> as a peer, the one of the application. The exit is registered when <code>leave</code> holds an animation as the directive starts. On a page rendered on the server, the class of <code>enter</code> is written into the HTML, so the browser runs the animation as it loads the page: the hydration does not start it again, it only removes the class once the animation ends. A function cannot run on the server: the hydration runs it. <code>leave</code> does nothing on the server."
+            "p1": "The directive is imported like any other (<code>@import { AnimationDirective } from '@xaendar/directives'</code>), and <code>@xaendar/directives</code> takes <code>@xaendar/core</code> as a peer, the one of the application. The exit is registered when <code>leave</code> holds an animation as the directive starts, and goes with the directive: once a conditional binding stops applying it, the element leaves at once. On a page rendered on the server, the class of <code>enter</code> is written into the HTML, so the browser runs the animation as it loads the page: the hydration does not start it again, it only removes the class once the animation ends. A function cannot run on the server: the hydration runs it. <code>leave</code> does nothing on the server."
           }
         }
       },
