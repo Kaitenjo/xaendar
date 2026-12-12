@@ -79,13 +79,17 @@ function readBranch(): string | undefined {
 }
 
 /**
- * Lists the tracked files changed since `HEAD`, staged or not, paths from the root of the repository: the ones
- * `commit-release` would commit (`git commit --all`).
+ * Lists the tracked files changed since `HEAD`, staged or not, and the new files git does not ignore, paths from the
+ * root of the repository: the first ones `commit-release` would commit (`git commit --all`), the others it would leave
+ * out while the build reads them (the extension copies its folders and the files of the root).
  *
  * @returns The paths of the files.
  */
 function readChangedFiles(): string[] {
-  return git('diff', '--name-only', 'HEAD').split('\n').filter(Boolean);
+  const tracked = git('diff', '--name-only', 'HEAD').split('\n');
+  // From the root of the repository (:/), whereas this script runs from the schematics directory
+  const untracked = git('ls-files', '--others', '--exclude-standard', '--full-name', ':/').split('\n');
+  return tracked.concat(untracked).filter(Boolean);
 }
 
 /**
@@ -107,8 +111,8 @@ function readTagCommit(tag: string): string | undefined {
 
 /**
  * Checks, before anything changes, that a release can start: from `main`, since `commit-release` pushes the branch
- * checked out, and from a clean working tree, since it commits every tracked file changed (`git commit --all`) and the
- * packages are built from the working tree.
+ * checked out, and from a clean working tree, since it commits every tracked file changed (`git commit --all`) but no
+ * new file, and the packages are built from the working tree: a new file git does not ignore counts as a change.
  *
  * With `--bump=none`, which finishes a release stopped halfway, the release must be finished from its own commit: the
  * one its tag `xaendar--v<version>` names when the tag exists (locally or on `origin`), else the commit
@@ -129,7 +133,7 @@ function checkRelease(): void {
   const changed = readChangedFiles();
   if (bump !== 'none') {
     if (changed.length) {
-      fail(`A release starts from a clean working tree, since its commit holds every tracked file changed: commit or stash ${changed.join(', ')}`);
+      fail(`A release starts from a clean working tree, since its commit holds every tracked file changed but no new file, and the build reads them all: commit, stash or remove ${changed.join(', ')}`);
     }
 
     console.log(`✅ The release starts from ${RELEASE_BRANCH}, with a clean working tree`);
@@ -146,7 +150,7 @@ function checkRelease(): void {
   }
 
   if (committed && changed.length) {
-    fail(`The release ${version} is committed at HEAD: commit or stash ${changed.join(', ')}, which would go out with it uncommitted`);
+    fail(`The release ${version} is committed at HEAD: commit, stash or remove ${changed.join(', ')}, which would go out with it uncommitted`);
   }
 
   if (!committed) {
