@@ -24,7 +24,7 @@
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
             id="{`tab-${$index}`}" aria-selected="{file.name === current().name}" aria-controls="source-panel"
-            (focus)="select(file.name)" (click)="select(file.name)">
+            (focus)="select(file.name)" (click)="selectTab($event, file.name)">
             { file.name }
           </button>
         }

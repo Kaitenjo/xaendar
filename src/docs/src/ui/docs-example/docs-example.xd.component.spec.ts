@@ -115,4 +115,17 @@ describe('DocsExampleComponent', { timeout: 15_000 }, () => {
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1]!.id);
     expect(fixture.element.current().name).toBe(tabs[1]!.title);
   });
+
+  // Safari and Firefox on macOS do not focus a button clicked: the Tab key would come back to the tab focused before
+  it('focuses a tab clicked, which the Tab key then reaches', async () => {
+    const { fixture, root } = await mount();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    await fixture.whenStable();
+
+    tabs[1]!.click();
+    await fixture.whenStable();
+    expect(root.activeElement).toBe(tabs[1]);
+    expect(tabs.map(tab => tab.getAttribute('tabindex'))).toEqual(tabs.map((_, i) => i === 1 ? '0' : '-1'));
+    expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(tabs.map((_, i) => String(i === 1)));
+  });
 });

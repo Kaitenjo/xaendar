@@ -97,6 +97,18 @@ export class DocsDemoComponent extends CustomElement {
   }
 
   /**
+   * Shows the file of a tab clicked, and focuses the tab, which Safari and Firefox on macOS do not do for a button
+   * clicked: the tab focused before would keep the Tab key, and reaching it would show its file again.
+   *
+   * @param event - The `click` of the tab.
+   * @param name - The name of the file.
+   */
+  public selectTab(event: MouseEvent, name: string): void {
+    (event.currentTarget as HTMLElement).focus();
+    this.select(name);
+  }
+
+  /**
    * Computes the value of `src`.
    *
    * The file is named: asking for the folder would land on the fallback of the dev server, which answers every
