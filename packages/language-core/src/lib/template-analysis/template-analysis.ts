@@ -111,7 +111,8 @@ async function analyze(templatePath: string, source: string, components: Readonl
     };
     return { analysis, error: undefined, ast };
   } catch (error) {
-    return { analysis: undefined, error: toError(error), ast };
+    // The compiler throws its errors as `Error`s: the lexer and the parser turn the texts their states throw into a `TemplateError`
+    return { analysis: undefined, error: error as Error, ast };
   }
 }
 
@@ -425,21 +426,11 @@ async function resolveImports(ast: readonly ASTNode[], templateDir: string, cach
           imports.push({ node, specifier, metadata: imported });
         }
       } catch (error) {
-        const { message } = toError(error);
+        const { message } = error as Error;
         errors.push(new TemplateError(message, specifier.importedSpan, message));
       }
     }
   }
 
   return { imports, symbols, scoped, errors };
-}
-
-/**
- * Turns a thrown value into an `Error`: the compiler throws some of its errors as strings.
- *
- * @param error - The thrown value.
- * @returns The value itself if it is an `Error`, an `Error` with its text as message otherwise.
- */
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
 }
