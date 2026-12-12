@@ -16,7 +16,7 @@ import type { CompilerOptions, LanguageService, TextChange } from 'typescript';
                   organized; a file staged in part is left as it is, since adding it again would stage the rest too
     --hook        reports the files organized as the JSON a hook of Claude Code prints, and nothing when there are none
     --hook-input  reads the input of a hook of Claude Code on the Bash tool and organizes only before a command running
-                  `git commit`
+                  `git commit` (the word git followed by the word commit through the options of git)
 */
 
 /**
@@ -45,15 +45,27 @@ function git(args: readonly string[]): string[] {
 }
 
 /**
- * Matches a command running `git commit`: at the start of a line or after `;`, `&`, `|` or `(`, possibly after
- * variables of the environment, with the options of git before `commit` (`git -C dir commit`, `git -c a=b commit`),
- * never `git commit-tree`.
+ * A word of a command: characters other than white spaces, quotes and backslashes, a character escaped by a backslash
+ * other than a line break, or a string between quotes.
  */
-const GIT_COMMIT = /(?:^|[;&|(])\s*(?:\w+=\S*\s+)*git(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+commit(?=$|[\s;&|)])/m;
+const WORD = String.raw`(?:[^\s"'\\]|\\[^\r\n]|"(?:[^"\\]|\\[\s\S])*"|'[^']*')`;
+
+/**
+ * What separates two words of a command: white spaces and lines continued by a backslash.
+ */
+const SEPARATOR = String.raw`(?:\s|\\\r?\n)+`;
+
+/**
+ * Matches a command running `git commit`: the word `git`, or a path ending in `/git`, followed by the word `commit`
+ * through the options of git and their values, quoted ones included (`git -C "my dir" commit`, `git -c a=b commit`),
+ * wherever it stands (`if …; then git commit; fi`, `env A=1 git commit`, `bash -c "git commit"`), never
+ * `git commit-tree`.
+ */
+const GIT_COMMIT = new RegExp(String.raw`(?<![\w.-])git(?:${SEPARATOR}-${WORD}*(?:${SEPARATOR}(?!-)${WORD}+)?)*${SEPARATOR}commit(?![^\s;&|()<>"'\x60\\])`);
 
 /**
  * Tells whether the input of a hook of Claude Code on the Bash tool runs `git commit`: only its command is read, never
- * its description nor the text a command only prints or searches for (`grep "git commit"`).
+ * its description. A command only naming it (`grep "git commit"`) counts too: it only costs organizing once more.
  *
  * @param input - The input of the hook, as JSON.
  * @returns `true` when the command runs `git commit`.
