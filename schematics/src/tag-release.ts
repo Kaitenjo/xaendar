@@ -36,12 +36,27 @@ function tagExists(tag: string): boolean {
 }
 
 /**
+ * Tells whether a tag exists on `origin`.
+ *
+ * @param tag - The name of the tag.
+ *
+ * @returns `true` if `origin` holds the tag.
+ *
+ * @throws Will throw if `origin` cannot be reached.
+ */
+function remoteTagExists(tag: string): boolean {
+  return !!execFileSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], { encoding: 'utf-8' }).trim();
+}
+
+/**
  * Creates the tag `xaendar--v<version>` on the current commit and pushes it to `origin`.
  *
  * The version is the one of the root `package.json`. A tag that already exists, as in a release run again without a
  * bump (`--bump=none`), is not created again but still pushed: the run that stopped may have failed to push it, and
- * pushing a tag `origin` already holds does nothing (one naming another commit fails). Exits the process with code
- * `1` if the creation or the push fails.
+ * pushing a tag `origin` already holds does nothing (one naming another commit fails). A tag only `origin` holds, pushed
+ * by the run that stopped from another clone, is fetched instead of created: a tag made again here would not be the
+ * same, and `origin` would refuse it (`check-release` checked it names `HEAD`). Exits the process with code `1` if the
+ * creation, the fetch or the push fails.
  *
  * @example
  * tagRelease(); // creates and pushes xaendar--v1.3.2
@@ -49,13 +64,15 @@ function tagExists(tag: string): boolean {
 function tagRelease(): void {
   const tag = `xaendar--v${readVersion()}`;
 
-  // A release run again without a bump (--bump=none) finds its tag already made, pushed or not
-  const exists = tagExists(tag);
-
-  console.log(exists ? `📤 The tag ${tag} already exists: pushing it...` : `🏷️  Creating and pushing the tag ${tag}...`);
-
   try {
-    if (!exists) {
+    // A release run again without a bump (--bump=none) finds its tag already made, pushed or not, here or in another clone
+    if (tagExists(tag)) {
+      console.log(`📤 The tag ${tag} already exists: pushing it...`);
+    } else if (remoteTagExists(tag)) {
+      console.log(`📥 The tag ${tag} is already on origin: fetching it...`);
+      execFileSync('git', ['fetch', '--no-tags', 'origin', `refs/tags/${tag}:refs/tags/${tag}`], { stdio: 'inherit' });
+    } else {
+      console.log(`🏷️  Creating and pushing the tag ${tag}...`);
       execFileSync('git', ['tag', tag], { stdio: 'inherit' });
     }
 
@@ -63,7 +80,7 @@ function tagRelease(): void {
     console.log(`✅ Tag ${tag} pushed successfully`);
   } catch (err) {
     const error = err as Error;
-    console.error(`❌ Failed to create or push the tag ${tag}:`, error.message);
+    console.error(`❌ Failed to create, fetch or push the tag ${tag}:`, error.message);
     process.exit(1);
   }
 }
