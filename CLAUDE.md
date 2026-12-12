@@ -40,6 +40,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 
 ## Commits
 
+- A change users see (a fix, a feature, a breaking change of a package, the VS Code extension or the Claude plugin) adds its file to `changelog/unreleased/` in its commit, as `changelog/README.md` describes: the release writes them into `CHANGELOG.md` and the Changelog page of the site under the version it releases. None for refactors, specs, the site alone or the scripts of the repository.
 - One commit per change. Subject:
   - touching `packages/` or `src/docs`: `@xaendar/<package>[, <package>] - Feature|Fix|Refactor|Chore: <title>` (`@xaendar/core, compiler - Fix: …`; `@xaendar/docs` for the site);
   - anything else (`schematics/`, root files, `.claude/`, `plugins/`): the title alone, no prefix or type (`Add automatic tag push to deploy`).
