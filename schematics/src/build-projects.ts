@@ -257,11 +257,12 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
   writeFileSync(resolve(workspace, 'xaendar.json'), JSON.stringify(config, null, 2), 'utf-8');
   try {
     await runCliBuild(repositoryRoot, workspace);
-    rmSync(outDir, { recursive: true, force: true });
+    // Retried a few times while a file of the folder is still held (EBUSY, EPERM on Windows: an editor, an antivirus)
+    rmSync(outDir, { recursive: true, force: true, maxRetries: 3 });
     mkdirSync(dirname(outDir), { recursive: true });
     renameSync(builtDir, outDir);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
