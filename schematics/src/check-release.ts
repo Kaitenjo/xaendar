@@ -14,14 +14,18 @@ const RELEASE_BRANCH = 'main';
 
 /**
  * The files a release changes before its commit, paths from the root of the repository: the versions `update-version`
- * writes (root, packages, plugin, catalog) and the lockfile the install updates.
+ * writes (root, packages, plugin, catalog), the changelog `release-changelog` writes, removing the fragments of its
+ * changes, and the lockfile the install updates.
  */
 const RELEASE_FILES = [
   /^package\.json$/,
   /^package-lock\.json$/,
   /^packages\/[^/]+\/package\.json$/,
   /^plugins\/xaendar\/\.claude-plugin\/plugin\.json$/,
-  /^\.claude-plugin\/marketplace\.json$/
+  /^\.claude-plugin\/marketplace\.json$/,
+  /^CHANGELOG\.md$/,
+  /^src\/docs\/src\/pages\/reference\/changelog\/changelog\.json$/,
+  /^changelog\/unreleased\/[^/]+\.json$/
 ];
 
 /**

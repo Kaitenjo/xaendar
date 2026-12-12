@@ -28,7 +28,8 @@ function readVersion(): string {
  * Commits the changes of the release, `Release <version>`, and pushes the commit to the branch it was made on.
  *
  * The commit holds the tracked files the release changed: the versions written by `update-version` (packages, plugin,
- * catalog), the lockfile the install updates with the new version, and the fixes of `check-dependencies`; new files,
+ * catalog), the changelog `release-changelog` writes and the fragments it removes, the lockfile the install updates with
+ * the new version, and the fixes of `check-dependencies`; new files,
  * such as the tarballs of `pack-projects`, stay out. It runs before `tag-release`, so the tag names the commit holding
  * the version it names, and both before the publication, so a version on npm always has its commit and its tag. The identity of the commit is the one git is configured with: the release
  * workflow sets the owner's (see the Commits section of `CLAUDE.md`).

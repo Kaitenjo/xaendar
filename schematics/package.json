@@ -6,6 +6,7 @@
     "build:watch": "tsc -p tsconfig.json --watch",
     "build:watch:extension": "node dist/build-extension.js",
     "build-claude-plugin": "node dist/build-claude-plugin.js",
+    "check-changelog": "node dist/release-changelog.js --check",
     "check-claude-plugin": "node dist/check-claude-plugin.js",
     "check-dependencies": "node dist/check-dependencies.js",
     "check-release": "node dist/check-release.js",

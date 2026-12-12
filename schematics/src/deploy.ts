@@ -113,6 +113,9 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * names the commit holding its version. The packages and the extension are published last: a version on npm always has
  * its commit and its tag, and a publication failing is finished with `none`, which skips the commit and the tag made.
  *
+ * The changelog is written once the version is: the changes of `changelog/unreleased` go under it, into the files the
+ * commit of the release holds (see `release-changelog`).
+ *
  * With `none` the version is not updated: the release finishes one stopped halfway, and the later steps skip what is
  * already done. The lockfile is updated only when it lags behind the version, the release having stopped before its
  * install: once the commit is made it carries the version, and an install could still change it.
@@ -130,7 +133,8 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const checks: DeployStep[] = [
     schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
-    schematic('Check the dependencies of the packages', 'check-dependencies')
+    schematic('Check the dependencies of the packages', 'check-dependencies'),
+    schematic('Check the changes to write into the changelog', 'release-changelog', ['--check'])
   ];
   if (!skipChecks) {
     checks.push(
@@ -153,11 +157,13 @@ function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   // The root depends on no package of the repository: the install only writes the new version into the lockfile.
   // Without the scripts of the dependencies, as every install of the repository and of its workflows
   const lockfile: DeployStep = { label: 'Update the lockfile', command: 'npm', args: ['i', '--ignore-scripts'], cwd: REPOSITORY_ROOT };
+  // After the version it is written under; with `none` too, for a release stopped before it: it writes nothing once done
+  const changelog = schematic('Write the changelog', 'release-changelog');
   if (bump === 'none') {
-    return checks.concat(lockfileLags() ? lockfile : [], release);
+    return checks.concat(changelog, lockfileLags() ? lockfile : [], release);
   }
 
-  return checks.concat(schematic('Update the version', 'update-version', [`--bump=${bump}`]), lockfile, release);
+  return checks.concat(schematic('Update the version', 'update-version', [`--bump=${bump}`]), changelog, lockfile, release);
 }
 
 /**
