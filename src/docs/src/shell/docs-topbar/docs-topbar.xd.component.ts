@@ -9,7 +9,7 @@ import { LANGS } from '../../core/router/route-hash.utils';
 import { RouterService } from '../../core/router/router.service';
 
 /**
- * The top bar: logo, search, language and theme switches, the link to the GitHub repository, and the menu
+ * The top bar: logo, search, language switch, the link to the GitHub repository, and the menu
  * button on narrow screens.
  */
 @WebComponent({

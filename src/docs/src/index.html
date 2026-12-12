@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,7 @@
     <meta name="description" content="Xaendar is a front-end library for building declarative Web Components with fine-grained, compile-time reactivity. Read the official documentation and guides." />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="author" content="Xaendar" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1115" />
     <link rel="canonical" href="https://xaendar.eu" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Xaendar" />
@@ -30,17 +29,6 @@
         "programmingLanguage": ["TypeScript", "JavaScript"],
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web Browser"
-      }
-    </script>
-    <script>
-      // Before the first paint, and blocking it: the dark theme of the HTML, as the server renders it, or the one the
-      // reader chose. A module script would run after the page is shown.
-      try {
-        if (localStorage.getItem('xaendar-docs-theme') === 'light') {
-          document.documentElement.dataset.theme = 'light';
-        }
-      } catch {
-        // Storage blocked: the dark theme stays
       }
     </script>
     <link rel="stylesheet" href="./styles.css" />
