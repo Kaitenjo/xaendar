@@ -13,7 +13,8 @@ import type { CompilerOptions, LanguageService, TextChange } from 'typescript';
     --all         every file of the repository git knows (tracked, or untracked and not ignored), not only the changed
                   ones
     --stage       adds again to the index the files organized that were staged, so that the next commit holds them
-                  organized; a file staged in part is left as it is, since adding it again would stage the rest too
+                  organized; a file staged in part is left as it is, since adding it again would stage the rest too,
+                  and a file whose deletion is staged is not added again
     --hook        reports the files organized as the JSON a hook of Claude Code prints, and nothing when there are none
     --hook-input  reads the input of a hook of Claude Code on the Bash tool and organizes only before a command running
                   `git commit` (the word git followed by the word commit through the options of git)
@@ -277,7 +278,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  const staged = args.includes('--stage') ? new Set(git(['diff', '--cached', '--name-only'])) : undefined;
+  // A deletion staged is left out: adding the file again would undo it (`git rm --cached` keeping the file)
+  const staged = args.includes('--stage') ? new Set(git(['diff', '--cached', '--name-only', '--diff-filter=d'])) : undefined;
   // A file staged in part is left as it is: adding it again would stage what its author left out of the commit
   const unstaged = staged ? new Set(git(['diff', '--name-only'])) : undefined;
   const partial = staged ? Array.from(staged).filter(file => unstaged!.has(file) && isOrganizable(file)) : [];
