@@ -35218,7 +35218,7 @@ async function analyze(templatePath, source, components, shimName) {
     };
     return { analysis, error: void 0, ast };
   } catch (error) {
-    return { analysis: void 0, error: toError(error), ast };
+    return { analysis: void 0, error, ast };
   }
 }
 function findComponentTemplates(metadatas) {
@@ -35385,15 +35385,12 @@ async function resolveImports(ast, templateDir, cache, options) {
           imports.push({ node, specifier, metadata: imported });
         }
       } catch (error) {
-        const { message } = toError(error);
+        const { message } = error;
         errors.push(new TemplateError(message, specifier.importedSpan, message));
       }
     }
   }
   return { imports, symbols, scoped, errors };
-}
-function toError(error) {
-  return error instanceof Error ? error : new Error(String(error));
 }
 
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
