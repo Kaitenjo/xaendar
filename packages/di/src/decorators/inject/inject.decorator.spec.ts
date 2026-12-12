@@ -123,6 +123,32 @@ describe('Inject', () => {
       }
     }
 
+    // First of the specs disposing of providers: the merged arrays are read before any value is forgotten
+    it('merges the levels again with merge: true once a value merged is disposed of, keeping a merged array holding none', () => {
+      const CARTS = new DIToken<readonly CartService[], true>('CARTS', { multi: true });
+      const TAGS = new DIToken<readonly string[], true>('TAGS', { multi: true });
+      const { page, badge } = connect([{ token: CARTS, class: CartService }, { token: TAGS, value: 'sale' }]);
+      const carts = decorate(Inject(CARTS, { merge: true }));
+      const tags = decorate(Inject(TAGS, { merge: true }));
+      carts.attach(badge);
+      tags.attach(badge);
+      const first = carts.read(badge);
+      const merged = tags.read(badge);
+      expect(carts.read(badge)).toBe(first);
+
+      page.remove();
+      disposeProviders(page);
+      expect(carts.read(badge)).toBe(first);
+      document.body.append(page);
+
+      const second = carts.read(badge);
+      expect(first[0].disposed).toBe(true);
+      expect(second).not.toBe(first);
+      expect(second[0].disposed).toBe(false);
+      expect(carts.read(badge)).toBe(second);
+      expect(tags.read(badge)).toBe(merged);
+    });
+
     it('looks the value up again at the next read while the element is connected, as a provider moved and disposed of when disconnected', () => {
       const { page, badge } = connect([CartService]);
       const cart = decorate(Inject(CartService));

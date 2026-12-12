@@ -619,6 +619,26 @@ export function isForgotten(value: unknown): boolean {
 }
 
 /**
+ * Tells whether an array merged from every level of a token (`merge`, see {@link MERGE}) holds a value
+ * {@link disposeProviders} forgot (see {@link isForgotten}): an accessor `@Inject` holding it merges the levels again,
+ * the array being made anew by each lookup, never forgotten itself.
+ *
+ * @param values - The values merged.
+ * @returns `true` when one of them is forgotten; `false` before any provider disposes of a value.
+ */
+export function holdsForgotten(values: readonly unknown[]): boolean {
+  if (forgottenValues !== null) {
+    for (const value of values) {
+      if (forgottenValues.has(value as object)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
  * Declares the providers and the initializers of the elements of a class (see `@Provide`), after the ones of its parent
  * classes. A class holding initializers, its parent classes' included, or waiting for its injectors, starts the injector
  * of its elements as they are connected (see {@link startOnConnection}).
