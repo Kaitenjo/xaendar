@@ -1,5 +1,6 @@
 import { AMPERSAND, BACKSLASH, CARET, COLON, COMMA, CR, DOLLAR, DOUBLE_QUOTE, EQUAL_THEN, EXCLAMATION, FF, GRAVE_ACCENT, GREATER_THEN, LEFT_BRACE, LEFT_BRACKET, LESS_THAN, LF, LPAREN, MINUS, PERCENTAGE, PERIOD, PLUS, QUESTION, RIGHT_BRACKET, SEMICOLON, SINGLE_QUOTE, SLASH, SPACE, STAR, TAB, TILDE, VERTICAL_BAR, VERTICAL_TAB } from '../../costants/chars.constant';
 import { CLOSERS } from '../../costants/closers.costant';
+import { IDENTIFIER_PART, isAsciiWhitespace } from '../../lexer/utils/chars/chars.utils';
 
 /**
  * The line and the paragraph separator, which end a line of code as a line feed and a carriage return do.
@@ -16,9 +17,21 @@ const PARAGRAPH_SEPARATOR = 0x2029;
 const MAX_REGEX_LENGTH = 512;
 
 /**
- * The name of an end tag and the `>` closing it, from the character following its `</`.
+ * The name of an end tag and the `>` closing it, after the whitespace of HTML, from the character following its `</`.
  */
-const END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t]*>/iy;
+const END_TAG = /[a-z][^\s<>/(){}[\]'"`=,;]*[ \t\n\f\r]*>/iy;
+
+/**
+ * What follows the `/` closing a regular expression literal, from the character after it: its flags and the whitespace
+ * after them, then what a value can be followed by (an operator, a separator, a closing character, the `.` of a member)
+ * or the end of the text. Not a quote, a name, a number or a `{`, which follow no value, nor the `<` of a tag: they
+ * follow a `/` of the text of the template, which a `/` of code written by mistake does not open a literal with
+ * (`{/users}">a/b</a>`).
+ *
+ * N.B. The character looked at after them is no whitespace nor part of a name either: a pattern of JavaScript gives
+ * back what a quantifier took, and with fewer flags or less whitespace it would have looked at one of them.
+ */
+const LITERAL_FOLLOWER = new RegExp(`${IDENTIFIER_PART}*\\s*(?!\\s|${IDENTIFIER_PART}|['"{]|<[a-zA-Z/])`, 'uy');
 
 /**
  * The character opening the group each character closes.
@@ -55,12 +68,17 @@ function isLineBreak(char: number): boolean {
 
 /**
  * Finds the `/` closing a regular expression literal, as the scanner of TypeScript reads one: the first `/` neither
- * escaped nor in a class (`[…]`), on the line of the `/` opening the literal.
+ * escaped nor in a class (`[…]`), on the line of the `/` opening the literal and before any whitespace of the template
+ * (see `isAsciiWhitespace`).
+ *
+ * N.B. Deliberate: TypeScript reads a space in a literal, but the text of a template separates its words and its
+ * attributes with one, and a `/` written by mistake took the next `/` of the text for the end of a literal running over
+ * the end of its expression (`{ /users }" href="/docs/intro"`). A literal holding a space only gets a less precise error.
  *
  * @param text - The text.
  * @param start - The index of the character following the `/` opening the literal.
- * @returns The index of the `/` closing the literal, `-1` when the line, the text or {@link MAX_REGEX_LENGTH} ends
- *   before one.
+ * @returns The index of the `/` closing the literal, `-1` when whitespace, the line, the text or
+ *   {@link MAX_REGEX_LENGTH} ends before one.
  */
 function findRegexEnd(text: string, start: number): number {
   const end = Math.min(text.length, start + MAX_REGEX_LENGTH);
@@ -69,8 +87,8 @@ function findRegexEnd(text: string, start: number): number {
 
   for (let i = start; i < end; i++) {
     const char = text.charCodeAt(i);
-    // An escaped line break ends the line too
-    if (isLineBreak(char)) {
+    // An escaped line break ends the line too, an escaped space the literal
+    if (isLineBreak(char) || isAsciiWhitespace(char)) {
       break;
     }
 
@@ -92,7 +110,7 @@ function findRegexEnd(text: string, start: number): number {
 
 /**
  * Tells whether a `/` is the one of a tag: the one ending a self-closing tag (`/>`), or the one of an end tag
- * (`</name>`). A `/` of code written where a value is expected, which is not valid (`{ a + / }</p>`), finds the one of
+ * (`</name>`). A `/` of code written where a value is expected, which is not valid (`{a+/}</p>`), finds the one of
  * the tag closing its line, not the end of a regular expression literal.
  *
  * @param text - The text.
@@ -109,6 +127,19 @@ function isTagSlash(text: string, index: number): boolean {
 }
 
 /**
+ * Tells whether the `/` found by {@link findRegexEnd} closes a regular expression literal: it is not the one of a tag
+ * (see {@link isTagSlash}), and what follows it can follow a value (see {@link LITERAL_FOLLOWER}).
+ *
+ * @param text - The text.
+ * @param index - The index of the `/`.
+ * @returns `true` if the `/` closes the literal.
+ */
+function closesLiteral(text: string, index: number): boolean {
+  LITERAL_FOLLOWER.lastIndex = index + 1;
+  return !isTagSlash(text, index) && LITERAL_FOLLOWER.test(text);
+}
+
+/**
  * Follows an expression, or a type, of the template character by character, telling where it is: in code, in a
  * literal (a string, the text of a template literal, a regular expression) or in a comment, and in which groups
  * (`(…)`, `[…]`, `{…}`, and `<…>` in a type).
@@ -118,9 +149,10 @@ function isTagSlash(text: string, index: number): boolean {
  * - In a literal an escaped character closes nothing, and a template literal reads its substitutions (`${…}`) as groups.
  * - In a comment (`/* … *\/`, `// …` up to the line break) no character closes or ends anything.
  * - A `/` opening no comment divides the value it follows (`a / b`, `(a) / 2`, `a! / 2`). Where the code expects a
- *   value (`test(/}/)`, `!/'/.test(a)`) it opens a regular expression literal, when one is closed on its line by a `/`
- *   that is not the one of a tag: no expression may hold one, but the parser can only tell so once the literal is read
- *   whole, its quotes and its braces opening and closing nothing. Any other `/` is read as an operator.
+ *   value (`test(/}/)`, `!/'/.test(a)`) it opens a regular expression literal, when one is closed on its line, before
+ *   any whitespace, by a `/` that is not the one of a tag and is followed by what can follow a value: no expression may
+ *   hold one, but the parser can only tell so once the literal is read whole, its quotes and its braces opening and
+ *   closing nothing. Any other `/` is read as an operator.
  * - A closing character closes the innermost group it matches and the ones left open in it, as `)` does in `f([a)`; one
  *   matching no open group closes nothing.
  * - The `>` of an arrow (`() => void`) closes nothing.
@@ -383,7 +415,7 @@ export class ExpressionScanner {
    * Reads a `/` of code following no `/`:
    * - the one opening a comment with the character after it leaves what the comment follows as it is;
    * - the one written where a value is expected opens the regular expression literal closed on its line, if any (see
-   *   {@link findRegexEnd}, {@link isTagSlash}): the scan is in the literal up to the `/` closing it;
+   *   {@link findRegexEnd}, {@link closesLiteral}): the scan is in the literal up to the `/` closing it;
    * - any other one is an operator.
    *
    * @param text - The text.
@@ -396,7 +428,7 @@ export class ExpressionScanner {
       this._afterValue = afterValue;
     } else if (!afterValue) {
       const end = findRegexEnd(text, index + 1);
-      if (end !== -1 && !isTagSlash(text, end)) {
+      if (end !== -1 && closesLiteral(text, end)) {
         this._regexEnd = end;
       }
     }

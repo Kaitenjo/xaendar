@@ -121,7 +121,10 @@ describe('ExpressionScanner', () => {
       ['a quote, after a line comment written where a value is expected', 'f(a, // note\n/\'/) + ('],
       ['a quote, after a spread', '[.../\'/.exec(a)] + ('],
       ['a < before the / closing it, no tag following', '/\'</.test(a) + ('],
-      ['a < before the / closing it, its flags following', '/\'</i.test(a) + (']
+      ['a < before the / closing it, its flags following', '/\'</i.test(a) + ('],
+      ['a quote, compared with <', '/\'/ < a + ('],
+      ['a brace, the code going on with it on the next line', '/}/\n  .test(a) + ('],
+      ['a quote, ending the text', 'f(/\'/']
     ])('reads %s of a regular expression literal as part of it: %s', (_name, text) => {
       const scanner = scan(text);
 
@@ -198,21 +201,41 @@ describe('ExpressionScanner', () => {
     });
 
     it.each([
-      ['an end tag', 'a + / }</p>'],
-      ['an end tag whose > follows whitespace', 'a + / }</my-list \t>'],
-      ['an end tag naming a scope', 'a + / }</legacy:acme-button>'],
-      ['a self-closing tag', 'a + / } />']
-    ])('reads a / written where a value is expected as an operator when the / closing its line is the one of %s', (_name, text) => {
+      ['a space', 'a +/ }/'],
+      ['a tab', 'a +/\t}/']
+    ])('reads a / written where a value is expected as an operator when %s comes before the / closing its line, as between the words and the attributes of the template', (_name, text) => {
       expect(scanUpTo(text, 5).endsAt('}'.charCodeAt(0), '}')).toBe(true);
     });
 
-    it('is in a regular expression literal from the / opening it to the one closing it', () => {
-      const text = 'f(/a, b/, c)';
+    it.each([
+      ['an end tag', 'a +/}</p>'],
+      ['an end tag whose > follows whitespace', 'a +/}</my-list \t>'],
+      ['an end tag whose > follows a line break', 'a +/}</p\n>'],
+      ['an end tag naming a scope', 'a +/}</legacy:acme-button>'],
+      ['a self-closing tag', 'a +/}/>']
+    ])('reads a / written where a value is expected as an operator when the / closing its line is the one of %s', (_name, text) => {
+      expect(scanUpTo(text, 4).endsAt('}'.charCodeAt(0), '}')).toBe(true);
+    });
 
-      expect([2, 3, 7, 8].map(end => scanUpTo(text, end).isCode)).toEqual([true, false, false, true]);
-      expect([3, 7, 12].map(end => scanUpTo(text, end).isTopLevel)).toEqual([false, false, true]);
+    it.each([
+      ['a double quote, after its flags', 'a +/}">a/b"'],
+      ['a quote', 'a +/}it/\'s'],
+      ['a name, after whitespace', 'a +/}and/ or'],
+      ['a number, after whitespace', 'a +/}c/ 2'],
+      ['a brace', 'a +/}a/{b}'],
+      ['an end tag', 'a +/}<b>/</b>'],
+      ['a start tag', 'a +/}a/<b>']
+    ])('reads a / written where a value is expected as an operator when the / closing its line is followed by what follows no value, %s', (_name, text) => {
+      expect(scanUpTo(text, 4).endsAt('}'.charCodeAt(0), '}')).toBe(true);
+    });
+
+    it('is in a regular expression literal from the / opening it to the one closing it', () => {
+      const text = 'f(/a,b/, c)';
+
+      expect([2, 3, 6, 7].map(end => scanUpTo(text, end).isCode)).toEqual([true, false, false, true]);
+      expect([3, 6, 11].map(end => scanUpTo(text, end).isTopLevel)).toEqual([false, false, true]);
       expect(scanUpTo(text, 4).endsAt(','.charCodeAt(0), ',)')).toBe(false);
-      expect(scanUpTo('/a, b/, c', 6).endsAt(','.charCodeAt(0), ',)')).toBe(true);
+      expect(scanUpTo('/a,b/, c', 5).endsAt(','.charCodeAt(0), ',)')).toBe(true);
     });
   });
 

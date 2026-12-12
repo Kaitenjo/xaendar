@@ -218,8 +218,29 @@ describe('Parser', () => {
   it.each([
     ['<p>{ a + / }</p>', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 9, 10],
     ['<a href="{ /users }">Users</a>', '\'/users\' is not a valid expression: Unterminated regular expression literal.', 11, 17],
-    ['<img alt="{ a + / }" />', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 16, 17]
+    ['<img alt="{ a + / }" />', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 16, 17],
+    ['<a href="{ /users }" title="a/b">Users</a>', '\'/users\' is not a valid expression: Unterminated regular expression literal.', 11, 17],
+    ['<a title="{ /users }" href="/docs/intro">Users</a>', '\'/users\' is not a valid expression: Unterminated regular expression literal.', 12, 18],
+    ['<p>Path: { /home }, see <a href="/docs">docs</a></p>', '\'/home\' is not a valid expression: Unterminated regular expression literal.', 11, 16],
+    ['<p title="{ a ? / : b }" alt="{ c/d }"></p>', '\'a ? / : b\' is not a valid expression: Unterminated regular expression literal.', 16, 21],
+    ['<p>{ a + / }<b>/</b></p>', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 9, 10],
+    ['<p>{ a + / } see http://x.org</p>', '\'a + /\' is not a valid expression: Unterminated regular expression literal.', 9, 10]
+  ])('reports a / opening no regular expression literal where it is written, the whitespace of the template ending the literal: %s', (template, detail, start, end) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail, span: { start, end } }));
+  });
+
+  it.each([
+    ['<p>{a+/}</p>', '\'a+/\' is not a valid expression: Unterminated regular expression literal.', 6, 7],
+    ['<img alt="{a+/}"/>', '\'a+/\' is not a valid expression: Unterminated regular expression literal.', 13, 14],
+    ['<p>{a+/}</p\n>', 'Tag close name cannot contain spaces', 8, 11]
   ])('reports a / opening no regular expression literal where it is written, the tag closing its line read as a tag: %s', (template, detail, start, end) => {
+    expect(() => parse(template)).toThrow(expect.objectContaining({ detail, span: { start, end } }));
+  });
+
+  it.each([
+    ['<a href="{/users}">a/b</a>', '\'/users\' is not a valid expression: Unterminated regular expression literal.', 10, 16],
+    ['<p>{a+/}<b>/</b></p>', '\'a+/\' is not a valid expression: Unterminated regular expression literal.', 6, 7]
+  ])('reports a / opening no regular expression literal where it is written, the / closing its line followed by what follows no value: %s', (template, detail, start, end) => {
     expect(() => parse(template)).toThrow(expect.objectContaining({ detail, span: { start, end } }));
   });
 
