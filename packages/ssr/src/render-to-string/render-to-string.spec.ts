@@ -1033,9 +1033,9 @@ describe('renderToString', () => {
         public color = 'red} p {color: blue';
       }
       customElements.define('breaking-card', BreakingElement);
-      _defineServerRender(BreakingElement, await compile('<p style.width="{ \'1px\' }" style.color="{ color }"></p><i style.color="{ color }"></i>'));
+      _defineServerRender(BreakingElement, await compile('<p style.width="{ \'1px\' }" style.color="{ color }"></p><i style.color="{ color }"></i><b style="color: {red}"></b>'));
 
-      expect(await renderToString(BreakingElement)).toBe(`<breaking-card><template shadowrootmode="open">${serverStyle('', 'width: 1px;')}<p data-xd-style="0"></p><i></i></template></breaking-card>`);
+      expect(await renderToString(BreakingElement)).toBe(`<breaking-card><template shadowrootmode="open">${serverStyle('', 'width: 1px;')}<p data-xd-style="0"></p><i></i><b></b></template></breaking-card>`);
     });
   });
 
