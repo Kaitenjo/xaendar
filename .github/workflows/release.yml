@@ -1,7 +1,13 @@
 # Releases the @xaendar packages, the VS Code extension and the tag of the version, run by hand from the Actions tab
-# (or the GitHub app): it runs `npm run deploy` (schematics/src/deploy.ts), the same steps as a release from a computer.
+# (or the GitHub app): it runs `npm run deploy` (schematics/src/deploy.ts), the same steps as a release from a computer,
+# in two jobs. The job `checks`, whose token only reads, runs the checks running the code of the repository and every
+# tool it tests with (lint, type-checks, tests, the server of the Claude plugin); the job `release`, which can push and
+# publish, then runs deploy with --skip-checks on the same commit, leaving those checks out.
 #
 # Set up once:
+# - The environment release: deployment branches restricted to main (Settings → Environments → release → Deployment
+#   branches and tags → Selected branches and tags: main). The `if` on main below is in this file, which a branch can
+#   change: only the environment keeps a workflow started from another branch from publishing.
 # - npm: a trusted publisher for each published @xaendar package (npmjs.com → package → Settings → Trusted publishing →
 #   GitHub Actions: owner Kaitenjo, repository xaendar, workflow release.yml, environment release). npm then
 #   authenticates this workflow through OIDC (`id-token: write`): no npm token is stored anywhere.
@@ -27,8 +33,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The checks of deploy running the code of the repository, its specs and the tools they load: no environment, no
+  # secret, a token that only reads, and no git credential left in the checkout. The commit checked out is the one the
+  # workflow started from, as in the job release
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Releases only from main
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/docs/package-lock.json
+
+      # The npm of the job release
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      # The site too: the specs are type-checked with it
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix src/docs
+
+      - name: Build the schematics
+        run: npm run build:schematics
+
+      - name: Lint
+        run: npm run lint
+
+      # The plugin is installed from the repository: its server must be the one the sources build
+      - name: Check the language server of the Claude plugin
+        run: npm run check:claude-plugin
+
+      - name: Type-check the specs
+        run: npm run typecheck:specs
+
+      - name: Run the tests
+        run: node node_modules/vitest/vitest.mjs run
+
+      - name: Type-check the packages
+        run: npm run typecheck:projects
+
   release:
     name: Release
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: release
@@ -59,10 +119,9 @@ jobs:
       - name: Update npm
         run: npm install --global npm@12.2.3
 
+      # Not the site: only the type-check of the specs, in the job checks, needs it
       - name: Install
-        run: |
-          npm ci --ignore-scripts
-          npm ci --ignore-scripts --prefix src/docs
+        run: npm ci --ignore-scripts
 
       # The commit and the tag of the release are the owner's, as every commit of the repository (CLAUDE.md)
       - name: Configure git
@@ -70,9 +129,10 @@ jobs:
           git config user.name "Kaitenjo"
           git config user.email "61583183+Kaitenjo@users.noreply.github.com"
 
-      # The input reaches the script through the environment, never pasted into the command
+      # The input reaches the script through the environment, never pasted into the command. The checks the job checks
+      # ran are left out
       - name: Release
-        run: npm run deploy -- "--bump=$BUMP"
+        run: npm run deploy -- "--bump=$BUMP" --skip-checks
         env:
           BUMP: ${{ inputs.bump }}
 

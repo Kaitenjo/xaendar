@@ -24,35 +24,62 @@ const REPOSITORY_ROOT = resolve(SCHEMATICS_DIR, '..');
 const BUMPS = ['patch', 'minor', 'major', 'none'];
 
 /**
- * Reads the part of the version to increase from `--bump=patch|minor|major|none` (`npm run deploy -- --bump=minor`),
- * `patch` by default as the release always did. `none` releases the version already in the `package.json` files, to
- * finish a release stopped halfway: the steps skip what is already done (published packages, extension, commit, tag).
- *
- * Any other argument stops the release, since a mistyped one would release a patch: `--bump none`, `--bumb=none`, or
- * `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the `--`.
- *
- * @returns The value of `--bump` for `update-version`.
+ * The flag leaving out the checks the job `checks` of `release.yml` runs before the release, with a token that only
+ * reads.
  */
-function readBump(): string {
-  if (process.env['npm_config_bump'] !== undefined) {
-    console.error('❌ npm took --bump for itself: pass it after --, as in npm run deploy -- --bump=none');
-    process.exit(1);
+const SKIP_CHECKS = '--skip-checks';
+
+/**
+ * The arguments of the release.
+ */
+type DeployArguments = {
+  /**
+   * The part of the version to increase, or `none`.
+   */
+  bump: string;
+
+  /**
+   * Whether the checks already run on the same commit by the job `checks` of `release.yml` are left out.
+   */
+  skipChecks: boolean;
+};
+
+/**
+ * Reads the arguments of the release: the part of the version to increase from `--bump=patch|minor|major|none`
+ * (`npm run deploy -- --bump=minor`), `patch` by default as the release always did, and `--skip-checks`. `none` releases
+ * the version already in the `package.json` files, to finish a release stopped halfway: the steps skip what is already
+ * done (published packages, extension, commit, tag). `--skip-checks` leaves out the checks `release.yml` runs before,
+ * in a job of its own (see `listSteps`).
+ *
+ * Any other argument, or one given twice, stops the release, since a mistyped one would release a patch: `--bump none`,
+ * `--bumb=none`, or `npm run deploy --bump=none`, whose `--bump` npm keeps for itself (`npm_config_bump`) without the
+ * `--`, as it does with `--skip-checks` (`npm_config_skip_checks`).
+ *
+ * @returns The arguments.
+ */
+function readArguments(): DeployArguments {
+  for (const [name, variable] of [['--bump', 'npm_config_bump'], [SKIP_CHECKS, 'npm_config_skip_checks']]) {
+    if (process.env[variable] !== undefined) {
+      console.error(`❌ npm took ${name} for itself: pass it after --, as in npm run deploy -- --bump=none ${SKIP_CHECKS}`);
+      process.exit(1);
+    }
   }
 
   const args = process.argv.slice(2);
-  const others = args.filter(argument => !argument.startsWith('--bump='));
-  if (others.length || args.length > 1) {
-    console.error(`❌ Invalid arguments: ${args.join(' ')}\n   The release takes at most --bump=<value>, with one of ${BUMPS.join(', ')}`);
+  const bumps = args.filter(argument => argument.startsWith('--bump='));
+  const skips = args.filter(argument => argument === SKIP_CHECKS);
+  if (bumps.length > 1 || skips.length > 1 || bumps.length + skips.length !== args.length) {
+    console.error(`❌ Invalid arguments: ${args.join(' ')}\n   The release takes at most --bump=<value>, with one of ${BUMPS.join(', ')}, and ${SKIP_CHECKS}, each once`);
     process.exit(1);
   }
 
-  const bump = args.length ? args[0].slice('--bump='.length) : 'patch';
+  const bump = bumps.length ? bumps[0].slice('--bump='.length) : 'patch';
   if (!BUMPS.includes(bump)) {
     console.error(`❌ Invalid bump value: '${bump}'\n   Accepted values: ${BUMPS.join(', ')}`);
     process.exit(1);
   }
 
-  return bump;
+  return { bump, skipChecks: skips.length > 0 };
 }
 
 /**
@@ -90,19 +117,30 @@ function schematic(label: string, script: string, args: string[] = []): DeploySt
  * already done. The lockfile is updated only when it lags behind the version, the release having stopped before its
  * install: once the commit is made it carries the version, and an install could still change it.
  *
+ * With `skipChecks` the checks the job `checks` of `release.yml` runs on the same commit, with a token that only reads,
+ * are left out: the server of the Claude plugin, the type-checks and the tests, the ones running the code of the
+ * repository and every tool it tests with. The checks of where the release starts from and of the token of the
+ * extension read the state of the release, and the fixes of `check-dependencies` go into its commit: they stay.
+ *
  * @param bump - The part of the version to increase, or `none`.
+ * @param skipChecks - Whether the checks of the job `checks` are left out.
  * @returns The steps.
  */
-function listSteps(bump: string): DeployStep[] {
+function listSteps(bump: string, skipChecks: boolean): DeployStep[] {
   const checks: DeployStep[] = [
     schematic('Check where the release starts from', 'check-release', [`--bump=${bump}`]),
     schematic('Check the token of the VS Code extension', 'publish-extension', ['--check']),
-    schematic('Check the dependencies of the packages', 'check-dependencies'),
-    schematic('Check the language server of the Claude plugin', 'check-claude-plugin'),
-    schematic('Type-check the specs', 'typecheck-specs'),
-    { label: 'Run the tests', command: 'node', args: [resolve(REPOSITORY_ROOT, 'node_modules/vitest/vitest.mjs'), 'run'], cwd: REPOSITORY_ROOT },
-    schematic('Type-check the packages', 'typecheck-projects')
+    schematic('Check the dependencies of the packages', 'check-dependencies')
   ];
+  if (!skipChecks) {
+    checks.push(
+      schematic('Check the language server of the Claude plugin', 'check-claude-plugin'),
+      schematic('Type-check the specs', 'typecheck-specs'),
+      { label: 'Run the tests', command: 'node', args: [resolve(REPOSITORY_ROOT, 'node_modules/vitest/vitest.mjs'), 'run'], cwd: REPOSITORY_ROOT },
+      schematic('Type-check the packages', 'typecheck-projects')
+    );
+  }
+
   const release: DeployStep[] = [
     schematic('Build the packages', 'build-projects'),
     schematic('Pack the packages', 'pack-projects'),
@@ -146,7 +184,8 @@ function runStep(step: DeployStep, index: number, count: number): void {
  * schematics are compiled first by the `deploy` script of the root `package.json`, which runs this one.
  */
 function deploy(): void {
-  const steps = listSteps(readBump());
+  const { bump, skipChecks } = readArguments();
+  const steps = listSteps(bump, skipChecks);
   for (let i = 0; i < steps.length; i++) {
     runStep(steps[i], i, steps.length);
   }
