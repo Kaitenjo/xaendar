@@ -181,7 +181,7 @@ sanitizeUrl(url: string | SafeUrl): string | null
 sanitizeResourceUrl(url: string | SafeUrl): string | null
 ```
 
-Angular's `sanitize(SecurityContext.URL | RESOURCE_URL, url)`, for URLs the code uses itself (`location.href`, `window.open`, a frame it creates): the URL, or `null` when it runs code (`javascript:`, `vbscript:`, non-media `data:`); `sanitizeResourceUrl` also gives `null` for an absolute URL whose origin is not in `security.trustedOrigins`. Always checked, whatever `security.urls`/`resourceUrls` ask. A `trustUrl` value passes `sanitizeUrl`, a `trustResourceUrl` value both.
+Angular's `sanitize(SecurityContext.URL | RESOURCE_URL, url)`, for URLs the code uses itself (`location.href`, `window.open`, a frame it creates): the URL, or `null` when it runs code (`javascript:`, `vbscript:`, non-media `data:`); `sanitizeResourceUrl` also gives `null` for an absolute URL whose origin is not in `security.trustedOrigins` (`//host` read as `https:` whatever the page, as on the server). Always checked, whatever `security.urls`/`resourceUrls` ask. A `trustUrl` value passes `sanitizeUrl`, a `trustResourceUrl` value both.
 
 ### SafeUrl, SafeResourceUrl (types)
 
