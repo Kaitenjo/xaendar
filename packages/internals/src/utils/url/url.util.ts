@@ -220,6 +220,10 @@ export function isResourceUrlAttribute(tagName: string, name: string): boolean {
  * not one of the trusted ones, a URL running code (`javascript:`, `data:`), whose origin is none, included. A relative
  * URL loads from the origin of the page, and is trusted. The URL is read as the browser reads it (see {@link cleanUrl}).
  *
+ * N.B. Deliberate: a URL starting with `//` is read as `https:`, whatever the scheme of the page, which the server does
+ * not know. The client, the server and `sanitizeHtml` thus keep the same URLs; an `http:` origin (local development) is
+ * trusted for the URLs writing their scheme (`http://localhost:5000/frame.html`), never for `//localhost:5000/…`.
+ *
  * @param url - The URL, as an attribute holds it.
  * @param trustedOrigins - The origins trusted, as `URL.origin` writes them (`https://cdn.example.com`).
  * @returns `true` for a URL loading from an origin that is not trusted.

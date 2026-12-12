@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanUrl, everySrcsetUrl, holdsUnsafeUrl, holdsUrls, isMediaDataUrl, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, isUrlAttribute, readUrlOrigin, readUrlScheme } from './url.util';
 
 const TAB = String.fromCharCode(9);
@@ -150,6 +150,20 @@ describe('isUntrustedResourceUrl()', () => {
     ['data:text/html,<p>']
   ])('does not trust %j', url => {
     expect(isUntrustedResourceUrl(url, trusted)).toBe(true);
+  });
+
+  describe('on a page served over http', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('reads a URL starting with // as https:, as the server does: an http origin is trusted for the URLs writing their scheme', () => {
+      vi.stubGlobal('location', { protocol: 'http:' });
+
+      expect(isUntrustedResourceUrl('//localhost:5000/x', ['http://localhost:5000'])).toBe(true);
+      expect(isUntrustedResourceUrl('http://localhost:5000/x', ['http://localhost:5000'])).toBe(false);
+      expect(isUntrustedResourceUrl('//cdn.example.com/x', ['https://cdn.example.com'])).toBe(false);
+    });
   });
 });
 
