@@ -328,6 +328,11 @@ a.card:hover {
   border-color: transparent;
   background: var(--xd-gradient);
   color: #fff;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.button--primary:hover {
+  background-color: color-mix(in oklab, var(--xd-gradient), black 30%);
 }
 
 /* A button styled as the links above, such as the one reloading the site when the texts of a page cannot be loaded */

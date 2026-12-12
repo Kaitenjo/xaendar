@@ -11,7 +11,7 @@ export type CodeLang = 'ts' | 'html' | 'css' | 'json' | 'bash' | 'text' | 'error
  * (`object.member`), `param` a parameter,
  * `const` a name declared by `const`, `prim` a primitive type, `op` an operator, `br1`…`br3` the brackets, by depth.
  */
-type TokenClass = 'com' | 'str' | 'num' | 'kw' | 'fn' | 'type' | 'dec' | 'punc' | 'tag' | 'attr' | 'ctl' | 'dir' | 'evt' | 'interp' | 'prop' | 'sel'
+type TokenClass = 'com' | 'str' | 'num' | 'kw' | 'fn' | 'type' | 'dec' | 'punc' | 'tag' | 'tag-cus' |'attr' | 'ctl' | 'dir' | 'evt' | 'interp' | 'prop' | 'sel'
   | 'var' | 'field' | 'key' | 'member' | 'param' | 'const' | 'prim' | 'op' | 'br1' | 'br2' | 'br3';
 
 /**
@@ -278,6 +278,7 @@ function regexAllowed(lexemes: Lexeme[]): boolean {
 function lex(code: string): Lexeme[] {
   const lexemes = new Array<Lexeme>();
   let position = 0;
+
   while (position < code.length) {
     if (code[position] === '`') {
       const end = templateEnd(code, position);
@@ -285,6 +286,7 @@ function lex(code: string): Lexeme[] {
       position = end;
       continue;
     }
+
     if (code[position] === '/' && regexAllowed(lexemes)) {
       TS_REGEX_RE.lastIndex = position;
       const regex = TS_REGEX_RE.exec(code);
@@ -294,8 +296,10 @@ function lex(code: string): Lexeme[] {
         continue;
       }
     }
+
     TS_LEXEME_RE.lastIndex = position;
     const match = TS_LEXEME_RE.exec(code);
+
     if (match) {
       const group = match.findIndex((value, index) => index > 0 && value !== undefined);
       lexemes.push({ kind: LEXEME_GROUPS[group - 1]!, text: match[0] });
@@ -305,6 +309,7 @@ function lex(code: string): Lexeme[] {
       position++;
     }
   }
+
   return lexemes;
 }
 
@@ -1072,7 +1077,7 @@ function highlightTemplate(code: string): string {
    */
   const tag = (): void => {
     const name = /^<\/?\s*[^\s/>(]*/.exec(code.slice(position))![0];
-    out = `${out}${token('punc', name.startsWith('</') ? '</' : '<')}${token('tag', name.replace(/^<\/?/, ''))}`;
+    out = `${out}${token('punc', name.startsWith('</') ? '</' : '<')}${token(name.includes('-') ? 'tag-cus' : 'tag', name.replace(/^<\/?/, ''))}`;
     position += name.length;
     if (code[position] === '(') {
       const end = findClosing(code, position, '(', ')');

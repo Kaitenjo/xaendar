@@ -29,10 +29,11 @@
   border-color: transparent;
   background: var(--xd-gradient);
   color: #fff;
+  transition: background-color 0.15s ease-in-out;
 }
 
 :host([variant='primary']:hover) {
-  filter: brightness(1.1);
+  background-color: color-mix(in oklab, var(--xd-gradient), black 30%);
 }
 
 :host([disabled]) {

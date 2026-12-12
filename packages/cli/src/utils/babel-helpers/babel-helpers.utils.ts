@@ -13,6 +13,24 @@ export const BABEL_HELPERS_MODULE = 'virtual:xaendar-babel-helpers';
 const DECORATOR_HELPERS = ['applyDecs2311', 'checkInRHS', 'identity', 'setFunctionName', 'toPrimitive', 'toPropertyKey'];
 
 /**
+ * Creates the plugin of Vite giving the modules transpiled by Babel the module {@link BABEL_HELPERS_MODULE}: the helpers
+ * of the decorators, as Babel writes them.
+*
+* @returns The plugin.
+*/
+export function createBabelHelpersPlugin(): Plugin {
+  return {
+    name: 'xaendar:babel-helpers',
+    resolveId(source) {
+      return source === BABEL_HELPERS_MODULE ? `\0${BABEL_HELPERS_MODULE}` : null;
+    },
+    load(id) {
+      return id === `\0${BABEL_HELPERS_MODULE}` ? buildExternalHelpers(DECORATOR_HELPERS, 'module') : null;
+    }
+  };
+}
+
+/**
  * The Babel plugin making the modules it transpiles import the helpers of the decorators from
  * {@link BABEL_HELPERS_MODULE}, where Babel would declare a copy of them in each module declaring a decorated class
  * (about 5 kB each). The other helpers stay in the modules, as Babel writes them.
@@ -26,24 +44,6 @@ export function importBabelHelpers(api: PluginAPI): PluginObject {
     pre(file) {
       const imported = new Map<string, BabelTypes.Identifier>();
       file.set('helperGenerator', (name: string) => (DECORATOR_HELPERS.includes(name) ? importHelper(file, name, imported, api.types) : undefined));
-    }
-  };
-}
-
-/**
- * Creates the plugin of Vite giving the modules transpiled by Babel the module {@link BABEL_HELPERS_MODULE}: the helpers
- * of the decorators, as Babel writes them.
- *
- * @returns The plugin.
- */
-export function createBabelHelpersPlugin(): Plugin {
-  return {
-    name: 'xaendar:babel-helpers',
-    resolveId(source) {
-      return source === BABEL_HELPERS_MODULE ? `\0${BABEL_HELPERS_MODULE}` : null;
-    },
-    load(id) {
-      return id === `\0${BABEL_HELPERS_MODULE}` ? buildExternalHelpers(DECORATOR_HELPERS, 'module') : null;
     }
   };
 }

@@ -57,6 +57,7 @@
   font: 500 0.75rem/1.5 var(--xd-font);
   white-space: nowrap;
   cursor: pointer;
+  transition: ease-in-out border-color .15s, ease-in-out color .15s;
 }
 
 .toggle:hover {

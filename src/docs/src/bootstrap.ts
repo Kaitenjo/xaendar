@@ -2,7 +2,6 @@ import { inject, provideInitializer, provideRoot } from '@xaendar/di';
 import { I18nService } from './core/i18n/i18n.service';
 import { PagesService } from './core/pages/pages.service';
 import { RouterService } from './core/router/router.service';
-import { ThemeService } from './core/theme/theme.service';
 
 /*
   The root of the document creates the services the components inject, and its initializer prepares them, so that
@@ -36,4 +35,3 @@ await provideRoot([
 ]);
 await import('./shell/docs-app/docs-app.xd.component');
 inject(document, RouterService).followLocation();
-inject(document, ThemeService).followDocument();

@@ -81,6 +81,12 @@
   cursor: pointer;
   opacity: 0;
   transition: opacity .15s ease;
+  transition: ease-in-out border-color .15s, ease-in-out color .15s;
+}
+
+.copy:hover {
+  color: var(--xd-accent);
+  border-color: var(--xd-accent);
 }
 
 .box--captioned .copy {
@@ -142,6 +148,7 @@
 .tok-dec { color: var(--tok-dec); }
 .tok-punc { color: var(--tok-punc); }
 .tok-tag { color: var(--tok-tag); }
+.tok-tag-cus { color: var(--tok-tag-cus); }
 .tok-attr { color: var(--tok-attr); }
 .tok-ctl { color: var(--tok-ctl); font-weight: 600; }
 .tok-dir { color: var(--tok-dir); font-weight: 600; }
@@ -162,5 +169,5 @@
 .tok-br3 { color: var(--tok-br3); }
 
 .box--bare .pre {
-  max-height: 28rem;
+  height: 28rem;
 }

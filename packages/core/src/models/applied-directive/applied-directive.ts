@@ -10,8 +10,8 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
  *
  * N.B. Deliberate, to save memory: one cleanup object per directive, holding the directive alone, since the directive
  * holds its element, registered in the context and disposed with `dispose()`, instead of an arrow capturing the element
- * and the directive, which cost every directive a function and two contexts. The directive itself cannot be the
- * cleanup: its class is written by the application, whose members could be taken for the ones the cleanups are told
+ * and the directive, which cost every directive a function and two contexts. 
+ * The directive itself cannot be the cleanup: its class is written by the application, whose members could be taken for the ones the cleanups are told
  * apart by. Do not register a closure per directive.
  */
 export class AppliedDirective {

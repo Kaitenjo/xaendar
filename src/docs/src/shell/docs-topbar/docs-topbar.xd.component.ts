@@ -7,7 +7,6 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import type { Lang } from '../../core/router/route-hash.utils';
 import { LANGS } from '../../core/router/route-hash.utils';
 import { RouterService } from '../../core/router/router.service';
-import { ThemeService } from '../../core/theme/theme.service';
 
 /**
  * The top bar: logo, search, language and theme switches, the link to the GitHub repository, and the menu
@@ -29,11 +28,6 @@ export class DocsTopbarComponent extends CustomElement {
    */
   @Inject(RouterService)
   public accessor router!: RouterService;
-  /**
-   * The color theme of the documentation, injected at the first read.
-   */
-  @Inject(ThemeService)
-  public accessor theme!: ThemeService;
   /**
    * Emitted when the menu button is pressed.
    */
