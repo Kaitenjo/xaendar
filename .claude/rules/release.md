@@ -17,7 +17,8 @@ npm run build:projects      # each package into dist/@xaendar/<name> by "xaendar
                             # (directives, forms: with their manifest; built in a workspace of their own, then moved)
 npm run typecheck:projects  # each package with its tsconfig.typecheck.json
 npm run check:dependencies  # depcheck across packages: a dependency no file imports itself is removed (the peers
-                            # of an imported package do not count; bin/, the unpublished launcher, is left out)
+                            # of an imported package do not count, its @types/<name> does; the bin/ folder at the root
+                            # of a package, the unpublished launcher, is left out)
 npm run check:claude-plugin # the committed server of the Claude plugin is the one the sources build
 npm run deploy              # a release (normally run by release.yml, see below)
 ```
