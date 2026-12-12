@@ -6,13 +6,14 @@ import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizer } from '../../types/html-sanitizer.type';
 import { TemplateContentCheck } from '../../models/template-content-check/template-content-check.model';
-import { renderHtml } from '../../utils/inner-html/inner-html.utils';
+import { releaseHtml, renderHtml } from '../../utils/inner-html/inner-html.utils';
 
 /**
  * Renders an HTML as the content of the element it is applied to, which an interpolation, writing text, cannot do: the
  * equivalent of `[innerHTML]` of Angular. The element holds nothing else: write it empty, as a content the template
  * gave it would be replaced by the next HTML (in development, an error tells). The HTML is rendered again whenever it
- * changes, and on the server it is written into the page.
+ * changes, and on the server it is written into the page. A conditional binding that stops applying the directive
+ * empties the element, while an element the template removes keeps its HTML, during its exit animation too.
  *
  * The HTML is sanitized by default, as Angular does (see `sanitizeHtml`): the elements, the attributes and the URLs that
  * can run code are removed. `options` changes what is kept, `sanitizer` replaces the sanitizer with one of the
@@ -63,8 +64,8 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
   @Event()
   public accessor sanitized!: Output<HtmlSanitizeReport>;
   /**
-   * In development, what finds the content the template gives the element, until the template rendered it: `null`
-   * afterwards.
+   * In development, what finds the content the template gives the element, until the template rendered it or the
+   * directive stops: `null` afterwards.
    */
   private _check: TemplateContentCheck | null = null;
 
@@ -91,10 +92,22 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
     if (_DEV_MODE) {
       const check = this._check = new TemplateContentCheck(this.element);
       queueMicrotask(() => {
-        this._check = null;
-        check.assert();
+        // Stopped meanwhile, the directive no longer renders into the element: the content it holds is not its own
+        if (this._check === check) {
+          this._check = null;
+          check.assert();
+        }
       });
     }
+  }
+
+  /**
+   * Empties the element when a conditional binding no longer applies the directive while the element stays (see
+   * `releaseHtml`), and stops the check of the content the template gives it.
+   */
+  public onDestroy(): void {
+    this._check = null;
+    releaseHtml(this.element);
   }
 
   /**

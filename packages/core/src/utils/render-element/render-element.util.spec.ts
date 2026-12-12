@@ -47,6 +47,7 @@ function childrenOf(context: Context): Context[] {
   return children;
 }
 const {
+  _leavingBranch,
   _removeAttribute,
   _renderBoundElement,
   _renderDirectiveElement,
@@ -1196,6 +1197,29 @@ describe('_renderElement', () => {
       expect(dispose).toHaveBeenCalledTimes(2);
       expect(unbound).toEqual(['data-a', 'data-b', 'data-c']);
       dispose.mockRestore();
+    });
+
+    it('tells the directives of a branch stopping that the branch is left only while the conditional binding clears it, not when the scope of the element is cleared', async () => {
+      const seen = new Array<boolean>();
+      _defineDirective('branchLeft', class extends CustomDirective {
+        public onDestroy(): void {
+          seen.push(_leavingBranch());
+        }
+      });
+      const enabled = signal(true);
+      const context = createRoot();
+      render(document.createElement('div'), context, { conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'branchLeft' }] })] });
+      expect(_leavingBranch()).toBe(false);
+
+      enabled.set(false);
+      await flush();
+      expect(seen).toEqual([true]);
+      expect(_leavingBranch()).toBe(false);
+
+      enabled.set(true);
+      await flush();
+      clear(context);
+      expect(seen).toEqual([true, false]);
     });
 
     describe('a directive of a branch leaving with onLeave', () => {

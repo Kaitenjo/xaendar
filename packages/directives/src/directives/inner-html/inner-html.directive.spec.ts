@@ -8,7 +8,8 @@ await vi.hoisted(async () => {
 
 // The namespace keeps the type of the symbol, which destructuring widens
 const core = await import('@xaendar/core');
-const { _resolveDirective, _setInput, CustomDirective } = core;
+const { _renderElement, _resolveDirective, _scope, _setInput, _setReactiveInput, CustomDirective } = core;
+const { signal } = await import('@xaendar/core/signals');
 const { InnerHtmlDirective } = await import('./inner-html.directive');
 const { trustHtml } = await import('../../utils/trust-html/trust-html.utils');
 
@@ -86,6 +87,48 @@ describe('InnerHtmlDirective', () => {
     empty.element.append('added later, by the application');
     await flush();
     expect(empty.element.innerHTML).toBe('<b>d</b>');
+  });
+
+  it('stops the check of the content the template gives the element once it stops before the check runs', () => {
+    const checks = new Array<VoidFunction>();
+    vi.stubGlobal('queueMicrotask', (check: VoidFunction) => checks.push(check));
+    const { directive, element } = apply({ html: '<b>a</b>' });
+
+    directive.onInit();
+    directive.onDestroy();
+    element.append('the content of the template, the directive no longer applied');
+
+    expect(checks[0]).not.toThrow();
+  });
+
+  it('empties its element when a conditional binding stops applying it, and renders the current HTML once applied again', async () => {
+    const enabled = signal(true);
+    const body = signal('<b>rich</b>');
+    const parent = document.body.appendChild(document.createElement('div'));
+    _renderElement(parent, _scope(null, { size: 6, nodes: 5 } as never), null, {
+      tagName: 'article',
+      slot: 5,
+      conditionalBindings: [{
+        branches: [{
+          condition: () => enabled(),
+          directives: [{ selector: 'innerHtml', attributes: [{ name: 'html', value: () => body(), setter: _setReactiveInput }] }]
+        }]
+      }]
+    });
+    const element = parent.firstElementChild!;
+    expect(element.innerHTML).toBe('<b>rich</b>');
+
+    enabled.set(false);
+    await flush();
+    expect(element.innerHTML).toBe('');
+    body.set('<i>other</i>');
+    await flush();
+    expect(element.innerHTML).toBe('');
+
+    enabled.set(true);
+    await flush();
+    expect(element.innerHTML).toBe('<i>other</i>');
+    parent.remove();
   });
 
   it('renders the HTML sanitized as it starts, and again when it changes', async () => {

@@ -1,3 +1,4 @@
+import { _leavingBranch } from '@xaendar/core';
 import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
@@ -50,6 +51,20 @@ export function renderHtml(element: Element, content: HtmlContent, options: Html
   const result = sanitizeHtmlWithReport(content, options);
   writeHtml(element, result.html, SANITIZED_HTML_POLICY);
   return result.report;
+}
+
+/**
+ * Empties the element `@@innerHtml` renders into once the directive stops, only when a conditional binding no longer
+ * applies it while the element stays in the DOM: an element removed, or leaving with `onLeave`, keeps its HTML until it
+ * is gone, as do the elements of a component the branch destroyed, and a hydration throwing leaves the DOM as it is.
+ * The custom elements of the HTML are disconnected with it. Emptying uses the policy `xaendar#inner-html`.
+ *
+ * @param element - The element.
+ */
+export function releaseHtml(element: Element): void {
+  if (_leavingBranch() && element.isConnected) {
+    writeHtml(element, '', SANITIZED_HTML_POLICY);
+  }
 }
 
 /**

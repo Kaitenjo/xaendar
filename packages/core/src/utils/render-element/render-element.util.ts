@@ -48,6 +48,12 @@ import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-
 import { connectChild } from '../try-scope/try-scope.util';
 
 /**
+ * Whether a conditional binding is clearing the branch it no longer applies, its element staying (see
+ * {@link _leavingBranch}).
+ */
+let leavingBranch = false;
+
+/**
  * Creates a DOM element, applies attributes and event listeners, appends it
  * to the parent, renders its children and registers cleanup functions in the current context.
  *
@@ -452,7 +458,14 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
 
   const { scope, target, bind } = run;
   run.current = selected;
-  clear(scope);
+  // The directives of the branch stop while their element stays, which they can tell (see `_leavingBranch`)
+  const previous = leavingBranch;
+  leavingBranch = true;
+  try {
+    clear(scope);
+  } finally {
+    leavingBranch = previous;
+  }
 
   /*
     Selected branch could be null if
@@ -467,6 +480,18 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
   }
 
   return true;
+}
+
+/**
+ * Tells whether a conditional binding is clearing the branch it no longer applies, while its element stays: `true` only
+ * while what the branch held stops (its directives, listeners and bindings). A directive undoing in its `onDestroy` what it wrote into its
+ * element (the HTML of `@@innerHtml`) tells so a branch left from the element removed, or leaving with `onLeave`, which
+ * keeps what it shows until it is gone, and from a hydration throwing, which leaves the DOM as it is.
+ *
+ * @returns `true` while a branch no longer applied is cleared.
+ */
+export function _leavingBranch(): boolean {
+  return leavingBranch;
 }
 
 /**

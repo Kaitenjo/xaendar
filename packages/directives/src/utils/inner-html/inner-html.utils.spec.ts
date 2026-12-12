@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
+import type { _Context } from '@xaendar/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
 
 /**
  * A `TrustedHTML` of the fake Trusted Types of these specs: the HTML and the name of the policy that created it.
@@ -144,5 +150,97 @@ describe('renderHtml', () => {
 
     expect(assigned).toEqual([new FakeTrustedHtml('', SANITIZED_HTML_POLICY), new FakeTrustedHtml('', SANITIZED_HTML_POLICY)]);
     expect(createPolicy.mock.calls.map(([name]) => name)).toEqual([SANITIZED_HTML_POLICY]);
+  });
+});
+
+describe('releaseHtml', () => {
+  /**
+   * Lets the effects scheduled by a change run.
+   */
+  const flush = () => new Promise<void>(resolve => setTimeout(resolve));
+
+  /**
+   * Loads the modules again, along with the copy of `@xaendar/core` they import, and registers the directives of these
+   * specs: `releasing` calls `releaseHtml` as it stops, `leaving` registers an exit never settling with `onLeave`.
+   */
+  async function loadWithCore() {
+    const utils = await load();
+    const core = await import('@xaendar/core');
+    const { signal } = await import('@xaendar/core/signals');
+    core._defineDirective('releasing', class extends core.CustomDirective {
+      public onDestroy(): void {
+        utils.releaseHtml(this.element);
+      }
+    });
+    core._defineDirective('leaving', class extends core.CustomDirective {
+      public onInit(): void {
+        core.onLeave(this.element, () => new Promise<void>(() => undefined));
+      }
+    });
+    return { utils, core, signal };
+  }
+
+  /**
+   * Renders into a parent, in the document or not, an <article> holding an HTML, a conditional binding applying the
+   * directive `releasing` while the signal returned holds.
+   */
+  async function renderBranch(connected: boolean) {
+    const { utils, core, signal } = await loadWithCore();
+    const enabled = signal(true);
+    const parent = document.createElement('div');
+    if (connected) {
+      document.body.append(parent);
+    }
+
+    core._renderElement(parent, core._scope(null, { size: 6, nodes: 5 } as never), null, {
+      tagName: 'article',
+      slot: 5,
+      conditionalBindings: [{ branches: [{ condition: () => enabled(), directives: [{ selector: 'releasing' }] }] }]
+    });
+    const element = parent.firstElementChild!;
+    element.innerHTML = '<b>rich</b>';
+    return { utils, enabled, parent, element };
+  }
+
+  it('empties the element with the policy of the HTML sanitized once a conditional binding no longer applies the directive, the element staying', async () => {
+    const { createPolicy } = installTrustedTypes();
+    const { utils, enabled, parent, element } = await renderBranch(true);
+
+    enabled.set(false);
+    await flush();
+
+    expect(element.innerHTML).toBe('');
+    expect(createPolicy.mock.calls.map(([name]) => name)).toEqual([utils.SANITIZED_HTML_POLICY]);
+    parent.remove();
+  });
+
+  it('keeps the HTML of an element out of the document, as the ones of a component the branch destroyed', async () => {
+    const { enabled, element } = await renderBranch(false);
+
+    enabled.set(false);
+    await flush();
+
+    expect(element.innerHTML).toBe('<b>rich</b>');
+  });
+
+  it('keeps the HTML of an element a block removes, leaving with onLeave, whose directives stop while it stays', async () => {
+    const { core, signal } = await loadWithCore();
+    const shown = signal(true);
+    const parent = document.body.appendChild(document.createElement('div'));
+    const block = (parentNode: HTMLElement, parentContext: _Context, reference: Node | null) => {
+      const context = core._scope(parentContext, { size: 6, nodes: 5 } as never);
+      core._renderElement(parentNode, context, reference as Comment | null, { tagName: 'article', slot: 5, directives: [{ selector: 'leaving' }, { selector: 'releasing' }] });
+      (parentNode.querySelector('article') as Element).innerHTML = '<b>rich</b>';
+      return context;
+    };
+    core._if(parent, core._scope(null, { size: 8, nodes: 5, containers: 5 } as never), null, { branches: [{ condition: () => shown(), block }] });
+    const element = parent.querySelector('article')!;
+
+    shown.set(false);
+    await flush();
+
+    expect(element.isConnected).toBe(true);
+    expect(element.innerHTML).toBe('<b>rich</b>');
+    parent.remove();
   });
 });
