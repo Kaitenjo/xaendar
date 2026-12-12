@@ -6,11 +6,17 @@ import { RouterService } from '../../core/router/router.service';
 import { NAV } from '../../core/routes/routes';
 import { DocsSidenavComponent } from './docs-sidenav.xd.component';
 
+/**
+ * The router given to the root, displaying the home page until a spec makes it follow the location.
+ */
+let router: RouterService;
+
 // the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
 beforeAll(async () => {
   const i18n = new I18nService();
   await i18n.load('en');
-  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: new RouterService() }]);
+  router = new RouterService();
+  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: router }]);
 });
 
 afterAll(() => resetRoot());
@@ -42,5 +48,19 @@ describe('DocsSidenavComponent', () => {
 
     await click(root, '.back');
     expect(root.activeElement?.getAttribute('data-section')).toBe(section.key);
+  });
+
+  it('marks the link of the page displayed, and it alone, as the current page', async () => {
+    const root = createFixture(DocsSidenavComponent).element.shadowRoot!;
+    const current = (): string[] => [...root.querySelectorAll('[aria-current]')].map(link => `${link.getAttribute('href')} ${link.getAttribute('aria-current')}`);
+    location.hash = '#/en/installation';
+    router.followLocation();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(current()).toEqual(['#/en/installation page']);
+
+    // A page of a group, in the column of the pages
+    location.hash = '#/en/essentials/signals';
+    await new Promise(resolve => setTimeout(resolve));
+    expect(current()).toEqual(['#/en/essentials/signals page']);
   });
 });

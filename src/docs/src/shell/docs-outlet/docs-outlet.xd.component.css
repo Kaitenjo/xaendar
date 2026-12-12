@@ -1,0 +1,4 @@
+/* The outlet takes the focus only from code, when the reader moves to another page: no ring is drawn around the page */
+:host(:focus) {
+  outline: none;
+}

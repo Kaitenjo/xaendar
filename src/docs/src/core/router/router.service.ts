@@ -45,6 +45,10 @@ export class RouterService {
    * {@link followLocation}).
    */
   private readonly _fallbackLang = signal<Lang>('en');
+  /**
+   * Whether the reader moved to another page since the router follows the location (see {@link followLocation}).
+   */
+  private _navigated = false;
 
   /**
    * Reads the route the location of the browser asks for, which the router displays once it follows the location.
@@ -58,15 +62,29 @@ export class RouterService {
   /**
    * Makes the router follow the location of the browser, once the page the server rendered is hydrated: it displays the
    * route of the location, in the preferred language when the location does not specify one, and the next ones as the
-   * hash changes.
+   * hash changes. Another page is displayed from its top; a switch of language keeps the reader where they are.
    */
   public followLocation(): void {
     this._fallbackLang.set(this._readPreferredLang());
     this._hash.set(location.hash);
     globalThis.addEventListener('hashchange', () => {
+      const previous = this.path();
       this._hash.set(location.hash);
-      globalThis.scrollTo({ top: 0 });
+      if (this.path() !== previous) {
+        this._navigated = true;
+        globalThis.scrollTo({ top: 0 });
+      }
     });
+  }
+
+  /**
+   * Tells whether the page displayed was reached by the reader: the router followed a change of the location to another
+   * page since it follows it, rather than the page of the location the document was opened at.
+   *
+   * @returns `true` once the location changed to another page since {@link followLocation}.
+   */
+  public hasNavigated(): boolean {
+    return this._navigated;
   }
 
   /**

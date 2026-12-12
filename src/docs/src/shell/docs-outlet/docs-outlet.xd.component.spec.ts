@@ -7,17 +7,19 @@ import { RouterService } from '../../core/router/router.service';
 import { DocsOutletComponent } from './docs-outlet.xd.component';
 
 /**
- * The modules of the pages, given to the root.
+ * The texts, the router and the modules of the pages, given to the root.
  */
+let i18n: I18nService;
+let router: RouterService;
 let pages: PagesService;
 
 // the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them, and a
 // router following the location from the home page, loaded before the outlet as the bootstrap does
 beforeAll(async () => {
   location.hash = '';
-  const i18n = new I18nService();
+  i18n = new I18nService();
   await i18n.load('en');
-  const router = new RouterService();
+  router = new RouterService();
   pages = new PagesService();
   await pages.loadInitialPage(router.path());
   provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: router }, { token: PagesService, value: pages }]);
@@ -36,6 +38,16 @@ function heading(outlet: DocsOutletComponent): string | undefined {
   return outlet.shadowRoot!.firstElementChild?.shadowRoot?.querySelector('h1')?.textContent.trim();
 }
 
+/**
+ * Waits for the outlet to display a page, whose module the first load compiles.
+ *
+ * @param outlet - The outlet.
+ * @param title - The text of the main heading of the page.
+ */
+async function displayed(outlet: DocsOutletComponent, title: string): Promise<void> {
+  await vi.waitFor(() => expect(heading(outlet)).toBe(title), { timeout: 10_000 });
+}
+
 describe('DocsOutletComponent', () => {
   afterEach(() => {
     destroyFixtures();
@@ -46,14 +58,15 @@ describe('DocsOutletComponent', () => {
     const outlet = createFixture(DocsOutletComponent).element;
     location.hash = '#/en/home';
 
-    await vi.waitFor(() => expect(heading(outlet)).toBe('Page not found'));
+    await displayed(outlet, 'Page not found');
     expect(outlet.shadowRoot!.querySelector('page-not-found')).not.toBeNull();
+    expect(document.title).toBe('Page not found — Xaendar');
   });
 
   it('keeps the page of a symbol displaying it while the module of the next page loads', async () => {
     const outlet = createFixture(DocsOutletComponent).element;
     location.hash = '#/en/reference/api/core/signals/signal';
-    await vi.waitFor(() => expect(heading(outlet)).toBe('signal'));
+    await displayed(outlet, 'signal');
 
     const { promise, resolve } = Promise.withResolvers<void>();
     const loadPage = pages.loadPage.bind(pages);
@@ -67,6 +80,39 @@ describe('DocsOutletComponent', () => {
     expect(outlet.shadowRoot!.querySelector('page-reference-api-symbol')!.shadowRoot!.querySelector('.eyebrow')).toBeNull();
 
     resolve();
-    await vi.waitFor(() => expect(heading(outlet)).toBe('Computed signals'));
+    await displayed(outlet, 'Computed signals');
+  });
+
+  it('names the page displayed in the title of the document, in the current language', async () => {
+    const outlet = createFixture(DocsOutletComponent).element;
+    location.hash = '#/en/signals/computed';
+    await displayed(outlet, 'Computed signals');
+    expect(document.title).toBe('Computed signals — Xaendar');
+
+    await i18n.load('it');
+    expect(document.title).toBe('Signal derivati (computed) — Xaendar');
+    await i18n.load('en');
+
+    location.hash = '#/en/reference/api/core/signals/signal';
+    await displayed(outlet, 'signal');
+    expect(document.title).toBe('signal — Xaendar');
+  });
+
+  it('gives the focus to the page the reader moves to, and not to the one of the location the document was opened at', async () => {
+    const outlet = createFixture(DocsOutletComponent).element;
+    expect(outlet.getAttribute('tabindex')).toBe('-1');
+    location.hash = '#/en/signals/effects';
+    await displayed(outlet, 'Effects');
+    outlet.blur();
+
+    location.hash = '#/en/signals/untracked';
+    await displayed(outlet, 'Reading without tracking');
+    expect(document.activeElement).toBe(outlet);
+    outlet.blur();
+
+    vi.spyOn(router, 'hasNavigated').mockReturnValue(false);
+    location.hash = '#/en/signals/options';
+    await displayed(outlet, 'Signal options');
+    expect(document.activeElement).not.toBe(outlet);
   });
 });
