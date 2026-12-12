@@ -1,6 +1,7 @@
 import { parse } from '@babel/parser';
 import depcheck from 'depcheck';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
@@ -31,8 +32,9 @@ const deepCheckOptions = {
     '*.scss',
     '*.html',
     'vite.config.ts',
-    // The launcher of the CLI from its sources (bin/xd.mjs), which is not published
-    'bin'
+    // The launcher of the CLI from its sources (bin/xd.mjs), which is not published: only the folder at the root of a
+    // package, the patterns reading as the lines of a .gitignore
+    '/bin'
   ],
   detectors: [
     depcheck.detector.requireCallExpression,
@@ -59,9 +61,21 @@ function toPackageName(specifier: string): string {
 }
 
 /**
+ * Names the package of the types of another one on DefinitelyTyped, as `depcheck` does: `@types/node` for a module of
+ * Node, `@types/<scope>__<name>` for a package with a scope, `@types/<name>` otherwise.
+ *
+ * @param name - The name of the package.
+ * @returns The name of the package of its types.
+ */
+function toTypesPackageName(name: string): string {
+  return `@types/${isBuiltin(name) ? 'node' : name.startsWith('@') ? name.slice(1).replace('/', '__') : name}`;
+}
+
+/**
  * Creates the options of `depcheck` for a package, whose detectors record in `imported` the packages its files import
  * themselves: `depcheck` also counts as used the peers of every package a file imports (`vite` declares `tsx` as an
- * optional one), so a dependency only another one could need would never be found unused.
+ * optional one), so a dependency only another one could need would never be found unused. A file importing a package
+ * also uses the package of its types, as `depcheck` counts for a TypeScript file (`@types/foo` for `foo`).
  *
  * A Xaendar library (`xaendar.library`) is parsed with the decorators of the standard, `accessor` included, which the
  * TypeScript parser of `depcheck` (`decorators-legacy`) rejects.
@@ -74,7 +88,8 @@ function createCheckOptions(library: boolean, imported: Set<string>): depcheck.O
   const detectors = (deepCheckOptions.detectors as DetectorWithDependencies[]).map<DetectorWithDependencies>(detector => (node, deps) => {
     const names = detector(node, deps);
     for (const name of typeof names === 'string' ? [names] : names) {
-      imported.add(toPackageName(name));
+      const packageName = toPackageName(name);
+      imported.add(packageName).add(toTypesPackageName(packageName));
     }
 
     return names;
