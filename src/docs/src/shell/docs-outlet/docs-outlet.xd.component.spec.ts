@@ -6,6 +6,11 @@ import { PagesService } from '../../core/pages/pages.service';
 import { RouterService } from '../../core/router/router.service';
 import { DocsOutletComponent } from './docs-outlet.xd.component';
 
+/**
+ * The modules of the pages, given to the root.
+ */
+let pages: PagesService;
+
 // the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them, and a
 // router following the location from the home page, loaded before the outlet as the bootstrap does
 beforeAll(async () => {
@@ -13,7 +18,7 @@ beforeAll(async () => {
   const i18n = new I18nService();
   await i18n.load('en');
   const router = new RouterService();
-  const pages = new PagesService();
+  pages = new PagesService();
   await pages.loadInitialPage(router.path());
   provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: router }, { token: PagesService, value: pages }]);
   router.followLocation();
@@ -32,7 +37,10 @@ function heading(outlet: DocsOutletComponent): string | undefined {
 }
 
 describe('DocsOutletComponent', () => {
-  afterEach(() => destroyFixtures());
+  afterEach(() => {
+    destroyFixtures();
+    vi.restoreAllMocks();
+  });
 
   it('displays the not found page for the folder of a page that is not a path', async () => {
     const outlet = createFixture(DocsOutletComponent).element;
@@ -40,5 +48,25 @@ describe('DocsOutletComponent', () => {
 
     await vi.waitFor(() => expect(heading(outlet)).toBe('Page not found'));
     expect(outlet.shadowRoot!.querySelector('page-not-found')).not.toBeNull();
+  });
+
+  it('keeps the page of a symbol displaying it while the module of the next page loads', async () => {
+    const outlet = createFixture(DocsOutletComponent).element;
+    location.hash = '#/en/reference/api/core/signals/signal';
+    await vi.waitFor(() => expect(heading(outlet)).toBe('signal'));
+
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const loadPage = pages.loadPage.bind(pages);
+    vi.spyOn(pages, 'loadPage').mockImplementationOnce(async target => {
+      await promise;
+      await loadPage(target);
+    });
+    location.hash = '#/en/signals/computed';
+    await new Promise(resolveTimeout => setTimeout(resolveTimeout));
+    expect(heading(outlet)).toBe('signal');
+    expect(outlet.shadowRoot!.querySelector('page-reference-api-symbol')!.shadowRoot!.querySelector('.eyebrow')).toBeNull();
+
+    resolve();
+    await vi.waitFor(() => expect(heading(outlet)).toBe('Computed signals'));
   });
 });

@@ -6,9 +6,10 @@ import { RouterService } from '../../core/router/router.service';
 
 /**
  * Renders the page being read: a `@switch` on the page of the path picks its component. The module of a page is loaded
- * before its element is rendered, so the bindings reach its inputs; the previous page stays in place until then.
- * Pages are not rendered again when the language changes: their texts follow it on their own, and neither is the page
- * of the symbols when another symbol is displayed.
+ * before its element is rendered, so the bindings reach its inputs; the previous page stays in place until then. The
+ * page of the symbols reads the path it displays from its input, bound to {@link ready}, not to the path of the router,
+ * so that it keeps its symbol meanwhile. Pages are not rendered again when the language changes: their texts follow it
+ * on their own, and neither is the page of the symbols when another symbol is displayed.
  */
 @WebComponent({
   selector: 'docs-outlet',

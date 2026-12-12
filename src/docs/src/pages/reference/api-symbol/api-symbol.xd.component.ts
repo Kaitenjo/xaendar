@@ -1,4 +1,5 @@
-import { WebComponent } from '@xaendar/core';
+import { Property, WebComponent } from '@xaendar/core';
+import type { InputSignal } from '@xaendar/core/signals';
 import { computed, signal, untracked } from '@xaendar/core/signals';
 import type { PagePath } from '../../../core/routes/routes';
 import { API_REFERENCE_PATH } from '../../../core/routes/routes';
@@ -83,6 +84,8 @@ type SymbolView = {
 /**
  * The page of a symbol of the API reference, below `reference/api`: the path names the package and the symbol, as in
  * `reference/api/core/signals/signal`. Its texts are loaded with the page, separately from the messages of the site.
+ * It reads the path from its input, which the outlet binds to the path it displays rather than the one of the router:
+ * the page keeps its symbol while the outlet loads the module of the next page, instead of finding no symbol there.
  */
 @WebComponent({
   selector: 'page-reference-api-symbol',
@@ -90,6 +93,11 @@ type SymbolView = {
   templateUrl: './api-symbol.xd.component.html'
 })
 export class ReferenceApiSymbolPage extends PageElement {
+  /**
+   * The path of the symbol displayed, as in `reference/api/core/signals/signal`.
+   */
+  @Property('')
+  public accessor path!: InputSignal<string>;
   /**
    * The link back to the API reference.
    */
@@ -145,7 +153,7 @@ export class ReferenceApiSymbolPage extends PageElement {
    * @returns The symbol of the path with its package, `undefined` if no symbol has the path.
    */
   private _computeEntry(): ApiSymbolEntry | undefined {
-    return findApiSymbol(this.router.path());
+    return findApiSymbol(this.path());
   }
 
   /**
