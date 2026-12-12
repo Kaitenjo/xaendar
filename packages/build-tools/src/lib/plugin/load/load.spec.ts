@@ -87,7 +87,7 @@ function createPluginContext(consumer: 'client' | 'server' = 'client'): PluginCo
 }
 
 async function load(state: XaendarPluginState, ctx: PluginContext, id: string) {
-  return await createLoadHook(state).call(ctx, id);
+  return await createLoadHook(state).call(ctx, id, { rawId: id, attributes: {} });
 }
 
 beforeEach(() => {

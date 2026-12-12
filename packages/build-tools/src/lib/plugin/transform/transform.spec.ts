@@ -123,6 +123,10 @@ const compileTypeCheck: (input: string, options: Pick<CompileOptions, 'baseDir' 
  * Path of the component file the tests transform.
  */
 const COMPONENT_PATH = '/src/foo/foo.xd.component.ts';
+/**
+ * The options Vite gives the transform hook with a module, which the hook does not read.
+ */
+const TRANSFORM_OPTIONS = { moduleType: 'ts' as const, rawId: COMPONENT_PATH, attributes: {} };
 const SPAN = { start: 0, end: 0 };
 
 /**
@@ -252,7 +256,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
+    const result = await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(result).toBe('const x = 1;');
     expect(readFile).not.toHaveBeenCalled();
@@ -263,7 +267,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'import { WebComponent } from "@xaendar/core";', '/src/foo/util.ts', undefined);
+    const result = await hook.call(createPluginContext(), 'import { WebComponent } from "@xaendar/core";', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(result).toBe('import { WebComponent } from "@xaendar/core";');
     expect(readFile).toHaveBeenCalledWith('/src/foo/util.ts', 'utf8');
@@ -279,7 +283,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    expect(await hook.call(createPluginContext(), 'export class A extends WebComponent {} export class B extends Directive {}', id, undefined)).toBeNull();
+    expect(await hook.call(createPluginContext(), 'export class A extends WebComponent {} export class B extends Directive {}', id, TRANSFORM_OPTIONS)).toBeNull();
     expect(readFile).not.toHaveBeenCalled();
     expect(TypeCheckQueue).not.toHaveBeenCalled();
     expect(state.logError).not.toHaveBeenCalled();
@@ -288,10 +292,10 @@ describe('createTransformHook()', () => {
   it('registers, in the dev server, the files each environment transforms, without the query of their module', async () => {
     const hook = createTransformHook(createState());
 
-    await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
-    await hook.call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', undefined);
-    await hook.call(createPluginContext('server'), 'const x = 1;', '/src/entry-server.ts', undefined);
-    await hook.call(createPluginContext(), '', '\0virtual:thing.ts', undefined);
+    await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
+    await hook.call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', TRANSFORM_OPTIONS);
+    await hook.call(createPluginContext('server'), 'const x = 1;', '/src/entry-server.ts', TRANSFORM_OPTIONS);
+    await hook.call(createPluginContext(), '', '\0virtual:thing.ts', TRANSFORM_OPTIONS);
 
     expect(isTransformedFile('client', '/src/foo/util.ts')).toBe(true);
     expect(isTransformedFile('client', '/src/foo/notes.txt')).toBe(true);
@@ -306,8 +310,8 @@ describe('createTransformHook()', () => {
     const state = createState();
     state.isBuild = true;
 
-    await createTransformHook(state).call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
-    await createTransformHook(state).call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', undefined);
+    await createTransformHook(state).call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
+    await createTransformHook(state).call(createPluginContext(), 'export default "";', '/src/foo/notes.txt?raw', TRANSFORM_OPTIONS);
 
     expect(isTransformedFile('client', '/src/foo/util.ts')).toBe(false);
     expect(isTransformedFile('client', '/src/foo/notes.txt')).toBe(false);
@@ -319,7 +323,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'WebComponent(A)', '/src/foo/util.ts', undefined);
+    const result = await hook.call(createPluginContext(), 'WebComponent(A)', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(state.logError).toHaveBeenCalledWith('', 'A must be declared in a file ending with .xd.component.ts - /src/foo/util.ts');
@@ -332,7 +336,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.objectContaining({ fileName: COMPONENT_PATH }), true, false, state.compilerOptions);
@@ -346,7 +350,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(findHostDirectiveErrors).toHaveBeenCalledWith(expect.objectContaining({ fileName: COMPONENT_PATH }), state.compilerOptions);
@@ -358,7 +362,7 @@ describe('createTransformHook()', () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(findWebComponentErrors).mockReturnValue([{ message: 'The templateUrl option of FooComponent must be a string literal', span: SPAN }]);
 
-    await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(findHostDirectiveErrors).not.toHaveBeenCalled();
   });
@@ -367,8 +371,8 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    expect(await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined)).toBe('const x = 1;');
-    await hook.call(createPluginContext(), 'const y = 1;', '/src/foo/other.ts', undefined);
+    expect(await hook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toBe('const x = 1;');
+    await hook.call(createPluginContext(), 'const y = 1;', '/src/foo/other.ts', TRANSFORM_OPTIONS);
 
     expect(TypeCheckQueue).toHaveBeenCalledOnce();
     expect(TypeCheckQueue).toHaveBeenCalledWith(state);
@@ -383,9 +387,9 @@ describe('createTransformHook()', () => {
     buildState.isBuild = true;
     const buildHook = createTransformHook(buildState);
 
-    await devHook.call(createPluginContext(), 'export default "";', '/src/foo/foo.ts?raw', undefined);
-    await devHook.call(createPluginContext(), '.a {}', '/src/foo/foo.css', undefined);
-    await buildHook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', undefined);
+    await devHook.call(createPluginContext(), 'export default "";', '/src/foo/foo.ts?raw', TRANSFORM_OPTIONS);
+    await devHook.call(createPluginContext(), '.a {}', '/src/foo/foo.css', TRANSFORM_OPTIONS);
+    await buildHook.call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(TypeCheckQueue).not.toHaveBeenCalled();
   });
@@ -396,7 +400,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBe('original code');
   });
@@ -407,7 +411,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBe('original code');
   });
@@ -420,7 +424,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(claimSelectors).toHaveBeenCalledWith(metadata);
@@ -435,7 +439,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
     const hook = createTransformHook(createState());
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(claimSelectors).toHaveBeenCalledWith(metadata);
     expect(registerMetadata).toHaveBeenCalledWith('FooComponent', metadata);
@@ -447,7 +451,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
     const state = createState({ fileExists: () => false });
 
-    const result = await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(registerMetadata).toHaveBeenCalledWith('FooComponent', metadata);
     expect(state.logError).not.toHaveBeenCalled();
@@ -461,8 +465,8 @@ describe('createTransformHook()', () => {
     const client = createPluginContext();
     const server = createPluginContext('server');
 
-    await createTransformHook(createState()).call(client, 'original code', COMPONENT_PATH, undefined);
-    await createTransformHook(createState()).call(server, 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(createState()).call(client, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    await createTransformHook(createState()).call(server, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(client.warn).toHaveBeenCalledWith(`The input "title" of FooComponent has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - ${COMPONENT_PATH}`);
     expect(server.warn).not.toHaveBeenCalled();
@@ -476,7 +480,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(state);
     const ctx = createPluginContext();
 
-    const result = await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(state.logError).toHaveBeenCalledWith('', `Could not find template at ${resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html')}`);
@@ -489,7 +493,7 @@ describe('createTransformHook()', () => {
     const state = createState({ fileExists: path => !path.includes('missing') });
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const stylePath = resolvePosixPath(dirname(COMPONENT_PATH), './missing.css');
     expect(result).toBeNull();
@@ -504,7 +508,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(createState({ fileExists: () => false }));
     const ctx = createPluginContext();
 
-    await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
     expect(registerTemplatePath).toHaveBeenCalledWith(templatePath, COMPONENT_PATH);
@@ -518,7 +522,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(clearMetadataForFile).toHaveBeenCalledWith(COMPONENT_PATH);
     expect(clearComponentToImports).toHaveBeenCalledWith(COMPONENT_PATH);
@@ -533,7 +537,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const state = { ...createState(), strategies: { client: SERVER_STRATEGY, server: SERVER_STRATEGY } } as unknown as XaendarPluginState;
 
-    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(removeShims).not.toHaveBeenCalled();
     expect(registerShim).not.toHaveBeenCalled();
@@ -546,7 +550,7 @@ describe('createTransformHook()', () => {
     const state = { ...createState(), staticComponents: { modules: new Map([[COMPONENT_PATH, ['/src/bar.ts']]]) } } as unknown as XaendarPluginState;
     const hook = createTransformHook(state);
 
-    expect(await hook.call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, {} as never)).toEqual({ code: 'static: /src/bar.ts', map: { mappings: '' } });
+    expect(await hook.call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'static: /src/bar.ts', map: { mappings: '' } });
     expect(compile).toHaveBeenCalled();
     expect([...vi.mocked(generateStaticModule).mock.calls[0][1]!]).toEqual([metadata]);
   });
@@ -555,7 +559,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const state = { ...createState(), staticComponents: { modules: new Map() } } as unknown as XaendarPluginState;
 
-    await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, {} as never);
+    await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(generateStaticModule).not.toHaveBeenCalled();
   });
@@ -564,7 +568,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const state = { ...createState(), strategies: { client: SERVER_STRATEGY, server: SERVER_STRATEGY }, staticComponents: { modules: new Map([[COMPONENT_PATH, []]]) } } as unknown as XaendarPluginState;
 
-    await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, {} as never);
+    await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(generateStaticModule).not.toHaveBeenCalled();
   });
@@ -580,7 +584,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(state);
     const ctx = createPluginContext();
 
-    await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
     expect(ctx.addWatchFile).toHaveBeenCalledWith(templatePath);
@@ -600,7 +604,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(createStyleModuleSpecifier).not.toHaveBeenCalled();
     expect(registerStyleDependency).not.toHaveBeenCalled();
@@ -614,7 +618,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
     expect(compile).toHaveBeenCalledWith('template source', { baseDir: dirname(templatePath), shadowingMembers: ['name'], reactiveMembers: ['count'], customElements: [], ssr: false, strictEvents: true, security: { urls: 'warn' }, cache: expect.any(Object) });
@@ -628,7 +632,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const hook = createTransformHook({ ...createState(), ssr: { entry: '/src/entry-server.ts' } });
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ ssr: true }));
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.anything(), true, true, expect.anything());
@@ -640,7 +644,7 @@ describe('createTransformHook()', () => {
     const library = { name: '@acme/ui', root: dirname(dirname(COMPONENT_PATH)), entry: '/src/public-api.ts', ssr: true, customElements: ['sl-*'], strictEvents: false };
     const hook = createTransformHook({ ...createState(), styles: ['src/base.css'], libraries: [library] });
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     // A library declares no security, and its templates are checked with the defaults, whatever the project allows
     expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ customElements: ['sl-*'], ssr: true, strictEvents: false, security: undefined }));
@@ -655,7 +659,7 @@ describe('createTransformHook()', () => {
     const library = { name: '@acme/ui', root: dirname(dirname(COMPONENT_PATH)), entry: '/src/public-api.ts', ssr: false, customElements: [] };
     const hook = createTransformHook({ ...createState(), ssr: { entry: '/src/entry-server.ts' }, libraries: [library] });
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ customElements: [], ssr: false, strictEvents: true }));
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.anything(), true, false, expect.anything());
@@ -667,7 +671,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
     await vi.mocked(compile).mock.calls[0][1].cache?.getOrInsert('Bar', '/src/bar.ts');
     await vi.mocked(compile).mock.calls[0][1].cache?.getImport('format', 'fmt', '/src', './format');
 
@@ -685,7 +689,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(state);
     const ctx = createPluginContext();
 
-    await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(extractComponentMembers).toHaveBeenCalledWith(expect.anything(), metadata.typescriptNodes.klass, state.compilerOptions);
     expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/base.ts');
@@ -702,7 +706,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(state);
     const ctx = createPluginContext();
 
-    await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const stylePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.css');
     expect(createStyleModuleSpecifier).toHaveBeenCalledWith(stylePath);
@@ -720,7 +724,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata({ styleUrls: ['./a.css', './b.css'] })]]));
     const state = { ...createState(), styles: ['src/base.css'] };
 
-    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const folder = dirname(COMPONENT_PATH);
     expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, [`style:${resolvePosixPath('/project', 'src/base.css')}`, `style:${resolvePosixPath(folder, './a.css')}`, `style:${resolvePosixPath(folder, './b.css')}`]);
@@ -730,7 +734,7 @@ describe('createTransformHook()', () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata({ styleUrls: ['./foo.css'] })]]));
 
-    const result = await createTransformHook(createState()).call(createPluginContext('server'), 'original code', COMPONENT_PATH, undefined);
+    const result = await createTransformHook(createState()).call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(injectTemplate).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', SERVER_STRATEGY.registration, ['style-module']);
     expect(compile).not.toHaveBeenCalled();
@@ -748,7 +752,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(state.logError).toHaveBeenCalledWith(expect.any(Error), expect.stringContaining('Failed to compile template'));
@@ -762,7 +766,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
     expect(state.logError).toHaveBeenCalledWith(expect.any(Error), expect.stringContaining('Failed to inject template into component'));
@@ -774,7 +778,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
     const hook = createTransformHook(createState());
 
-    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, [{ name: 'FooComponent', exportName: 'default' }]]]), expect.any(Object));
   });
@@ -786,7 +790,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    expect(await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined)).toEqual({ code: 'original code', map: expect.anything() });
+    expect(await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
 
     expect(registerRealFile).toHaveBeenCalledWith(COMPONENT_PATH);
     expect(createShim).toHaveBeenCalledWith(new Map([[COMPONENT_PATH, [{ name: 'FooComponent', exportName: 'FooComponent' }]]]), expect.any(Object));
@@ -799,11 +803,11 @@ describe('createTransformHook()', () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
 
-    await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
     expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'FooComponent', COMPONENT_PATH);
 
     vi.mocked(injectDevSource).mockClear();
-    await createTransformHook(watchState()).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(watchState()).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
     expect(injectDevSource).not.toHaveBeenCalled();
   });
 
@@ -815,7 +819,7 @@ describe('createTransformHook()', () => {
     });
     const state = createState();
 
-    expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, undefined)).toBeNull();
+    expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toBeNull();
     expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the class of ${COMPONENT_PATH}`);
   });
 
@@ -830,7 +834,7 @@ describe('createTransformHook()', () => {
       });
       const state = createState();
 
-      const result = await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, undefined);
+      const result = await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS);
 
       expect(result).toEqual({ code: 'marked;marked;Directive code', map: expect.objectContaining({ sources: [DIRECTIVE_PATH] }) });
       expect(readFile).toHaveBeenCalledWith(DIRECTIVE_PATH, 'utf8');
@@ -842,12 +846,12 @@ describe('createTransformHook()', () => {
     it('leaves unchanged, in the dev server, a file declaring no directive, and any file in a build', async () => {
       vi.mocked(readFile).mockResolvedValue('import type { CustomDirective } from \'@xaendar/core\';');
 
-      expect(await createTransformHook(createState()).call(createPluginContext(), 'CustomDirective', '/src/util.ts', undefined)).toBe('CustomDirective');
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'CustomDirective', '/src/util.ts', TRANSFORM_OPTIONS)).toBe('CustomDirective');
       expect(readFile).toHaveBeenCalledOnce();
 
       vi.mocked(readFile).mockClear();
-      expect(await createTransformHook(watchState()).call(createPluginContext('client', true), 'Directive code', DIRECTIVE_PATH, undefined)).toBe('Directive code');
-      expect(await createTransformHook(createState()).call(createPluginContext(), 'Directive code', '/src/tip/tip.directive.js', undefined)).toBe('Directive code');
+      expect(await createTransformHook(watchState()).call(createPluginContext('client', true), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBe('Directive code');
+      expect(await createTransformHook(createState()).call(createPluginContext(), 'Directive code', '/src/tip/tip.directive.js', TRANSFORM_OPTIONS)).toBe('Directive code');
       expect(readFile).not.toHaveBeenCalled();
       expect(injectDevSource).not.toHaveBeenCalled();
     });
@@ -859,24 +863,24 @@ describe('createTransformHook()', () => {
       });
       const state = createState();
 
-      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, undefined)).toBe('Directive code');
+      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', DIRECTIVE_PATH, TRANSFORM_OPTIONS)).toBe('Directive code');
       expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the directives of ${DIRECTIVE_PATH}`);
     });
 
     it('marks the directives of a file declaring components, whether they are compiled or not', async () => {
       vi.mocked(readFile).mockResolvedValue(`${DIRECTIVE_SOURCE}\n@WebComponent({}) class FooComponent {}`);
 
-      await createTransformHook(createState()).call(createPluginContext(), 'Directive WebComponent', '/src/tip/tip.ts', undefined);
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive WebComponent', '/src/tip/tip.ts', TRANSFORM_OPTIONS);
       expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'TipDirective', '/src/tip/tip.ts');
 
       vi.mocked(injectDevSource).mockClear();
       vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(undefined);
-      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined);
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, TRANSFORM_OPTIONS);
       expect(injectDevSource).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'TipDirective', COMPONENT_PATH);
 
       vi.mocked(injectDevSource).mockClear();
       vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
-      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined);
+      await createTransformHook(createState()).call(createPluginContext(), 'Directive code', COMPONENT_PATH, TRANSFORM_OPTIONS);
       expect(vi.mocked(injectDevSource).mock.calls.map(call => call[2])).toEqual(['FooComponent', 'TipDirective', 'HintDirective']);
     });
 
@@ -890,7 +894,7 @@ describe('createTransformHook()', () => {
       });
       const state = createState();
 
-      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', COMPONENT_PATH, undefined)).toBeNull();
+      expect(await createTransformHook(state).call(createPluginContext(), 'Directive code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toBeNull();
       expect(state.logError).toHaveBeenCalledWith('no static block', `Failed to mark the class of ${COMPONENT_PATH}`);
     });
   });
@@ -900,7 +904,7 @@ describe('createTransformHook()', () => {
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
     const state = watchState();
 
-    await createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, undefined);
+    await createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(getLanguageService).toHaveBeenCalledWith(state.compilerOptions, state.projectFileNames);
     expect(state.typeCheckQueue).toBeUndefined();
@@ -914,7 +918,7 @@ describe('createTransformHook()', () => {
     const hook = createTransformHook(state);
     const ctx = createPluginContext('client', true);
 
-    await hook.call(ctx, 'original code', COMPONENT_PATH, undefined);
+    await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(collectProjectDependencies).toHaveBeenCalledWith(PROGRAM, '/virtual/foo.__typecheck__.ts', state.compilerOptions);
     expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/value.type.ts');
@@ -936,7 +940,7 @@ describe('createTransformHook()', () => {
     const state = watchState();
     const hook = createTransformHook(state);
 
-    await expect(hook.call(createPluginContext('client', true), 'original code', COMPONENT_PATH, undefined)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+    await expect(hook.call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('first problem'));
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('second problem'));
   });
@@ -952,7 +956,7 @@ describe('createTransformHook()', () => {
     const state = watchState();
     const context = createPluginContext('client', true);
 
-    const result = await createTransformHook(state).call(context, 'original code', COMPONENT_PATH, undefined);
+    const result = await createTransformHook(state).call(context, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).not.toBeNull();
     expect(context.warn).toHaveBeenCalledWith(expect.stringContaining('\'bubbling\' is not an event of <div>'));
@@ -969,7 +973,7 @@ describe('createTransformHook()', () => {
     vi.mocked(describeDiagnostic).mockReturnValueOnce('conflict problem');
     const state = watchState();
 
-    await expect(createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, undefined)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+    await expect(createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
     expect(getImportConflictDiagnostics).toHaveBeenCalledWith(languageService, '/virtual/foo.__typecheck__.ts', 2);
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('conflict problem'));
   });
@@ -985,7 +989,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(injectTemplate).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything(), expect.any(Map), 'FooComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
     expect(injectTemplate).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), expect.any(Map), 'BarComponent', 'template-module', CLIENT_STRATEGY.registration, undefined);
@@ -1001,7 +1005,7 @@ describe('createTransformHook()', () => {
     const state = createState();
     const hook = createTransformHook(state);
 
-    const result = await hook.call(createPluginContext(), sourceCode, COMPONENT_PATH, undefined);
+    const result = await hook.call(createPluginContext(), sourceCode, COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toEqual({ code: '@Component()\nexport class FooComponent {}', map: expect.anything() });
   });
@@ -1018,7 +1022,7 @@ describe('createTransformHook()', () => {
     vi.mocked(readFile).mockResolvedValue(sourceCode);
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
 
-    const result = await createTransformHook(createState()).call(createPluginContext(), sourceCode, COMPONENT_PATH, undefined);
+    const result = await createTransformHook(createState()).call(createPluginContext(), sourceCode, COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     expect(result).toEqual({ code: expected, map: expect.anything() });
   });
@@ -1037,7 +1041,7 @@ describe('createTransformHook()', () => {
       const ctx = createPluginContext();
       const hook = createTransformHook({ ...createState({ fileExists }), isBuild: true });
 
-      await expect(hook.call(ctx, 'original code', COMPONENT_PATH, undefined)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+      await expect(hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
       expect(ctx.error).toHaveBeenCalledOnce();
     });
 
@@ -1050,7 +1054,7 @@ describe('createTransformHook()', () => {
       const ctx = createPluginContext();
       const state = { ...createState(), isBuild: true };
 
-      expect(await createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, undefined)).toEqual({ code: 'original code', map: expect.anything() });
+      expect(await createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
       expect(state.pendingTypeChecks).toEqual([{
         componentPath: COMPONENT_PATH,
         templatePath: expect.stringMatching(/\.xd\.component\.html$/),
@@ -1075,7 +1079,7 @@ describe('createTransformHook()', () => {
       const ctx = createPluginContext('client', true);
       const state = { ...createState(), isBuild: true };
 
-      await expect(createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, undefined)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+      await expect(createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
       expect(state.pendingTypeChecks).toBeUndefined();
       expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/value.type.ts');
     });
@@ -1086,7 +1090,7 @@ describe('createTransformHook()', () => {
       const ctx = createPluginContext();
       const hook = createTransformHook({ ...createState(), isBuild: true });
 
-      expect(await hook.call(ctx, 'original code', COMPONENT_PATH, undefined)).toEqual({ code: 'original code', map: expect.anything() });
+      expect(await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
       expect(ctx.error).not.toHaveBeenCalled();
     });
   });
@@ -1097,7 +1101,7 @@ describe('createTransformHook()', () => {
     vi.mocked(compile).mockRejectedValue(new Error('boom'));
     const ctx = createPluginContext();
 
-    expect(await createTransformHook(createState()).call(ctx, 'original code', COMPONENT_PATH, undefined)).toBeNull();
+    expect(await createTransformHook(createState()).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toBeNull();
     expect(ctx.error).not.toHaveBeenCalled();
   });
 });
