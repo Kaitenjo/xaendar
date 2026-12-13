@@ -20,7 +20,7 @@ import { gzipSync } from 'node:zlib';
 /**
  * The pages measured, by the folder of their build.
  */
-const FRAMEWORKS = ['angular', 'lit', 'react', 'xaendar'];
+const FRAMEWORKS = ['angular', 'lit', 'react', 'vue', 'xaendar'];
 
 /**
  * The CPU throttling rates the pages are measured with: the machine as it is, and four times slower, as a mid-range

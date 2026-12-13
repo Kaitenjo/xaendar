@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = join(ROOT, '..', 'public', 'comparison');
-const APPS = ['angular', 'lit', 'react', 'xaendar'];
+const APPS = ['angular', 'lit', 'react', 'vue', 'xaendar'];
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 /**
