@@ -263,7 +263,7 @@ export const NAV: readonly NavSection[] = [
       link(page(API_REFERENCE_PATH, 'api exports symbols packages')),
       link(page('reference/template-syntax', 'cheat sheet syntax')),
       link(page('reference/errors', 'error message lexer parser type checker runtime')),
-      link(page('reference/framework-comparison', 'performance benchmark measurement methodology memory heap startup bundle size angular lit react vue table filters')),
+      link(page('reference/framework-comparison', 'performance benchmark measurement methodology memory heap startup bundle size angular fast lit react stencil svelte vue table filters')),
       link(page('reference/changelog', 'changelog release version changes fixes features breaking')),
       link(page('reference/coming-from-angular', 'angular migration comparison'))
     ]
