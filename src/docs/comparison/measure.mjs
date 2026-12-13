@@ -20,7 +20,7 @@ import { gzipSync } from 'node:zlib';
 /**
  * The pages measured, by the folder of their build.
  */
-const FRAMEWORKS = ['angular', 'lit', 'react', 'vue', 'xaendar'];
+const FRAMEWORKS = ['angular', 'fast', 'lit', 'react', 'stencil', 'svelte', 'vue', 'xaendar'];
 
 /**
  * The CPU throttling rates the pages are measured with: the machine as it is, and four times slower, as a mid-range
@@ -55,7 +55,7 @@ const SELECTED_ROW = 500;
 /**
  * Code run in every page before its own: records the time of the first frame showing the 1,000 rows of the table,
  * and defines the helpers the measures call. The elements are searched through the shadow roots too, where the
- * Xaendar components render.
+ * components of FAST, Lit, Stencil and Xaendar render.
  */
 const PAGE_HELPERS = () => {
   const all = (root, selector, found = []) => {

@@ -1,0 +1,13 @@
+{
+  "name": "@xaendar-comparison/stencil",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "stencil build && node -e \"require('node:fs').rmSync('../../public/comparison/stencil/build/employees.js')\"",
+    "start": "stencil build --dev --watch --serve"
+  },
+  "dependencies": {
+    "@stencil/core": "^4.45.6"
+  }
+}
