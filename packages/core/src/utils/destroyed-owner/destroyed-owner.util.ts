@@ -1,5 +1,6 @@
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * The context of the directives disconnected, until a host directive connects again: what they would create meanwhile
@@ -21,5 +22,5 @@ export function disposeNothing(): void {
  * @throws Always.
  */
 export function throwDestroyedOwner(): never {
-  throw new Error('Cannot create a component from a component or a directive already destroyed: nothing would destroy it. Create it in onInit, which runs again once it is inserted again');
+  throw new Error(DEV_MODE ? 'Cannot create a component from a component or a directive already destroyed: nothing would destroy it. Create it in onInit, which runs again once it is inserted again' : 'createComponent: owner destroyed');
 }

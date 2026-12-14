@@ -16,6 +16,13 @@ import { _defineRender } from '../../utils/render-registry/render-registry.util'
 import { WebComponent } from '../web-component/web-component.decorator';
 import { Query, query, queryAll, queryContent, queryContentAll, queryContentRequired, queryRef, queryRefAll, queryRefRequired, queryRequired } from './query.decorator';
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../../utils/dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
+
 loadSignals();
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
@@ -924,6 +931,16 @@ describe('Query.contentTemplate decorator', () => {
 
     _setContentTemplates(element, context, [{ name: 'row', template }]);
     expect(signal()).toEqual({ template, context });
+  });
+
+  it('throws a short message for a missing required template in a build for production', () => {
+    const signal = read(Query.contentTemplateRequired('row'), create());
+    devMode.value = false;
+    try {
+      expect(() => signal()).toThrow(new Error('No template \'row\''));
+    } finally {
+      devMode.value = true;
+    }
   });
 });
 

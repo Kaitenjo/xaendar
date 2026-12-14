@@ -1,3 +1,5 @@
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
+
 /**
  * Reads the items a `@for` iterates, as an array, in the browser and on the server alike: an array as it is, a number
  * `n` as the numbers from `0` to `n - 1`, and any other iterable (a `Map`, a `Set`, a generator…) as the array of the
@@ -27,7 +29,7 @@ export function _forItems(value: unknown): unknown[] {
     return Array.from(value as Iterable<unknown>);
   }
 
-  throw new TypeError(`@for iterates an array, a number or an iterable (a Map, a Set…), not ${describe(value)}`);
+  throw new TypeError(DEV_MODE ? `@for iterates an array, a number or an iterable (a Map, a Set…), not ${describe(value)}` : '@for: not iterable');
 }
 
 /**

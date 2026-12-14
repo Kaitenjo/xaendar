@@ -92,7 +92,8 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     metadata[INTERNAL_RENDER] = options.ssr?.render === false ? false : undefined;
 
     if (options.shadowRoot) {
-      if ('clonable' in options.shadowRoot) {
+      // The checks of the options run in development only: a mistake of the code, which the first run shows
+      if (DEV_MODE && 'clonable' in options.shadowRoot) {
         throw new Error(`${options.selector} declares shadowRoot.clonable: a clone would hold a copy of the rendered shadow root, which the component could not tell from the one of the server. Remove it: a clone renders its template into a shadow root of its own`);
       }
 
@@ -117,12 +118,12 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
       }
 
       // A native control takes part in the forms by itself, and the browser gives a customized built-in no ElementInternals
-      if (options.extends && (klass as { formAssociated?: unknown }).formAssociated === true) {
+      if (DEV_MODE && options.extends && (klass as { formAssociated?: unknown }).formAssociated === true) {
         throw new Error(`${klass.name} extends <${options.extends}> and is form-associated (a host directive declaring a form callback, or a static formAssociated): a customized built-in element cannot be, since attachInternals() throws for it. A native control (<input>, <select>, <textarea>, <button>) already takes part in the forms: use its value and setCustomValidity(), or make the component autonomous`);
       }
 
       // The static block of the compiled template, which registers the render (in the browser or on the server), has run by now
-      if (options.extends && options.shadowRoot && !_hasTemplate(klass)) {
+      if (DEV_MODE && options.extends && options.shadowRoot && !_hasTemplate(klass)) {
         throw new Error(`${klass.name} extends <${options.extends}> without a template and declares shadowRoot: the element has no shadow root, which only a templateUrl gives it`);
       }
 

@@ -1,6 +1,7 @@
 import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_REQUIRED_INPUTS } from '../../costants';
 import type { DeclaredInput } from '../../types/property/declared-input.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * The input `@Property` or `@Model` declared last, which `@Attribute` and `@Reflected`, written above it, decorate next:
@@ -78,7 +79,7 @@ export function takesPreUpgradeValue(element: object, propertyKey: string, get: 
  */
 export function inputOfAccessor(context: ClassAccessorDecoratorContext & { metadata: object }, decorator: string): DeclaredInput {
   if (declaredInput?.metadata !== context.metadata || declaredInput.property !== context.name) {
-    throw new Error(`@${decorator} on ${String(context.name)} decorates no input: write it above the @Property or @Model of the accessor`);
+    throw new Error(DEV_MODE ? `@${decorator} on ${String(context.name)} decorates no input: write it above the @Property or @Model of the accessor` : `@${decorator}: no input`);
   }
 
   return declaredInput;

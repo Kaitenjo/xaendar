@@ -2,6 +2,8 @@
 
 Messages thrown or logged in the browser or on the server, signals included.
 
+A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the checks of the code that a first run in development always shows (the options of `@WebComponent`, the names given to `@HostAttribute`, `@Attribute`/`@Reflected` on `class`/`style`/`part` or on a directive, the groups of `createComponent`, an input bound by the name of its property), and throws the errors of the data with a short message (`@for: endless renders`, `@if: endless renders`, `@for: not iterable`, `createComponent: owner destroyed`, `No template 'name'`, `@Attribute: no input`): reproduce one in development to read its explanation below.
+
 ## Runtime
 
 ### `<acme-button> is AcmeButton globally, while the template imports LegacyButton: write it with the name of a scope holding LegacyButton (createScope), e.g. <legacy:acme-button>, or import the class defined globally`

@@ -6,6 +6,7 @@ import type { HostAttributeMemberContext } from '../../types/host/host-attribute
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
 import { _addHostMetadata, _bindHostAttributes, _bindHostStyling } from '../../utils/host-bindings/host-bindings.util';
 import { SECURITY } from '../../utils/security/security.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
  * The prefix of the name of a class binding (`class.name`).
@@ -108,7 +109,7 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
 
     checkMember(name, context);
     const member = context.name;
-    if (context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
+    if (DEV_MODE && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
       throw new Error(`@HostAttribute('${name}') on ${String(member)} binds ${describe(binding)}, which another member binds already`);
     }
 
@@ -158,7 +159,7 @@ function addAttribute(name: string, context: HostAttributeMemberContext, binding
  * @throws If the member is static.
  */
 function checkMember(name: string, context: HostAttributeMemberContext): void {
-  if (context.static) {
+  if (DEV_MODE && context.static) {
     throw new Error(`@HostAttribute('${name}') cannot decorate the static member ${String(context.name)}`);
   }
 }
@@ -185,7 +186,7 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> 
 
   if (name.startsWith(CLASS_PREFIX)) {
     const className = name.slice(CLASS_PREFIX.length);
-    if (!className) {
+    if (DEV_MODE && !className) {
       throw new Error(`@HostAttribute('${name}') names no class`);
     }
 
@@ -198,11 +199,11 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> 
 
   if (name.startsWith(PART_PREFIX)) {
     const part = name.slice(PART_PREFIX.length);
-    if (!part) {
+    if (DEV_MODE && !part) {
       throw new Error(`@HostAttribute('${name}') names no part`);
     }
 
-    if (!PART_NAME_RE.test(part)) {
+    if (DEV_MODE && !PART_NAME_RE.test(part)) {
       throw new Error(`@HostAttribute('${name}') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`);
     }
 
@@ -221,7 +222,7 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> 
  *   `xaendar.json` asks.
  */
 function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
-  if (!name) {
+  if (DEV_MODE && !name) {
     throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
 
@@ -249,11 +250,11 @@ function toStyleBinding(name: string, property: string): Omit<HostAttributeBindi
 
   const match = STYLE_PROPERTY_RE.exec(property);
   if (!match) {
-    throw new Error(`@HostAttribute('${name}') names no style property: write it in kebab-case or in camelCase, followed by its unit if any, e.g. 'style.width.px', or a custom property, e.g. 'style.--accent'`);
+    throw new Error(DEV_MODE ? `@HostAttribute('${name}') names no style property: write it in kebab-case or in camelCase, followed by its unit if any, e.g. 'style.width.px', or a custom property, e.g. 'style.--accent'` : `@HostAttribute('${name}')`);
   }
 
   const [, written, unit] = match;
-  if (unit && !CSS_UNITS.has(unit)) {
+  if (DEV_MODE && unit && !CSS_UNITS.has(unit)) {
     throw new Error(`@HostAttribute('${name}') sets ${written} in "${unit}", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh`);
   }
 

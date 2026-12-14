@@ -1,10 +1,17 @@
 import { parseStyleDeclarations } from '@xaendar/internals';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { Signal } from '../../signals/types/signal.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { HostAttribute } from './host-attribute.decorator';
+
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../../utils/dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
 
 /**
  * Applies `@HostAttribute(name)` to a member, as the decorators of a class do, storing the binding in `metadata`.
@@ -85,6 +92,15 @@ describe('HostAttribute decorator', () => {
     expect(() => HostAttribute('class.')).toThrow('@HostAttribute(\'class.\') names no class');
     expect(() => HostAttribute('style.')).toThrow('@HostAttribute(\'style.\') names no style property');
     expect(() => HostAttribute('style.width.px.em')).toThrow('@HostAttribute(\'style.width.px.em\') names no style property');
+  });
+
+  it('throws a short message in a build for production', () => {
+    devMode.value = false;
+    try {
+      expect(() => HostAttribute('style.')).toThrow(new Error('@HostAttribute(\'style.\')'));
+    } finally {
+      devMode.value = true;
+    }
   });
 
   it('throws for an attribute the browser runs, whatever its case', () => {

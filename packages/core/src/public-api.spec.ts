@@ -57,15 +57,22 @@ const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAtt
 const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
 
 /**
- * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
- * the hydration defined as given, without comments, which may name what the code left out.
+ * The explanations of the errors a build for development throws, which one for production replaces with a short message,
+ * or leaves out with the check of a mistake of the code.
  */
-async function bundle(exports: string[], hydration = false): Promise<string> {
+const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
+
+/**
+ * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
+ * the hydration defined as given, and the one of the development when given, without comments, which may name what the
+ * code left out.
+ */
+async function bundle(exports: string[], hydration = false, dev?: boolean): Promise<string> {
   const entry = resolve(import.meta.dirname, 'public-api.ts');
   const output = await build({
     configFile: false,
     logLevel: 'silent',
-    define: { __XAENDAR_HYDRATION__: String(hydration) },
+    define: dev === undefined ? { __XAENDAR_HYDRATION__: String(hydration) } : { __XAENDAR_HYDRATION__: String(hydration), __XAENDAR_DEV__: String(dev) },
     resolve: { tsconfigPaths: true },
     plugins: [{
       name: 'entry',
@@ -85,6 +92,12 @@ function found(code: string, names: string[]): string[] {
 }
 
 describe('the bundle of @xaendar/core', () => {
+  it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
+    const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_for', '_if', '_setProperty'];
+    expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);
+    expect(found(await bundle(exports, false, false), DEV_MESSAGES)).toEqual([]);
+  });
+
   it('leaves out every module of an application using none of it', async () => {
     expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
     expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);

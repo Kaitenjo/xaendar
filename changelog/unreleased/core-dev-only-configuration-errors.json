@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Smaller production bundles: the checks of mistakes in the code that a first run in development always shows (the options of `@WebComponent`, the names given to `@HostAttribute`, `@Attribute` and `@Reflected` on `class`, `style`, `part` or a directive, the groups of `createComponent`, an input bound by the name of its property) run only in development, and the errors the data may cause (`@for` or `@if` rendering endlessly, a `@for` over something not iterable, a component created from a destroyed owner, a missing required content template) keep their explanation for development, throwing a short message in production.",
+  "it": "Bundle di produzione più piccoli: i controlli degli errori nel codice che una prima esecuzione in sviluppo mostra sempre (le opzioni di `@WebComponent`, i nomi dati a `@HostAttribute`, `@Attribute` e `@Reflected` su `class`, `style`, `part` o su una direttiva, i gruppi di `createComponent`, un input legato con il nome della sua proprietà) girano solo in sviluppo, e gli errori che i dati possono causare (`@for` o `@if` che si rendono senza fine, un `@for` su qualcosa di non iterabile, un componente creato da un proprietario distrutto, un content template richiesto mancante) tengono la spiegazione per lo sviluppo, lanciando in produzione un messaggio breve."
+}

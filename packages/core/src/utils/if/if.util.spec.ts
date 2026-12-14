@@ -12,6 +12,12 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
 const { _bindEffect } = await import('../../signals/effect/effect');
 const { _scope, STRUCTURAL_LAYOUT, clear, ELEMENT_LAYOUT, markLeavingScope, mountNode, refresh, update } = await import('../context/context.util');
 const { _if } = await import('./if.util');
@@ -458,6 +464,17 @@ describe('_if with a branch writing its conditions', () => {
     const parent = document.createElement('div');
     expect(() => _if(parent, createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
       .toThrow(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
+  });
+
+  it('throws a short message in a build for production', () => {
+    const on = signal(true);
+    devMode.value = false;
+    try {
+      expect(() => _if(document.createElement('div'), createRoot(), null, { branches: [writing('a', () => on(), () => on.set(false)), writing('b', undefined, () => on.set(true))] }))
+        .toThrow(new Error('@if: endless renders'));
+    } finally {
+      devMode.value = true;
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -12,6 +12,12 @@ await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
   loadSignals();
 });
+
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
 
 const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, markLeavingScope, mountNode, nodesEnd, refresh, update } = await import('../context/context.util');
 // The namespace of the module, whose members are live bindings, read by the spec of the bounds
@@ -242,6 +248,16 @@ describe('_for with rows writing its items', () => {
     const list = signal<number[]>([0]);
     expect(() => writingFor(() => list(), item => list.set([(item as number) + 1])))
       .toThrow(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+  });
+
+  it('throws a short message in a build for production', () => {
+    const list = signal<number[]>([0]);
+    devMode.value = false;
+    try {
+      expect(() => writingFor(() => list(), item => list.set([(item as number) + 1]))).toThrow(new Error('@for: endless renders'));
+    } finally {
+      devMode.value = true;
+    }
   });
 });
 
@@ -1334,7 +1350,10 @@ describe('_for with @@portal in its rows', () => {
   });
 
   it('marks nothing in production', async () => {
-    vi.stubGlobal('__XAENDAR_DEV__', false);
+    devMode.value = false;
+    onTestFinished(() => {
+      devMode.value = true;
+    });
     vi.resetModules();
     const production = await import('./for.util');
     const portable = await import('../portable/portable.util');

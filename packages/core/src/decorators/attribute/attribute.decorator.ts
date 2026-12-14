@@ -5,6 +5,7 @@ import type { AttributeAccessor } from '../../types/property/attribute-accessor.
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { _applyAttributeInputs, attributeNameOf, namesStyling, registerAttributeInput } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { inputOfAccessor } from '../../utils/input-registration/input-registration.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
  * Decorator letting an attribute of the element of a component write an input, as the attributes of a native element
@@ -40,7 +41,8 @@ export function Attribute<Incoming = never>(option?: string | ((value: string) =
     const input = inputOfAccessor(context, 'Attribute');
     const { property } = input;
     const name = attributeNameOf(option, property, input.alias);
-    if (namesStyling(name)) {
+    // The checks of the declaration run in development only: a mistake of the code, which the first run shows
+    if (DEV_MODE && namesStyling(name)) {
       throw new Error(`@Attribute on ${property} is written by the attribute "${name}": the classes, the style and the parts are not the attribute of an input`);
     }
 
@@ -49,7 +51,7 @@ export function Attribute<Incoming = never>(option?: string | ((value: string) =
     input.attribute = name;
     metadata[INTERNAL_APPLY_ATTRIBUTE_INPUTS] = _applyAttributeInputs;
     context.addInitializer(function (this: BindingHost): void {
-      if (!(INITIALIZE in this)) {
+      if (DEV_MODE && !(INITIALIZE in this)) {
         throw new Error(`@Attribute on ${property} of ${this.constructor.name} is written by the attribute "${name}": only a component hears its attributes, while the inputs of a directive are bound by the templates`);
       }
     });

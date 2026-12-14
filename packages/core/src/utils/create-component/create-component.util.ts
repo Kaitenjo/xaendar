@@ -24,6 +24,7 @@ import { _toPropertyName } from '../input-names/input-names.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
 import { isCollected, resumeTryScope, suspendTryScope } from '../try-scope/try-scope.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * What binds the inputs of a component `createComponent` creates, for the error of a required input left out.
@@ -207,7 +208,7 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         const name = names[j];
         if (name === 'condition') {
           // Bound as `condition`, an input could not be told from the condition of the group
-          if (Object.hasOwn(getWebComponentMetadata(target)?.[INTERNAL_ALIAS_TO_ATTRIBUTE] ?? {}, name) || exposedInputs?.[name]) {
+          if (DEV_MODE && (Object.hasOwn(getWebComponentMetadata(target)?.[INTERNAL_ALIAS_TO_ATTRIBUTE] ?? {}, name) || exposedInputs?.[name])) {
             throw new Error(`${target.name} declares an input bound as "condition", which createComponent reads as the condition of its group: give the input an alias to bind it`);
           }
 
@@ -218,7 +219,8 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         const exposed = !!exposedInputs?.[name];
         // Bound by its alias, set by the name of its property
         const property = exposed ? name : _toPropertyName(target, name);
-        if (bound.has(property)) {
+        // The mistakes of the code calling it are checked in development only
+        if (DEV_MODE && bound.has(property)) {
           throw new Error(`Property "${name}" is bound by more than one group`);
         }
 
@@ -249,7 +251,7 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
         // The names of the events of change of the models are template literals, which do not index the group as they are
         const listener = group[name as keyof typeof group];
         // Named `condition`, an event could not be told from the condition of the group
-        if (name === 'condition' && getWebComponentMetadata(target)?.[INTERNAL_EVENTS]?.has(name)) {
+        if (DEV_MODE && name === 'condition' && getWebComponentMetadata(target)?.[INTERNAL_EVENTS]?.has(name)) {
           throw new Error(`${target.name} declares an event named "condition", which createComponent reads as the condition of its group: listen to it with addEventListener`);
         }
 

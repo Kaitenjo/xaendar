@@ -11,6 +11,7 @@ import { blockAnchor, blockParent, clear, clearInline, containerSlot, endBlockRe
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { isInTryScope } from '../try-scope/try-scope.util';
 import { _selectBranchIndex } from '../select-branch/select-branch.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * The block an `@if` opened, read by its first run, which adopts the nodes of the server (see {@link showBranch}).
@@ -83,7 +84,7 @@ export function _runIf(context: _Context, _target: unknown, config: BlockConfig)
     }
 
     if (renders === MAX_BLOCK_RENDERS) {
-      throw new Error(`An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one`);
+      throw new Error(DEV_MODE ? `An @if or a @switch rendered ${MAX_BLOCK_RENDERS} times in a row: the content of each branch changes the conditions selecting another one` : '@if: endless renders');
     }
 
     selected = again;

@@ -133,7 +133,7 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
     }
 
     if (renders === MAX_BLOCK_RENDERS) {
-      throw new Error(`A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items`);
+      throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items` : '@for: endless renders');
     }
   }
 }

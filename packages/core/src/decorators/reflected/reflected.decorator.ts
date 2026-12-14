@@ -5,6 +5,7 @@ import type { HostAttributeMemberContext } from '../../types/host/host-attribute
 import { attributeNameOf, markReflected, namesStyling } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { inputOfAccessor } from '../../utils/input-registration/input-registration.util';
 import { _reflectAttribute } from '../host-attribute/host-attribute.decorator';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
  * Decorator reflecting an input on an attribute of the host element, as `@HostAttribute` does. Written above the
@@ -35,7 +36,8 @@ export function Reflected(name?: string): <This extends EventHost, Value extends
     const input = inputOfAccessor(context, 'Reflected');
     const { property } = input;
     const attribute = attributeNameOf(name, property, input.alias);
-    if (namesStyling(attribute)) {
+    // The checks of the declaration run in development only: a mistake of the code, which the first run shows
+    if (DEV_MODE && namesStyling(attribute)) {
       throw new Error(`@Reflected on ${property} reflects the input on "${attribute}": it names an attribute, while the classes, the style and the parts are bound with @HostAttribute`);
     }
 
@@ -46,7 +48,7 @@ export function Reflected(name?: string): <This extends EventHost, Value extends
     }
 
     context.addInitializer(function (this: EventHost | StructuralDirective): void {
-      if (this instanceof StructuralDirective) {
+      if (DEV_MODE && this instanceof StructuralDirective) {
         throw new Error(`@Reflected on ${property} of ${this.constructor.name} reflects the input on "${attribute}": a structural directive holds no element to write the attribute on`);
       }
     });

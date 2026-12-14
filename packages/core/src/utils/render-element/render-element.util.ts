@@ -38,6 +38,7 @@ import { _addAppliedDirective } from '../applied-directives/applied-directives.u
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
 import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
@@ -1149,7 +1150,8 @@ export function _updateInput(target: Element | BindingHost, name: string, newVal
  */
 function updateProperty(target: Element | BindingHost, attribute: RenderElementAttribute, newValue: unknown): void {
   const { name } = attribute;
-  if (inputOf(target, name, false)) {
+  // The compiler binds the inputs it knows through their setters: checked in development only
+  if (DEV_MODE && inputOf(target, name, false)) {
     throw new Error(`"${name}" is an input of ${target.constructor.name}, bound as an attribute: an input declaring an alias is bound by its alias, and the attribute of the element is written with attr.${name}`);
   }
 
