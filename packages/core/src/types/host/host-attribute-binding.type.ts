@@ -1,4 +1,5 @@
 import type { EventHost } from '../event/event-host.type';
+import type { StyleParser } from '../styling/style-parser.type';
 
 /**
  * An attribute, the classes, the style or the parts a web component or a custom directive binds on its host element,
@@ -19,6 +20,11 @@ export type HostAttributeBinding = {
    * The unit appended to the value of a style property, e.g. `px` in `style.width.px`, if any.
    */
   readonly unit?: string,
+  /**
+   * Parses the declarations of the string of `style` (`@HostAttribute('style')`), see `StyleParser`. Left out for the
+   * other bindings, so that only a host binding a style string links the parser.
+   */
+  readonly parse?: StyleParser,
   /**
    * The name of the member decorated, which reads it: a subclass decorating its override alike replaces the binding of
    * its parent, which would read the override too.

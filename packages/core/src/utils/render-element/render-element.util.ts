@@ -42,8 +42,7 @@ import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
-import { _prepareStyling } from '../styling-binding/styling-binding.util';
-import { ensureStylingState } from '../styling-state/styling-state.util';
+import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
 import { connectChild } from '../try-scope/try-scope.util';
 
@@ -509,9 +508,7 @@ function bindElementBranch(binding: ElementBinding, context: _Context, branch: R
   const { attributes, events, directives, styling } = branch;
   // A branch is a source of `class`, `style` and `part` that comes and goes, merged with the others by the state of the element
   if (styling) {
-    styling & 1 && ensureStylingState(element, 'class');
-    styling & 2 && ensureStylingState(element, 'style');
-    styling & 4 && ensureStylingState(element, 'part');
+    _prepareBranchStyling(element, styling);
   }
 
   if (attributes?.length) {
@@ -631,6 +628,8 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
  */
 export function _renderStructuralElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement): void {
   const { structuralDirectives, structuralConditionalBindings } = config;
+  // The bindings of the element and of its children keep no slot: they keep their values in the sources of the elements
+  enableStylingMerge();
   const block = getNodeStrategy(context).block(context, parentNode, anchor, 'structural', _SSR_MARKERS.structural, config.last, config.slot);
   const slot = containerSlot(context, config.container);
   context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);

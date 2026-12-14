@@ -49,8 +49,9 @@ export { sanitizeResourceUrl, sanitizeUrl } from './sanitize-url/sanitize-url.ut
 export { SECURITY as _SECURITY } from './security/security.util';
 export * from './select-branch/select-branch.util';
 export * from './state-serialization/state-serialization.util';
-export { _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling } from './styling-binding/styling-binding.util';
-export { createStylingState as _createStylingState, _hasStylingState } from './styling-state/styling-state.util';
+export { _createStylingState, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling } from './styling-binding/styling-binding.util';
+export { parseStyleDeclarations as _parseStyle } from '@xaendar/internals';
+export { _hasStylingState } from './styling-state/styling-state.util';
 export * from './switch/switch.util';
 export * from './template/template.util';
 export * from './track-key/track-key.util';

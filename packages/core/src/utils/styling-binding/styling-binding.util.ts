@@ -8,6 +8,7 @@ import type { RenderElementConditionalBinding } from '../../types/render-element
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
 import type { RenderElement } from '../../types/render-element.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
+import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
@@ -37,6 +38,12 @@ const INTERNED_STRINGS = 512;
  * The strings the expressions of `class` and `style` computed, each one by its text (see `internStyling`).
  */
 const internedStrings = new Map<string, string>();
+
+/**
+ * Writes the bindings of the templates once the `class`, the `style` and the `part` of some elements may be merged with
+ * other sources (see {@link enableStylingMerge}), `undefined` until then.
+ */
+let mergeStyling: typeof writeMergedStyling | undefined;
 
 /**
  * Writes the static `class` or `style` of an element, without expressions (`<div class="card wide">`), once.
@@ -188,6 +195,7 @@ export function _removeStyling(_context: _Context, target: Element | BindingHost
  * @throws When no custom directive is registered for the selector of a directive of the element.
  */
 export function _prepareStyling(element: Element, config: RenderElement, context: _Context): void {
+  enableStylingMerge();
   const { styling, directives } = config;
   const writes = (styling! | styling! >> STYLING_SHIFT) & 7;
   let marks = writes;
@@ -276,13 +284,9 @@ function directiveFlags(directives: readonly RenderElementDirective[] | undefine
 }
 
 /**
- * Writes the opinions of a binding of the template, computed from the values of its expressions:
- * - as a source of the state of the element, when it has one, and always for a branch of a conditional binding, which
- *   keeps no slot;
- * - on an element a host attribute may write (see {@link _prepareStyling}), keeping the binding in the sources of the
- *   element, and creating the state when one of its keys is one a host attribute has an opinion on;
- * - otherwise directly, the whole attribute at once on an element not holding it at the first run, then only the keys
- *   whose value changes.
+ * Writes the opinions of a binding of the template, computed from the values of its expressions: through the merge of
+ * the sources of the element once some element may have more than one (see {@link mergeStyling}), otherwise directly
+ * (see {@link writeDirectStyling}).
  *
  * @param element - The element.
  * @param styling - The binding.
@@ -292,6 +296,65 @@ function directiveFlags(directives: readonly RenderElementDirective[] | undefine
  * @param indexed - Whether the binding keeps its values in a slot, giving the previous ones.
  */
 function writeStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown, indexed: boolean): void {
+  mergeStyling ? mergeStyling(element, styling, previous, values, indexed) : writeDirectStyling(element, styling, previous, values);
+}
+
+/**
+ * Installs the merge of the `class`, the `style` and the `part` of the elements with the other sources writing them
+ * (see {@link writeMergedStyling}): called by what makes an element keep its sources, the elements another source may
+ * write (see {@link _prepareStyling}), the bindings of the elements structural directives are applied to and of their
+ * children, which keep their values there (see `_renderStructuralElement`), the branches of the conditional bindings
+ * (see {@link _prepareBranchStyling}) and the server (see {@link _createStylingState}).
+ *
+ * N.B. Deliberate, for the size of the bundles: an application none of whose elements another source writes links no
+ * state. An element a host attribute writes is always prepared first (see {@link _prepareStyling}), its template writing
+ * the attribute only through the merge. Do not reference the merge from the bindings otherwise.
+ */
+export function enableStylingMerge(): void {
+  mergeStyling = writeMergedStyling;
+}
+
+/**
+ * Creates the states merging the sources of the `class`, the `style` and the `part` of an element a branch of a
+ * conditional binding writes (see `RenderElementConditionalBinding`), a source that comes and goes.
+ *
+ * @param element - The element.
+ * @param flags - The attributes the branch writes: `1` for `class`, `2` for `style`, `4` for `part`.
+ */
+export function _prepareBranchStyling(element: Element, flags: number): void {
+  enableStylingMerge();
+  flags & 1 && ensureStylingState(element, 'class');
+  flags & 2 && ensureStylingState(element, 'style');
+  flags & 4 && ensureStylingState(element, 'part');
+}
+
+/**
+ * Creates the state merging the sources of an attribute of an element, whose sources the server applies in any order.
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ */
+export function _createStylingState(element: Element, attribute: _RenderStyling['name']): void {
+  enableStylingMerge();
+  createStylingState(element, attribute);
+}
+
+/**
+ * Writes the opinions of a binding of the template once the sources may be merged (see {@link enableStylingMerge}):
+ * - as a source of the state of the element, when it has one, and always for a branch of a conditional binding, which
+ *   keeps no slot;
+ * - on an element a host attribute may write (see {@link _prepareStyling}), keeping the binding in the sources of the
+ *   element, and creating the state when one of its keys is one a host attribute has an opinion on;
+ * - otherwise directly (see {@link writeDirectStyling}).
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run or for a binding keeping no
+ *   slot.
+ * @param values - The values of this run.
+ * @param indexed - Whether the binding keeps its values in a slot, giving the previous ones.
+ */
+function writeMergedStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown, indexed: boolean): void {
   const attribute = styling.name;
   const record = getElementSources(element);
   const slot = record?.[attribute];
@@ -300,8 +363,13 @@ function writeStyling(element: Element, styling: _RenderStyling, previous: unkno
     return;
   }
 
+  if (!slot) {
+    writeDirectStyling(element, styling, previous, values);
+    return;
+  }
+
   // A binding without slot reads its values in the sources of the element, where it kept them
-  const kept = slot && slot !== true ? slot as TemplateStyling | _RenderStyling : undefined;
+  const kept = slot !== true ? slot as TemplateStyling | _RenderStyling : undefined;
   if (kept && !indexed) {
     previous = keptValues(kept) ?? null;
   }
@@ -310,16 +378,43 @@ function writeStyling(element: Element, styling: _RenderStyling, previous: unkno
   const string = templateString(styling, values);
   const previousKeys = previous === undefined ? null : templateKeys(styling, previous);
   const previousString = previous === undefined ? null : templateString(styling, previous);
-  if (slot) {
-    if (sharesNewKey(record!, attribute, styling, previousKeys, previousString, keys, string)) {
-      createStylingState(element, attribute);
-      setTemplateStyling(element, record!, styling, values);
-      return;
-    }
-
-    keepTemplateStyling(record!, styling, values);
+  if (sharesNewKey(record!, attribute, styling, previousKeys, previousString, keys, string)) {
+    createStylingState(element, attribute);
+    setTemplateStyling(element, record!, styling, values);
+    return;
   }
 
+  keepTemplateStyling(record!, styling, values);
+  applyStyling(element, styling, previous, previousKeys, previousString, keys, string);
+}
+
+/**
+ * Writes the opinions of a binding of the template no other source writes: the whole attribute at once on an element
+ * not holding it at the first run, then only the keys whose value changes.
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run.
+ * @param values - The values of this run.
+ */
+function writeDirectStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown): void {
+  const first = previous === undefined;
+  applyStyling(element, styling, previous, first ? null : templateKeys(styling, previous), first ? null : templateString(styling, previous), templateKeys(styling, values), templateString(styling, values));
+}
+
+/**
+ * Writes the opinions of a binding of the template directly (see {@link writeDirectStyling}), given the ones computed.
+ *
+ * @param element - The element.
+ * @param styling - The binding.
+ * @param previous - The values computed by the last run, `undefined` before the first run.
+ * @param previousKeys - The opinions of the keys the last run computed.
+ * @param previousString - The opinions of the string the last run computed.
+ * @param keys - The opinions of the keys of this run.
+ * @param string - The opinions of the string of this run.
+ */
+function applyStyling(element: Element, styling: _RenderStyling, previous: unknown, previousKeys: StylingOpinions | null, previousString: StylingOpinions | null, keys: StylingOpinions | null, string: StylingOpinions | null): void {
+  const attribute = styling.name;
   if (previous !== undefined) {
     applyDirectStyling(element, attribute, previousKeys, previousString, keys, string);
   } else if (element.hasAttribute(attribute)) {

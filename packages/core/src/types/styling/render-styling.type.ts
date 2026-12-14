@@ -2,6 +2,7 @@ import type { BindingHost } from '../binding-host.type';
 import type { BindingSite } from '../binding-site.type';
 import type { _Context } from '../context.type';
 import type { TemplateExpression } from '../template-expression.type';
+import type { StyleParser } from './style-parser.type';
 import type { StylingAttribute } from './styling-attribute.type';
 
 /**
@@ -32,6 +33,14 @@ export type _RenderStyling = BindingSite & {
    * The expression of the string, when it is not static.
    */
   readonly string?: TemplateExpression<unknown>;
+  /**
+   * Parses the declarations of the string of `style` given by an expression (`_parseStyle`): the names and the values,
+   * `undefined` for none. Left out for the other bindings.
+   *
+   * N.B. Deliberate, for the size of the bundles: the function, which the compiler gives, so that only the templates
+   * binding a style string link the parser of CSS. Do not import it where the bindings are written.
+   */
+  readonly parse?: StyleParser;
   /**
    * The keys bound one by one: the classes, or the properties, in CSS (kebab-case, custom properties as written).
    */

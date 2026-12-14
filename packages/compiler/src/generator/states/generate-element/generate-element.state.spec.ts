@@ -762,6 +762,12 @@ describe('generateElement', () => {
     expect(await flagsOf('<div style.top.px="{1}" @if (x) { style="left: 0" }></div>')).toBe('2');
   });
 
+  it('gives the parser of the declarations to a style string bound to an expression only', async () => {
+    const constantsOf = async (template: string) => (await run(template, new GeneratorContext(cacheWith({})))).constants.join('\n');
+    expect(await constantsOf('<div style="{1}"></div>')).toContain('parse: _parseStyle');
+    expect(await constantsOf('<div style="top: 0" class="{1}" style.width.px="{1}"></div>')).not.toContain('parse');
+  });
+
   it('renders an element whose styling another source may write through the function preparing it, a plain one otherwise', async () => {
     const renderOf = async (template: string) => (await run(template, new GeneratorContext(cacheWith({})))).code[0].split('(')[0];
     expect(await renderOf('<my-el class="a" style.width.px="{1}"></my-el>')).toBe('_renderBoundElement');

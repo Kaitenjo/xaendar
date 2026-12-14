@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { parseStyleDeclarations } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
 import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
@@ -12,14 +13,14 @@ import { _hasStylingState, applyDirectStyling, createStylingState, ensureStyling
  * Describes a binding of the template with a string and keys bound one by one, its values being the string, then the
  * values of the keys.
  */
-const templateOf = (name: StylingAttribute, keys: string[] = []): _RenderStyling => ({ name, string: () => null, keys, values: keys.map(() => () => null), setter: () => undefined });
+const templateOf = (name: StylingAttribute, keys: string[] = []): _RenderStyling => ({ name, string: () => null, parse: parseStyleDeclarations, keys, values: keys.map(() => () => null), setter: () => undefined });
 
 /**
  * Creates a run of host attributes with a string and keys bound one by one, at a level and an order.
  */
 function hostOf(element: Element, attribute: StylingAttribute, tier: 1 | 2, order: number, keys: string[] = []): HostStylingRun {
   const read = () => undefined;
-  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, member: attribute, read }, ...keys.map(name => ({ name, kind: attribute, member: name, read }))], toRank(tier, order));
+  return new HostStylingRun({} as never, element, attribute, [{ name: '', kind: attribute, member: attribute, read, parse: parseStyleDeclarations }, ...keys.map(name => ({ name, kind: attribute, member: name, read }))], toRank(tier, order));
 }
 
 /**

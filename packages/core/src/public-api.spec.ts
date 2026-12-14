@@ -50,6 +50,13 @@ const REFLECTED_ATTRIBUTE_CODE = ['applyHostAttribute', 'checkHostUrl', 'describ
 const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAttributeState', 'keepTemplateValue', 'hostStylingFlags'];
 
 /**
+ * What the runtime keeps only for the elements whose `class`, `style` or `part` another source may write, which the
+ * compiler renders through `_renderBoundElement` or `_renderStructuralElement`, and for the templates binding a style
+ * string, whose descriptor gives the parser (`parse: _parseStyle`).
+ */
+const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -122,5 +129,11 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_scope', '_setExpressionProperty', '_setReactiveProperty', '_setExpressionAttribute', '_setReactiveAttribute'];
     expect(found(await bundle(exports), URL_AND_SHARED_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('_checkUrl', '_renderBoundElement')), URL_AND_SHARED_CODE)).toEqual(URL_AND_SHARED_CODE);
+  });
+
+  it('leaves the merge of the styling and the parser of the style strings out of an application whose elements no other source writes', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_scope', '_setStyling', '_setExpressionStyling', '_setReactiveStyling'];
+    expect(found(await bundle(exports), STYLING_MERGE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_renderBoundElement', '_parseStyle')), STYLING_MERGE_CODE)).toEqual(STYLING_MERGE_CODE);
   });
 });

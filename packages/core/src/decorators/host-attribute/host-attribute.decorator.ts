@@ -1,4 +1,4 @@
-import { CSS_UNITS, describeUnsafeAttribute, toCssPropertyName } from '@xaendar/internals';
+import { CSS_UNITS, describeUnsafeAttribute, parseStyleDeclarations, toCssPropertyName } from '@xaendar/internals';
 import { INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
@@ -176,9 +176,11 @@ function checkMember(name: string, context: HostAttributeMemberContext): void {
 function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   switch (name) {
     case 'class':
-    case 'style':
     case 'part':
       return { name: '', kind: name };
+
+    case 'style':
+      return { name: '', kind: name, parse: parseStyleDeclarations };
   }
 
   if (name.startsWith(CLASS_PREFIX)) {

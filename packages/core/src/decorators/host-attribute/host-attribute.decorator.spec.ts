@@ -1,3 +1,4 @@
+import { parseStyleDeclarations } from '@xaendar/internals';
 import { describe, expect, it } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -97,7 +98,7 @@ describe('HostAttribute decorator', () => {
 
   it('stores the strings of class and style, without name', () => {
     expect(decorate('class')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'class', member: 'value', read: expect.any(Function) }]);
-    expect(decorate('style')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'style', member: 'value', read: expect.any(Function) }]);
+    expect(decorate('style')[INTERNAL_HOST_ATTRIBUTES]).toEqual([{ name: '', kind: 'style', parse: parseStyleDeclarations, member: 'value', read: expect.any(Function) }]);
   });
 
   it('throws for a unit CSS does not have', () => {
