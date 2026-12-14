@@ -15,6 +15,7 @@ import type { ResolvedHostDirective } from '../../types/web-component/resolved-h
 import type { ResolvedHostDirectives } from '../../types/web-component/resolved-host-directives.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
+import { describeInvalidHostDirective, NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
 
 /**
  * The key the decorators keep the metadata of a class under (see `getWebComponentMetadata`).
@@ -22,46 +23,9 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 const METADATA_KEY = Symbol.for('Symbol.metadata');
 
 /**
- * Shared empty array whose iterators the methods of `EMPTY_MAP` return.
- */
-const NO_ENTRIES = /* @__PURE__ */ new Array<unknown>();
-
-/**
- * Shared fallback object to access hostDirectives property in Custom Element
- * without creating an empty map for every single CustomElement instance
- */
-const EMPTY_MAP = {
-  forEach(_: (value: unknown, key: unknown, map: ReadonlyMap<unknown, unknown>) => void, __?: unknown): void { },
-  get(_: unknown) {
-    return undefined;
-  },
-  has(_: unknown) {
-    return false;
-  },
-  keys() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  values() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  entries() {
-    return NO_ENTRIES[Symbol.iterator]();
-  },
-  [Symbol.iterator]() {
-    return this.entries();
-  },
-  size: 0
-};
-
-/**
  * The events of a host directive whose component exposes none of them, shared by all of them.
  */
 const NO_EVENTS: ReadonlyMap<string, string> = new Map();
-
-/**
- * The host directives of a class neither declaring nor inheriting any.
- */
-const NO_HOST_DIRECTIVES: ResolvedHostDirectives = /* @__PURE__ */ Object.freeze({ directives: Object.freeze([]), inputs: null });
 
 /**
  * The host directives of the component classes, resolved once per class (see {@link _resolveHostDirectives}).
@@ -102,7 +66,7 @@ const CHECKED_FIELDS = new WeakSet<object>();
 export function _createHostDirectives(element: CustomElement): HostDirectives {
   const { directives, inputs } = _resolveHostDirectives(element.constructor);
   if (!directives.length) {
-    return EMPTY_MAP as HostDirectives;
+    return NO_HOST_DIRECTIVE_MAP as HostDirectives;
   }
 
   let instances: CustomDirective | CustomDirective[];
@@ -275,7 +239,7 @@ function computeHostDirectives(klass: object): ResolvedHostDirectives {
 
     // Any other class would fail only once the component connects, with no word of its declaration
     if (!(DIRECTIVE_CONNECT in (Directive as { prototype: object }).prototype)) {
-      throw new Error(`${className} declares ${Directive.name} among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`);
+      throw new Error(describeInvalidHostDirective(className, Directive.name));
     }
 
     directives.push({ directive: Directive, events: resolveEvents(Directive, events, className, metadata, directives) });

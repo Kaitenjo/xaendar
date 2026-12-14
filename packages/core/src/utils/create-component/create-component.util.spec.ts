@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP } from '../../costants';
+import { CLEANUP, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { Aliased } from '../../signals/types/aliased.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
@@ -16,6 +16,8 @@ const { input } = await import('../../signals/input/input');
 const { createModelPrototype, model } = await import('../../signals/model/model');
 const { computed, effect, signal } = await import('../../signals');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');

@@ -1,5 +1,4 @@
 import { COMPONENT } from '../../costants';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _bindSite } from '../../signals/effect/effect';
 import type { BindingHost } from '../../types/binding-host.type';
@@ -12,7 +11,7 @@ import type { TemplateExpression } from '../../types/template-expression.type';
 import { createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, keepTemplateValue, mergesAllAttributes, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
-import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _checkUrl } from '../url-check/url-check.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
@@ -148,7 +147,7 @@ function declaresHostAttribute(element: Element, name: string, directives: reado
 
   if (directives?.length) {
     for (let i = 0; i < directives.length; i++) {
-      if (_hostAttributeNames(_resolveDirective(directives[i], CustomDirective, context))?.includes(name)) {
+      if (_hostAttributeNames(_resolveDirective(directives[i], CUSTOM_DIRECTIVE_KIND, context))?.includes(name)) {
         return true;
       }
     }

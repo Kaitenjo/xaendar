@@ -180,6 +180,9 @@ export const WAITS_FOR_HYDRATION = Symbol('WaitsForHydration');
  * the parent of the context of the component.
  */
 export const OWN_CREATION = Symbol('OwnCreation');
+
+/** Key of the static method of `CustomDirective` installing what applies the host directives, which `@WebComponent` calls for a component declaring some: an application declaring none bundles none of that code. */
+export const INSTALL_HOST_DIRECTIVES = Symbol('InstallHostDirectives');
 /**
  * The slot of a scope (see `_Context`) holding the scope declaring its block, whose variables it reads.
  *

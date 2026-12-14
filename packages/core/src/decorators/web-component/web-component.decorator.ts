@@ -1,13 +1,12 @@
 import { isSameSource } from '@xaendar/internals';
-import type { ClassDecorator, Constructor, DecoratorMetadataContext } from '@xaendar/types';
-import { INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import type { ClassDecorator, Constructor, DecoratorMetadataContext, NoArgsVoidFunction } from '@xaendar/types';
+import { INSTALL_HOST_DIRECTIVES, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
-import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
-import { _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
+import { applyHostCallbacks, describeInvalidHostDirective, hostDirectivesInstalled } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
 
 /**
@@ -103,6 +102,7 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
 
     if (options.hostDirectives?.length) {
       metadata[INTERNAL_HOST_DIRECTIVES] = options.hostDirectives;
+      installHostDirectives(klass.name, options.hostDirectives);
     }
 
     /*
@@ -112,7 +112,7 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
     */
     context.addInitializer(() => {
       // Before the definition: the browser reads the static formAssociated and the callbacks then
-      const hostFormAssociated = _applyHostCallbacks(klass, _resolveHostDirectives(klass));
+      const hostFormAssociated = applyHostCallbacks(klass);
       if (hostFormAssociated) {
         Object.defineProperty(klass, 'formAssociated', { configurable: true, value: true });
       }
@@ -148,4 +148,26 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
       options.extends ? customElements.define(options.selector, klass, { extends: options.extends }) : customElements.define(options.selector, klass);
     });
   };
+}
+
+/**
+ * Installs what applies the host directives from the classes a component declares, each a `CustomDirective` holding the
+ * static method installing it: an application declaring none never bundles that code.
+ *
+ * @param className - The name of the component class.
+ * @param declarations - The host directives the component declares.
+ * @throws When none is a custom directive and no component installed it before: the resolution of the host directives,
+ *   which says it of the first one that is not, would not run.
+ */
+function installHostDirectives(className: string, declarations: NonNullable<WebComponentOptions['hostDirectives']>): void {
+  for (let i = 0; i < declarations.length; i++) {
+    const declaration = declarations[i];
+    const Directive = (typeof declaration === 'function' ? declaration : declaration.directive) as unknown as Partial<Record<typeof INSTALL_HOST_DIRECTIVES, NoArgsVoidFunction>>;
+    Directive[INSTALL_HOST_DIRECTIVES]?.();
+  }
+
+  if (!hostDirectivesInstalled()) {
+    const first = declarations[0];
+    throw new Error(describeInvalidHostDirective(className, (typeof first === 'function' ? first : first.directive).name));
+  }
 }

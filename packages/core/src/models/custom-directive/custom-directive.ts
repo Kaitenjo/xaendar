@@ -1,10 +1,13 @@
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, INSTALL_HOST_DIRECTIVES, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
+import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
+import { _installHostDirectives, type HostDirectiveHooks } from '../../utils/host-directive-hooks/host-directive-hooks.util';
+import { _checkExposedFields, _createHostDirectives, _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { keepInstanceEffect, releaseInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
@@ -20,7 +23,26 @@ import type { CustomElement } from '../custom-element/custom-element';
  * Effects created via {@link CustomDirective.effect} are disposed automatically
  * on disconnection.
  */
+/**
+ * What applies the host directives, installed by the first component declaring some.
+ */
+const HOST_DIRECTIVE_HOOKS: HostDirectiveHooks = {
+  resolve: _resolveHostDirectives,
+  create: _createHostDirectives,
+  checkFields: _checkExposedFields,
+  applyCallbacks: _applyHostCallbacks
+};
+
 export abstract class CustomDirective<T extends Element = Element> {
+  /**
+   * Installs what applies the host directives to the components, which `@WebComponent` calls for a component declaring
+   * this directive among its `hostDirectives`: that code comes with `CustomDirective`, which every host directive extends,
+   * and an application declaring none bundles none of it.
+   */
+  public static [INSTALL_HOST_DIRECTIVES](): void {
+    _installHostDirectives(HOST_DIRECTIVE_HOOKS);
+  }
+
   /**
    * Allows accessing the members of subclasses through an index signature.
    */

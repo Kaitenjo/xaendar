@@ -18,6 +18,9 @@ const { effect: standaloneEffect, signal } = await import('@xaendar/core/signals
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { createComponent, CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
+// The components of this spec declare their host directives in metadata written by hand: install them as @WebComponent does
+const installHostDirectives = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
+(CustomDirective as unknown as Record<symbol, () => void>)[installHostDirectives]();
 
 /**
  * Renders a page, leaving out the script of the event contract, which `event-contract.util.spec.ts` covers: the text of

@@ -4,7 +4,7 @@ import { EffectOptions } from '@xaendar/core/signals';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { CLEANUP, HEADER, HYDRATE, IS_RENDERED, QUERIES } from '../../costants';
+import { CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect, effect } from '../../signals/effect/effect';
 import { input } from '../../signals/input/input';
@@ -25,6 +25,9 @@ import { _stringifyState } from '../../utils/state-serialization/state-serializa
 import { CustomDirective } from '../custom-directive/custom-directive';
 import type { Output } from '../output/output';
 import { CustomElement } from './custom-element';
+
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional

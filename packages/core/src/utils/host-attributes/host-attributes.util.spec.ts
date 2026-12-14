@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { DIRECTIVE_ORDER, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
+import { DIRECTIVE_ORDER, INSTALL_HOST_DIRECTIVES, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
@@ -9,6 +9,9 @@ import { _hasAttributeState, _mergeAttributes } from '../attribute-state/attribu
 import { _scope, clear, EMPTY_LAYOUT } from '../context/context.util';
 import { _applyHostAttributes, _bindHost } from '../host-bindings/host-bindings.util';
 import { _hostAttributeNames } from './host-attributes.util';
+
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');

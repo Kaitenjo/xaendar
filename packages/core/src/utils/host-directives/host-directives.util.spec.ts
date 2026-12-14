@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { DIRECTIVE_ORDER } from '../../costants';
+import { DIRECTIVE_ORDER, INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { CustomElement as HostElement } from '../../models/custom-element/custom-element';
 import type { EventOptions } from '../../models/event-options/event-options';
 import type { HostDirectiveOptions } from '../../types/web-component/host-directive-options.type';
@@ -12,6 +12,8 @@ await vi.hoisted(async () => {
 });
 
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { input } = await import('../../signals/input/input');

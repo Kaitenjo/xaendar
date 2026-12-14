@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
@@ -64,6 +64,8 @@ const {
 const { effect, signal } = await import('../../signals');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
+// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
+CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
 const { TemplateListener } = await import('../../models/template-listener/template-listener');

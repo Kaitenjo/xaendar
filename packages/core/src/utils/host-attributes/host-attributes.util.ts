@@ -4,7 +4,7 @@ import type { HostAttributeRun } from '../../models/host-attribute-run/host-attr
 import { createAttributeState, getAttributeState, isAttributeWritten, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
 import { addHostRun, removeHostRun } from '../element-sources/element-sources.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
-import { _resolveHostDirectives } from '../host-directives/host-directives.util';
+import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { SECURITY } from '../security/security.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
 import { checkHostUrl } from '../url-check/url-check.util';
@@ -143,7 +143,7 @@ function computeNames(klass: object): readonly string[] | null {
   }
 
   // The host directives of the ancestors included, as `_createHostDirectives` applies them
-  const { directives } = _resolveHostDirectives(klass);
+  const { directives } = resolveHostDirectives(klass);
   if (directives.length) {
     for (let i = 0; i < directives.length; i++) {
       const directiveNames = _hostAttributeNames(directives[i].directive);

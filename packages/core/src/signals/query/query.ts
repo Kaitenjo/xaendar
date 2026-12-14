@@ -1,7 +1,7 @@
 import type { SignalOptions } from '@xaendar/signals';
 import type { Constructor } from '@xaendar/types';
-import { IS_RENDERED, QUERIES } from '../../costants';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
+import { DIRECTIVE_CONNECT, IS_RENDERED, QUERIES } from '../../costants';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
@@ -105,7 +105,7 @@ function withRead(matcher: QueryMatcher, read: QueryRead | undefined): QueryMatc
  * @returns `true` if the class extends `CustomDirective`.
  */
 function isDirectiveClass(target: Exclude<QueryTarget, string>): target is Constructor<CustomDirective> {
-  return target.prototype instanceof CustomDirective;
+  return DIRECTIVE_CONNECT in target.prototype;
 }
 
 /**

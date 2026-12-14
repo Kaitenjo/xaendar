@@ -32,6 +32,11 @@ const CREATE_COMPONENT_CODE = ['_createComponent', 'collectBindings', 'REQUIRED_
 const MODULE_CODE = ['CustomElement', 'CustomDirective', 'StructuralDirective', 'QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE', 'NO_HOST_DIRECTIVES', 'DISCONNECTED_CONTEXT', 'EMPTY_LAYOUT', 'NO_CONTENT_TEMPLATES'];
 
 /**
+ * What the runtime keeps only for the host directives and their native form callbacks, which come with `CustomDirective`.
+ */
+const HOST_DIRECTIVE_CODE = ['_createHostDirectives', 'HostDirectiveMap', '_applyHostCallbacks', 'FORM_CALLBACKS'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -86,5 +91,11 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Property', '_renderPlainElement', '_renderText', '_scope'];
     expect(found(await bundle(exports), CREATE_COMPONENT_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('createComponent')), CREATE_COMPONENT_CODE)).toEqual(CREATE_COMPONENT_CODE);
+  });
+
+  it('leaves the host directives out of an application declaring no custom directive', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', 'Query', '_renderPlainElement', '_renderText', '_scope', '_setStyling', '_setInput'];
+    expect(found(await bundle(exports), HOST_DIRECTIVE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('CustomDirective')), HOST_DIRECTIVE_CODE)).toEqual(HOST_DIRECTIVE_CODE);
   });
 });

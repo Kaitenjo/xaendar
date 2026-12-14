@@ -2,7 +2,7 @@ import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import { addHostRun, getElementSources, removeHostRun } from '../element-sources/element-sources.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
-import { _resolveHostDirectives } from '../host-directives/host-directives.util';
+import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { hostKeys, hostString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, removeStylingSource, setHostStyling, sharesNewKey } from '../styling-state/styling-state.util';
 
@@ -129,7 +129,7 @@ function computeFlags(klass: object): number {
   }
 
   // The host directives of the ancestors included, as `_createHostDirectives` applies them
-  const { directives } = _resolveHostDirectives(klass);
+  const { directives } = resolveHostDirectives(klass);
   if (directives.length) {
     for (let i = 0; i < directives.length; i++) {
       flags |= _hostStylingFlags(directives[i].directive);

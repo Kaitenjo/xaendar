@@ -1,7 +1,7 @@
 import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { createEffect } from '../../models/effect/effect';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
@@ -40,7 +40,7 @@ import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMP
 import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
-import { _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareStyling } from '../styling-binding/styling-binding.util';
 import { ensureStylingState } from '../styling-state/styling-state.util';
@@ -569,7 +569,7 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
   for (let i = 0; i < directives.length; i++) {
     const descriptor = directives[i];
     const { selector, attributes, events, conditionalBindings, order } = descriptor;
-    const Directive = _resolveDirective(descriptor, CustomDirective, context);
+    const Directive = _resolveDirective(descriptor, CUSTOM_DIRECTIVE_KIND, context);
     if (element instanceof CustomElement && element.hostDirectives?.has(Directive)) {
       throw new Error(`Directive ${typeof selector === 'string' ? `"${selector}"` : Directive.name} is applied more than once on <${element.localName}>: it is already a host directive of the component`);
     }
@@ -1144,7 +1144,7 @@ function inputOf(target: Element | BindingHost, name: string, input: boolean): S
     return property;
   }
 
-  if (target instanceof CustomDirective || target instanceof StructuralDirective || (input && target instanceof CustomElement)) {
+  if (DIRECTIVE_CONNECT in target || target instanceof StructuralDirective || (input && target instanceof CustomElement)) {
     throw new Error(`${target.constructor.name} does not declare a property named "${name}"`);
   }
 }

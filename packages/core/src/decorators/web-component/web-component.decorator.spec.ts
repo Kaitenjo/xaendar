@@ -68,6 +68,26 @@ describe('WebComponent decorator', () => {
     expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-with-host-directives', [INTERNAL_HOST_DIRECTIVES]: hostDirectives });
   });
 
+  it('throws for host directives none of which is a custom directive, before any component installed what applies them', async () => {
+    // Fresh modules: no component of this spec has installed the host directives yet
+    vi.resetModules();
+    const { WebComponent: FreshWebComponent } = await import('./web-component.decorator');
+    const { CustomElement: FreshElement } = await import('../../models/custom-element/custom-element');
+    const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
+    /**
+     * A structural directive declared as a host directive.
+     */
+    class Repeat extends StructuralDirective {
+      public shouldRender(): boolean {
+        return true;
+      }
+    }
+    const declare = (hostDirectives: WebComponentOptions['hostDirectives']) => () => FreshWebComponent({ selector: 'x-invalid-host', hostDirectives, templateUrl: './x.html' })(class Invalid extends FreshElement { }, { metadata: {}, addInitializer: () => undefined } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+
+    expect(declare([Repeat as never])).toThrow('Invalid declares Repeat among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective');
+    expect(declare([{ directive: Repeat as never }])).toThrow('Invalid declares Repeat among its hostDirectives, which is not a custom directive');
+  });
+
   it('stores no host directives when it declares none', () => {
     const metadata = {};
     decorate('x-without-host-directives', class extends CustomElement { }, metadata, []);

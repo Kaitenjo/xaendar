@@ -19,7 +19,7 @@ import type { TemplateHandler } from '../../types/template-handler.type';
 import { _scope, addOwnCleanup, clear, ELEMENT_LAYOUT, removeCleanup } from '../context/context.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getExtendedTagName, getSelector } from '../get-selector/get-selector.util';
-import { _resolveHostDirectives } from '../host-directives/host-directives.util';
+import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { _toPropertyName } from '../input-names/input-names.util';
 import { _renderDirectiveElement, _resetExposedInput, _resetProperty, _setReactiveExposedInput, _setReactiveInput, _updateInput, _updateExposedInput } from '../render-element/render-element.util';
 import { _assertRequiredInputs } from '../required-inputs/required-inputs.util';
@@ -198,7 +198,7 @@ function collectBindings<Target extends CustomElement | CustomDirective>(target:
   const alwaysBound = new Set<string>();
 
   if (properties?.length) {
-    const exposedInputs = _resolveHostDirectives(target).inputs;
+    const exposedInputs = resolveHostDirectives(target).inputs;
     for (let i = 0; i < properties.length; i++) {
       const group = properties[i];
       const { attributes } = group.condition ? addBranch(bindings, group.condition) : bindings;

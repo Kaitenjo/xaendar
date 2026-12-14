@@ -1,5 +1,4 @@
 import { COMPONENT } from '../../costants';
-import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _bindSite } from '../../signals/effect/effect';
 import type { BindingHost } from '../../types/binding-host.type';
@@ -12,7 +11,7 @@ import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
-import { _findDirective, _resolveDirective } from '../resolve-directive/resolve-directive.util';
+import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
@@ -196,7 +195,7 @@ export function _prepareStyling(element: Element, config: RenderElement, context
     let flags = hostFlags(element) | branchFlags(config.conditionalBindings, context);
     if (directives?.length) {
       for (let i = 0; i < directives.length; i++) {
-        flags |= _hostStylingFlags(_resolveDirective(directives[i], CustomDirective, context));
+        flags |= _hostStylingFlags(_resolveDirective(directives[i], CUSTOM_DIRECTIVE_KIND, context));
       }
     }
 

@@ -16,7 +16,7 @@ import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
-import { _checkExposedFields, _createHostDirectives } from '../../utils/host-directives/host-directives.util';
+import { checkExposedFields, createHostDirectives } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
@@ -365,7 +365,7 @@ export class CustomElement extends HTMLElement {
     // Almost no component declares options: the others share the ones of a plain open root instead of an object each
     this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
-    const hostDirectives = _createHostDirectives(this);
+    const hostDirectives = createHostDirectives(this);
     this.hostDirectives = hostDirectives;
     if (hostDirectives.size) {
       this._hostDirectivesContext = _scope(null, EMPTY_LAYOUT);
@@ -688,7 +688,7 @@ export class CustomElement extends HTMLElement {
 
     // The fields exist only once the constructors of the subclasses have run
     if (this._hostDirectivesContext) {
-      _checkExposedFields(this);
+      checkExposedFields(this);
     }
 
     if (hydrating) {
