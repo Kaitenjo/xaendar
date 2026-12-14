@@ -594,6 +594,38 @@ describe('the render functions the compiler chooses', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('renders the interpolation an element holds alone, adopting the text the server writes after <!---->', async () => {
+    const parent = document.createElement('div');
+    const label = signal('one');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'td', text: { value: () => label() } });
+    expect(parent.innerHTML).toBe('<td>one</td>');
+    label.set('two');
+    await flush();
+    expect(parent.innerHTML).toBe('<td>two</td>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<span><!---->server</span>';
+    const text = server.firstChild!.lastChild as Text;
+    const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+    _renderPlainElement(server, context, null, { tagName: 'span', text: { value: () => 'client' } });
+    expect(server.firstChild!.lastChild).toBe(text);
+    expect(text.data).toBe('client');
+  });
+
+  it('writes the static attributes of the element before its bindings, leaving alone the ones an adopted element holds', () => {
+    const parent = document.createElement('div');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'button', statics: ['type', 'button', 'class', 'a  b'], attributes: [attributeOf('title', 'x')] });
+    expect(parent.innerHTML).toBe('<button type="button" class="a  b" title="x"></button>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<button type="button" class="old"></button>';
+    const button = server.firstChild as HTMLButtonElement;
+    const write = vi.spyOn(button, 'setAttribute');
+    _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, { tagName: 'button', statics: ['type', 'button', 'class', 'new'] });
+    expect(server.firstChild).toBe(button);
+    expect(write.mock.calls).toEqual([['class', 'new']]);
+  });
+
   it('renders with _renderBoundElement the ref, the content and the directives', () => {
     const parent = document.createElement('div');
     const context = createRoot();

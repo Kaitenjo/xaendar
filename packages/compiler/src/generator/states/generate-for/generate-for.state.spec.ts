@@ -53,7 +53,7 @@ describe('generateFor', () => {
     ]);
     expect(context.functionDeclarations).toEqual([
       'function for0$items(context) {\n  return this.items;\n}',
-      'function for0$track(context, item, $index, $first, $last, $even, $odd, $count) {\n  return item.id;\n}'
+      'function for0$track(context, item) {\n  return item.id;\n}'
     ]);
 
     const body = functionsToProcess?.get('for0');
@@ -153,7 +153,7 @@ describe('generateFor', () => {
       '  effect: 1',
       '};'
     ].join('\n'));
-    expect(functionOf(context, 'for0$track')).toBe('function for0$track(context, cell, $index, $first, $last, $even, $odd, $count) {\n  return _read(context, 0, 6) + cell;\n}');
+    expect(functionOf(context, 'for0$track')).toBe('function for0$track(context, cell) {\n  return _read(context, 0, 6) + cell;\n}');
     expect(context.readsDeclarations).toEqual(['const _reads0 = [0, 1];', 'const _reads1 = [0];']);
   });
 
@@ -176,7 +176,7 @@ describe('generateFor', () => {
     context.addImportedIdentifier('keyOf', '__keyOf');
     await generateFor(parse('@for (item of items; track keyOf(item) + prefix + separator + $index) { <li></li> }'), 'root', '0', context, null);
 
-    expect(functionOf(context, 'for0$track')).toBe('function for0$track(context, item, $index, $first, $last, $even, $odd, $count) {\n  return __keyOf(item) + _read(context, 0, 5) + this.separator + $index;\n}');
+    expect(functionOf(context, 'for0$track')).toBe('function for0$track(context, item, $index) {\n  return __keyOf(item) + _read(context, 0, 5) + this.separator + $index;\n}');
   });
 
   it('reads an item or an alias named context through a parameter of another name, so that the variables of the enclosing scopes are still read through the context', async () => {
@@ -185,8 +185,8 @@ describe('generateFor', () => {
     await generateFor(parse('@for (item of items; track context; context = $index) { x }'), 'root', '1', context, null);
     const track = functionOf(context, 'for0$track')!;
 
-    expect(track).toBe('function for0$track(context, __context, $index, $first, $last, $even, $odd, $count) {\n  return _read(context, 0, 5) + __context.id;\n}');
-    expect(functionOf(context, 'for1$track')).toBe('function for1$track(context, item, __context, $first, $last, $even, $odd, $count) {\n  return __context;\n}');
+    expect(track).toBe('function for0$track(context, __context) {\n  return _read(context, 0, 5) + __context.id;\n}');
+    expect(functionOf(context, 'for1$track')).toBe('function for1$track(context, item, __context) {\n  return __context;\n}');
     const _read = (scope: unknown[], _depth: number, slot: number) => scope[slot];
     expect(new Function('_read', `'use strict';\n${track}\nreturn for0$track;`)(_read)([0, 0, 0, 0, 0, 'p'], { id: 7 })).toBe('p7');
   });
@@ -196,7 +196,7 @@ describe('generateFor', () => {
     await generateFor(parse('@for (items; track _; _ = $index) { x }'), 'root', '0', context, null);
     const track = functionOf(context, 'for0$track')!;
 
-    expect(track).toBe('function for0$track(context, __, _, $first, $last, $even, $odd, $count) {\n  return _;\n}');
+    expect(track).toBe('function for0$track(context, __, _) {\n  return _;\n}');
     expect(new Function(`'use strict';\n${track}\nreturn for0$track;`)()(null, 'item', 3)).toBe(3);
   });
 
@@ -212,7 +212,7 @@ describe('generateFor', () => {
     expect(context.constantDeclarations).toEqual(['const for0$for = { items: for0$items, track: for0$track, block: for0, update: _runFor, effect: 0 };']);
     expect(context.functionDeclarations).toEqual([
       `function for0$items(context) {\n  return ${expected};\n}`,
-      'function for0$track(context, _, $index, $first, $last, $even, $odd, $count) {\n  return $index;\n}'
+      'function for0$track(context, _, $index) {\n  return $index;\n}'
     ]);
     expect(functionsToProcess?.get('for0')?.fn.precode).toBeUndefined();
   });
@@ -222,7 +222,7 @@ describe('generateFor', () => {
     const { functionsToProcess } = await generateFor(parse('@for (item of items; track item; i = $index) { <li>{ i }</li> }'), 'root', '0', generatorContext, null);
     const { context } = functionsToProcess!.get('for0')!.fn;
 
-    expect(functionOf(generatorContext, 'for0$track')).toBe('function for0$track(context, item, i, $first, $last, $even, $odd, $count) {\n  return item;\n}');
+    expect(functionOf(generatorContext, 'for0$track')).toBe('function for0$track(context, item) {\n  return item;\n}');
     expect(constantOf(generatorContext, 'for0Variables')).toBe('const for0Variables = { used: [\'$index\'], ids: [0] };');
     expect(context.getIdentifierKind('i')).toBe('variable');
     expect(context.getIdentifierKind('$index')).toBeUndefined();

@@ -56,13 +56,7 @@ describe('generateElement', () => {
   it('generates a standard <template> with the HTML of its static content, without a function rendering its children', async () => {
     const result = await run('<template id="row"><li class="a">it\'s</li></template>');
 
-    expect(result.constants).toEqual([[
-      'const template0$element = {',
-      '  tagName: \'template\',',
-      '  attributes: [{ name: \'id\', value: \'row\', setter: _setProperty }],',
-      '  content: \'<li class="a">it\\\'s</li>\'',
-      '};'
-    ].join('\n')]);
+    expect(result.constants).toEqual(['const template0$element = { tagName: \'template\', statics: [\'id\', \'row\'], content: \'<li class="a">it\\\'s</li>\' };']);
     expect(result.functionsToProcess?.size).toBe(0);
     expectValidJavascript(result);
   });
@@ -110,8 +104,39 @@ describe('generateElement', () => {
   });
 
   it('writes an attribute without a value empty, as in HTML, on the element and in the static content of a standard <template>', async () => {
-    expect((await run('<div popover></div>')).constants).toEqual(['const div0$element = { tagName: \'div\', attributes: [{ name: \'popover\', value: \'\', setter: _setProperty }] };']);
+    expect((await run('<div popover></div>')).constants).toEqual(['const div0$element = { tagName: \'div\', statics: [\'popover\', \'\'] };']);
     expect((await run('<template><input disabled /></template>')).constants[0]).toContain('<input disabled=\"\">');
+  });
+
+  it('writes into the statics the static attributes written with attr., and the class and the part no other source of the template writes, never the style', async () => {
+    expect((await run('<a attr.title="x" part="tab" style="width: 1px"></a>')).constants.at(-1)).toBe([
+      'const a0$element = {',
+      '  tagName: \'a\',',
+      '  statics: [\'part\', \'tab\', \'title\', \'x\'],',
+      '  attributes: [{ name: \'style\', text: \'width: 1px\', statics: [\'width\', \'1px\'], setter: _setStyling }]',
+      '};'
+    ].join('\n'));
+    // A branch writing the class, or an element applying structural directives, merges it with the other sources
+    expect((await run('<p class="a" title="t" @if (on()) { class.b="{ on() }" }></p>')).constants.at(-1)).toContain('  statics: [\'title\', \'t\'],\n  attributes: [{ name: \'class\', text: \'a\', statics: [\'a\', true], setter: _setStyling }],');
+    expect((await run('<p class="a" title="t" *show></p>')).constants.join('\n')).toContain('statics: [\'title\', \'t\']');
+    expect((await run('<p class="a" title="t" *show></p>')).constants.join('\n')).toContain('{ name: \'class\', text: \'a\', statics: [\'a\', true], setter: _setStyling }');
+    // A class bound by keys is written by its descriptor, its static string with them
+    expect((await run('<p class="a" class.on="{on()}"></p>')).constants.join('\n')).not.toContain('statics: [\'class\'');
+  });
+
+  it('writes no statics for a custom element, a customized built-in element or an element applying directives, which other sources write', async () => {
+    expect((await run('<x-foreign title="x"></x-foreign>', new GeneratorContext(cacheWith({})))).constants.at(-1)).not.toContain('statics: [\'title\'');
+    expect((await run('<button is="x-button" title="x"></button>', new GeneratorContext(cacheWith({})))).constants.at(-1)).not.toContain('statics: [\'title\'');
+    expect((await run('<p title="x" @@tooltip></p>', new GeneratorContext(cacheWith({})))).constants.at(-1)).not.toContain('statics: [\'title\'');
+  });
+
+  it('writes the interpolation an element holds alone into its constant, unless the element reads its content as text or opens a namespace', async () => {
+    const result = await run('<td>{ name }</td>');
+    expect(result.constants).toEqual(['const td0$text0$binding = { value: td0$text0, update: _updateText, effect: 0 };', 'const td0$element = { tagName: \'td\', text: td0$text0$binding };']);
+    expect(result.functionsToProcess?.size).toBe(0);
+    expectValidJavascript(result);
+    expect((await run('<textarea>{ name }</textarea>')).functionsToProcess?.size).toBe(1);
+    expect((await run('<svg>{ name }</svg>')).functionsToProcess?.size).toBe(1);
   });
 
   it('generates a standard <template> without content as a bare element', async () => {
@@ -124,7 +149,7 @@ describe('generateElement', () => {
     expect(code).toEqual(['_renderPlainElement(root, context, anchor, div0$element);']);
   });
 
-  it('generates literal attributes, written once, the ones of an expression reading no name, evaluated once, and the bindings of any other expression, as functions of the module', async () => {
+  it('writes the static attributes of a native element no other source writes, its class included, into its statics, the attributes of an expression of an expression reading no name, evaluated once, and the bindings of any other expression, as functions of the module', async () => {
     const result = await run('<div class="a" width="{1 + 2}" title="{heading}"></div>');
 
     expect(result.constants).toEqual([[
@@ -138,11 +163,8 @@ describe('generateElement', () => {
     ].join('\n'), [
       'const div0$element = {',
       '  tagName: \'div\',',
-      '  attributes: [',
-      '    { name: \'class\', text: \'a\', statics: [\'a\', true], setter: _setStyling },',
-      '    { name: \'width\', value: div0$width, setter: _setExpressionProperty },',
-      '    div0$title$binding',
-      '  ]',
+      '  statics: [\'class\', \'a\'],',
+      '  attributes: [{ name: \'width\', value: div0$width, setter: _setExpressionProperty }, div0$title$binding]',
       '};'
     ].join('\n')]);
     expect(result.functions).toEqual([
@@ -678,12 +700,7 @@ describe('generateElement', () => {
       '  target: 1,',
       '  indexed: true',
       '};'
-    ].join('\n'), [
-      'const div0$element = {',
-      '  tagName: \'div\',',
-      '  attributes: [div0$class$binding, { name: \'title\', value: \'x\', setter: _setProperty }]',
-      '};'
-    ].join('\n')]);
+    ].join('\n'), 'const div0$element = { tagName: \'div\', statics: [\'title\', \'x\'], attributes: [div0$class$binding] };']);
     expect(result.functions).toEqual([
       'function div0$class_is_on(context) {\n  return this.active();\n}',
       'function div0$class_big(context) {\n  return 2 > 1;\n}'
@@ -1287,7 +1304,7 @@ describe('generateElement', () => {
       const context = new GeneratorContext(cache);
       await generateElement(parse('<div title="x"></div>'), 'td0', '0', context, null, false, true);
 
-      expect(context.constantDeclarations).toEqual(['const td0__div0$element = { tagName: \'div\', attributes: [{ name: \'title\', value: \'x\', setter: _setProperty }] };']);
+      expect(context.constantDeclarations).toEqual(['const td0__div0$element = { tagName: \'div\', statics: [\'title\', \'x\'] };']);
     });
 
     it('names the function rendering the children, each time the element is created, after the structural directives', async () => {

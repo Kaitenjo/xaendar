@@ -4,6 +4,7 @@ import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-
 import { GeneratorContext } from '../../context/context';
 import type { ResolveExpressionOptions } from '../../types/resolve-expresion-options.type';
 import type { ResolvedTrack } from '../../types/resolved-track.type';
+import { collectReads } from '../../../utils/expression-reads/expression-reads.utils';
 import { resolveExpression } from '../generator/generator.utils';
 
 /**
@@ -29,7 +30,9 @@ const EXPRESSION_HELPERS: readonly string[] = ['_read', '_templateRef'];
  * the browser are read from (`globalThis` on the server) or like a name of the module an identifier is read through (a
  * template, `template_row_12$template`) is read through the parameter `__context`, `__read`, `__template_row_12$template`…,
  * which no name of the template starts with, and the item without alias, which the expression cannot read, takes a
- * name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`).
+ * name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`). The parameters
+ * after the last one the expression reads are left out (`track row.id` → `(context, row)`), for the size of the bundles.
+
  *
  * @param node - The `@for` node.
  * @param generatorContext - The context of the scope of the `@for`.
@@ -65,8 +68,20 @@ export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, 
     parameters.unshift(item);
   }
 
+  // The parameters after the last one the expression reads are left out: the item without alias reads nothing
+  const reads = new Set(collectReads(node.trackExpression).map(read => read.text));
+  const offset = node.itemAlias ? 0 : 1;
+  let count = parameters.length;
+  while (count > offset && !reads.has(names[count - 1 - offset])) {
+    count--;
+  }
+
+  if (count === offset) {
+    count = 0;
+  }
+
   const track = resolveExpression(node.trackExpression, trackContext, options);
-  return Object.assign(track, { parameters: `${CONTEXT_PARAMETER}, ${parameters.join(', ')}` });
+  return Object.assign(track, { parameters: [CONTEXT_PARAMETER].concat(parameters.slice(0, count)).join(', ') });
 }
 
 /**

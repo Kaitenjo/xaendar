@@ -33,6 +33,7 @@ import type { RenderElement } from '../../types/render-element.type';
 import type { StructuralDirectiveRun } from '../../types/structural-directive-run.type';
 import type { StructuralElement } from '../../types/structural-element.type';
 import type { StructuralEvaluation } from '../../types/structural-evaluation.type';
+import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
@@ -41,9 +42,11 @@ import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
+import { _updateText } from '../render-text/render-text.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
+import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { connectChild } from '../try-scope/try-scope.util';
 
 /**
@@ -157,12 +160,19 @@ export function _renderBoundElement(parentNode: Element, context: _Context, anch
  *   error of the component the element is.
  */
 function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot: number | undefined, prepare: typeof prepareElement | null, directives: ElementDirectives | null): void {
-  const { attributes, events, children } = config;
+  const { statics, attributes, events, children } = config;
   const nodeStrategy = getNodeStrategy(context);
   const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
   trackNode(element, parentNode, context, slot);
   if (prepare) {
     prepare(element, context, config);
+  }
+
+  if (statics) {
+    // Compared first, so an element adopted from the HTML of the server is not written again
+    for (let i = 0; i < statics.length; i += 2) {
+      writeAttribute(element, statics[i], statics[i + 1]);
+    }
   }
 
   if (attributes?.length) {
@@ -341,19 +351,25 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
 }
 
 /**
- * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` would in a function
- * rendering its children: adopted from the HTML of the server, its value written only when it differs.
+ * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` or `_renderText` would in
+ * a function rendering its children: adopted from the HTML of the server, a static value written only when it differs,
+ * an interpolation bound to its node.
  *
  * @param element - The element.
  * @param context - The context the element is rendered in.
  * @param nodeStrategy - The strategy the element was got with.
- * @param text - The text.
+ * @param text - The static text, or the binding of the interpolation.
  */
-function renderElementText(element: Element, context: _Context, nodeStrategy: NodeStrategy, text: string): void {
+function renderElementText(element: Element, context: _Context, nodeStrategy: NodeStrategy, text: string | TextBinding): void {
   const childrenStrategy = nodeStrategy.children(element);
-  const node = childrenStrategy.text(context, element, null, text, false);
-  if (node.data !== text) {
-    node.data = text;
+  if (typeof text === 'string') {
+    const node = childrenStrategy.text(context, element, null, text, false);
+    if (node.data !== text) {
+      node.data = text;
+    }
+  } else {
+    // The server writes `<!---->` before an interpolation
+    _bindSite(context, text, childrenStrategy.text(context, element, null, '', true), _updateText);
   }
 
   childrenStrategy.finish(element);

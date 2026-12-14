@@ -22331,6 +22331,14 @@ function readsEvent(node) {
   return (0, import_typescript6.forEachChild)(node, readsEvent) ?? false;
 }
 
+// ../packages/compiler/src/generator/utils/text-separators/text-separators.utils.ts
+var WRITES_TEXT = /* @__PURE__ */ new Set([3 /* Text */, 4 /* Interpolation */, 18 /* Render */]);
+var RENDERS_NOTHING = /* @__PURE__ */ new Set([11 /* Import */, 17 /* Template */, 19 /* Let */]);
+function readsContentAsText(tagName) {
+  const name = tagName.toLowerCase();
+  return isRawTextElement(name) || name === "textarea" || name === "title";
+}
+
 // ../packages/compiler/src/utils/render-target/render-target.utils.ts
 var import_typescript7 = __toESM(require_typescript(), 1);
 var NAMESPACE_NAMES = { html: "HTML", svg: "SVG", mathml: "MathML" };
@@ -22349,14 +22357,6 @@ function getRenderedTemplate(node, context, namespace) {
 
 // ../packages/compiler/src/generator/utils/global-checks/global-checks.utils.ts
 var import_typescript8 = __toESM(require_typescript(), 1);
-
-// ../packages/compiler/src/generator/utils/text-separators/text-separators.utils.ts
-var WRITES_TEXT = /* @__PURE__ */ new Set([3 /* Text */, 4 /* Interpolation */, 18 /* Render */]);
-var RENDERS_NOTHING = /* @__PURE__ */ new Set([11 /* Import */, 17 /* Template */, 19 /* Let */]);
-function readsContentAsText(tagName) {
-  const name = tagName.toLowerCase();
-  return isRawTextElement(name) || name === "textarea" || name === "title";
-}
 
 // ../packages/compiler/src/costants/chars.constant.ts
 var EOF = 0;

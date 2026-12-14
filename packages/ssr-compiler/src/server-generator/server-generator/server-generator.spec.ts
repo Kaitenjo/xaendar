@@ -232,12 +232,12 @@ describe('ServerGenerator', () => {
       `  _ssrRenderTemplate(out, context, ${key}, 2, [_read(context, 0, 5)]);`,
       '}',
       '',
-      'function if2__for1$track(context, user, $index, $first, $last, $even, $odd, $count) {',
+      'function if2__for1$track(context, user) {',
       '  return user;',
       '}'
     ].join('\n'));
     // The functions of the module computing the expressions close it, after the ones rendering the blocks
-    expect(code.endsWith('function if2__for1$track(context, user, $index, $first, $last, $even, $odd, $count) {\n  return user;\n}')).toBe(true);
+    expect(code.endsWith('function if2__for1$track(context, user) {\n  return user;\n}')).toBe(true);
   });
 
   describe('the last block of its parent', () => {

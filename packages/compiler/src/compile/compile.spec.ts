@@ -298,7 +298,7 @@ describe('compile', () => {
 
     expect(multiLine.javascript).toBe(singleLine.javascript);
     expect(multiLine.typescript.text).toBe(singleLine.typescript.text);
-    expect(multiLine.javascript).toContain('name: \'class\'');
+    expect(multiLine.javascript).toContain('statics: [\'class\', \'a\']');
     expect(multiLine.typescript.text).toContain('if (root.dark) {');
   });
 

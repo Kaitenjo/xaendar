@@ -17,7 +17,7 @@ describe('Generator', () => {
   it('keeps as written the comment markers of a static attribute value and of the strings of an expression', async () => {
     const code = await generate('<p title="a<!-- x -->b"><!-- note -->{ "<!-- y -->" + x() }</p>');
 
-    expect(code).toContain('{ name: \'title\', value: \'a<!-- x -->b\', setter: _setProperty }');
+    expect(code).toContain('statics: [\'title\', \'a<!-- x -->b\']');
     expect(code).toContain('return "<!-- y -->" + this.x();');
     expect(code).not.toContain('note');
   });
@@ -95,8 +95,8 @@ describe('Generator', () => {
       '  effect: 0,',
       '  target: 1',
       '};',
-      'const for0__p0$element = { tagName: \'p\', attributes: [for0__p0$title$binding], children: for0__p0Children, slot: 6 };',
       'const for0__p0$text0$binding = { value: for0__p0$text0, reads: _reads0, update: _updateText, effect: 2, target: 3 };',
+      'const for0__p0$element = { tagName: \'p\', attributes: [for0__p0$title$binding], text: for0__p0$text0$binding, slot: 6 };',
       'const _layout0 = { size: 9, nodes: 5, bindings: 5, sites: [for0$for], containers: 6 };',
       'const _layout1 = {',
       '  size: 11,',
@@ -119,15 +119,11 @@ describe('Generator', () => {
       '  return context;',
       '}',
       '',
-      'function for0__p0Children(for0__p0, context) {',
-      '  _renderText(for0__p0, context, for0__p0$text0$binding, null, true);',
-      '}',
-      '',
       'function for0$items(context) {',
       '  return this.items;',
       '}',
       '',
-      'function for0$track(context, item, $index, $first, $last, $even, $odd, $count) {',
+      'function for0$track(context, item) {',
       '  return item;',
       '}',
       '',
@@ -212,7 +208,7 @@ describe('Generator', () => {
       expect(code.match(/const for0Variables/g)).toHaveLength(1);
       expect(code).toContain('_for(root, context, null, for0$for);');
       expect(code).toMatch(/_iterationVariables\(context, items0, i0, for0Variables\);[\s\S]*return context;\n\}/);
-      expect(code).toContain('function for0$track(context, item, i, $first, $last, $even, $odd, $count) {');
+      expect(code).toContain('function for0$track(context, item) {');
       expect(code).not.toContain('$index: \'$index\'');
     });
 
@@ -282,7 +278,7 @@ describe('Generator', () => {
       const code = await generate('<svg><template><g>{ label }</g></template></svg>', ['label']);
 
       expect(code).toContain('const svg0__template0$element = { tagName: \'template\', namespace: 1, children: svg0__template0Children };');
-      expect(code).toContain('function svg0__template0__g0Children(svg0__template0__g0, context) {');
+      expect(code).toContain('const svg0__template0__g0$element = { tagName: \'g\', namespace: 1, text: svg0__template0__g0$text0$binding };');
       expect(code).not.toContain('content:');
     });
 
@@ -393,7 +389,7 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function button0$on_click(context) {\n  this.pick(_read(context, 0, 8));\n}');
       expect(code).toContain('  _let(context, div1$let_total$binding);');
-      expect(code).toContain('const div1$let_total$binding = { value: div1$let_total, variable: 6, id: 1, update: _runLet, effect: 2 };');
+      expect(code).toContain('const div1$let_total$binding = { value: div1$let_total, variable: 6, id: 1, update: _runLet, effect: 4 };');
       expect(code).toContain('function div1$let_total(context) {\n  return this.price() * 2;\n}');
       expect(code).toContain('  _let(context, root$let_double$binding);\n  _let(context, root$let_label$binding);');
       expect(code).toContain([
@@ -402,8 +398,8 @@ describe('Generator', () => {
       ].join('\n'));
       expect(code).toContain('function root$let_double(context) {\n  return _read(context, 0, 6) * 2;\n}');
       expect(code).toContain('function root$let_label(context) {\n  return _read(context, 0, 5).value;\n}');
-      expect(code).toContain('_renderText(p5, context, p5$text0$binding, null, true);');
-      expect(code).toContain('const p5$text0$binding = { value: p5$text0, reads: _reads1, update: _updateText, effect: 3, target: 4 };');
+      expect(code).toContain('const p5$element = { tagName: \'p\', text: p5$text0$binding };');
+      expect(code).toContain('const p5$text0$binding = { value: p5$text0, reads: _reads1, update: _updateText, effect: 2, target: 3 };');
     });
 
     it('declares the @let of a block, of the content of a template and of a @for body in their own scope', async () => {
@@ -700,7 +696,7 @@ describe('Generator', () => {
     expect(code).toContain('events: [{ name: \'click\', handler: for0__td0$on_click }],');
     expect(code).toContain('function for0__td0$on_click(context, $event) {\n  this.select($event, _read(context, 0, 5).id, _read(context, 0, 6));\n}');
     expect(code).toContain('function for0$items(context) {\n  return this.rows();\n}');
-    expect(code).toContain('function for0$track(context, row, $index, $first, $last, $even, $odd, $count) {\n  return row.id;\n}');
+    expect(code).toContain('function for0$track(context, row) {\n  return row.id;\n}');
 
     // Every function of the module is declared at its top level, none inside the render code
     const functions = code.match(/function [\w$]+\(/g);

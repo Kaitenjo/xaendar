@@ -27,7 +27,7 @@ import { resolveImplicit, resolveTrack } from '../../utils/track/track.utils';
  * _for(parent, context, null, for0$for);
  *
  * function for0$items(context) { return this.rows(); }
- * function for0$track(context, row, i, $first, $last, $even, $odd) { return row.id; }
+ * function for0$track(context, row) { return row.id; }
  *
  * function for0(for0, parentContext, items0, i0, anchor, nodeStrategy) {
  *   const context = _scope(parentContext, _layout0, nodeStrategy);
@@ -44,8 +44,8 @@ import { resolveImplicit, resolveTrack } from '../../utils/track/track.utils';
  * like any other template expression. A numeric iterable `n` is turned into
  * `0, 1, ..., n - 1` at runtime by `_for`. When the `item of` part is omitted
  * no item alias is declared, and the item parameter of the track function is `_`.
- * The track function takes the context of the `@for`, then the item and every implicit variable, as values, whether the
- * body reads them or not; its context is `__context` when the item or an alias is named `context`. When the iterable or the track expression read variables of the enclosing scopes, the constant
+ * The track function takes the context of the `@for`, then the item and the implicit variables, as values, up to the
+ * last one the track expression reads (see `resolveTrack`); its context is `__context` when the item or an alias is named `context`. When the iterable or the track expression read variables of the enclosing scopes, the constant
  * of the `@for` lists their identifiers, so that it runs again when they change.
  *
  * @param node - The `ForNode` to process.
