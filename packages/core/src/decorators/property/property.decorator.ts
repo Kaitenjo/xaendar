@@ -227,7 +227,7 @@ function createPropertyDecorator<
  * accessor value: InputSignal<number>;
  * ```
  */
-export function Property<
+function propertyDecorator<
   Value extends InputSignal<ActualValue, IncomingValue>,
   IncomingValue = Value extends InputSignal<unknown, infer In> ? In : unknown,
   ActualValue = Value extends InputSignal<infer U, unknown> ? U : unknown,
@@ -260,7 +260,7 @@ export function Property<
  * accessor userId: Aliased<InputSignal<string>, 'user-id'>;
  * ```
  */
-Property.required = function required<
+function required<
   ActualValue = unknown,
   IncomingValue = ActualValue,
   Alias extends string = never
@@ -273,3 +273,8 @@ Property.required = function required<
     required: true,
   });
 };
+
+/**
+ * Declares an input: `@Property(value, options)`, or `@Property.required(options)` for one the parent must bind.
+ */
+export const Property = /* @__PURE__ */ Object.assign(propertyDecorator, { required });

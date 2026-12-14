@@ -5,7 +5,7 @@ import { _scope, EMPTY_LAYOUT } from '../context/context.util';
  * The context of the directives disconnected, until a host directive connects again: what they would create meanwhile
  * (code of theirs resuming after an `await`) has no context left to dispose of it.
  */
-export const DISCONNECTED_CONTEXT: _Context = _scope(null, EMPTY_LAYOUT);
+export const DISCONNECTED_CONTEXT: _Context = /* @__PURE__ */ _scope(null, EMPTY_LAYOUT);
 
 /**
  * What `effect()` returns for an effect of a component or a directive destroyed: no effect is created, so there is

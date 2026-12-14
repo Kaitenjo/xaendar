@@ -29,8 +29,8 @@ let openedBlock: NodeBlock | null = null;
  * N.B. Deliberate, to save memory: shared frozen empty arrays, only read, instead of the arrays a run would create to
  * stand for no rows. Do not write them.
  */
-const NO_ROWS: readonly _Context[] = Object.freeze([]);
-const NO_KEYS: ReadonlyArray<string | number> = Object.freeze([]);
+const NO_ROWS: readonly _Context[] = /* @__PURE__ */ Object.freeze([]);
+const NO_KEYS: ReadonlyArray<string | number> = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * The first node, in DOM order, of the item whose bounds {@link findItemBounds} found last, `null` when it renders none.

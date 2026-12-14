@@ -16,7 +16,7 @@ import { MODEL_CHANGE, MODEL_HOST, MODEL_SIGNAL_INSTANCE_SYMBOL } from './model-
  * framework calls with the internal set symbol and the class declaring the model without it, and `reset`, which reads the
  * initial value from the prototype of the accessor, and adds `update`.
  */
-const MODEL_PROTOTYPE = Object.create(INPUT_PROTOTYPE, {
+const MODEL_PROTOTYPE = /* @__PURE__ */ Object.create(INPUT_PROTOTYPE, {
   set: {
     /**
      * Sets the value of the model: quietly when the framework sets it from outside, with the internal set symbol,

@@ -33,19 +33,19 @@ const UNINITIALIZED: Readonly<Record<_DeclarationKind, symbol>> = {
  * The layout of the scopes the runtime creates holding neither variables nor nodes: the staging scopes of the
  * components and of the directives, the holder of a `@try`, the branches of the conditional bindings.
  */
-export const EMPTY_LAYOUT: _ScopeLayout = Object.freeze({ size: HEADER, nodes: HEADER });
+export const EMPTY_LAYOUT: _ScopeLayout = /* @__PURE__ */ Object.freeze({ size: HEADER, nodes: HEADER });
 
 /**
  * The layout of the scopes the runtime creates holding a single element: the one of a component `createComponent`
  * creates, the one of an element structural directives are applied to.
  */
-export const ELEMENT_LAYOUT: _ScopeLayout = Object.freeze({ size: HEADER + 1, nodes: HEADER });
+export const ELEMENT_LAYOUT: _ScopeLayout = /* @__PURE__ */ Object.freeze({ size: HEADER + 1, nodes: HEADER });
 
 /**
  * The layout of the scope of an element structural directives are applied to: the element, then the container of the
  * scope its content creates, when it declares names or renders blocks (see `renderElementChildren`).
  */
-export const STRUCTURAL_LAYOUT: _ScopeLayout = Object.freeze({ size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER + 1 });
+export const STRUCTURAL_LAYOUT: _ScopeLayout = /* @__PURE__ */ Object.freeze({ size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER, containers: HEADER + 1 });
 
 /**
  * The identifiers of the variables changed in the refresh running (see {@link refresh}), the ones of the scopes
@@ -146,7 +146,7 @@ const EXACT_CLEANUPS = 16;
  * last: a cleanup removed from one of them meanwhile leaves a hole (`null`) in its place, so that the visit moving
  * through the array neither passes over the next one nor visits it twice (see {@link removeCleanup}).
  */
-const visitedSlots = new Array<_Context | number>();
+const visitedSlots = /* @__PURE__ */ new Array<_Context | number>();
 
 /**
  * The slots holes were left in while visited (see {@link visitedSlots}), as pairs, compacted once no slot is visited

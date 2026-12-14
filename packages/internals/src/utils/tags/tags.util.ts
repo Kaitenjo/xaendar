@@ -11,7 +11,7 @@ const PCEN_CHAR = String.raw`\-.0-9_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u
 /**
  * Matches a potential custom element name (`PotentialCustomElementName` of the HTML specification).
  */
-const CUSTOM_ELEMENT_NAME_RE = new RegExp(`^[a-z][${PCEN_CHAR}]*-[${PCEN_CHAR}]*$`, 'u');
+const CUSTOM_ELEMENT_NAME_RE = /* @__PURE__ */ new RegExp(`^[a-z][${PCEN_CHAR}]*-[${PCEN_CHAR}]*$`, 'u');
 
 /**
  * The regular expression of each pattern of custom elements matched so far (see {@link matchesCustomElementPattern}).

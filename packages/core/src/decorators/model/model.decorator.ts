@@ -123,7 +123,7 @@ function createModelDecorator<Value extends ModelSignal<ActualValue>, ActualValu
  * }
  * ```
  */
-export function Model<
+function modelDecorator<
   Value extends ModelSignal<ActualValue>,
   ActualValue = Value extends ModelSignal<infer Actual> ? Actual : unknown,
   Alias extends string = InputAlias<Value>
@@ -147,7 +147,7 @@ export function Model<
  * public accessor checked!: ModelSignal<boolean>;
  * ```
  */
-Model.required = function required<
+function required<
   ActualValue = unknown,
   Alias extends string = never
 >(
@@ -155,3 +155,8 @@ Model.required = function required<
 ): Function<Parameters<AccessorDecorator<EventHost, WithAlias<ModelSignal<ActualValue>, Alias>, WebComponentMetadata>>, ModelDecoratorReturnType<EventHost, WithAlias<ModelSignal<ActualValue>, Alias>, ActualValue>> {
   return createModelDecorator<WithAlias<ModelSignal<ActualValue>, Alias>, ActualValue>(undefined, options, true);
 };
+
+/**
+ * Declares a two-way input: `@Model(value, options)`, or `@Model.required(options)` for one the parent must bind.
+ */
+export const Model = /* @__PURE__ */ Object.assign(modelDecorator, { required });

@@ -26,6 +26,12 @@ const BOUND_ELEMENT_CODE = ['_renderStructuralElement', 'prepareElement', '_setC
 const CREATE_COMPONENT_CODE = ['_createComponent', 'collectBindings', 'REQUIRED_INPUTS_BINDER'];
 
 /**
+ * What an application bundles only by importing what declares it: the classes, the decorators and the state of the
+ * runtime, kept by any top-level call the bundler cannot tell free of side effects.
+ */
+const MODULE_CODE = ['CustomElement', 'CustomDirective', 'StructuralDirective', 'QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE', 'NO_HOST_DIRECTIVES', 'DISCONNECTED_CONTEXT', 'EMPTY_LAYOUT', 'NO_CONTENT_TEMPLATES'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -54,6 +60,11 @@ function found(code: string, names: string[]): string[] {
 }
 
 describe('the bundle of @xaendar/core', () => {
+  it('leaves out every module of an application using none of it', async () => {
+    expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
+    expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);
+  });
+
   it('leaves the hydration out of an application not rendered on the server', async () => {
     const exports = ['CustomElement', 'WebComponent'];
     expect(found(await bundle(exports, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);

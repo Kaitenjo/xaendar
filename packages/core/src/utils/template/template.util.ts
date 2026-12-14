@@ -14,7 +14,7 @@ import { _let } from '../let/let.util';
  * The values of the arguments of a `@render` passing none, shared by every one of them: the function rendering the
  * instance only reads them.
  */
-const NO_ARGUMENTS: readonly unknown[] = Object.freeze([]);
+const NO_ARGUMENTS: readonly unknown[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * The templates read as values from each scope declaring them (see {@link _templateRef}): one, or an array of them.

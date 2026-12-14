@@ -45,7 +45,7 @@ import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
  * accessor withTooltip: QuerySignal<HTMLButtonElement | null>;
  * ```
  */
-export const Query = Object.assign(singleQuery(defineQuery) as unknown as SingleQueryDecorator<null, object>, {
+export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as unknown as SingleQueryDecorator<null, object>, {
   /**
    * Decorator that binds an accessor of a web component to the first element
    * of its Shadow DOM that matches the given CSS selector, or that is an instance of the given web component,

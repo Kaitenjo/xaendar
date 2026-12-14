@@ -16,7 +16,7 @@ const EXACT_LIMIT = 8;
 /**
  * The `SmallSet` holding no item, shared by every empty one: frozen, since the functions never change an empty array.
  */
-const EMPTY: never[] = Object.freeze([]) as never[];
+const EMPTY: never[] = /* @__PURE__ */ Object.freeze([]) as never[];
 
 /**
  * Returns an empty `SmallSet`: the shared frozen empty array, so that an empty set allocates nothing, or a `Set` when it

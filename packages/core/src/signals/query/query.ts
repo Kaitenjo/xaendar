@@ -136,7 +136,7 @@ function getDirectives(elements: Element[], Directive: Constructor<CustomDirecti
  * the signal each query held in a property of its own did. Do not make it a method reading `this`, nor a property of
  * each query.
  */
-const QUERY_PROTOTYPE = Object.create(Function.prototype, {
+const QUERY_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   get: {
     /**
      * Gives the function reading the current result of the query: the query itself.
@@ -152,17 +152,17 @@ const QUERY_PROTOTYPE = Object.create(Function.prototype, {
 /**
  * The options a node is observed with for the changes of its children and of their descendants.
  */
-const SUBTREE_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: true });
+const SUBTREE_OPTIONS: MutationObserverInit = /* @__PURE__ */ Object.freeze({ childList: true, subtree: true });
 
 /**
  * The options a node is observed with for the changes of its children alone.
  */
-const CHILDREN_OPTIONS: MutationObserverInit = Object.freeze({ childList: true, subtree: false });
+const CHILDREN_OPTIONS: MutationObserverInit = /* @__PURE__ */ Object.freeze({ childList: true, subtree: false });
 
 /**
  * The options of the signal of a query holding every value found: it notifies only when the values change.
  */
-const MANY_OPTIONS = Object.freeze({ equals: sameElements });
+const MANY_OPTIONS = /* @__PURE__ */ Object.freeze({ equals: sameElements });
 
 /**
  * The observer of the Shadow DOM of the components holding a query looking into it, created by the first of them.

@@ -15,7 +15,7 @@ import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 /**
  * The nodes of the server of a run holding none: before they are skipped, and once its content adopted them.
  */
-const NO_NODES: readonly Node[] = Object.freeze([]);
+const NO_NODES: readonly Node[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * Renders a `@hydrate` block, whose content the server rendered waits for the first of its triggers to hydrate.

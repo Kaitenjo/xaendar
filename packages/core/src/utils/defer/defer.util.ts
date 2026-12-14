@@ -19,7 +19,7 @@ import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 /**
  * The elements watched by the triggers of a block none of which watches the elements of its `@placeholder`: none.
  */
-const NO_ELEMENTS: readonly Element[] = Object.freeze([]);
+const NO_ELEMENTS: readonly Element[] = /* @__PURE__ */ Object.freeze([]);
 /**
  * The blocks whose modules loaded once, by their constant: a block rendered again finds them loaded, and shows no
  * `@loading` while its load settles.
@@ -532,7 +532,7 @@ let watchedNode: Node | null = null;
  * a `@placeholder` renders, and the triggers keep the elements while the block waits. They are collected into this
  * array of the module, and the triggers get a copy of their exact number. Do not give them the array filled.
  */
-const collected = new Array<Element>();
+const collected = /* @__PURE__ */ new Array<Element>();
 
 /**
  * Returns the elements the part of a block shown renders where the block is: the ones its context, or a context it

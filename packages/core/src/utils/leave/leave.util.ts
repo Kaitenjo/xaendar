@@ -17,13 +17,13 @@ type LeavingElement = Element & Partial<Record<typeof LEAVE_HANDLER, LeaveHandle
  * arrays of the module, read only by `onLeave`, instead of a member of every directive. Do not keep the scope on the
  * directives.
  */
-const startingDirectives = new Array<CustomDirective>();
+const startingDirectives = /* @__PURE__ */ new Array<CustomDirective>();
 
 /**
  * The scopes the directives of {@link startingDirectives} start in, at the same positions: the scope of the element a
  * handler registered in the `onInit` or the `afterRender` of the last one belongs to.
  */
-const startingScopes = new Array<_Context>();
+const startingScopes = /* @__PURE__ */ new Array<_Context>();
 
 /**
  * Tells which directive starts now, and in which scope, so that a handler it registers with `onLeave` marks the scope of

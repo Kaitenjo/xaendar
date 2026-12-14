@@ -24,7 +24,7 @@ const METADATA_KEY = Symbol.for('Symbol.metadata');
 /**
  * Shared empty array whose iterators the methods of `EMPTY_MAP` return.
  */
-const NO_ENTRIES = new Array<unknown>();
+const NO_ENTRIES = /* @__PURE__ */ new Array<unknown>();
 
 /**
  * Shared fallback object to access hostDirectives property in Custom Element
@@ -61,7 +61,7 @@ const NO_EVENTS: ReadonlyMap<string, string> = new Map();
 /**
  * The host directives of a class neither declaring nor inheriting any.
  */
-const NO_HOST_DIRECTIVES: ResolvedHostDirectives = Object.freeze({ directives: Object.freeze([]), inputs: null });
+const NO_HOST_DIRECTIVES: ResolvedHostDirectives = /* @__PURE__ */ Object.freeze({ directives: Object.freeze([]), inputs: null });
 
 /**
  * The host directives of the component classes, resolved once per class (see {@link _resolveHostDirectives}).

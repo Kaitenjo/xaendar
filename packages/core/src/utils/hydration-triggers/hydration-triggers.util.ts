@@ -68,7 +68,7 @@ let idleRequest: number | undefined;
  * What disarms a trigger waiting for the browser to be idle: the list leaves the ones waiting. Shared by every list,
  * since it holds nothing of its own.
  */
-const IDLE_HANDLE: TriggerHandle = Object.freeze({ disarm: disarmIdle });
+const IDLE_HANDLE: TriggerHandle = /* @__PURE__ */ Object.freeze({ disarm: disarmIdle });
 
 /**
  * The observer shared by the `visible` triggers declaring no options, `undefined` while none of them watches.

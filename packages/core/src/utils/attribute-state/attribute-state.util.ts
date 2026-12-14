@@ -13,7 +13,7 @@ import { _attributeValue, setAttributeText } from '../write-attribute/write-attr
  * The values of the template of an element whose attributes are all merged, before it binds any (see
  * `ElementSources.template`).
  */
-const NO_TEMPLATE_VALUES: readonly unknown[] = Object.freeze([]);
+const NO_TEMPLATE_VALUES: readonly unknown[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * Whether some elements merge all their attributes (see {@link _mergeAttributes}): until then, an attribute of the

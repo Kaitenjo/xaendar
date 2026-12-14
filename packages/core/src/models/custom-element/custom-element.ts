@@ -33,7 +33,7 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
 /**
  * The options of the shadow root of a component declaring none, shared by all of them.
  */
-const OPEN_SHADOW_ROOT: ShadowRootInit = Object.freeze({ mode: 'open' });
+const OPEN_SHADOW_ROOT: ShadowRootInit = /* @__PURE__ */ Object.freeze({ mode: 'open' });
 
 /**
  * Moves what a host directive of a component created into the context the component gives its host directives, which

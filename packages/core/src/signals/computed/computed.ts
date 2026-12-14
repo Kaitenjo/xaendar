@@ -10,7 +10,7 @@ import { WRITABLE_RUN } from '../writable-run/writable-run.symbol';
  * The prototype shared by every getter returned by {@link computed}: it extends `Function.prototype`, so that the
  * getter stays a function, and holds the `get` method, created once instead of once per computed signal.
  */
-const COMPUTED_PROTOTYPE = Object.create(Function.prototype, {
+const COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
   get: {
     /**
      * Reads the value of the underlying {@link Signal.Computed}, recomputing it if any dependency changed.
@@ -27,7 +27,7 @@ const COMPUTED_PROTOTYPE = Object.create(Function.prototype, {
  * The prototype shared by every getter returned by {@link computed} with `writable`: it extends the one of the computed
  * signals, adding `set`, `update` and `asReadonly`, created once instead of once per signal.
  */
-const WRITABLE_COMPUTED_PROTOTYPE = Object.create(COMPUTED_PROTOTYPE, {
+const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTOTYPE, {
   set: {
     /**
      * Sets the value, read until the callback runs again.

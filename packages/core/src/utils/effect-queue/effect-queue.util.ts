@@ -5,7 +5,7 @@ import type { QueuedUpdate } from '../../types/queued-update.type';
  * changes schedules a single microtask however many effects it reaches. Among them, the updates queued (see
  * {@link queueUpdate}), each one a function followed by its argument.
  */
-const queue = new Array<unknown>();
+const queue = /* @__PURE__ */ new Array<unknown>();
 
 /**
  * The index of the next entry of {@link queue} to run.
