@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-01",
+  "date": "2026-12-14",
   "browser": "Chromium 159.0.8154.6",
-  "machine": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz, 16 cores",
-  "runs": 50,
+  "machine": "13th Gen Intel(R) Core(TM) i7-13700KF, 24 cores",
+  "runs": 1000,
   "pages": {
     "angular": {
       "scripts": {
@@ -10,18 +10,18 @@
         "gzip": 43274
       },
       "cpu1x": {
-        "startup": 216.9,
+        "startup": 113,
         "elements": 10075,
-        "heap": 3772356,
-        "memory": 5215774,
+        "heap": 3775848,
+        "memory": 5216964,
         "dom": 1518288,
         "nodes": 18243,
         "listeners": 1026,
-        "select": 7,
-        "raise": 33.5,
-        "filter": 25.7,
+        "select": 3.6,
+        "raise": 15.6,
+        "filter": 12.8,
         "filtered": 132,
-        "reset": 115.8
+        "reset": 57.8
       },
       "cpu4x": {
         "startup": 1440.3,
@@ -38,24 +38,44 @@
         "reset": 590
       }
     },
+    "fast": {
+      "scripts": {
+        "raw": 68668,
+        "gzip": 21510
+      },
+      "cpu1x": {
+        "startup": 116.7,
+        "elements": 10073,
+        "heap": 4371008,
+        "memory": 7217164.5,
+        "dom": 2989736,
+        "nodes": 38586,
+        "listeners": 1026,
+        "select": 2.6,
+        "raise": 22,
+        "filter": 18.6,
+        "filtered": 132,
+        "reset": 69.9
+      }
+    },
     "lit": {
       "scripts": {
         "raw": 27581,
         "gzip": 10096
       },
       "cpu1x": {
-        "startup": 194.2,
+        "startup": 102.2,
         "elements": 10073,
-        "heap": 2902356,
-        "memory": 5797146,
+        "heap": 2902700,
+        "memory": 5793636.5,
         "dom": 3059696,
         "nodes": 39549,
         "listeners": 1026,
-        "select": 6.5,
-        "raise": 32.1,
-        "filter": 23.5,
+        "select": 3.5,
+        "raise": 15.6,
+        "filter": 12.2,
         "filtered": 132,
-        "reset": 115.5
+        "reset": 57.8
       },
       "cpu4x": {
         "startup": 1255.6,
@@ -78,18 +98,18 @@
         "gzip": 69616
       },
       "cpu1x": {
-        "startup": 117.7,
+        "startup": 69,
         "elements": 10062,
-        "heap": 4418406,
-        "memory": 5945297.5,
+        "heap": 4419180,
+        "memory": 5944688.5,
         "dom": 1515280,
         "nodes": 18226,
         "listeners": 1166,
-        "select": 6.2,
-        "raise": 40,
-        "filter": 26.4,
+        "select": 3.4,
+        "raise": 19.5,
+        "filter": 13.7,
         "filtered": 132,
-        "reset": 112.7
+        "reset": 57.1
       },
       "cpu4x": {
         "startup": 499,
@@ -106,24 +126,84 @@
         "reset": 599.2
       }
     },
-    "xaendar": {
+    "stencil": {
       "scripts": {
-        "raw": 116694,
-        "gzip": 38922
+        "raw": 28135,
+        "gzip": 11806
       },
       "cpu1x": {
-        "startup": 120.9,
+        "startup": 61.1,
+        "elements": 10074,
+        "heap": 4372240,
+        "memory": 5745038,
+        "dom": 1519848,
+        "nodes": 18243,
+        "listeners": 1026,
+        "select": 7.5,
+        "raise": 17.8,
+        "filter": 17.2,
+        "filtered": 132,
+        "reset": 64.2
+      }
+    },
+    "svelte": {
+      "scripts": {
+        "raw": 51344,
+        "gzip": 20019
+      },
+      "cpu1x": {
+        "startup": 106.3,
+        "elements": 10062,
+        "heap": 4194336,
+        "memory": 5608534.5,
+        "dom": 1530632,
+        "nodes": 18358,
+        "listeners": 19,
+        "select": 2.6,
+        "raise": 17.4,
+        "filter": 12.4,
+        "filtered": 132,
+        "reset": 55.8
+      }
+    },
+    "vue": {
+      "scripts": {
+        "raw": 71208,
+        "gzip": 27571
+      },
+      "cpu1x": {
+        "startup": 110.9,
+        "elements": 10062,
+        "heap": 3964254,
+        "memory": 5368180.5,
+        "dom": 1516088,
+        "nodes": 18237,
+        "listeners": 1021,
+        "select": 2.6,
+        "raise": 18.5,
+        "filter": 12.3,
+        "filtered": 132,
+        "reset": 56.2
+      }
+    },
+    "xaendar": {
+      "scripts": {
+        "raw": 109813,
+        "gzip": 36894
+      },
+      "cpu1x": {
+        "startup": 61.6,
         "elements": 10075,
-        "heap": 2851902,
-        "memory": 4377098,
+        "heap": 2870536,
+        "memory": 4380247,
         "dom": 1519064,
         "nodes": 18248,
         "listeners": 1026,
-        "select": 4.6,
-        "raise": 42.6,
-        "filter": 22.2,
+        "select": 2.5,
+        "raise": 20.1,
+        "filter": 12,
         "filtered": 132,
-        "reset": 117
+        "reset": 57.6
       },
       "cpu4x": {
         "startup": 590.9,
