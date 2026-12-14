@@ -1,4 +1,4 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
+import { Attribute, CustomElement, Property, Reflected, WebComponent } from '@xaendar/core';
 import type { InputSignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
 
@@ -14,12 +14,15 @@ export class MeterComponent extends CustomElement {
   /**
    * Written by the value attribute, converted with Number(), the type of its default value.
    */
-  @Property(0, { attribute: true })
+  @Attribute()
+  @Property(0)
   public accessor value!: InputSignal<number>;
   /**
    * Written by the compact attribute, true while it is present, and reflected on it.
    */
-  @Property(false, { attribute: true, reflect: true })
+  @Attribute()
+  @Reflected()
+  @Property(false)
   public accessor compact!: InputSignal<boolean>;
   /**
    * The value with its type, and whether the meter is compact.

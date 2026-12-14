@@ -2,11 +2,12 @@
 import { DEV_SOURCE } from '@xaendar/internals';
 import { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import { INTERNAL_APPLY_ATTRIBUTE_INPUTS, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { ShadowRootOptions } from '../../types/web-component/shadow-root-options.type';
 import type { WebComponentOptions } from '../../types/web-component/web-component-options.type';
+import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
 import { _defineRender, _markTemplate } from '../../utils/render-registry/render-registry.util';
 import { WebComponent } from './web-component.decorator';
@@ -126,7 +127,7 @@ describe('WebComponent decorator', () => {
 
   it('observes the attributes writing the inputs of the class before defining it', () => {
     class Meter extends CustomElement { }
-    const metadata = { [INTERNAL_ATTRIBUTE_INPUTS]: { value: { property: 'value', convert: Number, reflects: false } } };
+    const metadata = { [INTERNAL_ATTRIBUTE_INPUTS]: { value: { property: 'value', convert: Number, reflects: false } }, [INTERNAL_APPLY_ATTRIBUTE_INPUTS]: _applyAttributeInputs };
     Object.defineProperty(Meter, Symbol.for('Symbol.metadata'), { value: metadata });
 
     decorate('x-attribute-meter', Meter, metadata);

@@ -22,7 +22,7 @@ export class ComponentPropertyMetadata {
    */
   public exposed = false;
   /**
-   * The name of the attribute writing the input, declared by `attribute` of `@Property`: a static value of a template is
+   * The name of the attribute writing the input, declared by `@Attribute`: a static value of a template is
    * written into it, and converted by the component as the attribute of any HTML, so it is not type-checked as a string.
    */
   public attribute?: string;

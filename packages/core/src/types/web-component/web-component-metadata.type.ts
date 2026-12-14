@@ -1,5 +1,5 @@
 import type { Constructor, Dictionary } from '@xaendar/types';
-import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LISTENERS, INTERNAL_BIND_HOST_STYLING, INTERNAL_EVENTS, INTERNAL_EXTENDS, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_DIRECTIVES, INTERNAL_HOST_LISTENERS, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_REQUIRED_INPUTS, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_APPLY_ATTRIBUTE_INPUTS, INTERNAL_ATTRIBUTE_INPUTS, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LISTENERS, INTERNAL_BIND_HOST_STYLING, INTERNAL_EVENTS, INTERNAL_EXTENDS, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_DIRECTIVES, INTERNAL_HOST_LISTENERS, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_REQUIRED_INPUTS, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { HostAttributeBinding } from '../host/host-attribute-binding.type';
 import type { HostBinder } from '../host/host-binder.type';
@@ -29,10 +29,13 @@ export type WebComponentMetadata = {
    */
   [INTERNAL_REQUIRED_INPUTS]?: Set<string>,
   /**
-   * The inputs the attributes of the element write, declared by `attribute` of `@Property`, by the name of the
-   * attribute.
+   * The inputs the attributes of the element write, declared by `@Attribute`, by the name of the attribute.
    */
   [INTERNAL_ATTRIBUTE_INPUTS]?: Dictionary<string, AttributeInput>,
+  /**
+   * Gives the class of the component what writes its inputs from its attributes, set by `@Attribute`.
+   */
+  [INTERNAL_APPLY_ATTRIBUTE_INPUTS]?: (klass: object) => void,
   /**
    * The names of the events the class dispatches: the ones of its `@Event`s and the events of change of its `@Model`s,
    * which a component can expose for its host directives without creating their outputs and models.

@@ -37,6 +37,12 @@ const MODULE_CODE = ['CustomElement', 'CustomDirective', 'StructuralDirective', 
 const HOST_DIRECTIVE_CODE = ['_createHostDirectives', 'HostDirectiveMap', '_applyHostCallbacks', 'FORM_CALLBACKS'];
 
 /**
+ * What the runtime keeps only for the inputs reflected on their host and written by attributes, which come with
+ * `@Reflected` and `@Attribute`: the host attributes, their URL checks and the observation of the attributes.
+ */
+const REFLECTED_ATTRIBUTE_CODE = ['applyHostAttribute', 'checkHostUrl', 'describeUnsafeAttribute', 'onAttributeChanged', 'FRAMEWORK_CALLBACKS'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -97,5 +103,11 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', 'Query', '_renderPlainElement', '_renderText', '_scope', '_setStyling', '_setInput'];
     expect(found(await bundle(exports), HOST_DIRECTIVE_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('CustomDirective')), HOST_DIRECTIVE_CODE)).toEqual(HOST_DIRECTIVE_CODE);
+  });
+
+  it('leaves the host attributes and the attribute inputs out of an application declaring no @Reflected nor @Attribute', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', '_renderPlainElement', '_renderText', '_scope', '_setInput'];
+    expect(found(await bundle(exports), REFLECTED_ATTRIBUTE_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('Reflected', 'Attribute')), REFLECTED_ATTRIBUTE_CODE)).toEqual(REFLECTED_ATTRIBUTE_CODE);
   });
 });

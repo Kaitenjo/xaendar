@@ -914,7 +914,7 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
       continue;
     } else {
       if (bare) {
-        throw new Error(`Property "${name}" needs a value: write ${name}="…" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`, { cause: span });
+        throw new Error(`Property "${name}" needs a value: write ${name}="…" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`, { cause: span });
       }
 
       lines.push(

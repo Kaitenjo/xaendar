@@ -18,7 +18,7 @@ export type LibraryManifestInput = LibraryManifestBinding & {
    */
   exposed?: true;
   /**
-   * The name of the attribute writing it, declared by `attribute` of `@Property`.
+   * The name of the attribute writing it, declared by `@Attribute`.
    */
   attribute?: string;
 };

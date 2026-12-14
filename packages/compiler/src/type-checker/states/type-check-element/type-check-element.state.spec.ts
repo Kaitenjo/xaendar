@@ -580,7 +580,7 @@ describe('typeCheckElement', () => {
     });
 
     it('throws when a property is bound without a value, which is only valid on a native attribute', () => {
-      expect(() => run('<my-el label></my-el>', metadata(properties))).toThrow('Property "label" needs a value: write label="…" or label="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.');
+      expect(() => run('<my-el label></my-el>', metadata(properties))).toThrow('Property "label" needs a value: write label="…" or label="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.');
       expect(() => run('<my-el title="x" label />', metadata(properties))).toThrow('Property "label" needs a value');
       expect(() => run('<my-el other></my-el>', metadata(properties))).not.toThrow();
       expect(() => run('<my-el label="true"></my-el>', metadata(properties))).not.toThrow();

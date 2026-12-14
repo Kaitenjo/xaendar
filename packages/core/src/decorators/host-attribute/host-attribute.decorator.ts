@@ -118,13 +118,12 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
 }
 
 /**
- * Declares the attribute an input of `@Property` reflects, as `@HostAttribute` does for an attribute: the classes, the
- * style and the parts, which `reflect` cannot name, are left out.
+ * Declares the attribute an input of `@Reflected` reflects, as `@HostAttribute` does for an attribute: the classes, the
+ * style and the parts, which `@Reflected` cannot name, are left out.
  *
- * N.B. Deliberate, to keep the bundle small: every application bundles `@Property`, which calls this function instead of
- * `@HostAttribute`, so that the parsing of the names of the styling and the code binding the styling of the host
- * (`_bindHostStyling`) reach only the bundle of an application declaring them. Do not call `HostAttribute` from
- * `@Property`.
+ * N.B. Deliberate, to keep the bundle small: `@Reflected` calls this function instead of `@HostAttribute`, so that the
+ * parsing of the names of the styling and the code binding the styling of the host (`_bindHostStyling`) reach only the
+ * bundle of an application declaring them. Do not call `HostAttribute` from `@Reflected`.
  *
  * @param name - The name of the attribute.
  * @param context - The context of the accessor of the input.

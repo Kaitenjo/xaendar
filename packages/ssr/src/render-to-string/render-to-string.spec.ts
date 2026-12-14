@@ -16,7 +16,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { effect: standaloneEffect, signal } = await import('@xaendar/core/signals');
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { createComponent, CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
+const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
 // The components of this spec declare their host directives in metadata written by hand: install them as @WebComponent does
 const installHostDirectives = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
@@ -89,7 +89,11 @@ function accessorStorage(): { get(this: object): unknown, set(this: object, valu
 function declareInput(klass: object, name: string, value: unknown, metadata: DecoratorMetadataObject, reflect?: boolean): void {
   const access = { get: (element: object) => decorated.get.call(element) };
   const context = { kind: 'accessor', name, static: false, metadata, access, addInitializer: () => undefined };
-  const decorated = (Property(value, { reflect }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+  const decorated = (Property(value) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+  if (reflect) {
+    (Reflected() as unknown as (target: unknown, context: unknown) => void)(decorated, context);
+  }
+
   Object.defineProperty((klass as { prototype: object }).prototype, name, {
     get(this: object) { return decorated.get.call(this); },
     set(this: object, newValue: unknown) { decorated.set.call(this, newValue); }
@@ -387,7 +391,9 @@ describe('renderToString', () => {
       public declare size: () => number;
     }
     const access = { get: (element: object) => decorated.get.call(element) };
-    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    const context = { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined };
+    const decorated = (Property(0) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown, set(this: object, value: unknown): void })(accessorStorage(), context);
+    (Attribute('data-size') as unknown as (target: unknown, context: unknown) => void)(decorated, context);
     Object.defineProperty(SizeElement.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
     Object.defineProperty(SizeElement, Symbol.for('Symbol.metadata'), { value: metadata });
     const initializers = new Array<() => void>();

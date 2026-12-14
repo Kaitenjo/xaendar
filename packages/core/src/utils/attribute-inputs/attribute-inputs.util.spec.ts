@@ -36,7 +36,7 @@ function define(inputs: Record<string, unknown>, attributes: Record<string, { pr
 
   for (const name in attributes) {
     const { property, option = true, transforms = false, reflects = false } = attributes[name];
-    registerAttributeInput(metadata, property, name, option, inputs[property], transforms, reflects);
+    registerAttributeInput(metadata, property, name, option, typeof inputs[property], transforms, reflects);
   }
 
   Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: metadata });
@@ -74,10 +74,10 @@ describe('registerAttributeInput', () => {
   it('deduces the conversion from the default value, or takes the function given', () => {
     const metadata = {} as WebComponentMetadata;
     const convert = (value: string) => value.length;
-    registerAttributeInput(metadata, 'open', 'open', true, false, false, true);
-    registerAttributeInput(metadata, 'size', 'size', true, 0, false, false);
-    registerAttributeInput(metadata, 'label', 'label', 'label', '', false, false);
-    registerAttributeInput(metadata, 'since', 'since', convert, null, true, false);
+    registerAttributeInput(metadata, 'open', 'open', true, 'boolean', false, true);
+    registerAttributeInput(metadata, 'size', 'size', true, 'number', false, false);
+    registerAttributeInput(metadata, 'label', 'label', 'label', 'string', false, false);
+    registerAttributeInput(metadata, 'since', 'since', convert, 'object', true, false);
 
     expect(metadata[INTERNAL_ATTRIBUTE_INPUTS]).toEqual({
       open: { property: 'open', convert: toBooleanInput, reflects: true },
@@ -89,17 +89,17 @@ describe('registerAttributeInput', () => {
 
   it('adds the inputs of a class to the ones of its parent, leaving the parent untouched', () => {
     const parent = {} as WebComponentMetadata;
-    registerAttributeInput(parent, 'open', 'open', true, false, false, false);
+    registerAttributeInput(parent, 'open', 'open', true, 'boolean', false, false);
     const child = Object.create(parent) as WebComponentMetadata;
-    registerAttributeInput(child, 'size', 'size', true, 0, false, false);
+    registerAttributeInput(child, 'size', 'size', true, 'number', false, false);
 
     expect(Object.keys(parent[INTERNAL_ATTRIBUTE_INPUTS]!)).toEqual(['open']);
     expect(Object.keys(child[INTERNAL_ATTRIBUTE_INPUTS]!)).toEqual(['open', 'size']);
   });
 
   it('throws without a function for a transform or a default that is not a boolean, a number or a string', () => {
-    expect(() => registerAttributeInput({}, 'size', 'size', true, 0, true, false)).toThrow('@Property on size is written by the attribute "size" and declares a transform: give attribute a function converting the text of the attribute into the value transform takes');
-    expect(() => registerAttributeInput({}, 'since', 'since', true, undefined, false, false)).toThrow('@Property on since is written by the attribute "since", whose text cannot be converted from a default value that is not a boolean, a number or a string');
+    expect(() => registerAttributeInput({}, 'size', 'size', true, 'number', true, false)).toThrow('@Attribute on size is written by the attribute "size" and declares a transform: give @Attribute a function converting the text of the attribute into the value transform takes');
+    expect(() => registerAttributeInput({}, 'since', 'since', true, 'undefined', false, false)).toThrow('@Attribute on since is written by the attribute "since", whose text cannot be converted from a default value that is not a boolean, a number or a string');
   });
 });
 

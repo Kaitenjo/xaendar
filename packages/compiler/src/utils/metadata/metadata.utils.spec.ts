@@ -162,13 +162,14 @@ describe('extractComponentsMetadataFromSourceFile', () => {
 
   describe('properties', () => {
     it('extracts the attribute writing an input, as the runtime names it', async () => {
-      const properties = (await extract(component(`
-        @Property(0, { attribute: true }) accessor showValue!: InputSignal<number>;
-        @Property('', { alias: 'userId', attribute: value => value }) accessor id!: InputSignal<string>;
-        @Property('', { attribute: 'data-label' }) accessor label!: InputSignal<string>;
-        @Property('', { attribute: 'groupId' }) accessor group!: InputSignal<string>;
-        @Property('', { attribute: false }) accessor none!: InputSignal<string>;
-        @Property.required({ attribute(value: string) { return value; } }) accessor level!: InputSignal<string>;
+      const properties = (await extract('import * as xd from \'@xaendar/core\';\n' + component(`
+        @Attribute() @Property(0) accessor showValue!: InputSignal<number>;
+        @Attribute(value => value) @Property('', { alias: 'userId' }) accessor id!: InputSignal<string>;
+        @Attribute('data-label') @Property('') accessor label!: InputSignal<string>;
+        @Attribute(('groupId' as const)) @Reflected() @Property('') accessor group!: InputSignal<string>;
+        @Reflected() @Property('') accessor none!: InputSignal<string>;
+        @xd.Attribute(function (value: string) { return value; }) @Property.required() accessor level!: InputSignal<string>;
+        @Attribute(\`size\`) @Model(0) accessor count!: ModelSignal<number>;
       `)))?.get('MyEl')?.properties;
 
       expect(properties?.get('showValue')?.attribute).toBe('show-value');
@@ -177,6 +178,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
       expect(properties?.get('group')?.attribute).toBe('groupid');
       expect(properties?.get('none')?.attribute).toBeUndefined();
       expect(properties?.get('level')?.attribute).toBe('level');
+      expect(properties?.get('count')?.attribute).toBe('size');
     });
 
     it('extracts types, requirement and aliases', async () => {
@@ -203,13 +205,13 @@ describe('extractComponentsMetadataFromSourceFile', () => {
     it('reads the options of an input as the runtime does: a template literal, a quoted name, as const, satisfies or parentheses around them', async () => {
       const properties = (await extract(component(`
         @Property(1, { alias: \`size\` }) accessor a!: InputSignal<number>;
-        @Property(1, ({ 'alias': 'width' as const, attribute: 'w' as const }) satisfies object) accessor b!: InputSignal<number>;
-        @Property.required(<const>{ attribute: \`h\`, transform: (value: string) => Number(value) }) accessor c!: InputSignal<number>;
+        @Property(1, ({ 'alias': 'width' as const }) satisfies object) accessor b!: InputSignal<number>;
+        @Property.required(<const>{ transform: (value: string) => Number(value) }) accessor c!: InputSignal<number>;
       `)))?.get('MyEl')?.properties;
 
       expect([...properties!.keys()]).toEqual(['size', 'width', 'c']);
-      expect(properties?.get('width')?.attribute).toBe('w');
-      expect(properties?.get('c')).toMatchObject({ attribute: 'h', type: 'string' });
+      expect(properties?.get('width')?.name).toBe('b');
+      expect(properties?.get('c')).toMatchObject({ type: 'string' });
     });
 
     it('references the types through the accessors of the class, from the module declaring it', async () => {
@@ -983,9 +985,17 @@ describe('findWebComponentErrors', () => {
     ['options in a constant', '@Property(1, OPTIONS)', 'The options of @Property of MyEl.size must be an object literal: the compiler reads them from the source', 'OPTIONS'],
     ['a spread', '@Property.required({ ...OPTIONS })', 'The options of @Property of MyEl.size must be written one by one: the compiler reads them from the source, never through a spread or a computed name', '...OPTIONS'],
     ['an alias in a constant', '@Model(1, { alias: ALIAS })', 'The alias option of @Model of MyEl.size must be a string literal', 'alias: ALIAS'],
-    ['an alias in a getter', '@Property(1, { get alias() { return \'a\'; } })', 'The alias option of @Property of MyEl.size must be a string literal', 'get alias() { return \'a\'; }']
+    ['an alias in a getter', '@Property(1, { get alias() { return \'a\'; } })', 'The alias option of @Property of MyEl.size must be a string literal', 'get alias() { return \'a\'; }'],
+    ['reflect, now a decorator', '@Property(false, { reflect: true })', '@Property of MyEl.size declares the reflect option, which is now a decorator: write @Reflected() above it, giving it the name of the attribute', 'reflect: true'],
+    ['attribute, now a decorator', '@Model(0, { attribute: \'n\' })', '@Model of MyEl.size declares the attribute option, which is now a decorator: write @Attribute() above it, giving it the name of the attribute or the function converting its text', 'attribute: \'n\''],
+    ['@Attribute below the input', '@Property(0) @Attribute()', '@Attribute of MyEl.size decorates no input: write it above the @Property or @Model of the accessor', 'Attribute()'],
+    ['@Reflected without input', '@Reflected(\'size\')', '@Reflected of MyEl.size decorates no input: write it above the @Property or @Model of the accessor', 'Reflected(\'size\')']
   ])('reports the options of an input given as %s', (_name, decorator, message, text) => {
     expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', `${decorator} accessor size;`)).toEqual([[message, text]]);
+  });
+
+  it('reports nothing for the members holding no decorator', () => {
+    expect(reportsOf('@WebComponent({ selector: \'a-b\', templateUrl: \'./t\' })', 'plain = 1;\n@Attribute() @Property(0) accessor size;')).toEqual([]);
   });
 
   it.each([

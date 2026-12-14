@@ -100,12 +100,12 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Property',
       kind: 'decorator',
-      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
       members: [
         {
           name: 'Property.required',
           group: 'variants',
-          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string; reflect?: boolean | string; attribute?: boolean | string | ((value: string) => IncomingValue) }): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+          signature: 'Property.required<ActualValue = unknown, IncomingValue = ActualValue>(options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
           snippets: ['components/required-error.txt', 'components/required-branch-error.txt']
         },
         {
@@ -118,18 +118,6 @@ export const CORE_API: ApiPackage = {
           name: 'alias',
           group: 'options',
           signature: 'alias?: string'
-        },
-        {
-          name: 'reflect',
-          group: 'options',
-          signature: 'reflect?: boolean | string',
-          snippets: [REFLECT_INPUT]
-        },
-        {
-          name: 'attribute',
-          group: 'options',
-          signature: 'attribute?: boolean | string | ((value: string) => IncomingValue)',
-          snippets: [ATTRIBUTE_INPUT]
         },
         {
           name: 'transform',
@@ -210,6 +198,38 @@ export const CORE_API: ApiPackage = {
         { key: 'errors', snippets: ['components/two-way-binding-errors.txt'] }
       ],
       guides: ['components/two-way-binding', 'components/inputs', 'directives/custom', 'components/dynamic-creation']
+    },
+    {
+      name: 'Attribute',
+      kind: 'decorator',
+      signature: 'function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends CustomElement | CustomDirective | StructuralDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => void',
+      members: [
+        {
+          name: 'option',
+          group: 'parameters',
+          signature: 'option?: string | ((value: string) => Incoming)'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [ATTRIBUTE_INPUT] }
+      ],
+      guides: ['components/inputs']
+    },
+    {
+      name: 'Reflected',
+      kind: 'decorator',
+      signature: 'function Reflected(name?: string): <This extends CustomElement | CustomDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => void',
+      members: [
+        {
+          name: 'name',
+          group: 'parameters',
+          signature: 'name?: string'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [REFLECT_INPUT] }
+      ],
+      guides: ['components/host-bindings', 'components/inputs']
     },
     {
       name: 'Event',

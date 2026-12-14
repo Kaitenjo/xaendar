@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "compiler",
+    "claude-plugin"
+  ],
+  "en": "The `reflect` and `attribute` options of `@Property` are now the decorators `@Reflected()` and `@Attribute()`, written above the `@Property` or `@Model` of the input: `@Property(false, { attribute: true, reflect: true })` becomes `@Attribute() @Reflected() @Property(false)`, and a name or a conversion goes to the decorator (`@Reflected('data-level')`, `@Attribute(value => new Date(value))`). They work on `@Model` too, which ignored the options. The build reports the removed options and a decorator written below the input. Applications reflecting no input and reading no attribute no longer bundle the host attribute, URL check and attribute observation code, about 10 KB less before compression.",
+  "it": "Le opzioni `reflect` e `attribute` di `@Property` ora sono i decoratori `@Reflected()` e `@Attribute()`, da scrivere sopra il `@Property` o il `@Model` dell'input: `@Property(false, { attribute: true, reflect: true })` diventa `@Attribute() @Reflected() @Property(false)`, e un nome o una conversione passano al decoratore (`@Reflected('data-level')`, `@Attribute(value => new Date(value))`). Funzionano anche su `@Model`, che ignorava le opzioni. La build segnala le opzioni rimosse e un decoratore scritto sotto l'input. Le applicazioni che non riflettono input e non leggono attributi non includono più nel bundle il codice degli attributi dell'host, del controllo degli URL e dell'osservazione degli attributi, circa 10 KB in meno prima della compressione."
+}

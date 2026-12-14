@@ -1,10 +1,9 @@
 import { isSameSource } from '@xaendar/internals';
 import type { ClassDecorator, Constructor, DecoratorMetadataContext, NoArgsVoidFunction } from '@xaendar/types';
-import { INSTALL_HOST_DIRECTIVES, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
+import { INSTALL_HOST_DIRECTIVES, INTERNAL_APPLY_ATTRIBUTE_INPUTS, INTERNAL_EXTENDS, INTERNAL_HOST_DIRECTIVES, INTERNAL_HYDRATE, INTERNAL_RENDER, INTERNAL_SELECTOR, INTERNAL_SHADOW_ROOT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { WebComponentOptions } from '../../types/web-component/web-component-options.type';
-import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { applyHostCallbacks, describeInvalidHostDirective, hostDirectivesInstalled } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
@@ -38,7 +37,7 @@ import { _hasTemplate } from '../../utils/render-registry/render-registry.util';
  * @param options - Configuration object containing at least a `selector`
  *   (the custom element tag name) and a `templateUrl`.
  * @returns A class decorator applied to the web component class.
- * The inputs declaring `attribute` (see `@Property`) are written by the attributes of the element: the decorator adds
+ * The inputs declaring `@Attribute` are written by the attributes of the element: the decorator adds
  * their names to the static `observedAttributes` of the class and gives it an `attributeChangedCallback` writing them,
  * which calls the one the class declares, if any.
  *
@@ -128,7 +127,7 @@ export function WebComponent<T extends CustomElement>(options: WebComponentOptio
       }
 
       // The browser reads observedAttributes when the class is defined
-      _applyAttributeInputs(klass);
+      metadata[INTERNAL_APPLY_ATTRIBUTE_INPUTS]?.(klass);
 
       /*
         A class of another file holding the selector keeps it: two libraries, or two versions of one, declare it, and the

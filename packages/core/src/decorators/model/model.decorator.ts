@@ -49,7 +49,7 @@ function createModelDecorator<Value extends ModelSignal<ActualValue>, ActualValu
 
     const alias = options?.alias;
     const event = toModelChangeEvent(alias ?? propertyKey);
-    registerInput(context.metadata, propertyKey, alias, required);
+    registerInput(context.metadata, propertyKey, alias, required, typeof value, false);
     registerEvent(context.metadata, event);
     // The equality compares values of any model of the accessor: its type of value is the one the prototype keeps
     const equals = (options?.equals ?? Object.is) as unknown as ModelChange['equals'];

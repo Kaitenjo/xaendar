@@ -18,7 +18,7 @@ const { signal } = await import('@xaendar/core/signals');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
+const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
 const { renderToString, _defineServerRender } = ssr;
 
 type Component = InstanceType<typeof CustomElement>;
@@ -386,7 +386,9 @@ describe('hydration', () => {
     const metadata: DecoratorMetadataObject = {};
     Object.defineProperty(Sized, Symbol.for('Symbol.metadata'), { value: metadata });
     const access = { get: (element: object) => decorated.get.call(element) };
-    const decorated = (Property(0, { attribute: 'data-size' }) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined });
+    const context = { kind: 'accessor', name: 'size', static: false, metadata, access, addInitializer: () => undefined };
+    const decorated = (Property(0) as unknown as (target: unknown, context: unknown) => { get(this: object): unknown })(accessorStorage(), context);
+    (Attribute('data-size') as unknown as (target: unknown, context: unknown) => void)(decorated, context);
     Object.defineProperty(Sized.prototype, 'size', { get(this: object) { return decorated.get.call(this); } });
     core._applyAttributeInputs(Sized);
     const sized = await register('sized', Sized, () => '<b>{ size() + 1 }</b>', ['size']);

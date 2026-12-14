@@ -1378,6 +1378,7 @@ function reportInputOptions(errors: WebComponentError[], sourceFile: SourceFile,
 
     let found: { decorator: boolean, required?: true, model?: true } = { decorator: false };
     const decorator = member.modifiers?.find((modifier): modifier is PropertyDecorator => (found = isPropertyDecorator(modifier, sourceFile)).decorator);
+    reportStackedDecorators(errors, sourceFile, `${klass.name.text}.${member.name.text}`, member, decorator);
     const args = decorator?.expression.arguments;
     const options = args && (found.required ? args[0] : args[1]);
     if (!options) {
@@ -1399,6 +1400,38 @@ function reportInputOptions(errors: WebComponentError[], sourceFile: SourceFile,
     const alias = findOption(value, 'alias');
     if (alias && !getStringOption(getOptionValue(alias))) {
       reportAt(errors, sourceFile, `The alias option of ${described} must be a string literal`, alias);
+    }
+
+    for (const [option, replacement] of REMOVED_INPUT_OPTIONS) {
+      const removed = findOption(value, option);
+      if (removed) {
+        reportAt(errors, sourceFile, `${described} declares the ${option} option, which is now a decorator: write @${replacement}() above it, giving it the name of the attribute${option === 'attribute' ? ' or the function converting its text' : ''}`, removed);
+      }
+    }
+  }
+}
+
+/**
+ * The options `@Property` and `@Model` no longer take, with the decorators replacing them.
+ */
+const REMOVED_INPUT_OPTIONS = [['reflect', 'Reflected'], ['attribute', 'Attribute']] as const;
+
+/**
+ * Reports the `@Attribute` or `@Reflected` of an accessor that decorates no input: written without a `@Property` or a
+ * `@Model`, or below it, so applied before it, which the runtime rejects.
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the component.
+ * @param described - The class and the name of the accessor, as the errors name it (`MyEl.size`).
+ * @param member - The accessor.
+ * @param input - The `@Property` or `@Model` of the accessor, if any.
+ */
+function reportStackedDecorators(errors: WebComponentError[], sourceFile: SourceFile, described: string, member: PropertyDeclaration, input: PropertyDecorator | undefined): void {
+  const inputIndex = input ? member.modifiers!.indexOf(input) : -1;
+  for (const name of ['Attribute', 'Reflected'] as const) {
+    const stacked = findStackedDecorator(member, name, sourceFile);
+    if (stacked && stacked.index > inputIndex) {
+      reportAt(errors, sourceFile, `@${name} of ${described} decorates no input: write it above the @Property or @Model of the accessor`, stacked.call);
     }
   }
 }
@@ -1428,27 +1461,43 @@ function ignoreConflict(): void {
 }
 
 /**
- * Finds the name of the attribute writing an input, declared by `attribute` of `@Property` as the runtime reads it: a
- * string literal names it, in lowercase as an HTML document writes it, `false` declares none, any other value (`true`, a function converting the text) names it
- * after the alias of the input or the name of its property, in kebab-case.
+ * Finds a decorator of an accessor stacked on its `@Property` or `@Model`, `@Attribute` or `@Reflected`, called by the
+ * name `@xaendar/core` exports it with, imported under another name or through a namespace too.
  *
- * @param options - The options object literal of the decorator.
+ * @param property - The accessor.
+ * @param name - The name of the decorator.
+ * @param sourceFile - The source file declaring the accessor.
+ * @returns The position of the decorator among the modifiers of the accessor and its call, `undefined` when the accessor
+ *   has none.
+ */
+function findStackedDecorator(property: PropertyDeclaration, name: 'Attribute' | 'Reflected', sourceFile: SourceFile): { index: number, call: CallExpression } | undefined {
+  const modifiers = property.modifiers ?? [];
+  for (let i = 0; i < modifiers.length; i++) {
+    const modifier = modifiers[i];
+    if (isDecorator(modifier) && isCallExpression(modifier.expression)) {
+      const path = readDecoratorPath(modifier.expression.expression, sourceFile);
+      if (path?.length === 1 && path[0] === name) {
+        return { index: i, call: modifier.expression };
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Finds the name of the attribute writing an input, declared by `@Attribute` as the runtime reads it: a string literal
+ * names it, in lowercase as an HTML document writes it, any other argument (none, a function converting the text) names
+ * it after the alias of the input or the name of its property, in kebab-case.
+ *
+ * @param decorator - The call of `@Attribute`.
  * @param name - The name of the property of the input.
  * @param alias - Its alias, if any.
- * @returns The name of the attribute, `undefined` when no attribute writes the input.
+ * @returns The name of the attribute.
  */
-function findAttributeName(options: ObjectLiteralExpression, name: string, alias: string | undefined): string | undefined {
-  const option = findOption(options, 'attribute');
-  if (!option) {
-    return undefined;
-  }
-
-  const value = getOptionValue(option);
-  if (value?.kind === SyntaxKind.FalseKeyword) {
-    return undefined;
-  }
-
-  return getStringOption(value)?.text.replace(/[A-Z]/g, letter => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
+function findAttributeName(decorator: CallExpression, name: string, alias: string | undefined): string {
+  const argument = decorator.arguments[0];
+  return getStringOption(argument && unwrapOption(argument))?.text.replace(/[A-Z]/g, letter => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
 }
 
 /**
@@ -1491,10 +1540,11 @@ function extractPropertyMetadata(property: PropertyDeclaration, nameNode: Identi
       };
     }
 
-    const attribute = options ? findAttributeName(options, name, metadata.alias) : undefined;
-    if (attribute !== undefined) {
-      metadata.attribute = attribute;
-    }
+  }
+
+  const attribute = findStackedDecorator(property, 'Attribute', sourceFile);
+  if (attribute) {
+    metadata.attribute = findAttributeName(attribute.call, name, metadata.alias);
   }
 
   return metadata

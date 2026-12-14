@@ -6,8 +6,8 @@ import { registerInput } from './input-registration.util';
 describe('registerInput()', () => {
   it('registers the name an input is bound with, its alias or the name of its property', () => {
     const metadata: Partial<WebComponentMetadata> = {};
-    registerInput(metadata, 'value', undefined, false);
-    registerInput(metadata, 'checked', 'on', false);
+    registerInput(metadata, 'value', undefined, false, 'undefined', false);
+    registerInput(metadata, 'checked', 'on', false, 'undefined', false);
 
     expect(metadata[INTERNAL_ALIAS_TO_ATTRIBUTE]).toEqual({ value: 'value', on: 'checked' });
     expect(metadata[INTERNAL_REQUIRED_INPUTS]).toBeUndefined();
@@ -15,9 +15,9 @@ describe('registerInput()', () => {
 
   it('registers a required input, and removes it when a subclass declares it again optional', () => {
     const parent: Partial<WebComponentMetadata> = {};
-    registerInput(parent, 'value', undefined, true);
+    registerInput(parent, 'value', undefined, true, 'undefined', false);
     const child: Partial<WebComponentMetadata> = Object.create(parent);
-    registerInput(child, 'value', undefined, false);
+    registerInput(child, 'value', undefined, false, 'undefined', false);
 
     expect(parent[INTERNAL_REQUIRED_INPUTS]).toEqual(new Set(['value']));
     expect(child[INTERNAL_REQUIRED_INPUTS]).toEqual(new Set());
@@ -25,9 +25,9 @@ describe('registerInput()', () => {
 
   it('keeps the inputs of a subclass out of the metadata of its parent', () => {
     const parent: Partial<WebComponentMetadata> = {};
-    registerInput(parent, 'value', undefined, false);
+    registerInput(parent, 'value', undefined, false, 'undefined', false);
     const child: Partial<WebComponentMetadata> = Object.create(parent);
-    registerInput(child, 'label', undefined, true);
+    registerInput(child, 'label', undefined, true, 'undefined', false);
 
     expect(parent[INTERNAL_ALIAS_TO_ATTRIBUTE]).toEqual({ value: 'value' });
     expect(parent[INTERNAL_REQUIRED_INPUTS]).toBeUndefined();

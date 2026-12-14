@@ -20211,9 +20211,6 @@ function toKebabCase(str) {
   return str.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
 }
 
-// ../packages/common/src/utils/small-set/small-set.util.ts
-var EMPTY = Object.freeze([]);
-
 // ../packages/common/src/utils/string/string.util.ts
 function slice(value, start, end) {
   return JSON.parse(JSON.stringify(value.slice(start, end)));
@@ -21339,7 +21336,7 @@ var NOT_ALLOWED_TAGS = [
 
 // ../packages/internals/src/utils/tags/tags.util.ts
 var PCEN_CHAR = String.raw`\-.0-9_a-z\u00B7\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u037D\u037F-\u1FFF\u200C-\u200D\u203F-\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}`;
-var CUSTOM_ELEMENT_NAME_RE = new RegExp(`^[a-z][${PCEN_CHAR}]*-[${PCEN_CHAR}]*$`, "u");
+var CUSTOM_ELEMENT_NAME_RE = /* @__PURE__ */ new RegExp(`^[a-z][${PCEN_CHAR}]*-[${PCEN_CHAR}]*$`, "u");
 var PATTERN_EXPRESSIONS = /* @__PURE__ */ new Map();
 var SHADOW_HOST_TAG_NAMES = /* @__PURE__ */ new Set(["article", "aside", "blockquote", "body", "div", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "main", "nav", "p", "section", "span"]);
 function isValidCustomElementName(tagName, logErrors = true) {
@@ -28396,7 +28393,7 @@ var ComponentPropertyMetadata = class {
    */
   exposed = false;
   /**
-   * The name of the attribute writing the input, declared by `attribute` of `@Property`: a static value of a template is
+   * The name of the attribute writing the input, declared by `@Attribute`: a static value of a template is
    * written into it, and converted by the component as the attribute of any HTML, so it is not type-checked as a string.
    */
   attribute;
@@ -30047,6 +30044,7 @@ function reportInputOptions(errors, sourceFile, klass) {
     }
     let found = { decorator: false };
     const decorator = member.modifiers?.find((modifier) => (found = isPropertyDecorator(modifier, sourceFile)).decorator);
+    reportStackedDecorators(errors, sourceFile, `${klass.name.text}.${member.name.text}`, member, decorator);
     const args = decorator?.expression.arguments;
     const options = args && (found.required ? args[0] : args[1]);
     if (!options) {
@@ -30066,6 +30064,22 @@ function reportInputOptions(errors, sourceFile, klass) {
     if (alias && !getStringOption(getOptionValue(alias))) {
       reportAt(errors, sourceFile, `The alias option of ${described} must be a string literal`, alias);
     }
+    for (const [option, replacement] of REMOVED_INPUT_OPTIONS) {
+      const removed = findOption(value, option);
+      if (removed) {
+        reportAt(errors, sourceFile, `${described} declares the ${option} option, which is now a decorator: write @${replacement}() above it, giving it the name of the attribute${option === "attribute" ? " or the function converting its text" : ""}`, removed);
+      }
+    }
+  }
+}
+var REMOVED_INPUT_OPTIONS = [["reflect", "Reflected"], ["attribute", "Attribute"]];
+function reportStackedDecorators(errors, sourceFile, described, member, input) {
+  const inputIndex = input ? member.modifiers.indexOf(input) : -1;
+  for (const name of ["Attribute", "Reflected"]) {
+    const stacked = findStackedDecorator(member, name, sourceFile);
+    if (stacked && stacked.index > inputIndex) {
+      reportAt(errors, sourceFile, `@${name} of ${described} decorates no input: write it above the @Property or @Model of the accessor`, stacked.call);
+    }
   }
 }
 function reportInputConflicts(errors, sourceFile, klass, compilerOptions) {
@@ -30076,16 +30090,22 @@ function reportInputConflicts(errors, sourceFile, klass, compilerOptions) {
 }
 function ignoreConflict() {
 }
-function findAttributeName(options, name, alias) {
-  const option = findOption(options, "attribute");
-  if (!option) {
-    return void 0;
+function findStackedDecorator(property, name, sourceFile) {
+  const modifiers = property.modifiers ?? [];
+  for (let i2 = 0; i2 < modifiers.length; i2++) {
+    const modifier = modifiers[i2];
+    if ((0, import_typescript20.isDecorator)(modifier) && (0, import_typescript20.isCallExpression)(modifier.expression)) {
+      const path = readDecoratorPath(modifier.expression.expression, sourceFile);
+      if (path?.length === 1 && path[0] === name) {
+        return { index: i2, call: modifier.expression };
+      }
+    }
   }
-  const value = getOptionValue(option);
-  if (value?.kind === import_typescript20.SyntaxKind.FalseKeyword) {
-    return void 0;
-  }
-  return getStringOption(value)?.text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
+  return void 0;
+}
+function findAttributeName(decorator, name, alias) {
+  const argument = decorator.arguments[0];
+  return getStringOption(argument && unwrapOption(argument))?.text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()) ?? toKebabCase(alias ?? name);
 }
 function extractPropertyMetadata(property, nameNode, name, decorator, required, accessorOwner, sourceFile) {
   const args = decorator.expression.arguments;
@@ -30106,10 +30126,10 @@ function extractPropertyMetadata(property, nameNode, name, decorator, required, 
         end: initializer.getEnd()
       };
     }
-    const attribute = options ? findAttributeName(options, name, metadata.alias) : void 0;
-    if (attribute !== void 0) {
-      metadata.attribute = attribute;
-    }
+  }
+  const attribute = findStackedDecorator(property, "Attribute", sourceFile);
+  if (attribute) {
+    metadata.attribute = findAttributeName(attribute.call, name, metadata.alias);
   }
   return metadata;
 }
@@ -30995,7 +31015,7 @@ function typeCheckComponentAttributes(attributes, metadata, context, element) {
       continue;
     } else {
       if (bare) {
-        throw new Error(`Property "${name}" needs a value: write ${name}="\u2026" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring attribute.`, { cause: span });
+        throw new Error(`Property "${name}" needs a value: write ${name}="\u2026" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`, { cause: span });
       }
       lines.push(
         plain("{"),
