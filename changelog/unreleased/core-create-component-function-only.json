@@ -1,0 +1,12 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "core",
+    "directives",
+    "ssr",
+    "claude-plugin"
+  ],
+  "en": "`CustomElement` and `CustomDirective` no longer have a `createComponent()` method: import `createComponent` from `@xaendar/core` and pass the component or directive as `owner` (`createComponent(ToastComponent, { owner: this, target, … })`). With an `owner` the component is destroyed along with it as before, and `target` may be left out to append it to the owner's element. Applications not creating components in code no longer bundle the code doing it, up to 12 KB less before compression.",
+  "it": "`CustomElement` e `CustomDirective` non hanno più il metodo `createComponent()`: importa `createComponent` da `@xaendar/core` e passa il componente o la direttiva come `owner` (`createComponent(ToastComponent, { owner: this, target, … })`). Con un `owner` il componente viene distrutto insieme a lui come prima, e `target` si può omettere per aggiungerlo all'elemento dell'owner. Le applicazioni che non creano componenti da codice non includono più nel bundle il codice che lo fa, fino a 12 KB in meno prima della compressione."
+}

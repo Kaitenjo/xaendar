@@ -222,7 +222,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 ## Components created in code
 
-Notifications, dialogs and panels whose number or place is known only at runtime: `this.createComponent` (see api/core.md).
+Notifications, dialogs and panels whose number or place is known only at runtime: `createComponent` of `@xaendar/core` with `owner: this` (see api/core.md).
 
 ```ts
 public notify(text: string): void {
@@ -231,7 +231,8 @@ public notify(text: string): void {
     return;
   }
 
-  const notification = this.createComponent(NotificationComponent, {
+  const notification = createComponent(NotificationComponent, {
+    owner: this,
     target: stack,
     properties: [{ condition: () => this.urgent(), level: () => 'urgent' }],
     // A body in braces: returning the call would make the type of notification depend on itself

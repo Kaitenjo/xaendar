@@ -1,9 +1,7 @@
-import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
+import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
-import type { ComponentRef } from '../../types/create-component/component-ref.type';
-import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
@@ -116,7 +114,8 @@ export abstract class CustomDirective<T extends Element = Element> {
    * `@HostAttribute` and `@HostListener`.
    *
    * @param context - The context of the element the directive is applied to: the effects created via {@link effect}
-   *   and the components created via {@link createComponent} are registered on it, so they are disposed when it is cleared.
+   *   and the components created by `createComponent` for this directive are registered on it, so they are disposed when it
+   *   is cleared.
    */
   public [DIRECTIVE_CONNECT](context: _Context): void {
     // What was created before the connection waits in the staging context: it moves to the one of the element
@@ -227,48 +226,19 @@ export abstract class CustomDirective<T extends Element = Element> {
   }
 
   /**
-   * Creates a component bound to the lifecycle of this directive and appends it to the target, binding its inputs and its
-   * events, applying directives to it and appending the content to it, as a template does for the tag of the component:
-   * the inputs are set before the element is mounted, so that its `onInit` reads them, the directives are applied and the
-   * content appended once it is.
+   * Prepares the creation of a component this directive owns (`owner` of `createComponent`), which is destroyed when this
+   * directive is disconnected, right after the effects created via {@link effect}, and whose bindings are suspended while
+   * the component holding the element is (see `onDisconnect`).
    *
-   * The value of an input is given by a getter, run in an effect: the input follows the signals the getter reads. A group of
-   * inputs or of events with a `condition` is bound only while the condition holds, as an `@if` written in the tag: as soon as
-   * it doesn't, its inputs go back to their default value and its events are no longer listened to. A directive with a
-   * `condition` is applied while the condition holds, and a new instance of it each time the condition holds again.
-   *
-   * The component is destroyed when this directive is disconnected, right after the effects created via {@link effect}, or
-   * earlier by `destroy` of the returned reference. While the component holding the element is suspended, removed with
-   * the DOM APIs (see `onDisconnect`), the bindings of its inputs and events are suspended too. It can be created at any
-   * time: in the constructor, in a field initializer, or in `onInit`. The creation is not tracked by an effect it is called
-   * in.
-   *
-   * @example
-   * ```ts
-   * public onInit(): void {
-   *   this.createComponent(TooltipComponent, {
-   *     target: document.body,
-   *     properties: [{ text: () => this.text() }],
-   *     content: [this.element.cloneNode(true)]
-   *   });
-   * }
-   * ```
-   *
-   * @param component - The class of the component, decorated with `@WebComponent`.
-   * @param options - The target the component is appended to, the groups of its inputs and of its events, the directives
-   *   applied to it and its content. Without `target`, or without options at all, the component is appended to the element the
-   *   directive is applied to, its host element.
-   * @returns The element of the component, along with the function destroying it ahead of the disconnection.
-   * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a directive is not
-   * a custom directive, or when it is already a host directive of the component.
+   * @returns The getter of the current context of this directive, the parent of the context of the component created.
+   * @throws Once this directive is disconnected: nothing would destroy the component.
    */
-  public createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component> {
+  public [OWN_CREATION](): NoArgsFunction<_Context> {
     if (this._context === DISCONNECTED_CONTEXT) {
       throwDestroyedOwner();
     }
 
-    const actualOptions = Object.assign({}, options, { target: options?.target ?? this.element });
-    return _getComponentRuntime().createComponent(() => this._context, component, actualOptions);
+    return () => this._context;
   }
 
   /**
@@ -301,8 +271,8 @@ export abstract class CustomDirective<T extends Element = Element> {
 
   /**
    * Optional lifecycle hook, invoked when the context of the directive is destroyed,
-   * before the effects created via {@link effect} are disposed and the components created via
-   * {@link createComponent} are destroyed.
+   * before the effects created via {@link effect} are disposed and the components `createComponent` created for it are
+   * destroyed.
    */
   public onDestroy?(): void;
 

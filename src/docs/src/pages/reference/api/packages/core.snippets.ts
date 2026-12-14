@@ -80,7 +80,8 @@ public accessor level!: InputSignal<'low' | 'high'>;`
 export const CREATE_COMPONENT_DIRECTIVES: SourceFile = {
   name: 'create-component-directives.ts',
   lang: 'ts',
-  code: `this.createComponent(BadgeComponent, {
+  code: `createComponent(BadgeComponent, {
+  owner: this,
   target: this.list,
   directives: [
     // Applied as long as the component lives
@@ -102,7 +103,8 @@ export const CREATE_COMPONENT_DIRECTIVES: SourceFile = {
 export const CREATE_COMPONENT_GROUPS: SourceFile = {
   name: 'create-component-groups.ts',
   lang: 'ts',
-  code: `this.createComponent(BadgeComponent, {
+  code: `createComponent(BadgeComponent, {
+  owner: this,
   target: this.list,
   properties: [
     // Bound as long as the component lives
@@ -196,7 +198,8 @@ export class TooltipDirective extends CustomDirective<HTMLElement> {
    * Creates the tooltip: it is destroyed when the directive stops, right after onDestroy and the effects.
    */
   public onInit(): void {
-    this.createComponent(TooltipComponent, {
+    createComponent(TooltipComponent, {
+      owner: this,
       target: document.body,
       properties: [{ text: () => this.text(), anchor: () => this.element }]
     });
@@ -526,7 +529,8 @@ public get stateLabel(): string {
 export const MODEL_CREATE_COMPONENT: SourceFile = {
   name: 'model-create-component.ts',
   lang: 'ts',
-  code: `this.createComponent(StepperComponent, {
+  code: `createComponent(StepperComponent, {
+  owner: this,
   target: this.list,
   // The model, bound as any input: by its name, or by its alias
   properties: [{ value: () => this.quantity() }],

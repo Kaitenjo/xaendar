@@ -6,6 +6,7 @@ import { HostAttribute } from '../../decorators/host-attribute/host-attribute.de
 import { HostListener } from '../../decorators/host-listener/host-listener.decorator';
 import { effect } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
+import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { CustomElement } from '../custom-element/custom-element';
@@ -230,7 +231,7 @@ describe('CustomDirective', () => {
     clear(connect(directive));
 
     directive.effect(() => spy(state.get()));
-    expect(() => directive.createComponent(Child, { target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed');
+    expect(() => createComponent(Child, { owner: directive, target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed');
     expect(spy).not.toHaveBeenCalled();
 
     const context = connect(directive);
@@ -450,7 +451,7 @@ describe('CustomDirective', () => {
     it('destroys the component on disconnection', () => {
       const directive = create(TestDirective);
       const context = connect(directive);
-      const { element } = directive.createComponent(Child, { target: document.body });
+      const { element } = createComponent(Child, { owner: directive, target: document.body });
       expect(element.isConnected).toBe(true);
 
       clear(context);
@@ -460,7 +461,7 @@ describe('CustomDirective', () => {
 
     it('can be created before the connection, moving to the context of the element', () => {
       const directive = create(TestDirective);
-      const { element, destroy } = directive.createComponent(Child, { target: document.body });
+      const { element, destroy } = createComponent(Child, { owner: directive, target: document.body });
       const context = connect(directive);
       expect(childrenOf(context)).toHaveLength(1);
 
@@ -476,7 +477,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child);
+        const { element } = createComponent(Child, { owner: directive });
 
         expect(element.parentNode).toBe(host);
       });
@@ -487,7 +488,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child, { content: [content] });
+        const { element } = createComponent(Child, { owner: directive, content: [content] });
 
         expect(element.parentNode).toBe(host);
         expect(element.contains(content)).toBe(true);
@@ -498,7 +499,7 @@ describe('CustomDirective', () => {
         const directive = create(TestDirective, host);
         connect(directive);
 
-        const { element } = directive.createComponent(Child, { target: undefined });
+        const { element } = createComponent(Child, { owner: directive, target: undefined });
 
         expect(element.parentNode).toBe(host);
       });
@@ -506,22 +507,22 @@ describe('CustomDirective', () => {
       it('is the one of the options when it is given, leaving the options as they are', () => {
         const host = document.createElement('div');
         const target = document.createElement('section');
-        const options = { target };
         const directive = create(TestDirective, host);
+        const options = { owner: directive, target };
         connect(directive);
 
-        const { element } = directive.createComponent(Child, options);
+        const { element } = createComponent(Child, options);
 
         expect(element.parentNode).toBe(target);
         expect(host.childNodes).toHaveLength(0);
-        expect(options).toEqual({ target });
+        expect(options).toEqual({ owner: directive, target });
       });
 
       it('leaves the host without the component once it is destroyed', () => {
         const host = document.createElement('div');
         const directive = create(TestDirective, host);
         const context = connect(directive);
-        directive.createComponent(Child);
+        createComponent(Child, { owner: directive });
         expect(host.childNodes).toHaveLength(1);
 
         clear(context);

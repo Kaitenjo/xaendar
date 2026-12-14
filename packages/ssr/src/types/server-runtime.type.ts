@@ -7,6 +7,11 @@ import type { ServerStyles } from './server-styles.type';
  */
 export type ServerRuntime = _ComponentRuntime & {
   /**
+   * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
+   * to append it to.
+   */
+  readonly createComponent: NonNullable<_ComponentRuntime['createComponent']>;
+  /**
    * The events the components of the page listen to, collected while they render: the event contract of the page
    * records them.
    */

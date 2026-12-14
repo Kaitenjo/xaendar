@@ -21,6 +21,11 @@ const HOST_STYLING_AND_LISTENERS_CODE = ['_bindHostStyling', 'HostStylingRun', '
 const BOUND_ELEMENT_CODE = ['_renderStructuralElement', 'prepareElement', '_setContentTemplates', '_prepareAttributes', 'toTrustedHtml'];
 
 /**
+ * What the runtime keeps only to create components in code, with `createComponent`.
+ */
+const CREATE_COMPONENT_CODE = ['_createComponent', 'collectBindings', 'REQUIRED_INPUTS_BINDER'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -64,5 +69,11 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
     expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('_renderBoundElement', '_renderStructuralElement')), BOUND_ELEMENT_CODE)).toEqual(BOUND_ELEMENT_CODE);
+  });
+
+  it('leaves the creation of components in code out of an application not calling createComponent', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Property', '_renderPlainElement', '_renderText', '_scope'];
+    expect(found(await bundle(exports), CREATE_COMPONENT_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('createComponent')), CREATE_COMPONENT_CODE)).toEqual(CREATE_COMPONENT_CODE);
   });
 });

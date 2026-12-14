@@ -20,7 +20,12 @@ const SERVER_DECORATORS: ReadonlySet<string> = new Set(['Property', 'HostAttribu
 /**
  * The members of a component creating what lives in the browser.
  */
-const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect', 'createComponent']);
+const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect']);
+
+/**
+ * The functions of `@xaendar/core` creating what lives in the browser.
+ */
+const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent']);
 
 /**
  * The functions of `@xaendar/core` a field can be initialized with, which read a value and start nothing.
@@ -496,8 +501,11 @@ function findNodeLogic(node: Node, parent: Node, sourceFile: SourceFile, declare
     return `calls ${node.name.text}`;
   }
 
-  if (isCallExpression(node) && isIdentifier(node.expression) && getCoreImport(node.expression, sourceFile) === 'effect') {
-    return 'calls effect';
+  if (isCallExpression(node) && isIdentifier(node.expression)) {
+    const name = getCoreImport(node.expression, sourceFile);
+    if (name && BROWSER_FUNCTIONS.has(name)) {
+      return `calls ${name}`;
+    }
   }
 
   if (isIdentifier(node) && isBrowserOnlyGlobal(node.text) && !declared.has(node.text) && !isMemberName(node, parent)) {

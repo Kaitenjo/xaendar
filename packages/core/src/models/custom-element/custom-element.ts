@@ -1,13 +1,11 @@
 import { keys } from '@xaendar/common';
-import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
-import type { ComponentRef } from '../../types/create-component/component-ref.type';
-import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
@@ -317,55 +315,25 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Creates a component bound to the lifecycle of this component and appends it to the target, binding its inputs and its
-   * events, applying directives to it and appending the content to it, as a template does for the tag of the component:
-   * the inputs are set before the element is mounted, so that its `onInit` reads them, the directives are applied and the
-   * content appended once it is.
+   * Prepares the creation of a component this component owns (`owner` of `createComponent`), which is destroyed when the
+   * framework destroys this component (see `onDestroy`), right after the effects created via {@link effect}, and whose
+   * bindings are suspended while this component is (see `onDisconnect`). One created before the first connection is not
+   * created again when the component is inserted again after the framework destroyed it: create it in `onInit`, which
+   * runs at each render.
    *
-   * The value of an input is given by a getter, run in an effect: the input follows the signals the getter reads. A group of
-   * inputs or of events with a `condition` is bound only while the condition holds, as an `@if` written in the tag: as soon as
-   * it doesn't, its inputs go back to their default value and its events are no longer listened to. A directive with a
-   * `condition` is applied while the condition holds, and a new instance of it each time the condition holds again.
-   *
-   * The component is destroyed when the framework destroys this component (see `onDestroy`), right after the effects
-   * created via {@link effect}, or earlier by `destroy` of the returned reference. While this component is suspended,
-   * removed with the DOM APIs (see `onDisconnect`), the bindings of its inputs and events are suspended too: one created
-   * into this component's shadow root is suspended with it, one created into a target outside stays there until this
-   * component resumes. It can be created at any time: in the constructor, in a field initializer, or in `onInit` before
-   * the first render. The creation is not tracked by an effect it is called in. One created before the first connection
-   * is not created again when the component is inserted again after the framework destroyed it: create it in `onInit`,
-   * which runs at each render.
-   *
-   * @example
-   * ```ts
-   * const toast = this.createComponent(ToastComponent, {
-   *   target: document.body,
-   *   properties: [{ message: () => this.message() }, { condition: () => this.urgent(), level: () => 'error' }],
-   *   events: [{ closed: () => toast.destroy() }],
-   *   directives: [TooltipDirective],
-   *   content: [icon]
-   * });
-   * ```
-   *
-   * @param component - The class of the component, decorated with `@WebComponent`.
-   * @param options - The target the component is appended to, the groups of its inputs and of its events, the directives
-   *   applied to it and its content. Without `target`, or without options at all, the component is appended to the element of this
-   *   component, its host element.
-   * @returns The element of the component, along with the function destroying it ahead of the disconnection.
-   * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a directive is not
-   * a custom directive, or when it is already a host directive of the component.
+   * @returns The getter of the current context of this component, the parent of the context of the component created.
+   * @throws Once this component is destroyed: nothing would destroy the component.
    */
-  public createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component> {
+  public [OWN_CREATION](): NoArgsFunction<_Context> {
     if (this._state === 'destroyed') {
       throwDestroyedOwner();
     }
 
-    const actualOptions = Object.assign({}, options, { target: options?.target ?? this });
     if (this._state === 'idle' || this._state === 'hydrating') {
       keepInstanceComponent(this);
     }
 
-    return _getComponentRuntime().createComponent(() => this._context, component, actualOptions);
+    return () => this._context;
   }
 
   /**
@@ -881,7 +849,7 @@ export class CustomElement extends HTMLElement {
   /**
    * Optional lifecycle hook, invoked when the framework removes the element (a branch of an `@if` it belongs to, a row of
    * a `@for`, `destroy` of the reference `createComponent` returned), before the effects created via {@link effect} are
-   * disposed, the components created via {@link createComponent} are destroyed and the rendered content is removed. An
+   * disposed, the components `createComponent` created for it are destroyed and the rendered content is removed. An
    * element removed with the DOM APIs is suspended instead (see `onDisconnect`): never inserted again, nothing outside
    * of it holds it, and it is collected without `onDestroy`.
    */

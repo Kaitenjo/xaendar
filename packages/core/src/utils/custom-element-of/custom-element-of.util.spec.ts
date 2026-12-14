@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SELECTOR } from '../../costants';
+import { HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SELECTOR, OWN_CREATION } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
 import { asFrameworkRemoval } from '../node-removal/node-removal.util';
@@ -72,7 +72,7 @@ describe('customElementOf', () => {
     const { prototype } = customElementOf(HTMLAnchorElement);
 
     expect(prototype.effect).toBe(CustomElement.prototype.effect);
-    expect(prototype.createComponent).toBe(CustomElement.prototype.createComponent);
+    expect(prototype[OWN_CREATION]).toBe(CustomElement.prototype[OWN_CREATION]);
     expect(prototype[HYDRATE]).toBe(CustomElement.prototype[HYDRATE]);
     expect(prototype[INITIALIZE]).toBe(CustomElement.prototype[INITIALIZE]);
     expect(prototype.constructor).toBe(customElementOf(HTMLAnchorElement));

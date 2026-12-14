@@ -7,8 +7,8 @@ import type { Unlistener } from './unlistener.type';
 
 /**
  * How the components and the custom directives create what is bound to their lifecycle: the effects of
- * `CustomElement.effect` and of `CustomDirective.effect`, and the components of their `createComponent`, where
- * `getTransferState` reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering replaces it
+ * `CustomElement.effect` and of `CustomDirective.effect`, the components of `createComponent`, where `getTransferState`
+ * reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering replaces it
  * while it runs the code of the components, so that an effect does not run, a component is not rendered into a document
  * the server does not have, and the transfer state is the one of the page being rendered.
  */
@@ -22,9 +22,11 @@ export type _ComponentRuntime = {
    */
   readonly effect: (fn: NoArgsVoidFunction, options?: EffectOptions) => Unlistener;
   /**
-   * Creates a component bound to the context its owner returns.
+   * Creates a component bound to the context its owner returns, in place of the creation of the browser: only the server
+   * rendering gives one. The one of the browser has none, so that `createComponent` alone links the creation and an
+   * application not creating any component leaves it out of its bundle.
    */
-  readonly createComponent: typeof _createComponent;
+  readonly createComponent?: typeof _createComponent;
   /**
    * Reads a value of the transfer state.
    */

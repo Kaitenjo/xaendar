@@ -24,7 +24,7 @@ function noop(): void {
  * @param options - The options of `createComponent`: its scope and its inputs are read.
  * @returns The component, whose destruction does nothing.
  */
-const createComponent: _ComponentRuntime['createComponent'] = (_owner, component, options) => {
+const createComponent: NonNullable<_ComponentRuntime['createComponent']> = (_owner, component, options) => {
   const element = options.scope ? constructInRegistry(component, options.scope.registry) : new component();
   _setCreatedInputs(element, component, options.properties);
   return { element, destroy: noop };

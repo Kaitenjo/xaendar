@@ -1,4 +1,5 @@
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
+import type { ComponentRef } from '@xaendar/core';
 import type { Aliased, InputSignal } from '@xaendar/core/signals';
 import type { ServerCompileOptions } from '@xaendar/ssr-compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { effect: standaloneEffect, signal } = await import('@xaendar/core/signals');
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
+const { createComponent, CustomDirective, CustomElement, HostAttribute, Property, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
 
 /**
@@ -133,7 +134,7 @@ class TeamElement extends CustomElement {
   public users = signal([{ id: 1, name: 'Ada', admin: true }, { id: 2, name: 'Bob <2>', admin: false }]);
   public kind = 'b';
   public name = 'team';
-  public created = this.createComponent(UserBadgeElement, { target: undefined as never });
+  public created: ComponentRef<UserBadgeElement> = createComponent(UserBadgeElement, { owner: this });
 
   constructor() {
     super();
@@ -201,7 +202,7 @@ describe('renderToString', () => {
       public extra: Record<string, () => unknown> = {};
 
       public onInit(): void {
-        const { element } = this.createComponent(UserBadgeElement, { target: undefined as never, properties: [{ ...this.extra }, { condition: () => true, label: () => 'given' }, { condition: () => false, admin: () => true }] as never });
+        const { element } = createComponent(UserBadgeElement, { owner: this, target: undefined as never, properties: [{ ...this.extra }, { condition: () => true, label: () => 'given' }, { condition: () => false, admin: () => true }] as never });
         this.summary = `${element.label()} ${element.admin()}`;
       }
     }

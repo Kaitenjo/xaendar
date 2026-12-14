@@ -11,7 +11,8 @@ heading.slot = 'header';
 heading.textContent = 'Unsaved changes';
 const body = document.createRange().createContextualFragment('<p>Leave the page?</p><p>The changes will be lost.</p>');
 
-this.createComponent(ConfirmDialogComponent, {
+createComponent(ConfirmDialogComponent, {
+  owner: this,
   target: document.body,
   // The heading goes to <slot name="header" />, the paragraphs of the fragment to the default slot
   content: [heading, body]
@@ -38,7 +39,8 @@ export class EditorComponent extends CustomElement {
    */
   public confirm(): void {
     // Destroyed along with this component, unless destroy is called first
-    const dialog = this.createComponent(ConfirmDialogComponent, {
+    const dialog = createComponent(ConfirmDialogComponent, {
+      owner: this,
       target: document.body,
       // Read in an effect: the input follows heading
       properties: [{ heading: () => this.heading() }],

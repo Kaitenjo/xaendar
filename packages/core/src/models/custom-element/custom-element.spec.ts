@@ -16,6 +16,7 @@ import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
+import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { EMPTY_LAYOUT, _scope, addCleanup, clearInline, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { _removeChildren, _removeNode } from '../../utils/node-removal/node-removal.util';
@@ -58,8 +59,7 @@ type TestElement = HTMLElement & {
   _context: _Context,
   connectedCallback(): void,
   disconnectedCallback(): void,
-  effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction,
-  createComponent: CustomElement['createComponent']
+  effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction
 };
 
 /**
@@ -1088,7 +1088,7 @@ describe('CustomElement', () => {
       const klass = class extends CustomElement {
         constructor() {
           super();
-          child = this.createComponent(Child, { target: document.body }).element;
+          child = createComponent(Child, { owner: this, target: document.body }).element;
         }
       };
       _defineRender(klass, () => _scope(null, EMPTY_LAYOUT));
@@ -1517,7 +1517,7 @@ describe('CustomElement', () => {
       const branch: Branch & InlineBranch = {
         block: () => {
           element.effect(() => spy(state.get()));
-          child = element.createComponent(Child, { target: document.body }).element;
+          child = createComponent(Child, { owner: element as unknown as CustomElement, target: document.body }).element;
           return undefined;
         },
         base: HEADER, size: 0, nodes: []
@@ -1901,7 +1901,7 @@ describe('CustomElement', () => {
       expect(spy).not.toHaveBeenCalled();
       expect(Signal.subtle.hasSinks(state)).toBe(false);
       expect(() => dispose()).not.toThrow();
-      expect(() => element.createComponent(Child, { target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed: nothing would destroy it. Create it in onInit, which runs again once it is inserted again');
+      expect(() => createComponent(Child, { owner: element as unknown as CustomElement, target: document.body })).toThrow('Cannot create a component from a component or a directive already destroyed: nothing would destroy it. Create it in onInit, which runs again once it is inserted again');
       expect(document.body.querySelector('x-base-created')).toBeNull();
     });
 
@@ -1943,7 +1943,7 @@ describe('CustomElement', () => {
     it('warns, in development, that a component created before the first connection is not created again at a reinsertion', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const { element } = createWithHooks({});
-      element.createComponent(Child, { target: document.body });
+      createComponent(Child, { owner: element as unknown as CustomElement, target: document.body });
 
       document.body.appendChild(element);
       expect(warn).not.toHaveBeenCalled();
@@ -1959,7 +1959,7 @@ describe('CustomElement', () => {
       const onDestroy = vi.fn();
       const { element } = createWithHooks({ onDestroy });
       document.body.appendChild(element);
-      const { element: child } = element.createComponent(Child, { target: document.body });
+      const { element: child } = createComponent(Child, { owner: element as unknown as CustomElement, target: document.body });
 
       destroy(element);
 
@@ -1972,7 +1972,7 @@ describe('CustomElement', () => {
       let child: InstanceType<typeof Child> | undefined;
       const { element, context } = createWithHooks({
         onInit: element => {
-          child = element.createComponent(Child, { target: document.body }).element;
+          child = createComponent(Child, { owner: element as unknown as CustomElement, target: document.body }).element;
         }
       });
 
@@ -1986,7 +1986,7 @@ describe('CustomElement', () => {
     it('returns a reference destroying the component ahead of the disconnection', () => {
       const { element, context } = createWithHooks({});
       document.body.appendChild(element);
-      const { element: child, destroy } = element.createComponent(Child, { target: document.body });
+      const { element: child, destroy } = createComponent(Child, { owner: element as unknown as CustomElement, target: document.body });
 
       destroy();
       expect(child.isConnected).toBe(false);
@@ -2001,7 +2001,7 @@ describe('CustomElement', () => {
         const { element } = createWithHooks({});
         document.body.appendChild(element);
 
-        const { element: child } = element.createComponent(Child);
+        const { element: child } = createComponent(Child, { owner: element as unknown as CustomElement });
 
         expect(child.parentNode).toBe(element);
         element.remove();
@@ -2012,7 +2012,7 @@ describe('CustomElement', () => {
         const content = document.createTextNode('projected');
         document.body.appendChild(element);
 
-        const { element: child } = element.createComponent(Child, { content: [content] });
+        const { element: child } = createComponent(Child, { owner: element as unknown as CustomElement, content: [content] });
 
         expect(child.parentNode).toBe(element);
         expect(child.contains(content)).toBe(true);
@@ -2023,7 +2023,7 @@ describe('CustomElement', () => {
         const { element } = createWithHooks({});
         document.body.appendChild(element);
 
-        const { element: child } = element.createComponent(Child, { target: undefined });
+        const { element: child } = createComponent(Child, { owner: element as unknown as CustomElement, target: undefined });
 
         expect(child.parentNode).toBe(element);
         element.remove();
@@ -2032,21 +2032,21 @@ describe('CustomElement', () => {
       it('is the one of the options when it is given, leaving the options as they are', () => {
         const { element } = createWithHooks({});
         const target = document.createElement('section');
-        const options = { target };
+        const options = { owner: element as unknown as CustomElement, target };
         document.body.appendChild(element);
 
-        const { element: child } = element.createComponent(Child, options);
+        const { element: child } = createComponent(Child, options);
 
         expect(child.parentNode).toBe(target);
         expect(element.childNodes).toHaveLength(0);
-        expect(options).toEqual({ target });
+        expect(options).toEqual({ owner: element, target });
         element.remove();
       });
 
       it('leaves the element without the component once it is destroyed', () => {
         const { element } = createWithHooks({});
         document.body.appendChild(element);
-        const { destroy } = element.createComponent(Child);
+        const { destroy } = createComponent(Child, { owner: element as unknown as CustomElement });
         expect(element.childNodes).toHaveLength(1);
 
         destroy();

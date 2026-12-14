@@ -460,10 +460,10 @@
       "dynamicCreation": {
         "eyebrow": "Components",
         "title": "Creating components in code",
-        "lead": "A template creates the components named by its tags. When which components to show, how many or where is known only at run time — notifications, dialogs, panels opened by the user — create them in code with <code>createComponent</code>, a method of every component and custom directive: it binds their inputs and their events, applies directives to them and gives them their content, as a tag does, and the components it creates belong to the one creating them.",
+        "lead": "A template creates the components named by its tags. When which components to show, how many or where is known only at run time — notifications, dialogs, panels opened by the user — create them in code with <code>createComponent</code> of <code>@xaendar/core</code>: it binds their inputs and their events, applies directives to them and gives them their content, as a tag does, and the components it creates for a component or a directive, their <code>owner</code>, belong to it.",
         "creating": {
           "title": "Creating a component",
-          "p1": "<code>this.createComponent</code>, inherited from <a href=\"#/en/reference/api/core/CustomElement\"><code>CustomElement</code></a> and from <a href=\"#/en/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>, takes the class of a component, decorated with <code>@WebComponent</code>, and its options: <code>target</code> is the element the component is appended to, as its last child. It returns a reference: <code>element</code> is the instance of the component, already in the DOM, and <code>destroy</code> removes it.",
+          "p1": "<a href=\"#/en/reference/api/core/createComponent\"><code>createComponent</code></a>, imported from <code>@xaendar/core</code>, takes the class of a component, decorated with <code>@WebComponent</code>, and its options: <code>owner</code> is the component or the custom directive creating it, usually <code>this</code>, and <code>target</code> the element the component is appended to, as its last child; without <code>target</code> it is appended to the host element of the owner, the element of the component or the one the directive is applied to. Without <code>owner</code>, <code>target</code> is required and the component belongs to nothing. An application that never imports it leaves the creation of components out of its bundle. It returns a reference: <code>element</code> is the instance of the component, already in the DOM, and <code>destroy</code> removes it.",
           "p2": "The inputs are set before the element is appended, so <code>onInit</code> reads them, as it does for a component written in a template; the directives are applied, and the content appended, once the element is in the DOM. The creation is not tracked: called inside an effect, it does not make the effect depend on the signals its getters read."
         },
         "bindings": {
@@ -481,7 +481,7 @@
         },
         "destroying": {
           "title": "Destroying",
-          "p1": "A component created in code belongs to the component, or to the directive, that created it: it is destroyed along with it, when the framework destroys that component or that directive stops, after their <code>onDestroy</code>. Destroying it removes the element, unbinds its inputs and its events and destroys its directives. <code>destroy</code> on the reference does it earlier, and does nothing once it is done; removing the element with the DOM APIs instead suspends it until it is inserted again, and leaves its bindings alive until its creator is destroyed.",
+          "p1": "A component created in code belongs to its <code>owner</code>, the component or the directive that created it: it is destroyed along with it, when the framework destroys that component or that directive stops, after their <code>onDestroy</code>. Destroying it removes the element, unbinds its inputs and its events and destroys its directives. <code>destroy</code> on the reference does it earlier, and does nothing once it is done; removing the element with the DOM APIs instead suspends it until it is inserted again, and leaves its bindings alive until its owner is destroyed.",
           "example1": "A stack of notifications created in code",
           "p2": "Each notification gets its text as content, projected through its slot, is bound to <code>urgent</code> through a conditional group, destroys itself when its <code>dismissed</code> output is emitted, and is marked by <code>NewestDirective</code> while it is the newest one: adding a notification moves the directive, removing it from the previous one. The notifications still open are destroyed along with the stack, which only resets its count in <code>onDestroy</code>. The listener of <code>dismissed</code> has a body in braces: an arrow function returning a call on <code>notification</code> would make the type of <code>notification</code> depend on itself, which TypeScript rejects."
         },
@@ -509,7 +509,7 @@
           "th1": "Task",
           "th2": "Where",
           "td1": "Create a component",
-          "td2": "<code>this.createComponent(Component, { target })</code> in a component or a directive, appended to <code>target</code>.",
+          "td2": "<code>createComponent(Component, { owner: this, target })</code> in a component or a directive, appended to <code>target</code>, else to the host element.",
           "td3": "Bind inputs and events",
           "td4": "Groups in <code>properties</code> and <code>events</code>, with getters for the values.",
           "td5": "Bind them only sometimes",
@@ -519,7 +519,7 @@
           "td9": "Give it content",
           "td10": "Nodes in <code>content</code>, projected through its slots.",
           "td11": "Destroy it",
-          "td12": "Nothing to do: it is destroyed along with its creator. <code>destroy()</code> on the returned reference destroys it earlier."
+          "td12": "Nothing to do: it is destroyed along with its <code>owner</code>. <code>destroy()</code> on the returned reference destroys it earlier."
         }
       },
       "inheritance": {
@@ -1497,7 +1497,7 @@
         "creating": {
           "title": "Creating a component from its class",
           "example1": "A panel showing the card of the class chosen",
-          "p1": "<code>component</code> takes the class of a component decorated with <code>@WebComponent</code>, usually the value of a signal. The directive creates it with <code>createComponent</code> of <a href=\"#/en/reference/api/core/CustomDirective\"><code>CustomDirective</code></a> and appends it to its own element, as its last child, so the component is rendered where the outlet is written.",
+          "p1": "<code>component</code> takes the class of a component decorated with <code>@WebComponent</code>, usually the value of a signal. The directive creates it with <a href=\"#/en/reference/api/core/createComponent\"><code>createComponent</code></a>, as its <code>owner</code>, and appends it to its own element, as its last child, so the component is rendered where the outlet is written.",
           "p2": "When the signal gives another class, the component created is destroyed, with its bindings and its directives, and the new one takes its place. The directive destroys the component it created when it is destroyed as well: the element it is applied to is left as it was. Without a class, <code>null</code> or <code>undefined</code>, such as a class loaded lazily before its module arrives, the directive creates nothing, and destroys the component it created: the component comes once the signal gives its class."
         },
         "options": {

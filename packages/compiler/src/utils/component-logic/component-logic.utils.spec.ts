@@ -9,7 +9,7 @@ import type { WebComponentDecorator } from '../../types/typescript-decorator-nod
 import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 
 const IMPORTS = [
-  'import { CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
+  'import { createComponent, CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
   'import * as xd from \'@xaendar/core\';',
   'import { computed, effect, signal } from \'@xaendar/core/signals\';'
 ].join('\n');
@@ -126,7 +126,7 @@ describe('findComponentLogic', () => {
     ['a field reading a global guarded by typeof', 'public lang = typeof navigator === \'undefined\' ? \'en\' : navigator.language;', 'reads the global navigator'],
     ['a signal of a module', 'public a = count;', 'runs code to initialize a'],
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
-    ['this.createComponent', 'public start(): void { this.createComponent(); }', 'calls createComponent'],
+    ['createComponent', 'public start(): void { createComponent(); }', 'calls createComponent'],
     ['effect', 'public start(): void { effect(() => undefined); }', 'calls effect'],
     ['a global only the browser has', 'public get width(): number { return innerWidth; }', 'reads the global innerWidth'],
     ['a global guarded by typeof', 'public get on(): boolean { return typeof document !== \'undefined\'; }', 'reads the global document'],

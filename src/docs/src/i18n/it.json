@@ -460,10 +460,10 @@
       "dynamicCreation": {
         "eyebrow": "Componenti",
         "title": "Creare componenti nel codice",
-        "lead": "Un template crea i componenti nominati dai suoi tag. Quando quali componenti mostrare, quanti o dove si sa solo a runtime — notifiche, dialog, pannelli aperti dall’utente — creali nel codice con <code>createComponent</code>, un metodo di ogni componente e direttiva custom: lega i loro input e i loro eventi, applica loro direttive e dà loro il contenuto, come fa un tag, e i componenti che crea appartengono a chi li crea.",
+        "lead": "Un template crea i componenti nominati dai suoi tag. Quando quali componenti mostrare, quanti o dove si sa solo a runtime — notifiche, dialog, pannelli aperti dall’utente — creali nel codice con <code>createComponent</code> di <code>@xaendar/core</code>: lega i loro input e i loro eventi, applica loro direttive e dà loro il contenuto, come fa un tag, e i componenti che crea per un componente o una direttiva, il loro <code>owner</code>, appartengono a lui.",
         "creating": {
           "title": "Creare un componente",
-          "p1": "<code>this.createComponent</code>, ereditato da <a href=\"#/it/reference/api/core/CustomElement\"><code>CustomElement</code></a> e da <a href=\"#/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>, riceve la classe di un componente, decorata con <code>@WebComponent</code>, e le sue opzioni: <code>target</code> è l’elemento a cui il componente viene aggiunto, come ultimo figlio. Restituisce un riferimento: <code>element</code> è l’istanza del componente, già nel DOM, e <code>destroy</code> la rimuove.",
+          "p1": "<a href=\"#/it/reference/api/core/createComponent\"><code>createComponent</code></a>, importato da <code>@xaendar/core</code>, riceve la classe di un componente, decorata con <code>@WebComponent</code>, e le sue opzioni: <code>owner</code> è il componente o la direttiva custom che lo crea, di solito <code>this</code>, e <code>target</code> l’elemento a cui il componente viene aggiunto, come ultimo figlio; senza <code>target</code> viene aggiunto all’elemento host dell’owner, l’elemento del componente o quello a cui è applicata la direttiva. Senza <code>owner</code>, <code>target</code> è obbligatorio e il componente non appartiene a nessuno. Un’applicazione che non lo importa mai lascia fuori dal bundle la creazione dei componenti. Restituisce un riferimento: <code>element</code> è l’istanza del componente, già nel DOM, e <code>destroy</code> la rimuove.",
           "p2": "Gli input vengono impostati prima che l’elemento sia aggiunto, quindi <code>onInit</code> li legge, come per un componente scritto in un template; le direttive vengono applicate, e il contenuto aggiunto, quando l’elemento è nel DOM. La creazione non è tracciata: chiamata dentro un effect, non fa dipendere l’effect dai signal letti dai suoi getter."
         },
         "bindings": {
@@ -481,7 +481,7 @@
         },
         "destroying": {
           "title": "Distruggere",
-          "p1": "Un componente creato nel codice appartiene al componente, o alla direttiva, che l’ha creato: viene distrutto insieme a lui, quando il framework distrugge quel componente o quella direttiva si ferma, dopo il loro <code>onDestroy</code>. Distruggerlo rimuove l’elemento, scollega i suoi input e i suoi eventi e distrugge le sue direttive. <code>destroy</code> sul riferimento lo fa prima, e non fa nulla quando è già fatto; rimuovere l’elemento con le API del DOM invece lo sospende finché non viene reinserito, e lascia vivi i suoi binding finché chi l’ha creato non viene distrutto.",
+          "p1": "Un componente creato nel codice appartiene al suo <code>owner</code>, il componente o la direttiva che l’ha creato: viene distrutto insieme a lui, quando il framework distrugge quel componente o quella direttiva si ferma, dopo il loro <code>onDestroy</code>. Distruggerlo rimuove l’elemento, scollega i suoi input e i suoi eventi e distrugge le sue direttive. <code>destroy</code> sul riferimento lo fa prima, e non fa nulla quando è già fatto; rimuovere l’elemento con le API del DOM invece lo sospende finché non viene reinserito, e lascia vivi i suoi binding finché il suo owner non viene distrutto.",
           "example1": "Uno stack di notifiche create nel codice",
           "p2": "Ogni notifica riceve il suo testo come contenuto, proiettato nel suo slot, è legata a <code>urgent</code> con un gruppo condizionale, si distrugge quando il suo output <code>dismissed</code> viene emesso, ed è marcata da <code>NewestDirective</code> finché è la più recente: aggiungere una notifica sposta la direttiva, togliendola dalla precedente. Le notifiche ancora aperte vengono distrutte insieme allo stack, che nel suo <code>onDestroy</code> azzera soltanto il conteggio. Il listener di <code>dismissed</code> ha un corpo tra graffe: una arrow function che restituisce una chiamata su <code>notification</code> farebbe dipendere il tipo di <code>notification</code> da sé stesso, cosa che TypeScript rifiuta."
         },
@@ -509,7 +509,7 @@
           "th1": "Compito",
           "th2": "Dove",
           "td1": "Creare un componente",
-          "td2": "<code>this.createComponent(Component, { target })</code> in un componente o in una direttiva, aggiunto a <code>target</code>.",
+          "td2": "<code>createComponent(Component, { owner: this, target })</code> in un componente o in una direttiva, aggiunto a <code>target</code>, altrimenti all’elemento host.",
           "td3": "Legare input ed eventi",
           "td4": "Gruppi in <code>properties</code> ed <code>events</code>, con getter per i valori.",
           "td5": "Legarli solo a volte",
@@ -519,7 +519,7 @@
           "td9": "Dargli un contenuto",
           "td10": "Nodi in <code>content</code>, proiettati attraverso i suoi slot.",
           "td11": "Distruggerlo",
-          "td12": "Niente da fare: viene distrutto insieme a chi l’ha creato. <code>destroy()</code> sul riferimento restituito lo distrugge prima."
+          "td12": "Niente da fare: viene distrutto insieme al suo <code>owner</code>. <code>destroy()</code> sul riferimento restituito lo distrugge prima."
         }
       },
       "inheritance": {
@@ -1497,7 +1497,7 @@
         "creating": {
           "title": "Creare un componente dalla sua classe",
           "example1": "Un pannello che mostra la card della classe scelta",
-          "p1": "<code>component</code> prende la classe di un componente decorato con <code>@WebComponent</code>, di solito il valore di un signal. La direttiva lo crea con <code>createComponent</code> di <a href=\"#/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a> e lo aggiunge al proprio elemento, come ultimo figlio, quindi il componente viene mostrato dove è scritto l’outlet.",
+          "p1": "<code>component</code> prende la classe di un componente decorato con <code>@WebComponent</code>, di solito il valore di un signal. La direttiva lo crea con <a href=\"#/it/reference/api/core/createComponent\"><code>createComponent</code></a>, come suo <code>owner</code>, e lo aggiunge al proprio elemento, come ultimo figlio, quindi il componente viene mostrato dove è scritto l’outlet.",
           "p2": "Quando il signal dà un’altra classe, il componente creato viene distrutto, con i suoi binding e le sue direttive, e il nuovo prende il suo posto. Anche la direttiva distrugge il componente che ha creato quando viene distrutta: l’elemento a cui è applicata resta com’era. Senza una classe, <code>null</code> o <code>undefined</code>, come una classe caricata in lazy prima che arrivi il suo modulo, la direttiva non crea nulla, e distrugge il componente che ha creato: il componente arriva quando il signal dà la sua classe."
         },
         "options": {

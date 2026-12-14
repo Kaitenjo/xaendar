@@ -6,7 +6,7 @@ import { CustomElement } from '../../models/custom-element/custom-element';
 import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
-import { _createComponent } from '../create-component/create-component.util';
+import { createComponent } from '../component-creation/component-creation.util';
 import { registerLeave } from '../leave/leave.util';
 import { onLeave } from '../on-leave/on-leave.util';
 import { _defineRender } from '../render-registry/render-registry.util';
@@ -43,11 +43,11 @@ describe('component runtime', () => {
     }
   });
 
-  it('is the one of the browser by default', () => {
+  it('is the one of the browser by default, which leaves the creation of the components to createComponent', () => {
     const runtime = _getComponentRuntime();
 
     expect(runtime.effect).toBe(createEffect);
-    expect(runtime.createComponent).toBe(_createComponent);
+    expect(runtime.createComponent).toBeUndefined();
     expect(runtime.getTransferState).toBe(_readPageTransferState);
     expect(runtime.onLeave).toBe(registerLeave);
   });
@@ -73,14 +73,14 @@ describe('component runtime', () => {
     const dispose = element.effect(fn);
     expect(runtime.effect).not.toHaveBeenCalled();
     document.body.appendChild(element);
-    const created = element.createComponent(ProbeElement, { target });
+    const created = createComponent(ProbeElement, { owner: element, target });
     dispose();
     element.remove();
 
     expect(fn).not.toHaveBeenCalled();
     expect(runtime.effect).toHaveBeenCalledWith(fn, undefined);
     expect(runtime.stop).toHaveBeenCalledTimes(1);
-    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { target });
+    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: element, target });
     expect(created.element).toBeInstanceOf(ProbeElement);
   });
 
@@ -93,11 +93,11 @@ describe('component runtime', () => {
     const target = document.createElement('div');
 
     directive.effect(fn);
-    directive.createComponent(ProbeElement, { target });
+    createComponent(ProbeElement, { owner: directive, target });
 
     expect(fn).not.toHaveBeenCalled();
     expect(runtime.effect).toHaveBeenCalledWith(fn, undefined);
-    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { target });
+    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: directive, target });
   });
 
   it('registers the handlers of onLeave through the runtime in use', () => {

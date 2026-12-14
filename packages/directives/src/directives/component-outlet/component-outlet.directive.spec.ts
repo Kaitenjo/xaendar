@@ -6,6 +6,9 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// The createComponent the directive imports, a spy returning a reference of its own for each call
+vi.mock('@xaendar/core', async importOriginal => Object.assign({}, await importOriginal<object>(), { createComponent: vi.fn() }));
+
 // The namespace keeps the type of the symbol, which destructuring widens
 const core = await import('@xaendar/core');
 const { _resolveDirective, _setInput, CustomDirective, CustomElement } = core;
@@ -24,15 +27,15 @@ class FirstComponent extends CustomElement { }
 class SecondComponent extends CustomElement { }
 
 /**
- * Creates the directive applied to a new element, with the inputs given, as a template binds them. Its `createComponent`
- * is a spy returning a reference of its own for each call, so that what the directive asks for and destroys can be checked.
+ * Creates the directive applied to a new element, with the inputs given, as a template binds them. `createComponent` is
+ * a spy returning a reference of its own for each call, so that what the directive asks for and destroys can be checked.
  */
 function apply(inputs: Record<string, unknown>) {
   const element = document.createElement('div');
   const directive = new ComponentOutlet();
   directive[core._SET_DIRECTIVE_ELEMENT] = element;
   const refs = new Array<{ element: HTMLElement, destroy: ReturnType<typeof vi.fn> }>();
-  const createComponent = vi.spyOn(directive, 'createComponent').mockImplementation(() => {
+  const createComponent = vi.mocked(core.createComponent).mockReset().mockImplementation(() => {
     const ref = { element: document.createElement('span'), destroy: vi.fn() };
     refs.push(ref);
 
@@ -68,16 +71,16 @@ describe('ComponentOutlet', () => {
     expect(createComponent).not.toHaveBeenCalled();
   });
 
-  it('creates the component without options as it starts, leaving the target to createComponent', () => {
+  it('creates the component without options as it starts, its owner, leaving the target to createComponent', () => {
     const { directive, createComponent } = apply({ component: FirstComponent });
 
     directive.onInit();
 
     expect(createComponent).toHaveBeenCalledOnce();
-    expect(createComponent).toHaveBeenCalledWith(FirstComponent, undefined);
+    expect(createComponent).toHaveBeenCalledWith(FirstComponent, { owner: directive });
   });
 
-  it('creates the component with the options given as they are', () => {
+  it('creates the component with the options given and itself as owner, leaving the options as they are', () => {
     const target = document.createElement('section');
     const options = { target, content: [document.createTextNode('projected')] };
     const { directive, createComponent } = apply({ component: FirstComponent, options });
@@ -86,7 +89,8 @@ describe('ComponentOutlet', () => {
 
     expect(createComponent).toHaveBeenCalledOnce();
     expect(createComponent.mock.calls[0][0]).toBe(FirstComponent);
-    expect(createComponent.mock.calls[0][1]).toBe(options);
+    expect(createComponent.mock.calls[0][1]).toEqual(Object.assign({ owner: directive }, options));
+    expect(options).not.toHaveProperty('owner');
   });
 
   it('creates the component with options that have no target', () => {
@@ -95,7 +99,7 @@ describe('ComponentOutlet', () => {
 
     directive.onInit();
 
-    expect(createComponent.mock.calls[0][1]).toBe(options);
+    expect(createComponent.mock.calls[0][1]).toEqual(Object.assign({ owner: directive }, options));
     expect(createComponent.mock.calls[0][1]).not.toHaveProperty('target');
   });
 
@@ -122,7 +126,7 @@ describe('ComponentOutlet', () => {
     await flush();
 
     expect(createComponent).toHaveBeenCalledTimes(2);
-    expect(createComponent.mock.calls[1][1]).toBe(second);
+    expect(createComponent.mock.calls[1][1]).toEqual(Object.assign({ owner: directive }, second));
     expect(refs[0].destroy).toHaveBeenCalledOnce();
     expect(refs[1].destroy).not.toHaveBeenCalled();
   });
@@ -135,7 +139,7 @@ describe('ComponentOutlet', () => {
     await flush();
 
     expect(createComponent).toHaveBeenCalledTimes(2);
-    expect(createComponent.mock.calls[1][1]).toBeUndefined();
+    expect(createComponent.mock.calls[1][1]).toEqual({ owner: directive });
     expect(refs[0].destroy).toHaveBeenCalledOnce();
   });
 
@@ -181,7 +185,7 @@ describe('ComponentOutlet', () => {
     expect(createComponent).not.toHaveBeenCalled();
     setInput(directive, 'component', FirstComponent);
     await flush();
-    expect(createComponent).toHaveBeenCalledExactlyOnceWith(FirstComponent, undefined);
+    expect(createComponent).toHaveBeenCalledExactlyOnceWith(FirstComponent, { owner: directive });
     setInput(directive, 'component', null);
     await flush();
     expect(refs[0].destroy).toHaveBeenCalledOnce();

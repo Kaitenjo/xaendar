@@ -11,6 +11,7 @@ import { BindingGroup } from '../../types/create-component/binding-group.type';
 import type { Bindings } from '../../types/create-component/bindings.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
+import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import type { ExposableBindings } from '../../types/create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../../types/create-component/exposed-event-listener.type';
 import type { ScopeHolder } from '../../types/scope-holder.type';
@@ -32,12 +33,12 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
 /**
  * Creates a component and appends it to the target, binding its inputs and its events, applying directives to it and appending the
  * content to it, as a template does for the tag of the component: the inputs are set before the element is mounted, so that its `onInit`
- * reads them, the directives are applied and the content appended once it is. Implements `createComponent` of `CustomElement` and of
- * `CustomDirective`, and the standalone `createComponent`.
+ * reads them, the directives are applied and the content appended once it is. Implements `createComponent`, which resolves the owner
+ * and the target.
  *
  * The context of the component is a child of the context of its owner, so it is cleared along with it; `destroy` clears it earlier,
  * removing it from the context the owner has at that moment, which is not the one it had at the creation when the owner was not
- * connected yet. Without owner (the standalone `createComponent`) nothing holds the context: the component lives until `destroy`.
+ * connected yet. Without owner nothing holds the context: the component lives until `destroy`.
  * The creation is not tracked by an effect it is called in.
  *
  * @param owner - Returns the current context of the component or of the directive creating the component, `null` for a component
@@ -53,7 +54,7 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
 export function _createComponent<
   Component extends CustomElement, 
   Directives extends readonly CustomDirective[]
->(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component> {
+>(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptionsWithOptionalTarget<Component, Directives> & { target: Element }): ComponentRef<Component> {
   const { scope } = options;
   // A component of a scope is created under the name the scope gives it, which may differ from its selector
   const scopedName = scope ? scope.registry.getName(component) : undefined;

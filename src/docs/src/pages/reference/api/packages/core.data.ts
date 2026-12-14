@@ -392,7 +392,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomElement',
       kind: 'class',
-      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
+      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'hostDirectives',
@@ -429,12 +429,6 @@ export const CORE_API: ApiPackage = {
           name: 'effect',
           group: 'methods',
           signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
-        },
-        {
-          name: 'createComponent',
-          group: 'methods',
-          signature: 'createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>',
-          snippets: [CREATE_COMPONENT]
         }
       ],
       usage: [
@@ -448,7 +442,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomDirective',
       kind: 'class',
-      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
+      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'element',
@@ -485,12 +479,6 @@ export const CORE_API: ApiPackage = {
           name: 'effect',
           group: 'methods',
           signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
-        },
-        {
-          name: 'createComponent',
-          group: 'methods',
-          signature: 'createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>',
-          snippets: [DIRECTIVE_CREATE_COMPONENT]
         },
         {
           name: 'dispatchEvent',
@@ -735,12 +723,17 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptions',
       kind: 'type',
-      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target: Element;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n};',
+      signature: 'type CreateComponentOptions<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = {\n  target?: Element;\n  owner?: CustomElement | CustomDirective;\n  properties?: Array<{ [input: string]: () => unknown; condition?: () => boolean }>;\n  events?: Array<{ [event: string]: (event: Event) => unknown; condition?: () => boolean }>;\n  directives?: { [Index in keyof Directives]: Constructor<Directives[Index]> | { directive: Constructor<Directives[Index]>; condition?: () => boolean; properties?: …; events?: … } };\n  scope?: ElementScope;\n  content?: Node[];\n} & ({ target: Element } | { owner: CustomElement | CustomDirective });',
       members: [
         {
           name: 'target',
           group: 'properties',
-          signature: 'target: Element'
+          signature: 'target?: Element'
+        },
+        {
+          name: 'owner',
+          group: 'properties',
+          signature: 'owner?: CustomElement | CustomDirective'
         },
         {
           name: 'properties',
@@ -780,7 +773,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CreateComponentOptionsWithOptionalTarget',
       kind: 'type',
-      signature: 'type CreateComponentOptionsWithOptionalTarget<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = Omit<CreateComponentOptions<Component, Directives>, \'target\'> & { target?: Element };',
+      signature: 'type CreateComponentOptionsWithOptionalTarget<Component, Directives extends readonly CustomDirective[] = CustomDirective[]> = Omit<CreateComponentOptions<Component, Directives>, \'owner\' | \'target\'> & { target?: Element };',
       members: [
         {
           name: 'target',
@@ -903,7 +896,9 @@ export const CORE_API: ApiPackage = {
         }
       ],
       usage: [
-        { key: 'root', snippets: [STANDALONE_CREATE_COMPONENT] }
+        { key: 'root', snippets: [STANDALONE_CREATE_COMPONENT] },
+        { key: 'owned', snippets: [CREATE_COMPONENT] },
+        { key: 'directive', snippets: [DIRECTIVE_CREATE_COMPONENT] }
       ],
       guides: ['components/dynamic-creation']
     },

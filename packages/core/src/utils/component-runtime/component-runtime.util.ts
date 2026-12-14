@@ -1,7 +1,6 @@
 import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
 import { getActiveRuntime, setActiveRuntime } from '../active-runtime/active-runtime.util';
-import { _createComponent } from '../create-component/create-component.util';
 import { registerLeave } from '../leave/leave.util';
 import { _readPageTransferState } from '../transfer-state/transfer-state.util';
 
@@ -11,13 +10,12 @@ import { _readPageTransferState } from '../transfer-state/transfer-state.util';
  * @returns The runtime in use: the one of the browser, unless another one replaced it.
  */
 export function _getComponentRuntime(): _ComponentRuntime {
-  // Created on the first read: the modules of the components import this one before the module of `_createComponent`
-  // has run
+  // Created on the first read. It holds no `createComponent`: `createComponent` creates the component itself, so that an
+  // application not creating any leaves the creation out of its bundle
   let runtime = getActiveRuntime();
   if (!runtime) {
     runtime = {
       effect: createEffect,
-      createComponent: _createComponent,
       getTransferState: _readPageTransferState,
       onLeave: registerLeave
     };

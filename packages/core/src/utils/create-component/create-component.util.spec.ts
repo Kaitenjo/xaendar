@@ -23,6 +23,7 @@ const { _scope, forEachChild, EMPTY_LAYOUT, STRUCTURAL_LAYOUT, clear, moveTo } =
 const { _try } = await import('../try/try.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
 const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
+const { createComponent } = await import('../component-creation/component-creation.util');
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones its cleanups hold, as the branch of a conditional
@@ -612,47 +613,47 @@ describe('_createComponent', () => {
     const check = () => {
       const host = null as unknown as InstanceType<typeof CustomElement>;
       // A native event gets the type its map declares, a literal value is kept for an input typed as a union of literals
-      host.createComponent(Card, { target: document.body, properties: [{ mode: () => 'compact' }], events: [{ click: event => event.clientX }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ mode: () => 'compact' }], events: [{ click: event => event.clientX }] });
       // @ts-expect-error the value of an input has its type
-      host.createComponent(Card, { target: document.body, properties: [{ count: () => 'one' }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ count: () => 'one' }] });
       // The value of an input with a transform is the one its transform takes
-      host.createComponent(Card, { target: document.body, properties: [{ size: () => '21' }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ size: () => '21' }] });
       // @ts-expect-error the transform of the input takes a string, not the type of its value
-      host.createComponent(Card, { target: document.body, properties: [{ size: () => 21 }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ size: () => 21 }] });
       // An input declaring an alias is bound by it, with the type its transform takes
-      host.createComponent(Crossed, { target: document.body, properties: [{ value: () => 'x', initialValue: () => '1' }], directives: [{ directive: Hint, properties: [{ hint: () => 'tip' }] }] });
+      createComponent(Crossed, { owner: host, target: document.body, properties: [{ value: () => 'x', initialValue: () => '1' }], directives: [{ directive: Hint, properties: [{ hint: () => 'tip' }] }] });
       // @ts-expect-error the input named like the alias of another one takes the type of its transform
-      host.createComponent(Crossed, { target: document.body, properties: [{ initialValue: () => 1 }] });
+      createComponent(Crossed, { owner: host, target: document.body, properties: [{ initialValue: () => 1 }] });
       // @ts-expect-error the input of a directive declaring an alias is not bound by the name of its property
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Hint, properties: [{ text: () => 'tip' }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Hint, properties: [{ text: () => 'tip' }] }] });
       // @ts-expect-error the detail of an event is the value of its output
-      host.createComponent(Card, { target: document.body, events: [{ changed: event => event.detail.toUpperCase() }] });
+      createComponent(Card, { owner: host, target: document.body, events: [{ changed: event => event.detail.toUpperCase() }] });
       // @ts-expect-error the value of a directive input has its type
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, properties: [{ text: () => 1 }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, properties: [{ text: () => 1 }] }] });
       // @ts-expect-error the detail of a directive event is the value of its output
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, events: [{ toggled: event => event.detail.toUpperCase() }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, events: [{ toggled: event => event.detail.toUpperCase() }] }] });
       // A model is bound as an input, by its alias when it declares one, and its event of change is named after it, its detail being its value
-      host.createComponent(Picker, { target: document.body, properties: [{ value: () => 1, on: () => true }], events: [{ valueChange: event => event.detail.toFixed(), onChange: event => !event.detail }] });
+      createComponent(Picker, { owner: host, target: document.body, properties: [{ value: () => 1, on: () => true }], events: [{ valueChange: event => event.detail.toFixed(), onChange: event => !event.detail }] });
       // @ts-expect-error the value of a model has its type
-      host.createComponent(Picker, { target: document.body, properties: [{ value: () => 'one' }] });
+      createComponent(Picker, { owner: host, target: document.body, properties: [{ value: () => 'one' }] });
       // @ts-expect-error the detail of the event of change of a model is its value
-      host.createComponent(Picker, { target: document.body, events: [{ valueChange: event => event.detail.toUpperCase() }] });
+      createComponent(Picker, { owner: host, target: document.body, events: [{ valueChange: event => event.detail.toUpperCase() }] });
       /*
         A name the component does not declare may be one a host directive exposes, which TypeScript cannot see: it is
         accepted, with a getter of any value or a listener taking an event
       */
-      host.createComponent(Card, { target: document.body, properties: [{ double: () => 1, tip: () => true }], events: [{ heading: () => 'x', tipShown: (event: CustomEvent<string>) => event.detail.toUpperCase() }] });
-      host.createComponent(Picker, { target: document.body, events: [{ checkedChange: event => event.type, value: () => undefined }] });
+      createComponent(Card, { owner: host, target: document.body, properties: [{ double: () => 1, tip: () => true }], events: [{ heading: () => 'x', tipShown: (event: CustomEvent<string>) => event.detail.toUpperCase() }] });
+      createComponent(Picker, { owner: host, target: document.body, events: [{ checkedChange: event => event.type, value: () => undefined }] });
       // @ts-expect-error the inputs of a directive are the ones it declares, since a directive exposes nothing
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, properties: [{ tip: () => 1 }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, properties: [{ tip: () => 1 }] }] });
       // @ts-expect-error the events of a directive are the ones it declares
-      host.createComponent(Card, { target: document.body, directives: [{ directive: Tooltip, events: [{ tipShown: () => undefined }] }] });
+      createComponent(Card, { owner: host, target: document.body, directives: [{ directive: Tooltip, events: [{ tipShown: () => undefined }] }] });
       // A member typed any is neither an input nor an event, and leaves the others typed
-      host.createComponent(Loose, { target: document.body, properties: [{ label: () => 'x' }], events: [{ picked: event => event.detail.toFixed() }] });
+      createComponent(Loose, { owner: host, target: document.body, properties: [{ label: () => 'x' }], events: [{ picked: event => event.detail.toFixed() }] });
       // @ts-expect-error the value of an input keeps its type next to a member typed any
-      host.createComponent(Loose, { target: document.body, properties: [{ label: () => 1 }] });
+      createComponent(Loose, { owner: host, target: document.body, properties: [{ label: () => 1 }] });
       // @ts-expect-error the detail of an event keeps its type next to a member typed any
-      host.createComponent(Loose, { target: document.body, events: [{ picked: event => event.detail.toUpperCase() }] });
+      createComponent(Loose, { owner: host, target: document.body, events: [{ picked: event => event.detail.toUpperCase() }] });
     };
 
     expect(check).toBeTypeOf('function');

@@ -173,6 +173,13 @@ export const HYDRATE = Symbol('Hydrate');
  * events on it are not replayed yet: an element that never hydrates does not wait.
  */
 export const WAITS_FOR_HYDRATION = Symbol('WaitsForHydration');
+
+/**
+ * Key of the method of a `CustomElement` and of a `CustomDirective` preparing the creation of a component it owns (the
+ * `owner` of `createComponent`): it throws once the owner is destroyed and returns the getter of its current context,
+ * the parent of the context of the component.
+ */
+export const OWN_CREATION = Symbol('OwnCreation');
 /**
  * The slot of a scope (see `_Context`) holding the scope declaring its block, whose variables it reads.
  *

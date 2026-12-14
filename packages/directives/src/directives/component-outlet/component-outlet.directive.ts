@@ -1,4 +1,4 @@
-import { ComponentRef, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property } from '@xaendar/core';
+import { ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property } from '@xaendar/core';
 import { InputSignal, untracked } from '@xaendar/core/signals';
 import { Constructor } from '@xaendar/types';
 
@@ -46,7 +46,7 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
         // Forgotten first: a creation throwing leaves no destroyed component to destroy again
         this._componentRef = null;
         if (component) {
-          this._componentRef = this.createComponent(component, options);
+          this._componentRef = createComponent(component, Object.assign({}, options, { owner: this }));
         }
       });
     });
