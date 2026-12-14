@@ -23,7 +23,7 @@ describe('compileServer', () => {
     expect(code).toContain('_ssrAttribute(\'href\', _checkUrl(\'href\', this.link))');
     expect(code).toContain('_ssrAttribute(\'formaction\', _checkUrl(\'formaction\', this.link))');
     expect(code).toContain('_ssrAttribute(\'title\', this.hint)');
-    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: true }');
+    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: _checkUrl }');
   });
 
   it('writes the scope of the elements and of the directives naming one, and leaves the shadow root without registry', async () => {
@@ -51,7 +51,7 @@ describe('compileServer', () => {
 
     const code = await compileServer(template, { signals: [], cache: createCache() });
     expect(code).toContain('_ssrAttribute(\'src\', _checkUrl(\'src\', this.page, true))');
-    expect(code).toContain('{ name: \'src\', value: iframe1$src, setter: _setExpressionProperty, url: true, resource: true }');
+    expect(code).toContain('{ name: \'src\', value: iframe1$src, setter: _setExpressionProperty, url: _checkUrl, resource: true }');
   });
 
   it('writes an element with a style, static or bound, through the runtime, which moves it into the <style> of its tree', async () => {

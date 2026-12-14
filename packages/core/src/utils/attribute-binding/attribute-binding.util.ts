@@ -2,19 +2,23 @@ import { COMPONENT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _bindSite } from '../../signals/effect/effect';
 import type { BindingHost } from '../../types/binding-host.type';
+import type { SharedAttributes } from '../../types/attributes/shared-attributes.type';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { RenderElementConditionalBinding } from '../../types/render-element-conditional-binding.type';
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
 import type { RenderElement } from '../../types/render-element.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
-import { createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, keepTemplateValue, mergesAllAttributes, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
-import { getElementSources } from '../element-sources/element-sources.util';
+import { ensureAttributeState, mergeAllAttributes, removeSharedAttribute, writeSharedAttribute } from '../attribute-state/attribute-state.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
 import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
-import { _checkUrl } from '../url-check/url-check.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
+
+/**
+ * The functions writing and removing the attributes of the templates once some are merged (see {@link sharedAttributes}).
+ */
+const SHARED_ATTRIBUTES: SharedAttributes = { write: writeSharedAttribute, remove: removeSharedAttribute };
 
 /**
  * Writes the static value of an attribute written with `attr.` (`attr.title="Close"`), once: always the attribute of the
@@ -56,33 +60,29 @@ export function _setReactiveAttribute(context: _Context, target: Element | Bindi
 }
 
 /**
- * Writes the value a template binds to an attribute of an element: as the opinion of the template in the state of the
- * attribute, when the attribute is merged with the directives and the component writing it, otherwise directly (see
- * `writeAttribute`). Only an attribute the compiler flags as shared (see `RenderElementAttribute.shared`) looks its
- * state up, and any attribute on the server, which merges all of them (see `_mergeAttributes`). An attribute holding a
- * URL the compiler flags (`RenderElementAttribute.url`, `RenderElementAttribute.resource`) has its value checked first (see
- * `_checkUrl`).
+ * What writes and removes the attributes a template binds once some of them are merged with the other levels writing
+ * them (see `writeSharedAttribute`, `removeSharedAttribute`): set by the first element preparing its shared attributes
+ * (see {@link _prepareAttributes}) or merging all of them (see {@link _mergeAttributes}), `undefined` until then.
+ *
+ * N.B. Deliberate, for the size of the bundles: the merge of the attributes is linked only by what may need it, so the
+ * attributes of an application whose templates share none are written directly. Never reference it from here otherwise.
+ */
+let sharedAttributes: SharedAttributes | undefined;
+
+/**
+ * Writes the value a template binds to an attribute of an element: directly (see `writeAttribute`), unless some
+ * attributes are merged with the directives and the component writing them (see {@link sharedAttributes}). An attribute
+ * holding a URL the compiler flags has its value checked first by the function it gives (`RenderElementAttribute.url`,
+ * `_checkUrl`), told whether it loads a resource (`RenderElementAttribute.resource`).
  *
  * @param element - The element.
  * @param attribute - The attribute.
  * @param bound - The value bound to it.
  */
 export function writeTemplateAttribute(element: Element, attribute: RenderElementAttribute, bound: unknown): void {
-  const { name, url, resource } = attribute;
-  const value = url ? _checkUrl(name, bound, resource) : bound;
-  if (!attribute.shared && !mergesAllAttributes()) {
-    writeAttribute(element, name, value);
-    return;
-  }
-
-  let state = getAttributeState(element, name);
-  const record = state ? undefined : getElementSources(element);
-  // An element whose attributes are all merged keeps the value, and merges it once a second level writes the attribute
-  if (record?.template) {
-    hostWritesAttribute(element, name) ? state = createAttributeState(element, name) : keepTemplateValue(record, attribute, value);
-  }
-
-  state ? setAttributeOpinion(element, state, attribute, 0, value) : writeAttribute(element, name, value);
+  const { name, url } = attribute;
+  const value = url ? url(name, bound, attribute.resource) : bound;
+  sharedAttributes ? sharedAttributes.write(element, attribute, value) : writeAttribute(element, name, value);
 }
 
 /**
@@ -94,8 +94,20 @@ export function writeTemplateAttribute(element: Element, attribute: RenderElemen
  * @param attribute - The attribute.
  */
 export function removeTemplateAttribute(element: Element, attribute: RenderElementAttribute): void {
-  const state = attribute.shared ? getAttributeState(element, attribute.name) : undefined;
-  state ? removeAttributeOpinion(element, state, attribute) : element.removeAttribute(attribute.name);
+  sharedAttributes ? sharedAttributes.remove(element, attribute) : element.removeAttribute(attribute.name);
+}
+
+/**
+ * Merges every attribute of an element written through the runtime, whatever writes it: the state of an attribute is
+ * created when a second level writes it, the values the template bound kept until then (see `ElementSources.template`).
+ * The server writes so the elements of the components and of the directives, whose template, directives and component
+ * it applies once each, in an order that is not the one of the precedence.
+ *
+ * @param element - The element.
+ */
+export function _mergeAttributes(element: Element): void {
+  sharedAttributes = SHARED_ATTRIBUTES;
+  mergeAllAttributes(element);
 }
 
 /**
@@ -116,6 +128,7 @@ export function removeTemplateAttribute(element: Element, attribute: RenderEleme
  * @throws When no custom directive is registered for the selector of a directive of the element.
  */
 export function _prepareAttributes(element: Element, config: RenderElement, context: _Context): void {
+  sharedAttributes = SHARED_ATTRIBUTES;
   const names = config.shared!;
   for (let i = 0; i < names.length; i++) {
     const name = names[i];

@@ -5,7 +5,8 @@ import { HostAttribute } from '../../decorators/host-attribute/host-attribute.de
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _hasAttributeState, _mergeAttributes } from '../attribute-state/attribute-state.util';
+import { _mergeAttributes } from '../attribute-binding/attribute-binding.util';
+import { _hasAttributeState } from '../attribute-state/attribute-state.util';
 import { _scope, clear, EMPTY_LAYOUT } from '../context/context.util';
 import { _applyHostAttributes, _bindHost } from '../host-bindings/host-bindings.util';
 import { _hostAttributeNames } from './host-attributes.util';

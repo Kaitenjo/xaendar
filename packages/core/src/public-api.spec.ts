@@ -43,6 +43,13 @@ const HOST_DIRECTIVE_CODE = ['_createHostDirectives', 'HostDirectiveMap', '_appl
 const REFLECTED_ATTRIBUTE_CODE = ['applyHostAttribute', 'checkHostUrl', 'describeUnsafeAttribute', 'onAttributeChanged', 'FRAMEWORK_CALLBACKS'];
 
 /**
+ * What the runtime keeps only for the templates binding a URL, whose descriptor gives the check (`url: _checkUrl`), and
+ * for the elements merging their attributes or their styling with other sources, which the compiler renders through
+ * `_renderBoundElement`.
+ */
+const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAttributeState', 'keepTemplateValue', 'hostStylingFlags'];
+
+/**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, without comments, which may name what the code left out.
  */
@@ -109,5 +116,11 @@ describe('the bundle of @xaendar/core', () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', '_renderPlainElement', '_renderText', '_scope', '_setInput'];
     expect(found(await bundle(exports), REFLECTED_ATTRIBUTE_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('Reflected', 'Attribute')), REFLECTED_ATTRIBUTE_CODE)).toEqual(REFLECTED_ATTRIBUTE_CODE);
+  });
+
+  it('leaves the URL checks and the merge of the attributes out of an application whose templates bind no URL and share no attribute', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_scope', '_setExpressionProperty', '_setReactiveProperty', '_setExpressionAttribute', '_setReactiveAttribute'];
+    expect(found(await bundle(exports), URL_AND_SHARED_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_checkUrl', '_renderBoundElement')), URL_AND_SHARED_CODE)).toEqual(URL_AND_SHARED_CODE);
   });
 });

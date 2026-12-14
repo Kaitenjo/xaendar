@@ -94,12 +94,12 @@ export function _renderElement(parentNode: Element, context: _Context, anchor: C
 /**
  * Renders an element holding only attributes, listeners, styling and children, see {@link _renderElement}: the compiler
  * calls it for an element applying no directive, conditional binding, ref, content template, shared attribute or static
- * content.
+ * content, whose `class`, `style` and `part` no other source may write (see `RenderElement.styling`).
  *
  * N.B. Deliberate, to keep the bundle small: the compiler calls the function rendering what the element holds
  * ({@link _renderPlainElement}, {@link _renderDirectiveElement}, {@link _renderBoundElement},
  * {@link _renderStructuralElement}), so that the code of the directives, the conditional bindings, the refs, the content
- * templates, the shared attributes and the structural directives reaches only the bundle of an application whose
+ * templates, the shared attributes, the styling merged with other sources and the structural directives reaches only the bundle of an application whose
  * templates use them, which one function reading the constant would always keep. {@link _renderElement} stays for the
  * templates compiled before. Do not call {@link _renderElement} from generated code.
  *
@@ -129,8 +129,8 @@ export function _renderDirectiveElement(parentNode: Element, context: _Context, 
 }
 
 /**
- * Renders an element applying no structural directive, holding a ref, content templates, shared attributes or static
- * content, see {@link _renderPlainElement}.
+ * Renders an element applying no structural directive, holding a ref, content templates, shared attributes, static
+ * content or styling another source may write (see `RenderElement.styling`), see {@link _renderPlainElement}.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -166,11 +166,6 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
     prepare(element, context, config);
   }
 
-  // The bindings of `class` and `style` a host attribute may write keep themselves in the sources of the element
-  if (config.styling) {
-    _prepareStyling(element, config, context);
-  }
-
   if (attributes?.length) {
     bindProperties(element, context, attributes);
   }
@@ -202,8 +197,9 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
 
 /**
  * Applies what only some elements hold, before their bindings: the ref naming the element, the static content of a
- * standard `<template>`, the states of the attributes the component or the directives write too and the content
- * templates, passed like the inputs, before the component is connected, since its first render reads them.
+ * standard `<template>`, the states of the attributes the component or the directives write too, the content
+ * templates, passed like the inputs, before the component is connected, since its first render reads them, and the
+ * marks of the `class`, `style` and `part` other sources may write (see `_prepareStyling`).
  *
  * @param element - The element created.
  * @param context - The context the element is rendered in.
@@ -228,6 +224,11 @@ function prepareElement(element: Element, context: _Context, config: RenderEleme
 
   if (config.templates) {
     _setContentTemplates(element, context, config.templates);
+  }
+
+  // The bindings of `class`, `style` and `part` another source may write keep themselves in the sources of the element
+  if (config.styling) {
+    _prepareStyling(element, config, context);
   }
 }
 

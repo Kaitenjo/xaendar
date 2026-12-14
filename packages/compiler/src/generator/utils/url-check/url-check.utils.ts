@@ -23,14 +23,17 @@ export function getUrlCheck(tagName: string, name: string): AttributeUrlCheck | 
 
 /**
  * Appends to the members of the descriptor of an attribute what the runtime checks in the URLs bound to it (see
- * `RenderElementAttribute.url` and `RenderElementAttribute.resource` of core): `url: true`, plus `resource: true` for an
- * attribute loading a resource.
+ * `RenderElementAttribute.url` and `RenderElementAttribute.resource` of core): `url: _checkUrl`, the function checking
+ * them, plus `resource: true` for an attribute loading a resource.
+ *
+ * N.B. Deliberate, for the size of the bundles: the function, never a flag, so that the checks are linked only into the
+ * applications whose templates bind a URL.
  *
  * @param members - The members of the descriptor, filled.
  * @param check - What the runtime checks (see {@link getUrlCheck}).
  */
 export function appendUrlCheck(members: string[], check: AttributeUrlCheck): void {
-  members.push('url: true');
+  members.push('url: _checkUrl');
   if (check === 'resource') {
     members.push('resource: true');
   }

@@ -110,9 +110,9 @@ describe('compile', () => {
     const cache = { ...createCache(), getOrInsert: vi.fn(async () => ({ ...component, properties: new Map([['href', { name: 'href' }]]) }) as never) };
 
     const checked = await compile(template, { signals: [], cache });
-    expect(checked).toMatch(/name: 'href',\s+value: a0\$href,\s+url: true,/);
-    expect(checked).toMatch(/name: 'formAction',\s+value: a0\$attr_formAction,\s+url: true,/);
-    expect(checked).toMatch(/name: 'src',\s+value: a0\$src,\s+url: true,/);
+    expect(checked).toMatch(/name: 'href',\s+value: a0\$href,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'formAction',\s+value: a0\$attr_formAction,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'src',\s+value: a0\$src,\s+url: _checkUrl,/);
     // Neither the title, nor the static href, nor the input href of the component
     expect(checked.match(/url: /g)).toHaveLength(3);
     // The runtime checks them as the project asks: the security of the template changes nothing
@@ -123,12 +123,12 @@ describe('compile', () => {
     const template = '<iframe src="{ page }"></iframe><img src="{ page }" srcset="{ images }" /><a ping="{ tracker }"></a><link href="{ sheet }" />';
 
     const checked = await compile(template, { signals: [], cache: createCache() });
-    expect(checked).toMatch(/name: 'src',\s+value: iframe0\$src,\s+url: true,\s+resource: true,/);
-    expect(checked).toMatch(/name: 'href',\s+value: link3\$href,\s+url: true,\s+resource: true,/);
+    expect(checked).toMatch(/name: 'src',\s+value: iframe0\$src,\s+url: _checkUrl,\s+resource: true,/);
+    expect(checked).toMatch(/name: 'href',\s+value: link3\$href,\s+url: _checkUrl,\s+resource: true,/);
     expect(checked.match(/resource: /g)).toHaveLength(2);
-    expect(checked).toMatch(/name: 'src',\s+value: img1\$src,\s+url: true,\s+setter/);
-    expect(checked).toMatch(/name: 'srcset',\s+value: img1\$srcset,\s+url: true,/);
-    expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: true,/);
+    expect(checked).toMatch(/name: 'src',\s+value: img1\$src,\s+url: _checkUrl,\s+setter/);
+    expect(checked).toMatch(/name: 'srcset',\s+value: img1\$srcset,\s+url: _checkUrl,/);
+    expect(checked).toMatch(/name: 'ping',\s+value: a2\$ping,\s+url: _checkUrl,/);
   });
 
   it('compiles the elements and the directives of a scope the template imports, by the name of the scope', async () => {

@@ -162,7 +162,7 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   const element = generatorContext.declareConstant(`${nodeName}$element`, toObjectLiteral(members));
-  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length), !!(directives.length || conditionalBindings.length));
+  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length || styling), !!(directives.length || conditionalBindings.length));
   retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
   if (hasChildren) {
@@ -193,7 +193,8 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
  * element of the application holds stays out of its bundle (see `_renderPlainElement` of the runtime).
  *
  * @param structural - Whether structural directives are applied to the element.
- * @param bound - Whether it holds a ref, content templates, shared attributes or the static content of a `<template>`.
+ * @param bound - Whether it holds a ref, content templates, shared attributes, the static content of a `<template>` or
+ *   styling another source may write (see `stylingFlags`).
  * @param directed - Whether it applies directives or conditional bindings.
  * @returns The name of the function.
  */

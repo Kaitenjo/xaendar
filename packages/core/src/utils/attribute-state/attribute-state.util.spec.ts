@@ -5,7 +5,7 @@ import { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import { addHostRun, getElementSources } from '../element-sources/element-sources.util';
 import { toRank } from '../source-rank/source-rank.util';
-import { _hasAttributeState, _mergeAttributes, createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, indexOfAttribute, isAttributeWritten, keepTemplateValue, mergesAllAttributes, removeAttributeOpinion, setAttributeOpinion } from './attribute-state.util';
+import { _hasAttributeState, createAttributeState, ensureAttributeState, getAttributeState, hostWritesAttribute, indexOfAttribute, isAttributeWritten, keepTemplateValue, mergeAllAttributes, removeAttributeOpinion, setAttributeOpinion } from './attribute-state.util';
 
 const FIRST = toRank(1, 0);
 const SECOND = toRank(1, 1);
@@ -58,8 +58,6 @@ function permutations<Item>(items: readonly Item[]): Item[][] {
 
 describe('attribute state', () => {
   it('exists only once created, per attribute, the states of an element kept together', () => {
-    // The browser merges no element by itself
-    expect(mergesAllAttributes()).toBe(false);
     const element = document.createElement('div');
     expect(getAttributeState(element, 'id')).toBeUndefined();
     expect(_hasAttributeState(element, 'id')).toBe(false);
@@ -203,9 +201,8 @@ describe('attribute state', () => {
 describe('an element merging all its attributes', () => {
   it('keeps the values of the template, which the state created later takes', () => {
     const element = document.createElement('div');
-    _mergeAttributes(element);
-    _mergeAttributes(element);
-    expect(mergesAllAttributes()).toBe(true);
+    mergeAllAttributes(element);
+    mergeAllAttributes(element);
     const record = getElementSources(element)!;
     expect(record.template).toEqual([]);
 

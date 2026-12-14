@@ -762,6 +762,12 @@ describe('generateElement', () => {
     expect(await flagsOf('<div style.top.px="{1}" @if (x) { style="left: 0" }></div>')).toBe('2');
   });
 
+  it('renders an element whose styling another source may write through the function preparing it, a plain one otherwise', async () => {
+    const renderOf = async (template: string) => (await run(template, new GeneratorContext(cacheWith({})))).code[0].split('(')[0];
+    expect(await renderOf('<my-el class="a" style.width.px="{1}"></my-el>')).toBe('_renderBoundElement');
+    expect(await renderOf('<div class="a" style.width.px="{1}"></div>')).toBe('_renderPlainElement');
+  });
+
   it('describes the class of an element applying structural directives without slots, the runtime keeping its binding', async () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('kind');
