@@ -43,7 +43,8 @@ function findBridge(element: CustomElement): FormAssociatedDirective | undefined
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
  * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
  * the form owning the field at the reset: the one holding it, the one its `form` attribute names, rendered after it or
- * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets. A
+ * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets, unless
+ * moved with the component holding it, removed then inserted with the DOM APIs. A
  * component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive
  * stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing
  * there, past refusing an element that is no field.
@@ -112,8 +113,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private _target!: FormFieldTarget;
   /**
-   * The document or the shadow root holding the element when the directive started, where its form lives: listened to
-   * for the resets, since `reset` is not composed.
+   * The document or the shadow root holding the element when the directive started, or when the component holding it
+   * was inserted again, where its form lives: listened to for the resets, since `reset` is not composed.
    */
   private _root!: Node;
   /**
@@ -233,6 +234,32 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   private _setDirty(dirty: boolean): void {
     this._pristine.set(!dirty);
     this._target.writeState('dirty', dirty);
+  }
+
+  /**
+   * Stops listening to the resets and following the field as the component holding it is removed with the DOM APIs: the
+   * root, which may stay in the document, would hold the directive. Nothing to stop when `onInit` threw or followed
+   * nothing, on the server.
+   */
+  public onDisconnect(): void {
+    const target = this._target as FormFieldTarget | undefined;
+    if (target) {
+      this._root.removeEventListener('reset', this._onReset, true);
+      target.suspend?.();
+    }
+  }
+
+  /**
+   * Listens again to the resets of the root holding the field, maybe another one, and follows it again, as the component
+   * holding it is inserted again.
+   */
+  public onConnect(): void {
+    const target = this._target as FormFieldTarget | undefined;
+    if (target) {
+      this._root = this.element.getRootNode();
+      this._root.addEventListener('reset', this._onReset, true);
+      target.resume?.();
+    }
   }
 
   /**

@@ -263,7 +263,7 @@
           },
           "callout3": {
             "heading": "Created is not rendered",
-            "body": "An element created with <code>document.createElement</code> has a shadow root, but an empty one: the template is rendered on connection, and removed on disconnection. The inspector above shows the three states."
+            "body": "An element created with <code>document.createElement</code> has a shadow root, but an empty one: the template is rendered on connection, and removed when the framework destroys the element. The inspector above shows the three states."
           },
           "callout4": {
             "heading": "Private and protected members are out of reach",
@@ -408,7 +408,7 @@
         "leadLi3": "an effect to keep it in sync with the state.",
         "drawingFromTheState": {
           "title": "Drawing from the state",
-          "p1": "An effect created in <code>afterRender</code> runs once the template exists, and again whenever a signal it reads changes. It is disposed when the component is disconnected, and created again at the next connection, with the new elements.",
+          "p1": "An effect created in <code>afterRender</code> runs once the template exists, and again whenever a signal it reads changes. It is disposed when the framework destroys the component, and created again at its next render, with the new elements; while the component is suspended, removed by code with the DOM APIs, it stops watching the signals, and the elements stay.",
           "example1": "A canvas redrawn by an effect",
           "p2": "The effect reads <code>values</code> and <code>color</code>, so each button redraws the chart exactly once. Nothing else in the component knows about the canvas."
         },
@@ -481,7 +481,7 @@
         },
         "destroying": {
           "title": "Destroying",
-          "p1": "A component created in code belongs to the component, or to the directive, that created it: it is destroyed along with it, when that component is disconnected or that directive stops, after their <code>onDestroy</code>. Destroying it removes the element, unbinds its inputs and its events and destroys its directives. <code>destroy</code> on the reference does it earlier, and does nothing once it is done; removing the element with the DOM APIs instead disconnects it, but leaves its bindings alive until its creator is destroyed.",
+          "p1": "A component created in code belongs to the component, or to the directive, that created it: it is destroyed along with it, when the framework destroys that component or that directive stops, after their <code>onDestroy</code>. Destroying it removes the element, unbinds its inputs and its events and destroys its directives. <code>destroy</code> on the reference does it earlier, and does nothing once it is done; removing the element with the DOM APIs instead suspends it until it is inserted again, and leaves its bindings alive until its creator is destroyed.",
           "example1": "A stack of notifications created in code",
           "p2": "Each notification gets its text as content, projected through its slot, is bound to <code>urgent</code> through a conditional group, destroys itself when its <code>dismissed</code> output is emitted, and is marked by <code>NewestDirective</code> while it is the newest one: adding a notification moves the directive, removing it from the previous one. The notifications still open are destroyed along with the stack, which only resets its count in <code>onDestroy</code>. The listener of <code>dismissed</code> has a body in braces: an arrow function returning a call on <code>notification</code> would make the type of <code>notification</code> depend on itself, which TypeScript rejects."
         },
@@ -862,7 +862,7 @@
       "lifecycle": {
         "eyebrow": "Components",
         "title": "Lifecycle",
-        "lead": "A component is rendered when its element is connected to the document and torn down when it is disconnected. Three optional methods let you run code at those moments: <code>onInit</code>, <code>afterRender</code> and <code>onDestroy</code>. They run at every connection and disconnection, not once per element.",
+        "lead": "A component is rendered when its element is first connected to the document, and destroyed when the framework removes it: a branch of <code>@if</code> no longer applying, a row of <code>@for</code>, <code>destroy()</code> of a reference. Removed by code with the DOM APIs instead (<code>remove()</code>, the <code>append()</code> of a library moving it), it is suspended, and resumes once inserted again, without rendering again. Five optional methods let you run code at those moments: <code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>, <code>onDisconnect</code> and <code>onConnect</code>.",
         "theHooks": {
           "title": "The hooks",
           "th1": "Hook",
@@ -870,19 +870,30 @@
           "th3": "Use it for",
           "td1": "Once, when the element is created.",
           "td2": "Rarely needed: fields are initialized here anyway.",
-          "td3": "At every connection, before the render.",
+          "td3": "At every render, before it: at the first connection, and again after the framework destroyed the element.",
           "td4": "Effects, timers, listeners on <code>window</code> or <code>document</code>.",
-          "td5": "At every connection, after the render.",
+          "td5": "At every render, after it.",
           "td6": "Work on the elements of the template: focus, measures, canvas, third-party libraries.",
-          "td7": "At every disconnection, before the template is removed.",
+          "td7": "When the framework removes the element, before its template is removed.",
           "td8": "Undoing what <code>onInit</code> did outside the component.",
-          "p1": "The effects created with <code>this.effect()</code> need no cleanup: they are disposed when the element is disconnected, right after <code>onDestroy</code>. The full sequence:"
+          "p1": "The effects created with <code>this.effect()</code> need no cleanup: they are disposed when the framework destroys the element, right after <code>onDestroy</code>, and stop watching the signals while it is suspended. The full sequence:",
+          "td9": "When code removes the element with the DOM APIs, which suspends it.",
+          "td10": "Stopping what <code>onInit</code> started outside the component: timers, listeners added by hand, observers.",
+          "td11": "When the element is inserted again after its suspension.",
+          "td12": "Starting again what <code>onDisconnect</code> stopped."
         },
         "parentsAndChildren": {
           "title": "Parents and children",
           "p1": "A child component is connected while its parent renders its template, once the parent has bound its inputs and its listeners. So the child runs its whole sequence, from <code>onInit</code> to <code>afterRender</code>, in the middle of the sequence of the parent, already seeing the bound values.",
           "example1": "The hooks of a parent and its child",
           "p2": "Add the parent and read the log from the top: the parent starts, the child runs all its hooks and its effect with the bound label, then the parent finishes. Changing the label re-runs only the effect. Removing the parent calls <code>onDestroy</code> on the parent first, then on the child, and disposes the effect of the child."
+        },
+        "movedWithDomApis": {
+          "title": "Moved with the DOM APIs",
+          "p1": "Code outside the framework may take an element out of the document and put it back: a library sorting a list with drag and drop, a router keeping its views, a plain <code>insertBefore</code>. Nothing tells such a move from a removal for good, so the component is suspended instead of destroyed: its render, its children and their state stay, its effects stop watching the signals, and its listeners of <code>window</code> and <code>document</code> leave. Inserted again, it resumes: each effect whose signals changed meanwhile runs once, and nothing renders again.",
+          "example1": "A card moved between two columns",
+          "p2": "Click the card a few times, then move it: the count stays, and the log shows <code>onDisconnect</code> and <code>onConnect</code>, never <code>onInit</code> again. Taken out, the card stops counting the seconds, since <code>onDisconnect</code> clears its interval; inserted again, it counts them from where it stopped.",
+          "p3": "A suspended component holds nothing outside of itself, so one never inserted again is collected as any other object, without its <code>onDestroy</code>: release in <code>onDisconnect</code> what <code>onInit</code> started outside the component (a timer, a listener added by hand to <code>window</code>), and start it again in <code>onConnect</code>. Only the framework destroys: a component created with code is destroyed by <code>destroy()</code> of its reference."
         },
         "onTheServer": {
           "title": "On the server",
@@ -897,16 +908,22 @@
           "callout4": {
             "heading": "No attributeChangedCallback",
             "body": "Inputs are not attributes, so the base class declares no <code>observedAttributes</code>: read inputs reactively instead. See <a href=\"#/en/components/inputs\">Inputs</a>."
+          },
+          "callout5": {
+            "heading": "A suspended component its block clears",
+            "body": "When the framework clears the block holding a suspended component (its <code>@if</code> branch stops applying while the element is out of the document), the element is not there to remove: it stays suspended, its inputs no longer followed, and resumes as it is if code inserts it again."
           }
         },
         "summary": {
           "title": "Summary",
           "th1": "API",
           "th2": "Description",
-          "td1": "Runs at every connection, before the render.",
-          "td2": "Runs at every connection, after the render and the start of the view queries.",
-          "td3": "Runs at every disconnection, before the effects are disposed and the template is removed.",
-          "td4": "An effect disposed at the next disconnection. Returns a function that disposes it earlier."
+          "td1": "Runs at every render, before it.",
+          "td2": "Runs at every render, after it and the start of the view queries.",
+          "td3": "Runs when the framework destroys the element, before the effects are disposed and the template is removed.",
+          "td4": "An effect disposed when the framework destroys the element, suspended with it. Returns a function that disposes it earlier.",
+          "td5": "Runs when code removes the element with the DOM APIs, which suspends it.",
+          "td6": "Runs when the element is inserted again after its suspension, once its effects watch the signals again."
         }
       },
       "outputs": {
@@ -1024,9 +1041,9 @@
         },
         "events": {
           "title": "Events of the host",
-          "p1": "<code>@HostListener('name')</code> on a method listens to the event on the host element, from the connection to the disconnection. The method receives the event, whose type TypeScript takes from the name (<code>KeyboardEvent</code> for <code>keydown</code>, <code>Event</code> for an output, which the parameter can narrow to <code>CustomEvent&lt;boolean&gt;</code>), or takes no parameter at all. In the switch, the clicks call <code>toggle</code>, those on the projected label included, and <code>onKey</code>, listening to the key events <code>keydown.space</code> and <code>keydown.enter</code>, turns Space and Enter into a toggle. The options are the ones of <code>addEventListener</code>: <code>capture</code>, <code>once</code> and <code>passive</code>.",
+          "p1": "<code>@HostListener('name')</code> on a method listens to the event on the host element, from its render until the framework destroys it. The method receives the event, whose type TypeScript takes from the name (<code>KeyboardEvent</code> for <code>keydown</code>, <code>Event</code> for an output, which the parameter can narrow to <code>CustomEvent&lt;boolean&gt;</code>), or takes no parameter at all. In the switch, the clicks call <code>toggle</code>, those on the projected label included, and <code>onKey</code>, listening to the key events <code>keydown.space</code> and <code>keydown.enter</code>, turns Space and Enter into a toggle. The options are the ones of <code>addEventListener</code>: <code>capture</code>, <code>once</code> and <code>passive</code>.",
           "p2": "The listener hears the native events of the host, the events dispatched on it, the outputs of the component included, and the events bubbling from its content. From its shadow root only the composed events come out, such as <code>click</code> and <code>keydown</code>: <code>change</code> and the outputs of the children stay inside, and are listened to in the template. See <a href=\"#/en/reference/api/core/HostListener\"><code>HostListener</code></a>.",
-          "p3": "With the prefix <code>window:</code> or <code>document:</code> the method listens to the window or to the document, from the connection to the disconnection of the host: a menu closing on a click elsewhere in the page, a layout following the size of the window. The event is typed through <code>WindowEventMap</code> and <code>DocumentEventMap</code>, and a parameter unrelated to it is a type error. On the server they are not listened to, as every listener, and the event contract does not record them before the hydration. A key event names its key as in templates: <code>document:keydown.escape</code> calls the method only for Escape (see <a href=\"#/en/templates/events\">Event listeners</a>)."
+          "p3": "With the prefix <code>window:</code> or <code>document:</code> the method listens to the window or to the document, from the render of the host until the framework destroys it, and not while it is suspended, removed by code with the DOM APIs: a menu closing on a click elsewhere in the page, a layout following the size of the window. The event is typed through <code>WindowEventMap</code> and <code>DocumentEventMap</code>, and a parameter unrelated to it is a type error. On the server they are not listened to, as every listener, and the event contract does not record them before the hydration. A key event names its key as in templates: <code>document:keydown.escape</code> calls the method only for Escape (see <a href=\"#/en/templates/events\">Event listeners</a>)."
         },
         "values": {
           "title": "From values to attributes",
@@ -1035,7 +1052,7 @@
         "timing": {
           "title": "When they are applied",
           "p1": "In a component, the attributes, the classes and the listeners are applied after the render and after the queries are updated, right before <code>afterRender</code>: a getter can read a query, and <code>afterRender</code> finds the host ready, while <code>onInit</code> does not. The changes of the signals are written a microtask later, as in every effect.",
-          "p2": "At disconnection everything is undone: the attributes and the classes of the component are taken away, the value the template or the directives write coming back, and the listeners removed. A component moved in the document loses them, and gets them back at the new connection."
+          "p2": "When the framework destroys the component everything is undone: the attributes and the classes of the component are taken away, the value the template or the directives write coming back, and the listeners removed. A component moved by code with the DOM APIs is suspended instead: it keeps them, its listeners of <code>window:</code> and <code>document:</code> leaving until it is inserted again."
         },
         "directives": {
           "title": "In custom directives",
@@ -1772,7 +1789,7 @@
           "p1Li3": "an element given, such as an element ref.",
           "p1End": "A change of the target moves it again, and <code>null</code>, an element that is not there yet, is the body too. The target has to stay in the document as long as the element: removed, it takes the element with it, and a selector is matched when it is given, never again.",
           "example1": "A drawer rendered in the body",
-          "p2": "The element stays part of its template: its bindings, its listeners, its effects and the directives it applies follow the component, and the <code>@if</code> holding it removes it from the body, after its exit animation (<code>@@animation</code>, <code>onLeave</code>). Applied by a conditional binding that stops applying it, it goes back to its place. It is moved into an <code>&lt;xd-portal&gt;</code>, a plain element with <code>display: contents</code>, whose shadow root adopts the stylesheets of the component: the rules of the component keep applying to it, and to nothing else of the target. With <code>moveBefore</code>, the components it holds stay connected, keeping their state.",
+          "p2": "The element stays part of its template: its bindings, its listeners, its effects and the directives it applies follow the component, and the <code>@if</code> holding it removes it from the body, after its exit animation (<code>@@animation</code>, <code>onLeave</code>). Applied by a conditional binding that stops applying it, it goes back to its place. It is moved into an <code>&lt;xd-portal&gt;</code>, a plain element with <code>display: contents</code>, whose shadow root adopts the stylesheets of the component: the rules of the component keep applying to it, and to nothing else of the target. With <code>moveBefore</code>, the components it holds stay connected, keeping their state. Removed by code with the DOM APIs, the component holding the element takes the holder out of the target, until it is inserted again.",
           "p3": "What changes is what depends on the place:",
           "p3Li1": "the properties it inherits, <code>color</code>, <code>font</code> and the custom properties of a theme included, come from the target, so put the theme on <code>:root</code>;",
           "p3Li2": "<code>:host</code> is the <code>&lt;xd-portal&gt;</code>, so a state goes on the element as a class, not on the host;",
@@ -3019,7 +3036,7 @@
         },
         "effectsOfAComponent": {
           "title": "Effects of a component",
-          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the component leaves the page. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it is created only when the component is inserted, once the inputs are bound, before <code>onInit</code>, and again when the component is inserted again after its removal: an element never inserted runs nothing. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it. On the server neither runs while a page renders: the code of the components creates no effect there, and the disposer does nothing.",
+          "p1": "Components and directives have their own <code>this.effect(fn, options?)</code>. It works like <code>effect()</code>, but the effect is disposed automatically when the framework destroys the component, and stops watching the signals while code keeps it out of the page with the DOM APIs. Create it in <code>onInit</code> or <code>afterRender</code>; it can also be created in the constructor or in a field initializer, where it is created only when the component is inserted, once the inputs are bound, before <code>onInit</code>, and again when the component is inserted again after the framework destroyed it: an element never inserted runs nothing. A standalone <code>effect()</code> lives until its disposer is called, whatever happens to the component that created it. On the server neither runs while a page renders: the code of the components creates no effect there, and the disposer does nothing.",
           "example1": "this.effect() versus effect()",
           "p2": "Add the child, wait a few seconds and remove it: the effect created with <code>this.effect()</code> stops, the standalone one keeps logging — and keeps the clock ticking — until it is disposed."
         },
@@ -3032,7 +3049,7 @@
         },
         "disposing": {
           "title": "Disposing",
-          "p1": "Calling the disposer stops the effect and releases every subscription. An effect is disposed once: calling the disposer again does nothing, <code>onCleanup</code> included, whether the effect is standalone or bound with <code>this.effect()</code>. The disposer of <code>this.effect()</code> does nothing either after the component or the directive is gone, since the disconnection has already disposed the effect.",
+          "p1": "Calling the disposer stops the effect and releases every subscription. An effect is disposed once: calling the disposer again does nothing, <code>onCleanup</code> included, whether the effect is standalone or bound with <code>this.effect()</code>. The disposer of <code>this.effect()</code> does nothing either after the component or the directive is destroyed, since the destruction has already disposed the effect.",
           "example1": "Disposing twice"
         },
         "errors": {
@@ -3279,7 +3296,7 @@
           "p1Li3": "the component it is, with <code>@HostAttribute</code>.",
           "p1End": "An attribute is merged as a whole, with the precedence of <code>class</code> and <code>style</code>: the strongest source having an opinion wins, the template, then the directives (the host directives first, in the order the component declares them, then the ones of the template, in the order they appear, the later winning), then the component. The order the sources are applied in, or write in, does not matter.",
           "example1": "A role written by the template, a directive and the component",
-          "p2": "<code>null</code> and <code>undefined</code> are no opinion: the attribute goes to the source below, and is removed when no source has one, only if the runtime wrote it. <code>false</code> is a value: it removes the attribute even when the component writes it, except on the <code>aria-*</code> and enumerated attributes, which get <code>\"false\"</code>. When a source goes away (a branch no longer selected, a directive destroyed, the component disconnected) the attribute takes back the value of the sources below.",
+          "p2": "<code>null</code> and <code>undefined</code> are no opinion: the attribute goes to the source below, and is removed when no source has one, only if the runtime wrote it. <code>false</code> is a value: it removes the attribute even when the component writes it, except on the <code>aria-*</code> and enumerated attributes, which get <code>\"false\"</code>. When a source goes away (a branch no longer selected, a directive destroyed, the component destroyed) the attribute takes back the value of the sources below.",
           "p3": "An attribute written by a single source, nearly every one, costs what it did: it is written directly, and the merging state is kept only for the attributes a second level writes. The server applies the same precedence and writes the final value, which the browser adopts without writing it again. The attributes other code writes on the element are not tracked."
         },
         "security": {

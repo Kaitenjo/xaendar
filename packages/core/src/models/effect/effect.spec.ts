@@ -361,6 +361,120 @@ describe('createEffect', () => {
     });
   });
 
+  describe('suspend and resume', () => {
+    it('stops watching while suspended, keeping what it did, then runs at once resuming when a signal it read changed', async () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const onCleanup = vi.fn();
+      const effect = createEffect(callback, { onCleanup });
+
+      effect.suspend();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+      state.set(1);
+      await flush();
+      expect(callback).toHaveBeenCalledOnce();
+      expect(onCleanup).not.toHaveBeenCalled();
+
+      effect.resume();
+      expect(callback).toHaveBeenCalledTimes(2);
+      state.set(2);
+      await flush();
+      expect(callback).toHaveBeenCalledTimes(3);
+      effect.dispose();
+    });
+
+    it('runs nothing resuming when no signal it read changed, and nothing when suspended or resumed twice', () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const effect = createEffect(callback);
+
+      effect.suspend();
+      effect.suspend();
+      effect.resume();
+      effect.resume();
+
+      expect(callback).toHaveBeenCalledOnce();
+      expect(Signal.subtle.hasSinks(state)).toBe(true);
+      effect.dispose();
+    });
+
+    it('drops a run queued before its suspension', async () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const effect = createEffect(callback);
+
+      state.set(1);
+      effect.suspend();
+      await flush();
+
+      expect(callback).toHaveBeenCalledOnce();
+      effect.dispose();
+    });
+
+    it('is disposed while suspended, calling onCleanup, and resumes no longer', () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const onCleanup = vi.fn();
+      const effect = createEffect(callback, { onCleanup });
+      effect.suspend();
+
+      effect.dispose();
+      state.set(1);
+      effect.resume();
+      effect.suspend();
+
+      expect(onCleanup).toHaveBeenCalledOnce();
+      expect(callback).toHaveBeenCalledOnce();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
+    it('resumes untracked by a computation running around it', () => {
+      const state = new Signal.State(0);
+      const effect = createEffect(() => state.get());
+      effect.suspend();
+      state.set(1);
+      const outer = new Signal.Computed(() => effect.resume());
+
+      outer.get();
+
+      expect(Signal.subtle.introspectSources(outer)).toEqual([]);
+      effect.dispose();
+    });
+
+    it('rethrows the error of the run resuming it, staying watched', async () => {
+      const state = new Signal.State(0);
+      const error = new Error('run');
+      const callback = vi.fn(() => {
+        if (state.get() === 1) {
+          throw error;
+        }
+      });
+      const effect = createEffect(callback);
+      effect.suspend();
+      state.set(1);
+
+      expect(() => effect.resume()).toThrow(error);
+      state.set(2);
+      await flush();
+      expect(callback).toHaveBeenCalledTimes(3);
+      effect.dispose();
+    });
+
+    it('suspends and resumes the effect of a binding', async () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const effect = _runBinding(callback, undefined)!;
+
+      effect.suspend();
+      state.set(1);
+      await flush();
+      effect.resume();
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      effect.dispose();
+    });
+  });
+
   describe('nested effects (rule 6)', () => {
     it('runs an effect created inside a run on its own: its re-runs, whose value is always undefined, do not re-run the outer effect', async () => {
       const outerState = new Signal.State(0);

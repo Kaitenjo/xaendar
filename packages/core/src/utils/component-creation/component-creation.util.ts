@@ -18,8 +18,8 @@ import { _getComponentRuntime } from '../component-runtime/component-runtime.uti
  * `condition` is applied while the condition holds, and a new instance of it each time the condition holds again.
  *
  * The component belongs to nothing: it lives until `destroy` of the returned reference, which removes it and disposes its
- * bindings. Removing its element with the DOM APIs destroys the component, but not the effects binding its inputs: call
- * `destroy`. Inside a component or a directive, use their `createComponent` instead, which destroys the component along
+ * bindings. Removing its element with the DOM APIs suspends the component (see `CustomElement.onDisconnect`), which
+ * resumes once inserted again; the effects binding its inputs go on until `destroy`. Inside a component or a directive, use their `createComponent` instead, which destroys the component along
  * with them. On the server, as the methods do, it constructs the component without rendering it. The creation is not
  * tracked by an effect it is called in.
  *

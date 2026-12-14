@@ -19,7 +19,7 @@ await vi.hoisted(async () => {
 
 const { SVG_NS } = await import('../../costants');
 const { input } = await import('../../signals/input/input');
-const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, update } = await import('../context/context.util');
+const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, resumeScope, suspendScope, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 
@@ -2019,6 +2019,24 @@ describe('_renderElement', () => {
 
       expect(lastInstance().evaluations).toHaveBeenCalledOnce();
       expect(createElement).not.toHaveBeenCalled();
+    });
+
+    it('suspends the evaluations of its structural directives with the component holding it, evaluating them again as it resumes', async () => {
+      const shown = signal(true);
+      const parent = document.createElement('section');
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('visible', [visible(() => shown())]), structural('visible', [visible(() => shown())])] });
+      await settle();
+      expect(target(parent)).not.toBeNull();
+
+      suspendScope(context);
+      shown.set(false);
+      await settle();
+      expect(target(parent)).not.toBeNull();
+
+      resumeScope(context);
+      await settle();
+      expect(target(parent)).toBeNull();
     });
 
     it('keeps the position given by the anchor the element is rendered before', async () => {

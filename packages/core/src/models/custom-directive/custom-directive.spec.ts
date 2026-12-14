@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
+import { CLEANUP, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_SUSPEND, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { HostListener } from '../../decorators/host-listener/host-listener.decorator';
 import { effect } from '../../signals/effect/effect';
 import type { _Context } from '../../types/context.type';
-import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild } from '../../utils/context/context.util';
+import { EMPTY_LAYOUT, _scope, addCleanup, clear, forEachChild, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { CustomElement } from '../custom-element/custom-element';
 import { CustomDirective } from './custom-directive';
@@ -152,6 +152,45 @@ describe('CustomDirective', () => {
     const directive = create(class extends CustomDirective { });
 
     expect(() => clear(connect(directive))).not.toThrow();
+  });
+
+  it('invokes onDisconnect and onConnect as the component holding its element is suspended and resumes, its effects suspended with its context', async () => {
+    const source = new Signal.State(0);
+    const calls = new Array<string>();
+    const directive = create(class extends TestDirective {
+      public onInit(): void {
+        this.effect(() => calls.push(`effect ${source.get()}`));
+      }
+
+      public onDisconnect(): void {
+        calls.push('onDisconnect');
+      }
+
+      public onConnect(): void {
+        calls.push('onConnect');
+      }
+    });
+    const context = connect(directive);
+    calls.length = 0;
+
+    directive[DIRECTIVE_SUSPEND]();
+    suspendScope(context);
+    source.set(1);
+    await flush();
+    resumeScope(context);
+    directive[DIRECTIVE_RESUME]();
+
+    expect(calls).toEqual(['onDisconnect', 'effect 1', 'onConnect']);
+    clear(context);
+  });
+
+  it('can be suspended and resumed without onDisconnect and onConnect', () => {
+    const directive = create(class extends CustomDirective { });
+
+    expect(() => {
+      directive[DIRECTIVE_SUSPEND]();
+      directive[DIRECTIVE_RESUME]();
+    }).not.toThrow();
   });
 
   it('invokes onDestroy before disposing its effects when disconnected', () => {

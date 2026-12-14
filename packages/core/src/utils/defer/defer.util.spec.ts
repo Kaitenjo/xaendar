@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _declare, _read, _scope, STRUCTURAL_LAYOUT, _set, ELEMENT_LAYOUT, clear, containerSlot } = await import('../context/context.util');
+const { _declare, _read, _scope, STRUCTURAL_LAYOUT, _set, ELEMENT_LAYOUT, clear, containerSlot, resumeScope, suspendScope } = await import('../context/context.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
@@ -669,6 +669,61 @@ describe('_defer', () => {
       await vi.advanceTimersByTimeAsync(300);
 
       expect(content).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('suspended with the component holding it', () => {
+    afterEach(() => setDeferBlockBehavior('playthrough'));
+
+    it('disarms its triggers while suspended, and arms them again as it resumes', async () => {
+      const element = parent();
+      const root = createRoot();
+      _defer(element, root, null, { triggers: ['visible'], content: part('b'), placeholder: part('i') });
+      await armed();
+      const observer = FakeIntersectionObserver.last;
+      expect(observer.observed).toHaveLength(1);
+
+      suspendScope(root);
+      expect(observer.observed).toHaveLength(0);
+      resumeScope(root);
+      await armed();
+
+      expect(FakeIntersectionObserver.last.observed.map(({ localName }) => localName)).toEqual(['i']);
+      FakeIntersectionObserver.last.intersect(element.querySelector('i')!);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+      // Fired, it arms nothing more
+      suspendScope(root);
+      resumeScope(root);
+      expect(element.innerHTML).toBe('<b></b><!--defer-->');
+    });
+
+    it('arms its triggers once when it resumes before the microtask arming them', async () => {
+      const element = parent();
+      const root = createRoot();
+      _defer(element, root, null, { triggers: ['visible'], prefetch: ['idle'], content: part('b'), placeholder: part('i') });
+
+      suspendScope(root);
+      resumeScope(root);
+      const observer = FakeIntersectionObserver.last;
+      await armed();
+
+      expect(FakeIntersectionObserver.last).toBe(observer);
+      expect(observer.observed).toHaveLength(1);
+    });
+
+    it('arms nothing as it resumes while the tests render the blocks by hand', async () => {
+      setDeferBlockBehavior('manual');
+      const element = document.body.appendChild(document.createElement('x-host'));
+      const shadowRoot = element.attachShadow({ mode: 'open' });
+      const root = createRoot();
+      const load = vi.fn(() => Promise.resolve());
+      _defer(shadowRoot as unknown as HTMLElement, root, null, { triggers: ['load'], load, content: part('b'), placeholder: part('i') });
+
+      suspendScope(root);
+      resumeScope(root);
+      await flush();
+
+      expect(load).not.toHaveBeenCalled();
     });
   });
 

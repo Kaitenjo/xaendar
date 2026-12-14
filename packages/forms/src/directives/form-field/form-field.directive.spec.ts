@@ -208,6 +208,36 @@ describe('FormFieldDirective', () => {
     expect(control.pristine()).toBe(false);
   });
 
+  it('stops hearing the resets while the component holding it is out of the document, hearing the ones of the root holding it once inserted again', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    const control = apply(input);
+    dispatch(control, 'input');
+
+    control.onDisconnect();
+    form.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.pristine()).toBe(false);
+
+    const root = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const other = root.appendChild(document.createElement('form'));
+    other.appendChild(input);
+    control.onConnect();
+    other.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.pristine()).toBe(true);
+    control.onDestroy();
+  });
+
+  it('follows nothing to suspend nor resume once onInit threw, nor for a component following nothing outside', () => {
+    const control = new FormFieldDirective();
+    control[core._SET_DIRECTIVE_ELEMENT] = document.createElement('div');
+    expect(() => control.onInit()).toThrow('which is neither a native field');
+
+    expect(() => control.onDisconnect()).not.toThrow();
+    expect(() => control.onConnect()).not.toThrow();
+  });
+
   it('gives a disabled native field no errors, as the browser leaves it out of the validation, until enabled', async () => {
     const fieldset = document.body.appendChild(document.createElement('fieldset'));
     const input = fieldset.appendChild(document.createElement('input'));
@@ -295,6 +325,11 @@ describe('FormFieldDirective', () => {
     (element as unknown as { formDisabledCallback(disabled: boolean): void }).formDisabledCallback(false);
     await flush();
     expect(control.errors()).toEqual([{ name: 'noOne', message: 'Not one.' }]);
+    // A component follows its value itself: nothing to suspend nor resume outside of it
+    expect(() => {
+      control.onDisconnect();
+      control.onConnect();
+    }).not.toThrow();
 
     control.onDestroy();
     await flush();

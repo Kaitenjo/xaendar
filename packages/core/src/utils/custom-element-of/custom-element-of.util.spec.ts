@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SELECTOR } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
+import { asFrameworkRemoval } from '../node-removal/node-removal.util';
 import { _defineRender } from '../render-registry/render-registry.util';
 import { customElementOf } from './custom-element-of.util';
 
@@ -26,9 +27,19 @@ function connect(element: HTMLElement): void {
 }
 
 /**
- * Removes an element from the document and disconnects it, as a browser does.
+ * Removes an element from the document and disconnects it, as a browser does when the framework removes it, which
+ * destroys it.
  */
 function disconnect(element: HTMLElement): void {
+  element.remove();
+  asFrameworkRemoval(() => (element as unknown as Lifecycle).disconnectedCallback(), undefined);
+}
+
+/**
+ * Removes an element from the document and disconnects it, as a browser does when the application removes it with the
+ * DOM APIs, which suspends it.
+ */
+function suspend(element: HTMLElement): void {
   element.remove();
   (element as unknown as Lifecycle).disconnectedCallback();
 }
@@ -121,6 +132,34 @@ describe('customElementOf', () => {
     expect(onCleanup).toHaveBeenCalledTimes(2);
     stop();
     expect(onCleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it('suspends an element without a template removed with the DOM APIs, its effects resuming once it is inserted again', () => {
+    const onDestroy = vi.fn();
+    const onDisconnect = vi.fn();
+    const onConnect = vi.fn();
+    const source = new Signal.State(0);
+    const runs = vi.fn();
+    class Suspendable extends customElementOf(HTMLInputElement) {
+      public onDestroy = onDestroy;
+      public onDisconnect = onDisconnect;
+      public onConnect = onConnect;
+      public onInit(): void {
+        this.effect(() => runs(source.get()));
+      }
+    }
+    const selector = defineBuiltIn(Suspendable, 'input');
+    const element = document.createElement('input', { is: selector }) as Suspendable;
+    connect(element);
+
+    suspend(element);
+    expect(Signal.subtle.hasSinks(source)).toBe(false);
+    connect(element);
+
+    expect(onDestroy).not.toHaveBeenCalled();
+    expect([onDisconnect.mock.calls.length, onConnect.mock.calls.length, runs.mock.calls.length]).toEqual([1, 1, 1]);
+    expect(Signal.subtle.hasSinks(source)).toBe(true);
+    disconnect(element);
   });
 
   it('renders the template of an element whose tag accepts a shadow root into its shadow root', () => {

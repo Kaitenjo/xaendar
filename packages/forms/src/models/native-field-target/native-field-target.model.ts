@@ -46,7 +46,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    * The document or the shadow root listened to for the changes of the other radios of the group, `null` for another
    * field.
    */
-  private readonly _group: Node | null;
+  private _group: Node | null = null;
   /**
    * The field.
    */
@@ -62,13 +62,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
     this._field = field;
     this._value.set(readNativeValue(field));
     this._observer = new MutationObserver(() => this.edited());
-    this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
-    for (let fieldset = field.parentElement?.closest('fieldset'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset')) {
-      this._observer.observe(fieldset, FIELDSET_OPTIONS);
-    }
-
-    this._group = field.type === 'radio' ? field.getRootNode() : null;
-    this._group?.addEventListener('change', this, true);
+    this._follow();
     queueMicrotask(() => this.edited());
   }
 
@@ -154,6 +148,38 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   public destroy(): void {
     this._observer.disconnect();
     this._group?.removeEventListener('change', this, true);
+  }
+
+  /**
+   * Stops following the field while the component holding it is out of the document, as `destroy` does: neither a
+   * `<fieldset>` nor the root of the group, which may stay there, holds the field then.
+   */
+  public suspend(): void {
+    this.destroy();
+  }
+
+  /**
+   * Follows the field again as the component holding it is inserted again, where it is now (the `<fieldset>`s holding it,
+   * the root of its group), and reads it again: its attributes may have changed meanwhile.
+   */
+  public resume(): void {
+    this._follow();
+    this.edited();
+  }
+
+  /**
+   * Follows the attributes changing the value or the validity of the field, the `disabled` attribute of the
+   * `<fieldset>`s holding it, and, for a radio, the changes of the other radios of its root.
+   */
+  private _follow(): void {
+    const field = this._field;
+    this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
+    for (let fieldset = field.parentElement?.closest('fieldset'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset')) {
+      this._observer.observe(fieldset, FIELDSET_OPTIONS);
+    }
+
+    this._group = field.type === 'radio' ? field.getRootNode() : null;
+    this._group?.addEventListener('change', this, true);
   }
 
   /**

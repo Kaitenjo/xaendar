@@ -55,4 +55,13 @@ export type FormFieldTarget = {
    * Stops following the field, as the directive is destroyed, removing the states it showed to CSS.
    */
   destroy(): void;
+  /**
+   * Stops following what outside of the component holding the field would hold it, as that component is removed with
+   * the DOM APIs; nothing for a field following nothing outside.
+   */
+  suspend?(): void;
+  /**
+   * Follows the field again as the component holding it is inserted again.
+   */
+  resume?(): void;
 };

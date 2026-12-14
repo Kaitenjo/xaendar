@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_STAGE, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
@@ -13,7 +13,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent } from '../../utils/context/context.util';
+import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
@@ -24,6 +24,7 @@ import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, start
 import { disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
+import { _removeChildren, isFrameworkRemoval, outsideRemoval } from '../../utils/node-removal/node-removal.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
@@ -54,6 +55,58 @@ function stageHostDirective(this: _Context, directive: CustomDirective): void {
  */
 function renderedHostDirective(directive: CustomDirective): void {
   directive[DIRECTIVE_AFTER_RENDER]();
+}
+
+/**
+ * Suspends a host directive of a component being suspended, running its `onDisconnect`, its error reported in a
+ * microtask so that the other ones are suspended too.
+ *
+ * @param directive - The directive.
+ */
+function suspendHostDirective(directive: CustomDirective): void {
+  try {
+    directive[DIRECTIVE_SUSPEND]();
+  } catch (error) {
+    reportError(error);
+  }
+}
+
+/**
+ * Resumes a host directive of a component resuming, running its `onConnect`, its error reported in a microtask so that
+ * the other ones resume too.
+ *
+ * @param directive - The directive.
+ */
+function resumeHostDirective(directive: CustomDirective): void {
+  try {
+    directive[DIRECTIVE_RESUME]();
+  } catch (error) {
+    reportError(error);
+  }
+}
+
+/**
+ * Runs the `onDestroy` of a component being destroyed, as outside of the removal destroying it (see `outsideRemoval`):
+ * a node it removes with the DOM APIs suspends its components, as anywhere else.
+ *
+ * @param element - The component.
+ */
+function runOnDestroy(element: CustomElement): void {
+  element.onDestroy?.();
+}
+
+/**
+ * Runs the `onDisconnect` or the `onConnect` of a component suspended or resuming.
+ *
+ * @param element - The component.
+ * @param suspending - `true` for `onDisconnect`, `false` for `onConnect`.
+ */
+function runConnectionHook(element: CustomElement, suspending: boolean): void {
+  try {
+    suspending ? element.onDisconnect?.() : element.onConnect?.();
+  } catch (error) {
+    reportError(error);
+  }
 }
 
 /**
@@ -181,12 +234,14 @@ export class CustomElement extends HTMLElement {
    * - `rendering`: from the start of its render to the start of its queries, the ones created so far;
    * - `rendered`: from then to its removal from the DOM, a query signal created meanwhile starting at once (see
    *   {@link IS_RENDERED});
-   * - `destroyed`: removed from the DOM, its effects and listeners disposed, its shadow root holding what it rendered
-   *   until it is inserted again, if ever (see {@link connectedCallback}).
+   * - `suspended`: removed from the document with the DOM APIs, its render, its state and its effects kept, the effects
+   *   no longer watching the signals, until it is inserted again (see {@link disconnectedCallback});
+   * - `destroyed`: removed by the framework, or while it rendered, its effects and listeners disposed, its shadow root
+   *   holding what it rendered until it is inserted again, if ever (see {@link connectedCallback}).
    *
    * Never `hydrating` in an application not rendered on the server (see `HYDRATION`), whose bundle has no hydration.
    */
-  private declare _state: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'destroyed';
+  private declare _state: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
   /**
    * The root of the Web Component, where the content is rendered: the declarative shadow root of an element rendered on
    * the server, which `attachShadow` would empty, or a new one. `null` for a customized built-in element without a
@@ -219,13 +274,14 @@ export class CustomElement extends HTMLElement {
 
   /**
    * Creates a signal effect bound to the lifecycle of this component:
-   * it is disposed automatically when the component is disconnected.
+   * it is disposed automatically when the framework destroys the component.
    * It can be called at any time: in the constructor, in a field initializer, or in `onInit` before the first render.
    * One created before the first connection, in the constructor or in a field initializer, is created only when the
-   * component is inserted, once its inputs are set, before `onInit`, and again each time it is inserted again after its
-   * removal, as `onInit` runs again, until its disposer is called: an element never inserted, as a clone, subscribes
-   * nothing. Called once the component is removed (code resuming after an `await`), it creates nothing: `onInit` runs
-   * again when the component is inserted again.
+   * component is inserted, once its inputs are set, before `onInit`, and again each time the framework destroyed it and
+   * it is inserted again, as `onInit` runs again, until its disposer is called: an element never inserted, as a clone,
+   * subscribes nothing. Removed with the DOM APIs, the component is suspended, its effects with it, and resumes them
+   * when it is inserted again (see `onDisconnect`): one created meanwhile (code resuming after an `await`) runs once,
+   * then waits for it. Called once the framework destroyed the component, it creates nothing.
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
@@ -252,6 +308,11 @@ export class CustomElement extends HTMLElement {
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
     addOwnCleanup(this._context, effect);
+    // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
+    if (this._state === 'suspended' && typeof effect !== 'function') {
+      effect.suspend?.();
+    }
+
     return () => releaseCleanup(this._context, effect);
   }
 
@@ -266,11 +327,14 @@ export class CustomElement extends HTMLElement {
    * it doesn't, its inputs go back to their default value and its events are no longer listened to. A directive with a
    * `condition` is applied while the condition holds, and a new instance of it each time the condition holds again.
    *
-   * The component is destroyed when this component is disconnected, right after the effects created via {@link effect}, or
-   * earlier by `destroy` of the returned reference. It can be created at any time: in the constructor, in a field initializer,
-   * or in `onInit` before the first render. The creation is not tracked by an effect it is called in. One created before the
-   * first connection is not created again when the component is inserted again after its removal: create it in `onInit`,
-   * which runs at each connection.
+   * The component is destroyed when the framework destroys this component (see `onDestroy`), right after the effects
+   * created via {@link effect}, or earlier by `destroy` of the returned reference. While this component is suspended,
+   * removed with the DOM APIs (see `onDisconnect`), the bindings of its inputs and events are suspended too: one created
+   * into this component's shadow root is suspended with it, one created into a target outside stays there until this
+   * component resumes. It can be created at any time: in the constructor, in a field initializer, or in `onInit` before
+   * the first render. The creation is not tracked by an effect it is called in. One created before the first connection
+   * is not created again when the component is inserted again after the framework destroyed it: create it in `onInit`,
+   * which runs at each render.
    *
    * @example
    * ```ts
@@ -421,16 +485,22 @@ export class CustomElement extends HTMLElement {
    * Mounted by a template inside a `@try`, its error is thrown by the template, which the `@try` catches (see
    * `runConnection`).
    *
-   * An element inserted again after its removal renders again, its shadow root emptied of what it rendered before. A
-   * component of that content does not: the browser connects it along with the element holding it, after the element
-   * has emptied its shadow root, so it is no longer in the DOM, and stays destroyed.
+   * An element inserted again after a removal with the DOM APIs resumes (see {@link _resume}): it renders nothing again.
+   * One inserted again after the framework destroyed it renders again, its shadow root emptied of what it rendered
+   * before. A component of that content does not: the browser connects it along with the element holding it, after the
+   * element has emptied its shadow root, so it is no longer in the DOM, and stays destroyed.
    *
    * @throws When no render function is registered for this component class, when a field of the component has the name
    *   an input of a host directive is exposed with, and the error of the code of the component, unless a template mounts
    *   it inside a `@try`.
    */
   private connectedCallback(): void {
-    if (this._state !== 'destroyed' || this.isConnected) {
+    if (this._state === 'suspended') {
+      // A reaction the browser runs late, once the element was removed again, finds it suspended still: nothing to do
+      if (this.isConnected) {
+        this._resume();
+      }
+    } else if (this._state !== 'destroyed' || this.isConnected) {
       runConnection(() => this._connect());
     }
   }
@@ -438,13 +508,14 @@ export class CustomElement extends HTMLElement {
   /**
    * Called by the browser engine each time the element is removed from the DOM.
    *
-   * Invokes `onDestroy`, if declared, then invokes `context.clear()` to dispose the effects
-   * created via {@link effect} and all the other active signal subscriptions and detach event listeners,
-   * and finally stops the query signals.
+   * Removed by the code of the application with the DOM APIs, a rendered element is suspended (see {@link _suspend}),
+   * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), or while it renders, it is
+   * destroyed: invokes `onDestroy`, if declared, then invokes `context.clear()` to dispose the effects created via
+   * {@link effect} and all the other active signal subscriptions and detach event listeners, and finally stops the query
+   * signals.
    *
-   * The nodes of the template are not removed: a component removed from the DOM is destroyed, and its shadow root goes
-   * with it. When code outside Xaendar inserts it again, as a library moving it with `insertBefore` does, it renders
-   * again, emptying its shadow root first (see {@link connectedCallback}).
+   * The nodes of the template are not removed: a destroyed component's shadow root goes with it. When code outside
+   * Xaendar inserts it again, it renders again, emptying its shadow root first (see {@link connectedCallback}).
    *
    * An element rendered on the server removed before hydrating, as the ones of a `@placeholder`, never started: only what
    * its constructor created is disposed. A component already destroyed, disconnected again by the element holding it
@@ -463,8 +534,16 @@ export class CustomElement extends HTMLElement {
         }
         return;
 
+      case 'suspended':
       case 'destroyed':
         return;
+
+      case 'rendered':
+        // Removed by the code of the application, with the DOM APIs: it may be inserted again, as a library moving it does
+        if (!isFrameworkRemoval()) {
+          this._suspend();
+          return;
+        }
     }
 
     this._state = 'destroyed';
@@ -472,12 +551,80 @@ export class CustomElement extends HTMLElement {
     // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,
     // which stops halfway
     try {
-      this.onDestroy?.();
+      outsideRemoval(runOnDestroy, this);
     } catch (error) {
       reportError(error);
     }
 
     this._dispose();
+  }
+
+  /**
+   * Suspends the component, removed from the document with the DOM APIs (see {@link disconnectedCallback}): invokes
+   * `onDisconnect`, if declared, then suspends its context, its host directives and their context, and stops the query
+   * signals. Its render, its state and its effects stay: the effects stop watching the signals, and every listener of
+   * the window or of the document leaves, so that nothing outside of the component holds it, and a component never
+   * inserted again is collected without being destroyed (see `suspendScope`).
+   */
+  private _suspend(): void {
+    this._state = 'suspended';
+    runConnectionHook(this, true);
+    suspendScope(this._context);
+    this.hostDirectives.forEach(suspendHostDirective);
+    if (this._hostDirectivesContext) {
+      suspendScope(this._hostDirectivesContext);
+    }
+
+    this._disconnectQueries();
+  }
+
+  /**
+   * Resumes the component, inserted again after its suspension (see {@link connectedCallback}): the context of its host
+   * directives, their `onConnect`, its own context, then its query signals, and finally `onConnect`, if declared. Every
+   * effect watches the signals again, running at once when one it read changed meanwhile: an input set while the
+   * component was out of the document is rendered now. Nothing renders again, and neither `onInit` nor `afterRender`
+   * runs.
+   *
+   * An effect resuming may remove the component again: it is suspended again once the others resumed, or destroyed by
+   * the framework, whose clearing the rest of the visit passes over.
+   */
+  private _resume(): void {
+    this._state = 'rendered';
+    if (this._hostDirectivesContext) {
+      resumeScope(this._hostDirectivesContext);
+    }
+
+    this.hostDirectives.forEach(resumeHostDirective);
+    resumeScope(this._context);
+    if (this._state !== 'rendered') {
+      // Removed again meanwhile with the DOM APIs: suspended halfway, what resumed after its suspension is suspended too
+      if (this._state === 'suspended') {
+        this._suspendAgain();
+      }
+
+      return;
+    }
+
+    const queries = this[QUERIES];
+    if (Array.isArray(queries)) {
+      for (let i = 0; i < queries.length; i++) {
+        queries[i].connect();
+      }
+    } else if (queries) {
+      queries.connect();
+    }
+
+    runConnectionHook(this, false);
+  }
+
+  /**
+   * Suspends again what resumed after the component, resuming, was suspended by one of its effects (see {@link _resume}).
+   */
+  private _suspendAgain(): void {
+    suspendScope(this._context);
+    if (this._hostDirectivesContext) {
+      suspendScope(this._hostDirectivesContext);
+    }
   }
 
   /**
@@ -493,7 +640,13 @@ export class CustomElement extends HTMLElement {
     this.hostDirectives.forEach(disconnectHostDirective);
 
     this._clearHostDirectivesContext();
+    this._disconnectQueries();
+  }
 
+  /**
+   * Stops the query signals of the component, removed from the document: destroyed or suspended.
+   */
+  private _disconnectQueries(): void {
     const queries = this[QUERIES];
     if (Array.isArray(queries)) {
       for (let i = 0; i < queries.length; i++) {
@@ -638,7 +791,7 @@ export class CustomElement extends HTMLElement {
 
     // Destroyed, its shadow root holds what it rendered before its removal, moved along with it by code outside Xaendar
     if (state === 'destroyed' && root.firstChild) {
-      root.replaceChildren();
+      _removeChildren(root);
     }
 
     /*
@@ -726,11 +879,29 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Optional lifecycle hook, invoked each time the element is removed from the DOM, before the effects
-   * created via {@link effect} are disposed, the components created via {@link createComponent} are destroyed
-   * and the rendered content is removed.
+   * Optional lifecycle hook, invoked when the framework removes the element (a branch of an `@if` it belongs to, a row of
+   * a `@for`, `destroy` of the reference `createComponent` returned), before the effects created via {@link effect} are
+   * disposed, the components created via {@link createComponent} are destroyed and the rendered content is removed. An
+   * element removed with the DOM APIs is suspended instead (see `onDisconnect`): never inserted again, nothing outside
+   * of it holds it, and it is collected without `onDestroy`.
    */
   public onDestroy?(): void;
+
+  /**
+   * Optional lifecycle hook, invoked each time the element is removed from the document with the DOM APIs (`remove()`,
+   * `insertBefore` of a library moving it, a view kept aside), which suspends it: its render, its state, its children
+   * and its effects stay, the effects no longer watching the signals, until it is inserted again. Release here what the
+   * component took outside of the framework (a listener of another element, a timer, an observer), and take it back in
+   * `onConnect`. When the framework removes the element, `onDestroy` runs instead.
+   */
+  public onDisconnect?(): void;
+
+  /**
+   * Optional lifecycle hook, invoked each time the element is inserted again after a removal with the DOM APIs (see
+   * `onDisconnect`), once its effects watch the signals again: never at the first insertion, which invokes `onInit` and
+   * `afterRender`, which do not run again.
+   */
+  public onConnect?(): void;
 }
 
 /**

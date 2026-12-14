@@ -117,10 +117,20 @@ export const DIRECTIVE_STAGE = Symbol('DirectiveStage');
  */
 export const DIRECTIVE_AFTER_RENDER = Symbol('DirectiveAfterRender');
 /**
- * Key of the internal method the template runtime invokes to disconnect a directive,
- * typically when its host element is removed from the DOM.
+ * Key of the internal method the template runtime invokes to disconnect a directive, when the framework removes its
+ * element, destroying it.
  */
 export const DIRECTIVE_DISCONNECT = Symbol('DirectiveDisconnect');
+/**
+ * Key of the internal method that invokes the `onDisconnect` hook of a directive, as the component holding its element
+ * is suspended, removed from the document with the DOM APIs (see `CustomDirective`).
+ */
+export const DIRECTIVE_SUSPEND = Symbol('DirectiveSuspend');
+/**
+ * Key of the internal method that invokes the `onConnect` hook of a directive, as the component holding its element
+ * resumes, inserted again after its suspension (see `CustomDirective`).
+ */
+export const DIRECTIVE_RESUME = Symbol('DirectiveResume');
 /**
  * Key of the function an element registered with `onLeave` holds, called when the runtime is about to remove the element
  * (see `LeaveHandler`): a single read tells whether the element waits before leaving.

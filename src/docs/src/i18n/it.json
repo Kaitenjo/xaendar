@@ -263,7 +263,7 @@
           },
           "callout3": {
             "heading": "Creato non vuol dire renderizzato",
-            "body": "Un elemento creato con <code>document.createElement</code> ha uno shadow root, ma vuoto: il template viene renderizzato al collegamento e rimosso alla disconnessione. L’ispettore qui sopra mostra i tre stati."
+            "body": "Un elemento creato con <code>document.createElement</code> ha uno shadow root, ma vuoto: il template viene renderizzato al collegamento e rimosso quando il framework distrugge l’elemento. L’ispettore qui sopra mostra i tre stati."
           },
           "callout4": {
             "heading": "I membri private e protected sono fuori portata",
@@ -408,7 +408,7 @@
         "leadLi3": "un effect per tenerlo allineato allo stato.",
         "drawingFromTheState": {
           "title": "Disegnare a partire dallo stato",
-          "p1": "Un effect creato in <code>afterRender</code> viene eseguito quando il template esiste, e di nuovo ogni volta che cambia un signal che legge. Viene eliminato quando il componente viene scollegato, e ricreato al collegamento successivo, con i nuovi elementi.",
+          "p1": "Un effect creato in <code>afterRender</code> viene eseguito quando il template esiste, e di nuovo ogni volta che cambia un signal che legge. Viene eliminato quando il framework distrugge il componente, e ricreato al render successivo, con i nuovi elementi; mentre il componente è sospeso, rimosso dal codice con le API del DOM, smette di osservare i signal, e gli elementi restano.",
           "example1": "Un canvas ridisegnato da un effect",
           "p2": "L’effect legge <code>values</code> e <code>color</code>, quindi ogni pulsante ridisegna il grafico esattamente una volta. Nient’altro nel componente sa del canvas."
         },
@@ -481,7 +481,7 @@
         },
         "destroying": {
           "title": "Distruggere",
-          "p1": "Un componente creato nel codice appartiene al componente, o alla direttiva, che l’ha creato: viene distrutto insieme a lui, quando quel componente viene scollegato o quella direttiva si ferma, dopo il loro <code>onDestroy</code>. Distruggerlo rimuove l’elemento, scollega i suoi input e i suoi eventi e distrugge le sue direttive. <code>destroy</code> sul riferimento lo fa prima, e non fa nulla quando è già fatto; rimuovere l’elemento con le API del DOM invece lo disconnette, ma lascia vivi i suoi binding finché chi l’ha creato non viene distrutto.",
+          "p1": "Un componente creato nel codice appartiene al componente, o alla direttiva, che l’ha creato: viene distrutto insieme a lui, quando il framework distrugge quel componente o quella direttiva si ferma, dopo il loro <code>onDestroy</code>. Distruggerlo rimuove l’elemento, scollega i suoi input e i suoi eventi e distrugge le sue direttive. <code>destroy</code> sul riferimento lo fa prima, e non fa nulla quando è già fatto; rimuovere l’elemento con le API del DOM invece lo sospende finché non viene reinserito, e lascia vivi i suoi binding finché chi l’ha creato non viene distrutto.",
           "example1": "Uno stack di notifiche create nel codice",
           "p2": "Ogni notifica riceve il suo testo come contenuto, proiettato nel suo slot, è legata a <code>urgent</code> con un gruppo condizionale, si distrugge quando il suo output <code>dismissed</code> viene emesso, ed è marcata da <code>NewestDirective</code> finché è la più recente: aggiungere una notifica sposta la direttiva, togliendola dalla precedente. Le notifiche ancora aperte vengono distrutte insieme allo stack, che nel suo <code>onDestroy</code> azzera soltanto il conteggio. Il listener di <code>dismissed</code> ha un corpo tra graffe: una arrow function che restituisce una chiamata su <code>notification</code> farebbe dipendere il tipo di <code>notification</code> da sé stesso, cosa che TypeScript rifiuta."
         },
@@ -862,7 +862,7 @@
       "lifecycle": {
         "eyebrow": "Componenti",
         "title": "Ciclo di vita",
-        "lead": "Un componente viene renderizzato quando il suo elemento viene collegato al documento, e smontato quando viene scollegato. Tre metodi facoltativi permettono di eseguire codice in quei momenti: <code>onInit</code>, <code>afterRender</code> e <code>onDestroy</code>. Vengono eseguiti a ogni collegamento e scollegamento, non una volta per elemento.",
+        "lead": "Un componente viene renderizzato quando il suo elemento viene collegato al documento la prima volta, e distrutto quando il framework lo rimuove: un ramo di <code>@if</code> che non vale più, una riga di <code>@for</code>, <code>destroy()</code> di un riferimento. Rimosso invece dal codice con le API del DOM (<code>remove()</code>, l’<code>append()</code> di una libreria che lo sposta), viene sospeso, e riprende una volta reinserito, senza renderizzare di nuovo. Cinque metodi facoltativi permettono di eseguire codice in quei momenti: <code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>, <code>onDisconnect</code> e <code>onConnect</code>.",
         "theHooks": {
           "title": "Gli hook",
           "th1": "Hook",
@@ -870,19 +870,30 @@
           "th3": "A cosa serve",
           "td1": "Una volta, quando l’elemento viene creato.",
           "td2": "Serve di rado: i campi vengono inizializzati qui comunque.",
-          "td3": "A ogni collegamento, prima del render.",
+          "td3": "A ogni render, prima di esso: al primo collegamento, e di nuovo dopo che il framework ha distrutto l’elemento.",
           "td4": "Effect, timer, listener su <code>window</code> o <code>document</code>.",
-          "td5": "A ogni collegamento, dopo il render.",
+          "td5": "A ogni render, dopo di esso.",
           "td6": "Lavoro sugli elementi del template: focus, misure, canvas, librerie di terze parti.",
-          "td7": "A ogni scollegamento, prima che il template venga rimosso.",
+          "td7": "Quando il framework rimuove l’elemento, prima che il template venga rimosso.",
           "td8": "Annullare ciò che <code>onInit</code> ha fatto fuori dal componente.",
-          "p1": "Gli effect creati con <code>this.effect()</code> non richiedono pulizia: vengono eliminati quando l’elemento viene scollegato, subito dopo <code>onDestroy</code>. La sequenza completa:"
+          "p1": "Gli effect creati con <code>this.effect()</code> non richiedono pulizia: vengono eliminati quando il framework distrugge l’elemento, subito dopo <code>onDestroy</code>, e smettono di osservare i signal mentre è sospeso. La sequenza completa:",
+          "td9": "Quando il codice rimuove l’elemento con le API del DOM, il che lo sospende.",
+          "td10": "Fermare ciò che <code>onInit</code> ha avviato fuori dal componente: timer, listener aggiunti a mano, observer.",
+          "td11": "Quando l’elemento viene reinserito dopo la sospensione.",
+          "td12": "Riavviare ciò che <code>onDisconnect</code> ha fermato."
         },
         "parentsAndChildren": {
           "title": "Padri e figli",
           "p1": "Un componente figlio viene collegato mentre il padre renderizza il proprio template, dopo che il padre ne ha legato gli input e i listener. Quindi il figlio esegue tutta la sua sequenza, da <code>onInit</code> ad <code>afterRender</code>, nel mezzo della sequenza del padre, vedendo già i valori legati.",
           "example1": "Gli hook di un padre e del suo figlio",
           "p2": "Aggiungi il padre e leggi il log dall’alto: il padre inizia, il figlio esegue tutti i suoi hook e il suo effect con l’etichetta legata, poi il padre finisce. Cambiare l’etichetta riesegue solo l’effect. Rimuovere il padre chiama <code>onDestroy</code> prima sul padre, poi sul figlio, ed elimina l’effect del figlio."
+        },
+        "movedWithDomApis": {
+          "title": "Spostato con le API del DOM",
+          "p1": "Codice esterno al framework può togliere un elemento dal documento e rimetterlo: una libreria che ordina una lista con il drag and drop, un router che tiene le sue viste, un semplice <code>insertBefore</code>. Niente distingue uno spostamento simile da una rimozione definitiva, quindi il componente viene sospeso invece che distrutto: il render, i figli e il loro stato restano, i suoi effect smettono di osservare i signal e i suoi listener su <code>window</code> e <code>document</code> vengono staccati. Reinserito, riprende: ogni effect i cui signal sono cambiati nel frattempo gira una volta, e niente viene renderizzato di nuovo.",
+          "example1": "Una card spostata tra due colonne",
+          "p2": "Clicca la card qualche volta, poi spostala: il conteggio resta, e il log mostra <code>onDisconnect</code> e <code>onConnect</code>, mai di nuovo <code>onInit</code>. Tolta dal documento, la card smette di contare i secondi, perché <code>onDisconnect</code> ne ferma l’intervallo; reinserita, riprende a contarli da dove si era fermata.",
+          "p3": "Un componente sospeso non è tenuto da niente fuori da sé, quindi uno mai reinserito viene raccolto come qualunque altro oggetto, senza il suo <code>onDestroy</code>: libera in <code>onDisconnect</code> ciò che <code>onInit</code> ha avviato fuori dal componente (un timer, un listener aggiunto a mano a <code>window</code>), e riavvialo in <code>onConnect</code>. Solo il framework distrugge: un componente creato da codice si distrugge con <code>destroy()</code> del suo riferimento."
         },
         "onTheServer": {
           "title": "Sul server",
@@ -897,16 +908,22 @@
           "callout4": {
             "heading": "Nessun attributeChangedCallback",
             "body": "Gli input non sono attributi, quindi la classe base non dichiara <code>observedAttributes</code>: leggi gli input in modo reattivo. Vedi <a href=\"#/it/components/inputs\">Input</a>."
+          },
+          "callout5": {
+            "heading": "Un componente sospeso cancellato dal suo blocco",
+            "body": "Quando il framework cancella il blocco che contiene un componente sospeso (il suo ramo di <code>@if</code> smette di valere mentre l’elemento è fuori dal documento), l’elemento non è lì da rimuovere: resta sospeso, senza più seguire i suoi input, e riprende così com’è se il codice lo reinserisce."
           }
         },
         "summary": {
           "title": "Riepilogo",
           "th1": "API",
           "th2": "Descrizione",
-          "td1": "Eseguito a ogni collegamento, prima del render.",
-          "td2": "Eseguito a ogni collegamento, dopo il render e l’avvio delle query sulla vista.",
-          "td3": "Eseguito a ogni scollegamento, prima che gli effect vengano eliminati e il template rimosso.",
-          "td4": "Un effect eliminato al prossimo scollegamento. Restituisce una funzione che lo elimina prima."
+          "td1": "Eseguito a ogni render, prima di esso.",
+          "td2": "Eseguito a ogni render, dopo di esso e l’avvio delle query sulla vista.",
+          "td3": "Eseguito quando il framework distrugge l’elemento, prima che gli effect vengano eliminati e il template rimosso.",
+          "td4": "Un effect eliminato quando il framework distrugge l’elemento, e sospeso con esso. Restituisce una funzione che lo elimina prima.",
+          "td5": "Eseguito quando il codice rimuove l’elemento con le API del DOM, il che lo sospende.",
+          "td6": "Eseguito quando l’elemento viene reinserito dopo la sospensione, una volta che i suoi effect osservano di nuovo i signal."
         }
       },
       "outputs": {
@@ -1024,9 +1041,9 @@
         },
         "events": {
           "title": "Gli eventi dell’host",
-          "p1": "<code>@HostListener('name')</code> su un metodo ascolta l’evento sull’elemento host, dalla connessione alla disconnessione. Il metodo riceve l’evento, il cui tipo TypeScript ricava dal nome (<code>KeyboardEvent</code> per <code>keydown</code>, <code>Event</code> per un output, che il parametro può restringere a <code>CustomEvent&lt;boolean&gt;</code>), oppure non prende parametri. Nell’interruttore i click chiamano <code>toggle</code>, compresi quelli sull’etichetta proiettata, e <code>onKey</code>, che ascolta gli eventi di tasto <code>keydown.space</code> e <code>keydown.enter</code>, trasforma Spazio e Invio in un cambio di stato. Le opzioni sono quelle di <code>addEventListener</code>: <code>capture</code>, <code>once</code> e <code>passive</code>.",
+          "p1": "<code>@HostListener('name')</code> su un metodo ascolta l’evento sull’elemento host, dal suo render finché il framework non lo distrugge. Il metodo riceve l’evento, il cui tipo TypeScript ricava dal nome (<code>KeyboardEvent</code> per <code>keydown</code>, <code>Event</code> per un output, che il parametro può restringere a <code>CustomEvent&lt;boolean&gt;</code>), oppure non prende parametri. Nell’interruttore i click chiamano <code>toggle</code>, compresi quelli sull’etichetta proiettata, e <code>onKey</code>, che ascolta gli eventi di tasto <code>keydown.space</code> e <code>keydown.enter</code>, trasforma Spazio e Invio in un cambio di stato. Le opzioni sono quelle di <code>addEventListener</code>: <code>capture</code>, <code>once</code> e <code>passive</code>.",
           "p2": "Il listener sente gli eventi nativi dell’host, gli eventi inviati su di esso, compresi gli output del componente, e gli eventi che risalgono dal suo contenuto. Dal suo shadow root escono solo gli eventi composed, come <code>click</code> e <code>keydown</code>: <code>change</code> e gli output dei figli restano dentro, e si ascoltano nel template. Vedi <a href=\"#/it/reference/api/core/HostListener\"><code>HostListener</code></a>.",
-          "p3": "Con il prefisso <code>window:</code> o <code>document:</code> il metodo ascolta la finestra o il documento, dalla connessione alla disconnessione dell’host: un menu che si chiude a un click altrove nella pagina, un layout che segue la dimensione della finestra. L’evento è tipizzato attraverso <code>WindowEventMap</code> e <code>DocumentEventMap</code>, e un parametro senza relazione con esso è un errore di tipo. Sul server non vengono ascoltati, come ogni listener, e l’event contract non li registra prima dell’hydration. Un evento di tasto indica il suo tasto come nei template: <code>document:keydown.escape</code> chiama il metodo solo per Esc (vedi <a href=\"#/it/templates/events\">Gestione degli eventi</a>)."
+          "p3": "Con il prefisso <code>window:</code> o <code>document:</code> il metodo ascolta la finestra o il documento, dal render dell’host finché il framework non lo distrugge, e non mentre è sospeso, rimosso dal codice con le API del DOM: un menu che si chiude a un click altrove nella pagina, un layout che segue la dimensione della finestra. L’evento è tipizzato attraverso <code>WindowEventMap</code> e <code>DocumentEventMap</code>, e un parametro senza relazione con esso è un errore di tipo. Sul server non vengono ascoltati, come ogni listener, e l’event contract non li registra prima dell’hydration. Un evento di tasto indica il suo tasto come nei template: <code>document:keydown.escape</code> chiama il metodo solo per Esc (vedi <a href=\"#/it/templates/events\">Gestione degli eventi</a>)."
         },
         "values": {
           "title": "Dai valori agli attributi",
@@ -1035,7 +1052,7 @@
         "timing": {
           "title": "Quando vengono applicati",
           "p1": "In un componente gli attributi, le classi e i listener vengono applicati dopo il render e dopo l’aggiornamento delle query, subito prima di <code>afterRender</code>: un getter può leggere una query, e <code>afterRender</code> trova l’host pronto, mentre <code>onInit</code> no. I cambiamenti dei signal vengono scritti un microtask dopo, come in ogni effetto.",
-          "p2": "Alla disconnessione tutto viene annullato: gli attributi e le classi del componente vengono tolti, tornando il valore che scrivono il template o le direttive, e i listener rimossi. Un componente spostato nel documento li perde, e li riottiene alla nuova connessione."
+          "p2": "Quando il framework distrugge il componente tutto viene annullato: gli attributi e le classi del componente vengono tolti, tornando il valore che scrivono il template o le direttive, e i listener rimossi. Un componente spostato dal codice con le API del DOM viene invece sospeso: li mantiene, e i suoi listener di <code>window:</code> e <code>document:</code> vengono staccati finché non viene reinserito."
         },
         "directives": {
           "title": "Nelle direttive custom",
@@ -1772,7 +1789,7 @@
           "p1Li3": "un elemento dato, come un element ref.",
           "p1End": "Un cambio del target lo sposta di nuovo, e <code>null</code>, un elemento che non c'è ancora, vale il body. Il target deve restare nel documento quanto l'elemento: rimosso, lo porta con sé, e un selettore viene cercato quando è dato, mai più dopo.",
           "example1": "Un pannello renderizzato nel body",
-          "p2": "L'elemento resta parte del suo template: i suoi binding, i suoi listener, i suoi effetti e le direttive che applica seguono il componente, e l'<code>@if</code> che lo contiene lo rimuove dal body, dopo la sua animazione d'uscita (<code>@@animation</code>, <code>onLeave</code>). Applicato da un binding condizionale che smette di applicarlo, torna al suo posto. Viene spostato in un <code>&lt;xd-portal&gt;</code>, un elemento normale con <code>display: contents</code>, il cui shadow root adotta i fogli di stile del componente: le regole del componente continuano a valere per lui, e per nient'altro del target. Con <code>moveBefore</code>, i componenti che contiene restano collegati, mantenendo il loro stato.",
+          "p2": "L'elemento resta parte del suo template: i suoi binding, i suoi listener, i suoi effetti e le direttive che applica seguono il componente, e l'<code>@if</code> che lo contiene lo rimuove dal body, dopo la sua animazione d'uscita (<code>@@animation</code>, <code>onLeave</code>). Applicato da un binding condizionale che smette di applicarlo, torna al suo posto. Viene spostato in un <code>&lt;xd-portal&gt;</code>, un elemento normale con <code>display: contents</code>, il cui shadow root adotta i fogli di stile del componente: le regole del componente continuano a valere per lui, e per nient'altro del target. Con <code>moveBefore</code>, i componenti che contiene restano collegati, mantenendo il loro stato. Rimosso dal codice con le API del DOM, il componente che contiene l'elemento toglie il contenitore dal target, finché non viene reinserito.",
           "p3": "Cambia ciò che dipende dal posto:",
           "p3Li1": "le proprietà che eredita, compresi <code>color</code>, <code>font</code> e le custom properties di un tema, arrivano dal target, quindi metti il tema su <code>:root</code>;",
           "p3Li2": "<code>:host</code> è l'<code>&lt;xd-portal&gt;</code>, quindi uno stato va sull'elemento come classe, non sull'host;",
@@ -3019,7 +3036,7 @@
         },
         "effectsOfAComponent": {
           "title": "Gli effetti di un componente",
-          "p1": "Componenti e direttive hanno il proprio <code>this.effect(fn, opzioni?)</code>. Funziona come <code>effect()</code>, ma l’effetto viene eliminato automaticamente quando il componente lascia la pagina. Crealo in <code>onInit</code> o in <code>afterRender</code>; si può creare anche nel costruttore o in un inizializzatore di campo, dove viene creato solo quando il componente viene inserito, dopo che gli input sono legati, prima di <code>onInit</code>, e di nuovo quando il componente viene reinserito dopo la rimozione: un elemento mai inserito non esegue nulla. Un <code>effect()</code> autonomo vive finché non viene chiamata la sua funzione di eliminazione, qualunque cosa accada al componente che lo ha creato. Sul server nessuno dei due viene eseguito mentre una pagina viene renderizzata: il codice dei componenti non vi crea effetti, e la funzione di eliminazione non fa nulla.",
+          "p1": "Componenti e direttive hanno il proprio <code>this.effect(fn, opzioni?)</code>. Funziona come <code>effect()</code>, ma l’effetto viene eliminato automaticamente quando il framework distrugge il componente, e smette di osservare i signal mentre il codice lo tiene fuori dalla pagina con le API del DOM. Crealo in <code>onInit</code> o in <code>afterRender</code>; si può creare anche nel costruttore o in un inizializzatore di campo, dove viene creato solo quando il componente viene inserito, dopo che gli input sono legati, prima di <code>onInit</code>, e di nuovo quando il componente viene reinserito dopo che il framework lo ha distrutto: un elemento mai inserito non esegue nulla. Un <code>effect()</code> autonomo vive finché non viene chiamata la sua funzione di eliminazione, qualunque cosa accada al componente che lo ha creato. Sul server nessuno dei due viene eseguito mentre una pagina viene renderizzata: il codice dei componenti non vi crea effetti, e la funzione di eliminazione non fa nulla.",
           "example1": "this.effect() contro effect()",
           "p2": "Aggiungi il figlio, aspetta qualche secondo e rimuovilo: l’effetto creato con <code>this.effect()</code> si ferma, quello autonomo continua a scrivere nel log — e a far avanzare l’orologio — finché non viene eliminato."
         },
@@ -3032,7 +3049,7 @@
         },
         "disposing": {
           "title": "Eliminare un effetto",
-          "p1": "Chiamare la funzione di eliminazione ferma l’effetto e rilascia ogni sottoscrizione. Un effetto si elimina una volta sola: chiamare di nuovo la funzione di eliminazione non fa nulla, <code>onCleanup</code> compresa, che l’effetto sia autonomo o legato con <code>this.effect()</code>. Quella di <code>this.effect()</code> non fa nulla neanche dopo che il componente o la direttiva non c’è più, perché lo scollegamento ha già eliminato l’effetto.",
+          "p1": "Chiamare la funzione di eliminazione ferma l’effetto e rilascia ogni sottoscrizione. Un effetto si elimina una volta sola: chiamare di nuovo la funzione di eliminazione non fa nulla, <code>onCleanup</code> compresa, che l’effetto sia autonomo o legato con <code>this.effect()</code>. Quella di <code>this.effect()</code> non fa nulla neanche dopo che il componente o la direttiva è stato distrutto, perché la distruzione ha già eliminato l’effetto.",
           "example1": "Eliminare due volte"
         },
         "errors": {
@@ -3279,7 +3296,7 @@
           "p1Li3": "il componente che è, con <code>@HostAttribute</code>.",
           "p1End": "Un attributo viene fuso per intero, con la precedenza di <code>class</code> e <code>style</code>: vince la sorgente più forte che ha un’opinione, il template, poi le direttive (prima le host directive, nell’ordine in cui il componente le dichiara, poi quelle del template, nell’ordine in cui compaiono, vincendo l’ultima), poi il componente. L’ordine in cui le sorgenti vengono applicate, o scrivono, non conta.",
           "example1": "Un ruolo scritto dal template, da una direttiva e dal componente",
-          "p2": "<code>null</code> e <code>undefined</code> non esprimono un’opinione: l’attributo passa alla sorgente sotto, e viene rimosso quando nessuna sorgente ne ha una, solo se l’aveva scritto il runtime. <code>false</code> è un valore: rimuove l’attributo anche quando lo scrive il componente, tranne sugli attributi <code>aria-*</code> ed enumerati, che ricevono <code>\"false\"</code>. Quando una sorgente sparisce (un ramo non più selezionato, una direttiva distrutta, il componente disconnesso) l’attributo riprende il valore delle sorgenti sotto.",
+          "p2": "<code>null</code> e <code>undefined</code> non esprimono un’opinione: l’attributo passa alla sorgente sotto, e viene rimosso quando nessuna sorgente ne ha una, solo se l’aveva scritto il runtime. <code>false</code> è un valore: rimuove l’attributo anche quando lo scrive il componente, tranne sugli attributi <code>aria-*</code> ed enumerati, che ricevono <code>\"false\"</code>. Quando una sorgente sparisce (un ramo non più selezionato, una direttiva distrutta, il componente distrutto) l’attributo riprende il valore delle sorgenti sotto.",
           "p3": "Un attributo scritto da una sola sorgente, quasi tutti, costa quanto prima: viene scritto direttamente, e lo stato della fusione viene tenuto solo per gli attributi che scrive un secondo livello. Il server applica la stessa precedenza e scrive il valore finale, che il browser adotta senza riscriverlo. Gli attributi che altro codice scrive sull’elemento non vengono tracciati."
         },
         "security": {

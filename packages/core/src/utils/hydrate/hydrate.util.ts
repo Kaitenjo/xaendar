@@ -83,15 +83,7 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   }
 
   const run = createRun(parentNode, parentContext, slot, nodeBlock, block, serverNodes);
-  const triggers = watchedTriggers(block.triggers, elements);
-  const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
-  run.interaction = triggers.includes('interaction');
-  run.prefetchInteraction = !!prefetch?.includes('interaction');
-  // An interaction fires through the events recorded
-  run.armed = armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, fire, run, parentContext);
-  if (prefetch) {
-    run.prefetchArmed = armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, prefetchModules, run, parentContext);
-  }
+  const triggers = arm(run, elements);
 
   if (block.prefetchWhen) {
     run.prefetchWhen = bindWhen(parentContext, checkPrefetchWhen, run, block.prefetchWhenReads);
@@ -111,6 +103,28 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
       queueMicrotask(() => run.active && interact(run));
     }
   }
+}
+
+/**
+ * Arms the triggers of a block waiting for them, the ones loading its modules included, on the elements the server
+ * rendered: an interaction fires through the events recorded instead.
+ *
+ * @param run - The block.
+ * @param elements - The elements the server rendered for the block.
+ * @returns The triggers firing the block, the elements they watch resolved.
+ */
+function arm(run: HydrateRun, elements: Element[]): readonly HydrateBlock['triggers'][number][] {
+  const { block, parentContext } = run;
+  const triggers = watchedTriggers(block.triggers, elements);
+  const prefetch = block.prefetch && watchedTriggers(block.prefetch, elements);
+  run.interaction = triggers.includes('interaction');
+  run.prefetchInteraction = !!prefetch?.includes('interaction');
+  run.armed = armTriggers(run.interaction ? triggers.filter(trigger => trigger !== 'interaction') : triggers, elements, fire, run, parentContext);
+  if (prefetch) {
+    run.prefetchArmed = armTriggers(run.prefetchInteraction ? prefetch.filter(trigger => trigger !== 'interaction') : prefetch, elements, prefetchModules, run, parentContext);
+  }
+
+  return triggers;
 }
 
 /**
@@ -143,7 +157,9 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
     prefetchInteraction: false,
     recorded: undefined,
     loaded: undefined,
-    dispose: disposeRun
+    dispose: disposeRun,
+    suspend: suspendRun,
+    resume: resumeRun
   };
   addCleanup(parentContext, run);
   return run;
@@ -160,6 +176,31 @@ function createRun(parentNode: HTMLElement, parentContext: _Context, slot: numbe
 function disposeRun(this: HydrateRun): void {
   this.active = false;
   disarm(this);
+}
+
+/**
+ * Disarms the triggers of a block waiting for them, as the component holding it is suspended (see `suspendScope`): an
+ * observer of the page watching its elements would hold the component for good.
+ *
+ * N.B. Deliberate, to save memory: a function of the module, as {@link disposeRun}.
+ *
+ * @param this - The block.
+ */
+function suspendRun(this: HydrateRun): void {
+  disarm(this);
+}
+
+/**
+ * Arms again the triggers of a block still waiting for them, as the component holding it resumes: a timer starts over.
+ * A block rendered in the browser, waiting only for its modules, has none.
+ *
+ * @param this - The block.
+ */
+function resumeRun(this: HydrateRun): void {
+  if (!this.fired && this.nodeBlock.marker !== undefined) {
+    disarm(this);
+    arm(this, elementsOf(this.serverNodes));
+  }
 }
 
 /**

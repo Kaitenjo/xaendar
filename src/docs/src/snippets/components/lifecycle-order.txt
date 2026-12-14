@@ -7,7 +7,17 @@ element connected to the document
  ├─ the view queries start observing the shadow root
  └─ afterRender()
 
-element disconnected from the document
+element removed by the framework (@if, @for, destroy() of a reference)
  ├─ onDestroy()
  ├─ the effects created with this.effect() are disposed and the template is removed
  └─ the view queries stop observing
+
+element removed by code with the DOM APIs (remove(), insertBefore(), append())
+ ├─ onDisconnect()
+ ├─ the effects stop watching the signals, the listeners of window and document leave
+ └─ the view queries stop observing; the template, the children and their state stay
+
+element inserted again after its suspension
+ ├─ the effects watch the signals again, those whose signals changed run once
+ ├─ the view queries start observing again
+ └─ onConnect()

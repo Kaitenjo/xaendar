@@ -193,7 +193,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 - Reach elements with a query (`@Query`, `@Query.ref`), and work on them in `afterRender` or in an effect reading the query: it runs again when the element appears or disappears (focus a field as soon as an `@if` renders it).
 - Draw (canvas, charts) in `this.effect` created in `afterRender`: it reruns when the signals it reads change.
 - `ResizeObserver`, `IntersectionObserver`, `MutationObserver`: connect in `afterRender`, disconnect in `onDestroy`; their callbacks write signals.
-- Listeners on `window` or `document`: add in `onInit`, remove in `onDestroy` with the same arrow-function field. Listeners in the template need no cleanup.
+- Listeners on `window` or `document`: prefer `@HostListener('window:…')`, which leaves by itself while the component is suspended. By hand: add in `onInit`, remove in `onDestroy` and in `onDisconnect`, add again in `onConnect`, with the same arrow-function field (a component removed with the DOM APIs is suspended, and runs `onDestroy` only if the framework destroys it). Listeners in the template need no cleanup.
 - Elements of other libraries that need object properties: create them in `afterRender` (`new VanillaGauge()`, so the import is kept and the element defined), append them to an element of the template, and set the properties in an effect.
 - Do not change bound attributes imperatively (`classList.add` on a bound `class` is lost at the next update): change the state instead.
 

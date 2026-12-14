@@ -13,7 +13,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, getNodeStrategy, setNodeStrategy } = await import('../context/context.util');
+const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, getNodeStrategy, resumeScope, setNodeStrategy, suspendScope } = await import('../context/context.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _renderElement } = await import('../render-element/render-element.util');
@@ -264,6 +264,47 @@ describe('_hydrate', () => {
 
       expect(content).toHaveBeenCalledOnce();
       expect(clicks).toHaveBeenCalledOnce();
+    });
+
+    it('disarms its triggers while the component holding it is suspended, and arms them again as it resumes', async () => {
+      const parent = parse('<!--xd-h--><button>x</button><!--/xd-h-->');
+      const content = block('button');
+      const root = createRoot(new ClaimNodes('x-host'));
+      _hydrate(parent, root, null, { triggers: ['hover'], content });
+
+      suspendScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).not.toHaveBeenCalled();
+
+      resumeScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).toHaveBeenCalledOnce();
+
+      // Fired, it arms nothing more
+      suspendScope(root);
+      resumeScope(root);
+      parent.querySelector('button')!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await flush();
+      expect(content).toHaveBeenCalledOnce();
+    });
+
+    it('arms no trigger as the component resumes for a block rendered in the browser waiting for its modules', async () => {
+      const parent = parse('');
+      const root = createRoot();
+      let loaded: () => void = () => undefined;
+      const load = vi.fn(() => new Promise<void>(resolve => { loaded = resolve; }));
+      const content = block('b');
+      _hydrate(parent, root, null, { triggers: ['hover'], load, content });
+
+      suspendScope(root);
+      resumeScope(root);
+      loaded();
+      await flush();
+
+      expect(load).toHaveBeenCalledOnce();
+      expect(content).toHaveBeenCalledOnce();
     });
 
     it('hydrates when the pointer moves over the content', async () => {

@@ -44,6 +44,16 @@ export function testsDeferBlocks(): boolean {
 }
 
 /**
+ * Tells whether the tests render the `@defer` blocks by hand, so that a block never arms its triggers, not even when the
+ * component holding it resumes.
+ *
+ * @returns `true` while the behavior is `manual`.
+ */
+export function rendersDeferBlocksByHand(): boolean {
+  return behavior === 'manual';
+}
+
+/**
  * Registers a `@defer` block in the tests, which find it by the component whose template declares it, until its context
  * is destroyed: wherever it renders, in the shadow root of the component, in an element `@@portal` moved into another
  * root, or in another component rendering a template of the first one. Called only in the tests (see

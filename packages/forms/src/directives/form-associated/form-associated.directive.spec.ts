@@ -131,7 +131,8 @@ describe('FormAssociatedDirective', () => {
     let given = 0;
     const { element } = createField(field => field.form.setValue(given++ ? other : field.value));
     document.body.appendChild(element);
-    element.remove();
+    // Destroyed by the framework, it connects again from its `onInit`: removed with the DOM APIs, it would resume instead
+    core._removeNode(document.body, element);
     document.body.appendChild(element);
     other.set('typed');
 

@@ -30,4 +30,8 @@ export type LeavingNode = {
    * Removes the node at once: the scope holding the block is cleared.
    */
   dispose(): void;
+  /**
+   * Removes the node at once, as the component holding it is suspended: a suspended component holds no timer.
+   */
+  suspend(): void;
 };

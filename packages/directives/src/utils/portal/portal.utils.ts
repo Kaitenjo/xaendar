@@ -1,4 +1,4 @@
-import { _placeNode, _releasePlacedNode } from '@xaendar/core';
+import { _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
 import type { OpenPortal } from '../../types/open-portal.type';
 
 /**
@@ -59,10 +59,34 @@ export function closePortal(element: Element, { holder, placeholder }: OpenPorta
       move(parent, element, placeholder);
     }
 
-    holder.remove();
+    detach(holder);
   }
 
-  placeholder.remove();
+  detach(placeholder);
+}
+
+/**
+ * Suspends a portal, as the component holding the element is removed with the DOM APIs: the holder leaves the target
+ * the same way, suspending the components it holds, so that the element is not left shown, and the target does not
+ * hold the component, if it is never inserted again.
+ *
+ * @param holder - The holder.
+ */
+export function suspendPortal(holder: HTMLElement): void {
+  holder.remove();
+}
+
+/**
+ * Resumes a portal, as the component holding the element is inserted again: the holder goes back to the end of the
+ * target, resuming the components it holds.
+ *
+ * @param holder - The holder.
+ * @param target - The target.
+ */
+export function resumePortal(holder: HTMLElement, target: Element): void {
+  if (!holder.isConnected) {
+    target.append(holder);
+  }
 }
 
 /**
@@ -104,8 +128,21 @@ export function resolvePortalTarget(target: Element | string | null | undefined)
 }
 
 /**
+ * Removes a node of the portal as the framework removes its nodes, destroying the components it holds instead of
+ * suspending them (see `_removeNode`).
+ *
+ * @param node - The holder or the placeholder.
+ */
+function detach(node: Node): void {
+  const parent = node.parentNode;
+  if (parent) {
+    _removeNode(parent, node);
+  }
+}
+
+/**
  * Inserts a node into another one, moving it with `moveBefore` where the browser has it and the node is in the document,
- * so that the components it holds are not disconnected, which would destroy and render them again.
+ * so that the components it holds are not disconnected, which would suspend them and resume them.
  *
  * @param parent - The new parent.
  * @param node - The node.

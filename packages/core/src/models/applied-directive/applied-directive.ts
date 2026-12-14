@@ -1,4 +1,4 @@
-import { DIRECTIVE_DISCONNECT } from '../../costants';
+import { DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_SUSPEND } from '../../costants';
 import { _removeAppliedDirective } from '../../utils/applied-directives/applied-directives.util';
 import { forgetLeave } from '../../utils/leave/leave.util';
 import type { CustomDirective } from '../custom-directive/custom-directive';
@@ -36,5 +36,24 @@ export class AppliedDirective {
       _removeAppliedDirective(directive.element, directive);
       forgetLeave(directive);
     }
+  }
+
+  /**
+   * Suspends the directive, as the component holding its element is suspended (see `suspendScope`): runs its
+   * `onDisconnect`. Its effects, among the cleanups of the context, are suspended by the context.
+   *
+   * @throws The error of the `onDisconnect` of the directive.
+   */
+  public suspend(): void {
+    this._directive[DIRECTIVE_SUSPEND]();
+  }
+
+  /**
+   * Resumes the directive, as the component holding its element resumes: runs its `onConnect`.
+   *
+   * @throws The error of the `onConnect` of the directive.
+   */
+  public resume(): void {
+    this._directive[DIRECTIVE_RESUME]();
   }
 }

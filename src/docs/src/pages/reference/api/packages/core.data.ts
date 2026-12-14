@@ -392,7 +392,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomElement',
       kind: 'class',
-      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  onDestroy?(): void;\n}',
+      signature: 'class CustomElement extends HTMLElement {\n  readonly hostDirectives: HostDirectives;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'hostDirectives',
@@ -414,6 +414,16 @@ export const CORE_API: ApiPackage = {
           name: 'onDestroy',
           group: 'methods',
           signature: 'onDestroy?(): void'
+        },
+        {
+          name: 'onDisconnect',
+          group: 'methods',
+          signature: 'onDisconnect?(): void'
+        },
+        {
+          name: 'onConnect',
+          group: 'methods',
+          signature: 'onConnect?(): void'
         },
         {
           name: 'effect',
@@ -438,7 +448,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'CustomDirective',
       kind: 'class',
-      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n}',
+      signature: 'abstract class CustomDirective<T extends Element = Element> {\n  get element(): T;\n  onInit?(): void;\n  afterRender?(): void;\n  effect(fn: () => void, options?: EffectOptions): () => void;\n  createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: CreateComponentOptionsWithOptionalTarget<Component, Directives>): ComponentRef<Component>;\n  dispatchEvent(event: CustomEvent): boolean;\n  onDestroy?(): void;\n  onDisconnect?(): void;\n  onConnect?(): void;\n}',
       members: [
         {
           name: 'element',
@@ -460,6 +470,16 @@ export const CORE_API: ApiPackage = {
           name: 'onDestroy',
           group: 'methods',
           signature: 'onDestroy?(): void'
+        },
+        {
+          name: 'onDisconnect',
+          group: 'methods',
+          signature: 'onDisconnect?(): void'
+        },
+        {
+          name: 'onConnect',
+          group: 'methods',
+          signature: 'onConnect?(): void'
         },
         {
           name: 'effect',

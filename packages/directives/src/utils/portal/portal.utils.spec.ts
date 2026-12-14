@@ -1,7 +1,35 @@
 // @vitest-environment happy-dom
-import { _releasePlacedNode } from '@xaendar/core';
+import { _defineRender, _releasePlacedNode, _scope, CustomElement, WebComponent } from '@xaendar/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closePortal, movePortal, openPortal, PORTAL_TAG, resolvePortalTarget } from './portal.utils';
+import { closePortal, movePortal, openPortal, PORTAL_TAG, resolvePortalTarget, resumePortal, suspendPortal } from './portal.utils';
+
+let counter = 0;
+
+/**
+ * Creates a component recording its destruction, its suspension and its resumption.
+ */
+function createComponent() {
+  const calls: string[] = [];
+  const selector = `x-portal-${counter++}`;
+
+  @WebComponent({ selector, templateUrl: './x.html' })
+  class Component extends CustomElement {
+    public onDestroy(): void {
+      calls.push('destroy');
+    }
+
+    public onDisconnect(): void {
+      calls.push('disconnect');
+    }
+
+    public onConnect(): void {
+      calls.push('connect');
+    }
+  }
+  _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+
+  return { element: document.createElement(selector), calls };
+}
 
 /**
  * Renders an element in the shadow root of a host adopting a stylesheet, as a component renders it.
@@ -94,6 +122,15 @@ describe('closePortal', () => {
     expect(document.body.childNodes).toHaveLength(0);
   });
 
+  it('destroys the components of the holder it removes, as the framework removes its nodes', () => {
+    const { element, calls } = createComponent();
+    const portal = openPortal(element, document.body);
+
+    closePortal(element, portal);
+
+    expect(calls).toEqual(['destroy']);
+  });
+
   it('leaves the holder to the scope that took charge of it, removing only the placeholder', () => {
     const { root, element } = renderInComponent();
     const portal = openPortal(element, document.body);
@@ -104,6 +141,27 @@ describe('closePortal', () => {
 
     expect(root.childNodes).toHaveLength(0);
     expect(portal.holder.parentNode).toBe(document.body);
+  });
+});
+
+describe('suspendPortal and resumePortal', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('takes the holder out of the target, suspending its components, and puts it back at the end of the target, resuming them', () => {
+    const { element, calls } = createComponent();
+    const target = document.body.appendChild(document.createElement('section'));
+    const { holder } = openPortal(element, target);
+
+    suspendPortal(holder);
+    expect(holder.isConnected).toBe(false);
+    target.append(document.createElement('p'));
+    resumePortal(holder, target);
+    resumePortal(holder, target);
+
+    expect(target.lastChild).toBe(holder);
+    expect(calls).toEqual(['disconnect', 'connect']);
   });
 });
 

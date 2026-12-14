@@ -190,6 +190,42 @@ describe('NativeFieldTarget', () => {
     document.body.replaceChildren();
   });
 
+  it('stops following the radios of its group and its attributes while suspended, following them again where it is once resumed', async () => {
+    const first = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    first.innerHTML = '<input type="radio" name="size" value="s" required><input type="radio" name="size" value="m">';
+    const second = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    second.innerHTML = '<input type="radio" name="size" value="m">';
+    const [small, medium] = first.querySelectorAll('input');
+    const [moved] = second.querySelectorAll('input');
+    const target = new NativeFieldTarget(small);
+    await flush();
+    const runs = vi.fn(() => target.ownErrors());
+    effect(runs);
+    const change = (input: HTMLInputElement) => input.dispatchEvent(new Event('change', { bubbles: true }));
+
+    target.suspend();
+    medium.checked = true;
+    change(medium);
+    small.setAttribute('disabled', '');
+    await flush();
+    expect(runs).toHaveBeenCalledOnce();
+
+    second.appendChild(small);
+    small.removeAttribute('disabled');
+    target.resume();
+    await flush();
+    expect(runs).toHaveBeenCalledTimes(2);
+    change(medium);
+    await flush();
+    expect(runs).toHaveBeenCalledTimes(2);
+    change(moved);
+    await flush();
+    expect(runs).toHaveBeenCalledTimes(3);
+
+    target.destroy();
+    document.body.replaceChildren();
+  });
+
   it('has no custom states to write', () => {
     const input = document.createElement('input');
 

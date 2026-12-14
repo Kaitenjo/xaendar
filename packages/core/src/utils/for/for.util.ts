@@ -11,6 +11,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import { blockAnchor, blockParent, clear, clearAbandoned, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { _creatingRow } from '../portable/portable.util';
 
 /**
@@ -393,7 +394,7 @@ function abandonUpdate(parentContext: _Context, container: number, parentNode: H
   firstNode = null;
   lastNode = null;
   for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
-    parentNode.removeChild(node);
+    _removeNode(parentNode, node);
   }
 
   for (let i = 0; i < sources.length; i++) {
@@ -429,7 +430,7 @@ function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empt
     parentContext[container + CONTENT] = empty(parentNode, parentContext, anchor, getNodeStrategy(parentContext));
   } catch (error) {
     for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== anchor; node = before ? before.nextSibling : parentNode.firstChild) {
-      parentNode.removeChild(node);
+      _removeNode(parentNode, node);
     }
 
     throw error;

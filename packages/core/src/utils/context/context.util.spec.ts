@@ -12,7 +12,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { closeTryScope, openTryScope } from '../try-scope/try-scope.util';
-import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, endBlockRender, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, setNodeStrategy, startBlockRender, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
+import { _declare, _placeNode, _read, _releasePlacedNode, _scope, _set, addCleanup, addOwnCleanup, bindingsBase, clear, clearInline, containerSlot, createAnchor, ELEMENT_LAYOUT, EMPTY_LAYOUT, endBlockRender, forEachChild, forEachInline, getNodeStrategy, goesWithLeaving, isLeaving, LEAVE_TIMEOUT, markLeavingScope, mountNode, moveTo, nextStaying, nodesEnd, propagate, refresh, removeCleanup, renderInline, resumeScope, setNodeStrategy, startBlockRender, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode, update, withoutLeaving } from './context.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -1771,5 +1771,154 @@ describe('leaving', () => {
     expect(handler.mock.calls).toEqual([[first.element], [second.element]]);
     clear(first.holder);
     clear(second.holder);
+  });
+});
+
+describe('suspendScope and resumeScope', () => {
+  /**
+   * A scope holding the slot of a binding, then three containers.
+   */
+  const SITE_HOLDER: _ScopeLayout = { size: HEADER + 1 + 3 * CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, sites: [{ update: vi.fn(), effect: 0 }], containers: HEADER + 1 };
+
+  /**
+   * Binds the effect of a scope reading a signal, recording its runs.
+   */
+  function watch(scope: _Context, signal: Signal.State<number>, runs: number[], reads?: number[]): void {
+    _bindEffect(scope, (state: Signal.State<number>) => runs.push(state.get()), signal, undefined, undefined, reads);
+  }
+
+  it('suspends the effects of a scope and of every scope it holds, keeping its nodes, then resumes them, running the ones whose signals changed', async () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const scope = _scope(null, SITE_HOLDER);
+    _bindSite(scope, { update: (_scope: _Context, target: number[]) => target.push(signal.get()), effect: 0 }, runs);
+    const listener = vi.fn();
+    addCleanup(scope, listener);
+    watch(scope, signal, runs);
+    watch(scope, signal, runs, [0]);
+    // A binding reading a variable and no signal keeps no effect
+    _bindEffect(scope, () => undefined, null, undefined, undefined, [0]);
+    const child = addChild(scope, _scope(scope, EMPTY_LAYOUT));
+    watch(child, signal, runs);
+    const rows = [_scope(scope, EMPTY_LAYOUT), _scope(scope, EMPTY_LAYOUT)];
+    const slot = containerSlot(scope, 1);
+    scope[slot] = rows;
+    scope[slot + KEYS] = ['a', 'b'];
+    rows.forEach(row => watch(row, signal, runs));
+    const held = _scope(null, EMPTY_LAYOUT);
+    watch(held, signal, runs);
+    addCleanup(scope, { scope: held });
+    const plain = { dispose: vi.fn() };
+    const resumable = { dispose: vi.fn(), suspend: vi.fn(), resume: vi.fn() };
+    addCleanup(scope, plain);
+    addCleanup(scope, resumable);
+    runs.length = 0;
+
+    suspendScope(scope);
+    expect(Signal.subtle.hasSinks(signal)).toBe(false);
+    expect(resumable.suspend).toHaveBeenCalledOnce();
+    signal.set(1);
+    await flush();
+    expect(runs).toEqual([]);
+
+    resumeScope(scope);
+    expect(runs).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(resumable.resume).toHaveBeenCalledOnce();
+    expect(listener).not.toHaveBeenCalled();
+    expect(plain.dispose).not.toHaveBeenCalled();
+    signal.set(2);
+    await flush();
+    expect(runs).toHaveLength(14);
+    clear(scope);
+  });
+
+  it('suspends and resumes the bindings and the cleanups of a branch rendered inline into the scope', () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const layout: _ScopeLayout = { size: HEADER + 4 + CONTAINER_SLOTS, nodes: HEADER, bindings: HEADER, sites: [], containers: HEADER + 4 };
+    const scope = _scope(null, layout);
+    const site: BindingSite = { update: (_scope: _Context, target: number[]) => target.push(signal.get()), effect: 1 };
+    const branch: Branch & InlineBranch = {
+      block: (_parentNode, context) => {
+        _bindSite(context, site, runs);
+        watch(context, signal, runs);
+        return undefined;
+      },
+      base: HEADER, size: 4, nodes: [], sites: [site], cleanup: 3
+    };
+    renderInline(scope, branch, document.createElement('div'), null, CREATE_NODES);
+    scope[HEADER + 4] = branch;
+    const bare: Branch & InlineBranch = { block: () => undefined, base: HEADER, size: 0, nodes: [] };
+    const other = _scope(null, layout);
+    other[HEADER + 4] = bare;
+    runs.length = 0;
+
+    suspendScope(scope);
+    suspendScope(other);
+    signal.set(1);
+    expect(Signal.subtle.hasSinks(signal)).toBe(false);
+    resumeScope(scope);
+    resumeScope(other);
+
+    expect(runs).toEqual([1, 1]);
+    clearInline(scope, branch, true, null);
+  });
+
+  it('removes at once a node leaving, held by a scope suspended', () => {
+    const scope = _scope(null, ELEMENT_HOLDER);
+    const parent = document.createElement('div');
+    const child = _scope(scope, layoutOf([], 1));
+    const node = document.createElement('p');
+    mountNode(node, parent, child, null, HEADER);
+    (node as unknown as Record<symbol, LeaveHandler>)[LEAVE_HANDLER] = () => new Promise<void>(() => undefined);
+    markLeavingScope(child);
+    clear(child, true, scope);
+    expect(node.parentNode).toBe(parent);
+
+    suspendScope(scope);
+
+    expect(node.parentNode).toBeNull();
+    expect(scope[CLEANUP]).toBeNull();
+    resumeScope(scope);
+    clear(scope);
+  });
+
+  it('reports the error of an effect or of an object resuming, and of an object suspending, the others going on', async () => {
+    const signal = new Signal.State(0);
+    const runs = new Array<number>();
+    const scope = _scope(null, EMPTY_LAYOUT);
+    const error = new Error('resume');
+    _bindEffect(scope, (state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    }, signal);
+    _bindEffect(scope, (state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    }, signal, undefined, undefined, [0]);
+    addCleanup(scope, { dispose: () => undefined, suspend: () => { throw error; }, resume: () => { throw error; } });
+    watch(scope, signal, runs);
+    _bindSite(scope, { update: (_scope: _Context, state: Signal.State<number>) => {
+      if (state.get() === 1) {
+        throw error;
+      }
+    } }, signal);
+    const tasks = new Array<() => void>();
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => { tasks.push(task); });
+
+    try {
+      suspendScope(scope);
+      signal.set(1);
+      resumeScope(scope);
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(runs).toEqual([0, 1]);
+    expect(tasks).toHaveLength(5);
+    tasks.forEach(task => expect(task).toThrow(error));
+    clear(scope);
   });
 });

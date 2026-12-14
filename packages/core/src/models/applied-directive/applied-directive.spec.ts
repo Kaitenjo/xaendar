@@ -58,4 +58,28 @@ describe('AppliedDirective', () => {
     expect(_getAppliedDirectives(element, Tooltip)).toBeUndefined();
     expect(leaveOf(element)).toBeUndefined();
   });
+
+  it('invokes the onDisconnect and the onConnect of the directive as the component holding its element is suspended and resumes, keeping it', () => {
+    const calls = new Array<string>();
+    const directive = new class extends Tooltip {
+      public onDisconnect(): void {
+        calls.push('onDisconnect');
+      }
+
+      public onConnect(): void {
+        calls.push('onConnect');
+      }
+    }();
+    const element = apply(directive);
+    const applied = new AppliedDirective(directive);
+
+    applied.suspend();
+    applied.resume();
+
+    expect(calls).toEqual(['onDisconnect', 'onConnect']);
+    expect(directive.destroyed).not.toHaveBeenCalled();
+    expect(_getAppliedDirectives(element, Tooltip)).toEqual([directive]);
+    new AppliedDirective(new Tooltip()).suspend();
+    new AppliedDirective(new Tooltip()).resume();
+  });
 });

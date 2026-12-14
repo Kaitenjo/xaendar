@@ -10,6 +10,7 @@ import { createNamespacedElement } from '../create-element/create-element.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
 import { reportError } from '../report-error/report-error.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
@@ -403,7 +404,7 @@ export class ClaimNodes implements NodeStrategy {
    */
   private _remove(parentNode: Node, node: Node): void {
     this._positions.set(parentNode, node.nextSibling);
-    parentNode.removeChild(node);
+    _removeNode(parentNode, node);
   }
 
   /**

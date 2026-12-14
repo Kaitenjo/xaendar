@@ -230,8 +230,43 @@ function defineEffectClass() {
           Signal.subtle.untrack(onCleanup);
         }
       } finally {
-        watcher.unwatch(this);
+        // Suspended, it is no longer watched (see `suspend`)
+        if (Signal.subtle.hasSinks(this)) {
+          watcher.unwatch(this);
+        }
       }
+    }
+
+    /**
+     * Suspends the effect, as the component holding it leaves the document: it stops watching, severing the dependency
+     * chain, so that nothing holds it nor runs it, a run already queued included, but keeps its watcher, so that
+     * {@link resume} watches it again. `onCleanup` is not called: the effect is not over. An effect disposed or suspended
+     * already is left as it is.
+     *
+     * N.B. Deliberate, to save memory: the effect keeps no flag, a suspended one being the one keeping its watcher
+     * without being watched, which the signal tells (`hasSinks`): nothing else reads an effect. Do not add a field.
+     */
+    public suspend(): void {
+      if (this._watcher && Signal.subtle.hasSinks(this)) {
+        this._watcher.unwatch(this);
+      }
+    }
+
+    /**
+     * Resumes a suspended effect, as the component holding it is inserted again: it watches it again, then reads it, so
+     * that the callback runs at once, untracked by a computation running around it, when a signal it read changed while
+     * it was suspended, and only then. An effect disposed or watched already is left as it is.
+     *
+     * @throws The exception thrown by the run: the effect stays watched, as one whose run throws in the queue does.
+     */
+    public resume(): void {
+      const watcher = this._watcher;
+      if (!watcher || Signal.subtle.hasSinks(this)) {
+        return;
+      }
+
+      watcher.watch(this);
+      Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
     }
   };
 }

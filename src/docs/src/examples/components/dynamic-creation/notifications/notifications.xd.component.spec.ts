@@ -1,3 +1,4 @@
+import { createFixture } from '@xaendar/core/testing';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NotificationComponent } from './notification.xd.component';
 import { NotificationsComponent } from './notifications.xd.component';
@@ -78,14 +79,28 @@ describe('NotificationsComponent', () => {
   });
 
   it('destroys the notifications still open along with it', async () => {
+    const fixture = createFixture(NotificationsComponent);
+    const element = fixture.element;
+    await flush();
+    element.add();
+    const stack = element.shadowRoot!.querySelector('.stack')!;
+
+    fixture.destroy();
+
+    expect(stack.children).toHaveLength(0);
+    expect(element.open()).toBe(0);
+  });
+
+  it('keeps the notifications still open while code moves it with the DOM APIs, suspended then resumed', async () => {
     const element = mount();
     await flush();
     element.add();
     const stack = element.shadowRoot!.querySelector('.stack')!;
 
     element.remove();
+    document.body.append(element);
 
-    expect(stack.children).toHaveLength(0);
-    expect(element.open()).toBe(0);
+    expect(stack.children).toHaveLength(1);
+    expect(element.open()).toBe(1);
   });
 });

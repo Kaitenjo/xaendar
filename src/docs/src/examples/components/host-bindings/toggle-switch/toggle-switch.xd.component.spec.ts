@@ -101,21 +101,21 @@ describe('ToggleSwitchComponent', () => {
     expect(attributesOf(wifi)).toMatchObject({ locked: null, disabled: 'false', tabindex: '0' });
   });
 
-  it('removes the attributes, the class and the listeners when disconnected, and binds them again when connected', async () => {
-    const { airplane } = mount();
+  it('keeps the attributes, the class and the listeners when code moves it with the DOM APIs, writing again the changes it missed', async () => {
+    const { element, airplane } = mount();
     airplane.click();
     await flush();
     const parent = airplane.parentNode!;
 
     airplane.remove();
-    expect(attributesOf(airplane)).toEqual({ role: null, checked: null, disabled: null, tabindex: null, locked: null, on: false });
-    airplane.click();
-    expect(airplane.on()).toBe(true);
-
-    parent.append(airplane);
-    expect(attributesOf(airplane)).toMatchObject({ role: 'switch', checked: 'true', on: true });
+    expect(attributesOf(airplane)).toEqual({ role: 'switch', checked: 'true', disabled: 'false', tabindex: '0', locked: null, on: true });
     airplane.click();
     await flush();
     expect(airplane.on()).toBe(false);
+    expect(attributesOf(airplane)).toMatchObject({ checked: 'true' });
+
+    parent.append(airplane);
+    expect(attributesOf(airplane)).toMatchObject({ role: 'switch', checked: 'false', on: false });
+    element.remove();
   });
 });

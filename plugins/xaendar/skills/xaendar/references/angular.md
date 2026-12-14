@@ -19,7 +19,7 @@
 | `linkedSignal` | `computed(previous => …, { writable: true })`: settable, reset when a signal it reads changes, the callback receiving the previous value; no `{ source, computation }` form (read the source in the callback) |
 | `viewChild`, `viewChild.required`, `viewChildren` | `@Query`, `@Query.required`, `@Query.all`, `@Query.ref('name')` on `accessor x!: QuerySignal<…>`, read as `x()` in the template |
 | `contentChild`, `contentChild.required`, `contentChildren` | `@Query.content`, `@Query.contentRequired`, `@Query.contentAll`: the content passed to the component (its light DOM), whether a slot renders it or not; `{ descendants }` with the same defaults (`true` for the single ones, `false` for `@Query.contentAll`); `[slot="x"]` in the selector for the content of a slot; read as `x()` in the template |
-| `ngOnInit`, `ngAfterViewInit`, `ngOnDestroy` | `onInit`, `afterRender`, `onDestroy`: run at every connection and disconnection |
+| `ngOnInit`, `ngAfterViewInit`, `ngOnDestroy` | `onInit`, `afterRender`, `onDestroy`: run at every render and when the framework destroys the component; a component moved or removed with the DOM APIs is suspended instead (`onDisconnect`), then resumed (`onConnect`), as a detached and reattached view |
 | `ngOnChanges` | read the inputs reactively: `computed`, `this.effect` |
 | attribute directive | `@Directive({ selector: 'appX' })` on a class extending `CustomDirective<E>`, applied with `@@appX(...)` |
 | structural directive (`*ngIf`-like) | a class extending `StructuralDirective` with `shouldRender()`, applied with `*appX(...)` |

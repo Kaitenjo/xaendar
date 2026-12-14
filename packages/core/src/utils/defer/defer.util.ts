@@ -11,7 +11,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
 import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
-import { registerDeferBlock, testsDeferBlocks } from '../defer-testing/defer-testing.util';
+import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTriggers, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
@@ -82,7 +82,9 @@ export function _defer(parentNode: HTMLElement, parentContext: _Context, referen
     settled: false,
     state: 'placeholder',
     loaded: undefined,
-    dispose: disposeRun
+    dispose: disposeRun,
+    suspend: suspendRun,
+    resume: resumeRun
   };
 
   addCleanup(parentContext, run);
@@ -144,6 +146,31 @@ function disposeRun(this: DeferRun): void {
 }
 
 /**
+ * Disarms the triggers of a block, as the component holding it is suspended (see `suspendScope`): an observer of the
+ * page watching its elements would hold the component for good.
+ *
+ * N.B. Deliberate, to save memory: a function of the module, as {@link disposeRun}.
+ *
+ * @param this - The block.
+ */
+function suspendRun(this: DeferRun): void {
+  disarm(this);
+}
+
+/**
+ * Arms again the triggers of a block still waiting for them, as the component holding it resumes: a timer starts over.
+ *
+ * @param this - The block.
+ */
+function resumeRun(this: DeferRun): void {
+  // Rendered by hand by the tests, it never armed them
+  if (!rendersDeferBlocksByHand()) {
+    disarm(this);
+    arm(this);
+  }
+}
+
+/**
  * Disarms the triggers of a block, the ones loading its modules included.
  *
  * @param run - The block.
@@ -158,12 +185,13 @@ function disarm(run: DeferRun): void {
 
 /**
  * Arms the triggers of a block, once the template holding it is rendered, so that the element refs they name are
- * initialized. The elements of the `@placeholder` are collected only for the triggers watching them.
+ * initialized, and again when the component holding it resumes (see `DeferRun.resume`). The elements of the `@placeholder` are collected only for the triggers watching them.
  *
  * @param run - The block.
  */
 function arm(run: DeferRun): void {
-  if (!run.active || run.fired) {
+  // Armed already by its component resuming before the microtask arming it ran
+  if (!run.active || run.fired || run.armed || run.prefetchArmed) {
     return;
   }
 

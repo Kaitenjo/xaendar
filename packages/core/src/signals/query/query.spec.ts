@@ -352,14 +352,14 @@ describe('createQuerySignal', () => {
     await flush();
     expect(signal()).toEqual([]);
 
-    // Rendered again, its shadow root is emptied
+    // Suspended, it keeps its shadow root, read again as it resumes
     document.body.appendChild(element);
     await flush();
-    expect(signal()).toEqual([]);
+    expect(signal()).toHaveLength(1);
 
     element.shadowRoot!.append(document.createElement('span'));
     await flush();
-    expect(signal()).toHaveLength(1);
+    expect(signal()).toHaveLength(2);
     element.remove();
   });
 

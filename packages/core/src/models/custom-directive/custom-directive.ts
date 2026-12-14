@@ -1,5 +1,5 @@
 import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_STAGE, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
@@ -158,6 +158,23 @@ export abstract class CustomDirective<T extends Element = Element> {
   }
 
   /**
+   * Suspends the directive, invoked as the component holding its element is removed from the document with the DOM APIs:
+   * invokes `onDisconnect`, if declared, while the runtime suspends the effects created via {@link effect}, which keep
+   * what they did.
+   */
+  public [DIRECTIVE_SUSPEND](): void {
+    this.onDisconnect?.();
+  }
+
+  /**
+   * Resumes the directive, invoked as the component holding its element is inserted again after its suspension:
+   * invokes `onConnect`, if declared, once the runtime resumed the effects created via {@link effect}.
+   */
+  public [DIRECTIVE_RESUME](): void {
+    this.onConnect?.();
+  }
+
+  /**
    * Disconnects the directive, invoked by the template runtime when its context is destroyed,
    * before the effects created via {@link effect} are disposed by the clearing of the context.
    * Invokes `onDestroy`, if declared.
@@ -178,7 +195,8 @@ export abstract class CustomDirective<T extends Element = Element> {
    * constructor or in a field initializer starts when the directive starts, once its inputs are bound and its element
    * set, before `onInit`: the directive of an element never inserted subscribes nothing. So does one a host directive
    * creates before its component starts, called by the constructor of the component; it starts again each time the
-   * component is inserted again after its removal.
+   * component is inserted again after the framework destroyed it. While the component holding the element is suspended,
+   * removed with the DOM APIs, the effect is suspended too, and resumes with it (see `onDisconnect`).
    *
    * @param fn - The side-effectful function to run. Any Signal read inside it
    *   is tracked as a dependency.
@@ -220,8 +238,10 @@ export abstract class CustomDirective<T extends Element = Element> {
    * `condition` is applied while the condition holds, and a new instance of it each time the condition holds again.
    *
    * The component is destroyed when this directive is disconnected, right after the effects created via {@link effect}, or
-   * earlier by `destroy` of the returned reference. It can be created at any time: in the constructor, in a field initializer,
-   * or in `onInit`. The creation is not tracked by an effect it is called in.
+   * earlier by `destroy` of the returned reference. While the component holding the element is suspended, removed with
+   * the DOM APIs (see `onDisconnect`), the bindings of its inputs and events are suspended too. It can be created at any
+   * time: in the constructor, in a field initializer, or in `onInit`. The creation is not tracked by an effect it is called
+   * in.
    *
    * @example
    * ```ts
@@ -285,4 +305,20 @@ export abstract class CustomDirective<T extends Element = Element> {
    * {@link createComponent} are destroyed.
    */
   public onDestroy?(): void;
+
+  /**
+   * Optional lifecycle hook, invoked each time the component holding the element of the directive is removed from the
+   * document with the DOM APIs (`remove()`, `insertBefore` of a library moving it), which suspends it: its render, its
+   * state and its effects stay, the effects no longer watching the signals, until it is inserted again. Release here
+   * what the directive took outside of the framework (a listener of another element, a timer, an observer), and take it
+   * back in `onConnect`. When the framework removes the element, `onDestroy` runs instead.
+   */
+  public onDisconnect?(): void;
+
+  /**
+   * Optional lifecycle hook, invoked each time the component holding the element of the directive is inserted again
+   * after a removal with the DOM APIs (see `onDisconnect`), once its effects watch the signals again: never at the first
+   * insertion, which invokes `onInit`.
+   */
+  public onConnect?(): void;
 }

@@ -634,7 +634,7 @@ export function _renderStructuralElement(parentNode: Element, context: _Context,
   const slot = containerSlot(context, config.container);
   context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);
   context[slot + POSITION] = block.anchor ?? parentNode;
-  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement };
+  const element: StructuralElement = { context, config, rendered: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructural, resume: resumeStructural };
   if (structuralDirectives?.length) {
     element.directive = createStructuralDirective(context, structuralDirectives[0]);
     element.outcome = undefined;
@@ -730,6 +730,27 @@ function disposeStructuralElement(this: StructuralElement): void {
 }
 
 /**
+ * Suspends the evaluation of a structural directive, as the component holding the element is suspended (see
+ * `suspendScope`): its effect stops watching, keeping the outcome it gave.
+ *
+ * @param this - The evaluation of the directive: the element for its first directive, or the run of another one.
+ */
+function suspendStructural(this: StructuralEvaluation): void {
+  (this.effect as Effect | null)?.suspend();
+}
+
+/**
+ * Resumes the evaluation of a structural directive, suspended by {@link suspendStructural}: its effect evaluates it
+ * again at once when a signal it read changed meanwhile.
+ *
+ * @param this - The evaluation of the directive.
+ * @throws The error of the evaluation.
+ */
+function resumeStructural(this: StructuralEvaluation): void {
+  (this.effect as Effect | null)?.resume();
+}
+
+/**
  * Applies a branch of a conditional binding applying structural directives: its structural directives, which join the
  * ones of the element.
  *
@@ -802,7 +823,7 @@ function createStructuralDirective(context: _Context, descriptor: RenderElementS
  */
 function bindStructuralDirectives(context: _Context, structuralDirectives: readonly RenderElementStructuralDirective[], element: StructuralElement, from: number): void {
   for (let i = from; i < structuralDirectives.length; i++) {
-    const run: StructuralDirectiveRun = { element, directive: createStructuralDirective(context, structuralDirectives[i]), effect: null, evaluation: 0, outcome: undefined, dispose: disposeStructuralRun };
+    const run: StructuralDirectiveRun = { element, directive: createStructuralDirective(context, structuralDirectives[i]), effect: null, evaluation: 0, outcome: undefined, dispose: disposeStructuralRun, suspend: suspendStructural, resume: resumeStructural };
     element.others = element.others ? element.others.concat(run) : [run];
     // A directive without an outcome yet neither renders nor destroys the element, which is told all the same
     queueStructuralUpdate(element);

@@ -24,7 +24,9 @@ language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusa
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
 the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
-service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`).
+service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`), suspension
+of the components removed with the DOM APIs (as Lit, FAST and Stencil: `onDisconnect`/`onConnect`, only the framework
+destroys).
 
 ## Priorities
 
@@ -192,6 +194,10 @@ and per color scheme), adoptable shared stylesheets for a design system, documen
 conventions.
 
 ## 13. Keep-alive of views
+
+**Today.** A component removed with the DOM APIs is suspended and resumes once inserted again (`suspendScope`/
+`resumeScope` of `utils/context`, `onDisconnect`/`onConnect`): its effects stop watching the signals, its global
+listeners and triggers leave, its DOM and state stay. Keep-alive can reuse that walk for the scope of a branch.
 
 **Missing.** Keeping the DOM and state of a branch of `@if`/`@switch` or of a route while hidden instead of destroying
 it, with `onActivate`/`onDeactivate` hooks and a cache limit.

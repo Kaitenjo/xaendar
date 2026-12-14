@@ -9,7 +9,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 /**
  * An effect a component or a directive created before its first connection, in its constructor or a field initializer:
  * created only at the connection, so that an element never connected (a clone, an element created and dropped)
- * subscribes nothing, and created again at the next connection of a component after its removal, which disposed it,
+ * subscribes nothing, and created again at the next connection of a component after the framework destroyed it, which disposed it,
  * since no code of the component runs twice before it.
  */
 type InstanceEffect = {

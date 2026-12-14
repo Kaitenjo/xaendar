@@ -1,5 +1,5 @@
 import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
-import { InputSignal } from '@xaendar/core/signals';
+import { InputSignal, untracked } from '@xaendar/core/signals';
 import { FocusTrap } from '../../models/focus-trap/focus-trap.model';
 
 /**
@@ -70,6 +70,22 @@ export class FocusTrapDirective extends CustomDirective<HTMLElement> {
   @HostListener('document:focusin', { capture: true })
   private _bringBack(event: FocusEvent): void {
     this._trap?.handleEvent(event);
+  }
+
+  /**
+   * Deactivates the trap as the component holding the container is removed with the DOM APIs, giving the focus back as
+   * a deactivation does: suspended, it would keep the traps under it from handling the focus, and the list of the
+   * active traps would hold it.
+   */
+  public onDisconnect(): void {
+    this._trap?.update(false, untracked(this.restoreFocus));
+  }
+
+  /**
+   * Activates the trap again, if active, as the component holding the container is inserted again.
+   */
+  public onConnect(): void {
+    this._trap?.update(untracked(this.active), untracked(this.restoreFocus));
   }
 
   /**

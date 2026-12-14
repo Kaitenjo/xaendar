@@ -17,6 +17,7 @@ import type { RenderFunction } from '../../types/render-function.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 import { captureContext, isInTryScope } from '../try-scope/try-scope.util';
 
@@ -564,7 +565,7 @@ export function clearInline(scope: _Context, branch: InlineBranch, detach: boole
       const node = scope[base + nodes[i]] as Element | null | undefined;
       const current = node?.parentNode;
       if (current && (parentNode === null || current === parentNode) && !(leaves && startLeaving(node!, node!, current, scope))) {
-        current.removeChild(node!);
+        _removeNode(current, node!);
       }
     }
   }
@@ -892,7 +893,7 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
       const node = scope[i] as Element | null | undefined;
       if (node?.parentNode === parentNode) {
         if (!(leaves && startLeaving(node, node, parentNode, holder!))) {
-          parentNode.removeChild(node);
+          _removeNode(parentNode, node);
         }
       } else if (placedNodes !== null && node) {
         clearPlaced(node, leaves ? holder : null);
@@ -931,6 +932,134 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
   // Its nodes gone, it is marked again by the next handler registered in it: a mark left takes room in the set for good
   if (leavingScopes !== null) {
     leavingScopes.delete(scope);
+  }
+}
+
+/**
+ * Suspends a scope, as the component holding it is removed from the document with the DOM APIs (see `CustomElement`):
+ * the effects of its bindings stop watching the signals, keeping what they rendered, the objects among its cleanups let
+ * go of what holds them from outside the component (the window listening to a `@HostListener`, see `Unlistener`), the
+ * nodes leaving go at once, and so do the scopes it holds, its containers and the branches rendered inline into it
+ * included. Its nodes, its variables and the listeners of its nodes stay: nothing outside of the component holds the
+ * scope any longer, so that a component never inserted again is collected, and {@link resumeScope} takes it back as it
+ * was.
+ *
+ * @param scope - The scope.
+ */
+export function suspendScope(scope: _Context): void {
+  visitScope(scope, true);
+}
+
+/**
+ * Resumes a scope suspended by {@link suspendScope}, as the component holding it is inserted again: every effect watches
+ * the signals again and runs at once when one it read changed meanwhile, the scope first, then the scopes it holds, in
+ * the order of their containers, each one read when its turn comes, so that an effect of a block replacing its content
+ * resumes the new one, rendered watching already, and never the one it cleared.
+ *
+ * @param scope - The scope.
+ */
+export function resumeScope(scope: _Context): void {
+  visitScope(scope, false);
+}
+
+/**
+ * Suspends or resumes a scope (see {@link suspendScope} and {@link resumeScope}): its bindings, its cleanups, then the
+ * scopes and the branches its containers hold. An error of an effect resuming is reported as the one of a run of the
+ * queue, and the others resume all the same.
+ *
+ * @param scope - The scope.
+ * @param suspending - `true` to suspend it, `false` to resume it.
+ */
+function visitScope(scope: _Context, suspending: boolean): void {
+  const { sites, bindings, containers } = scope[LAYOUT];
+  if (sites) {
+    visitSites(scope, sites, bindings!, suspending);
+  }
+
+  forEachCleanup(scope, CLEANUP, visitCleanup, suspending);
+  if (containers === undefined) {
+    return;
+  }
+
+  for (let i = containers; i < scope.length; i += CONTAINER_SLOTS) {
+    const content = scope[i + CONTENT] as Container;
+    if (Array.isArray(scope[i + KEYS])) {
+      const rows = content as readonly _Context[];
+      for (let j = 0; j < rows.length; j++) {
+        visitScope(rows[j], suspending);
+      }
+    } else if (Array.isArray(content)) {
+      visitScope(content as _Context, suspending);
+    } else if (isInline(content)) {
+      const { base, sites, cleanup } = content;
+      if (sites) {
+        visitSites(scope, sites, base, suspending);
+      }
+
+      if (cleanup !== undefined) {
+        forEachCleanup(scope, base + cleanup, visitCleanup, suspending);
+      }
+    }
+  }
+}
+
+/**
+ * Suspends or resumes the effects of the bindings a scope keeps in its slots (see `BindingSite`).
+ *
+ * @param scope - The scope.
+ * @param sites - The bindings.
+ * @param base - The slot their slots are counted from.
+ * @param suspending - `true` to suspend them, `false` to resume them.
+ */
+function visitSites(scope: _Context, sites: readonly BindingSite[], base: number, suspending: boolean): void {
+  for (let i = 0; i < sites.length; i++) {
+    const effect = scope[base + sites[i].effect!] as Effect | null | undefined;
+    if (effect) {
+      suspending ? effect.suspend() : resumeReporting(effect);
+    }
+  }
+}
+
+/**
+ * Suspends or resumes a cleanup of a scope (see {@link suspendScope}): the effect of a binding, the scope a cleanup holds,
+ * or an object suspending itself, whose error (the `onDisconnect` of a directive) is reported in a microtask, so that
+ * the rest of the component is suspended all the same. A function, a listener of a node of the component, stays as it
+ * is.
+ *
+ * @param cleanup - The cleanup.
+ * @param suspending - `true` to suspend it, `false` to resume it.
+ */
+function visitCleanup(cleanup: Cleanup, suspending: boolean): void {
+  if (typeof cleanup === 'function') {
+    return;
+  }
+
+  if ('reads' in cleanup) {
+    if (cleanup.effect) {
+      suspending ? cleanup.effect.suspend() : resumeReporting(cleanup.effect);
+    }
+  } else if ('scope' in cleanup) {
+    visitScope(cleanup.scope, suspending);
+  } else if (suspending ? cleanup.suspend : cleanup.resume) {
+    try {
+      suspending ? cleanup.suspend!() : cleanup.resume!();
+    } catch (error) {
+      throwLater(error);
+    }
+  }
+}
+
+/**
+ * Resumes an effect or an object, reporting its error as the one of a run of the queue of the effects, in a microtask,
+ * so that the rest of the component resumes all the same.
+ *
+ * @param resumable - The effect or the object.
+ */
+function resumeReporting(resumable: { resume(): void }): void {
+  try {
+    resumable.resume();
+  } catch (error) {
+    throwLater(error);
   }
 }
 
@@ -1119,7 +1248,7 @@ function clearPlaced(node: Element, holder: _Context | null): void {
 
   placedNodes!.delete(node);
   if (!(holder !== null && startLeaving(node, placed!, parentNode, holder))) {
-    parentNode.removeChild(placed!);
+    _removeNode(parentNode, placed!);
   }
 }
 
@@ -1182,7 +1311,7 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
     leavingNode = wrapper;
     leavingRemoved = wrapper;
     if (!promise) {
-      parentNode.removeChild(wrapper);
+      _removeNode(parentNode, wrapper);
       return true;
     }
   }
@@ -1191,7 +1320,7 @@ function startLeaving(node: Element, removed: ChildNode, parentNode: Node, holde
     return false;
   }
 
-  const leaving: LeavingNode = { node: leavingNode, removed: leavingRemoved, parentNode, holder, timer: undefined, dispose: disposeLeaving };
+  const leaving: LeavingNode = { node: leavingNode, removed: leavingRemoved, parentNode, holder, timer: undefined, dispose: disposeLeaving, suspend: finishLeavingNow };
   leavingNodes.add(leavingNode);
   pushCleanup(holder, CLEANUP, leaving);
   leaving.timer = setTimeout(finishLeaving, LEAVE_TIMEOUT, leaving, false);
@@ -1239,7 +1368,7 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
   }
 
   if (removed.parentNode === parentNode) {
-    parentNode.removeChild(removed);
+    _removeNode(parentNode, removed);
   }
 }
 
@@ -1253,6 +1382,16 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
  */
 function disposeLeaving(this: LeavingNode): void {
   finishLeaving(this, true);
+}
+
+/**
+ * Removes a node leaving at once, as the component holding the scope it is held by is suspended (see
+ * `LeavingNode.suspend`): a suspended component holds no timer, and its exit would go on out of the document anyway.
+ *
+ * @param this - The node leaving.
+ */
+function finishLeavingNow(this: LeavingNode): void {
+  finishLeaving(this, false);
 }
 
 /**
