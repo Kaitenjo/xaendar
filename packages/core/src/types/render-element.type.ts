@@ -70,6 +70,13 @@ export type RenderElement = BlockPosition & {
    */
   readonly children?: RenderChildren;
   /**
+   * The text the element holds alone, written by the compiler in place of `children` for an element whose only child is
+   * a static text (`<button>Apply</button>`), applying no structural directive.
+   *
+   * N.B. Deliberate, for the size of the bundles: a string instead of a function of the module per element.
+   */
+  readonly text?: string;
+  /**
    * The HTML of the static content of a standard `<template>` element, assigned to its `innerHTML` when the element is
    * created: an element adopted from the HTML of the server already holds it, in its `content`. Left out for any other
    * element, and for a `<template>` without content.

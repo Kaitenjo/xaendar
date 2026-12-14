@@ -576,6 +576,24 @@ describe('the render functions the compiler chooses', () => {
     expect(LabelDirective.instances.at(-1)!.element).toBe(template);
   });
 
+  it('renders the text an element holds alone, adopting the one of the server and writing it only when it differs', () => {
+    const parent = document.createElement('div');
+    _renderPlainElement(parent, createRoot(), null, { tagName: 'button', text: 'Apply' });
+    expect(parent.innerHTML).toBe('<button>Apply</button>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<b>server</b><i>same</i>';
+    const [bold, italic] = [server.firstChild!.firstChild as Text, server.lastChild!.firstChild as Text];
+    const write = vi.spyOn(italic, 'data', 'set');
+    const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+    _renderPlainElement(server, context, null, { tagName: 'b', text: 'client' });
+    _renderPlainElement(server, context, null, { tagName: 'i', text: 'same' });
+    expect(server.firstChild!.firstChild).toBe(bold);
+    expect(bold.data).toBe('client');
+    expect(server.lastChild!.firstChild).toBe(italic);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('renders with _renderBoundElement the ref, the content and the directives', () => {
     const parent = document.createElement('div');
     const context = createRoot();

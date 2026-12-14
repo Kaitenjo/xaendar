@@ -24,7 +24,7 @@ describe('Generator', () => {
 
   it('gives the elements different names when their tag names and indexes would write the same one', async () => {
     // x-a1 at the index 0 and x-a at the index 10 both wrote x_a10, and shared the function of their children
-    const code = await generate(`<x-a1>first</x-a1>${'<i></i>'.repeat(9)}<x-a>second</x-a>`);
+    const code = await generate(`<x-a1><b></b></x-a1>${'<i></i>'.repeat(9)}<x-a><b></b></x-a>`);
 
     expect(code).toContain('function x_a1$0Children(');
     expect(code).toContain('function x_a10Children(');
@@ -50,7 +50,7 @@ describe('Generator', () => {
   });
 
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
-    const code = await generate('<a-b.c><x.y>t</x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
+    const code = await generate('<a-b.c><x.y><b></b></x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
 
     expect(code).toContain('const a_b$oc0$element = { tagName: \'a-b.c\', children: a_b$oc0Children };');
     expect(code).toContain('function a_b$oc0__x$oy0Children(a_b$oc0__x$oy0, context) {');
@@ -261,7 +261,7 @@ describe('Generator', () => {
     });
 
     it('renders the children of an <svg>, a <math> and a <foreignObject> in the context of the element, their elements naming their namespace', async () => {
-      const code = await generate('<svg><g><circle /></g><foreignObject><p /></foreignObject></svg><math><mi>x</mi></math>');
+      const code = await generate('<svg><g><circle /></g><foreignObject><p /></foreignObject></svg><math><mi><mn /></mi></math>');
 
       expect(code).toContain('function svg0Children(svg0, context) {');
       expect(code).toContain('function svg0__g0Children(svg0__g0, context) {');
@@ -503,9 +503,18 @@ describe('Generator', () => {
 
     expect(code).toContain('_renderPlainElement(elseIf1_0, context, anchor, elseIf1_0__b0$element);');
     expect(code).toContain('_renderPlainElement(else1, context, anchor, else1__b0$element);');
-    expect(code).toContain('_renderLiteralText(if1__b0, context, \'x\', null);');
-    expect(code).toContain('_renderLiteralText(elseIf1_0__b0, context, \'y\', null);');
-    expect(code).toContain('_renderLiteralText(else1__b0, context, \'z\', null);');
+    expect(code).toContain('const if1__b0$element = { tagName: \'b\', text: \'x\', slot: 0 };');
+    expect(code).toContain('const elseIf1_0__b0$element = { tagName: \'b\', text: \'y\', slot: 0 };');
+    expect(code).toContain('const else1__b0$element = { tagName: \'b\', text: \'z\', slot: 0 };');
+  });
+
+  it('writes the static text an element holds alone into its constant, a function rendering the children of the others', async () => {
+    const code = await generate('<button>Apply</button><p>a{ v() }</p><b *visible>x</b>');
+
+    expect(code).toContain('const button0$element = { tagName: \'button\', text: \'Apply\' };');
+    expect(code).not.toContain('button0Children');
+    expect(code).toContain('function p1Children(p1, context) {');
+    expect(code).toContain('_renderLiteralText(b2, context, \'x\', null);');
   });
 
   describe('the last block of its parent', () => {

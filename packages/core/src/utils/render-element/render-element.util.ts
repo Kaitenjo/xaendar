@@ -191,6 +191,8 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
 
   if (children) {
     renderElementChildren(element, context, nodeStrategy, children);
+  } else if (config.text !== undefined) {
+    renderElementText(element, context, nodeStrategy, config.text);
   }
 }
 
@@ -336,6 +338,25 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
   if (ownContext) {
     context[containerSlot(context)] = ownContext;
   }
+}
+
+/**
+ * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` would in a function
+ * rendering its children: adopted from the HTML of the server, its value written only when it differs.
+ *
+ * @param element - The element.
+ * @param context - The context the element is rendered in.
+ * @param nodeStrategy - The strategy the element was got with.
+ * @param text - The text.
+ */
+function renderElementText(element: Element, context: _Context, nodeStrategy: NodeStrategy, text: string): void {
+  const childrenStrategy = nodeStrategy.children(element);
+  const node = childrenStrategy.text(context, element, null, text, false);
+  if (node.data !== text) {
+    node.data = text;
+  }
+
+  childrenStrategy.finish(element);
 }
 
 /**

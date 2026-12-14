@@ -98,6 +98,9 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   const structuralConditionalBindings = await mapStructuralConditionalBindings(node.conditionalBindings, owner);
   // The children of a standard <template> are its static content, written as HTML
   const hasChildren = node.content === undefined && !!node.children.length;
+  // A static text alone is written into the constant, unless the element opens a scope of its own
+  const [onlyChild] = node.children;
+  const text = hasChildren && !structural && node.children.length === 1 && onlyChild.type === ASTNodeType.Text ? onlyChild.value : undefined;
   const retVal: GeneratorTransitionFunctionReturnType = {
     code: [],
     functionsToProcess: new Map()
@@ -134,7 +137,9 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
     }
   }
 
-  if (hasChildren) {
+  if (text !== undefined) {
+    members.push(`text: ${toStringLiteral(text)}`);
+  } else if (hasChildren) {
     members.push(`children: ${nodeName}Children`);
   }
 
@@ -165,7 +170,7 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length || styling), !!(directives.length || conditionalBindings.length));
   retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
-  if (hasChildren) {
+  if (hasChildren && text === undefined) {
     const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
     retVal.functionsToProcess!.set(`${nodeName}Children`, {
       fn: {
