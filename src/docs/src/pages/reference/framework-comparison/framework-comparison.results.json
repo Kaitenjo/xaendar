@@ -188,8 +188,8 @@
     },
     "xaendar": {
       "scripts": {
-        "raw": 109813,
-        "gzip": 36894
+        "raw": 79452,
+        "gzip": 26574
       },
       "cpu1x": {
         "startup": 61.6,
