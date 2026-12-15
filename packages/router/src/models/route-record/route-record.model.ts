@@ -1,8 +1,9 @@
 import type { CanActivate, CanDeactivate, CanMatch } from '../../types/guard.type';
+import type { Preload } from '../../types/preload.type';
 import type { Route } from '../../types/route.type';
 
 /**
- * The guards of a route declaring none: one array shared by every record.
+ * The guards or the preloads of a route declaring none: one array shared by every record.
  */
 const NONE: readonly never[] = Object.freeze([]);
 
@@ -36,12 +37,16 @@ export class RouteRecord {
    */
   public readonly canDeactivate: readonly CanDeactivate[];
   /**
+   * Its preloads, as pairs of a key and the function loading its value, none when it declares none.
+   */
+  public readonly preload: readonly (readonly [string, Preload])[];
+  /**
    * The path it redirects to, `undefined` for a route showing an element.
    */
   public readonly redirectTo: string | undefined;
   /**
-   * Whether it, or a route nested in it, has a guard or redirects: a table where none has keeps the navigations free of
-   * any guarding.
+   * Whether it, or a route nested in it, has a guard, a preload or redirects: a table where none has keeps the
+   * navigations free of any guarding.
    */
   public readonly guarded: boolean;
   /**
@@ -67,8 +72,10 @@ export class RouteRecord {
     this.canMatch = route.canMatch ?? NONE;
     this.canActivate = route.canActivate ?? NONE;
     this.canDeactivate = route.canDeactivate ?? NONE;
+    this.preload = route.preload ? Object.entries(route.preload) : NONE;
     this.redirectTo = route.redirectTo;
-    this.guarded = this.redirectTo !== undefined || !!(this.canMatch.length || this.canActivate.length || this.canDeactivate.length)
+    this.guarded = this.redirectTo !== undefined
+      || !!(this.canMatch.length || this.canActivate.length || this.canDeactivate.length || this.preload.length)
       || this.children.some(child => child.guarded);
   }
 

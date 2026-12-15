@@ -42,6 +42,10 @@ type RouterState = {
    */
   readonly match: RouteMatch;
   /**
+   * The values its routes preloaded, by record.
+   */
+  readonly preloads: Preloaded;
+  /**
    * How many navigations created the elements of the routes again (`force`, reloads).
    */
   readonly reloads: number;
@@ -50,6 +54,35 @@ type RouterState = {
    */
   readonly key: string | undefined;
 };
+
+/**
+ * The values the routes of a match preloaded, by record: the records without preload have none.
+ */
+type Preloaded = ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>>;
+
+/**
+ * What a navigation shows once its guards let it: the match and the values its routes preloaded.
+ */
+type Decided = {
+  /**
+   * What its path matches.
+   */
+  readonly match: RouteMatch;
+  /**
+   * The values its routes preloaded.
+   */
+  readonly preloads: Preloaded;
+};
+
+/**
+ * The values preloaded by no route.
+ */
+const NO_PRELOADS: Preloaded = new Map();
+
+/**
+ * What a navigation refused shows: no route.
+ */
+const NOTHING: Decided = Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
 
 /**
  * The most redirects a navigation follows: past it, the routes redirect in a loop.
@@ -118,7 +151,7 @@ class Ticket {
  * The `info` of a navigation the router issues again once its guards let it: shown at once, with the match the guards
  * passed, when it goes to the same URL.
  */
-class Passed {
+class Passed implements Decided {
   /**
    * The URL guarded.
    */
@@ -128,6 +161,10 @@ class Passed {
    */
   public readonly match: RouteMatch;
   /**
+   * The values its routes preloaded.
+   */
+  public readonly preloads: Preloaded;
+  /**
    * Whether the elements of the routes are created again.
    */
   public readonly force: boolean;
@@ -135,14 +172,13 @@ class Passed {
   /**
    * Creates the info of a navigation guarded.
    *
-   * @param href - The URL guarded.
-   * @param match - The match the guards passed.
-   * @param force - Whether the elements of the routes are created again.
+   * @param allowed - What its guards let it show.
    */
-  constructor(href: string, match: RouteMatch, force: boolean) {
-    this.href = href;
-    this.match = match;
-    this.force = force;
+  constructor(allowed: Allowed) {
+    this.href = allowed.url.href;
+    this.match = allowed.match;
+    this.preloads = allowed.preloads;
+    this.force = allowed.force;
   }
 }
 
@@ -165,7 +201,7 @@ const BLOCKED = 'blocked';
 /**
  * What the guards of a navigation answered: let go, possibly to another URL.
  */
-type Allowed = {
+type Allowed = Decided & {
   /**
    * The URL shown, the one of the navigation or the one it was redirected to.
    */
@@ -174,10 +210,6 @@ type Allowed = {
    * The data of its history entry.
    */
   readonly data: unknown;
-  /**
-   * What its path matches.
-   */
-  readonly match: RouteMatch;
   /**
    * Whether the elements of the routes are created again.
    */
@@ -300,6 +332,7 @@ const INITIAL_STATE: RouterState = Object.freeze({
   hash: '',
   data: undefined,
   match: NO_MATCH,
+  preloads: NO_PRELOADS,
   reloads: 0,
   key: undefined
 });
@@ -376,6 +409,11 @@ export class Router {
    */
   public readonly [RELOADS]: Getter<number>;
   /**
+   * The values the routes matched preloaded (their `preload`), by key, the innermost route winning for a key several
+   * declare: ready when the page is shown, the navigation waiting for them.
+   */
+  public readonly preloaded: Getter<Readonly<Record<string, unknown>>>;
+  /**
    * The elements the outlets show, by the record of their route.
    */
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
@@ -441,6 +479,15 @@ export class Router {
     const matches = new Signal.Computed(() => records.get().map(record => record.route), { equals: sameList });
     const views = new Signal.Computed(() => records.get().filter(record => record.renders), { equals: sameList });
     const reloads = new Signal.Computed(() => state.get().reloads);
+    const preloaded = new Signal.Computed(() => {
+      const { preloads } = state.get();
+      const values: Record<string, unknown> = {};
+      for (const record of records.get()) {
+        Object.assign(values, preloads.get(record));
+      }
+
+      return values;
+    }, { equals: sameRecord });
     this.url = () => url.get();
     this.path = () => path.get();
     this.params = () => params.get();
@@ -451,6 +498,7 @@ export class Router {
     this.matches = () => matches.get();
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
+    this.preloaded = () => preloaded.get();
   }
 
   /**
@@ -499,10 +547,10 @@ export class Router {
 
         this._pending = undefined;
         if (result === BLOCKED || !result.redirected) {
-          return this._commit(url, data, false, undefined, result === BLOCKED ? NO_MATCH : result.match);
+          return this._commit(url, data, false, undefined, result === BLOCKED ? NOTHING : result);
         }
 
-        const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result.url.href, result.match, false) }));
+        const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }));
         return finished.then(ignore, (error: unknown) => {
           if (!isCancellation(error)) {
             throw error;
@@ -673,7 +721,7 @@ export class Router {
 
     const data = event.destination.getState();
     if (info instanceof Passed && info.href === url.href) {
-      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info.match) });
+      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info) });
       return;
     }
 
@@ -694,7 +742,7 @@ export class Router {
     const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
     if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
       this._pending = undefined;
-      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded.match) });
+      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded) });
       return;
     }
 
@@ -737,7 +785,7 @@ export class Router {
         }
 
         const navigation = this._navigation!;
-        const info = new Passed(result.url.href, result.match, result.force);
+        const info = new Passed(result);
         let issued: NavigationResult;
         if (result.redirected) {
           issued = navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info });
@@ -801,9 +849,9 @@ export class Router {
       if (result === BLOCKED) {
         this._revert();
       } else if (result.redirected) {
-        finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result.url.href, result.match, result.force) })).catch(ignore);
+        finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch(ignore);
       } else {
-        await this._commit(url, data, force, signal, result.match);
+        await this._commit(url, data, force, signal, result);
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -868,7 +916,7 @@ export class Router {
     const { from } = run;
     // nothing is shown before the first navigation, whatever the path of the initial state
     if (!run.force && from !== INITIAL_STATE && path === from.path) {
-      return { url, data, match: from.match, force: false, redirected: run.hops.length > 0, replace: run.replace };
+      return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
     }
 
     const context = (route: Route, params: Readonly<Record<string, string>>): GuardContext => ({
@@ -929,11 +977,76 @@ export class Router {
 
       return andThen(this._sequence(checks, run.signal), answer => {
         if (answer === true) {
-          return { url, data, match, force: run.force, redirected: run.hops.length > 0, replace: run.replace };
+          return andThen(this._preload(run, match, first, (record: RouteRecord) => context(record.route, params)), (preloads): Allowed => (
+            { url, data, match, preloads, force: run.force, redirected: run.hops.length > 0, replace: run.replace }
+          ));
         }
 
         return answer === false ? BLOCKED : this._redirect(run, url, data, answer, false);
       });
+    });
+  }
+
+  /**
+   * Loads the values the routes of a match preload, all at once: the routes entered, and the routes kept whose
+   * parameters (of their segments and of their parents') changed, or all with `force` and reloads; the other routes keep
+   * the values they preloaded.
+   *
+   * @param run - The guarding.
+   * @param match - The match.
+   * @param first - The index of the first record entered.
+   * @param context - Makes the context of the preloads of a record.
+   * @returns The values preloaded by record: at once when none runs or all answer at once, else a promise.
+   */
+  private _preload(run: Run, match: RouteMatch, first: number, context: (record: RouteRecord) => GuardContext): MaybeAsync<Preloaded> {
+    const { from } = run;
+    const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
+    const pending: Promise<unknown>[] = [];
+    // the parameters of a route are the ones of its segments and of its parents'
+    let kept = true;
+    match.records.forEach((record, index) => {
+      for (const segment of record.segments) {
+        if (segment.charCodeAt(0) === 58 /* : */) {
+          const name = segment.slice(1);
+          kept &&= match.params[name] === from.match.params[name];
+        }
+      }
+
+      if (!record.preload.length) {
+        return;
+      }
+
+      const previous = from.preloads.get(record);
+      if (previous && index < first && kept) {
+        preloads.set(record, previous);
+        return;
+      }
+
+      const values: Record<string, unknown> = {};
+      const given = context(record);
+      for (const [key, preload] of record.preload) {
+        const value = preload(given);
+        if (isThenable(value)) {
+          pending.push(Promise.resolve(value).then(result => {
+            values[key] = result;
+          }));
+        } else {
+          values[key] = value;
+        }
+      }
+
+      preloads.set(record, values);
+    });
+    if (!pending.length) {
+      return preloads;
+    }
+
+    return Promise.all(pending).then(() => {
+      if (run.signal.aborted) {
+        throw ABORTED;
+      }
+
+      return preloads;
     });
   }
 
@@ -1008,12 +1121,13 @@ export class Router {
    * @param data - The data of its history entry.
    * @param force - Whether the elements of the routes are created again.
    * @param signal - Aborted when the navigation is cancelled, absent for the first.
-   * @param guarded - The match its guards passed, matched here for a table without guards.
+   * @param guarded - The match its guards passed and the values its routes preloaded, matched here for a table without
+   *   guards nor preloads.
    * @returns A promise fulfilled once shown, or cancelled.
    */
-  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: RouteMatch): Promise<void> {
+  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided): Promise<void> {
     const path = this._pathOf(url) ?? '/';
-    const match = guarded ?? matchRoutes(this._records, path);
+    const match = guarded?.match ?? matchRoutes(this._records, path);
     await Promise.all(match.records.map(record => record.load()));
     if (signal?.aborted) {
       return;
@@ -1027,6 +1141,7 @@ export class Router {
       hash: url.hash,
       data,
       match,
+      preloads: guarded?.preloads ?? NO_PRELOADS,
       reloads: force ? reloads + 1 : reloads,
       key: this._navigation?.currentEntry?.key
     });

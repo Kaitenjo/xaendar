@@ -1,4 +1,5 @@
 import type { CanActivate, CanDeactivate, CanMatch } from './guard.type';
+import type { Preloads } from './preload.type';
 
 /**
  * A route of the table `provideRouter` takes: the segments of the path it matches, the element its outlet shows and the
@@ -62,6 +63,13 @@ export type ViewRoute = RouteBase & {
    */
   readonly canDeactivate?: readonly CanDeactivate[];
   /**
+   * The values loaded before the route is shown, by key, read with `router.preloaded()`: the navigation waits for them,
+   * after its guards, the previous page shown meanwhile. Called again when the parameters of the path change, with
+   * `force` and on a reload, never for a change of the query or the fragment alone. All the preloads of a navigation
+   * run at once: a nested route does not see the values of its parent.
+   */
+  readonly preload?: Preloads;
+  /**
    * Only on a redirect route.
    */
   readonly redirectTo?: never;
@@ -81,4 +89,5 @@ export type RedirectRoute = RouteBase & {
   readonly children?: never;
   readonly canActivate?: never;
   readonly canDeactivate?: never;
+  readonly preload?: never;
 };

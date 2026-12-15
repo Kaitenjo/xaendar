@@ -35,6 +35,9 @@ describe('RouteRecord', () => {
     expect(new RouteRecord({ path: 'a', canActivate: [guard] }).guarded).toBe(true);
     expect(new RouteRecord({ path: 'a', canDeactivate: [guard] }).guarded).toBe(true);
     expect(new RouteRecord({ path: 'a', redirectTo: '/b' }).guarded).toBe(true);
+    const preload = () => 1;
+    const preloading = new RouteRecord({ path: 'a', preload: { one: preload } });
+    expect([preloading.preload, preloading.guarded, plain.preload]).toEqual([[['one', preload]], true, []]);
     expect(new RouteRecord({ path: 'a', children: [{ path: 'b', canMatch: [guard] }] }).guarded).toBe(true);
   });
 

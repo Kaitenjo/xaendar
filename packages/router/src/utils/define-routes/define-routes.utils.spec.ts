@@ -21,8 +21,11 @@ describe('Route', () => {
       // @ts-expect-error a redirect shows no element
       { path: 'bad', redirectTo: '/new', component: EditPage },
       // @ts-expect-error a redirect is never guarded when activated
-      { path: 'bad', redirectTo: '/new', canActivate: [() => true] }
+      { path: 'bad', redirectTo: '/new', canActivate: [() => true] },
+      { path: 'users/:id', preload: { user: ({ params, signal }) => fetch(`/api/${params.id}`, { signal }), id: ({ params }) => params.id } },
+      // @ts-expect-error a redirect preloads nothing
+      { path: 'bad', redirectTo: '/new', preload: { a: () => 1 } }
     ];
-    expect(routes).toHaveLength(4);
+    expect(routes).toHaveLength(6);
   });
 });

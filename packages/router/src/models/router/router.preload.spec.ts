@@ -1,0 +1,271 @@
+// @vitest-environment happy-dom
+import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeNavigation } from '../../testing/fake-navigation';
+import type { GuardContext } from '../../types/guard.type';
+import type { Preload } from '../../types/preload.type';
+import type { Route } from '../../types/route.type';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { Router } from './router.model';
+
+const ORIGIN = location.origin;
+
+class HomePage extends HTMLElement {}
+class UserPage extends HTMLElement {}
+
+const API = new DIToken<{ user(id: string): Promise<string> }>('API');
+
+let navigation: FakeNavigation;
+
+/**
+ * Starts a router on a fake Navigation API showing an URL.
+ *
+ * @param routes - The routes.
+ * @param path - The path, query and fragment shown.
+ * @returns The router.
+ */
+async function start(routes: readonly Route[], path = '/'): Promise<Router> {
+  navigation = new FakeNavigation(ORIGIN + path);
+  (globalThis as { navigation?: unknown }).navigation = navigation;
+  await provideRoot([{ token: API, value: { user: id => Promise.resolve(`user ${id}`) } }, ...provideRouter(routes)]);
+  return inject(document, Router);
+}
+
+/**
+ * The paths of the history entries.
+ *
+ * @returns The paths, with their query and fragment.
+ */
+function entries(): string[] {
+  return navigation.entries.map(entry => entry.url.slice(ORIGIN.length));
+}
+
+/**
+ * Waits for the promises and the tasks queued to run.
+ *
+ * @returns A promise fulfilled once they ran.
+ */
+function flush(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/**
+ * A promise settled from the outside.
+ *
+ * @returns The promise and what settles it.
+ */
+function deferred<Value>(): { promise: Promise<Value>; resolve: (value: Value) => void; reject: (error: unknown) => void } {
+  let resolve!: (value: Value) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<Value>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('preload-home-page', HomePage);
+  customElements.define('preload-user-page', UserPage);
+});
+
+afterEach(() => {
+  disposeProviders(document);
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  vi.unstubAllGlobals();
+});
+
+describe('Router preload', () => {
+  it('shows a route once its values are loaded, the previous one shown meanwhile', async () => {
+    const user = deferred<string>();
+    const router = await start([{ path: '', component: HomePage }, { path: 'users/:id', component: UserPage, preload: { user: () => user.promise } }]);
+    const outcome = router.navigate('/users/1');
+    await flush();
+    expect(router.path()).toBe('/');
+    expect(entries()).toEqual(['/']);
+    user.resolve('Ada');
+    expect(await outcome).toBe('done');
+    expect(router.path()).toBe('/users/1');
+    expect(router.preloaded()).toEqual({ user: 'Ada' });
+    expect(entries()).toEqual(['/', '/users/1']);
+  });
+
+  it('shows at once a route whose values are given at once', async () => {
+    const router = await start([{ path: '', component: HomePage }, { path: 'users/:id', component: UserPage, preload: { id: ({ params }) => params.id } }]);
+    const dispatch = vi.spyOn(navigation, 'dispatch');
+    expect(await router.navigate('/users/7')).toBe('done');
+    expect(dispatch).toHaveBeenCalledOnce();
+    expect(router.preloaded()).toEqual({ id: '7' });
+  });
+
+  it('calls a preload with the navigation and the means to inject, after the guards', async () => {
+    const calls: string[] = [];
+    let context!: GuardContext;
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'users/:id', component: UserPage, canActivate: [() => (calls.push('guard'), true)], preload: {
+        user: given => (calls.push('preload'), context = given, given.inject(API).user(given.params.id))
+      } }
+    ];
+    const router = await start(routes);
+    await router.navigate('/users/1?tab=a', { data: 'd' });
+    expect(calls).toEqual(['guard', 'preload']);
+    expect(context).toMatchObject({ url: '/users/1?tab=a', params: { id: '1' }, query: { tab: 'a' }, data: 'd', route: routes[1], navigationType: 'push' });
+    expect(router.preloaded()).toEqual({ user: 'user 1' });
+  });
+
+  it('runs every preload of a navigation at once, the innermost route winning for a key', async () => {
+    const started: string[] = [];
+    const slow = deferred<string>();
+    const preload = (name: string, value: Promise<string> | string): Preload => () => (started.push(name), value);
+    const routes: Route[] = [
+      { path: 'org/:org', preload: { org: preload('org', slow.promise), title: preload('outer', 'outer') }, children: [
+        { path: 'users/:id', component: UserPage, preload: { title: preload('inner', Promise.resolve('inner')) } }
+      ] },
+      { path: '', component: HomePage }
+    ];
+    const router = await start(routes);
+    const outcome = router.navigate('/org/a/users/1');
+    await flush();
+    expect(started).toEqual(['org', 'outer', 'inner']);
+    slow.resolve('A');
+    await outcome;
+    expect(router.preloaded()).toEqual({ org: 'A', title: 'inner' });
+  });
+
+  it('keeps the values for a change of the query or of the fragment, and of the routes whose own parameters stay', async () => {
+    const outer = vi.fn<Preload>(({ params }) => `org ${params.org}`);
+    const inner = vi.fn<Preload>(({ params }) => `page ${params.page}`);
+    const routes: Route[] = [
+      { path: 'org/:org', preload: { org: outer }, children: [
+        { path: 'a', component: UserPage },
+        { path: 'b/:page', component: HomePage, preload: { page: inner } }
+      ] }
+    ];
+    const router = await start(routes, '/org/x/a');
+    const values = router.preloaded();
+    await router.navigate('?tab=1');
+    await router.navigate('#top');
+    expect(router.preloaded()).toBe(values);
+    await router.navigate('/org/x/b/1');
+    expect(router.preloaded()).toEqual({ org: 'org x', page: 'page 1' });
+    expect(outer).toHaveBeenCalledOnce();
+    await router.navigate('/org/x/b/2');
+    expect(router.preloaded()).toEqual({ org: 'org x', page: 'page 2' });
+    expect(outer).toHaveBeenCalledOnce();
+    expect(inner).toHaveBeenCalledTimes(2);
+    await router.navigate('/org/y/b/2');
+    expect(router.preloaded()).toEqual({ org: 'org y', page: 'page 2' });
+    expect(outer).toHaveBeenCalledTimes(2);
+    expect(inner).toHaveBeenCalledTimes(3);
+  });
+
+  it('runs the preloads again with force and on a reload, notifying only when a value changed', async () => {
+    let count = 0;
+    const router = await start([{ path: 'users/:id', component: UserPage, preload: { same: () => 'same', count: async () => ++count } }], '/users/1');
+    const notified = vi.fn();
+    const preloaded = new Signal.Computed(() => router.preloaded().same);
+    const watcher = new Signal.subtle.Watcher(notified);
+    watcher.watch(preloaded);
+    preloaded.get();
+    await router.navigate('/users/1', { force: true });
+    navigation.reload();
+    await flush();
+    expect(router.preloaded()).toEqual({ same: 'same', count: 3 });
+    expect(preloaded.get()).toBe('same');
+    watcher.unwatch(preloaded);
+  });
+
+  it('keeps no value of the routes left, and gives none for a route without preload', async () => {
+    const router = await start([{ path: 'users/:id', component: UserPage, preload: { user: () => 'u' } }, { path: '', component: HomePage }], '/users/1');
+    expect(router.preloaded()).toEqual({ user: 'u' });
+    await router.navigate('/');
+    expect(router.preloaded()).toEqual({});
+  });
+
+  it('preloads the target of a redirect only, and nothing for a route refused', async () => {
+    const refused = vi.fn<Preload>(() => 'never');
+    const redirected = vi.fn<Preload>(() => 'never');
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'old', component: UserPage, canActivate: [() => '/new'], preload: { value: redirected } },
+      { path: 'new', component: UserPage, preload: { value: () => 'new' } },
+      { path: 'private', component: UserPage, canActivate: [async () => false], preload: { value: refused } }
+    ];
+    const router = await start(routes);
+    expect(await router.navigate('/old')).toBe('redirected');
+    expect(router.preloaded()).toEqual({ value: 'new' });
+    expect(await router.navigate('/private')).toBe('blocked');
+    expect(redirected).not.toHaveBeenCalled();
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  describe('errors', () => {
+    it('rejects the navigation with what a preload throws, the URL and the page kept', async () => {
+      const error = new Error('down');
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'now', component: UserPage, preload: { value: () => { throw error; } } },
+        { path: 'later', component: UserPage, preload: { value: () => Promise.reject(error) } }
+      ];
+      const router = await start(routes);
+      await expect(router.navigate('/now')).rejects.toBe(error);
+      await expect(router.navigate('/later')).rejects.toBe(error);
+      expect(router.path()).toBe('/');
+      expect(entries()).toEqual(['/']);
+    });
+
+    it('reports what the preload of a link throws, and takes back a move in the history', async () => {
+      const error = new Error('down');
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      let fail = false;
+      const routes: Route[] = [
+        { path: '', component: HomePage, preload: { value: async () => { if (fail) { throw error; } return 'home'; } } },
+        { path: 'users/:id', component: UserPage }
+      ];
+      const router = await start(routes);
+      await router.navigate('/users/1');
+      fail = true;
+      navigation.dispatch(`${ORIGIN}/`, { navigationType: 'push' });
+      await flush();
+      navigation.traverse(0);
+      await flush();
+      expect(reportError).toHaveBeenNthCalledWith(1, error);
+      expect(reportError).toHaveBeenNthCalledWith(2, error);
+      expect(router.path()).toBe('/users/1');
+      expect(navigation.index).toBe(1);
+    });
+
+    it('rejects the start of the root with what the preload of the first URL throws', async () => {
+      const error = new Error('down');
+      await expect(start([{ path: '', component: HomePage, preload: { value: async () => { throw error; } } }])).rejects.toBe(error);
+    });
+  });
+
+  it('ignores the values of a navigation another one supersedes, its signal aborted', async () => {
+    const slow = deferred<string>();
+    let signal!: AbortSignal;
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'slow', component: UserPage, preload: { value: context => (signal = context.signal, slow.promise) } },
+      { path: 'fast', component: UserPage, preload: { value: () => 'fast' } }
+    ];
+    const router = await start(routes);
+    const first = router.navigate('/slow');
+    const second = router.navigate('/fast');
+    expect(signal.aborted).toBe(true);
+    slow.resolve('slow');
+    expect(await first).toBe('cancelled');
+    expect(await second).toBe('done');
+    expect(router.preloaded()).toEqual({ value: 'fast' });
+  });
+
+  it('preloads the values of the first URL before the root starts', async () => {
+    const router = await start([{ path: 'users/:id', component: UserPage, preload: { user: ({ inject: given, params }) => given(API).user(params.id) } }], '/users/3');
+    expect(router.preloaded()).toEqual({ user: 'user 3' });
+  });
+});

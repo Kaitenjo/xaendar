@@ -1,4 +1,5 @@
 export type { RedirectRoute, Route, ViewRoute } from './types/route.type';
+export type { Preload, Preloads } from './types/preload.type';
 export type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardInject, GuardResult, MaybeAsync, RedirectCommand } from './types/guard.type';
 export { defineRoutes } from './utils/define-routes/define-routes.utils';
 export { Router } from './models/router/router.model';
