@@ -41,6 +41,7 @@
 @import lazy { PatternsAsyncDataPage } from '../../pages/patterns/async-data/async-data.xd.component.ts'
 @import lazy { PatternsFormsPage } from '../../pages/patterns/forms/forms.xd.component.ts'
 @import lazy { PatternsListsPage } from '../../pages/patterns/lists/lists.xd.component.ts'
+@import lazy { PatternsRouterPage } from '../../pages/patterns/router/router.xd.component.ts'
 @import lazy { PatternsRoutingPage } from '../../pages/patterns/routing/routing.xd.component.ts'
 @import lazy { PatternsThemingPage } from '../../pages/patterns/theming/theming.xd.component.ts'
 @import lazy { ReferenceApiSymbolPage } from '../../pages/reference/api-symbol/api-symbol.xd.component.ts'
@@ -218,6 +219,9 @@
   }
   @case ('patterns/lists') {
     <page-patterns-lists />
+  }
+  @case ('patterns/router') {
+    <page-patterns-router />
   }
   @case ('patterns/routing') {
     <page-patterns-routing />

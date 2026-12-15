@@ -1,0 +1,190 @@
+{
+  "Router": {
+    "summary": "Il router di un documento: intercetta le navigazioni dentro l’applicazione con la Navigation API, confronta il loro percorso con le route ed espone l’URL come signal letti chiamandoli.",
+    "description": "<p>La root lo crea una volta per documento, tramite <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a>; un componente lo inietta con <code>@Inject(Router)</code>, qualsiasi altro nodo con <code>inject(node, Router)</code>. Dipende solo da <code>@xaendar/di</code>, mai da <code>@xaendar/core</code>: il suo stato è fatto del <code>Signal</code> globale della proposta TC39, installato da <code>loadSignals()</code>, quindi funziona con qualsiasi web component, e i suoi getter si leggono come i signal di <code>@xaendar/core/signals</code>, chiamandoli: un binding o un effect che ne legge uno torna a eseguire quando cambia, e solo allora (un cambio della query non notifica <code>params()</code>).</p><p>Segue le navigazioni del documento dentro la base dell’applicazione, la cartella del <code>&lt;base href&gt;</code> della pagina, altrimenti la radice della sua origine: i click sui link, indietro e avanti, i ricaricamenti e <code>navigate()</code>. Un link di un’altra origine, o fuori dalla base, un download e l’invio di un form sono lasciati al browser. I percorsi si scrivono dalla radice dell’applicazione, <code>/</code> essendo la base: con <code>&lt;base href=\"/app/\"&gt;</code>, <code>/users/42</code> è l’URL <code>/app/users/42</code>.</p><p>Una navigazione verso l’URL corrente, percorso, query e frammento, è rifiutata a meno che <code>force</code> la chieda; indietro e avanti non lo sono mai. Un cambio della query, del frammento, dei parametri o dei dati mantiene gli elementi mostrati dagli outlet, e cambia solo ciò che li legge; un’altra route, o una navigazione forzata, li crea di nuovo.</p><p>Usa solo la Navigation API, con percorsi veri: niente ripiego sulla History API e niente URL con l’hash. <code>start()</code> lancia un <code>TypeError</code> in un browser che non la ha, e per ora non fa nulla sul server.</p>",
+    "members": {
+      "url": "<p>L’URL mostrato, dalla radice dell’applicazione: percorso, query e frammento, come in <code>/users/42?tab=posts#bio</code>. Si può ridare a <code>navigate()</code>.</p>",
+      "path": "<p>Il percorso mostrato, dalla radice dell’applicazione, con la sua <code>/</code> iniziale: <code>/users/42</code>, <code>/</code> per la base.</p>",
+      "params": "<p>I parametri dei segmenti delle route trovate, decodificati: <code>{ id: '42' }</code> per <code>users/:id</code>. I parametri di ogni livello sono uniti, la route più interna vince per un nome dichiarato da più route. Notifica solo quando un parametro cambia.</p>",
+      "query": "<p>I parametri della query, il primo valore di uno ripetuto: <code>{ tab: 'posts' }</code> per <code>?tab=posts</code>. Notifica solo quando un parametro cambia.</p>",
+      "queryAll": "<p>I parametri della query, ogni valore di ciascuno, in ordine: <code>{ tag: ['a', 'b'] }</code> per <code>?tag=a&amp;tag=b</code>.</p>",
+      "hash": "<p>Il frammento, senza il suo <code>#</code>, vuoto se assente.</p>",
+      "data": "<p>I dati della navigazione, l’opzione <code>data</code> di <code>navigate()</code>: tenuti nello stato della voce della cronologia, quindi indietro, avanti e i ricaricamenti li ridanno. <code>undefined</code> per una navigazione senza, un link seguito, un URL digitato o un preferito. Tipizzati <code>unknown</code>: convertili nel tipo che la pagina si aspetta, e gestisci la loro assenza.</p>",
+      "matches": "<p>Le route trovate, dalla più esterna, come scritte nella tabella: vuoto quando nessuna corrisponde. Anche le route senza <code>component</code> né <code>load</code> sono nella lista.</p>",
+      "start": "<p>Inizia a seguire le navigazioni del documento dal suo URL corrente: <code>provideRouter</code> lo chiama quando la root parte, e la promise di <code>provideRoot</code> attende quella che restituisce, risolta una volta caricate le classi delle route dell’URL corrente. Chiamarlo di nuovo non fa nulla e restituisce <code>undefined</code>, come sul server, senza Navigation API né documento. Lancia un <code>TypeError</code> in un browser senza la Navigation API.</p>",
+      "navigate": "<p>Naviga verso una destinazione: un percorso dalla radice dell’applicazione (<code>/users/42</code>, <code>users/42?tab=posts</code>), oppure una query (<code>?tab=posts</code>) o un frammento (<code>#bio</code>) del percorso corrente. La query viene dalla destinazione, dall’opzione <code>query</code> e da <code>queryHandling</code> (vedi <a href=\"#/it/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>). La promise si risolve con <code>'done'</code> una volta mostrata la destinazione, con <code>'same-url'</code> subito quando la destinazione è l’URL corrente senza <code>force</code>, con <code>'cancelled'</code> quando nel frattempo è iniziata un’altra navigazione; è rifiutata con l’errore del caricamento di una route. Lancia un <code>TypeError</code> prima che il router parta.</p>",
+      "href": "<p>Costruisce l’<code>href</code> di un link verso una destinazione, come <code>navigate()</code> costruisce il suo URL: base dell’applicazione inclusa, senza l’origine (<code>/app/users/42?tab=posts</code>). Ai link non serve altro: la Navigation API intercetta i loro click.</p>",
+      "isActive": "<p>Dice se una destinazione è il percorso corrente, o lo contiene, il comportamento predefinito: <code>/users</code> è attivo su <code>/users/42</code>, e <code>/</code> su ogni percorso. Con <code>{ exact: true }</code>, solo lo stesso percorso lo è. La query e il frammento della destinazione non sono confrontati. Un semplice metodo che legge <code>path()</code>: un binding che lo chiama torna a eseguire quando il percorso cambia, per la classe attiva o l’<code>aria-current</code> di un link.</p>",
+      "[Symbol.dispose]": "<p>Smette di seguire le navigazioni del documento: lo chiama <code>disposeProviders(document)</code>. I link caricano allora le loro pagine come fa il browser.</p>"
+    },
+    "usage": {
+      "reading": {
+        "title": "Leggere l’URL in una pagina",
+        "body": "<p>Una pagina inietta il router e il suo template legge i parametri, la query e i dati: passare da <code>/users/1</code> a <code>/users/2</code>, o cambiare <code>?tab</code>, mantiene lo stesso elemento e fa tornare a eseguire solo i binding che leggono ciò che è cambiato.</p>"
+      },
+      "links": {
+        "title": "I link e quello attivo",
+        "body": "<p>I link sono semplici <code>&lt;a href&gt;</code>: la Navigation API intercetta i loro click, quindi restano link, aperti in una nuova scheda o letti dalle tecnologie assistive. <code>href()</code> aggiunge la base; <code>isActive()</code> dà la classe attiva e <code>aria-current</code>, con i percorsi sotto una sezione attivi con essa a meno di <code>exact</code>. Dichiara <code>xd-router-outlet</code> nei <code>customElements</code> di <code>xaendar.json</code> per usarlo in un template.</p>"
+      },
+      "navigating": {
+        "title": "Navigare dal codice",
+        "body": "<p><code>queryHandling: 'merge'</code> mantiene la query corrente e cambia i parametri dati, <code>null</code> ne rimuove uno; <code>data</code> viaggia nella voce della cronologia, fuori dall’URL; <code>force</code> naviga verso l’URL corrente, altrimenti rifiutato, e crea di nuovo le pagine, mentre <code>replace</code> evita che la cronologia cresca.</p>"
+      },
+      "kept": {
+        "title": "Cosa mantiene la pagina, cosa la crea di nuovo",
+        "body": "<p>Una navigazione che cambia solo la query, il frammento, i parametri delle stesse route o i dati mantiene gli elementi degli outlet: la pagina conserva il suo stato e legge i nuovi valori dai getter. Un’altra route trovata a una profondità crea di nuovo l’elemento di quella profondità, e quelli sotto. <code>navigate(url, { force: true })</code> e un ricaricamento chiesto dalla pagina, <code>navigation.reload()</code>, creano di nuovo ogni elemento.</p>"
+      },
+      "withoutCore": {
+        "title": "Senza @xaendar/core",
+        "body": "<p>Al router servono solo <code>@xaendar/di</code> e il <code>Signal</code> globale: un custom element scritto senza Xaendar lo inietta da sé una volta connesso.</p>"
+      }
+    }
+  },
+  "provideRouter": {
+    "summary": "Dà il router alla root dell’applicazione: le route, il Router e il suo avvio.",
+    "description": "<p>Restituisce tre provider da espandere in quelli di <code>provideRoot</code>, chiamato una volta: la tabella delle route sotto <a href=\"#/it/reference/api/router/ROUTES\"><code>ROUTES</code></a>, la classe <a href=\"#/it/reference/api/router/Router\"><code>Router</code></a>, e un initializer che chiama <code>start()</code>, la cui promise è attesa da <code>provideRoot</code>: una volta risolta, le classi delle route dell’URL corrente sono caricate, quelle lazy incluse, e il primo render mostra la pagina giusta.</p>",
+    "members": {
+      "routes": "<p>Le route, come le tipizza <a href=\"#/it/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>, nell’ordine in cui sono provate.</p>"
+    },
+    "usage": {
+      "startup": {
+        "title": "Avviare l’applicazione",
+        "body": "<p>Dopo <code>loadSignals()</code>, la root riceve il router e lo avvia; l’outlet è definito prima che la shell ne renderizzi uno.</p>"
+      },
+      "navigationApi": {
+        "title": "La Navigation API, e il server",
+        "body": "<p>Il router usa solo la Navigation API, disponibile in tutti i browser attuali: in un browser che non la ha, l’initializer lancia un <code>TypeError</code> e <code>provideRoot</code> viene rifiutata. Sul server, senza documento, per ora non fa nulla: gli outlet lì non renderizzano niente.</p>"
+      }
+    }
+  },
+  "defineRoutes": {
+    "summary": "Tipizza una tabella di route, così come è scritta.",
+    "description": "<p>Restituisce le route invariate: le controlla soltanto rispetto a <a href=\"#/it/reference/api/router/Route\"><code>Route</code></a> e ne conserva i tipi letterali. Le route sono compilate una volta per router, quando viene creato: a ogni navigazione non si fa nulla oltre al confronto.</p>",
+    "members": {
+      "routes": "<p>Le route, nell’ordine in cui sono provate.</p>"
+    },
+    "usage": {
+      "table": {
+        "title": "Una tabella di route",
+        "body": "<p>Una home page, una pagina lazy con un parametro, un layout con route annidate e una route per le pagine non trovate, per ultima.</p>"
+      }
+    }
+  },
+  "Route": {
+    "summary": "Una route della tabella: i segmenti del percorso che riconosce, l’elemento che il suo outlet mostra e le route annidate in essa.",
+    "description": "<p>Le route sono dati. Un percorso corrisponde alla prima route, nell’ordine della tabella, i cui segmenti corrispondono al suo inizio e le cui route annidate corrispondono al resto, o che non ha segmenti rimasti: anche una route con route annidate corrisponde da sola, con il suo outlet allora vuoto. Una route senza <code>component</code> né <code>load</code> non mostra nulla da sé: le sue route annidate sono mostrate dall’outlet della sua profondità, il che raggruppa route sotto un prefisso comune.</p>",
+    "members": {
+      "path": "<p>I segmenti riconosciuti, separati da <code>/</code>, relativi alla route genitore: <code>''</code> per nessuno, <code>:name</code> per un parametro, letto decodificato in <code>router.params()</code>, <code>**</code> per tutti i segmenti rimasti, la route delle pagine non trovate, ultima della sua lista.</p>",
+      "component": "<p>La classe dell’elemento che l’outlet crea per la route, con <code>new</code>: un custom element già definito, scritto con Xaendar o no.</p>",
+      "load": "<p>Carica la classe dell’elemento la prima volta che una navigazione trova la route, una volta sola, con il caricamento condiviso dalle navigazioni nel frattempo: la navigazione termina una volta caricata, quindi l’outlet mostra la pagina precedente fino ad allora. Un rifiuto rifiuta la promise di <code>navigate()</code>.</p>",
+      "children": "<p>Le route annidate in questa, riconosciute dai segmenti che seguono i suoi e mostrate da un outlet nel suo elemento: l’outlet della profondità successiva.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "Il confronto",
+        "body": "<p><code>/admin</code> corrisponde ad <code>admin</code> e alla sua route annidata <code>''</code>; <code>/admin/logs/error</code> dà <code>{ level: 'error' }</code>; <code>/nope</code> ricade su <code>**</code>.</p>"
+      },
+      "layouts": {
+        "title": "Layout",
+        "body": "<p>L’elemento di una route con route annidate contiene un outlet proprio: resta finché il percorso rimane sotto la sua route, e solo il suo outlet cambia pagina.</p>"
+      }
+    }
+  },
+  "ROUTES": {
+    "summary": "Il token della tabella delle route del documento, dato da provideRouter.",
+    "description": "<p>Il <code>Router</code> lo inietta quando la root lo crea. Iniettalo per leggere la tabella data a <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a>, per costruire un menu o una mappa del sito; le route trovate dal percorso corrente sono <code>router.matches()</code>.</p>",
+    "usage": {
+      "reading": {
+        "title": "Leggere la tabella",
+        "body": "<p>Un servizio costruisce le voci di un menu dalle route del primo livello.</p>"
+      }
+    }
+  },
+  "defineRouterOutlet": {
+    "summary": "Definisce <xd-router-outlet>, una volta per registry.",
+    "description": "<p>Chiamala prima che un outlet si connetta, dopo <code>provideRouter</code>: il modulo non definisce nulla quando viene valutato, quindi un’applicazione che non renderizza un outlet non paga nulla. Chiamarla di nuovo per un registry che ha già l’outlet non fa nulla.</p>",
+    "members": {
+      "registry": "<p>Il registry che lo definisce, il <code>customElements</code> globale per impostazione predefinita: un registry con scope per un’applicazione in uno scope suo.</p>"
+    },
+    "usage": {
+      "defining": {
+        "title": "Definire e dichiarare l’outlet",
+        "body": "<p>Definito una volta all’avvio; dichiarato nei <code>customElements</code> di <code>xaendar.json</code>, perché il compilatore accetti <code>&lt;xd-router-outlet&gt;</code> nei template come un elemento che non compila.</p>"
+      }
+    }
+  },
+  "RouterOutlet": {
+    "summary": "L’elemento <xd-router-outlet>: mostra l’elemento della route della sua profondità.",
+    "description": "<p>Un semplice custom element, indipendente da <code>@xaendar/core</code>, definito da <a href=\"#/it/reference/api/router/defineRouterOutlet\"><code>defineRouterOutlet</code></a>. L’outlet dell’applicazione, profondità <code>0</code>, mostra la route più esterna trovata che ha un elemento; un outlet dentro quell’elemento la route annidata in essa, e così via: ogni outlet trova quello che lo circonda tramite <code>@xaendar/di</code>, attraverso gli shadow root.</p><p>Mantiene il suo elemento finché la route della sua profondità resta la stessa, qualunque siano la query, il frammento, i parametri o i dati, e lo crea di nuovo per un’altra route o una navigazione forzata. L’elemento che sostituisce viene distrutto, come quando un template rimuove un componente: i suoi effect si fermano e il suo <code>onDestroy</code> viene eseguito. Un outlet rimosso con le API del DOM mantiene il suo elemento, sospeso, e lo aggiorna una volta inserito di nuovo.</p>",
+    "members": {
+      "depth": "<p>La sua profondità tra gli outlet che lo contengono, <code>0</code> per il più esterno: impostata alla sua connessione.</p>",
+      "connectedCallback": "<p>Trova il router e l’outlet sopra di lui, prende la sua profondità, poi mostra l’elemento della sua route e la segue.</p>",
+      "disconnectedCallback": "<p>Smette di seguire la sua route: il suo elemento resta.</p>"
+    },
+    "usage": {
+      "nested": {
+        "title": "Outlet annidati",
+        "body": "<p>La shell contiene l’outlet di profondità <code>0</code>, il layout di <code>admin</code> quello di profondità <code>1</code>.</p>"
+      },
+      "destroyed": {
+        "title": "La pagina lasciata viene distrutta",
+        "body": "<p>L’outlet rimuove l’elemento che sostituisce come fa il framework, quindi un componente di <code>@xaendar/core</code> viene distrutto anziché sospeso: lo stato che deve sopravvivere a una pagina va in un servizio o nell’URL. L’outlet non importa mai core: conta le sue rimozioni su <code>globalThis[Symbol.for('xaendar.removals')]</code>, che core legge.</p>"
+      }
+    }
+  },
+  "ROUTER_OUTLET_TAG": {
+    "summary": "Il tag dell’outlet, xd-router-outlet.",
+    "description": "<p>Il nome con cui <a href=\"#/it/reference/api/router/defineRouterOutlet\"><code>defineRouterOutlet</code></a> definisce <a href=\"#/it/reference/api/router/RouterOutlet\"><code>RouterOutlet</code></a>, per <code>document.createElement(ROUTER_OUTLET_TAG)</code> o una query.</p>"
+  },
+  "NavigateOptions": {
+    "summary": "Le opzioni di router.navigate: la query, i dati nascosti, la voce della cronologia e la forzatura.",
+    "description": "<p>Le opzioni di <a href=\"#/it/reference/api/router/HrefOptions\"><code>HrefOptions</code></a>, che costruiscono l’URL, più quelle della navigazione.</p>",
+    "members": {
+      "query": "<p>Parametri della query aggiunti a quelli della destinazione, che hanno la precedenza: una lista per un parametro ripetuto, <code>null</code> o <code>undefined</code> per rimuoverne uno (vedi <a href=\"#/it/reference/api/router/QueryInput\"><code>QueryInput</code></a>).</p>",
+      "queryHandling": "<p>Come la query è costruita da quella corrente: <code>'replace'</code> per impostazione predefinita, <code>'merge'</code> o <code>'preserve'</code> (vedi <a href=\"#/it/reference/api/router/QueryHandling\"><code>QueryHandling</code></a>).</p>",
+      "data": "<p>Dati che la navigazione porta fuori dall’URL, letti da <code>router.data()</code>: tenuti nello stato della voce della cronologia, quindi indietro, avanti e i ricaricamenti li ridanno. Devono essere clonabili con lo structured clone: oggetti semplici, array, date, mappe, nessuna funzione e nessuna istanza di una classe propria.</p>",
+      "replace": "<p>Sostituisce la voce corrente della cronologia invece di aggiungerne una: indietro poi la salta.</p>",
+      "force": "<p>Naviga anche verso l’URL corrente, altrimenti rifiutato con <code>'same-url'</code>, e crea di nuovo gli elementi delle route, come farebbe un ricaricamento della pagina senza caricarla.</p>"
+    },
+    "usage": {
+      "navigating": {
+        "title": "Ogni opzione all’opera",
+        "body": "<p>Un merge della query, dati nascosti, e una navigazione forzata che sostituisce la voce corrente.</p>"
+      }
+    }
+  },
+  "HrefOptions": {
+    "summary": "Come href e navigate costruiscono l’URL di una destinazione: la query aggiunta e la sua gestione.",
+    "description": "<p>Prese da <code>router.href()</code>, e da <code>router.navigate()</code> come parte di <a href=\"#/it/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>.</p>",
+    "members": {
+      "query": "<p>Parametri della query aggiunti a quelli della destinazione, che hanno la precedenza (vedi <a href=\"#/it/reference/api/router/QueryInput\"><code>QueryInput</code></a>).</p>",
+      "queryHandling": "<p>Come la query è costruita da quella corrente, <code>'replace'</code> per impostazione predefinita (vedi <a href=\"#/it/reference/api/router/QueryHandling\"><code>QueryHandling</code></a>).</p>"
+    }
+  },
+  "NavigationOutcome": {
+    "summary": "Come è finita una navigazione chiesta a router.navigate.",
+    "description": "<p><code>'done'</code>: il router mostra la destinazione. <code>'same-url'</code>: rifiutata subito, essendo la destinazione l’URL corrente, percorso, query e frammento, senza <code>force</code>. <code>'cancelled'</code>: nel frattempo è iniziata un’altra navigazione, un link cliccato o indietro premuto durante il caricamento di una route, oppure la navigazione è stata impedita. L’errore del caricamento di una route rifiuta invece la promise.</p>"
+  },
+  "QueryHandling": {
+    "summary": "Come la query di una navigazione è costruita da quella corrente: replace, merge o preserve.",
+    "description": "<p><code>'replace'</code>, il predefinito: solo la query della destinazione e dell’opzione <code>query</code>, quella corrente scartata. <code>'merge'</code>: la query corrente, i cui parametri dati dalla destinazione e dall’opzione <code>query</code> sono sostituiti, <code>null</code> ne rimuove uno. <code>'preserve'</code>: la query corrente così com’è, quella della destinazione e l’opzione <code>query</code> ignorate. Una destinazione fatta del solo frammento, <code>#bio</code>, mantiene la query corrente in ogni caso.</p>",
+    "usage": {
+      "examples": {
+        "title": "Le tre gestioni",
+        "body": "<p>Gli URL che <code>href()</code> costruisce dallo stesso URL corrente.</p>"
+      }
+    }
+  },
+  "QueryInput": {
+    "summary": "Parametri della query come li prendono navigate e href.",
+    "description": "<p>Un valore per nome, scritto con <code>String</code>; una lista per un parametro ripetuto, con i suoi valori in ordine; <code>null</code> o <code>undefined</code> per rimuovere il parametro, dalla destinazione e, con <code>'merge'</code>, dalla query corrente.</p>"
+  },
+  "QueryValue": {
+    "summary": "Un valore di un parametro della query come lo prendono navigate e href.",
+    "description": "<p>Una stringa, un numero o un booleano, scritto con <code>String</code>: <code>{ page: 2, all: true }</code> dà <code>?page=2&amp;all=true</code>. Il router rilegge la query come stringhe.</p>"
+  },
+  "Getter": {
+    "summary": "Legge un valore del router, come si legge un signal.",
+    "description": "<p>Il tipo delle proprietà del <a href=\"#/it/reference/api/router/Router\"><code>Router</code></a>: una funzione che restituisce il valore corrente, letta in un binding, un effect o un computed, che torna a eseguire quando cambia. Legge un <code>Signal.Computed</code> della proposta TC39, quindi al router non serve nessun signal di <code>@xaendar/core</code>.</p>"
+  }
+}

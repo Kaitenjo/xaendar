@@ -161,6 +161,7 @@
       "patterns/forms": "Forms",
       "patterns/async-data": "Async data",
       "patterns/routing": "Routing",
+      "patterns/router": "Router",
       "patterns/theming": "Theming",
       "patterns/lists": "Lists and CRUD",
       "tools/cli": "CLI",
@@ -2454,7 +2455,7 @@
       },
       "whatXaendarDoesNot": {
         "title": "What Xaendar does not do",
-        "p1": "Xaendar is deliberately small. There is no router and no pipes, and dependency injection is a package of its own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
+        "p1": "Xaendar is deliberately small. There are no pipes, and dependency injection and the router are packages of their own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a> and <a href=\"#/en/patterns/router\"><code>@xaendar/router</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"#/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"#/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
       }
     },
     "patterns": {
@@ -2603,7 +2604,7 @@
       "routing": {
         "eyebrow": "Patterns",
         "title": "Routing",
-        "lead": "Xaendar has no router, and a small one takes a few dozen lines:",
+        "lead": "Applications use the package <a href=\"#/en/patterns/router\"><code>@xaendar/router</code></a>. A router is still small enough to see whole: one taking a few dozen lines has:",
         "leadLi1": "a signal holding the path;",
         "leadLi2": "a computed signal matching it against the routes;",
         "leadLi3": "an <code>@switch</code> rendering the page of the route.",
@@ -2618,7 +2619,7 @@
         "readingTheUrl": {
           "title": "Reading the URL",
           "p1": "The router of the example keeps the path in memory, because this site already uses the address bar. A real router reads it from the URL, so that pages can be bookmarked and the back button of the browser works. With the hash, the change is small:",
-          "p2": "The History API (<code>pushState</code> and <code>popstate</code>) works the same way, but the server must answer every path with the page of the application."
+          "p2": "The History API (<code>pushState</code> and <code>popstate</code>) works the same way, but the server must answer every path with the page of the application. <code>@xaendar/router</code> uses the Navigation API instead, with real paths: see <a href=\"#/en/patterns/router\">Router</a>."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -2642,6 +2643,120 @@
           "td5": "Rendering",
           "td6": "Parameters",
           "td7": "Inputs of the page components"
+        }
+      },
+      "router": {
+        "eyebrow": "Patterns",
+        "title": "Router",
+        "lead": "The package <code>@xaendar/router</code> routes an application on real paths, with the Navigation API of the browser. It works with any web component: it depends on <a href=\"#/en/dependency-injection/overview\"><code>@xaendar/di</code></a> only, and its state is made of the global <code>Signal</code> that <code>loadSignals()</code> installs. Three pieces:",
+        "leadLi1": "the routes, plain data typed by <a href=\"#/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>: a path, a component or a lazy <code>load</code>, nested routes;",
+        "leadLi2": "the <a href=\"#/en/reference/api/router/Router\"><code>Router</code></a>, given to the root by <code>provideRouter</code>: the URL as signals (<code>params()</code>, <code>query()</code>, <code>data()</code>…), <code>navigate()</code>, <code>href()</code> and <code>isActive()</code>;",
+        "leadLi3": "<a href=\"#/en/reference/api/router/RouterOutlet\"><code>&lt;xd-router-outlet&gt;</code></a>, a plain custom element showing the page of the route of its depth.",
+        "primer": {
+          "title": "URLs, the History API and the Navigation API",
+          "p1": "An URL such as <code>https://shop.example/app/users/42?tab=posts#bio</code> has an origin (<code>https://shop.example</code>), a path (<code>/app/users/42</code>), a query (<code>?tab=posts</code>) and a fragment (<code>#bio</code>). <code>location</code> exposes the URL of the document; changing it, as a link does, makes the browser ask the server for a new document, except when only the fragment changes: the fragment stays in the browser, made to scroll to an anchor, and the server never receives it. The first routers of single-page applications used it for that reason: <code>#/users/42</code> changes the page without loading anything, and the <code>hashchange</code> event tells it.",
+          "p2": "The History API made real paths possible: <code>history.pushState(state, '', '/users/42')</code> changes the URL and adds a history entry without loading a document, <code>replaceState</code> changes the current entry, and <code>popstate</code> fires when the user goes back or forward. Everything else is left to the router: <code>pushState</code> fires no event, so the clicks on every link must be caught by hand (with the modifier keys, <code>target</code>, downloads and links to other origins left alone), and restoring the scroll, moving the focus and telling a navigation that starts before the previous one ends are its job too.",
+          "p3": "The Navigation API, on <code>navigation</code>, replaces all of this with one event: <code>navigate</code> fires before every navigation of the document, a click on a link, the submission of a form, back and forward, a reload or <code>navigation.navigate()</code>, and tells what it is (<code>navigationType</code>, <code>destination</code>, <code>canIntercept</code>, <code>downloadRequest</code>). <code>event.intercept({ handler })</code> turns it into a navigation inside the document: the URL changes, the history gets its entry with its state, and once the promise of the handler settles the browser restores the scroll and the focus as for a loaded page. A navigation started meanwhile aborts the <code>event.signal</code> of the previous one.",
+          "p4": "The same three ways, side by side:",
+          "th1": "Concern",
+          "th2": "Fragment",
+          "th3": "History API",
+          "th4": "Navigation API",
+          "r1c1": "URL",
+          "r1c2": "<code>/#/users/42</code>: the server only ever sees <code>/</code>",
+          "r1c3": "<code>/users/42</code>",
+          "r1c4": "<code>/users/42</code>",
+          "r2c1": "Links",
+          "r2c2": "Plain links to <code>#/…</code>",
+          "r2c3": "A click listener catching them, by hand",
+          "r2c4": "Intercepted by the <code>navigate</code> event",
+          "r3c1": "Back, forward, reload",
+          "r3c2": "<code>hashchange</code>",
+          "r3c3": "<code>popstate</code>, not for the reloads",
+          "r3c4": "The same <code>navigate</code> event",
+          "r4c1": "State of the entry",
+          "r4c2": "None",
+          "r4c3": "<code>history.state</code>",
+          "r4c4": "<code>navigation.currentEntry.getState()</code>, and the state of the destination"
+        },
+        "whyNavigation": {
+          "title": "Why the Navigation API only, and real paths",
+          "p1": "The router uses the Navigation API alone, with no fallback on the History API and no hash mode:",
+          "li1": "<strong>Real paths</strong> reach the server, so the server can render the page of the URL and a link shared opens it; a fragment is free again for anchors.",
+          "li2": "<strong>One event</strong> for links, back, forward, reloads and code: no click listener on the document, no list of cases to get wrong, and the scroll and focus restored by the browser.",
+          "li3": "<strong>The API is in every current browser</strong> (Baseline since 2026): a fallback would be code every application downloads and no current browser runs.",
+          "p2": "Real paths have one requirement: the server answers every path of the application with its page, by rendering each route (prerendering) or by sending the same <code>index.html</code> for the paths it has no file for. In a browser without the Navigation API, the router throws a <code>TypeError</code> as it starts."
+        },
+        "settingUp": {
+          "title": "Setting up",
+          "p1": "Install the package next to <code>@xaendar/di</code>, which it depends on:",
+          "p2": "Write the routes, in the order they are tried:",
+          "p3": "Give them to the root with <code>provideRouter</code>, spread into <code>provideRoot</code> after <code>loadSignals()</code>: its initializer starts the router, and <code>provideRoot</code> waits until the routes of the current URL are loaded, lazy ones included, so the first render shows the right page. Then define the outlet with <code>defineRouterOutlet()</code>: the module defines nothing by itself.",
+          "p4": "The outlet is not a Xaendar component, so declare it in the <code>customElements</code> of <code>xaendar.json</code> to use it in a template; the shell holds the outermost one."
+        },
+        "matching": {
+          "title": "Routes, nesting and lazy pages",
+          "p1": "A path matches the first route, in the order of the table, whose segments match its beginning and whose nested routes match the rest:",
+          "li1": "a segment is static (<code>users</code>), a parameter (<code>:id</code>, decoded in <code>router.params()</code>) or <code>**</code>, every segment left: the not-found route, last of its list;",
+          "li2": "the paths of nested routes are relative to their parent; a route with nested routes also matches alone, its outlet then empty, unless a nested route has the path <code>''</code>;",
+          "li3": "a route with <code>load</code> imports its page the first time it matches: the navigation ends once the module is there, and the outlet shows the previous page until then;",
+          "li4": "a route with neither <code>component</code> nor <code>load</code> only groups its nested routes under a prefix: they are shown by the outlet of its depth.",
+          "p2": "The element of a route with nested routes holds an outlet of its own: it stays while the path stays below its route, and only its outlet changes."
+        },
+        "reading": {
+          "title": "Reading the URL",
+          "p1": "A page injects the <code>Router</code> and reads its getters as signals, by calling them: <code>url()</code>, <code>path()</code>, <code>params()</code>, <code>query()</code>, <code>queryAll()</code>, <code>hash()</code>, <code>data()</code> and <code>matches()</code>. Each notifies only when its value changes: a change of the query does not run a binding reading <code>params()</code>.",
+          "p2": "What a navigation does to the pages depends on what it changes:",
+          "li1": "<strong>the query, the fragment, the parameters of the same routes or the data</strong>: the outlets keep their elements, which keep their state; only the bindings and effects reading what changed run again;",
+          "li2": "<strong>another route at a depth</strong>, or <code>navigate(url, { force: true })</code>: the outlet of that depth destroys its element and creates the new one, and so do the outlets below it."
+        },
+        "links": {
+          "title": "Links",
+          "p1": "Links are plain <code>&lt;a href&gt;</code>: the <code>navigate</code> event intercepts their clicks, so they need no directive and keep working as links, opened in a new tab with a modifier key or read by assistive technologies. <code>router.href()</code> writes their URL with the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>href('/users')</code> gives <code>/app/users</code>, and every path of the router is written from that base.",
+          "p2": "<code>router.isActive(target)</code> tells whether the current path is the target or below it, <code>{ exact: true }</code> for the same path only: bound to <code>class.active</code> and <code>aria-current</code>, it runs again when the path changes (see the template of the shell above)."
+        },
+        "navigating": {
+          "title": "Navigating from code",
+          "p1": "<code>router.navigate(target, options)</code> takes a path from the root of the application, or a query or a fragment of the current path, and returns a promise of how it ended: <code>'done'</code>, <code>'same-url'</code> or <code>'cancelled'</code>, rejected when the loading of a route fails.",
+          "p2": "A navigation to the current URL, path, query and fragment, is refused with <code>'same-url'</code>, unless <code>force</code> asks for it: then the pages are created again, as a reload would without loading the document. <code>data</code> carries values out of the URL, in the state of the history entry: back, forward and a reload give them again, so they must be structured-cloneable (plain objects, arrays, dates, no function, no instance of a class of its own), and a page reached by a link or an URL typed reads <code>undefined</code>.",
+          "p3": "<code>queryHandling</code> tells how the query is made from the current one: <code>'replace'</code>, the default, keeps only the query of the target and of the <code>query</code> option; <code>'merge'</code> keeps the current one and changes the parameters given, <code>null</code> removing one; <code>'preserve'</code> keeps the current one as it is. <code>href()</code> takes the same options:",
+          "p4": "<code>replace: true</code> replaces the current history entry instead of adding one, for a redirect or a filter typed letter by letter."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "callout1": {
+            "heading": "The page left is destroyed",
+            "body": "The outlet destroys the element it replaces, as a template destroys a component it removes: its effects stop and its <code>onDestroy</code> runs. State that must outlive a page, a draft or a filter, belongs in a service or in the URL."
+          },
+          "callout2": {
+            "heading": "A route failing to load",
+            "body": "When the <code>load</code> of a route rejects, the page stays as it was and the promise of <code>navigate()</code> rejects with the error; a link clicked meanwhile cancels the navigation, which ends <code>'cancelled'</code>."
+          },
+          "callout3": {
+            "heading": "Paths out of the application",
+            "body": "A link to another origin, or to a path out of the base of the application, a download and the submission of a form are left to the browser, which loads them as usual."
+          },
+          "callout4": {
+            "heading": "Not yet",
+            "body": "Guards, resolvers and redirects, and the rendering on the server: on the server the router does nothing for now, and the outlets render nothing there."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Need",
+          "th2": "Tool",
+          "r1c1": "Declare the routes",
+          "r1c2": "<code>defineRoutes([...])</code>, given to <code>provideRoot([...provideRouter(routes)])</code>",
+          "r2c1": "Show the page",
+          "r2c2": "<code>&lt;xd-router-outlet&gt;</code>, defined by <code>defineRouterOutlet()</code>, one per level of nesting",
+          "r3c1": "Read the URL",
+          "r3c2": "<code>router.params()</code>, <code>query()</code>, <code>hash()</code>, <code>data()</code>",
+          "r4c1": "Link",
+          "r4c2": "<code>&lt;a href=\"{router.href('/users')}\"&gt;</code>, <code>router.isActive()</code> for the active one",
+          "r5c1": "Navigate",
+          "r5c2": "<code>router.navigate(target, { query, queryHandling, data, replace, force })</code>",
+          "r6c1": "Load a page on demand",
+          "r6c2": "<code>load: () =&gt; import('./page').then(module =&gt; module.Page)</code>"
         }
       },
       "theming": {
@@ -2695,6 +2810,7 @@
           "@xaendar/core/testing": "The helpers of the specs: the @defer blocks of a component, found and driven by hand with getDeferBlocks and setDeferBlockBehavior.",
           "@xaendar/signals": "The global Signal of the TC39 proposal, installed by loadSignals, which the signals of @xaendar/core/signals are built on.",
           "@xaendar/di": "Dependency injection for any web component: tokens, providers declared by the elements or by the root, values injected with @Inject or inject() and looked up the tree, through the shadow roots.",
+          "@xaendar/router": "The router of any web component, on the Navigation API: routes as data, the URL as signals, the outlet element and the links.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderToString, which renders a component to HTML with declarative shadow roots, and the type of its inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
@@ -2751,7 +2867,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"#/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "A router, a forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection is in a package of its own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>."
+            "body": "A forms module, an HTTP client. The <a href=\"#/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection and the router are packages of their own, <a href=\"#/en/reference/api/di/Provide\"><code>@xaendar/di</code></a> and <a href=\"#/en/patterns/router\"><code>@xaendar/router</code></a>."
           }
         }
       },

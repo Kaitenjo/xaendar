@@ -1,0 +1,8 @@
+<!-- admin-layout.xd.component.html: the outlet of depth 1 shows the route nested in admin -->
+<aside>
+  <a href="{router.href('/admin')}" class.active="{router.isActive('/admin', { exact: true })}">Dashboard</a>
+  <a href="{router.href('/admin/logs/error')}" class.active="{router.isActive('/admin/logs')}">Logs</a>
+</aside>
+<section>
+  <xd-router-outlet />
+</section>

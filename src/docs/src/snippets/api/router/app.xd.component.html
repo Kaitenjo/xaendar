@@ -1,0 +1,12 @@
+<!-- app.xd.component.html: plain links, intercepted by the Navigation API; href() adds the base -->
+<nav>
+  <a href="{router.href('/')}" class.active="{router.isActive('/', { exact: true })}"
+     aria-current="{router.isActive('/', { exact: true }) ? 'page' : null}">Home</a>
+  <a href="{router.href('/admin')}" class.active="{router.isActive('/admin')}"
+     aria-current="{router.isActive('/admin', { exact: true }) ? 'page' : null}">Admin</a>
+  <a href="{router.href('/users/42', { query: { tab: 'posts' } })}">User 42</a>
+</nav>
+<main>
+  <!-- Depth 0: the element of the outermost route matched -->
+  <xd-router-outlet />
+</main>
