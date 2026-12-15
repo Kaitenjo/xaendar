@@ -4,7 +4,7 @@ import { EffectOptions } from '@xaendar/core/signals';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
+import { _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect, effect } from '../../signals/effect/effect';
 import { input } from '../../signals/input/input';
@@ -914,6 +914,23 @@ describe('CustomElement', () => {
       calls.length = 0;
 
       destroy(element);
+
+      expect(calls).toEqual(['onDestroy']);
+      expect(Signal.subtle.hasSinks(source)).toBe(false);
+    });
+
+    it('destroys an element removed with the DOM APIs while a library counts a removal on globalThis', () => {
+      const source = new Signal.State('a');
+      const { element, calls } = defineSuspendable(source);
+      document.body.appendChild(element);
+      calls.length = 0;
+      const host = globalThis as { [_EXTERNAL_REMOVALS_KEY]?: number };
+      host[_EXTERNAL_REMOVALS_KEY] = 1;
+      try {
+        element.remove();
+      } finally {
+        delete host[_EXTERNAL_REMOVALS_KEY];
+      }
 
       expect(calls).toEqual(['onDestroy']);
       expect(Signal.subtle.hasSinks(source)).toBe(false);

@@ -331,6 +331,13 @@ export const _SCOPE_ATTRIBUTE = 'data-xd-scope';
  */
 export const _EVENT_CONTRACT_KEY: unique symbol = Symbol.for('xaendar.eventContract');
 /**
+ * The key of the property of `globalThis` counting the removals of nodes a library independent of core runs as the
+ * framework does (see `isFrameworkRemoval`): above 0, a component disconnected meanwhile is destroyed instead of
+ * suspended. The library adds 1 before removing the node and takes it back once removed (`@xaendar/router` does, for
+ * the page its outlet replaces), getting the same symbol from `Symbol.for`, without importing core.
+ */
+export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removals');
+/**
  * The events recorded on content rendered on the server waiting for its hydration, whether it has a listener for them or
  * not: they are what fires the `interaction` trigger, which a block without listeners needs too.
  */

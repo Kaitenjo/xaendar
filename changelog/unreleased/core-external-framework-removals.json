@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["core"],
+  "en": "A library independent of `@xaendar/core` can remove components as the framework does, destroying them instead of suspending them: it adds 1 to `globalThis[Symbol.for('xaendar.removals')]` before removing the node and takes it back once removed, as the outlet of `@xaendar/router` does for the page it replaces.",
+  "it": "Una libreria indipendente da `@xaendar/core` può rimuovere i componenti come fa il framework, distruggendoli invece di sospenderli: aggiunge 1 a `globalThis[Symbol.for('xaendar.removals')]` prima di rimuovere il nodo e lo toglie una volta rimosso, come fa l'outlet di `@xaendar/router` per la pagina che sostituisce."
+}

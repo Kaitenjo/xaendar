@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
+import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
 import { _removeChildren, _removeNode, asFrameworkRemoval, isFrameworkRemoval, outsideRemoval } from './node-removal.util';
 
 describe('node removal', () => {
@@ -59,5 +60,22 @@ describe('node removal', () => {
     }, undefined);
 
     expect(inside).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  it('tells a removal of a library counting its removals on globalThis, as a removal of the framework', () => {
+    const host = globalThis as { [_EXTERNAL_REMOVALS_KEY]?: number };
+    expect(_EXTERNAL_REMOVALS_KEY).toBe(Symbol.for('xaendar.removals'));
+    host[_EXTERNAL_REMOVALS_KEY] = 1;
+    try {
+      expect(isFrameworkRemoval()).toBe(true);
+      const inside = vi.fn(() => expect(isFrameworkRemoval()).toBe(false));
+      outsideRemoval(inside, undefined);
+      expect(inside).toHaveBeenCalledOnce();
+      expect(host[_EXTERNAL_REMOVALS_KEY]).toBe(1);
+      host[_EXTERNAL_REMOVALS_KEY] = 0;
+      expect(isFrameworkRemoval()).toBe(false);
+    } finally {
+      delete host[_EXTERNAL_REMOVALS_KEY];
+    }
   });
 });

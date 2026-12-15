@@ -1,3 +1,5 @@
+import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
+
 /**
  * How many removals of the framework are running (see {@link _removeNode}): above 0, a component disconnected meanwhile
  * is destroyed; at 0, the code of the application removed it with the DOM APIs, and it is suspended (see
@@ -8,6 +10,11 @@
  * node returns, so the counter covers every component the removal takes away, and only them. Do not mark the elements.
  */
 let removals = 0;
+
+/**
+ * `globalThis` as the libraries independent of core count their removals on it (see {@link _EXTERNAL_REMOVALS_KEY}).
+ */
+type RemovalsHost = { [_EXTERNAL_REMOVALS_KEY]?: number };
 
 /**
  * Removes a node the framework rendered from its parent, destroying the components it takes away with it, its own
@@ -43,12 +50,13 @@ export function _removeChildren(parentNode: Element | ShadowRoot): void {
 
 /**
  * Tells whether a removal of the framework is running, so that a component disconnected now is destroyed instead of
- * suspended.
+ * suspended: one of core, or one a library independent of core counts on `globalThis` (see
+ * {@link _EXTERNAL_REMOVALS_KEY}).
  *
  * @returns `true` while the framework removes a node.
  */
 export function isFrameworkRemoval(): boolean {
-  return removals > 0;
+  return removals > 0 || ((globalThis as RemovalsHost)[_EXTERNAL_REMOVALS_KEY] ?? 0) > 0;
 }
 
 /**
@@ -79,10 +87,19 @@ export function asFrameworkRemoval<Argument>(run: (argument: Argument) => void, 
  */
 export function outsideRemoval<Argument>(run: (argument: Argument) => void, argument: Argument): void {
   const running = removals;
+  const host = globalThis as RemovalsHost;
+  const external = host[_EXTERNAL_REMOVALS_KEY];
   removals = 0;
+  if (external) {
+    host[_EXTERNAL_REMOVALS_KEY] = 0;
+  }
+
   try {
     run(argument);
   } finally {
     removals = running;
+    if (external) {
+      host[_EXTERNAL_REMOVALS_KEY] = external;
+    }
   }
 }
