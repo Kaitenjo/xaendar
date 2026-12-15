@@ -88,12 +88,15 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    `url`, `path`, `params`, `query`, `hash`, `data`.
 3. ☑ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
 4. ☑ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`.
-5. ◐ Guards and redirects ☑: `canMatch`, `canActivate`, `canDeactivate` (functions, sync or async, answering
+5. ☑ Guards and redirects: `canMatch`, `canActivate`, `canDeactivate` (functions, sync or async, answering
    `true`, `false` or a redirect, the services of the root through `context.inject`), `redirectTo`, the outcomes
    `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back the browser
-   does not let prevent is taken back. Resolvers ☐: with item 2 (`resource`), loading the data of a route. Later: a
-   `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively), a
-   `navigating()` signal while guards and lazy routes run.
+   does not let prevent is taken back. Resolvers ☑ as the blocking `preload` of a route (`router.preloaded()`, run
+   again when the parameters of its path change, with `force` and reloads), and `withComponentInputBinding()` writing
+   the query, the parameters, the data and the preloads into the inputs of the pages. Later: the non-blocking
+   variant (a page showing at once, its data arriving) with item 2 (`resource`); a `prefetch` loading the code and
+   the preloads of a link ahead, on hover; a `precommitHandler` path where the browser has it (one `navigate` event,
+   the URL deferred natively); a `navigating()` signal while guards, preloads and lazy routes run.
 6. ☐ SSR and prerendering: the server gives the request URL to the router of each page (a `Symbol.for` hook, as di's
    `CONNECTED`), the outlet renders on the server, the CLI's `xd prerender` reads the route table.
 7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare). Done
