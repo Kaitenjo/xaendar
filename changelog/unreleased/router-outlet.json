@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`<xd-router-outlet>` of `@xaendar/router`, defined with `defineRouterOutlet()`, shows the element of the route of its depth, nested outlets showing the nested routes: it keeps the element while only the query, the fragment, the parameters or the data change, creates it again for another route or a forced navigation, and destroys the element it replaces. Declare it in the `customElements` of `xaendar.json` to use it in a template.",
+  "it": "`<xd-router-outlet>` di `@xaendar/router`, definito con `defineRouterOutlet()`, mostra l'elemento della rotta della sua profondità, gli outlet annidati mostrano le rotte annidate: mantiene l'elemento finché cambiano solo la query, il frammento, i parametri o i dati, lo ricrea per un'altra rotta o per una navigazione forzata e distrugge l'elemento che sostituisce. Dichiaralo nei `customElements` di `xaendar.json` per usarlo in un template."
+}
