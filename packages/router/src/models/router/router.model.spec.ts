@@ -255,4 +255,26 @@ describe('Router', () => {
     expect(router[VIEWS]().map(record => record.component)).toEqual([Layout, UserPage]);
     expect(router.params()).toEqual({ id: '5' });
   });
+
+  describe('isActive', () => {
+    it('tells the current path and the paths holding it, the query and the fragment ignored', async () => {
+      const router = await start('/admin/users/5?tab=a');
+      expect(router.isActive('/admin/users/5')).toBe(true);
+      expect(router.isActive('admin/users/5/?x=1#top', { exact: true })).toBe(true);
+      expect(router.isActive('/admin')).toBe(true);
+      expect(router.isActive('/admin', { exact: true })).toBe(false);
+      expect(router.isActive('/')).toBe(true);
+      expect(router.isActive('/', { exact: true })).toBe(false);
+      expect(router.isActive('/adm')).toBe(false);
+      expect(router.isActive('/users')).toBe(false);
+    });
+
+    it('runs again the computations reading it when the path changes', async () => {
+      const router = await start('/');
+      const active = new Signal.Computed(() => router.isActive('/users'));
+      expect(active.get()).toBe(false);
+      await router.navigate('/users/1');
+      expect(active.get()).toBe(true);
+    });
+  });
 });

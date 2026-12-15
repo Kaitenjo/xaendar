@@ -76,6 +76,16 @@ const INITIAL_STATE: RouterState = Object.freeze({
 });
 
 /**
+ * Removes the slashes around a path.
+ *
+ * @param path - The path.
+ * @returns The path without its leading and trailing slashes.
+ */
+function trimSlashes(path: string): string {
+  return path.replace(/^\/+|\/+$/g, '');
+}
+
+/**
  * The router of a document, on the Navigation API: it intercepts the navigations of the document inside the base of the
  * application (links, forms excluded, back and forward, `router.navigate`), matches their path against the routes
  * `provideRouter` gives and exposes the URL as signals read by calling them, as the signals of `@xaendar/core` are.
@@ -277,6 +287,27 @@ export class Router {
   public href(target: string, options?: HrefOptions): string {
     const { pathname, search, hash } = this._resolve(target, options);
     return pathname + search + hash;
+  }
+
+  /**
+   * Tells whether a target is the current path, or holds it with `exact: false` (the default): for the active class or
+   * `aria-current` of a link, read in a binding, which runs again when the path changes. The query and the fragment of
+   * the target are not compared.
+   *
+   * @param target - A path from the root of the application (`/users`, `users/42`).
+   * @param options - Whether only the same path is active, not the paths below it.
+   * @returns Whether it is active.
+   *
+   * @example
+   * ```html
+   * <a href="{router.href('/users')}" class.active="{router.isActive('/users')}"
+   *    aria-current="{router.isActive('/users', { exact: true }) ? 'page' : null}">Users</a>
+   * ```
+   */
+  public isActive(target: string, options?: { readonly exact?: boolean }): boolean {
+    const path = trimSlashes(this.path());
+    const targetPath = trimSlashes(target.split(/[?#]/, 1)[0]);
+    return path === targetPath || (!options?.exact && (targetPath === '' || path.startsWith(`${targetPath}/`)));
   }
 
   /**

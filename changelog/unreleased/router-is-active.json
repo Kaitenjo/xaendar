@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`router.isActive(target, { exact })` of `@xaendar/router` tells whether a link targets the current path (or a path holding it without `exact`), for the active class and `aria-current` of the links: the plain `<a href>` an application renders are followed by the router, with no directive.",
+  "it": "`router.isActive(target, { exact })` di `@xaendar/router` indica se un link punta al path corrente (o a un path che lo contiene, senza `exact`), per la classe attiva e `aria-current` dei link: i normali `<a href>` che un'applicazione renderizza vengono seguiti dal router, senza alcuna direttiva."
+}
