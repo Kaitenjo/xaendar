@@ -2,7 +2,7 @@
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Router } from '../../models/router/router.model';
+import { ELEMENTS, Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing/fake-navigation';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
@@ -97,6 +97,15 @@ describe('RouterOutlet', () => {
     expect(outlet.children.length).toBe(1);
     expect(removals).toEqual([true]);
     expect((globalThis as { [REMOVALS]?: number })[REMOVALS]).toBe(0);
+  });
+
+  it('tells the router the element it shows, for the canDeactivate guards', async () => {
+    const { router, outlet } = await start('/');
+    const [home] = router.matches();
+    expect([...router[ELEMENTS]]).toEqual([[expect.objectContaining({ route: home }), outlet.firstElementChild]]);
+    await router.navigate('/users/1');
+    await flush();
+    expect([...router[ELEMENTS].values()]).toEqual([outlet.firstElementChild]);
   });
 
   it('keeps the element when only the query, the parameters, the fragment or the data change', async () => {

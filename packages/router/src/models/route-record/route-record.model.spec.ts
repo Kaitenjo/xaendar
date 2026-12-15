@@ -26,6 +26,18 @@ describe('RouteRecord', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the guards and the redirect, and tells whether it or a nested route has one', () => {
+    const guard = () => true;
+    const plain = new RouteRecord({ path: 'a', component, children: [{ path: 'b' }] });
+    expect([plain.canMatch, plain.canActivate, plain.canDeactivate, plain.redirectTo, plain.guarded]).toEqual([[], [], [], undefined, false]);
+    const guarded = new RouteRecord({ path: 'a', canMatch: [guard], canActivate: [guard], canDeactivate: [guard] });
+    expect([guarded.canMatch, guarded.canActivate, guarded.canDeactivate, guarded.guarded]).toEqual([[guard], [guard], [guard], true]);
+    expect(new RouteRecord({ path: 'a', canActivate: [guard] }).guarded).toBe(true);
+    expect(new RouteRecord({ path: 'a', canDeactivate: [guard] }).guarded).toBe(true);
+    expect(new RouteRecord({ path: 'a', redirectTo: '/b' }).guarded).toBe(true);
+    expect(new RouteRecord({ path: 'a', children: [{ path: 'b', canMatch: [guard] }] }).guarded).toBe(true);
+  });
+
   it('loads nothing for a route without load', () => {
     expect(new RouteRecord({ path: 'a', component }).load()).toBeUndefined();
     expect(new RouteRecord({ path: 'a' }).load()).toBeUndefined();

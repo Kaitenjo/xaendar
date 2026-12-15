@@ -1,34 +1,84 @@
+import type { CanActivate, CanDeactivate, CanMatch } from './guard.type';
+
 /**
  * A route of the table `provideRouter` takes: the segments of the path it matches, the element its outlet shows and the
- * routes nested in it, shown by an outlet in that element.
+ * routes nested in it, shown by an outlet in that element; or a redirect to another path.
  *
  * @example
  * ```ts
  * const routes = defineRoutes([
  *   { path: '', component: HomePage },
  *   { path: 'users/:id', load: () => import('./user.page').then(module => module.UserPage) },
- *   { path: 'admin', component: AdminLayout, children: [{ path: 'logs', component: LogsPage }] },
+ *   { path: 'admin', component: AdminLayout, canActivate: [({ inject }) => inject(Auth).isAdmin() || '/login'],
+ *     children: [{ path: 'logs', component: LogsPage }] },
+ *   { path: 'people/:id', redirectTo: '/users/:id' },
  *   { path: '**', component: NotFoundPage }
  * ]);
  * ```
  */
-export type Route = {
+export type Route = ViewRoute | RedirectRoute;
+
+/**
+ * What every route has: its path and the guards telling whether it matches.
+ */
+type RouteBase = {
   /**
    * The segments matched, separated by `/`, relative to the parent route: `''` for none, `:name` for a parameter
    * (decoded in `router.params()`), `**` for every segment left (a not-found route, last of its list).
    */
   readonly path: string;
   /**
+   * Called in order when a navigation reaches the route: the first answer that is not `true` stops them, `false`
+   * making the router try the routes after this one.
+   */
+  readonly canMatch?: readonly CanMatch[];
+};
+
+/**
+ * A route showing an element, or holding routes nested in it.
+ */
+export type ViewRoute = RouteBase & {
+  /**
    * The class of the element the outlet creates for the route, a custom element already defined.
    */
   readonly component?: CustomElementConstructor;
   /**
    * Loads the class of the element, once, the first time a navigation matches the route: the navigation ends once it
-   * is loaded, so the outlet shows the previous page meanwhile.
+   * is loaded, so the outlet shows the previous page meanwhile. Loaded after the guards, never for a route refused.
    */
   readonly load?: () => Promise<CustomElementConstructor>;
   /**
    * The routes nested in this one, matched by the segments following its own and shown by an outlet in its element.
    */
   readonly children?: readonly Route[];
+  /**
+   * Called in order before a navigation enters the route: the first answer that is not `true` refuses or redirects
+   * the navigation.
+   */
+  readonly canActivate?: readonly CanActivate[];
+  /**
+   * Called in order before a navigation leaves the route, with its element: the first answer that is not `true`
+   * refuses or redirects the navigation.
+   */
+  readonly canDeactivate?: readonly CanDeactivate[];
+  /**
+   * Only on a redirect route.
+   */
+  readonly redirectTo?: never;
+};
+
+/**
+ * A route redirecting the paths it matches, whole, to another one.
+ */
+export type RedirectRoute = RouteBase & {
+  /**
+   * The path navigated to instead, from the root of the application: its `:name` segments take the parameters matched
+   * (`'/users/:id'`), and it keeps the query and the fragment of the navigation unless it has its own.
+   */
+  readonly redirectTo: string;
+  readonly component?: never;
+  readonly load?: never;
+  readonly children?: never;
+  readonly canActivate?: never;
+  readonly canDeactivate?: never;
 };

@@ -1,0 +1,124 @@
+import type { Token } from '@xaendar/di';
+import type { NavigateOptions } from './navigate-options.type';
+import type { Route } from './route.type';
+
+/**
+ * A value, or a promise of it.
+ */
+export type MaybeAsync<Value> = Value | PromiseLike<Value>;
+
+/**
+ * A redirect a guard asks for with options: the target as `router.navigate` takes it, the query, its handling and the
+ * data of the navigation. It replaces the history entry when `replace` asks for it, or the navigation guarded did.
+ */
+export type RedirectCommand = {
+  /**
+   * The target: a path from the root of the application, or a query or a fragment of the path guarded.
+   */
+  readonly path: string;
+  /**
+   * The query added and its handling, the data of the navigation, whether it replaces the current history entry.
+   */
+  readonly options?: Pick<NavigateOptions, 'query' | 'queryHandling' | 'data' | 'replace'>;
+};
+
+/**
+ * What a guard answers: `true` lets the navigation go on, `false` refuses it, a target (as `router.navigate` takes it)
+ * or a {@link RedirectCommand} navigates there instead.
+ */
+export type GuardResult = boolean | string | RedirectCommand;
+
+/**
+ * Injects into a guard the value of a token the root of the document gives (`provideRoot`): never the providers of an
+ * element, a guard being called by the router, not by an element.
+ */
+export type GuardInject = {
+  /**
+   * Injects the value of a token, `undefined` when no provider gives it.
+   */
+  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;
+  /**
+   * Injects the values of an array token, every provider's.
+   */
+  <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;
+  /**
+   * Injects the value of a token.
+   */
+  <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;
+};
+
+/**
+ * What a guard is called with: the navigation it guards, the route it is declared on and the means to reach the
+ * services of the application.
+ */
+export type GuardContext = {
+  /**
+   * The URL the navigation goes to, from the root of the application: path, query and fragment.
+   */
+  readonly url: string;
+  /**
+   * Its path, from the root of the application.
+   */
+  readonly path: string;
+  /**
+   * The parameters of its routes: in a `canMatch`, the ones of the routes matched so far, the guarded one included.
+   */
+  readonly params: Readonly<Record<string, string>>;
+  /**
+   * Its query parameters, the first value of a repeated one.
+   */
+  readonly query: Readonly<Record<string, string>>;
+  /**
+   * The data of the navigation.
+   */
+  readonly data: unknown;
+  /**
+   * The URL shown when the navigation started, `/` and no parameter for the first one.
+   */
+  readonly from: {
+    readonly url: string;
+    readonly path: string;
+    readonly params: Readonly<Record<string, string>>;
+  };
+  /**
+   * The type of the navigation, `initial` for the URL the page opens on.
+   */
+  readonly navigationType: NavigationType | 'initial';
+  /**
+   * The route the guard is declared on.
+   */
+  readonly route: Route;
+  /**
+   * Injects a value the root of the document gives, at any time, after an `await` too: `inject(token)` from
+   * `@xaendar/di` works only while a provider creates a value.
+   */
+  readonly inject: GuardInject;
+  /**
+   * Aborted when another navigation starts before the guard answers: the router then ignores its answer.
+   */
+  readonly signal: AbortSignal;
+};
+
+/**
+ * Tells whether a route matches: `false` makes the router try the routes after it, as if its path did not match (two
+ * pages on the same path, a feature flag, a route hidden behind the not-found one). Called for each navigation to a new
+ * path reaching the route, the parameters of the same route changing included.
+ */
+export type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>;
+
+/**
+ * Tells whether the navigation enters a route: called when the route was not shown (or with `force`, a reload), the
+ * outermost route first.
+ */
+export type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>;
+
+/**
+ * Tells whether the navigation leaves a route: called with the element of the route (`undefined` for a route showing
+ * none, or before its outlet shows it), the innermost route first.
+ *
+ * N.B. Deliberate: a method, so that a guard typed for the class of its element is accepted in the routes whatever the
+ * element (the parameters of methods are bivariant).
+ */
+export type CanDeactivate<Element extends globalThis.Element = HTMLElement> = {
+  bivariance(element: Element | undefined, context: GuardContext): MaybeAsync<GuardResult>;
+}['bivariance'];

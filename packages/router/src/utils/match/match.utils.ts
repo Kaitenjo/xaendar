@@ -1,61 +1,173 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
+import type { GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { RouteMatch } from '../../types/route-match.type';
+import { andThen } from '../maybe-async/maybe-async.utils';
 
 /**
  * A match of no route.
  */
-const NO_MATCH: RouteMatch = Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
+export const NO_MATCH: RouteMatch = Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
+
+/**
+ * A match ending on a redirect: the `redirectTo` of a route, its parameters put in, or what a `canMatch` guard answered.
+ */
+export class Redirection {
+  /**
+   * The target: a path, or what a guard answered.
+   */
+  public readonly target: string | RedirectCommand;
+  /**
+   * Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data of the navigation.
+   */
+  public readonly static: boolean;
+
+  /**
+   * Creates a redirect.
+   *
+   * @param target - The target.
+   * @param isStatic - Whether it comes from a `redirectTo`.
+   */
+  constructor(target: string | RedirectCommand, isStatic: boolean) {
+    this.target = target;
+    this.static = isStatic;
+  }
+}
+
+/**
+ * Tells whether a route the path reaches matches: its `canMatch` guards, called with the parameters matched so far.
+ */
+export type MatchVisitor = (record: RouteRecord, params: Readonly<Record<string, string>>) => MaybeAsync<GuardResult>;
+
+/**
+ * A walk of the routes for one path: the segments, then the records and their parameters, one level each, of the
+ * routes matched so far.
+ */
+type Walk = {
+  readonly segments: readonly string[];
+  readonly chain: RouteRecord[];
+  readonly found: Record<string, string>[];
+  readonly visit: MatchVisitor | undefined;
+};
 
 /**
  * Matches a path against the records of the routes: the first route, in the order of the table, whose segments match
  * the beginning of the path and whose nested routes match the rest, or which has no segment left to match. A route
- * with nested routes matches the end of the path alone too, its outlet then empty.
+ * with nested routes matches the end of the path alone too, its outlet then empty. Its guards are not called: a table
+ * with guards or redirects is matched by {@link matchGuarded}.
  *
  * @param records - The records of the routes.
  * @param path - The path, from the root of the application (`/users/42`), decoded or not.
  * @returns The records matched and their parameters, none when no route matches.
  */
 export function matchRoutes(records: readonly RouteRecord[], path: string): RouteMatch {
-  const segments = path.split('/').filter(Boolean);
-  const chain: RouteRecord[] = [];
-  const params: Record<string, string> = {};
-  return matchIn(records, segments, 0, chain, params) ? { records: chain, params } : NO_MATCH;
+  // without a visitor nor a redirect route the walk never answers with a promise nor a redirect
+  return matchGuarded(records, path) as RouteMatch;
 }
 
 /**
- * Matches the segments from an index against a list of records, filling the chain and the parameters of the first
- * match.
+ * Matches a path against the records of the routes as {@link matchRoutes} does, calling the `canMatch` guards of each
+ * route the path reaches: `false` makes the walk try the routes after it, a redirect ends it. A route redirecting
+ * matches only the whole path, then ends the walk with its target.
  *
- * @param records - The records tried, in order.
- * @param segments - The segments of the path.
- * @param start - The index of the first segment left.
- * @param chain - The records matched by the outer routes, completed on a match.
- * @param params - The parameters of the outer routes, completed on a match.
- * @returns Whether a record matched.
+ * @param records - The records of the routes.
+ * @param path - The path, from the root of the application.
+ * @param visit - Calls the `canMatch` guards of a route, absent to call none.
+ * @returns The match, or the redirect it ends on: at once while every guard answers at once, else a promise.
  */
-function matchIn(records: readonly RouteRecord[], segments: readonly string[], start: number, chain: RouteRecord[], params: Record<string, string>): boolean {
-  for (let i = 0; i < records.length; i++) {
+export function matchGuarded(records: readonly RouteRecord[], path: string, visit?: MatchVisitor): MaybeAsync<RouteMatch | Redirection> {
+  const walk: Walk = { segments: path.split('/').filter(Boolean), chain: [], found: [], visit };
+  return andThen(matchIn(walk, records, 0, 0), result => {
+    if (result === false) {
+      return NO_MATCH;
+    }
+
+    return result === true ? { records: walk.chain, params: paramsOf(walk) } : result;
+  });
+}
+
+/**
+ * Merges the parameters of the routes matched so far, the innermost winning.
+ *
+ * @param walk - The walk.
+ * @returns The parameters.
+ */
+function paramsOf(walk: Walk): Record<string, string> {
+  const params: Record<string, string> = {};
+  for (let i = walk.found.length - 1; i >= 0; i--) {
+    const found = walk.found[i];
+    for (const name in found) {
+      params[name] ??= found[name];
+    }
+  }
+
+  return params;
+}
+
+/**
+ * Matches the segments from an index against a list of records, from one of them: the chain and the parameters of the
+ * walk hold the first match once over.
+ *
+ * @param walk - The walk.
+ * @param records - The records tried, in order.
+ * @param start - The index of the first segment left.
+ * @param from - The index of the first record tried.
+ * @returns Whether a record matched, or the redirect the walk ends on, or a promise of either.
+ */
+function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, from: number): MaybeAsync<boolean | Redirection> {
+  const { segments } = walk;
+  for (let i = from; i < records.length; i++) {
     const record = records[i];
     const found: Record<string, string> = {};
     const end = matchSegments(record.segments, segments, start, found);
-    if (end === -1) {
+    // a redirect takes the whole path
+    if (end === -1 || (record.redirectTo !== undefined && end !== segments.length)) {
       continue;
     }
 
-    chain.push(record);
-    if ((record.children.length && matchIn(record.children, segments, end, chain, params)) || end === segments.length) {
-      // the outer route's parameters are added last only where an inner one has not set them
-      for (const name in found) {
-        params[name] ??= found[name];
+    walk.chain.push(record);
+    walk.found.push(found);
+    const allowed = walk.visit && record.canMatch.length ? walk.visit(record, paramsOf(walk)) : true;
+    const result = andThen(allowed, answer => {
+      if (answer === true) {
+        return enter(walk, record, end);
       }
 
-      return true;
-    }
+      return answer === false ? false : new Redirection(answer, false);
+    });
+    return andThen(result, matched => {
+      if (matched !== false) {
+        return matched;
+      }
 
-    chain.pop();
+      walk.chain.pop();
+      walk.found.pop();
+      return matchIn(walk, records, start, i + 1);
+    });
   }
 
   return false;
+}
+
+/**
+ * Matches the rest of the path against the routes nested in a record its guards let the walk enter.
+ *
+ * @param walk - The walk.
+ * @param record - The record, the last of the chain.
+ * @param end - The index of the first segment it leaves.
+ * @returns Whether the record matches, or the redirect the walk ends on, or a promise of either.
+ */
+function enter(walk: Walk, record: RouteRecord, end: number): MaybeAsync<boolean | Redirection> {
+  if (record.redirectTo !== undefined) {
+    const params = paramsOf(walk);
+    const target = record.redirectTo.replace(/(^|\/):([^/?#]+)/g, (_, slash: string, name: string) => slash + encodeURIComponent(params[name] ?? ''));
+    return new Redirection(target, true);
+  }
+
+  if (!record.children.length) {
+    return end === walk.segments.length;
+  }
+
+  return andThen(matchIn(walk, record.children, end, 0), matched => matched === false ? end === walk.segments.length : matched);
 }
 
 /**

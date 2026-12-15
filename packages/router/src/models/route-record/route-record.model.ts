@@ -1,4 +1,10 @@
+import type { CanActivate, CanDeactivate, CanMatch } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
+
+/**
+ * The guards of a route declaring none: one array shared by every record.
+ */
+const NONE: readonly never[] = Object.freeze([]);
 
 /**
  * A route of the table as the router matches it: its segments split once, its nested routes, and the class of its
@@ -17,6 +23,27 @@ export class RouteRecord {
    * The records of its nested routes.
    */
   public readonly children: readonly RouteRecord[];
+  /**
+   * Its `canMatch` guards, none when it declares none.
+   */
+  public readonly canMatch: readonly CanMatch[];
+  /**
+   * Its `canActivate` guards, none when it declares none.
+   */
+  public readonly canActivate: readonly CanActivate[];
+  /**
+   * Its `canDeactivate` guards, none when it declares none.
+   */
+  public readonly canDeactivate: readonly CanDeactivate[];
+  /**
+   * The path it redirects to, `undefined` for a route showing an element.
+   */
+  public readonly redirectTo: string | undefined;
+  /**
+   * Whether it, or a route nested in it, has a guard or redirects: a table where none has keeps the navigations free of
+   * any guarding.
+   */
+  public readonly guarded: boolean;
   /**
    * The class of its element: the route's `component`, or the one its `load` gave, `undefined` until then and for a
    * route showing no element.
@@ -37,6 +64,12 @@ export class RouteRecord {
     this.segments = route.path.split('/').filter(Boolean);
     this.children = route.children ? compileRoutes(route.children) : [];
     this.component = route.component;
+    this.canMatch = route.canMatch ?? NONE;
+    this.canActivate = route.canActivate ?? NONE;
+    this.canDeactivate = route.canDeactivate ?? NONE;
+    this.redirectTo = route.redirectTo;
+    this.guarded = this.redirectTo !== undefined || !!(this.canMatch.length || this.canActivate.length || this.canDeactivate.length)
+      || this.children.some(child => child.guarded);
   }
 
   /**

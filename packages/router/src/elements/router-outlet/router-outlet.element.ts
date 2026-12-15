@@ -1,5 +1,5 @@
 import { DIToken, inject, Provide } from '@xaendar/di';
-import { RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ELEMENTS, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -45,6 +45,10 @@ export class RouterOutlet extends HTMLElement {
    */
   public depth = 0;
   /**
+   * The router, once connected.
+   */
+  private _router: Router | undefined;
+  /**
    * The record of the route whose element it shows, `undefined` for none.
    */
   private _record: RouteRecord | undefined;
@@ -69,7 +73,7 @@ export class RouterOutlet extends HTMLElement {
    * Finds its depth and the router, then shows the element of its route and follows it.
    */
   public connectedCallback(): void {
-    const router = inject(this, Router);
+    const router = this._router = inject(this, Router);
     const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
     const depth = this.depth = parent ? parent.depth + 1 : 0;
     const view = this._view = new Signal.Computed(() => router[VIEWS]()[depth]);
@@ -100,7 +104,8 @@ export class RouterOutlet extends HTMLElement {
   }
 
   /**
-   * Shows the element of the route of its depth when the route or the count of the forced navigations changed.
+   * Shows the element of the route of its depth when the route or the count of the forced navigations changed, and
+   * tells the router which element it shows, for the `canDeactivate` guards.
    */
   private _update(): void {
     const record = this._view!.get();
@@ -108,6 +113,11 @@ export class RouterOutlet extends HTMLElement {
     this._watcher!.watch();
     if (record === this._record && reloads === this._reloads) {
       return;
+    }
+
+    const elements = this._router![ELEMENTS];
+    if (this._record) {
+      elements.delete(this._record);
     }
 
     this._record = record;
@@ -121,7 +131,9 @@ export class RouterOutlet extends HTMLElement {
     }
 
     if (record?.component) {
-      this.append(new record.component());
+      const element = new record.component();
+      elements.set(record, element);
+      this.append(element);
     }
   }
 }

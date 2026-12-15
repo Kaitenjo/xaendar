@@ -1,10 +1,12 @@
-import { inject } from '@xaendar/di';
-import { matchRoutes } from '../../utils/match/match.utils';
+import { inject, type InjectOptions, type Token } from '@xaendar/di';
+import { andThen, isThenable } from '../../utils/maybe-async/maybe-async.utils';
+import { matchGuarded, matchRoutes, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTES } from '../../tokens/routes.token';
 import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
+import type { GuardContext, GuardInject, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { HrefOptions } from '../../types/href-options.type';
 import type { NavigateOptions } from '../../types/navigate-options.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
@@ -43,12 +45,232 @@ type RouterState = {
    * How many navigations created the elements of the routes again (`force`, reloads).
    */
   readonly reloads: number;
+  /**
+   * The key of its history entry, `undefined` before the router starts.
+   */
+  readonly key: string | undefined;
 };
 
 /**
- * The `info` of the navigations `force` asks for, told from the others by identity.
+ * The most redirects a navigation follows: past it, the routes redirect in a loop.
  */
-const FORCE = Object.freeze({ force: true });
+const MAX_REDIRECTS = 10;
+
+/**
+ * The `info` of a navigation `router.navigate` asks for: whether it is forced, and how it ended once the router guarded
+ * it, which the promise of `navigate` gives instead of the end of the navigation it prevented.
+ */
+class Ticket {
+  /**
+   * Whether the router prevented the navigation to guard it, the ticket then telling how it ended.
+   */
+  public deferred = false;
+  /**
+   * Fulfilled with how the navigation ended, rejected with what a guard threw.
+   */
+  public readonly promise: Promise<NavigationOutcome>;
+  /**
+   * Whether the navigation creates the elements of the routes again.
+   */
+  public readonly force: boolean;
+  /**
+   * Fulfils the promise.
+   */
+  private _resolve!: (outcome: NavigationOutcome) => void;
+  /**
+   * Rejects the promise.
+   */
+  private _reject!: (error: unknown) => void;
+
+  /**
+   * Creates the ticket of a navigation.
+   *
+   * @param force - Whether the navigation creates the elements of the routes again.
+   */
+  constructor(force: boolean) {
+    this.force = force;
+    this.promise = new Promise<NavigationOutcome>((resolve, reject) => {
+      this._resolve = resolve;
+      this._reject = reject;
+    });
+  }
+
+  /**
+   * Tells how the navigation ended: the first call wins, as the promise settles once.
+   *
+   * @param outcome - How it ended.
+   */
+  public settle(outcome: NavigationOutcome): void {
+    this._resolve(outcome);
+  }
+
+  /**
+   * Tells the navigation failed, unless it ended already.
+   *
+   * @param error - What a guard threw.
+   */
+  public fail(error: unknown): void {
+    this._reject(error);
+  }
+}
+
+/**
+ * The `info` of a navigation the router issues again once its guards let it: shown at once, with the match the guards
+ * passed, when it goes to the same URL.
+ */
+class Passed {
+  /**
+   * The URL guarded.
+   */
+  public readonly href: string;
+  /**
+   * The match the guards passed.
+   */
+  public readonly match: RouteMatch;
+  /**
+   * Whether the elements of the routes are created again.
+   */
+  public readonly force: boolean;
+
+  /**
+   * Creates the info of a navigation guarded.
+   *
+   * @param href - The URL guarded.
+   * @param match - The match the guards passed.
+   * @param force - Whether the elements of the routes are created again.
+   */
+  constructor(href: string, match: RouteMatch, force: boolean) {
+    this.href = href;
+    this.match = match;
+    this.force = force;
+  }
+}
+
+/**
+ * The `info` of the navigations taking the URL back to the one shown, after guards refused a move in the history they
+ * could not prevent: the router shows nothing new.
+ */
+const REVERT = Object.freeze({ revert: true });
+
+/**
+ * Thrown by the guards of a navigation another one superseded: none is called once it is.
+ */
+const ABORTED = Object.freeze({ aborted: true });
+
+/**
+ * What the guards of a navigation answered: refused.
+ */
+const BLOCKED = 'blocked';
+
+/**
+ * What the guards of a navigation answered: let go, possibly to another URL.
+ */
+type Allowed = {
+  /**
+   * The URL shown, the one of the navigation or the one it was redirected to.
+   */
+  readonly url: URL;
+  /**
+   * The data of its history entry.
+   */
+  readonly data: unknown;
+  /**
+   * What its path matches.
+   */
+  readonly match: RouteMatch;
+  /**
+   * Whether the elements of the routes are created again.
+   */
+  readonly force: boolean;
+  /**
+   * Whether a guard or a `redirectTo` changed the URL.
+   */
+  readonly redirected: boolean;
+  /**
+   * Whether the navigation redirected replaces the current history entry.
+   */
+  readonly replace: boolean;
+};
+
+/**
+ * The guarding of a navigation: what it started from, and what its redirects carry from one URL to the next.
+ */
+type Run = {
+  /**
+   * The type of the navigation, `initial` for the URL the page opens on.
+   */
+  readonly type: NavigationType | 'initial';
+  /**
+   * Whether the elements of the routes are created again: every route is left and entered.
+   */
+  readonly force: boolean;
+  /**
+   * Aborted when another navigation supersedes it.
+   */
+  readonly signal: AbortSignal;
+  /**
+   * The state when it started.
+   */
+  readonly from: RouterState;
+  /**
+   * The records whose `canDeactivate` guards let it go, not called again after a redirect.
+   */
+  readonly deactivated: Set<RouteRecord>;
+  /**
+   * The URLs it was redirected from, in order.
+   */
+  readonly hops: string[];
+  /**
+   * Whether the navigation, once redirected, replaces the current history entry.
+   */
+  replace: boolean;
+};
+
+/**
+ * Calls a function, turning what it throws into a rejected promise.
+ *
+ * @param call - The function.
+ * @returns What it returns, or a promise rejected with what it throws.
+ */
+function attempt<Value>(call: () => MaybeAsync<Value>): MaybeAsync<Value> {
+  try {
+    return call();
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
+/**
+ * Tells whether an error ends a navigation another one superseded, or a move to an entry no longer in the history.
+ *
+ * @param error - The error.
+ * @returns Whether the navigation was cancelled.
+ */
+function isCancellation(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'AbortError' || name === 'InvalidStateError';
+}
+
+/**
+ * Does nothing: ignores the rejection of the navigations whose end the router does not wait for.
+ */
+function ignore(): void {
+  // nothing
+}
+
+/**
+ * Gives the promise of the end of a navigation, its commit's rejection handled: the browser reports a rejected promise
+ * of a navigation nothing reads (a navigation prevented to be guarded, superseded).
+ *
+ * N.B. The lib of TypeScript types the promises as optional, which the Navigation API always gives.
+ *
+ * @param result - The promises of the navigation.
+ * @returns The promise of its end.
+ */
+function finishedOf(result: NavigationResult): Promise<NavigationHistoryEntry> {
+  result.committed!.catch(ignore);
+  return result.finished!;
+}
 
 /**
  * The key of the getter of the records of the routes showing an element, outermost first, the one of depth `n` shown
@@ -63,6 +285,12 @@ export const VIEWS: unique symbol = Symbol('views');
 export const RELOADS: unique symbol = Symbol('reloads');
 
 /**
+ * The key of the elements the outlets show, by record: written by `<xd-router-outlet>`, read for the `canDeactivate`
+ * guards.
+ */
+export const ELEMENTS: unique symbol = Symbol('elements');
+
+/**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
  */
 const INITIAL_STATE: RouterState = Object.freeze({
@@ -71,8 +299,9 @@ const INITIAL_STATE: RouterState = Object.freeze({
   search: '',
   hash: '',
   data: undefined,
-  match: matchRoutes([], '/'),
-  reloads: 0
+  match: NO_MATCH,
+  reloads: 0,
+  key: undefined
 });
 
 /**
@@ -146,11 +375,31 @@ export class Router {
    * How many navigations created the elements of the routes again.
    */
   public readonly [RELOADS]: Getter<number>;
+  /**
+   * The elements the outlets show, by the record of their route.
+   */
+  public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
 
   /**
    * The records of the routes, created once.
    */
   private readonly _records: readonly RouteRecord[] = compileRoutes(inject(ROUTES));
+  /**
+   * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
+   */
+  private readonly _guarded = this._records.some(record => record.guarded);
+  /**
+   * Aborts the guarding running, if any.
+   */
+  private _pending: AbortController | undefined;
+  /**
+   * Aborts the guarding of a move in the history the router could not prevent, which the address bar shows meanwhile.
+   */
+  private _inPlace: AbortController | undefined;
+  /**
+   * Injects into the guards the values the root of the document gives.
+   */
+  private readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(document, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
   /**
    * The state after the last navigation.
    */
@@ -205,11 +454,11 @@ export class Router {
   }
 
   /**
-   * Starts following the navigations of the document, from its current URL: `provideRouter` calls it when the root
-   * starts. On the server, without a Navigation API nor a document, it does nothing for now.
+   * Starts following the navigations of the document, from its current URL, guarded as any navigation: `provideRouter`
+   * calls it when the root starts. On the server, without a Navigation API nor a document, it does nothing for now.
    *
-   * @returns A promise fulfilled once the routes of the current URL are loaded, `undefined` on the server and when
-   *   already started.
+   * @returns A promise fulfilled once the routes of the current URL are guarded and loaded (rejected with what a guard
+   *   throws), `undefined` on the server and when already started.
    * @throws {TypeError} In a browser without the Navigation API.
    */
   public start(): Promise<void> | undefined {
@@ -234,7 +483,39 @@ export class Router {
     navigation.addEventListener('navigate', this._listener);
     // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
     const entry = navigation.currentEntry!;
-    return this._commit(new URL(entry.url!), entry.getState(), false);
+    const url = new URL(entry.url!);
+    const data = entry.getState();
+    if (!this._guarded) {
+      return this._commit(url, data, false);
+    }
+
+    const controller = this._pending = new AbortController();
+    const guarded = attempt(() => this._decide(this._run('initial', false, controller.signal), url, data));
+    return Promise.resolve(guarded).then(
+      result => {
+        if (controller.signal.aborted) {
+          return undefined;
+        }
+
+        this._pending = undefined;
+        if (result === BLOCKED || !result.redirected) {
+          return this._commit(url, data, false, undefined, result === BLOCKED ? NO_MATCH : result.match);
+        }
+
+        const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result.url.href, result.match, false) }));
+        return finished.then(ignore, (error: unknown) => {
+          if (!isCancellation(error)) {
+            throw error;
+          }
+        });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          this._pending = undefined;
+          throw error;
+        }
+      }
+    );
   }
 
   /**
@@ -244,8 +525,8 @@ export class Router {
    * @param target - The target.
    * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
    *   history entry and whether it happens even to the current URL.
-   * @returns A promise fulfilled with how the navigation ended once it did, rejected with the error of the loading of
-   *   a route.
+   * @returns A promise fulfilled with how the navigation ended once it did, rejected with what a guard threw, the error
+   *   of the loading of a route, or after too many redirects.
    * @throws {TypeError} Before the router starts.
    */
   public navigate(target: string, options: NavigateOptions = {}): Promise<NavigationOutcome> {
@@ -254,18 +535,22 @@ export class Router {
       throw new TypeError('The router navigates once started, by provideRouter in provideRoot');
     }
 
-    const url = this._resolve(target, options);
+    const url = this._resolve(target, options, new URL(this._state.get().href));
     if (!options.force && url.href === this._state.get().href) {
       return Promise.resolve('same-url');
     }
 
-    // the lib of TypeScript types the promises as optional, which the Navigation API always gives
-    const { finished } = navigation.navigate(url.href, {
+    const ticket = new Ticket(!!options.force);
+    const finished = finishedOf(navigation.navigate(url.href, {
       state: options.data,
-      info: options.force ? FORCE : undefined,
+      info: ticket,
       history: options.replace ? 'replace' : 'auto'
-    });
-    return finished!.then(
+    }));
+    if (ticket.deferred) {
+      return ticket.promise;
+    }
+
+    return finished.then(
       (): NavigationOutcome => 'done',
       (error: unknown): NavigationOutcome => {
         if ((error as { name?: unknown } | null)?.name === 'AbortError') {
@@ -286,7 +571,7 @@ export class Router {
    * @returns The path, query and fragment of the URL (`/app/users/42?tab=posts`).
    */
   public href(target: string, options?: HrefOptions): string {
-    const { pathname, search, hash } = this._resolve(target, options);
+    const { pathname, search, hash } = this._resolve(target, options, new URL(this._state.get().href));
     return pathname + search + hash;
   }
 
@@ -312,9 +597,12 @@ export class Router {
   }
 
   /**
-   * Stops following the navigations of the document: `disposeProviders(document)` calls it.
+   * Stops following the navigations of the document: `disposeProviders(document)` calls it. A guarding running is
+   * abandoned.
    */
   public [Symbol.dispose](): void {
+    this._pending?.abort();
+    this._pending = undefined;
     this._navigation?.removeEventListener('navigate', this._listener);
     this._navigation = undefined;
   }
@@ -324,10 +612,10 @@ export class Router {
    *
    * @param target - The target, as `navigate` takes it.
    * @param options - The query added and its handling.
+   * @param current - The URL a query or a fragment is relative to, and whose query the handling starts from.
    * @returns The URL.
    */
-  private _resolve(target: string, options: HrefOptions | undefined): URL {
-    const current = new URL(this._state.get().href);
+  private _resolve(target: string, options: HrefOptions | undefined, current: URL): URL {
     const first = target.charCodeAt(0);
     const url = first === 63 /* ? */ || first === 35 /* # */
       ? new URL(target, current)
@@ -357,12 +645,17 @@ export class Router {
   }
 
   /**
-   * Intercepts a navigation of the document into the application, refusing it when it goes to the current URL without
-   * being forced, a reload or a move in the history.
+   * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
+   * forced, a reload or a move in the history. With guards, it shows the URL at once when they all let it go at once;
+   * else it prevents the navigation and issues it again once they let it (a move in the history it cannot prevent is
+   * guarded while the address bar shows it, then taken back when refused).
    *
    * @param event - The event of the navigation.
    */
   private _onNavigate(event: NavigateEvent): void {
+    // a navigation supersedes the guarding running
+    this._pending?.abort();
+    this._pending = undefined;
     if (!event.canIntercept || event.downloadRequest !== null || event.formData) {
       return;
     }
@@ -372,15 +665,340 @@ export class Router {
       return;
     }
 
-    const force = event.info === FORCE || event.navigationType === 'reload';
-    if (!force && event.navigationType !== 'traverse' && url.href === this._state.get().href) {
-      event.preventDefault();
+    const { info, navigationType, signal } = event;
+    if (info === REVERT) {
+      event.intercept({ focusReset: 'manual', scroll: 'manual' });
       return;
     }
 
     const data = event.destination.getState();
-    const signal = event.signal;
-    event.intercept({ handler: () => this._commit(url, data, force, signal) });
+    if (info instanceof Passed && info.href === url.href) {
+      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info.match) });
+      return;
+    }
+
+    const ticket = info instanceof Ticket ? info : undefined;
+    const force = !!ticket?.force || navigationType === 'reload';
+    // while a move in the history is guarded, the address bar shows it, not the URL of the state
+    if (!force && navigationType !== 'traverse' && !this._inPlace && url.href === this._state.get().href) {
+      event.preventDefault();
+      return;
+    }
+
+    if (!this._guarded) {
+      event.intercept({ handler: () => this._commit(url, data, force, signal) });
+      return;
+    }
+
+    const controller = this._pending = new AbortController();
+    const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
+    if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
+      this._pending = undefined;
+      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded.match) });
+      return;
+    }
+
+    if (event.cancelable) {
+      event.preventDefault();
+      if (ticket) {
+        ticket.deferred = true;
+      }
+
+      this._settle(guarded, ticket, controller, navigationType, event.destination.key);
+      return;
+    }
+
+    event.intercept({ handler: () => this._guardInPlace(guarded, url, data, force, signal, controller) });
+  }
+
+  /**
+   * Ends a navigation prevented to be guarded once its guards answer: issues it again (to the URL it was redirected
+   * to, if so) or tells its ticket it was refused.
+   *
+   * @param guarded - What the guards answer.
+   * @param ticket - The ticket of the navigation, for the ones `navigate` asked for.
+   * @param controller - Aborted when another navigation supersedes it.
+   * @param type - The type of the navigation.
+   * @param key - The key of the history entry a move in the history goes to.
+   */
+  private _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string): void {
+    const { signal } = controller;
+    signal.addEventListener('abort', () => ticket?.settle('cancelled'), { once: true });
+    Promise.resolve(guarded).then(
+      result => {
+        if (signal.aborted) {
+          return;
+        }
+
+        this._pending = undefined;
+        if (result === BLOCKED) {
+          ticket?.settle('blocked');
+          return;
+        }
+
+        const navigation = this._navigation!;
+        const info = new Passed(result.url.href, result.match, result.force);
+        let issued: NavigationResult;
+        if (result.redirected) {
+          issued = navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info });
+        } else if (type === 'reload') {
+          issued = navigation.reload({ state: result.data, info });
+        } else if (type === 'traverse') {
+          issued = navigation.traverseTo(key, { info });
+        } else {
+          issued = navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info });
+        }
+
+        finishedOf(issued).then(
+          () => ticket?.settle(result.redirected ? 'redirected' : 'done'),
+          (error: unknown) => {
+            if (isCancellation(error)) {
+              ticket?.settle('cancelled');
+            } else {
+              // the browser reports the error of a navigation no ticket waits for
+              ticket?.fail(error);
+            }
+          }
+        );
+      },
+      (error: unknown) => {
+        if (signal.aborted) {
+          return;
+        }
+
+        this._pending = undefined;
+        if (ticket) {
+          ticket.fail(error);
+        } else {
+          reportError(error);
+        }
+      }
+    );
+  }
+
+  /**
+   * Guards a move in the history the router could not prevent, the address bar showing it meanwhile: shows it once
+   * the guards let it, else takes the URL back to the one shown, or replaces the entry with the URL it was redirected
+   * to.
+   *
+   * @param guarded - What the guards answer.
+   * @param url - The URL moved to.
+   * @param data - The data of its entry.
+   * @param force - Whether the elements of the routes are created again.
+   * @param signal - Aborted when another navigation supersedes the move.
+   * @param controller - Aborts the guarding when another navigation supersedes it.
+   * @returns A promise fulfilled once over.
+   */
+  private async _guardInPlace(guarded: MaybeAsync<Allowed | typeof BLOCKED>, url: URL, data: unknown, force: boolean, signal: AbortSignal, controller: AbortController): Promise<void> {
+    this._inPlace = controller;
+    try {
+      const result = await guarded;
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      this._pending = undefined;
+      if (result === BLOCKED) {
+        this._revert();
+      } else if (result.redirected) {
+        finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result.url.href, result.match, result.force) })).catch(ignore);
+      } else {
+        await this._commit(url, data, force, signal, result.match);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        this._pending = undefined;
+        reportError(error);
+        this._revert();
+      }
+    } finally {
+      if (this._inPlace === controller) {
+        this._inPlace = undefined;
+      }
+    }
+  }
+
+  /**
+   * Takes the URL back to the one shown, after its guards refused a move in the history: to its entry, else (no longer
+   * in the history) by replacing the current one.
+   */
+  private _revert(): void {
+    const navigation = this._navigation!;
+    const { key, href, data } = this._state.get();
+    finishedOf(navigation.traverseTo(key!, { info: REVERT })).catch((error: unknown) => {
+      if ((error as { name?: unknown } | null)?.name === 'InvalidStateError') {
+        finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT })).catch(ignore);
+      }
+    });
+  }
+
+  /**
+   * Starts the guarding of a navigation.
+   *
+   * @param type - The type of the navigation.
+   * @param force - Whether the elements of the routes are created again.
+   * @param signal - Aborted when another navigation supersedes it.
+   * @returns The guarding.
+   */
+  private _run(type: NavigationType | 'initial', force: boolean, signal: AbortSignal): Run {
+    return {
+      type,
+      force,
+      signal,
+      from: this._state.get(),
+      deactivated: new Set(),
+      hops: [],
+      replace: type === 'replace' || type === 'reload' || type === 'initial'
+    };
+  }
+
+  /**
+   * Calls the guards of a navigation to an URL: the `canMatch` ones of the routes its path reaches, the `canDeactivate`
+   * ones of the routes it leaves (the innermost first), then the `canActivate` ones of the routes it enters (the
+   * outermost first), following the redirects. None for a change of the query or the fragment alone.
+   *
+   * @param run - The guarding.
+   * @param url - The URL.
+   * @param data - The data of its entry.
+   * @returns What the guards answer: at once while they all answer at once, else a promise.
+   * @throws What a guard throws, and after too many redirects.
+   */
+  private _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
+    const path = this._pathOf(url)!;
+    const { from } = run;
+    // nothing is shown before the first navigation, whatever the path of the initial state
+    if (!run.force && from !== INITIAL_STATE && path === from.path) {
+      return { url, data, match: from.match, force: false, redirected: run.hops.length > 0, replace: run.replace };
+    }
+
+    const context = (route: Route, params: Readonly<Record<string, string>>): GuardContext => ({
+      url: path + url.search + url.hash,
+      path,
+      params,
+      query: firstValues(url.search),
+      data,
+      from: { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
+      navigationType: run.type,
+      route,
+      inject: this._inject,
+      signal: run.signal
+    });
+    const matched = matchGuarded(this._records, path, (record, params) => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal));
+    return andThen(matched, match => {
+      if (match instanceof Redirection) {
+        return this._redirect(run, url, data, match.target, match.static);
+      }
+
+      const { records, params } = match;
+      const previous = from.match.records;
+      let first = 0;
+      if (!run.force) {
+        while (first < records.length && first < previous.length && records[first] === previous[first]) {
+          first++;
+        }
+      }
+
+      const checks: (() => MaybeAsync<GuardResult>)[] = [];
+      for (let i = previous.length - 1; i >= first; i--) {
+        const record = previous[i];
+        if (record.canDeactivate.length && !run.deactivated.has(record)) {
+          for (const guard of record.canDeactivate) {
+            // a guard redirecting lets the route go: the redirect leaves it too
+            checks.push(() => andThen(guard(this[ELEMENTS].get(record), context(record.route, params)), answer => {
+              if (typeof answer !== 'boolean') {
+                run.deactivated.add(record);
+              }
+
+              return answer;
+            }));
+          }
+
+          checks.push(() => {
+            run.deactivated.add(record);
+            return true;
+          });
+        }
+      }
+
+      for (let i = first; i < records.length; i++) {
+        const record = records[i];
+        for (const guard of record.canActivate) {
+          checks.push(() => guard(context(record.route, params)));
+        }
+      }
+
+      return andThen(this._sequence(checks, run.signal), answer => {
+        if (answer === true) {
+          return { url, data, match, force: run.force, redirected: run.hops.length > 0, replace: run.replace };
+        }
+
+        return answer === false ? BLOCKED : this._redirect(run, url, data, answer, false);
+      });
+    });
+  }
+
+  /**
+   * Calls guards one after the other, until one answers anything but `true`, none once the guarding is superseded.
+   *
+   * @param checks - The guards, bound to their arguments.
+   * @param signal - Aborted when the guarding is superseded.
+   * @param from - The index of the first one called.
+   * @returns `true` when they all let the navigation go, else the first other answer, or a promise of it.
+   * @throws {@link ABORTED} once the guarding is superseded.
+   */
+  private _sequence(checks: readonly (() => MaybeAsync<GuardResult>)[], signal: AbortSignal, from = 0): MaybeAsync<GuardResult> {
+    for (let i = from; i < checks.length; i++) {
+      if (signal.aborted) {
+        throw ABORTED;
+      }
+
+      const answer = checks[i]();
+      if (isThenable(answer)) {
+        return Promise.resolve(answer).then(result => result === true ? this._sequence(checks, signal, i + 1) : result);
+      }
+
+      if (answer !== true) {
+        return answer;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Guards the URL a navigation is redirected to.
+   *
+   * @param run - The guarding.
+   * @param url - The URL redirected.
+   * @param data - Its data, kept by a `redirectTo`.
+   * @param target - The target: a `redirectTo` with its parameters, or what a guard answered.
+   * @param isStatic - Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data.
+   * @returns What the guards of the target answer.
+   * @throws {Error} After too many redirects.
+   */
+  private _redirect(run: Run, url: URL, data: unknown, target: string | RedirectCommand, isStatic: boolean): MaybeAsync<Allowed | typeof BLOCKED> {
+    const { hops } = run;
+    hops.push(this._pathOf(url)! + url.search);
+    let next: URL;
+    let nextData: unknown;
+    if (typeof target === 'string') {
+      next = this._resolve(target, undefined, url);
+      nextData = isStatic ? data : undefined;
+      if (isStatic) {
+        next.search ||= url.search;
+        next.hash ||= url.hash;
+      }
+    } else {
+      next = this._resolve(target.path, target.options, url);
+      nextData = target.options?.data;
+      run.replace ||= !!target.options?.replace;
+    }
+
+    if (hops.length > MAX_REDIRECTS) {
+      throw new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`);
+    }
+
+    return this._decide(run, next, nextData);
   }
 
   /**
@@ -390,17 +1008,27 @@ export class Router {
    * @param data - The data of its history entry.
    * @param force - Whether the elements of the routes are created again.
    * @param signal - Aborted when the navigation is cancelled, absent for the first.
+   * @param guarded - The match its guards passed, matched here for a table without guards.
    * @returns A promise fulfilled once shown, or cancelled.
    */
-  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal): Promise<void> {
+  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: RouteMatch): Promise<void> {
     const path = this._pathOf(url) ?? '/';
-    const match = matchRoutes(this._records, path);
+    const match = guarded ?? matchRoutes(this._records, path);
     await Promise.all(match.records.map(record => record.load()));
     if (signal?.aborted) {
       return;
     }
 
     const { reloads } = this._state.get();
-    this._state.set({ href: url.href, path, search: url.search, hash: url.hash, data, match, reloads: force ? reloads + 1 : reloads });
+    this._state.set({
+      href: url.href,
+      path,
+      search: url.search,
+      hash: url.hash,
+      data,
+      match,
+      reloads: force ? reloads + 1 : reloads,
+      key: this._navigation?.currentEntry?.key
+    });
   }
 }

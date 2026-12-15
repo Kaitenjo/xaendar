@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import type { CanDeactivate } from '../../types/guard.type';
+import type { Route } from '../../types/route.type';
 import { defineRoutes } from './define-routes.utils';
 
 describe('defineRoutes', () => {
   it('returns the routes unchanged', () => {
     const routes = [{ path: 'a' }] as const;
     expect(defineRoutes(routes)).toBe(routes);
+  });
+});
+
+describe('Route', () => {
+  it('types the guards and the redirects', () => {
+    type EditPage = HTMLElement & { readonly dirty: boolean };
+    const EditPage = class {} as unknown as CustomElementConstructor;
+    const leave: CanDeactivate<EditPage> = page => !page?.dirty;
+    const routes: Route[] = [
+      { path: 'edit', canDeactivate: [leave, element => element !== undefined], canActivate: [async ({ inject }) => !!inject], canMatch: [() => '/login'] },
+      { path: 'old', redirectTo: '/new', canMatch: [() => ({ path: '/x', options: { replace: true } })] },
+      // @ts-expect-error a redirect shows no element
+      { path: 'bad', redirectTo: '/new', component: EditPage },
+      // @ts-expect-error a redirect is never guarded when activated
+      { path: 'bad', redirectTo: '/new', canActivate: [() => true] }
+    ];
+    expect(routes).toHaveLength(4);
   });
 });

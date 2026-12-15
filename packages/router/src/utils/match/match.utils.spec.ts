@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
 import type { Route } from '../../types/route.type';
-import { matchRoutes } from './match.utils';
+import type { RouteMatch } from '../../types/route-match.type';
+import { matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
 
 class Page extends EventTarget {}
 
@@ -83,5 +84,31 @@ describe('matchRoutes', () => {
   it('matches a route showing no element, whose nested routes are shown by the outlet of its depth', () => {
     const routes: Route[] = [{ path: 'shop', children: [{ path: ':item', component }] }];
     expect(match(routes, '/shop/hat')).toEqual({ paths: ['shop', ':item'], params: { item: 'hat' } });
+  });
+});
+
+describe('matchGuarded', () => {
+  it('asks the visitor of the routes with canMatch guards, trying the next one it refuses, at once', () => {
+    const guard = () => true;
+    const records = compileRoutes([{ path: 'a/:id', canMatch: [guard] }, { path: 'a/:id', component }]);
+    const visited: [string, Record<string, string>][] = [];
+    const result = matchGuarded(records, '/a/1', (record, params) => (visited.push([record.route.path, { ...params }]), false));
+    expect(result).toEqual({ records: [records[1]], params: { id: '1' } });
+    expect(visited).toEqual([['a/:id', { id: '1' }]]);
+  });
+
+  it('waits for a visitor answering later', async () => {
+    const records = compileRoutes([{ path: 'a', canMatch: [() => true], children: [{ path: 'b', canMatch: [() => true] }] }]);
+    const result = matchGuarded(records, '/a/b', () => Promise.resolve(true));
+    expect(result).toBeInstanceOf(Promise);
+    expect((await result as RouteMatch).records).toEqual([records[0], records[0].children[0]]);
+    expect(await matchGuarded(records, '/c', () => Promise.resolve(true))).toBe(NO_MATCH);
+  });
+
+  it('ends on the redirect a visitor answers, or a redirect route matching the whole path', () => {
+    const records = compileRoutes([{ path: 'x', canMatch: [() => '/y'] }, { path: 'p/:id', redirectTo: '/users/:id/:missing' }]);
+    expect(matchGuarded(records, '/x', () => '/y')).toEqual(new Redirection('/y', false));
+    expect(matchGuarded(records, '/p/a%2Fb')).toEqual(new Redirection('/users/a%2Fb/', true));
+    expect(matchGuarded(records, '/p/1/2')).toBe(NO_MATCH);
   });
 });
