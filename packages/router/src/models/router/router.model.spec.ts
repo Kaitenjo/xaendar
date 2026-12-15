@@ -104,6 +104,17 @@ describe('Router', () => {
       expect(router.url()).toBe('/users/7');
     });
 
+    it('takes the root of the origin as the base without a <base href>, whatever the URL of the page', async () => {
+      (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(`${ORIGIN}/users/8?tab=a`);
+      try {
+        const router = await start('/users/8?tab=a');
+        expect(router.path()).toBe('/users/8');
+        expect(router.href('admin')).toBe('/admin');
+      } finally {
+        (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(`${ORIGIN}/`);
+      }
+    });
+
     it('shows the root for a current URL out of the base', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;

@@ -227,7 +227,8 @@ export class Router {
     }
 
     this._navigation = navigation;
-    const base = new URL(document.baseURI);
+    // without a `<base href>`, `baseURI` is the URL of the page: the application is at the root of its origin
+    const base = new URL(document.querySelector('base[href]') ? document.baseURI : '/', location.href);
     this._origin = base.origin;
     this._base = base.pathname.slice(0, base.pathname.lastIndexOf('/') + 1);
     navigation.addEventListener('navigate', this._listener);
