@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, INPUT_BINDING, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -20,6 +20,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly hash: Getter<string>;',
         '  readonly data: Getter<unknown>;',
         '  readonly matches: Getter<readonly Route[]>;',
+        '  readonly preloaded: Getter<Readonly<Record<string, unknown>>>;',
         '  constructor();',
         '  start(): Promise<void> | undefined;',
         '  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;',
@@ -70,6 +71,12 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly matches: Getter<readonly Route[]>'
         },
         {
+          name: 'preloaded',
+          group: 'properties',
+          signature: 'readonly preloaded: Getter<Readonly<Record<string, unknown>>>',
+          snippets: [PRELOAD]
+        },
+        {
           name: 'start',
           group: 'methods',
           signature: 'start(): Promise<void> | undefined'
@@ -101,6 +108,7 @@ export const ROUTER_API: ApiPackage = {
         { key: 'links', snippets: [APP_SHELL, 'api/router/app.xd.component.html'] },
         { key: 'navigating', snippets: [NAVIGATE] },
         { key: 'guarding', snippets: [AUTH_GUARD] },
+        { key: 'preloading', snippets: [PRELOAD] },
         { key: 'kept' },
         { key: 'withoutCore', snippets: [PLAIN_ELEMENT] }
       ],
@@ -109,19 +117,41 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'provideRouter',
       kind: 'function',
-      signature: 'function provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]',
+      signature: 'function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider, ...RouterFeature[]]',
       members: [
         {
           name: 'routes',
           group: 'parameters',
           signature: 'routes: readonly Route[]'
+        },
+        {
+          name: 'features',
+          group: 'parameters',
+          signature: '...features: readonly RouterFeature[]'
         }
       ],
       usage: [
         { key: 'startup', snippets: [MAIN] },
+        { key: 'features', snippets: [INPUT_BINDING] },
         { key: 'navigationApi' }
       ],
       guides: ['patterns/router', 'dependency-injection/initializers']
+    },
+    {
+      name: 'withComponentInputBinding',
+      kind: 'function',
+      signature: 'function withComponentInputBinding(): RouterFeature',
+      usage: [
+        { key: 'inputs', snippets: [INPUT_BINDING] },
+        { key: 'safety' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouterFeature',
+      kind: 'type',
+      signature: 'type RouterFeature = ValueProvider<boolean>;',
+      guides: ['patterns/router']
     },
     {
       name: 'defineRoutes',
@@ -163,6 +193,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly children?: readonly Route[];',
         '  readonly canActivate?: readonly CanActivate[];',
         '  readonly canDeactivate?: readonly CanDeactivate[];',
+        '  readonly preload?: Preloads;',
         '  readonly redirectTo?: never;',
         '};'
       ].join('\n'),
@@ -201,10 +232,16 @@ export const ROUTER_API: ApiPackage = {
           name: 'canDeactivate',
           group: 'properties',
           signature: 'readonly canDeactivate?: readonly CanDeactivate[]'
+        },
+        {
+          name: 'preload',
+          group: 'properties',
+          signature: 'readonly preload?: Preloads'
         }
       ],
       usage: [
-        { key: 'table', snippets: [ROUTES_TABLE] }
+        { key: 'table', snippets: [ROUTES_TABLE] },
+        { key: 'preload', snippets: [PRELOAD] }
       ],
       guides: ['patterns/router']
     },
@@ -221,6 +258,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly children?: never;',
         '  readonly canActivate?: never;',
         '  readonly canDeactivate?: never;',
+        '  readonly preload?: never;',
         '};'
       ].join('\n'),
       members: [
@@ -392,6 +430,23 @@ export const ROUTER_API: ApiPackage = {
       usage: [
         { key: 'login', snippets: [AUTH_GUARD] }
       ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'Preload',
+      kind: 'type',
+      signature: 'type Preload<Value = unknown> = (context: GuardContext) => MaybeAsync<Value>;',
+      usage: [
+        { key: 'loading', snippets: [PRELOAD] },
+        { key: 'rerun' },
+        { key: 'errors' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'Preloads',
+      kind: 'type',
+      signature: 'type Preloads = Readonly<Record<string, Preload>>;',
       guides: ['patterns/router']
     },
     {

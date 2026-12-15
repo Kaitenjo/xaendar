@@ -232,7 +232,7 @@ export const NAV: readonly NavSection[] = [
         page('patterns/forms', 'form input checkbox select validation two-way'),
         page('patterns/async-data', 'fetch loading error abort race'),
         page('patterns/routing', 'router hash navigation'),
-        page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected'),
+        page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver withComponentInputBinding input binding inputs'),
         page('patterns/theming', 'theme dark light css variables'),
         page('patterns/lists', 'table crud add remove')
       ])

@@ -380,3 +380,66 @@ export class CheckoutButtonComponent extends CustomElement {
   }
 }`
 };
+
+/**
+ * The snippet `user.routes.ts`, shown by the API reference of router.
+ */
+export const PRELOAD: SourceFile = {
+  name: 'user.routes.ts',
+  lang: 'ts',
+  code: `import { defineRoutes, type Preload } from '@xaendar/router';
+import { UserApi, type User } from './users/user.api';
+
+/**
+ * Loads the user of the route before the page shows: the navigation waits, the previous page staying meanwhile.
+ * Handled here, a failure shows the page with null instead of refusing the navigation.
+ */
+const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
+
+export const routes = defineRoutes([
+  {
+    path: 'users/:id',
+    load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
+    // Run again when :id changes, with force and on a reload; never for a change of the query alone
+    preload: { user, roles: ({ inject }) => inject(UserApi).roles() }
+  }
+]);
+
+// In the page: this.router.preloaded().user`
+};
+
+/**
+ * The snippet `user-page.xd.component.ts`, shown by the API reference of router for the inputs bound.
+ */
+export const INPUT_BINDING: SourceFile = {
+  name: 'user-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
+import type { InputSignal } from '@xaendar/core/signals';
+import type { User } from './user.api';
+
+// main.ts: await provideRoot(provideRouter(routes, withComponentInputBinding()));
+// route: { path: 'users/:userId', component: UserPageComponent, preload: { user } }
+
+@WebComponent({
+  selector: 'ex-user-page',
+  templateUrl: './user-page.xd.component.html'
+})
+export class UserPageComponent extends CustomElement {
+  /**
+   * The :userId of the path (an input cannot be named id, a property of HTMLElement).
+   */
+  @Property('')
+  public accessor userId!: InputSignal<string>;
+  /**
+   * ?tab=… of the query, undefined once gone from the URL.
+   */
+  @Property<InputSignal<string | undefined>>(undefined)
+  public accessor tab!: InputSignal<string | undefined>;
+  /**
+   * What the preload of the route gave: a preload wins over the data, the parameters and the query.
+   */
+  @Property<InputSignal<User | null>>(null)
+  public accessor user!: InputSignal<User | null>;
+}`
+};

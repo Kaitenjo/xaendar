@@ -2741,6 +2741,18 @@
             "p3": "Anche il primo URL è protetto, come <code>'initial'</code>: rifiutato, non mostra nessuna route, quindi è meglio un redirect (verso una pagina di login, per esempio); reindirizzato, sostituisce la voce della cronologia; ciò che una guard lancia rifiuta <code>provideRoot</code>. Lasciare il documento, un URL digitato o un link verso un altro sito, non è protetto: <code>beforeunload</code> spetta all’applicazione."
           }
         },
+        "preload": {
+          "title": "Precaricare i dati",
+          "p1": "Una route può caricare ciò che serve alla sua pagina prima di mostrarla: il suo <code>preload</code> dà un <a href=\"#/it/reference/api/router/Preload\"><code>Preload</code></a> per chiave, una semplice funzione che riceve il contesto delle guard (<code>params</code>, <code>query</code>, <code>data</code>, <code>inject</code>, <code>signal</code>). La navigazione li attende come una guard asincrona: la pagina precedente e l’URL restano nel frattempo, poi la pagina legge i valori in <code>router.preloaded()</code> al primo render, già pieno.",
+          "p2": "I preload partono una volta che tutte le guard hanno lasciato passare la navigazione, solo sull’URL finale dei redirect, tutti insieme: le chiavi di una route e le route annidate, quindi una route annidata non può leggere il valore precaricato dal genitore. Una route in cui si entra esegue i suoi preload; una route che resta li riesegue solo quando cambiano i parametri del suo path o di quelli dei genitori, con <code>force</code> e al ricaricamento, mai per un cambio della sola query o del fragment. <code>router.preloaded()</code> unisce i valori di tutte le route trovate, la più interna vincente per una chiave, e notifica solo quando un valore cambia.",
+          "p3": "Un preload che lancia un errore, o la cui promise rifiuta, rifiuta la navigazione come una guard: <code>navigate()</code> rigetta, un link segnala l’errore, uno spostamento nella cronologia viene riportato indietro, e sul primo URL <code>provideRoot</code> rigetta e l’applicazione non parte. Intercetta nel preload gli errori che la pagina sa mostrare, rispondendo <code>null</code> o uno stato vuoto.",
+          "p4": "È il <code>resolve</code> di altri router, bloccante per scelta: la pagina non si mostra mai senza i suoi dati. Non è un <code>prefetch</code>, cioè un caricamento anticipato al passaggio del mouse su un link, che il router non fa; e una pagina che deve apparire subito e riempirsi dopo carica i suoi dati da sé."
+        },
+        "inputs": {
+          "title": "Input dalla route",
+          "p1": "Con <a href=\"#/it/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>, data a <code>provideRouter</code> dopo le route, gli outlet scrivono negli input delle pagine i valori con cui sono mostrate, per nome: la query, poi i parametri della route e dei genitori, poi i data della navigazione quando sono un oggetto semplice, poi i preload, ognuno sovrascrivendo i precedenti: vince un preload. La pagina non ha bisogno del <code>Router</code> per leggerli.",
+          "p2": "Sono scritti prima che la pagina si connetta, poi a ogni navigazione che la mantiene; una chiave sparita dall’URL viene scritta <code>undefined</code>. Solo input: i <code>@Property</code> e <code>@Model</code> di un componente, per nome della proprietà, o i setter di un altro custom element; mai un campo, un metodo, un <code>@Inject</code> o una proprietà di <code>HTMLElement</code>, dato che chiunque può scrivere la query di un link. Un input non può chiamarsi come una proprietà di <code>HTMLElement</code> come <code>id</code>: dai al parametro del path il nome dell’input."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -2779,7 +2791,11 @@
           "r7c1": "Proteggere una route",
           "r7c2": "<code>canMatch</code>, <code>canActivate</code>, <code>canDeactivate</code>: funzioni che rispondono <code>true</code>, <code>false</code> o un redirect, <code>context.inject</code> per i servizi della root",
           "r8c1": "Reindirizzare un percorso",
-          "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>"
+          "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>",
+          "r9c1": "Caricare prima i dati",
+          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, letto in <code>router.preloaded()</code>",
+          "r10c1": "Riempire gli input della pagina",
+          "r10c2": "<code>provideRouter(routes, withComponentInputBinding())</code>: query, parametri, data, poi preload"
         }
       },
       "theming": {
