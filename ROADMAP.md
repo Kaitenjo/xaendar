@@ -33,7 +33,7 @@ destroys).
 
 | # | Item | Peers having it | Priority | Status |
 | --- | --- | --- | --- | --- |
-| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☐ |
+| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ◐ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
@@ -84,15 +84,15 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 
 **Steps.**
 1. ☑ Design note (above).
-2. ☐ Package `@xaendar/router` (browser, depends on `di`): matcher, `Router` provided through `@xaendar/di`, signals
+2. ☑ Package `@xaendar/router` (browser, depends on `di`): matcher, `Router` provided through `@xaendar/di`, signals
    `url`, `path`, `params`, `query`, `hash`, `data`.
-3. ☐ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
-4. ☐ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`.
+3. ☑ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
+4. ☑ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`.
 5. ☐ Guards, resolvers, redirects.
 6. ☐ SSR and prerendering: the server gives the request URL to the router of each page (a `Symbol.for` hook, as di's
    `CONNECTED`), the outlet renders on the server, the CLI's `xd prerender` reads the route table.
-7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare); docs pages;
-   plugin skill updated.
+7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare). Done
+   already: its API reference, the guide `patterns/router`, the plugin's `api/router.md`.
 
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 
