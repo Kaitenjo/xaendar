@@ -48,7 +48,7 @@
 | `@let` | `@let name = value;`, read as `name`, as in Angular |
 | pipes | methods of the class and `computed` signals |
 | services, `inject()`, providers | modules exporting signals, `computed`s and functions (patterns.md, Shared state); per-subtree services with `@xaendar/di` (api/di.md): `@ProvideIn('root')`, `@Provide([...])` on the element, `@Inject(Token)` accessors and `inject()` in services, `{ token, value \| class \| factory \| existing }` instead of Angular's `provide`/`useX`; `provideAppInitializer`/`provideEnvironmentInitializer` → `provideInitializer(() => …)` in the same lists, run as their injector starts (`provideRoot` for the root, which returns a promise to await like `bootstrapApplication`; an element's at its connection), async ones awaited one after the other |
-| `Router` | a module signal and an `@switch` (patterns.md, Routing) |
+| `Router`, `RouterOutlet`, `routerLink` | `@xaendar/router`: `Router` (signals `params()`, `query()`, `data()` instead of `ActivatedRoute` observables), `<xd-router-outlet>`, plain `<a href="{router.href(…)}">` with `isActive` for `routerLinkActive` (api/router.md) |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |
 

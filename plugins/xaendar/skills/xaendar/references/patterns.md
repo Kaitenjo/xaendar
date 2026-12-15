@@ -1,6 +1,6 @@
 # Patterns
 
-Idiomatic ways to cover what Xaendar does not ship: there is no router, forms module or HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
+Idiomatic ways to cover what Xaendar does not ship: there is no HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md; the router `@xaendar/router`, see api/router.md; forms `@xaendar/forms`, see api/forms.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
 
 ## Shared state (a store)
 
@@ -119,38 +119,28 @@ A field without bound value is emptied by `form.reset()`; `new FormData(form)` r
 
 ## Routing
 
-A router is a module: a signal with the path, a `computed` matching it against the routes, and an `@switch` rendering the page.
+Use `@xaendar/router` (api/router.md): routes as data, `provideRouter(routes)` spread into `provideRoot`, `<xd-router-outlet>` (declared in the `customElements` of `xaendar.json`, defined with `defineRouterOutlet()`), and the routed components reading `router.params()`, `router.query()`, `router.data()` from an `@Inject(Router)` accessor.
 
 ```ts
-// router.ts
-export const path = signal(location.hash.slice(1) || '/');
-globalThis.addEventListener('hashchange', () => path.set(location.hash.slice(1) || '/'));
-
-// match: your own function, comparing the path with patterns such as /users/:id and returning { name, params }
-export const route = computed(() => match(path()));
-
-export function navigate(target: string): void {
-  location.hash = target;
-}
+export const routes = defineRoutes([
+  { path: '', component: HomePage },
+  { path: 'users/:id', load: () => import('./user-page.xd.component').then(module => module.UserPageComponent) },
+  { path: '**', component: NotFoundPage }
+]);
 ```
 
 ```html
-@import { route } from './router.ts'
-@import { UserPageComponent } from './user-page.xd.component.ts'
-
-@switch (route().name) {
-  @case ('user') {
-    <app-user-page user="{route().params['id'] ?? ''}" />
-  }
-  @default {
-    <app-not-found />
-  }
-}
+<nav>
+  <a href="{router.href('/')}" aria-current="{router.isActive('/', { exact: true }) ? 'page' : null}">Home</a>
+</nav>
+<xd-router-outlet></xd-router-outlet>
 ```
 
-- Links keep their `href`; a click listener calls `preventDefault()` and navigates. Mark the active one with a conditional `aria-current="page"`.
-- Route parameters reach the page as inputs. The `@switch` destroys the page it leaves: state that must survive goes in a module.
-- Pages loaded on demand: `@import lazy`, and render the case only after the module is loaded (see Lazy loading).
+- Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
+- The page stays while only its query, fragment, parameters or data change: read them from the router's signals, never once in `onInit`. Another route, or `force: true`, destroys it and creates a new one: state that must survive goes in a service.
+- Data that must not appear in the URL goes in `data` (structured-cloneable; kept by back, forward and reloads; absent for a link followed or an URL typed).
+- Not rendered on the server yet: a project with `ssr` renders the outlet empty there.
+- Without the package (a hash router in a few lines): a signal of `location.hash`, a `computed` matching it, an `@switch` rendering the page, as the Routing pattern of the site shows.
 
 ## Rendering HTML
 
