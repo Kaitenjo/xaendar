@@ -3,6 +3,7 @@ import { andThen, isThenable } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, matchRoutes, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
+import { COMPONENT_INPUT_BINDING } from '../../tokens/component-input-binding.token';
 import { ROUTES } from '../../tokens/routes.token';
 import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
@@ -323,6 +324,27 @@ export const RELOADS: unique symbol = Symbol('reloads');
 export const ELEMENTS: unique symbol = Symbol('elements');
 
 /**
+ * The key of the function giving the values bound to the inputs of the element of a route, with
+ * `withComponentInputBinding` only: read by `<xd-router-outlet>` only.
+ */
+export const BINDINGS: unique symbol = Symbol('bindings');
+
+/**
+ * Whether the data of a navigation is a plain object, whose keys are bound to the inputs.
+ *
+ * @param data - The data.
+ * @returns Whether it is.
+ */
+function isPlainObject(data: unknown): data is Readonly<Record<string, unknown>> {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+
+  const prototype = Object.getPrototypeOf(data) as unknown;
+  return prototype === Object.prototype || prototype === null;
+}
+
+/**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
  */
 const INITIAL_STATE: RouterState = Object.freeze({
@@ -417,6 +439,12 @@ export class Router {
    * The elements the outlets show, by the record of their route.
    */
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
+  /**
+   * The values bound to the inputs of the element of a matched route, by key: the query, the parameters of the route
+   * and its parents, the data when a plain object, the values the route and its parents preloaded, the last winning.
+   * `undefined` without `withComponentInputBinding`.
+   */
+  public readonly [BINDINGS]: ((record: RouteRecord) => Readonly<Record<string, unknown>>) | undefined;
 
   /**
    * The records of the routes, created once.
@@ -498,6 +526,31 @@ export class Router {
     this.matches = () => matches.get();
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
+    if (inject(COMPONENT_INPUT_BINDING, { optional: true })) {
+      this[BINDINGS] = record => {
+        const { match, data, preloads } = state.get();
+        const values: Record<string, unknown> = { ...query.get() };
+        const end = match.records.indexOf(record);
+        for (let index = 0; index <= end; index++) {
+          for (const segment of match.records[index].segments) {
+            if (segment.charCodeAt(0) === 58 /* : */) {
+              const name = segment.slice(1);
+              values[name] = match.params[name];
+            }
+          }
+        }
+
+        if (isPlainObject(data)) {
+          Object.assign(values, data);
+        }
+
+        for (let index = 0; index <= end; index++) {
+          Object.assign(values, preloads.get(match.records[index]));
+        }
+
+        return values;
+      };
+    }
     this.preloaded = () => preloaded.get();
   }
 

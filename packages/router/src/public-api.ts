@@ -10,5 +10,6 @@ export type { NavigateOptions } from './types/navigate-options.type';
 export type { NavigationOutcome } from './types/navigation-outcome.type';
 export type { QueryHandling } from './types/query-handling.type';
 export type { QueryInput, QueryValue } from './types/query-input.type';
-export { provideRouter } from './utils/provide-router/provide-router.utils';
+export { provideRouter, withComponentInputBinding } from './utils/provide-router/provide-router.utils';
+export type { RouterFeature } from './types/router-feature.type';
 export { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './elements/router-outlet/router-outlet.element';

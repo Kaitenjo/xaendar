@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`provideRouter(routes, withComponentInputBinding())` writes into the inputs of each page the query, the parameters of its route and its parents, the data of the navigation and the values its routes preloaded, by name, a preload winning over the data, the data over the parameters and the parameters over the query: before the page connects, then at every navigation keeping it, `undefined` for a key gone. Only the `@Property`/`@Model` of a component (by the name of the property), or the setters of another element: never a field, a method, an `@Inject` nor a property of `HTMLElement`.",
+  "it": "`provideRouter(routes, withComponentInputBinding())` scrive negli input di ogni pagina la query, i parametri della sua rotta e dei genitori, i data della navigazione e i valori precaricati dalle sue rotte, per nome; un preload prevale sui data, i data sui parametri e i parametri sulla query. La scrittura avviene prima che la pagina si connetta, poi a ogni navigazione che la mantiene, con `undefined` per una chiave sparita. Solo i `@Property`/`@Model` di un componente (per nome della proprietà) o i setter di un altro elemento: mai un campo, un metodo, un `@Inject` o una proprietà di `HTMLElement`."
+}

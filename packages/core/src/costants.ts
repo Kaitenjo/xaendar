@@ -1,5 +1,8 @@
 /**
  * Internal mapping from attribute aliases to property keys.
+ *
+ * N.B. Read by `@xaendar/router` under this name (the inputs `withComponentInputBinding` writes), which never imports
+ * core: renaming it breaks the router.
  */
 export const INTERNAL_ALIAS_TO_ATTRIBUTE = 'aliasToAttribute';
 /**
@@ -23,6 +26,9 @@ export const INTERNAL_APPLY_ATTRIBUTE_INPUTS = 'applyAttributeInputs';
 export const INTERNAL_EVENTS = 'events';
 /**
  * Internal metadata key holding the selector a web component is registered with (see `WebComponent`).
+ *
+ * N.B. Read by `@xaendar/router` under this name (an element of core, whose inputs only it writes), which never
+ * imports core: renaming it breaks the router.
  */
 export const INTERNAL_SELECTOR = 'selector';
 /**

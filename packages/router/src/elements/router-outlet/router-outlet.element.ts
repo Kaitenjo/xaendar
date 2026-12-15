@@ -1,5 +1,6 @@
 import { DIToken, inject, Provide } from '@xaendar/di';
-import { ELEMENTS, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { BINDINGS, ELEMENTS, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { sameRecord } from '../../utils/equality/equality.utils';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -19,6 +20,54 @@ const REMOVALS: unique symbol = Symbol.for('xaendar.removals');
  * `globalThis` as the outlet counts its removals on it.
  */
 type RemovalsHost = { [REMOVALS]?: number };
+
+/**
+ * The values bound to the inputs of no element.
+ */
+const UNBOUND: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * The key of the metadata of the decorators, as `@xaendar/core` reads it.
+ */
+const METADATA: unique symbol = Symbol.for('Symbol.metadata') as never;
+
+/**
+ * The metadata of a component of `@xaendar/core`, as the router reads it: its `selector`, which `@WebComponent` writes,
+ * and its inputs by alias (`aliasToAttribute`: alias or name → name of the property), which `@Property` and `@Model`
+ * write.
+ *
+ * N.B. Deliberate: read through the registry of the symbols and two keys of core's `costants.ts`
+ * (`INTERNAL_SELECTOR`, `INTERNAL_ALIAS_TO_ATTRIBUTE`), so that the router never imports core.
+ */
+type ComponentMetadata = {
+  readonly selector?: unknown;
+  readonly aliasToAttribute?: Readonly<Record<string, string>>;
+};
+
+/**
+ * Whether the router may write a key into an element: an input of a component of `@xaendar/core` (`@Property`,
+ * `@Model`, by the name of its property); for any other element, a property with a setter declared by its class or a
+ * parent below `HTMLElement`. Never a field, a method nor a property of the DOM, nor an `@Inject` of a component.
+ *
+ * @param element - The element shown.
+ * @param key - The key of a value bound.
+ * @returns Whether it may.
+ */
+function hasInput(element: HTMLElement, key: string): boolean {
+  const metadata = (element.constructor as { readonly [METADATA]?: ComponentMetadata })[METADATA];
+  if (typeof metadata?.selector === 'string') {
+    return !!metadata.aliasToAttribute && Object.values(metadata.aliasToAttribute).includes(key);
+  }
+
+  for (let prototype = Object.getPrototypeOf(element) as object | null; prototype && prototype !== HTMLElement.prototype; prototype = Object.getPrototypeOf(prototype) as object | null) {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
+    if (descriptor) {
+      return !!descriptor.set;
+    }
+  }
+
+  return false;
+}
 
 /**
  * The outlet holding an element, which a nested outlet finds itself from: each outlet provides itself.
@@ -68,6 +117,14 @@ export class RouterOutlet extends HTMLElement {
    * The count of the navigations creating the elements again.
    */
   private _reloadCount: Signal.Computed<number> | undefined;
+  /**
+   * The values bound to the inputs of its element, with `withComponentInputBinding` only.
+   */
+  private _bindings: Signal.Computed<Readonly<Record<string, unknown>>> | undefined;
+  /**
+   * The values last written into its element.
+   */
+  private _bound = UNBOUND;
 
   /**
    * Finds its depth and the router, then shows the element of its route and follows it.
@@ -80,6 +137,15 @@ export class RouterOutlet extends HTMLElement {
     const reloads = this._reloadCount = new Signal.Computed(() => router[RELOADS]());
     this._watcher ??= new Signal.subtle.Watcher(() => this._queue());
     this._watcher.watch(view, reloads);
+    const bindings = router[BINDINGS];
+    if (bindings) {
+      this._bindings = new Signal.Computed(() => {
+        const record = view.get();
+        return record ? bindings(record) : UNBOUND;
+      }, { equals: sameRecord });
+      this._watcher.watch(this._bindings);
+    }
+
     this._update();
   }
 
@@ -89,6 +155,9 @@ export class RouterOutlet extends HTMLElement {
    */
   public disconnectedCallback(): void {
     this._watcher!.unwatch(this._view!, this._reloadCount!);
+    if (this._bindings) {
+      this._watcher!.unwatch(this._bindings);
+    }
   }
 
   /**
@@ -105,13 +174,19 @@ export class RouterOutlet extends HTMLElement {
 
   /**
    * Shows the element of the route of its depth when the route or the count of the forced navigations changed, and
-   * tells the router which element it shows, for the `canDeactivate` guards.
+   * tells the router which element it shows, for the `canDeactivate` guards; writes the values bound into its inputs,
+   * before it connects.
    */
   private _update(): void {
     const record = this._view!.get();
     const reloads = this._reloadCount!.get();
+    const values = this._bindings?.get();
     this._watcher!.watch();
     if (record === this._record && reloads === this._reloads) {
+      if (values && record) {
+        this._bind(this._router![ELEMENTS].get(record)!, values);
+      }
+
       return;
     }
 
@@ -130,10 +205,37 @@ export class RouterOutlet extends HTMLElement {
       host[REMOVALS]--;
     }
 
+    this._bound = UNBOUND;
     if (record?.component) {
       const element = new record.component();
       elements.set(record, element);
+      if (values) {
+        this._bind(element, values);
+      }
+
       this.append(element);
+    }
+  }
+
+  /**
+   * Writes into the inputs of its element the values bound that changed, and `undefined` into the ones gone.
+   *
+   * @param element - Its element.
+   * @param values - The values bound.
+   */
+  private _bind(element: HTMLElement, values: Readonly<Record<string, unknown>>): void {
+    const bound = this._bound;
+    this._bound = values;
+    for (const key in values) {
+      if ((!Object.hasOwn(bound, key) || !Object.is(bound[key], values[key])) && hasInput(element, key)) {
+        (element as unknown as Record<string, unknown>)[key] = values[key];
+      }
+    }
+
+    for (const key in bound) {
+      if (!Object.hasOwn(values, key) && hasInput(element, key)) {
+        (element as unknown as Record<string, unknown>)[key] = undefined;
+      }
     }
   }
 }
