@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { compileRoutes } from '../../models/route-record/route-record.model';
+import type { Route } from '../../types/route.type';
+import { matchRoutes } from './match.utils';
+
+class Page extends EventTarget {}
+
+/**
+ * Matches a path against routes, returning the paths of the routes matched and the parameters.
+ *
+ * @param routes - The routes.
+ * @param path - The path.
+ * @returns The paths of the routes matched, outermost first, and the parameters.
+ */
+function match(routes: readonly Route[], path: string): { paths: string[], params: Record<string, string> } {
+  const { records, params } = matchRoutes(compileRoutes(routes), path);
+  return { paths: records.map(record => record.route.path), params };
+}
+
+const component = Page as unknown as CustomElementConstructor;
+
+describe('matchRoutes', () => {
+  it('matches the empty path with the empty route, whatever the slashes', () => {
+    const routes = [{ path: '', component }, { path: 'users', component }];
+    expect(match(routes, '/')).toEqual({ paths: [''], params: {} });
+    expect(match(routes, '')).toEqual({ paths: [''], params: {} });
+    expect(match(routes, '/users/')).toEqual({ paths: ['users'], params: {} });
+  });
+
+  it('tries the routes in the order of the table', () => {
+    const routes = [{ path: 'users/new', component }, { path: 'users/:id', component }];
+    expect(match(routes, '/users/new').paths).toEqual(['users/new']);
+    expect(match(routes, '/users/7')).toEqual({ paths: ['users/:id'], params: { id: '7' } });
+  });
+
+  it('decodes the parameters, keeping an invalid encoding as it is', () => {
+    const routes = [{ path: 'files/:name/:part', component }];
+    expect(match(routes, '/files/a%20b/%E0%A4%A').params).toEqual({ name: 'a b', part: '%E0%A4%A' });
+  });
+
+  it('matches no route when segments are left or missing', () => {
+    const routes = [{ path: 'users/:id', component }];
+    expect(match(routes, '/users')).toEqual({ paths: [], params: {} });
+    expect(match(routes, '/users/1/edit')).toEqual({ paths: [], params: {} });
+    expect(match(routes, '/posts/1')).toEqual({ paths: [], params: {} });
+  });
+
+  it('matches every segment left with **', () => {
+    const routes = [{ path: '', component }, { path: '**', component }];
+    expect(match(routes, '/a/b/c').paths).toEqual(['**']);
+    expect(match([{ path: 'docs/**', component }], '/docs').paths).toEqual(['docs/**']);
+  });
+
+  it('matches the nested routes, the parameters of every level merged, the innermost winning', () => {
+    const routes: Route[] = [
+      {
+        path: 'teams/:id',
+        component,
+        children: [
+          { path: '', component },
+          { path: 'members/:id/:member', component }
+        ]
+      }
+    ];
+    expect(match(routes, '/teams/a')).toEqual({ paths: ['teams/:id', ''], params: { id: 'a' } });
+    expect(match(routes, '/teams/a/members/b/c')).toEqual({ paths: ['teams/:id', 'members/:id/:member'], params: { id: 'b', member: 'c' } });
+  });
+
+  it('matches a route with nested routes alone when no segment is left and none of them matches it', () => {
+    const routes: Route[] = [{ path: 'admin', component, children: [{ path: 'logs', component }] }];
+    expect(match(routes, '/admin').paths).toEqual(['admin']);
+    expect(match(routes, '/admin/logs').paths).toEqual(['admin', 'logs']);
+  });
+
+  it('goes on with the next route when the nested routes of one do not match the segments left', () => {
+    const routes: Route[] = [
+      { path: 'admin', component, children: [{ path: 'logs', component }] },
+      { path: 'admin/:section', component }
+    ];
+    expect(match(routes, '/admin/users')).toEqual({ paths: ['admin/:section'], params: { section: 'users' } });
+  });
+
+  it('matches a route showing no element, whose nested routes are shown by the outlet of its depth', () => {
+    const routes: Route[] = [{ path: 'shop', children: [{ path: ':item', component }] }];
+    expect(match(routes, '/shop/hat')).toEqual({ paths: ['shop', ':item'], params: { item: 'hat' } });
+  });
+});
