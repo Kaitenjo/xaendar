@@ -11,8 +11,9 @@ true: tick an item, or update its notes, in the same branch that implements it.
 - A new package follows the conventions of the existing ones: an entry in the root `tsconfig.json` paths, a rules file
   in `.claude/rules/packages/`, its row in the packages table of `CLAUDE.md`, a docs page in `src/docs`, the plugin
   updated as `claude-plugin.md` says, 100% coverage.
-- Runtime code follows `runtime-memory.md` and the bundle-size rules of `core.md`: a feature not used costs nothing
-  (checked by `public-api.spec.ts`), and nothing is allocated per instance that can be shared.
+- Runtime code follows the memory rules of `core.md`, `template-runtime.md` and `di.md`, and the bundle-size rules of
+  `core.md`: a feature not used costs nothing (checked by `public-api.spec.ts`), and nothing is allocated per instance
+  that can be shared.
 - Before designing an item, check the code again: this list was written on 2026-12-01, from `main` at `4133e25`.
 
 ## What Xaendar already has
@@ -68,16 +69,30 @@ lazy routes (`@import lazy` of the page module), guards and resolvers (sync and 
 the Navigation API when present (History API fallback), base href, SSR (the server renders the URL of the request,
 `xd prerender` discovers routes), hydration of the active route only.
 
+**Design** (decided with the owner, 2026-12-15).
+- `@xaendar/router` depends on `@xaendar/di`, never on `core`: its state is made of the global TC39 `Signal.State` and
+  `Signal.Computed` (installed by `loadSignals()`), exposed as callable getters as core's signals are.
+- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes)` spread into `provideRoot`.
+- The Navigation API only (Baseline 2026): its `navigate` event intercepts the links, back/forward and the reloads,
+  scroll and focus included; no History API fallback, no hash mode (real paths only).
+- A routed component reads `router.params()`, `router.query()`, `router.data()`: a change of query or of path params
+  keeps the component; another route, or `navigate(url, { force: true })`, creates it again. The same URL is refused
+  unless `force`. Hidden data travels in the state of the history entry (`navigate(url, { data })`, structured-cloneable,
+  kept by back/forward and reloads). Query handling: `replace` (default), `merge`, `preserve`.
+- `<xd-router-outlet>` is a plain custom element (`defineRouterOutlet()`), nested outlets found through DI; it destroys
+  the page it removes through `Symbol.for('xaendar.removals')`, read by core's `isFrameworkRemoval()`.
+
 **Steps.**
-1. Design note: route table as data (`defineRoutes`) or as template (`<xd-route>`), and how a route's component gets
-   its parameters (inputs, as Angular's `withComponentInputBinding`, fit the signal model best).
-2. Package `@xaendar/router` (browser, peer `core`): matcher, `Router` provided through `@xaendar/di`, signals
-   `url`, `params`, `query`.
-3. Outlet: a structural directive or component rendering the matched route, nested outlets, lazy modules.
-4. Links: `@@routerLink` directive with active state.
-5. Guards, resolvers, redirects, not-found route.
-6. SSR and prerendering: `renderToString` with a URL, the CLI's `xd prerender` reading the route table.
-7. Migrate the docs site to it; docs pages; plugin skill updated.
+1. ☑ Design note (above).
+2. ☐ Package `@xaendar/router` (browser, depends on `di`): matcher, `Router` provided through `@xaendar/di`, signals
+   `url`, `path`, `params`, `query`, `hash`, `data`.
+3. ☐ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
+4. ☐ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`.
+5. ☐ Guards, resolvers, redirects.
+6. ☐ SSR and prerendering: the server gives the request URL to the router of each page (a `Symbol.for` hook, as di's
+   `CONNECTED`), the outlet renders on the server, the CLI's `xd prerender` reads the route table.
+7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare); docs pages;
+   plugin skill updated.
 
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 
