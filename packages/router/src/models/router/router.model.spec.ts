@@ -1,0 +1,258 @@
+// @vitest-environment happy-dom
+import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeNavigation } from '../../testing/fake-navigation';
+import type { Route } from '../../types/route.type';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { RELOADS, Router, VIEWS } from './router.model';
+
+const ORIGIN = location.origin;
+
+class HomePage extends HTMLElement {}
+class UserPage extends HTMLElement {}
+class Layout extends HTMLElement {}
+
+const ROUTES: readonly Route[] = [
+  { path: '', component: HomePage },
+  { path: 'users/:id', component: UserPage },
+  { path: 'admin', component: Layout, children: [{ path: 'users/:id', component: UserPage }] },
+  { path: 'group', children: [{ path: ':name', component: UserPage }] }
+];
+
+let navigation: FakeNavigation;
+
+/**
+ * Starts a router on a fake Navigation API showing an URL.
+ *
+ * @param path - The path, query and fragment shown.
+ * @param routes - The routes.
+ * @param state - The state of the current entry.
+ * @returns The router.
+ */
+async function start(path = '/', routes: readonly Route[] = ROUTES, state?: unknown): Promise<Router> {
+  navigation = new FakeNavigation(ORIGIN + path, state);
+  (globalThis as { navigation?: unknown }).navigation = navigation;
+  await provideRoot(provideRouter(routes));
+  return inject(document, Router);
+}
+
+beforeAll(() => loadSignals());
+
+afterEach(() => {
+  disposeProviders(document);
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  document.head.replaceChildren();
+});
+
+describe('Router', () => {
+  describe('start', () => {
+    it('shows the current URL once started', async () => {
+      const router = await start('/users/42?tab=posts&tab=likes&x=1#bio', ROUTES, { from: 'mail' });
+      expect(router.url()).toBe('/users/42?tab=posts&tab=likes&x=1#bio');
+      expect(router.path()).toBe('/users/42');
+      expect(router.params()).toEqual({ id: '42' });
+      expect(router.query()).toEqual({ tab: 'posts', x: '1' });
+      expect(router.queryAll()).toEqual({ tab: ['posts', 'likes'], x: ['1'] });
+      expect(router.hash()).toBe('bio');
+      expect(router.data()).toEqual({ from: 'mail' });
+      expect(router.matches()).toEqual([ROUTES[1]]);
+      expect(router[VIEWS]().map(record => record.route)).toEqual([ROUTES[1]]);
+      expect(router[RELOADS]()).toBe(0);
+    });
+
+    it('waits for the routes of the current URL to load', async () => {
+      const route: Route = { path: 'lazy', load: () => Promise.resolve(UserPage) };
+      const router = await start('/lazy', [route]);
+      expect(router[VIEWS]()[0].component).toBe(UserPage);
+    });
+
+    it('starts once, following the navigations of the document', async () => {
+      const router = await start('/users/1');
+      expect(router.start()).toBeUndefined();
+      await navigation.navigate(`${ORIGIN}/users/2`).finished;
+      expect(router.params()).toEqual({ id: '2' });
+    });
+
+    it('throws in a browser without the Navigation API, and does nothing without a document', async () => {
+      await provideRoot(provideRouter(ROUTES)).catch((error: unknown) => {
+        expect(error).toBeInstanceOf(TypeError);
+      });
+      const router = inject(document, Router);
+      expect(router.path()).toBe('/');
+      expect(router.matches()).toEqual([]);
+      expect(() => router.navigate('/users/1')).toThrow(TypeError);
+      vi.stubGlobal('document', undefined);
+      try {
+        expect(router.start()).toBeUndefined();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('takes the base of the document, its root included', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/index.html`;
+      document.head.append(base);
+      const router = await start('/app');
+      expect(router.path()).toBe('/');
+      expect(router.matches()).toEqual([ROUTES[0]]);
+      expect(router.href('users/1')).toBe('/app/users/1');
+      await router.navigate('/users/7');
+      expect(navigation.currentEntry.url).toBe(`${ORIGIN}/app/users/7`);
+      expect(router.url()).toBe('/users/7');
+    });
+
+    it('shows the root for a current URL out of the base', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      const router = await start('/elsewhere/users/1');
+      expect(router.path()).toBe('/');
+    });
+  });
+
+  describe('navigate', () => {
+    it('navigates to a path, keeping the values that did not change', async () => {
+      const router = await start('/users/1?tab=a');
+      const query = router.query();
+      const matches = router.matches();
+      expect(await router.navigate('/users/2?tab=a')).toBe('done');
+      expect(router.params()).toEqual({ id: '2' });
+      expect(router.query()).toBe(query);
+      expect(router.matches()).toBe(matches);
+      expect(navigation.entries.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1?tab=a`, `${ORIGIN}/users/2?tab=a`]);
+    });
+
+    it('notifies only what reads a value that changed', async () => {
+      const router = await start('/users/1?tab=a');
+      const params = new Signal.Computed(() => router.params());
+      const query = new Signal.Computed(() => router.query());
+      const notified: string[] = [];
+      const watcher = new Signal.subtle.Watcher(() => notified.push('changed'));
+      watcher.watch(params, query);
+      params.get();
+      query.get();
+      await router.navigate('?tab=b');
+      expect(params.get()).toEqual({ id: '1' });
+      expect(query.get()).toEqual({ tab: 'b' });
+      const before = params.get();
+      await router.navigate('/users/1?tab=c');
+      expect(params.get()).toBe(before);
+      expect(notified.length).toBeGreaterThan(0);
+      watcher.unwatch(params, query);
+    });
+
+    it('refuses the current URL unless forced, which creates the elements again', async () => {
+      const router = await start('/users/1?tab=a#bio');
+      expect(await router.navigate('users/1?tab=a#bio')).toBe('same-url');
+      expect(await router.navigate('/users/1', { query: { tab: 'a' } })).toBe('done');
+      expect(router.url()).toBe('/users/1?tab=a');
+      expect(await router.navigate('/users/1', { query: { tab: 'a' } })).toBe('same-url');
+      expect(await router.navigate('/users/1', { query: { tab: 'a' }, force: true })).toBe('done');
+      expect(router[RELOADS]()).toBe(1);
+      expect(navigation.entries.length).toBe(2);
+    });
+
+    it('refuses a link to the current URL, and follows a reload and a move in the history to it', async () => {
+      const router = await start('/users/1');
+      await router.navigate('/users/2');
+      const link = navigation.dispatch(`${ORIGIN}/users/2`, { navigationType: 'push' });
+      await expect(link.finished).rejects.toThrow('Prevented');
+      expect(router[RELOADS]()).toBe(0);
+      await navigation.reload().finished;
+      expect(router[RELOADS]()).toBe(1);
+      navigation.entries[0].url = `${ORIGIN}/users/2`;
+      await navigation.traverse(0).finished;
+      expect(router[RELOADS]()).toBe(1);
+      expect(router.params()).toEqual({ id: '2' });
+    });
+
+    it('carries the data in the history entry, given again by a move in the history', async () => {
+      const router = await start('/');
+      await router.navigate('/users/1', { data: { from: 'list' } });
+      expect(router.data()).toEqual({ from: 'list' });
+      await router.navigate('/users/2');
+      expect(router.data()).toBeUndefined();
+      await navigation.traverse(1).finished;
+      expect(router.data()).toEqual({ from: 'list' });
+    });
+
+    it('replaces the current entry when asked', async () => {
+      const router = await start('/');
+      await router.navigate('/users/1', { replace: true });
+      expect(navigation.entries.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1`]);
+    });
+
+    it('handles the query: replace by default, merge and preserve', async () => {
+      const router = await start('/users/1?a=1&b=2');
+      expect(router.href('/users/2?c=3')).toBe('/users/2?c=3');
+      expect(router.href('/users/2?b=3', { queryHandling: 'merge', query: { a: null, d: [4, true] } })).toBe('/users/2?b=3&d=4&d=true');
+      expect(router.href('/users/2?c=3', { queryHandling: 'preserve', query: { e: 5 } })).toBe('/users/2?a=1&b=2');
+      expect(await router.navigate('/users/1', { queryHandling: 'merge', query: { b: '2' } })).toBe('same-url');
+      expect(await router.navigate('/users/1', { queryHandling: 'preserve' })).toBe('same-url');
+    });
+
+    it('resolves a query or a fragment against the current path', async () => {
+      const router = await start('/users/1?a=1#top');
+      expect(router.href('?b=2')).toBe('/users/1?b=2');
+      expect(router.href('#bio')).toBe('/users/1?a=1#bio');
+      await router.navigate('#bio');
+      expect(router.hash()).toBe('bio');
+      expect(router.params()).toEqual({ id: '1' });
+    });
+
+    it('cancels a navigation another one supersedes, never showing it', async () => {
+      let resolve!: (component: CustomElementConstructor) => void;
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'slow', load: () => new Promise(r => resolve = r) }, { path: 'fast', component: UserPage }];
+      const router = await start('/', routes);
+      const slow = router.navigate('/slow');
+      const fast = router.navigate('/fast');
+      resolve(Layout);
+      expect(await slow).toBe('cancelled');
+      expect(await fast).toBe('done');
+      expect(router.path()).toBe('/fast');
+    });
+
+    it('rejects with the error of the loading of a route', async () => {
+      const error = new Error('offline');
+      const router = await start('/', [{ path: 'broken', load: () => Promise.reject(error) }]);
+      await expect(router.navigate('/broken')).rejects.toBe(error);
+      expect(router.path()).toBe('/');
+    });
+
+    it('lets the browser run the navigations it cannot intercept, downloads, forms and those out of the application', async () => {
+      const router = await start('/');
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/`;
+      document.head.append(base);
+      for (const init of [{ canIntercept: false }, { downloadRequest: 'file.txt' }, { formData: new FormData() }]) {
+        await navigation.dispatch(`${ORIGIN}/users/9`, { navigationType: 'push', ...init }).finished;
+      }
+
+      await navigation.dispatch('https://elsewhere.example/users/9', { navigationType: 'push' }).finished;
+      expect(router.path()).toBe('/');
+    });
+
+    it('follows the navigations no more once disposed', async () => {
+      const router = await start('/');
+      router[Symbol.dispose]();
+      router[Symbol.dispose]();
+      await navigation.navigate(`${ORIGIN}/users/3`).finished;
+      expect(router.path()).toBe('/');
+    });
+  });
+
+  it('matches a route showing no element, the outlet of its depth showing its nested route', async () => {
+    const router = await start('/group/a');
+    expect(router.matches().map(route => route.path)).toEqual(['group', ':name']);
+    expect(router[VIEWS]().map(record => record.route.path)).toEqual([':name']);
+  });
+
+  it('matches the nested routes', async () => {
+    const router = await start('/admin/users/5');
+    expect(router[VIEWS]().map(record => record.component)).toEqual([Layout, UserPage]);
+    expect(router.params()).toEqual({ id: '5' });
+  });
+});
