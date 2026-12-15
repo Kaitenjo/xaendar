@@ -237,3 +237,146 @@ class HomeLink extends HTMLElement {
 
 customElements.define('ex-home-link', HomeLink);`
 };
+
+/**
+ * The snippet `auth.guard.ts`, shown by the API reference of router.
+ */
+export const AUTH_GUARD: SourceFile = {
+  name: 'auth.guard.ts',
+  lang: 'ts',
+  code: `import type { CanActivate } from '@xaendar/router';
+import { AuthService } from './auth.service';
+
+/**
+ * Lets a signed-in user in, else sends them to /login, which brings them back to the URL guarded once signed in.
+ * In the routes: { path: 'account', component: AccountPageComponent, canActivate: [signedIn] }
+ */
+export const signedIn: CanActivate = async ({ inject, url, signal }) => {
+  // signal aborts when another navigation supersedes this one: the router then ignores the answer
+  const response = await fetch('/api/session', { signal });
+  if (response.ok) {
+    // context.inject, after an await too: the providers of the root (provideRoot), never the ones of an element.
+    // Never inject() of @xaendar/di in a guard: it works only while a provider creates a value
+    inject(AuthService).signIn(await response.json());
+    return true;
+  }
+  // A redirect with options: a target as router.navigate takes it, its query, its data, replace
+  return { path: '/login', options: { query: { returnUrl: url } } };
+};
+
+/**
+ * A synchronous guard; a string redirects too: a path from the root, or '?…' / '#…' of the URL guarded.
+ */
+export const admin: CanActivate = ({ inject }) => inject(AuthService).isAdmin() || '/forbidden';`
+};
+
+/**
+ * The snippet `unsaved-changes.guard.ts`, shown by the API reference of router.
+ */
+export const UNSAVED_CHANGES: SourceFile = {
+  name: 'unsaved-changes.guard.ts',
+  lang: 'ts',
+  code: `import type { CanDeactivate } from '@xaendar/router';
+import { DialogService } from '../dialog.service';
+import type { EditorPageComponent } from './editor-page.xd.component';
+
+/**
+ * Asks before leaving an editor with unsaved changes: typed for its page, accepted in the routes all the same.
+ * In the routes: { path: 'posts/:id/edit', component: EditorPageComponent, canDeactivate: [unsavedChanges] }
+ */
+export const unsavedChanges: CanDeactivate<EditorPageComponent> = async (editor, { inject }) => {
+  // The element the outlet shows for the route: undefined before it shows it
+  if (!editor?.dirty()) {
+    return true;
+  }
+  // While the dialog is open, the URL and the history stay as they are: confirmed, the router navigates again,
+  // refused, nothing happened (a back button the browser does not let prevent is taken back)
+  return inject(DialogService).confirm('Leave without saving your changes?');
+};`
+};
+
+/**
+ * The snippet `app.routes.ts` with `canMatch`, shown by the API reference of router.
+ */
+export const DASHBOARDS: SourceFile = {
+  name: 'app.routes.ts',
+  lang: 'ts',
+  code: `import { defineRoutes, type CanMatch } from '@xaendar/router';
+import { AuthService } from './auth.service';
+import { FeatureFlags } from './feature-flags.service';
+import { NotFoundPageComponent } from './not-found-page.xd.component';
+
+const isAdmin: CanMatch = ({ inject }) => inject(AuthService).isAdmin();
+const searchEnabled: CanMatch = ({ inject }) => inject(FeatureFlags).enabled('search');
+
+export const routes = defineRoutes([
+  // Two pages on the same path: false makes the router try the next route, as if the path did not match
+  { path: 'dashboard', canMatch: [isAdmin], load: () => import('./admin/admin-dashboard.xd.component').then(module => module.AdminDashboardComponent) },
+  { path: 'dashboard', load: () => import('./user-dashboard.xd.component').then(module => module.UserDashboardComponent) },
+  // A feature flag: off, /search falls through to the not-found route, and its module is never downloaded
+  { path: 'search', canMatch: [searchEnabled], load: () => import('./search-page.xd.component').then(module => module.SearchPageComponent) },
+  { path: '**', component: NotFoundPageComponent }
+]);`
+};
+
+/**
+ * The snippet `app.routes.ts` with `redirectTo`, shown by the API reference of router.
+ */
+export const REDIRECTS: SourceFile = {
+  name: 'app.routes.ts',
+  lang: 'ts',
+  code: `import { defineRoutes } from '@xaendar/router';
+import { HomePageComponent } from './home-page.xd.component';
+import { SearchPageComponent } from './search-page.xd.component';
+import { UserPageComponent } from './users/user-page.xd.component';
+
+export const routes = defineRoutes([
+  // A redirect route matches the whole path only: '' is / alone
+  { path: '', redirectTo: '/home' },
+  // From the root of the application, ':id' filled from the match: /people/42?tab=posts#bio → /users/42?tab=posts#bio,
+  // the data of the navigation kept
+  { path: 'people/:id', redirectTo: '/users/:id' },
+  // A target with its own query: the query of the navigation is dropped
+  { path: 'find', redirectTo: '/search?sort=recent' },
+  { path: 'home', component: HomePageComponent },
+  { path: 'users/:id', component: UserPageComponent },
+  { path: 'search', component: SearchPageComponent }
+]);`
+};
+
+/**
+ * The snippet `checkout-button.xd.component.ts`, shown by the API reference of router.
+ */
+export const OUTCOMES: SourceFile = {
+  name: 'checkout-button.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { Router } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'ex-checkout-button',
+  templateUrl: './checkout-button.xd.component.html'
+})
+export class CheckoutButtonComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
+
+  public async checkout(): Promise<void> {
+    // Rejected with what a guard throws, or with the error of the loading of a route
+    const outcome = await this.router.navigate('/checkout');
+    switch (outcome) {
+      case 'done':         // /checkout is shown
+        break;
+      case 'redirected':   // a guard or a redirectTo sent it elsewhere, shown: router.url() tells where
+        break;
+      case 'blocked':      // a guard answered false: the URL and the history never changed
+        break;
+      case 'same-url':     // already on /checkout, without force
+        break;
+      case 'cancelled':    // another navigation started meanwhile
+        break;
+    }
+  }
+}`
+};

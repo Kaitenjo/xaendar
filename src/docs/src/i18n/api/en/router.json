@@ -1,7 +1,7 @@
 {
   "Router": {
     "summary": "The router of a document: it intercepts the navigations inside the application with the Navigation API, matches their path against the routes and exposes the URL as signals read by calling them.",
-    "description": "<p>The root creates it once per document, through <a href=\"#/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>; a component injects it with <code>@Inject(Router)</code>, any other node with <code>inject(node, Router)</code>. It depends on <code>@xaendar/di</code> only, never on <code>@xaendar/core</code>: its state is made of the global <code>Signal</code> of the TC39 proposal, which <code>loadSignals()</code> installs, so it works with any web component, and its getters are read as the signals of <code>@xaendar/core/signals</code> are, by calling them: a binding or an effect reading one runs again when it changes, and only then (a change of the query does not notify <code>params()</code>).</p><p>It follows the navigations of the document inside the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: the clicks on links, back and forward, the reloads and <code>navigate()</code>. A link of another origin, or out of the base, a download and the submission of a form are left to the browser. Paths are written from the root of the application, <code>/</code> being the base: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>/users/42</code> is the URL <code>/app/users/42</code>.</p><p>A navigation to the current URL, path, query and fragment, is refused unless <code>force</code> asks for it; back and forward never are. A change of the query, the fragment, the parameters or the data keeps the elements the outlets show, and changes only what reads them; another route, or a forced navigation, creates them again.</p><p>It uses the Navigation API only, with real paths: no History API fallback and no hash URLs. <code>start()</code> throws a <code>TypeError</code> in a browser without it, and does nothing on the server for now.</p>",
+    "description": "<p>The root creates it once per document, through <a href=\"#/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>; a component injects it with <code>@Inject(Router)</code>, any other node with <code>inject(node, Router)</code>. It depends on <code>@xaendar/di</code> only, never on <code>@xaendar/core</code>: its state is made of the global <code>Signal</code> of the TC39 proposal, which <code>loadSignals()</code> installs, so it works with any web component, and its getters are read as the signals of <code>@xaendar/core/signals</code> are, by calling them: a binding or an effect reading one runs again when it changes, and only then (a change of the query does not notify <code>params()</code>).</p><p>It follows the navigations of the document inside the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: the clicks on links, back and forward, the reloads and <code>navigate()</code>. A link of another origin, or out of the base, a download and the submission of a form are left to the browser. Paths are written from the root of the application, <code>/</code> being the base: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>/users/42</code> is the URL <code>/app/users/42</code>.</p><p>A navigation to the current URL, path, query and fragment, is refused unless <code>force</code> asks for it; back and forward never are. A change of the query, the fragment, the parameters or the data keeps the elements the outlets show, and changes only what reads them; another route, or a forced navigation, creates them again.</p><p>The routes can be guarded: <a href=\"#/en/reference/api/router/ViewRoute\"><code>canMatch</code></a>, <a href=\"#/en/reference/api/router/ViewRoute\"><code>canActivate</code></a> and <a href=\"#/en/reference/api/router/ViewRoute\"><code>canDeactivate</code></a> tell whether a navigation goes on, refuse it or redirect it, synchronously or not, and <a href=\"#/en/reference/api/router/RedirectRoute\"><code>redirectTo</code></a> sends a path to another. A navigation refused never changes the URL nor the history (a back or forward the browser does not let prevent is taken back).</p><p>It uses the Navigation API only, with real paths: no History API fallback and no hash URLs. <code>start()</code> throws a <code>TypeError</code> in a browser without it, and does nothing on the server for now.</p>",
     "members": {
       "url": "<p>The URL shown, from the root of the application: path, query and fragment, as in <code>/users/42?tab=posts#bio</code>. It can be given back to <code>navigate()</code>.</p>",
       "path": "<p>The path shown, from the root of the application, with its leading <code>/</code>: <code>/users/42</code>, <code>/</code> for the base.</p>",
@@ -11,8 +11,8 @@
       "hash": "<p>The fragment, without its <code>#</code>, empty for none.</p>",
       "data": "<p>The data of the navigation, the <code>data</code> option of <code>navigate()</code>: kept in the state of the history entry, so back, forward and reloads give it again. <code>undefined</code> for a navigation without, a link followed, an URL typed or a bookmark. Typed <code>unknown</code>: cast it to the type the page expects, and handle its absence.</p>",
       "matches": "<p>The routes matched, outermost first, as written in the table: empty when none matches. The routes without <code>component</code> nor <code>load</code> are in the list too.</p>",
-      "start": "<p>Starts following the navigations of the document from its current URL: <code>provideRouter</code> calls it when the root starts, and the promise of <code>provideRoot</code> waits for the one it returns, fulfilled once the classes of the routes of the current URL are loaded. Calling it again does nothing and returns <code>undefined</code>, as on the server, without a Navigation API nor a document. It throws a <code>TypeError</code> in a browser without the Navigation API.</p>",
-      "navigate": "<p>Navigates to a target: a path from the root of the application (<code>/users/42</code>, <code>users/42?tab=posts</code>), or a query (<code>?tab=posts</code>) or a fragment (<code>#bio</code>) of the current path. The query comes from the target, the <code>query</code> option and the <code>queryHandling</code> (see <a href=\"#/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>). The promise is fulfilled with <code>'done'</code> once the target is shown, with <code>'same-url'</code> at once when the target is the current URL without <code>force</code>, with <code>'cancelled'</code> when another navigation started meanwhile; it is rejected with the error of the loading of a route. It throws a <code>TypeError</code> before the router starts.</p>",
+      "start": "<p>Starts following the navigations of the document from its current URL: <code>provideRouter</code> calls it when the root starts, and the promise of <code>provideRoot</code> waits for the one it returns, fulfilled once the classes of the routes of the current URL are loaded. The first URL is guarded too, its <code>navigationType</code> being <code>'initial'</code>: refused, the router shows no route; redirected, it replaces the history entry with the target; what a guard throws rejects the promise. Calling it again does nothing and returns <code>undefined</code>, as on the server, without a Navigation API nor a document. It throws a <code>TypeError</code> in a browser without the Navigation API.</p>",
+      "navigate": "<p>Navigates to a target: a path from the root of the application (<code>/users/42</code>, <code>users/42?tab=posts</code>), or a query (<code>?tab=posts</code>) or a fragment (<code>#bio</code>) of the current path. The query comes from the target, the <code>query</code> option and the <code>queryHandling</code> (see <a href=\"#/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>). The promise is fulfilled with <code>'done'</code> once the target is shown, with <code>'same-url'</code> at once when the target is the current URL without <code>force</code>, with <code>'cancelled'</code> when another navigation started meanwhile, with <code>'blocked'</code> when a guard refused it and with <code>'redirected'</code> when a guard or a <code>redirectTo</code> sent it to another URL, then shown (see <a href=\"#/en/reference/api/router/NavigationOutcome\"><code>NavigationOutcome</code></a>); it is rejected with what a guard throws, with the error of the loading of a route, or after ten redirects in a row, the error naming them. It throws a <code>TypeError</code> before the router starts.</p>",
       "href": "<p>Makes the <code>href</code> of a link to a target, as <code>navigate()</code> makes its URL: the base of the application included, without the origin (<code>/app/users/42?tab=posts</code>). Links need nothing else: the Navigation API intercepts their clicks.</p>",
       "isActive": "<p>Tells whether a target is the current path, or holds it, the default: <code>/users</code> is active on <code>/users/42</code>, and <code>/</code> on every path. With <code>{ exact: true }</code>, only the same path is. The query and the fragment of the target are not compared. A plain method reading <code>path()</code>: a binding calling it runs again when the path changes, for the active class or <code>aria-current</code> of a link.</p>",
       "[Symbol.dispose]": "<p>Stops following the navigations of the document: <code>disposeProviders(document)</code> calls it. The links then load their pages as the browser does.</p>"
@@ -29,6 +29,10 @@
       "navigating": {
         "title": "Navigating from code",
         "body": "<p><code>queryHandling: 'merge'</code> keeps the current query and changes the parameters given, <code>null</code> removing one; <code>data</code> travels in the history entry, out of the URL; <code>force</code> navigates to the current URL, which is refused otherwise, and creates the pages again, while <code>replace</code> keeps the history from growing.</p>"
+      },
+      "guarding": {
+        "title": "Guarding a route",
+        "body": "<p>A guard is a plain function given in the routes: here a <code>canActivate</code> checks the session, reaches a service of the root with <code>context.inject</code> after an <code>await</code>, and redirects to the login page with the URL guarded in the query. While an asynchronous guard runs, the URL and the history stay as they are (a back or forward the browser does not let prevent shows its URL meanwhile, then is taken back when refused).</p>"
       },
       "kept": {
         "title": "What keeps the page, what creates it again",
@@ -71,14 +75,8 @@
     }
   },
   "Route": {
-    "summary": "A route of the table: the segments of the path it matches, the element its outlet shows and the routes nested in it.",
-    "description": "<p>Routes are data. A path matches the first route, in the order of the table, whose segments match its beginning and whose nested routes match the rest, or which has no segment left: a route with nested routes matches alone too, its outlet then empty. A route without <code>component</code> nor <code>load</code> shows nothing itself: its nested routes are shown by the outlet of its depth, which groups routes under a common prefix.</p>",
-    "members": {
-      "path": "<p>The segments matched, separated by <code>/</code>, relative to the parent route: <code>''</code> for none, <code>:name</code> for a parameter, read decoded in <code>router.params()</code>, <code>**</code> for every segment left, the not-found route, last of its list.</p>",
-      "component": "<p>The class of the element the outlet creates for the route, with <code>new</code>: a custom element already defined, written with Xaendar or not.</p>",
-      "load": "<p>Loads the class of the element the first time a navigation matches the route, once, the loading shared by the navigations meanwhile: the navigation ends once it is loaded, so the outlet shows the previous page until then. A rejection rejects the promise of <code>navigate()</code>.</p>",
-      "children": "<p>The routes nested in this one, matched by the segments following its own and shown by an outlet in its element: the outlet of the next depth.</p>"
-    },
+    "summary": "A route of the table: a route showing an element, or a redirect to another path.",
+    "description": "<p>Routes are data: a <a href=\"#/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a> shows an element, holds routes nested in it, or both; a <a href=\"#/en/reference/api/router/RedirectRoute\"><code>RedirectRoute</code></a> sends the paths it matches to another one. A path matches the first route, in the order of the table, whose segments match its beginning and whose nested routes match the rest, or which has no segment left: a route with nested routes matches alone too, its outlet then empty. A route without <code>component</code> nor <code>load</code> shows nothing itself: its nested routes are shown by the outlet of its depth, which groups routes under a common prefix.</p><p>Every route takes <a href=\"#/en/reference/api/router/CanMatch\"><code>canMatch</code></a> guards, and a route showing an element <a href=\"#/en/reference/api/router/CanActivate\"><code>canActivate</code></a> and <a href=\"#/en/reference/api/router/CanDeactivate\"><code>canDeactivate</code></a> ones: arrays of plain functions, called in order, the first answer that is not <code>true</code> winning. A change of the query or the fragment alone calls no guard; <code>force</code> and the reloads call every guard again.</p>",
     "usage": {
       "matching": {
         "title": "Matching",
@@ -87,8 +85,128 @@
       "layouts": {
         "title": "Layouts",
         "body": "<p>The element of a route with nested routes holds an outlet of its own: it stays while the path stays below its route, and only its outlet changes its page.</p>"
+      },
+      "guards": {
+        "title": "Guards",
+        "body": "<p>A guard answers <code>true</code> to let the navigation go on, <code>false</code> to refuse it, or a redirect: a target, as <code>router.navigate</code> takes it, or a <a href=\"#/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a>. It may answer with a promise: the router waits for it.</p>"
+      },
+      "redirects": {
+        "title": "Redirects",
+        "body": "<p>A <code>redirectTo</code> is written from the root of the application, its <code>:name</code> segments filled from the match; it keeps the query, the fragment and the data of the navigation unless the target has its own query or fragment.</p>"
       }
     }
+  },
+  "ViewRoute": {
+    "summary": "A route showing an element, or holding routes nested in it, with its guards.",
+    "description": "<p>The routes of the table that are not redirects: a path, the element of the route (<code>component</code>, or <code>load</code> for a lazy one), the routes nested in it and the guards. Its <code>redirectTo</code> is <code>never</code>, which tells it apart from a <a href=\"#/en/reference/api/router/RedirectRoute\"><code>RedirectRoute</code></a>.</p>",
+    "members": {
+      "path": "<p>The segments matched, separated by <code>/</code>, relative to the parent route: <code>''</code> for none, <code>:name</code> for a parameter, read decoded in <code>router.params()</code>, <code>**</code> for every segment left, the not-found route, last of its list.</p>",
+      "canMatch": "<p>Called in order when a navigation reaches the route, the first answer that is not <code>true</code> stopping them: <code>false</code> makes the router try the routes after this one, as if its path did not match. For two pages on the same path, a feature flag, a route hidden behind the not-found one. Called for every navigation to a new path reaching the route, a change of the parameters of the same route included (see <a href=\"#/en/reference/api/router/CanMatch\"><code>CanMatch</code></a>).</p>",
+      "component": "<p>The class of the element the outlet creates for the route, with <code>new</code>: a custom element already defined, written with Xaendar or not.</p>",
+      "load": "<p>Loads the class of the element the first time a navigation matches the route, once, the loading shared by the navigations meanwhile: the navigation ends once it is loaded, so the outlet shows the previous page until then. A rejection rejects the promise of <code>navigate()</code>. It is loaded after the guards: a route refused never downloads its code.</p>",
+      "children": "<p>The routes nested in this one, matched by the segments following its own and shown by an outlet in its element: the outlet of the next depth.</p>",
+      "canActivate": "<p>Called in order before a navigation enters the route, that is when it was not shown (or with <code>force</code> and the reloads): the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes entered run the outermost first (see <a href=\"#/en/reference/api/router/CanActivate\"><code>CanActivate</code></a>).</p>",
+      "canDeactivate": "<p>Called in order before a navigation leaves the route, with the element the outlet shows for it: the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes left run the innermost first, before the <code>canActivate</code> of the routes entered (see <a href=\"#/en/reference/api/router/CanDeactivate\"><code>CanDeactivate</code></a>).</p>"
+    },
+    "usage": {
+      "table": {
+        "title": "In a table",
+        "body": "<p>A page, a lazy page, a layout with its nested routes and the not-found route: every route of this table is a <code>ViewRoute</code>.</p>"
+      }
+    }
+  },
+  "RedirectRoute": {
+    "summary": "A route redirecting the paths it matches, whole, to another one.",
+    "description": "<p>It matches the whole path only, never the beginning of a longer one: <code>{ path: '', redirectTo: '/home' }</code> redirects <code>/</code> alone. It shows nothing, has no nested route and takes no guard but <a href=\"#/en/reference/api/router/CanMatch\"><code>canMatch</code></a>. The navigation then goes to the target, guarded as any, and <code>router.navigate</code> resolves <code>'redirected'</code>; past ten redirects in a row, it rejects with an error naming them.</p>",
+    "members": {
+      "path": "<p>The segments matched, as for a <a href=\"#/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a>, all of the path left: <code>:name</code> for a parameter, given to <code>redirectTo</code>.</p>",
+      "canMatch": "<p>Called in order before the redirect: <code>false</code> makes the router try the routes after this one.</p>",
+      "redirectTo": "<p>The path navigated to instead, from the root of the application: its <code>:name</code> segments take the parameters matched, encoded (<code>'/users/:id'</code>). It keeps the query, the fragment and the data of the navigation, unless it has its own query or fragment.</p>"
+    },
+    "usage": {
+      "examples": {
+        "title": "Redirecting",
+        "body": "<p>The root to a page, an old path to a new one with its parameter, a path to another with a query of its own.</p>"
+      }
+    }
+  },
+  "CanMatch": {
+    "summary": "A guard telling whether a route matches.",
+    "description": "<p>Called with the <a href=\"#/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation, whose <code>params</code> hold the parameters of the routes matched so far, the guarded one included. <code>false</code> makes the router try the routes after it, as if its path did not match: two pages on the same path, a feature flag, a route hidden behind the not-found one; a redirect ends the match. It runs for every navigation to a new path reaching the route, a change of the parameters of the same route included, never for a change of the query or the fragment alone. A route it refuses is never loaded.</p>",
+    "usage": {
+      "samePath": {
+        "title": "Two pages on the same path",
+        "body": "<p>An administrator and a user each get their own dashboard on <code>/dashboard</code>; a feature turned off falls through to the not-found route.</p>"
+      }
+    }
+  },
+  "CanActivate": {
+    "summary": "A guard telling whether a navigation enters a route.",
+    "description": "<p>Called with the <a href=\"#/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation when the route was not shown, or with <code>force</code> and the reloads: the guards of the routes entered run the outermost first, after the <code>canDeactivate</code> of the routes left. It answers a <a href=\"#/en/reference/api/router/GuardResult\"><code>GuardResult</code></a>, at once or with a promise; the first answer that is not <code>true</code> wins.</p>",
+    "usage": {
+      "signedIn": {
+        "title": "Signed-in users only",
+        "body": "<p>The guard checks the session, then redirects to the login page with the URL guarded in the query, or answers synchronously from a service of the root.</p>"
+      }
+    }
+  },
+  "CanDeactivate": {
+    "summary": "A guard telling whether a navigation leaves a route, called with its element.",
+    "description": "<p>Called with the element the outlet shows for the route, <code>undefined</code> for a route showing none or before its outlet shows it, and the <a href=\"#/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation. The guards of the routes left run the innermost first, before the <code>canActivate</code> of the routes entered. Typed for the class of its page, <code>CanDeactivate&lt;EditorPageComponent&gt;</code>, it is accepted in the routes all the same: its parameters are bivariant.</p><p>Leaving the document, an URL typed or another site, is not guarded: <code>beforeunload</code> is the application's.</p>",
+    "usage": {
+      "unsaved": {
+        "title": "Unsaved changes",
+        "body": "<p>An asynchronous guard asks before leaving an editor with changes: while the dialog is open, the URL and the history do not change (a back the browser does not let prevent shows its URL meanwhile, then is taken back). Confirmed, the router issues the navigation again; refused, nothing happened.</p>"
+      }
+    }
+  },
+  "GuardContext": {
+    "summary": "What a guard is called with: the navigation, the route and the means to reach the services of the root.",
+    "description": "<p>One object per guard called, describing the navigation guarded: its destination, where it comes from, its type and the route the guard is declared on, plus <code>inject</code> and an <code>AbortSignal</code>.</p>",
+    "members": {
+      "url": "<p>The URL the navigation goes to, from the root of the application: path, query and fragment.</p>",
+      "path": "<p>Its path, from the root of the application.</p>",
+      "params": "<p>The parameters of its routes, decoded. In a <code>canMatch</code>, only the ones of the routes matched so far, the guarded one included.</p>",
+      "query": "<p>Its query parameters, the first value of a repeated one.</p>",
+      "data": "<p>The data of the navigation, as <code>router.data()</code> will give it.</p>",
+      "from": "<p>The URL shown when the navigation started, its path and its parameters: <code>/</code> and no parameter for the first URL.</p>",
+      "navigationType": "<p>The type of the navigation, as the Navigation API tells it (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), and <code>'initial'</code> for the URL the page opens on.</p>",
+      "route": "<p>The route the guard is declared on, as written in the table.</p>",
+      "inject": "<p>Injects a value the root of the document gives (<code>provideRoot</code>), at any time, after an <code>await</code> too (see <a href=\"#/en/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Never the providers of an element: a guard is called by the router, not by an element. Never call <code>inject(token)</code> of <code>@xaendar/di</code> in a guard: it works only while a provider creates a value, and throws there.</p>",
+      "signal": "<p>Aborted when a newer navigation supersedes this one before the guard answers: the router then ignores its answer. Give it to a <code>fetch</code> to stop it.</p>"
+    },
+    "usage": {
+      "injecting": {
+        "title": "Reaching the services",
+        "body": "<p><code>inject</code> and <code>signal</code> destructured from the context: the session request stops when another navigation starts, and the service of the root is injected after the <code>await</code>.</p>"
+      }
+    }
+  },
+  "GuardInject": {
+    "summary": "Injects into a guard a value the root of the document gives.",
+    "description": "<p>The type of <code>context.inject</code>: it takes a token and the options of <code>inject</code> of <code>@xaendar/di</code>, <code>optional</code> (<code>undefined</code> when no provider gives the token) and <code>merge</code> (the values of an array token, every provider's), and reads the providers of the root only (<code>provideRoot</code>), never the ones of an element. Unlike <code>inject(token)</code> of <code>@xaendar/di</code>, valid only while a provider creates a value, it works at any time, after an <code>await</code> too.</p>"
+  },
+  "GuardResult": {
+    "summary": "What a guard answers: go on, refuse, or redirect.",
+    "description": "<p><code>true</code> lets the navigation go on, to the next guard; <code>false</code> refuses it, and <code>router.navigate</code> resolves <code>'blocked'</code>; a string redirects to a target as <code>router.navigate</code> takes it, a path from the root of the application, or <code>?…</code> and <code>#…</code> relative to the URL guarded, the data of the navigation dropped; a <a href=\"#/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a> redirects with options. A guard may answer a promise of it (see <a href=\"#/en/reference/api/router/MaybeAsync\"><code>MaybeAsync</code></a>); a redirect is guarded in turn, up to ten in a row.</p>"
+  },
+  "RedirectCommand": {
+    "summary": "A redirect a guard asks for, with the options of the navigation.",
+    "description": "<p>The target and the options <code>query</code>, <code>queryHandling</code>, <code>data</code> and <code>replace</code> of <a href=\"#/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. A string answer drops the data of the navigation; <code>options.data</code> sets the data of the redirect. The redirect replaces the history entry when <code>replace</code> asks for it, or when the navigation guarded did.</p>",
+    "members": {
+      "path": "<p>The target: a path from the root of the application, or a query (<code>?…</code>) or a fragment (<code>#…</code>) of the URL guarded.</p>",
+      "options": "<p>The query added and its handling, the data of the redirect, and whether it replaces the current history entry.</p>"
+    },
+    "usage": {
+      "login": {
+        "title": "Back after the login",
+        "body": "<p>The URL guarded travels in the query of the login page, which navigates back to it once signed in.</p>"
+      }
+    }
+  },
+  "MaybeAsync": {
+    "summary": "A value, or a promise of it.",
+    "description": "<p>What a guard returns: its answer at once, or a promise of it. Guards letting the navigation go at once, without redirect, take one <code>navigate</code> event; a promise makes the router prevent the navigation and issue it again once allowed.</p>"
   },
   "ROUTES": {
     "summary": "The token of the table of the routes of the document, given by provideRouter.",
@@ -163,7 +281,13 @@
   },
   "NavigationOutcome": {
     "summary": "How a navigation router.navigate asked for ended.",
-    "description": "<p><code>'done'</code>: the router shows the target. <code>'same-url'</code>: refused at once, the target being the current URL, path, query and fragment, without <code>force</code>. <code>'cancelled'</code>: another navigation started meanwhile, a link clicked or back pressed during the loading of a route, or the navigation was prevented. The error of the loading of a route rejects the promise instead.</p>"
+    "description": "<p><code>'done'</code>: the router shows the target. <code>'same-url'</code>: refused at once, the target being the current URL, path, query and fragment, without <code>force</code>. <code>'cancelled'</code>: another navigation started meanwhile, a link clicked or back pressed while a guard runs or a route loads, or the navigation was prevented. <code>'blocked'</code>: a guard answered <code>false</code>; the URL and the history never changed. <code>'redirected'</code>: a guard or a <code>redirectTo</code> sent it to another URL, which the router shows (<code>router.url()</code>). What a guard throws and the error of the loading of a route reject the promise instead.</p>",
+    "usage": {
+      "handling": {
+        "title": "Every outcome",
+        "body": "<p>A guarded navigation can end in five ways; the errors reject the promise.</p>"
+      }
+    }
   },
   "QueryHandling": {
     "summary": "How the query of a navigation is made from the current one: replace, merge or preserve.",

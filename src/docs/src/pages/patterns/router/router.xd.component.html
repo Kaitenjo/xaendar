@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ADMIN_LAYOUT, APP_SHELL, MAIN, NAVIGATE, QUERY_HANDLING, ROUTES_TABLE, USER_PAGE } from '../../reference/api/packages/router.snippets.ts'
+@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, UNSAVED_CHANGES, USER_PAGE } from '../../reference/api/packages/router.snippets.ts'
 @import { THREE_APIS } from './router.snippets.ts'
 
 <span class="eyebrow">
@@ -149,6 +149,33 @@
 <docs-code snippet="{QUERY_HANDLING}" />
 <p @@htmlTranslation(key="pages.patterns.router.navigating.p4") />
 
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.guards.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.guards.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.patterns.router.guards.li1") />
+  <li @@htmlTranslation(key="pages.patterns.router.guards.li2") />
+  <li @@htmlTranslation(key="pages.patterns.router.guards.li3") />
+</ul>
+<p @@htmlTranslation(key="pages.patterns.router.guards.p2") />
+<p @@htmlTranslation(key="pages.patterns.router.guards.p3") />
+<docs-code snippet="{AUTH_GUARD}" />
+<p @@htmlTranslation(key="pages.patterns.router.guards.p4") />
+<docs-code snippet="{UNSAVED_CHANGES}" />
+<p @@htmlTranslation(key="pages.patterns.router.guards.p5") />
+<docs-code snippet="{DASHBOARDS}" />
+<p @@htmlTranslation(key="pages.patterns.router.guards.p6") />
+<docs-code snippet="{REDIRECTS}" />
+<p @@htmlTranslation(key="pages.patterns.router.guards.p7") />
+<docs-code snippet="{OUTCOMES}" />
+<h3>
+  { t(i18n.translations(), 'pages.patterns.router.guards.async.title') }
+</h3>
+<p @@htmlTranslation(key="pages.patterns.router.guards.async.p1") />
+<p @@htmlTranslation(key="pages.patterns.router.guards.async.p2") />
+<p @@htmlTranslation(key="pages.patterns.router.guards.async.p3") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.patterns.router.edgeCases.title') }
@@ -216,6 +243,18 @@
           { t(i18n.translations(), 'pages.patterns.router.summary.r6c1') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.router.summary.r6c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r7c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r7c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r8c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r8c2") />
       </tr>
     </tbody>
   </table>

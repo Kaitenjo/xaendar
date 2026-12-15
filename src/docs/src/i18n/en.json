@@ -2649,7 +2649,7 @@
         "eyebrow": "Patterns",
         "title": "Router",
         "lead": "The package <code>@xaendar/router</code> routes an application on real paths, with the Navigation API of the browser. It works with any web component: it depends on <a href=\"#/en/dependency-injection/overview\"><code>@xaendar/di</code></a> only, and its state is made of the global <code>Signal</code> that <code>loadSignals()</code> installs. Three pieces:",
-        "leadLi1": "the routes, plain data typed by <a href=\"#/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>: a path, a component or a lazy <code>load</code>, nested routes;",
+        "leadLi1": "the routes, plain data typed by <a href=\"#/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>: a path, a component or a lazy <code>load</code>, nested routes, guards and redirects;",
         "leadLi2": "the <a href=\"#/en/reference/api/router/Router\"><code>Router</code></a>, given to the root by <code>provideRouter</code>: the URL as signals (<code>params()</code>, <code>query()</code>, <code>data()</code>…), <code>navigate()</code>, <code>href()</code> and <code>isActive()</code>;",
         "leadLi3": "<a href=\"#/en/reference/api/router/RouterOutlet\"><code>&lt;xd-router-outlet&gt;</code></a>, a plain custom element showing the page of the route of its depth.",
         "primer": {
@@ -2717,10 +2717,29 @@
         },
         "navigating": {
           "title": "Navigating from code",
-          "p1": "<code>router.navigate(target, options)</code> takes a path from the root of the application, or a query or a fragment of the current path, and returns a promise of how it ended: <code>'done'</code>, <code>'same-url'</code> or <code>'cancelled'</code>, rejected when the loading of a route fails.",
+          "p1": "<code>router.navigate(target, options)</code> takes a path from the root of the application, or a query or a fragment of the current path, and returns a promise of how it ended: <code>'done'</code>, <code>'same-url'</code>, <code>'cancelled'</code>, <code>'blocked'</code> or <code>'redirected'</code> (see the guards below), rejected when the loading of a route fails or a guard throws.",
           "p2": "A navigation to the current URL, path, query and fragment, is refused with <code>'same-url'</code>, unless <code>force</code> asks for it: then the pages are created again, as a reload would without loading the document. <code>data</code> carries values out of the URL, in the state of the history entry: back, forward and a reload give them again, so they must be structured-cloneable (plain objects, arrays, dates, no function, no instance of a class of its own), and a page reached by a link or an URL typed reads <code>undefined</code>.",
           "p3": "<code>queryHandling</code> tells how the query is made from the current one: <code>'replace'</code>, the default, keeps only the query of the target and of the <code>query</code> option; <code>'merge'</code> keeps the current one and changes the parameters given, <code>null</code> removing one; <code>'preserve'</code> keeps the current one as it is. <code>href()</code> takes the same options:",
           "p4": "<code>replace: true</code> replaces the current history entry instead of adding one, for a redirect or a filter typed letter by letter."
+        },
+        "guards": {
+          "title": "Guards and redirects",
+          "p1": "A route can be guarded: its guards tell whether a navigation goes on, refuse it, or send it elsewhere. They are arrays of plain functions in the routes, no classes and no decorators of dependency injection, of three kinds:",
+          "li1": "<a href=\"#/en/reference/api/router/CanMatch\"><code>canMatch</code></a> tells whether the route matches: <code>false</code> makes the router try the next route, as if the path did not match. For two pages on the same path, a feature flag, a route hidden behind the not-found one. It runs for every navigation to a new path reaching the route, a change of the parameters of the same route included;",
+          "li2": "<a href=\"#/en/reference/api/router/CanActivate\"><code>canActivate</code></a> tells whether the navigation enters the route: called for the routes entered, the outermost first;",
+          "li3": "<a href=\"#/en/reference/api/router/CanDeactivate\"><code>canDeactivate</code></a> tells whether the navigation leaves the route: called for the routes left, the innermost first, with the element the outlet shows for it (<code>undefined</code> for a route showing no element, or one its outlet does not show yet), and before the <code>canActivate</code> guards.",
+          "p2": "Each guard receives a <a href=\"#/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>: the destination (<code>url</code>, <code>path</code>, <code>params</code>, partial in a <code>canMatch</code>, <code>query</code>, <code>data</code>), <code>from</code>, the <code>navigationType</code> (<code>'initial'</code> for the URL the page opens on), the <code>route</code>, <code>inject</code> and a <code>signal</code> aborted when a newer navigation supersedes this one. It answers <code>true</code> to go on, <code>false</code> to refuse, a target string as <code>router.navigate</code> takes it (<code>'?x'</code> being relative to the URL guarded) or a <a href=\"#/en/reference/api/router/RedirectCommand\"><code>RedirectCommand</code></a> <code>{ path, options }</code> with <code>query</code>, <code>queryHandling</code>, <code>data</code> and <code>replace</code>; synchronously or with a promise. The guards run one after the other and the first answer that is not <code>true</code> wins. A change of the query or the fragment alone calls no guard; <code>force</code> and the reloads call every guard again.",
+          "p3": "A guard reaches the services with <code>context.inject(Token, { optional, merge })</code>, which reads the providers of the root (<code>provideRoot</code>) only, at any time, after an <code>await</code> too. Never call <code>inject(token)</code> of <code>@xaendar/di</code> in a guard: it works only while a provider creates a value, and throws there; and do not expect the providers of an element, a guard being called by the router, not by an element. A login guard redirecting with the URL guarded in the query:",
+          "p4": "An asynchronous <code>canDeactivate</code> receives the page element: here it asks before leaving an editor with unsaved changes, the URL and the history unchanged while the dialog is open (a back the browser does not let prevent shows its URL meanwhile, then is taken back).",
+          "p5": "<code>canMatch</code> chooses between two pages on the same path: the router tries the routes in order, and a route refused is never loaded.",
+          "p6": "A redirect route, <a href=\"#/en/reference/api/router/RedirectRoute\"><code>{ path, redirectTo }</code></a>, matches the whole path only and takes only <code>canMatch</code> guards. Its target is written from the root of the application, its <code>:name</code> segments filled from the match (encoded); it keeps the query, the fragment and the data of the navigation, unless it has its own query or fragment. The string a guard answers drops the data; <code>RedirectCommand.options.data</code> sets it. A redirect is guarded in turn: past ten in a row, <code>navigate()</code> rejects with an error naming the chain.",
+          "p7": "The promise of <code>navigate()</code> tells what happened: <code>'blocked'</code> when a guard refused, <code>'redirected'</code> when a guard or a <code>redirectTo</code> sent the navigation elsewhere; it rejects with what a guard throws. The error of a guard of a link, which has no promise, is reported with <code>reportError</code>.",
+          "async": {
+            "title": "Asynchronous guards and the Navigation API",
+            "p1": "When every guard lets the navigation go at once, without redirect, it takes one <code>navigate</code> event, as without guards; a refusal or a redirect at once prevents it, the redirect then issued as a navigation of its own. When a guard answers with a promise, the router prevents the navigation, so the URL and the history never change while the guards run and no entry is added for a navigation refused, then issues it again once allowed: that one is a navigation by script, so its <code>sourceElement</code> and <code>userInitiated</code> are lost. A lazy route is loaded after the guards: a refused route never downloads its code.",
+            "p2": "A back or forward the browser does not let prevent (without a user activation) shows its target in the address bar while the guards run; refused, the router takes it back to the entry shown; redirected, it replaces the entry with the target of the redirect.",
+            "p3": "The first URL is guarded too, as <code>'initial'</code>: refused, it shows no route, so prefer a redirect (to a login page, say); redirected, it replaces the history entry; what a guard throws rejects <code>provideRoot</code>. Leaving the document, an URL typed or a link to another site, is not guarded: <code>beforeunload</code> is the application's."
+          }
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -2738,7 +2757,7 @@
           },
           "callout4": {
             "heading": "Not yet",
-            "body": "Guards, resolvers and redirects, and the rendering on the server: on the server the router does nothing for now, and the outlets render nothing there."
+            "body": "Resolvers, and the rendering on the server: on the server the router does nothing for now, and the outlets render nothing there."
           }
         },
         "summary": {
@@ -2756,7 +2775,11 @@
           "r5c1": "Navigate",
           "r5c2": "<code>router.navigate(target, { query, queryHandling, data, replace, force })</code>",
           "r6c1": "Load a page on demand",
-          "r6c2": "<code>load: () =&gt; import('./page').then(module =&gt; module.Page)</code>"
+          "r6c2": "<code>load: () =&gt; import('./page').then(module =&gt; module.Page)</code>",
+          "r7c1": "Guard a route",
+          "r7c2": "<code>canMatch</code>, <code>canActivate</code>, <code>canDeactivate</code>: functions answering <code>true</code>, <code>false</code> or a redirect, <code>context.inject</code> for the services of the root",
+          "r8c1": "Redirect a path",
+          "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>"
         }
       },
       "theming": {

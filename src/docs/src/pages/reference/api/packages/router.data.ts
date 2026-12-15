@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, MAIN, NAVIGATE, PLAIN_ELEMENT, QUERY_HANDLING, ROUTES_TABLE, ROUTES_TOKEN, USER_PAGE } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -78,7 +78,7 @@ export const ROUTER_API: ApiPackage = {
           name: 'navigate',
           group: 'methods',
           signature: 'navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>',
-          snippets: [NAVIGATE]
+          snippets: [NAVIGATE, OUTCOMES]
         },
         {
           name: 'href',
@@ -100,6 +100,7 @@ export const ROUTER_API: ApiPackage = {
         { key: 'reading', snippets: [USER_PAGE, 'api/router/user-page.xd.component.html'] },
         { key: 'links', snippets: [APP_SHELL, 'api/router/app.xd.component.html'] },
         { key: 'navigating', snippets: [NAVIGATE] },
+        { key: 'guarding', snippets: [AUTH_GUARD] },
         { key: 'kept' },
         { key: 'withoutCore', snippets: [PLAIN_ELEMENT] }
       ],
@@ -141,12 +142,40 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'Route',
       kind: 'type',
-      signature: 'type Route = {\n  readonly path: string;\n  readonly component?: CustomElementConstructor;\n  readonly load?: () => Promise<CustomElementConstructor>;\n  readonly children?: readonly Route[];\n};',
+      signature: 'type Route = ViewRoute | RedirectRoute;',
+      usage: [
+        { key: 'matching', snippets: [ROUTES_TABLE] },
+        { key: 'layouts', snippets: ['api/router/admin-layout.xd.component.html', ADMIN_LAYOUT] },
+        { key: 'guards', snippets: [AUTH_GUARD] },
+        { key: 'redirects', snippets: [REDIRECTS] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'ViewRoute',
+      kind: 'type',
+      signature: [
+        'type ViewRoute = {',
+        '  readonly path: string;',
+        '  readonly canMatch?: readonly CanMatch[];',
+        '  readonly component?: CustomElementConstructor;',
+        '  readonly load?: () => Promise<CustomElementConstructor>;',
+        '  readonly children?: readonly Route[];',
+        '  readonly canActivate?: readonly CanActivate[];',
+        '  readonly canDeactivate?: readonly CanDeactivate[];',
+        '  readonly redirectTo?: never;',
+        '};'
+      ].join('\n'),
       members: [
         {
           name: 'path',
           group: 'properties',
           signature: 'readonly path: string'
+        },
+        {
+          name: 'canMatch',
+          group: 'properties',
+          signature: 'readonly canMatch?: readonly CanMatch[]'
         },
         {
           name: 'component',
@@ -162,13 +191,213 @@ export const ROUTER_API: ApiPackage = {
           name: 'children',
           group: 'properties',
           signature: 'readonly children?: readonly Route[]'
+        },
+        {
+          name: 'canActivate',
+          group: 'properties',
+          signature: 'readonly canActivate?: readonly CanActivate[]'
+        },
+        {
+          name: 'canDeactivate',
+          group: 'properties',
+          signature: 'readonly canDeactivate?: readonly CanDeactivate[]'
         }
       ],
       usage: [
-        { key: 'matching', snippets: [ROUTES_TABLE] },
-        { key: 'layouts', snippets: ['api/router/admin-layout.xd.component.html', ADMIN_LAYOUT] }
+        { key: 'table', snippets: [ROUTES_TABLE] }
       ],
       guides: ['patterns/router']
+    },
+    {
+      name: 'RedirectRoute',
+      kind: 'type',
+      signature: [
+        'type RedirectRoute = {',
+        '  readonly path: string;',
+        '  readonly canMatch?: readonly CanMatch[];',
+        '  readonly redirectTo: string;',
+        '  readonly component?: never;',
+        '  readonly load?: never;',
+        '  readonly children?: never;',
+        '  readonly canActivate?: never;',
+        '  readonly canDeactivate?: never;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'path',
+          group: 'properties',
+          signature: 'readonly path: string'
+        },
+        {
+          name: 'canMatch',
+          group: 'properties',
+          signature: 'readonly canMatch?: readonly CanMatch[]'
+        },
+        {
+          name: 'redirectTo',
+          group: 'properties',
+          signature: 'readonly redirectTo: string'
+        }
+      ],
+      usage: [
+        { key: 'examples', snippets: [REDIRECTS] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'CanMatch',
+      kind: 'type',
+      signature: 'type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>;',
+      usage: [
+        { key: 'samePath', snippets: [DASHBOARDS] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'CanActivate',
+      kind: 'type',
+      signature: 'type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>;',
+      usage: [
+        { key: 'signedIn', snippets: [AUTH_GUARD] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'CanDeactivate',
+      kind: 'type',
+      signature: 'type CanDeactivate<Element extends globalThis.Element = HTMLElement> =\n  (element: Element | undefined, context: GuardContext) => MaybeAsync<GuardResult>;',
+      usage: [
+        { key: 'unsaved', snippets: [UNSAVED_CHANGES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'GuardContext',
+      kind: 'type',
+      signature: [
+        'type GuardContext = {',
+        '  readonly url: string;',
+        '  readonly path: string;',
+        '  readonly params: Readonly<Record<string, string>>;',
+        '  readonly query: Readonly<Record<string, string>>;',
+        '  readonly data: unknown;',
+        '  readonly from: {',
+        '    readonly url: string;',
+        '    readonly path: string;',
+        '    readonly params: Readonly<Record<string, string>>;',
+        '  };',
+        '  readonly navigationType: NavigationType | \'initial\';',
+        '  readonly route: Route;',
+        '  readonly inject: GuardInject;',
+        '  readonly signal: AbortSignal;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'url',
+          group: 'properties',
+          signature: 'readonly url: string'
+        },
+        {
+          name: 'path',
+          group: 'properties',
+          signature: 'readonly path: string'
+        },
+        {
+          name: 'params',
+          group: 'properties',
+          signature: 'readonly params: Readonly<Record<string, string>>'
+        },
+        {
+          name: 'query',
+          group: 'properties',
+          signature: 'readonly query: Readonly<Record<string, string>>'
+        },
+        {
+          name: 'data',
+          group: 'properties',
+          signature: 'readonly data: unknown'
+        },
+        {
+          name: 'from',
+          group: 'properties',
+          signature: 'readonly from: { readonly url: string; readonly path: string; readonly params: Readonly<Record<string, string>> }'
+        },
+        {
+          name: 'navigationType',
+          group: 'properties',
+          signature: 'readonly navigationType: NavigationType | \'initial\''
+        },
+        {
+          name: 'route',
+          group: 'properties',
+          signature: 'readonly route: Route'
+        },
+        {
+          name: 'inject',
+          group: 'properties',
+          signature: 'readonly inject: GuardInject'
+        },
+        {
+          name: 'signal',
+          group: 'properties',
+          signature: 'readonly signal: AbortSignal'
+        }
+      ],
+      usage: [
+        { key: 'injecting', snippets: [AUTH_GUARD] }
+      ],
+      guides: ['patterns/router', 'dependency-injection/overview']
+    },
+    {
+      name: 'GuardInject',
+      kind: 'type',
+      signature: [
+        'type GuardInject = {',
+        '  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;',
+        '  <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;',
+        '  <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;',
+        '};'
+      ].join('\n'),
+      guides: ['patterns/router', 'dependency-injection/overview']
+    },
+    {
+      name: 'GuardResult',
+      kind: 'type',
+      signature: 'type GuardResult = boolean | string | RedirectCommand;',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RedirectCommand',
+      kind: 'type',
+      signature: [
+        'type RedirectCommand = {',
+        '  readonly path: string;',
+        '  readonly options?: Pick<NavigateOptions, \'query\' | \'queryHandling\' | \'data\' | \'replace\'>;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'path',
+          group: 'properties',
+          signature: 'readonly path: string'
+        },
+        {
+          name: 'options',
+          group: 'properties',
+          signature: 'readonly options?: Pick<NavigateOptions, \'query\' | \'queryHandling\' | \'data\' | \'replace\'>'
+        }
+      ],
+      usage: [
+        { key: 'login', snippets: [AUTH_GUARD] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'MaybeAsync',
+      kind: 'type',
+      signature: 'type MaybeAsync<Value> = Value | PromiseLike<Value>;'
     },
     {
       name: 'ROUTES',
@@ -285,7 +514,10 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'NavigationOutcome',
       kind: 'type',
-      signature: 'type NavigationOutcome = \'done\' | \'same-url\' | \'cancelled\';',
+      signature: 'type NavigationOutcome = \'done\' | \'same-url\' | \'cancelled\' | \'blocked\' | \'redirected\';',
+      usage: [
+        { key: 'handling', snippets: [OUTCOMES] }
+      ],
       guides: ['patterns/router']
     },
     {
