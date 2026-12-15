@@ -16,11 +16,12 @@ type ViewRoute = {
   readonly canMatch?: readonly CanMatch[];
   readonly canActivate?: readonly CanActivate[];
   readonly canDeactivate?: readonly CanDeactivate[];
+  readonly preload?: Preloads;                             // { key: Preload }, read in router.preloaded()
 };
 type RedirectRoute = {
   readonly path: string;
   readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
-  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate: never
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
@@ -76,6 +77,27 @@ Guards are plain functions in arrays on the routes: no classes, no DI decorators
 - `context.signal` aborts when another navigation starts before the guard answers: the router ignores its answer; pass it to `fetch` to cancel the request.
 - What a guard throws (or its promise rejects with) rejects the `navigate`; for a link, it is reported with `reportError`.
 
+### Preload, Preloads
+
+```ts
+type Preload<Value = unknown> = (context: GuardContext) => MaybeAsync<Value>
+type Preloads = Readonly<Record<string, Preload>>
+```
+
+The `resolve` of other routers, blocking: the navigation waits for the values of its routes, the previous page and the URL staying meanwhile, and the page reads them in `router.preloaded()` at its first render.
+
+```ts
+const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
+{ path: 'users/:id', component: UserPage, preload: { user } }
+// in the page: this.router.preloaded().user, in the template or a computed
+```
+
+- Run after every guard, on the final URL of the redirects only (a route refused or redirected preloads nothing), all at once: the keys of a route and the routes nested in it. A nested route never sees its parent's value.
+- A route entered runs its preloads; a route kept runs them again only when the parameters of its path or of its parents' change (`/users/1` → `/users/2`), with `force: true` and on a reload; never for a change of the query or the fragment alone. Values kept are not loaded again.
+- A throw or a rejection refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back); on the first URL it rejects `provideRoot` and the application does not start: catch in the preload what the page can show (`null`, an empty state).
+- `context.signal` aborts when another navigation supersedes this one: pass it to `fetch`.
+- Not a `prefetch` (loading ahead on hover: the router has none). A page that must show at once and fill itself later loads its data itself instead.
+
 ```ts
 export const isAdmin: CanActivate = async ({ inject, url, signal }) => {
   const auth = inject(AuthService);
@@ -107,7 +129,8 @@ How it works on the Navigation API:
 ### provideRouter, ROUTES
 
 ```ts
-provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]
+provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider, ...RouterFeature[]]
+withComponentInputBinding(): RouterFeature
 const ROUTES: DIToken<readonly Route[]>
 ```
 
@@ -119,6 +142,8 @@ await provideRoot([...provideRouter(routes), CartService]);
 defineRouterOutlet();
 await import('./shell/app-shell.xd.component');
 ```
+
+`withComponentInputBinding()` (Angular's `withComponentInputBinding`) makes the outlets write into the inputs of each page, by the name of the property: the query (first values), then the parameters of its route and its parents, then the `data` when a plain object, then the preloads of its route and its parents, each overriding the ones before (a preload wins). Written before the page connects, then at every navigation keeping it; a key gone is written `undefined`. Only the `@Property`/`@Model` of a component (never its alias, a field, a method or an `@Inject`), or the setters of a plain custom element below `HTMLElement`: anyone can write the query of a link. An input cannot be named `id` (a property of `HTMLElement`): name the parameter of the path as the input (`users/:userId`). Values from the URL are strings.
 
 ### Router (class)
 
@@ -132,6 +157,7 @@ class Router {
   readonly hash: Getter<string>;                                   // without '#'
   readonly data: Getter<unknown>;                                  // the `data` of the navigation
   readonly matches: Getter<readonly Route[]>;                      // outermost first
+  readonly preloaded: Getter<Readonly<Record<string, unknown>>>;   // the preloads of the routes matched, innermost wins
   start(): Promise<void> | undefined;
   navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;
   href(target: string, options?: HrefOptions): string;
@@ -170,4 +196,4 @@ class RouterOutlet extends HTMLElement { depth: number }
 const ROUTER_OUTLET_TAG = 'xd-router-outlet'
 ```
 
-`<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, not inputs.
+`<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, or its inputs with `withComponentInputBinding()`.

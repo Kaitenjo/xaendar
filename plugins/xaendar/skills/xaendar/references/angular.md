@@ -53,6 +53,9 @@
 | `inject(AuthService)` inside a guard | `context.inject(AuthService)` (the root's providers, `provideRoot`; valid after an `await` too). Never `inject()` of `@xaendar/di` there: it throws outside a provider creating a value |
 | a guard returning `UrlTree` / `RedirectCommand` (`router.parseUrl('/login')`, `router.createUrlTree(…)`) | a target string (`'/login'`, `'?tab=x'`), or `{ path: '/login', options: { query, queryHandling, data, replace } }`; `Observable<boolean>` → a promise |
 | `{ path: 'old/:id', redirectTo: '/new/:id', pathMatch: 'full' }`, `redirectTo` as a function | `{ path: 'old/:id', redirectTo: '/new/:id' }` (always full match, absolute, keeping query, fragment and data); a function → a `canMatch` answering the target |
+| `resolve: { user: userResolver }`, `ResolveFn<User>` | `preload: { user }` with `const user: Preload<User> = ({ params, inject, signal }) => …` (blocking as a resolver; run again when the parameters of the route change, with `force` and on a reload, not for the query: no `runGuardsAndResolvers`) |
+| `ActivatedRoute.data` (the resolved values), `route.snapshot.data` | `router.preloaded()` (the preloads of the routes matched, merged, the innermost winning); static `data` of a route → a constant in the page |
+| `withComponentInputBinding()` | `provideRouter(routes, withComponentInputBinding())`: the query, the parameters, the `data` of the navigation and the preloads into the inputs of the same name, a preload winning (Angular lets the route `data` win); a key gone is written `undefined` |
 | `NavigationCancel`/`NavigationError` events of a guarded navigation | the outcome of `router.navigate`: `'blocked'`, `'redirected'`, `'cancelled'`, or a rejection with what the guard threw |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |
