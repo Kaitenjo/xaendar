@@ -139,6 +139,23 @@ export const routes = defineRoutes([
 - Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
 - The page stays while only its query, fragment, parameters or data change: read them from the router's signals, never once in `onInit`. Another route, or `force: true`, destroys it and creates a new one: state that must survive goes in a service.
 - Data that must not appear in the URL goes in `data` (structured-cloneable; kept by back, forward and reloads; absent for a link followed or an URL typed).
+- Guards are plain functions in arrays on the routes (no classes, no DI decorators): `canMatch` (`false` tries the next route: two pages on one path, feature flags), `canActivate` (login, roles), `canDeactivate(element, context)` (unsaved changes, with the page shown). They answer `true`, `false`, a target string or `{ path, options }`, at once or as a promise, and reach the services of the root with `context.inject(Token)`, after an `await` too (never `inject()` of `@xaendar/di`, never the providers of an element). A route moved: `{ path: 'people/:id', redirectTo: '/users/:id' }`.
+- Prefer a redirect (`'/login'`, with the URL refused in the query) to `false` for a page the user may open directly: the first URL refused shows no route. A refused navigation leaves the URL and the history as they were; `navigate` then resolves `'blocked'` (or `'redirected'`), and the code of a lazy route refused is never loaded.
+- Unsaved changes: a `canDeactivate` for the navigations of the router, plus a `beforeunload` listener for leaving the document (an URL typed, another site, closing the tab), which no guard sees.
+
+```ts
+const signedIn: CanActivate = async ({ inject, url }) =>
+  (await inject(AuthService).check()) || { path: '/login', options: { query: { returnUrl: url } } };
+const keepEdits: CanDeactivate<EditorPage> = editor => !editor?.dirty() || confirm('Discard the changes?');
+
+export const routes = defineRoutes([
+  { path: 'login', component: LoginPage },
+  { path: '', component: ShellLayout, canActivate: [signedIn], children: [
+    { path: 'editor/:id', component: EditorPage, canDeactivate: [keepEdits] }
+  ] }
+]);
+```
+
 - Not rendered on the server yet: a project with `ssr` renders the outlet empty there.
 - Without the package (a hash router in a few lines): a signal of `location.hash`, a `computed` matching it, an `@switch` rendering the page, as the Routing pattern of the site shows.
 

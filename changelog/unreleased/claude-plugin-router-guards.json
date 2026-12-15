@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The Xaendar skill knows the guards of `@xaendar/router` (`canMatch`, `canActivate`, `canDeactivate`, `redirectTo`, `context.inject`, the outcomes `blocked` and `redirected`) and maps Angular's functional guards, `redirectTo` and `UrlTree` to them, and the reviewer checks their pitfalls.",
+  "it": "La skill di Xaendar conosce le guard di `@xaendar/router` (`canMatch`, `canActivate`, `canDeactivate`, `redirectTo`, `context.inject`, gli esiti `blocked` e `redirected`) e vi fa corrispondere le guard funzionali, `redirectTo` e `UrlTree` di Angular, e il reviewer ne controlla gli errori tipici."
+}

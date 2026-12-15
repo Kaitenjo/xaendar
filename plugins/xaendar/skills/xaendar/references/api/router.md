@@ -2,30 +2,107 @@
 
 ## `@xaendar/router`
 
-Router for any web component, on `@xaendar/di` and independent of `@xaendar/core`, on the Navigation API only (Baseline 2026: no History API fallback, no hash URLs, real paths). Routes are data; the router of each document is a root value of `@xaendar/di`; the URL is exposed as signals read by calling them (`router.params()`), built on the global TC39 `Signal` the application installs with `loadSignals()` first. A change of the query, the fragment, the parameters or the data keeps the routed elements; another route, or `navigate(url, { force: true })`, creates them again. Links are plain `<a href>`: the Navigation API intercepts their clicks, no directive. Not on the server yet (SSR and prerendering of routes come later): `start()` does nothing without a document.
+Router for any web component, on `@xaendar/di` and independent of `@xaendar/core`, on the Navigation API only (Baseline 2026: no History API fallback, no hash URLs, real paths). Routes are data, guarded by plain functions (`canMatch`, `canActivate`, `canDeactivate`, `redirectTo`); the router of each document is a root value of `@xaendar/di`; the URL is exposed as signals read by calling them (`router.params()`), built on the global TC39 `Signal` the application installs with `loadSignals()` first. A change of the query, the fragment, the parameters or the data keeps the routed elements; another route, or `navigate(url, { force: true })`, creates them again. Links are plain `<a href>`: the Navigation API intercepts their clicks, no directive. Not on the server yet (SSR and prerendering of routes come later): `start()` does nothing without a document.
 
 ### Route, defineRoutes
 
 ```ts
-type Route = {
+type Route = ViewRoute | RedirectRoute;
+type ViewRoute = {
   readonly path: string;                                   // 'users/:id', '' (none), '**' (every segment left)
   readonly component?: CustomElementConstructor;
   readonly load?: () => Promise<CustomElementConstructor>;
   readonly children?: readonly Route[];
+  readonly canMatch?: readonly CanMatch[];
+  readonly canActivate?: readonly CanActivate[];
+  readonly canDeactivate?: readonly CanDeactivate[];
+};
+type RedirectRoute = {
+  readonly path: string;
+  readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
 
-The first route in the order of the table whose segments match the beginning of the path and whose nested routes match the rest wins (put `**` last). `:name` segments are decoded into `router.params()`, the innermost route winning for a name repeated. A route with `children` matches alone when no segment is left (its nested outlet empty). A route without `component` nor `load` shows nothing: its nested routes are shown by the outlet of its depth. `load` runs once, the first time a navigation matches the route: the navigation ends once loaded, the previous page staying meanwhile; a failure rejects the `navigate` and is tried again next time.
+The first route in the order of the table whose segments match the beginning of the path, whose `canMatch` guards let it and whose nested routes match the rest wins (put `**` last). `:name` segments are decoded into `router.params()`, the innermost route winning for a name repeated. A route with `children` matches alone when no segment is left (its nested outlet empty). A route without `component` nor `load` shows nothing: its nested routes are shown by the outlet of its depth. `load` runs once, the first time a navigation matches the route, after its guards (a route refused never downloads its code): the navigation ends once loaded, the previous page staying meanwhile; a failure rejects the `navigate` and is tried again next time.
+
+A redirect route matches the whole path only (never a beginning followed by more segments) and takes `canMatch` only. `redirectTo` is a path from the root of the application (a leading `/` or not), its `:name` segments filled with the parameters matched (encoded again); it keeps the query, the fragment and the `data` of the navigation, unless it has its own query or fragment (`'users/:id?tab=x#top'`).
 
 ```ts
 export const routes = defineRoutes([
   { path: '', component: HomePage },
   { path: 'users/:id', load: () => import('./user.page.xd.component').then(module => module.UserPage) },
-  { path: 'admin', component: AdminLayout, children: [{ path: 'logs', component: LogsPage }] },
+  { path: 'people/:id', redirectTo: '/users/:id' },
+  { path: 'admin', component: AdminLayout, canActivate: [isAdmin], children: [{ path: 'logs', component: LogsPage }] },
   { path: '**', component: NotFoundPage }
 ]);
 ```
+
+### Guards: CanMatch, CanActivate, CanDeactivate
+
+```ts
+type CanMatch = (context: GuardContext) => MaybeAsync<GuardResult>
+type CanActivate = (context: GuardContext) => MaybeAsync<GuardResult>
+type CanDeactivate<E extends Element = HTMLElement> = (element: E | undefined, context: GuardContext) => MaybeAsync<GuardResult>  // bivariant
+type MaybeAsync<Value> = Value | PromiseLike<Value>
+type GuardResult = boolean | string | RedirectCommand
+type RedirectCommand = {
+  readonly path: string;
+  readonly options?: Pick<NavigateOptions, 'query' | 'queryHandling' | 'data' | 'replace'>;
+}
+type GuardContext = {
+  readonly url: string;                                    // '/admin/logs?x=1#top', from the root of the application
+  readonly path: string;                                   // '/admin/logs'
+  readonly params: Readonly<Record<string, string>>;       // in a canMatch: the routes matched so far only
+  readonly query: Readonly<Record<string, string>>;        // first value of each parameter
+  readonly data: unknown;                                  // the data of the navigation
+  readonly from: { readonly url: string; readonly path: string; readonly params: Readonly<Record<string, string>> };
+  readonly navigationType: NavigationType | 'initial';     // 'initial' for the URL the page opens on
+  readonly route: Route;                                   // the route the guard is declared on
+  readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers
+  readonly signal: AbortSignal;                            // aborted when a newer navigation supersedes this one
+}
+```
+
+Guards are plain functions in arrays on the routes: no classes, no DI decorators. Each answers `true` (go on), `false` (refuse), a target string (as `router.navigate` takes it: a path from the root, or `?…`/`#…` relative to the URL guarded) or a `RedirectCommand` `{ path, options: { query, queryHandling, data, replace } }`, synchronously or as a promise. They run one after the other and the first answer that is not `true` wins.
+
+- `canMatch`: `false` makes the router try the routes after this one, as if its path did not match: two pages on the same path (`/dashboard` for admins and for users), a feature flag, a route hidden behind the not-found one. Called on every navigation to a new path reaching the route, a change of the parameters of the same route included; `context.params` holds the parameters matched so far.
+- `canActivate`: called for the routes the navigation enters, the outermost first.
+- `canDeactivate(element, context)`: called for the routes the navigation leaves, the innermost first, with the element the outlet shows for the route (`undefined` for a route showing none, or not shown yet). Type it for its page (`CanDeactivate<EditorPage>`): it is accepted in the table.
+- Order: `canMatch` during the match, then `canDeactivate` of the routes left, then `canActivate` of the routes entered. A change of the query or the fragment alone calls no guard; `force: true` and reloads call every guard again (the routes left and entered being all of them).
+- A redirect is guarded again as a navigation of its own, up to 10 redirects: then `navigate` rejects with an `Error` naming the chain. A guard's target string drops the `data` of the navigation; `RedirectCommand.options.data` sets it. The redirect replaces the history entry when `options.replace` asks for it, or the navigation guarded did.
+- `context.inject(Token, { optional?, merge? })` injects the values of the root (`provideRoot`) only, at any time, after an `await` too. Never call `inject(token)` of `@xaendar/di` in a guard (it throws: it works only while a provider creates a value), and never expect the providers of an element (`@Provide`): the router, not an element, calls the guard.
+- `context.signal` aborts when another navigation starts before the guard answers: the router ignores its answer; pass it to `fetch` to cancel the request.
+- What a guard throws (or its promise rejects with) rejects the `navigate`; for a link, it is reported with `reportError`.
+
+```ts
+export const isAdmin: CanActivate = async ({ inject, url, signal }) => {
+  const auth = inject(AuthService);
+  await auth.ready(signal);
+  return auth.isAdmin() || { path: '/login', options: { query: { returnUrl: url }, replace: true } };
+};
+
+export const saveBeforeLeaving: CanDeactivate<EditorPage> = editor =>
+  !editor?.dirty() || confirm('Discard the changes?');
+
+export const routes = defineRoutes([
+  { path: 'dashboard', component: AdminDashboard, canMatch: [({ inject }) => inject(AuthService).isAdmin()] },
+  { path: 'dashboard', component: UserDashboard },
+  { path: 'editor/:id', component: EditorPage, canDeactivate: [saveBeforeLeaving] },
+  { path: 'search', component: SearchPage, canActivate: [({ query }) => query.q !== undefined || '?q=all'] },
+  { path: 'beta', component: BetaPage, canMatch: [({ inject }) => inject(FLAGS).beta] },
+  { path: '**', component: NotFoundPage }
+]);
+```
+
+How it works on the Navigation API:
+
+- Guards letting the navigation go at once (no promise, no redirect): it is intercepted as without guards, one `navigate` event. A refusal or a redirect at once prevents it, the redirect issued as a navigation of its own.
+- A guard answering with a promise: the router prevents the navigation, so the URL and the history never change while the guards run and no entry is added when they refuse; once allowed it issues the navigation again (same URL, `replace`, `data`, or the redirect). The navigation issued again is one of the script: its `sourceElement` and `userInitiated` are lost.
+- A back or forward the browser does not let prevent (no user activation): the address bar shows the target while the guards run; refused, the router takes it back (traverses to the entry shown, or replaces the entry when that one is gone); redirected, it replaces the entry with the redirect target.
+- The first URL is guarded too (`navigationType: 'initial'`, `from` being `/`): refused, it shows no route (prefer a redirect, to a login page or `/`); redirected, it replaces the entry; a guard throwing rejects the promise of `provideRoot`.
+- Leaving the document (an URL typed, a link to another site, closing the tab) is not a navigation of the router and calls no guard: warn about unsaved changes with a `beforeunload` listener of the application, next to the `canDeactivate`.
 
 ### provideRouter, ROUTES
 
@@ -67,11 +144,11 @@ type HrefOptions = { readonly query?: QueryInput; readonly queryHandling?: Query
 type QueryHandling = 'replace' | 'merge' | 'preserve'
 type QueryInput = Readonly<Record<string, QueryValue | readonly QueryValue[] | null | undefined>>
 type QueryValue = string | number | boolean
-type NavigationOutcome = 'done' | 'same-url' | 'cancelled'
+type NavigationOutcome = 'done' | 'same-url' | 'cancelled' | 'blocked' | 'redirected'
 ```
 
 - Inject it (`@Inject(Router) public accessor router!: Router;`) and read its getters in the template or in `computed`s: each is a `Signal.Computed` with structural equality, so a change of query never reruns what reads only `params()`.
-- `navigate(target)`: a path from the root of the application (`/users/42` or `users/42`, the base of `document.baseURI` prepended), or `?…`/`#…` resolved against the current URL. The current URL (path, query, fragment) is refused (`'same-url'`, a link to it too) unless `force: true`, which also creates the routed elements again. `replace` replaces the history entry. Resolves `'cancelled'` when another navigation supersedes it; rejects with the error of a `load`. Throws a `TypeError` before the router starts.
+- `navigate(target)`: a path from the root of the application (`/users/42` or `users/42`, the base of `document.baseURI` prepended), or `?…`/`#…` resolved against the current URL. The current URL (path, query, fragment) is refused (`'same-url'`, a link to it too) unless `force: true`, which also creates the routed elements again. `replace` replaces the history entry. Resolves `'done'`, `'cancelled'` when another navigation supersedes it, `'blocked'` when a guard refuses it, `'redirected'` when a guard or a `redirectTo` sent it elsewhere (read `router.url()` for where); rejects with the error of a `load`, with what a guard throws, or after 10 redirects. Throws a `TypeError` before the router starts. A `switch` on the outcome handles all five.
 - `data`: hidden data out of the URL, kept in the state of the history entry: back, forward and reloads give it again, a link or an URL typed gives `undefined`. Structured-cloneable only (no functions, no class instances).
 - `queryHandling`: `replace` (default: only the target's query and `query`), `merge` (the current query, whose parameters the target and `query` replace; `null`/`undefined` removes one), `preserve` (the current query, the others ignored). Resolved before the same-URL check.
 - `href(target, options)`: the `href` of a link (base included, no origin), made as `navigate` makes its URL.
