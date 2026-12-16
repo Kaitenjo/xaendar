@@ -16,6 +16,7 @@ import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
+import { readTransfer, recordsOf, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 
 /**
  * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
@@ -814,6 +815,11 @@ export class Router {
       return this._commit(url, data, false).finally(end);
     }
 
+    const transferred = this._transferred(url, data);
+    if (transferred) {
+      return this._commit(url, data, false, undefined, transferred).finally(end);
+    }
+
     const controller = this._pending = new AbortController();
     const guarded = attempt(() => this._decide(this._run('initial', false, controller.signal), url, data));
     return Promise.resolve(guarded).then(
@@ -880,12 +886,51 @@ export class Router {
 
         blocked = result === BLOCKED;
         await this._commit(url, undefined, false, undefined, blocked ? NOTHING : result as Allowed);
+        const { match, preloads, failure } = this._state.get();
+        // what the browser reuses at its first navigation: never an error page, whose error JSON does not hold
+        const transfer = blocked || failure ? undefined : toTransfer(this._records, this._base, this._pathOf(url)!, url.search, match.records, preloads);
+        if (transfer) {
+          page.state[TRANSFER_KEY] = transfer;
+        }
       }
 
       this._respond(page, blocked);
     } finally {
       this._end(pending);
     }
+  }
+
+  /**
+   * Gives what the server decided for the first URL of the browser, which it reuses instead of running the guards and the
+   * preloads again: only when the page transferred it for the same base, path and query, the history entry has no data,
+   * and its routes are the ones the table of the browser matches (the classes are loaded by `_commit`).
+   *
+   * @param url - The first URL.
+   * @param data - The data of its history entry.
+   * @returns The match and the values preloaded, `undefined` to guard the URL.
+   */
+  private _transferred(url: URL, data: unknown): Decided | undefined {
+    const transfer = data === undefined ? readTransfer(document) : undefined;
+    // an URL out of the base has no path, never the one transferred
+    const path = this._pathOf(url)!;
+    if (!transfer || transfer.base !== this._base || transfer.path !== path || transfer.search !== url.search) {
+      return undefined;
+    }
+
+    const records = recordsOf(this._records, transfer.records);
+    const match = matchRoutes(this._records, path);
+    if (!records || !sameList(records, match.records)) {
+      return undefined;
+    }
+
+    const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
+    records.forEach((record, i) => {
+      const values = transfer.preloads[i];
+      if (values) {
+        preloads.set(record, values);
+      }
+    });
+    return { match, preloads };
   }
 
   /**

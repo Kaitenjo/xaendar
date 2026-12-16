@@ -1,6 +1,6 @@
 import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Route } from '../../types/route.type';
 import type { RouterOptions } from '../../types/router-options.type';
 import type { ServerPage } from '../../types/server-page.type';
@@ -44,6 +44,8 @@ const ROUTES: readonly Route[] = [
   { path: 'crash', component: User, preload: { user: () => {
     throw new Error('crash');
   } } },
+  { path: 'items/:id', component: User, preload: { item: ({ params }) => Promise.resolve({ id: params.id, tags: ['new'] }) } },
+  { path: 'dated', component: User, preload: { at: () => new Date(0) } },
   { path: 'shop', children: [{ path: '**', component: Missing, status: 410 }] },
   { path: '**', component: Missing, status: 404 }
 ];
@@ -187,5 +189,26 @@ describe('Router on the server', () => {
     expect(started.router.start()).toBeUndefined();
     expect(started.router[START](started.document as unknown as Node)).toBeUndefined();
     expect(started.router.path()).toBe('/users/1');
+  });
+
+  it('transfers the routes matched and their values preloaded, as plain JSON, for the browser to reuse', async () => {
+    const { page: served } = await render('/shop/items/7?tab=specs', { base: '/shop/' });
+
+    expect(served.state).toEqual({ 'xaendar.router': { base: '/shop/', path: '/items/7', search: '?tab=specs', records: [9], preloads: [{ item: { id: '7', tags: ['new'] } }] } });
+    expect(JSON.parse(JSON.stringify(served.state))).toEqual(served.state);
+  });
+
+  it('transfers nothing for a table without guards, an URL refused or redirected, an error page or values that are not plain JSON', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect((await render('/', { routes: [{ path: '', component: Home }] })).page.state).toEqual({});
+      for (const url of ['/admin', '/old', '/broken', '/dated']) {
+        expect((await render(url)).page.state).toEqual({});
+      }
+
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
