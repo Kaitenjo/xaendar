@@ -170,5 +170,31 @@
         "body": "<p>The page is chosen from the path of the request, which no target can move to another origin.</p>"
       }
     }
+  },
+  "RenderedPage": {
+    "summary": "A page a server renders: its HTML, with the status of the response, the URL it redirects to and its title.",
+    "description": "<p><code>render(url)</code> of the server entry of an application gives it, or its HTML alone as a string, which is a page answering 200. <code>renderPage</code> of <code>@xaendar/ssr</code> makes it from what the page sets while it renders, the router included:</p><ul><li><code>html</code>: written in place of the outlet of the template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: the status of the response, 200 when left out;</li><li><code>location</code>: the URL a redirection (a status from 300 to 399) goes to, sent as the <code>Location</code> header;</li><li><code>title</code>: written in place of the <code>&lt;title&gt;</code> of the template.</li></ul><p>The dev server, the <code>server.ts</code> that <code>xd new --ssr</code> writes and <code>xd prerender</code> read it.</p>"
+  },
+  "toRenderedPage": {
+    "summary": "Gives the page a server entry renders from its result: a string is the HTML of a page answering 200.",
+    "description": "<p>A page is given back as it is, so that a server reads alike the entries giving a <code>RenderedPage</code> and the ones giving a string.</p>"
+  },
+  "isRedirectPage": {
+    "summary": "Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.",
+    "description": "<p>A server then answers the status with the <code>Location</code> header and no body; <code>xd prerender</code> writes the document of <code>writeRedirectPage</code> instead.</p>"
+  },
+  "fillPageTemplate": {
+    "summary": "Writes a page into the template of the application: its title in place of the <code>&lt;title&gt;</code> of the template, then its HTML in place of the outlet.",
+    "description": "<p>The title, escaped, replaces the first <code>&lt;title&gt;</code> of the template, or is written before <code>&lt;/head&gt;</code> when the template has none. It is written before the page, so that a <code>&lt;title&gt;</code> of the page, the one of an SVG, is never taken for the one of the document. The HTML is inserted as it is, whatever <code>$</code> patterns it holds.</p>",
+    "usage": {
+      "serving": {
+        "title": "Answering the page of render",
+        "body": "<p>A redirection is answered with its status and its <code>Location</code>, any other page with its status, written into the template.</p>"
+      }
+    }
+  },
+  "writeRedirectPage": {
+    "summary": "Writes the document a static host serves in place of a page redirecting.",
+    "description": "<p>A static host has no response of its own for a page: the document goes to the URL at once by a <code>refresh</code> meta element, tells the search engines the page to index by a canonical link (and not to index itself), and gives a link to follow. It holds no script, so no Content Security Policy blocks it. <code>xd prerender</code> writes it for the pages redirecting.</p>"
   }
 }

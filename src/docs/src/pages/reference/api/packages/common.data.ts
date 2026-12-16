@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES } from './common.snippets';
+import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -150,6 +150,39 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       signature: 'function toSameOriginPath(url: string): string',
       usage: [{ key: 'serving', snippets: [TO_SAME_ORIGIN_PATH] }],
       guides: ['tools/ssr/overview']
+    },
+    {
+      name: 'RenderedPage',
+      kind: 'type',
+      signature: `type RenderedPage = {
+  readonly html: string;
+  readonly status?: number;
+  readonly location?: string;
+  readonly title?: string;
+}`,
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'toRenderedPage',
+      kind: 'function',
+      signature: 'function toRenderedPage(value: string | RenderedPage): RenderedPage'
+    },
+    {
+      name: 'isRedirectPage',
+      kind: 'function',
+      signature: 'function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string }'
+    },
+    {
+      name: 'fillPageTemplate',
+      kind: 'function',
+      signature: 'function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string',
+      usage: [{ key: 'serving', snippets: [FILL_PAGE_TEMPLATE] }],
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'writeRedirectPage',
+      kind: 'function',
+      signature: 'function writeRedirectPage(location: string): string'
     }
   ]
 };

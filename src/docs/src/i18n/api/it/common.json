@@ -170,5 +170,31 @@
         "body": "<p>La pagina viene scelta dal percorso della richiesta, che nessun target può spostare su un’altra origine.</p>"
       }
     }
+  },
+  "RenderedPage": {
+    "summary": "Una pagina renderizzata da un server: il suo HTML, con lo status della risposta, l'URL verso cui reindirizza e il suo titolo.",
+    "description": "<p>La restituisce <code>render(url)</code> dell'entry server di un'applicazione, oppure il solo HTML come stringa, cioè una pagina che risponde 200. <code>renderPage</code> di <code>@xaendar/ssr</code> la costruisce da ciò che la pagina imposta mentre viene renderizzata, router compreso:</p><ul><li><code>html</code>: scritto al posto dell'outlet del template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: lo status della risposta, 200 se omesso;</li><li><code>location</code>: l'URL verso cui va un reindirizzamento (uno status da 300 a 399), inviato come header <code>Location</code>;</li><li><code>title</code>: scritto al posto del <code>&lt;title&gt;</code> del template.</li></ul><p>La leggono il dev server, il <code>server.ts</code> generato da <code>xd new --ssr</code> e <code>xd prerender</code>.</p>"
+  },
+  "toRenderedPage": {
+    "summary": "Restituisce la pagina renderizzata da un'entry server a partire dal suo risultato: una stringa è l'HTML di una pagina che risponde 200.",
+    "description": "<p>Una pagina viene restituita così com'è, così un server legge allo stesso modo le entry che restituiscono una <code>RenderedPage</code> e quelle che restituiscono una stringa.</p>"
+  },
+  "isRedirectPage": {
+    "summary": "Dice se una pagina reindirizza: il suo status va da 300 a 399 e indica l'URL di destinazione.",
+    "description": "<p>Un server risponde allora con lo status, l'header <code>Location</code> e nessun corpo; <code>xd prerender</code> scrive invece il documento di <code>writeRedirectPage</code>.</p>"
+  },
+  "fillPageTemplate": {
+    "summary": "Scrive una pagina nel template dell'applicazione: il suo titolo al posto del <code>&lt;title&gt;</code> del template, poi il suo HTML al posto dell'outlet.",
+    "description": "<p>Il titolo, con l'escape, sostituisce il primo <code>&lt;title&gt;</code> del template, oppure viene scritto prima di <code>&lt;/head&gt;</code> se il template non ne ha. Viene scritto prima della pagina, così un <code>&lt;title&gt;</code> della pagina, quello di un SVG, non viene mai scambiato per quello del documento. L'HTML viene inserito così com'è, qualunque pattern <code>$</code> contenga.</p>",
+    "usage": {
+      "serving": {
+        "title": "Rispondere con la pagina di render",
+        "body": "<p>Un reindirizzamento risponde con il suo status e la sua <code>Location</code>, ogni altra pagina con il suo status, scritta nel template.</p>"
+      }
+    }
+  },
+  "writeRedirectPage": {
+    "summary": "Scrive il documento che un host statico serve al posto di una pagina che reindirizza.",
+    "description": "<p>Un host statico non ha una risposta propria per ogni pagina: il documento va subito all'URL con un meta <code>refresh</code>, indica ai motori di ricerca la pagina da indicizzare con un link canonical (e chiede di non indicizzare sé stesso), e offre un link da seguire. Non contiene script, quindi nessuna Content Security Policy lo blocca. <code>xd prerender</code> lo scrive per le pagine che reindirizzano.</p>"
   }
 }
