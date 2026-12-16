@@ -2,7 +2,7 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
 
 /**
  * Generates the content of the server of the application in production, `server.ts`, run by `npm run serve` once the
- * project is built: it uses `node:http`, and `toSameOriginPath` of `@xaendar/common`, so the project needs no other
+ * project is built: it uses `node:http`, and `toSameOriginPath` and the page helpers of `@xaendar/common`, so the project needs no other
  * dependency.
  *
  * It serves the files of the build of the browser as they are, and renders every other page with the entry built for the
@@ -11,8 +11,11 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * it included (`/users/john.doe`), but for the extensions of the files of a build (`.js`, `.css`…), which get a 404. The
  * entry receives the path of the request with its query string, which
  * keeps the origin of any base it is resolved against: a request for `//evil.com/x` is not a URL of `evil.com`, and a
- * target that cannot be parsed is the root rather than an error stopping the server. A page the server fails to render
- * gets the root component without content, which the browser renders. An entry built without `render` stops the server
+ * target that cannot be parsed is the root rather than an error stopping the server. The entry gives the HTML of the
+ * page, or a `RenderedPage` of `@xaendar/common` (as `renderPage` of `@xaendar/ssr` gives it): the page is answered with
+ * its status (200 by default) and its title in place of the one of `index.html`, a redirect with its `Location` and no
+ * body. A page the server fails to render gets the root component without content, which the browser renders, with a
+ * 500. An entry built without `render` stops the server
  * as it starts: every page would fall back, and the rendering on the server would be off without notice. The entry is
  * imported by its URL, which TypeScript does not resolve: the project type-checks before its first build too.
  *
@@ -20,9 +23,9 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * @returns The formatted TypeScript source string.
  */
 export function serverTs(componentName: string): string {
-  return `import { toSameOriginPath } from '@xaendar/common';
+  return `import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 
 /**
@@ -66,7 +69,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 const templateFile = await readFile(INDEX);
 const template = templateFile.toString('utf-8');
-const render: ((url: string) => Promise<string>) | undefined = (await import(SERVER_ENTRY)).render;
+const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await import(SERVER_ENTRY)).render;
 if (!render) {
   throw new Error('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
 }
@@ -97,6 +100,23 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
   }
 }
 
+/**
+ * Answers a page: a redirect with its status and its \`Location\`, any other page with its status, 200 by default, its
+ * HTML in place of \`${SSR_OUTLET}\` and its title in place of the one of the template.
+ *
+ * @param response - The response.
+ * @param page - The page.
+ */
+function sendPage(response: ServerResponse, page: RenderedPage): void {
+  if (isRedirectPage(page)) {
+    response.writeHead(page.status!, { Location: page.location }).end();
+    return;
+  }
+
+  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  response.end(fillPageTemplate(template, '${SSR_OUTLET}', page));
+}
+
 createServer(async (request, response) => {
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
@@ -114,17 +134,15 @@ createServer(async (request, response) => {
     return;
   }
 
-  let html: string;
+  let page: RenderedPage;
   try {
-    html = await render(url);
+    page = toRenderedPage(await render(url));
   } catch (error) {
     console.error(error);
-    html = FALLBACK;
+    page = { html: FALLBACK, status: 500 };
   }
 
-  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  // A function, because a \`$\` in a replacement string is a pattern: the text of a page would change the page
-  response.end(template.replace('${SSR_OUTLET}', () => html));
+  sendPage(response, page);
 }).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
 `;
 }

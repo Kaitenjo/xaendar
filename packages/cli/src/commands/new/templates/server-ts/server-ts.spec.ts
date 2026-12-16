@@ -1,6 +1,7 @@
 import { isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { ScriptTarget, transpileModule } from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { fillPageTemplate, isRedirectPage, type RenderedPage } from '@xaendar/common';
+import { describe, expect, it, vi } from 'vitest';
 import { serverTs } from './server-ts';
 
 /**
@@ -55,7 +56,7 @@ describe('serverTs()', () => {
     expect(content).toContain('const INDEX = join(CLIENT_DIR, \'index.html\');');
     expect(content).toContain('const templateFile = await readFile(INDEX);\nconst template = templateFile.toString(\'utf-8\');');
     expect(content).toContain('(await import(SERVER_ENTRY)).render;');
-    expect(content).toContain('response.end(template.replace(\'<!--xd-ssr-->\', () => html));');
+    expect(content).toContain('response.end(fillPageTemplate(template, \'<!--xd-ssr-->\', page));');
   });
 
   it('imports the entry built for the server by its URL next to the server, which TypeScript does not resolve before the build', () => {
@@ -65,12 +66,28 @@ describe('serverTs()', () => {
     expect(content).not.toContain('import(\'./dist/server/entry-server.js\')');
   });
 
-  it('inserts the page through a function, so that the sequences with a dollar of its text stay as they are', () => {
-    const replacement = /template\.replace\('<!--xd-ssr-->', (.+)\)\);/.exec(serverTs('my-app-root'))![1];
-    const insertPage = new Function('html', `return ${replacement};`) as (html: string) => () => string;
-    const page = '<p>$& $\' $` $$</p>';
+  it('answers a page with its status, its HTML and its title, a redirect with its location and no body', () => {
+    const source = /function sendPage[\s\S]+?\n}\n/.exec(serverTs('my-app-root'))![0];
+    const { outputText } = transpileModule(source, { compilerOptions: { target: ScriptTarget.ES2022 } });
+    const sendPage = new Function('template', 'fillPageTemplate', 'isRedirectPage', `${outputText}\nreturn sendPage;`)(
+      '<head><title>App</title></head><body><!--xd-ssr--></body>', fillPageTemplate, isRedirectPage
+    ) as (response: unknown, page: RenderedPage) => void;
+    const answer = (page: RenderedPage) => {
+      const response = { writeHead: vi.fn(() => response), end: vi.fn() };
+      sendPage(response, page);
+      return response;
+    };
+    const text = '<p>$& $\' $` $$</p>';
 
-    expect('<body><!--xd-ssr--><footer></footer></body>'.replace('<!--xd-ssr-->', insertPage(page))).toBe(`<body>${page}<footer></footer></body>`);
+    const page = answer({ html: text });
+    expect(page.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    expect(page.end).toHaveBeenCalledWith(`<head><title>App</title></head><body>${text}</body>`);
+    const missing = answer({ html: '<missing-page></missing-page>', status: 404, title: 'Not found' });
+    expect(missing.writeHead).toHaveBeenCalledWith(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    expect(missing.end).toHaveBeenCalledWith('<head><title>Not found</title></head><body><missing-page></missing-page></body>');
+    const redirect = answer({ html: '', status: 301, location: '/new' });
+    expect(redirect.writeHead).toHaveBeenCalledWith(301, { Location: '/new' });
+    expect(redirect.end).toHaveBeenCalledWith();
   });
 
   it('does not start when the entry built for the server does not export render, naming the file to fix', () => {
@@ -86,16 +103,17 @@ describe('serverTs()', () => {
   it('renders the path of the request with its query string, on the origin of any base it is resolved against', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('import { toSameOriginPath } from \'@xaendar/common\';');
+    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
     expect(content).toContain([
       '  const url = toSameOriginPath(request.url ?? \'/\');',
       '  const { pathname } = new URL(url, \'http://localhost\');'
     ].join('\n'));
-    expect(content).toContain('html = await render(url);');
+    expect(content).toContain('page = toRenderedPage(await render(url));');
   });
 
-  it('falls back to the root component without content, which the browser renders', () => {
+  it('falls back to the root component without content, which the browser renders, with a 500', () => {
     expect(serverTs('my-app-root')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
+    expect(serverTs('my-app-root')).toContain('page = { html: FALLBACK, status: 500 };');
   });
 
   it('serves the files of the build, a 404 for a missing one, and renders a page for any other path', () => {

@@ -1,4 +1,4 @@
-import { toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { Command } from 'commander';
 import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -25,7 +25,7 @@ export function prerenderCommand(): Command {
 /**
  * Builds the project and renders each route its `xaendar.json` lists (`"ssr": { "prerender": ["/", "/about"] }`, `/`
  * by default) into an HTML file of the build of the browser: its `index.html`, with the HTML `render(route)` of the
- * entry of the server returns in place of `<!--xd-ssr-->`, written as the `index.html` of the folder of the route, so
+ * entry of the server returns in place of `<!--xd-ssr-->` (and the title of a `RenderedPage` in place of its own), written as the `index.html` of the folder of the route, so
  * that a static server serves the pages already rendered. The page of `/` replaces the `index.html` of the build. Each
  * route goes through `toSameOriginPath` of `@xaendar/common`, as the request of a server does: `about` and `//about`
  * are `/about`. Its folder is named by its decoded path without the query string, which is what a static server reads
@@ -60,7 +60,7 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  const render: ((url: string) => Promise<string>) | undefined = (await import(pathToFileURL(builtEntry).href)).render;
+  const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await import(pathToFileURL(builtEntry).href)).render;
   if (!render) {
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
     process.exit(1);
@@ -87,9 +87,7 @@ async function prerender(): Promise<void> {
     const route = routes[i];
     const file = files[i];
     await mkdir(dirname(file), { recursive: true });
-    const rendered = await render(route);
-    // A function, because a `$` in a replacement string is a pattern: the text of a page would change the page
-    const page = template.replace(SSR_OUTLET, () => rendered);
+    const page = fillPageTemplate(template, SSR_OUTLET, toRenderedPage(await render(route)));
     await writeFile(file, ssr.csp ? writeContentSecurityPolicy(page, ssr.csp) : page);
     console.log(`✔  ${route} → ${file}`);
   }
