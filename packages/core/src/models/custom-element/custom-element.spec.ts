@@ -283,6 +283,26 @@ describe('CustomElement', () => {
       host.remove();
     });
 
+    it('waits, in the light DOM of an element of another library, for that element to start its hydration', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const outlet = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+      const element = outlet.appendChild(document.createElement(`x-base-${counter++}`));
+      element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+
+      const render = defineAfterParse(element);
+
+      expect(render).not.toHaveBeenCalled();
+
+      (element as unknown as Record<symbol, () => void>)[Symbol.for('xaendar.hydrate')]();
+
+      expect(render).toHaveBeenCalledExactlyOnceWith(expect.any(ClaimNodes));
+
+      (element as unknown as Record<symbol, () => void>)[Symbol.for('xaendar.hydrate')]();
+
+      expect(render).toHaveBeenCalledOnce();
+      host.remove();
+    });
+
     it('hydrates by itself, inside the shadow root of a static component, which never adopts it, from the inputs written on it', () => {
       const host = document.body.appendChild(document.createElement('div'));
       const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(`x-base-${counter++}`));

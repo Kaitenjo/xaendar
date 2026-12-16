@@ -1,6 +1,6 @@
 import { keys } from '@xaendar/common';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import { EffectOptions } from '../../signals/types/effect-options.type';
@@ -9,7 +9,7 @@ import type { _Context } from '../../types/context.type';
 import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
-import { claimShadowRoot, isClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
+import { claimShadowRoot, isClaimed, markClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
@@ -383,6 +383,19 @@ export class CustomElement extends HTMLElement {
   public [HYDRATE](): void {
     if (this._state === 'hydrating' && this.isConnected) {
       this.connectedCallback();
+    }
+  }
+
+  /**
+   * Starts the hydration of an element rendered on the server in the light DOM of an element of a library independent
+   * of core (see `_HYDRATE_KEY`), which calls it once it holds the element for good: the element is then hydrated as one
+   * a component adopted, waiting still for the trigger its `@WebComponent` declares. Does nothing in an application not
+   * rendered on the server, nor once the element is rendered.
+   */
+  public [_HYDRATE_KEY](): void {
+    if (HYDRATION && this._state === 'hydrating') {
+      markClaimed(this);
+      this[HYDRATE]();
     }
   }
 

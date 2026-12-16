@@ -524,6 +524,16 @@ export function isClaimed(element: Element): boolean {
 }
 
 /**
+ * Marks an element as adopted by what holds it, a library independent of core, which sets no input (see
+ * `_HYDRATE_KEY`): its hydration no longer waits for a component to adopt it.
+ *
+ * @param element - The element.
+ */
+export function markClaimed(element: Element): void {
+  claimedElements.add(element);
+}
+
+/**
  * Forgets that an element was adopted, once its hydration is over: only its first render reads it (see {@link isClaimed}
  * and {@link claimShadowRoot}), so the element keeps nothing of its hydration afterwards.
  *

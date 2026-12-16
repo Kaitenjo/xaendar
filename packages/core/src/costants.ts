@@ -338,6 +338,16 @@ export const _EVENT_CONTRACT_KEY: unique symbol = Symbol.for('xaendar.eventContr
  */
 export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removals');
 /**
+ * The key of the method of a component starting the hydration of its element rendered on the server in the light DOM of
+ * an element of a library independent of core, which no template of a component adopts: written without
+ * `data-xd-inputs`, the element waits for that element to call it once it holds it for good (`<xd-router-outlet>` of
+ * `@xaendar/router`, once the router started), as it waits for the component adopting it. The library gets the same
+ * symbol from `Symbol.for`, without importing core.
+ *
+ * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
+ */
+export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
+/**
  * The events recorded on content rendered on the server waiting for its hydration, whether it has a listener for them or
  * not: they are what fires the `interaction` trigger, which a block without listeners needs too.
  */
