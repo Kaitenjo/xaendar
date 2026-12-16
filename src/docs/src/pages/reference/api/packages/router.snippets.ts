@@ -553,3 +553,76 @@ defineRouterOutlet();
 
 // One navigation without: router.navigate('/search?q=shoes', { viewTransition: false })`
 };
+
+/**
+ * The snippet `entry-server.ts` rendering the routes on the server, shown by the page patterns/router.
+ */
+export const SERVER_ENTRY: SourceFile = {
+  name: 'entry-server.ts',
+  lang: 'ts',
+  code: `// src/entry-server.ts: the server DOM first, then the router and the components, imported once it is installed
+import type { RenderedPage } from '@xaendar/common';
+import { loadSignals } from '@xaendar/signals';
+import { loadServerDom } from '@xaendar/ssr/dom';
+
+loadSignals();
+loadServerDom();
+
+const { renderPage } = await import('@xaendar/ssr');
+const { provideRoot } = await import('@xaendar/di');
+const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { routes } = await import('./app.routes');
+const { AppComponent } = await import('./app/app.xd.component');
+
+// The same routes and providers as main.ts: each page gets its own router, started on the URL of the request
+await provideRoot(provideRouter(routes));
+defineRouterOutlet();
+
+export function render(url: string): Promise<RenderedPage> {
+  // html, status (302, 403, 404, 500 or the status of the route), location of a redirect, title of the route
+  return renderPage(AppComponent, undefined, { url, signal: AbortSignal.timeout(10_000) });
+}
+
+// Read by xd prerender with "prerender": true
+export { routes };
+export const prerenderParams = {
+  '/products/:id': async () => (await listProducts()).map(({ id }) => ({ id }))
+};`
+};
+
+/**
+ * The snippet `xaendar.json` of an application rendering its routes on the server, shown by the pages patterns/router
+ * and tools/ssr/deployment.
+ */
+export const SERVER_CONFIG: SourceFile = {
+  name: 'xaendar.json',
+  lang: 'json',
+  code: `{
+  "customElements": ["xd-router-outlet"],
+  "ssr": {
+    "entry": "src/entry-server",
+    "prerender": true
+  }
+}`
+};
+
+/**
+ * The snippet of a route table answering its own statuses on the server, shown by the page patterns/router.
+ */
+export const SERVER_STATUS: SourceFile = {
+  name: 'app.routes.ts',
+  lang: 'ts',
+  code: `export const routes = defineRoutes([
+  { path: '', component: HomePageComponent },
+  { path: 'shop', redirectTo: '/products' },          // 302, Location: /products
+  { path: 'products/:id', component: ProductPageComponent, errorComponent: ProductErrorComponent,
+    preload: { product: async ({ params, inject }) => (await inject(Api).product(params.id)) ?? throwNotFound() } },
+  { path: 'old-catalog', component: GonePageComponent, status: 410 },
+  { path: '**', component: NotFoundPageComponent, status: 404 } // and 404.html when prerendered
+]);
+
+function throwNotFound(): never {
+  throw notFound();                                    // the error page, answered 404 (500 for another error)
+}`
+};
+

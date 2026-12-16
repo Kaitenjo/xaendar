@@ -2773,6 +2773,13 @@
           "p1": "With <code>viewTransitions: true</code>, each navigation shows its page inside <code>document.startViewTransition</code> where the browser has it, the first URL excepted; <code>navigate()</code> decides per call with <code>viewTransition</code>. The router types each transition, <code>xd-push</code>, <code>xd-replace</code>, <code>xd-reload</code>, <code>xd-traverse</code>, plus <code>xd-back</code> or <code>xd-forward</code> for a move in the history, so that the CSS animates each direction with <code>:active-view-transition-type()</code>:",
           "p2": "The update waits for the outlets, so the transition captures the new page, then the router scrolls. A browser without view transitions shows the page at once, and a transition skipped (another navigation, a hidden page) changes nothing to the navigation."
         },
+        "server": {
+          "title": "On the server",
+          "p1": "With <a href=\"#/en/tools/ssr/overview\">the rendering on the server</a>, the router renders the route of each request: declare <code>&lt;xd-router-outlet&gt;</code> in the <code>customElements</code> of <code>xaendar.json</code>, and give the entry of the server the same providers as <code>main.ts</code>, after <code>loadServerDom()</code>, with the URL of the request given to <a href=\"#/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a>. Each page gets its own router, started on that URL: its guards and its preloads run with the signal of the page, then each outlet writes the element of its route, nested outlets included.",
+          "p2": "The page answers what the router decided, unless the entry set a status itself: a redirect of a guard or of <code>redirectTo</code> answers <code>302</code> with its <code>location</code> and renders no route; a guard refusing, <code>403</code>; no route, <code>404</code>; an error page, <code>404</code> for <a href=\"#/en/reference/api/router/notFound\"><code>notFound()</code></a> and <code>500</code> for another error; else the <a href=\"#/en/reference/api/router/ViewRoute\"><code>status</code></a> of the innermost route declaring one, <code>200</code> by default. Its <code>title</code> replaces the <code>&lt;title&gt;</code> of <code>index.html</code>. <code>xd start</code>, <code>server.ts</code> and <code>xd prerender</code> answer them.",
+          "p3": "In the browser, each outlet keeps the page of the server until the router shows its first navigation, then adopts it when it is the element of the same route, which starts its hydration: nothing is created again. When the routes have guards or preloads, the server transfers its decision in the transfer state of the page, and the first navigation of the browser reuses it for the same URL: no guard nor preload runs twice, provided the values preloaded are plain JSON (a <code>Date</code> or a <code>Map</code> logs a warning on the server, and the browser runs them again).",
+          "p4": "With <code>\"prerender\": true</code>, <code>xd prerender</code> renders every route of the table the entry exports as <code>routes</code>, the <code>:name</code> segments filled by <code>prerenderParams</code>: see <a href=\"#/en/tools/ssr/deployment\">Deployment</a>."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -2789,7 +2796,11 @@
           },
           "callout4": {
             "heading": "Not yet",
-            "body": "Resolvers, and the rendering on the server: on the server the router does nothing for now, and the outlets render nothing there."
+            "body": "Loading a route ahead of its navigation (prefetching on hover), and providers given by a route to its element."
+          },
+          "callout5": {
+            "heading": "Code of the browser in a guard",
+            "body": "<p>A guard or a preload runs on the server too: one reading <code>localStorage</code>, <code>window</code> or a cookie of the browser throws there. Read the session through a service the root provides, given by the entry of the server for the request, or give the route a <code>canActivate</code> answering <code>true</code> on the server.</p>"
           }
         },
         "summary": {
@@ -2821,7 +2832,9 @@
           "r12c1": "Title the pages",
           "r12c2": "<code>title: ({ preloaded }) =&gt; …</code>, <code>provideRouter(routes, { title })</code>",
           "r13c1": "Animate the navigations",
-          "r13c2": "<code>provideRouter(routes, { viewTransitions: true })</code>, <code>:active-view-transition-type(xd-back)</code>"
+          "r13c2": "<code>provideRouter(routes, { viewTransitions: true })</code>, <code>:active-view-transition-type(xd-back)</code>",
+          "r14c1": "Render on the server",
+          "r14c2": "<code>renderPage(App, undefined, { url })</code> in the entry, <code>status</code> on a route, <code>\"prerender\": true</code>"
         }
       },
       "theming": {
@@ -2877,7 +2890,7 @@
           "@xaendar/di": "Dependency injection for any web component: tokens, providers declared by the elements or by the root, values injected with @Inject or inject() and looked up the tree, through the shadow roots.",
           "@xaendar/router": "The router of any web component, on the Navigation API: routes as data, the URL as signals, the outlet element and the links.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
-          "@xaendar/ssr": "Server-side rendering: renderToString, which renders a component to HTML with declarative shadow roots, and the type of its inputs.",
+          "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
           "@xaendar/common": "General utilities: case conversion, object and array helpers, indentation, a stack, a small set, the path of a URL on its own origin.",
           "@xaendar/types": "Utility types shared by the packages: constructors, decorators, functions."
@@ -4521,8 +4534,8 @@
           },
           "entry": {
             "title": "The entry of the server",
-            "p1": "The entry exports <code>render(url)</code>, which returns the HTML written in place of <code>&lt;!--xd-ssr--&gt;</code>. It first installs the Signal polyfill and the server DOM, with <a href=\"#/en/reference/api/ssr/dom/loadServerDom\"><code>loadServerDom()</code></a>, since Node has no <code>HTMLElement</code> nor <code>customElements</code>, then imports the components with <code>import()</code>: a static import would be evaluated before those two calls. The <code>signal</code> of the options gives up on a page that takes longer than <code>RENDER_TIMEOUT</code>: the promise rejects, so a request the page awaits that never answers holds neither the response nor the page, and <code>server.ts</code> sends the root component, which the browser renders.",
-            "p2": "<a href=\"#/en/reference/api/ssr/renderToString\"><code>renderToString()</code></a> renders a component and everything it renders. Its second argument sets the inputs of the component by the name the templates bind them with, their <code>alias</code> when they declare one: use it to render the page of a route. <code>url</code> is the path of the request with its query string (<code>/products/42?ref=mail</code>), the same in <code>xd start</code>, <code>server.ts</code> and <code>xd prerender</code>, and always on the origin of the site, even for a request for <code>//evil.com/x</code> (<a href=\"#/en/reference/api/common/toSameOriginPath\"><code>toSameOriginPath()</code></a>)."
+            "p1": "The entry exports <code>render(url)</code>, which returns the page written in place of <code>&lt;!--xd-ssr--&gt;</code>, with the status, the redirect and the title of the response. It first installs the Signal polyfill and the server DOM, with <a href=\"#/en/reference/api/ssr/dom/loadServerDom\"><code>loadServerDom()</code></a>, since Node has no <code>HTMLElement</code> nor <code>customElements</code>, then imports the components with <code>import()</code>: a static import would be evaluated before those two calls. The <code>signal</code> of the options gives up on a page that takes longer than <code>RENDER_TIMEOUT</code>: the promise rejects, so a request the page awaits that never answers holds neither the response nor the page, and <code>server.ts</code> sends the root component, which the browser renders.",
+            "p2": "<a href=\"#/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a> renders a component and everything it renders, at the <code>url</code> of the request, which <a href=\"#/en/patterns/router\"><code>@xaendar/router</code></a> renders; <a href=\"#/en/reference/api/ssr/renderToString\"><code>renderToString()</code></a> gives its HTML alone. Their second argument sets the inputs of the component by the name the templates bind them with, their <code>alias</code> when they declare one. <code>url</code> is the path of the request with its query string (<code>/products/42?ref=mail</code>), the same in <code>xd start</code>, <code>server.ts</code> and <code>xd prerender</code>, and always on the origin of the site, even for a request for <code>//evil.com/x</code> (<a href=\"#/en/reference/api/common/toSameOriginPath\"><code>toSameOriginPath()</code></a>)."
           },
           "output": {
             "title": "What the server writes",
@@ -4831,17 +4844,19 @@
           "leadLi3": "<code>xd prerender</code> writes the pages into HTML files, for a host serving static files only.",
           "development": {
             "title": "Development",
-            "p1": "<code>xd start</code> renders every page on the server: the dev server reads <code>index.html</code>, applies the plugins to it, and writes what <code>render(url)</code> returns in place of <code>&lt;!--xd-ssr--&gt;</code>, loading the entry through the module graph of Vite. A change to a component, to its template or to its stylesheet reloads the page, as without the rendering on the server, and the server renders the new version; a change to a module only the server loads, such as the entry, reloads the page too. An error of the rendering shows in the overlay of Vite, its stack trace pointing to the sources."
+            "p1": "<code>xd start</code> renders every page on the server: the dev server reads <code>index.html</code>, applies the plugins to it, and writes what <code>render(url)</code> returns in place of <code>&lt;!--xd-ssr--&gt;</code>, loading the entry through the module graph of Vite. A change to a component, to its template or to its stylesheet reloads the page, as without the rendering on the server, and the server renders the new version; a change to a module only the server loads, such as the entry, reloads the page too. An error of the rendering shows in the overlay of Vite, its stack trace pointing to the sources. The page is answered with its status and its title in place of the one of <code>index.html</code>, a redirect with its <code>Location</code>."
           },
           "production": {
             "title": "Production",
             "p1": "<code>xd build</code> builds the application of the browser into <code>dist/client</code>, as its Vite configuration says, then the entry for the server into <code>dist/server</code>, where the packages stay imports of <code>node_modules</code>: <code>@xaendar/ssr</code> and the components share the same copy of <code>@xaendar/core</code>. The build of the browser alone runs the type check.",
-            "p2": "<code>npm run serve</code> starts <code>server.ts</code>: it serves the files of <code>dist/client</code> as they are, a missing one with the extension of a file of the build (<code>.js</code>, <code>.css</code>…) getting a 404, and renders every other request, a path holding a dot included (<code>/users/john.doe</code>), with <code>dist/server/entry-server.js</code>, in place of <code>&lt;!--xd-ssr--&gt;</code> in <code>dist/client/index.html</code>. When the rendering of a page fails, it logs the error and sends the root component without content, which the browser renders: the page works, without the HTML of the server. The file belongs to the project: adapt it, or replace it with the server of your choice."
+            "p2": "<code>npm run serve</code> starts <code>server.ts</code>: it serves the files of <code>dist/client</code> as they are, a missing one with the extension of a file of the build (<code>.js</code>, <code>.css</code>…) getting a 404, and renders every other request, a path holding a dot included (<code>/users/john.doe</code>), with <code>dist/server/entry-server.js</code>, in place of <code>&lt;!--xd-ssr--&gt;</code> in <code>dist/client/index.html</code>. A page is answered with its status, <code>200</code> by default, and its title in place of the one of <code>index.html</code>; a redirect with its <code>Location</code> and no body. When the rendering of a page fails, it logs the error and sends the root component without content with a <code>500</code>, which the browser renders: the page works, without the HTML of the server. The file belongs to the project: adapt it, or replace it with the server of your choice."
           },
           "prerender": {
             "title": "Prerendering",
             "p1": "<code>xd prerender</code> builds the project, then renders each route listed by <code>prerender</code> in <code>xaendar.json</code>, <code>/</code> by default, into the <code>index.html</code> of its folder in <code>dist/client</code>: <code>/</code> into <code>dist/client/index.html</code>, <code>/about</code> into <code>dist/client/about/index.html</code>. A static host then serves the pages already rendered, without a server of the application. With <code>csp</code> in the <code>ssr</code> of <code>xaendar.json</code>, each page gets that <code>Content-Security-Policy</code> in a <code>&lt;meta&gt;</code>, allowing its inline scripts and styles by their hashes.",
-            "p2": "<strong>Prerender or server</strong>: prerender the pages that are the same for every user and change only with a new release, such as documentation, a blog or a landing page. Keep a server for the pages depending on the request: the user, the query string, data changing often."
+            "p2": "<strong>Prerender or server</strong>: prerender the pages that are the same for every user and change only with a new release, such as documentation, a blog or a landing page. Keep a server for the pages depending on the request: the user, the query string, data changing often.",
+            "p3": "With <code>\"prerender\": true</code>, the routes are the ones of the table of <a href=\"#/en/patterns/router\"><code>@xaendar/router</code></a> the entry of the server exports as <code>routes</code>: the path of every route, its <code>:name</code> segments filled by the function the entry exports in <code>prerenderParams</code> for its pattern, written from the root (<code>'/products/:id'</code>), a pattern without one left out with a warning; nothing holding <code>**</code>.",
+            "p4": "A page redirecting is written as a page sending the browser to its <code>location</code> (a <code>&lt;meta http-equiv=\"refresh\"&gt;</code>, no script); a page answering <code>4xx</code> is written with a warning; one answering <code>5xx</code> stops the command. With a <code>**</code> route at the first level answering <code>404</code>, its page is written as <code>dist/client/404.html</code>, which static hosts send for the paths they do not hold."
           },
           "withoutCli": {
             "title": "Without the CLI",
