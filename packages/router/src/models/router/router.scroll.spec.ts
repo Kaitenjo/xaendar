@@ -17,8 +17,22 @@ const ROUTES: readonly Route[] = [
   { path: '', component: HomePage },
   { path: 'users/:id', component: UserPage },
   { path: 'private', component: UserPage, canActivate: [() => false] },
-  { path: 'old', redirectTo: '/users/1' }
+  { path: 'old', redirectTo: '/users/1' },
+  // a page setting the title of the document itself, once loaded
+  { path: 'titled', load: async () => (document.title = 'Titled by the page', UserPage) },
+  { path: 'flaky', component: UserPage, errorComponent: HomePage, preload: { value: () => {
+    if (flaky) {
+      throw new Error('down');
+    }
+
+    return 1;
+  } } }
 ];
+
+/**
+ * Whether the preload of the route `flaky` throws.
+ */
+let flaky = false;
 
 let navigation: FakeNavigation;
 
@@ -160,7 +174,7 @@ describe('Router scroll and announcements', () => {
     expect(navigation.scrolls).toEqual([`${ORIGIN}/users/2`]);
   });
 
-  it('announces the page when the path changes, with the title of the document, else the path', async () => {
+  it('announces the page when the path changes, by the title the page set, else the path', async () => {
     const router = await start();
     expect(announcer()).toBeNull();
     await router.navigate('/users/1');
@@ -169,17 +183,37 @@ describe('Router scroll and announcements', () => {
     expect(region.getAttribute('aria-atomic')).toBe('true');
     expect(region.style.position).toBe('absolute');
     expect(region.textContent).toBe('/users/1');
-    document.title = 'User 2';
+    await router.navigate('/titled');
+    expect(region.textContent).toBe('Titled by the page');
+    // the title of the page left is never announced
     await router.navigate('/users/2');
-    expect(region.textContent).toBe('User 2');
+    expect(region.textContent).toBe('/users/2');
     document.title = 'Changed';
     await router.navigate('?tab=posts');
     await router.navigate('#bio');
     await router.navigate('/users/2#bio', { force: true });
-    expect(region.textContent).toBe('User 2');
+    expect(region.textContent).toBe('/users/2');
     expect(document.body.querySelectorAll('[aria-live]').length).toBe(1);
     router[Symbol.dispose]();
     expect(announcer()).toBeNull();
+  });
+
+  it('announces an error page shown or left at the same path', async () => {
+    const router = await start();
+    await router.navigate('/flaky');
+    flaky = true;
+    try {
+      expect(await router.navigate('/flaky', { force: true })).toBe('error');
+      expect(announcer()!.textContent).toBe('/flaky');
+      announcer()!.textContent = '';
+      expect(await router.navigate('/flaky', { force: true })).toBe('error');
+      expect(announcer()!.textContent).toBe('');
+      flaky = false;
+      await router.navigate('/flaky', { force: true });
+      expect(announcer()!.textContent).toBe('/flaky');
+    } finally {
+      flaky = false;
+    }
   });
 
   it('relies on a fake refusing a scroll once the handlers settled, as the browser does', async () => {

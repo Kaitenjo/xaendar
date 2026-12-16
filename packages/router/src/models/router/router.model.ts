@@ -1050,7 +1050,8 @@ export class Router {
    * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
    * once the outlets updated and announces the page. A move in the history and a reload get the scroll the browser
    * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
-   * page (or the fragment the browser finds, a named anchor). The page is announced when the path changed.
+   * page (or the fragment the browser finds, a named anchor). The page is announced when the path changed, or an error
+   * page was shown or left: by its title when the routes give one or the page changed it, else by its path.
    *
    * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws.
    *
@@ -1061,6 +1062,7 @@ export class Router {
    */
   private async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>): Promise<void> {
     const from = this._state.get();
+    const titled = document.title;
     if (from !== INITIAL_STATE && this._options.announce !== false && !this._announcer) {
       // in the document before it speaks, which a live region needs
       const announcer = this._announcer = document.createElement('div');
@@ -1086,8 +1088,10 @@ export class Router {
       event.scroll();
     }
 
-    if (this._announcer && state.path !== from.path) {
-      this._announcer.textContent = document.title || state.path;
+    // another page: another path, or an error page shown or gone
+    if (this._announcer && (state.path !== from.path || !state.failure !== !from.failure)) {
+      // the title of the page shown, when the routes give it or the page changed it; never the one of the page left
+      this._announcer.textContent = document.title && (this.title() !== undefined || document.title !== titled) ? document.title : state.path;
     }
   }
 
