@@ -2761,7 +2761,7 @@
         "scroll": {
           "title": "Scroll, focus and announcements",
           "p1": "Once a page shows, the router scrolls as the browser would, with one difference: back, forward and reloads restore the scroll; a fragment scrolls to its element, found in the open shadow roots too, where components keep their content and the browser does not look; anything else goes to the top. The focus is reset as the browser does, on the document or the first element with <code>autofocus</code>.",
-          "p2": "A screen reader hears nothing when the content of a page changes without a load: the router adds a polite live region, visually hidden, which receives the <code>document.title</code> (else the path) after each navigation changing the path; never for the first URL, nor for a change of the query or of the fragment. <code>announce: false</code> turns it off, for an application announcing its pages itself."
+          "p2": "A screen reader hears nothing when the content of a page changes without a load: the router adds a polite live region, visually hidden, which receives the title of the page (the one its routes give or the page sets, else the path, never the title of the page left) after each navigation changing the path, or showing or leaving an error page; never for the first URL, nor for a change of the query or of the fragment. <code>announce: false</code> turns it off, for an application announcing its pages itself."
         },
         "titles": {
           "title": "Titles and meta",
