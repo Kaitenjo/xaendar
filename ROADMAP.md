@@ -109,8 +109,14 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    typed schema); loading ahead and per route (a `prefetch` of the code and preloads on hover or on visibility,
    `providers` per route for services living as long as the route, a contract with the routed elements through
    `Symbol.for` keys for entering and leaving without depending on core).
-6. ☐ SSR and prerendering: the server gives the request URL to the router of each page (a `Symbol.for` hook, as di's
-   `CONNECTED`), the outlet renders on the server, the CLI's `xd prerender` reads the route table.
+6. ☑ SSR and prerendering: `renderPage(App, inputs, { url, base })` of `@xaendar/ssr` gives the page to the router
+   of its document (`Symbol.for('xaendar.page')`), which runs the guards and preloads with the page's signal and sets
+   its `status` (302 and `location` for a redirect, 403, 404, 500, `ViewRoute.status`) and `title`; the outlet writes
+   its route on the server (`Symbol.for('xaendar.serverContent')`) and adopts it in the browser, starting its
+   hydration (`Symbol.for('xaendar.hydrate')`); the match and the preloads go in the transfer state, reused by the
+   first navigation; the dev server, the generated `server.ts` and `xd prerender` answer the status, redirect and
+   title (`RenderedPage`), and `"prerender": true` reads the `routes` the entry exports, with `prerenderParams`,
+   redirect pages and `404.html`.
 7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare). Done
    already: its API reference, the guide `patterns/router`, the plugin's `api/router.md`.
 
