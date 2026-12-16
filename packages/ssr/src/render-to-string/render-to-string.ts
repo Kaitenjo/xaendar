@@ -1,10 +1,11 @@
-import { entries, isNonEmpty, keys } from '@xaendar/common';
+import { entries, isNonEmpty, keys, type RenderedPage } from '@xaendar/common';
 import { _assertRequiredInputs, _stringifyState, _toPropertyName, _TRANSFER_STATE_ATTRIBUTE, _updateInput, type CustomElement } from '@xaendar/core';
 import { isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary } from '@xaendar/types';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerOutput } from '../types/server-output.type';
+import type { ServerPage } from '../types/server-page.type';
 import type { ServerRuntime } from '../types/server-runtime.type';
 import { abandonOutput } from '../utils/abandon-output/abandon-output.util';
 import { _writeEventContract } from '../utils/event-contract/event-contract.util';
@@ -20,7 +21,9 @@ import { _getExtendedTagName, _isClientComponent, _renderComponent, _writeClient
 const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
 
 /**
- * Renders a component to HTML on the server: its element, with the attributes `@HostAttribute` writes on it, and its
+ * Renders a page on the server, the HTML of its root component with the status, the redirection and the title the code
+ * of the page sets (see `RenderedPage` of `@xaendar/common`), which `render(url)` of a server entry gives back. The HTML
+ * is the one of {@link renderToString}: its element, with the attributes `@HostAttribute` writes on it, and its
  * shadow root as a declarative shadow root (`<template shadowrootmode="open">`), holding its stylesheet and its template,
  * the components it renders rendered the same way. A browser shows it before any script runs.
  *
@@ -57,10 +60,59 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * The server DOM must be installed, with `loadServerDom()` of `@xaendar/ssr/dom`, before the modules of `@xaendar/core`
  * and of the components are evaluated.
  *
+ * The document of the page holds its request and its response (see `ServerPage`) under `Symbol.for('xaendar.page')`:
+ * the URL and the base of `options`, the signal, then what the code of the page sets, read once the page is written. The
+ * status is 200 unless the code sets one; `@xaendar/router` sets it from the route of the URL (a redirection, a page not
+ * found, an error page, the `status` of the route), with the title of the route and its transfer state, which joins the
+ * one of `options`.
+ *
  * With `@xaendar/di`, the page has a document of its own, whose root starts before the root component is rendered: its
  * initializers are called, the asynchronous ones awaited; each component then starts its injector before its `onInit`,
  * as a browser connecting it does. Once the page is written, or failed, what the providers of its components and of its
  * root created is disposed of (their `[Symbol.dispose]()`), since the server destroys no component.
+ *
+ * @example
+ * ```ts
+ * export function render(url: string): Promise<RenderedPage> {
+ *   return renderPage(AppRoot, undefined, { url, signal: AbortSignal.timeout(10_000) });
+ * }
+ * ```
+ *
+ * @param component - The class of the component, decorated with `@WebComponent`.
+ * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
+ * @param options - The URL of the request and the base of the application, the transfer state of the page, the nonce of the `Content-Security-Policy` of the response, written
+ *   on the script of the event contract and on the `<style>` elements, and the signal aborting the rendering.
+ * @returns A promise resolving to the page: its HTML, its status, its redirection and its title.
+ * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
+ *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
+ *   the component nor one its host directives expose, when an input or a value of the
+ *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when an initializer of the root of the page
+ *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
+ *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind.
+ */
+export async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage> {
+  const state = options?.state;
+  const nonce = options?.nonce;
+  const signal = options?.signal;
+  // An aborted request runs no code of the components
+  signal?.throwIfAborted();
+  const page: ServerPage = { url: options?.url, base: options?.base ?? '/', signal, state: {} };
+  const runtime = _createServerRuntime(state, nonce, page);
+  try {
+    const written = writePage(component, inputs, state, nonce, runtime, page, signal);
+    const html = await (signal ? untilAborted(written, signal) : written);
+    return { html, status: page.status ?? 200, location: page.location, title: page.title };
+  } finally {
+    // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
+    disposeInjectors(runtime.started, runtime.parent);
+  }
+}
+
+/**
+ * Renders a component to HTML on the server, the page {@link renderPage} renders without its status, its redirection
+ * and its title: its element, with the attributes `@HostAttribute` writes on it, and its shadow root as a declarative
+ * shadow root (`<template shadowrootmode="open">`), holding its stylesheet and its template, the components it renders
+ * rendered the same way. A browser shows it before any script runs.
  *
  * @example
  * ```ts
@@ -69,45 +121,29 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  *
  * @param component - The class of the component, decorated with `@WebComponent`.
  * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
- * @param options - The transfer state of the page, the nonce of the `Content-Security-Policy` of the response, written
- *   on the script of the event contract and on the `<style>` elements, and the signal aborting the rendering.
+ * @param options - As {@link renderPage}.
  * @returns A promise resolving to the HTML of the component.
- * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
- *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
- *   the component nor one its host directives expose, when an input or a value of the
- *   transfer state cannot be written into the HTML, such as a function, when an initializer of the root of the page
- *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
- *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind.
+ * @throws As {@link renderPage}.
  */
 export async function renderToString<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<string> {
-  const state = options?.state;
-  const nonce = options?.nonce;
-  const signal = options?.signal;
-  // An aborted request runs no code of the components
-  signal?.throwIfAborted();
-  const runtime = _createServerRuntime(state, nonce);
-  try {
-    const page = renderPage(component, inputs, state, nonce, runtime, signal);
-    return await (signal ? untilAborted(page, signal) : page);
-  } finally {
-    // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
-    disposeInjectors(runtime.started, runtime.parent);
-  }
+  return (await renderPage(component, inputs, options)).html;
 }
 
 /**
- * Renders a page (see {@link renderToString}) with its runtime.
+ * Writes a page (see {@link renderPage}) with its runtime.
  *
  * @param component - The class of the root component.
  * @param inputs - The inputs to set.
  * @param state - The transfer state of the page.
  * @param nonce - The nonce of the `Content-Security-Policy` of the response.
  * @param runtime - The runtime of the page.
+ * @param page - The request and the response of the page, whose transfer state, set while the root starts and the page
+ *   renders, joins `state`.
  * @param signal - The signal aborting the rendering.
  * @returns A promise resolving to the HTML of the page.
- * @throws As {@link renderToString}.
+ * @throws As {@link renderPage}.
  */
-async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime, signal: AbortSignal | undefined): Promise<string> {
+async function writePage<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, state: RenderOptions['state'], nonce: string | undefined, runtime: ServerRuntime, page: ServerPage, signal: AbortSignal | undefined): Promise<string> {
   const out: ServerOutput = [];
   // The root of the document of the page starts first, its asynchronous initializers awaited
   // Each initializer runs in the runtime of the page, also the ones after an asynchronous one
@@ -137,7 +173,8 @@ async function renderPage<Component extends CustomElement>(component: Constructo
       _assertRequiredInputs(component, properties ? new Set(keys(properties)) : undefined, 'the inputs of renderToString');
       // Serialized first: a value the HTML cannot carry fails before any code of the component runs
       const serializedInputs = properties && isNonEmpty(properties) ? _stringifyState(properties, 'inputs') : undefined;
-      const serializedState = state && isNonEmpty(state) ? _stringifyState(state, 'state') : undefined;
+      const transferred = joinState(state, page.state);
+      const serializedState = transferred && isNonEmpty(transferred) ? _stringifyState(transferred, 'state') : undefined;
       if (clientOnly) {
         _writeClientRoot(out, tagName, is, component, serializedInputs);
       } else {
@@ -198,6 +235,29 @@ function untilAborted(page: Promise<string>, signal: AbortSignal): Promise<strin
 
     page.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
   });
+}
+
+/**
+ * Joins the transfer state of the options of a page and the one its code set.
+ *
+ * @param state - The transfer state of the options, if any.
+ * @param added - The transfer state the code of the page set.
+ * @returns The transfer state of the page, `state` itself when the code set none.
+ * @throws When a key is set by both.
+ */
+function joinState(state: RenderOptions['state'], added: Readonly<Record<string, unknown>>): RenderOptions['state'] {
+  const _keys = keys(added);
+  if (!_keys.length) {
+    return state;
+  }
+
+  for (let i = 0; i < _keys.length; i++) {
+    if (state && Object.hasOwn(state, _keys[i])) {
+      throw new Error(`The key ${_keys[i]} of the transfer state is set by both the options of the page and its code: give it another key`);
+    }
+  }
+
+  return { ...state, ...added };
 }
 
 /**

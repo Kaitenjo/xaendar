@@ -4,6 +4,7 @@ import { ServerDocument } from '../../dom/server-document/server-document';
 import { constructInRegistry } from '../../dom/server-html-element/server-html-element';
 import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { RenderOptions } from '../../types/render-options.type';
+import type { ServerPage } from '../../types/server-page.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
 
@@ -36,18 +37,19 @@ const createComponent: NonNullable<_ComponentRuntime['createComponent']> = (_own
  * {@link createComponent}), since the server writes HTML once and has no document to append it to, `onLeave` registers nothing, and `getTransferState` reads the transfer state of that page. The
  * events the components listen to are collected in it, for the event contract of the page, and the inline styles of the
  * elements written around the root of the page, for the `<style>` before it. The page has a document of its own, the
- * parent of its root (see `ServerElement.parentNode`).
+ * parent of its root (see `ServerElement.parentNode`), holding its request and its response (see `ServerPage`).
  *
  * @param state - The transfer state of the page, if any.
  * @param nonce - The nonce of the `Content-Security-Policy` of the response, if any.
+ * @param page - The request and the response of the page, if any.
  * @returns The runtime.
  */
-export function _createServerRuntime(state: RenderOptions['state'], nonce?: string): ServerRuntime {
+export function _createServerRuntime(state: RenderOptions['state'], nonce?: string, page?: ServerPage): ServerRuntime {
   return {
     events: new Set(),
     nonce,
     styles: { blocks: null },
-    parent: new ServerDocument(),
+    parent: new ServerDocument(page),
     started: [],
     effect: () => noop,
     createComponent,

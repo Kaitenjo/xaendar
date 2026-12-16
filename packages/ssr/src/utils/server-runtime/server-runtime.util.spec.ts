@@ -65,7 +65,8 @@ describe('_createServerRuntime', () => {
   it('gives each page a document of its own, the parent of its root', () => {
     const { parent } = _createServerRuntime(undefined);
 
-    expect(parent).toEqual({ nodeType: 9, parentNode: null });
+    expect(parent).toMatchObject({ nodeType: 9, parentNode: null });
+    expect((parent as unknown as Record<symbol, unknown>)[Symbol.for('xaendar.page')]).toBeUndefined();
     expect(_createServerRuntime(undefined).parent).not.toBe(parent);
   });
 });

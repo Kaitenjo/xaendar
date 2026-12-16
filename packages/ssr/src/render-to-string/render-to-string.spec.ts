@@ -3,6 +3,7 @@ import type { ComponentRef } from '@xaendar/core';
 import type { Aliased, InputSignal } from '@xaendar/core/signals';
 import type { ServerCompileOptions } from '@xaendar/ssr-compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ServerPage } from '../types/server-page.type';
 import type { ServerRenderFunction } from '../types/server-render-function.type';
 
 await vi.hoisted(async () => {
@@ -614,7 +615,7 @@ describe('renderToString', () => {
     const page = elements.get('page')!;
     const parentOf = (name: string) => elements.get(name)!.parentNode;
 
-    expect(page.parentNode).toEqual({ nodeType: 9, parentNode: null });
+    expect(page.parentNode).toMatchObject({ nodeType: 9, parentNode: null });
     expect(page.shadowRoot).toMatchObject({ nodeType: 11, parentNode: null });
     expect(page.shadowRoot!.host).toBe(page);
     expect(parentOf('projected')).toBe(elements.get('frame'));
@@ -704,6 +705,69 @@ describe('renderToString', () => {
     } finally {
       resetRoot();
     }
+  });
+
+  describe('renderPage', () => {
+    it('gives the page answering 200, without redirection nor title, when its code sets none', async () => {
+      const page = await ssr.renderPage(GreetingElement);
+
+      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, title: undefined });
+    });
+
+    it('gives the initializers of the root the request on the document of the page, and answers what they set, joining their transfer state to the one of the options', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      const signal = new AbortController().signal;
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push({ url: page.url, base: page.base, signal: page.signal });
+        page.status = 302;
+        page.location = '/shop/login';
+        page.title = 'Login';
+        page.state['xaendar.router'] = '{"v":1}';
+      })]);
+
+      try {
+        const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', signal, state: { greeting: 'Hi' } });
+        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal }]);
+        expect(page.status).toBe(302);
+        expect(page.location).toBe('/shop/login');
+        expect(page.title).toBe('Login');
+        expect(page.html).toContain('<script type="application/json" data-xd-state>{"greeting":"Hi","xaendar.router":"{\\"v\\":1}"}</script>');
+      } finally {
+        resetRoot();
+      }
+    });
+
+    it('gives no URL and the root as base when the options give none, and writes the transfer state of the code of the page alone', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push([page.url, page.base, page.signal]);
+        page.state.added = 1;
+      })]);
+
+      try {
+        expect((await ssr.renderPage(GreetingElement)).html).toContain('<script type="application/json" data-xd-state>{"added":1}</script>');
+        expect(pages).toEqual([[undefined, '/', undefined]]);
+      } finally {
+        resetRoot();
+      }
+    });
+
+    it('rejects a key of the transfer state set by both the options and the code of the page', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      provideRoot([provideInitializer(owner => {
+        (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')].state.greeting = 'Hello';
+      })]);
+
+      try {
+        await expect(ssr.renderPage(GreetingElement, undefined, { state: { greeting: 'Hi' } })).rejects.toThrow('The key greeting of the transfer state is set by both the options of the page and its code');
+      } finally {
+        resetRoot();
+      }
+    });
   });
 
   it('disposes of what the providers of the components and of the root of a page created once it is written, or failed', async () => {

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["ssr"],
+  "en": "`renderPage` of `@xaendar/ssr` renders a page as `renderToString` does and gives a `RenderedPage`: its HTML with the status, the redirection and the title its code sets. Its options take the `url` of the request and the `base` of the application, which the document of the page holds with the response, a `ServerPage` under `Symbol.for('xaendar.page')`, for the initializers of the root (`@xaendar/router` renders the route of the URL from there); what its code adds to the transfer state joins the one of the options.",
+  "it": "`renderPage` di `@xaendar/ssr` renderizza una pagina come `renderToString` e restituisce una `RenderedPage`: il suo HTML con lo status, il reindirizzamento e il titolo impostati dal suo codice. Le sue opzioni accettano l'`url` della richiesta e la `base` dell'applicazione, che il documento della pagina tiene insieme alla risposta, una `ServerPage` sotto `Symbol.for('xaendar.page')`, per gli initializer della radice (`@xaendar/router` renderizza da lì la route dell'URL); ciò che il suo codice aggiunge al transfer state si unisce a quello delle opzioni."
+}
