@@ -55,7 +55,7 @@
 | `{ path: 'old/:id', redirectTo: '/new/:id', pathMatch: 'full' }`, `redirectTo` as a function | `{ path: 'old/:id', redirectTo: '/new/:id' }` (always full match, absolute, keeping query, fragment and data); a function → a `canMatch` answering the target |
 | `resolve: { user: userResolver }`, `ResolveFn<User>` | `preload: { user }` with `const user: Preload<User> = ({ params, inject, signal }) => …` (blocking as a resolver; run again when the parameters of the route change, with `force` and on a reload, not for the query: no `runGuardsAndResolvers`) |
 | `ActivatedRoute.data` (the resolved values), `route.snapshot.data` | `router.preloaded()` (the preloads of the routes matched, merged, the innermost winning); static `data` of a route → a constant in the page |
-| `withComponentInputBinding()` | `provideRouter(routes, withComponentInputBinding())`: the query, the parameters, the `data` of the navigation and the preloads into the inputs of the same name, a preload winning (Angular lets the route `data` win); a key gone is written `undefined` |
+| `withComponentInputBinding()`, route values as inputs | none: the router writes no input (it cannot tell the inputs of any custom element); read `router.params()`, `query()`, `preloaded()` from an `@Inject(Router)` accessor, in the template or a `computed` |
 | `NavigationCancel`/`NavigationError` events of a guarded navigation | the outcome of `router.navigate`: `'blocked'`, `'redirected'`, `'cancelled'`, or a rejection with what the guard threw |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |

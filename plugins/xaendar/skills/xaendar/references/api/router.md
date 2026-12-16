@@ -129,8 +129,7 @@ How it works on the Navigation API:
 ### provideRouter, ROUTES
 
 ```ts
-provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider, ...RouterFeature[]]
-withComponentInputBinding(): RouterFeature
+provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]
 const ROUTES: DIToken<readonly Route[]>
 ```
 
@@ -142,8 +141,6 @@ await provideRoot([...provideRouter(routes), CartService]);
 defineRouterOutlet();
 await import('./shell/app-shell.xd.component');
 ```
-
-`withComponentInputBinding()` (Angular's `withComponentInputBinding`) makes the outlets write into the inputs of each page, by the name of the property: the query (first values), then the parameters of its route and its parents, then the `data` when a plain object, then the preloads of its route and its parents, each overriding the ones before (a preload wins). Written before the page connects, then at every navigation keeping it; a key gone is written `undefined`. Only the `@Property`/`@Model` of a component (never its alias, a field, a method or an `@Inject`), or the setters of a plain custom element below `HTMLElement`: anyone can write the query of a link. An input cannot be named `id` (a property of `HTMLElement`): name the parameter of the path as the input (`users/:userId`). Values from the URL are strings.
 
 ### Router (class)
 
@@ -196,4 +193,4 @@ class RouterOutlet extends HTMLElement { depth: number }
 const ROUTER_OUTLET_TAG = 'xd-router-outlet'
 ```
 
-`<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, or its inputs with `withComponentInputBinding()`.
+`<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, not inputs.

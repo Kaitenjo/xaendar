@@ -1,6 +1,6 @@
 {
   "type": "feature",
   "packages": ["claude-plugin"],
-  "en": "The Xaendar skill knows the `preload` of the routes of `@xaendar/router`, `router.preloaded()` and `withComponentInputBinding()`, and maps Angular's resolvers, `ActivatedRoute.data` and `withComponentInputBinding` to them, and the reviewer checks their pitfalls.",
-  "it": "La skill di Xaendar conosce il `preload` delle route di `@xaendar/router`, `router.preloaded()` e `withComponentInputBinding()`, e vi fa corrispondere i resolver, `ActivatedRoute.data` e `withComponentInputBinding` di Angular, e il reviewer ne controlla gli errori tipici."
+  "en": "The Xaendar skill knows the `preload` of the routes of `@xaendar/router` and `router.preloaded()`, and maps Angular's resolvers and `ActivatedRoute.data` to them, and the reviewer checks their pitfalls.",
+  "it": "La skill di Xaendar conosce il `preload` delle route di `@xaendar/router` e `router.preloaded()`, e vi fa corrispondere i resolver e `ActivatedRoute.data` di Angular, e il reviewer ne controlla gli errori tipici."
 }
