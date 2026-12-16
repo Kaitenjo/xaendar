@@ -167,7 +167,7 @@ export class FakeNavigation extends EventTarget {
       navigationType: init.navigationType,
       info: init.info,
       signal: controller.signal,
-      destination: { url, key: destinationKey, getState: () => init.state },
+      destination: { url, key: destinationKey, index: traverse ? init.index! : this.index + Number(init.navigationType === 'push'), getState: () => init.state },
       scroll: () => {
         // as the browser: once its handlers settle, a navigation scrolls no more
         if (over) {

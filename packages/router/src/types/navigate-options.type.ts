@@ -18,4 +18,8 @@ export type NavigateOptions = HrefOptions & {
    * Navigates even to the current URL, creating the elements of the routes again.
    */
   readonly force?: boolean;
+  /**
+   * Animates the navigation with a view transition, or not, whatever the `viewTransitions` option of `provideRouter`.
+   */
+  readonly viewTransition?: boolean;
 };

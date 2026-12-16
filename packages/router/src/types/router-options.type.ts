@@ -16,4 +16,11 @@ export type RouterOptions = {
    * Makes the `document.title` of the title of the routes (`title => \`${title} · Shop\``), the title itself without.
    */
   readonly title?: (title: string) => string;
+  /**
+   * Whether the navigations are animated with `document.startViewTransition` where the browser has it (`false` by
+   * default; `navigate` decides per call with `viewTransition`), the first URL excepted. Its types are
+   * `xd-<navigationType>` (`xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`), plus `xd-back` or `xd-forward` for a
+   * move in the history, for `:active-view-transition-type()` in the CSS.
+   */
+  readonly viewTransitions?: boolean;
 };

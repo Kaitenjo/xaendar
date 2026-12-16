@@ -117,6 +117,10 @@ class Ticket {
    */
   public readonly force: boolean;
   /**
+   * Whether the navigation is animated with a view transition, `undefined` for the option of the router.
+   */
+  public readonly viewTransition: boolean | undefined;
+  /**
    * Fulfils the promise.
    */
   private _resolve!: (outcome: NavigationOutcome) => void;
@@ -129,9 +133,11 @@ class Ticket {
    * Creates the ticket of a navigation.
    *
    * @param force - Whether the navigation creates the elements of the routes again.
+   * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
    */
-  constructor(force: boolean) {
+  constructor(force: boolean, viewTransition: boolean | undefined) {
     this.force = force;
+    this.viewTransition = viewTransition;
     this.promise = new Promise<NavigationOutcome>((resolve, reject) => {
       this._resolve = resolve;
       this._reject = reject;
@@ -182,13 +188,19 @@ class Passed implements Decided {
    * The error page shown.
    */
   public readonly failure: ErrorView | undefined;
+  /**
+   * Whether it is animated with a view transition, `undefined` for the option of the router.
+   */
+  public readonly viewTransition: boolean | undefined;
 
   /**
    * Creates the info of a navigation guarded.
    *
    * @param allowed - What its guards let it show.
+   * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
    */
-  constructor(allowed: Allowed) {
+  constructor(allowed: Allowed, viewTransition?: boolean) {
+    this.viewTransition = viewTransition;
     this.href = allowed.url.href;
     this.match = allowed.match;
     this.preloads = allowed.preloads;
@@ -823,7 +835,7 @@ export class Router {
       return Promise.resolve('same-url');
     }
 
-    const ticket = new Ticket(!!options.force);
+    const ticket = new Ticket(!!options.force, options.viewTransition);
     const finished = finishedOf(navigation.navigate(url.href, {
       state: options.data,
       info: ticket,
@@ -961,7 +973,8 @@ export class Router {
     if (info instanceof Passed && info.href === url.href) {
       // the navigation guarded, issued again: still the one in progress
       const passed = this._begin(url, this._navigating.get()!.navigationType);
-      this._intercept(event, url, () => this._commit(url, data, info.force, signal, info).finally(() => this._end(passed)));
+      const types = this._transition(event, info.viewTransition);
+      this._intercept(event, url, () => this._commit(url, data, info.force, signal, info, types).finally(() => this._end(passed)));
       return;
     }
 
@@ -975,8 +988,9 @@ export class Router {
 
     const pending = this._begin(url, navigationType);
     const end = (): void => this._end(pending);
+    const types = this._transition(event, ticket?.viewTransition);
     if (!this._guarded) {
-      this._intercept(event, url, () => this._commit(url, data, force, signal).finally(end));
+      this._intercept(event, url, () => this._commit(url, data, force, signal, undefined, types).finally(end));
       return;
     }
 
@@ -984,7 +998,7 @@ export class Router {
     const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
     if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
       this._pending = undefined;
-      this._intercept(event, url, () => this._commit(url, data, force, signal, guarded).finally(end));
+      this._intercept(event, url, () => this._commit(url, data, force, signal, guarded, types).finally(end));
       return;
     }
 
@@ -998,7 +1012,27 @@ export class Router {
       return;
     }
 
-    this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller).finally(end));
+    this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller, types).finally(end));
+  }
+
+  /**
+   * Tells whether a navigation is animated with a view transition, and with which types.
+   *
+   * @param event - The event of the navigation.
+   * @param asked - What `navigate` asked, `undefined` for the option of the router.
+   * @returns The types of its view transition, `undefined` for none.
+   */
+  private _transition(event: NavigateEvent, asked: boolean | undefined): readonly string[] | undefined {
+    if (!(asked ?? this._options.viewTransitions)) {
+      return undefined;
+    }
+
+    const type = event.navigationType;
+    if (type !== 'traverse') {
+      return [`xd-${type}`];
+    }
+
+    return [`xd-${type}`, event.destination.index < this._navigation!.currentEntry!.index ? 'xd-back' : 'xd-forward'];
   }
 
   /**
@@ -1088,7 +1122,7 @@ export class Router {
         }
 
         const navigation = this._navigation!;
-        const info = new Passed(result);
+        const info = new Passed(result, ticket?.viewTransition);
         let issued: NavigationResult;
         if (result.redirected) {
           issued = navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info });
@@ -1139,9 +1173,10 @@ export class Router {
    * @param force - Whether the elements of the routes are created again.
    * @param signal - Aborted when another navigation supersedes the move.
    * @param controller - Aborts the guarding when another navigation supersedes it.
+   * @param transition - The types of its view transition, `undefined` for none.
    * @returns A promise fulfilled once over.
    */
-  private async _guardInPlace(guarded: MaybeAsync<Allowed | typeof BLOCKED>, url: URL, data: unknown, force: boolean, signal: AbortSignal, controller: AbortController): Promise<void> {
+  private async _guardInPlace(guarded: MaybeAsync<Allowed | typeof BLOCKED>, url: URL, data: unknown, force: boolean, signal: AbortSignal, controller: AbortController, transition: readonly string[] | undefined): Promise<void> {
     this._inPlace = controller;
     try {
       const result = await guarded;
@@ -1155,7 +1190,7 @@ export class Router {
       } else if (result.redirected) {
         finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch(ignore);
       } else {
-        await this._commit(url, data, force, signal, result);
+        await this._commit(url, data, force, signal, result, transition);
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -1478,10 +1513,12 @@ export class Router {
    * @param signal - Aborted when the navigation is cancelled, absent for the first.
    * @param guarded - The match its guards passed, the values its routes preloaded and the error page shown, matched here
    *   for a table without guards nor preloads.
+   * @param transition - The types of the view transition animating it, `undefined` for none: none either for the first
+   *   URL, nor in a browser without view transitions.
    * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled.
    * @throws {Error} What a loading threw, when no route nor the options give an `errorComponent`.
    */
-  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided): Promise<void> {
+  private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided, transition?: readonly string[]): Promise<void> {
     const path = this._pathOf(url) ?? '/';
     let match = guarded?.match ?? matchRoutes(this._records, path);
     let failure = guarded?.failure;
@@ -1497,6 +1534,36 @@ export class Router {
       ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
     }
 
+    const previous = this._state.get();
+    const show = (): void => this._apply(url, path, data, match, failure, force, guarded);
+    if (!transition || previous === INITIAL_STATE || typeof document.startViewTransition !== 'function') {
+      show();
+      return;
+    }
+
+    // the outlets update in a microtask queued when the state changes, before the new state is captured
+    const update = (): Promise<void> => Promise.resolve(show());
+    const viewTransition = typeof ViewTransition === 'function' && 'types' in ViewTransition.prototype
+      ? document.startViewTransition({ update, types: [...transition] })
+      : document.startViewTransition(update);
+    // skipped (another one starts, the page is hidden), it rejects them: the page is shown all the same
+    viewTransition.ready.catch(ignore);
+    viewTransition.finished.catch(ignore);
+    await viewTransition.updateCallbackDone;
+  }
+
+  /**
+   * Sets the state of a navigation shown, and writes its title to the document.
+   *
+   * @param url - The URL.
+   * @param path - Its path.
+   * @param data - The data of its history entry.
+   * @param match - What it shows.
+   * @param failure - The error page shown.
+   * @param force - Whether the elements of the routes are created again.
+   * @param guarded - The values its routes preloaded.
+   */
+  private _apply(url: URL, path: string, data: unknown, match: RouteMatch, failure: ErrorView | undefined, force: boolean, guarded: Decided | undefined): void {
     const { reloads } = this._state.get();
     this._state.set({
       href: url.href,
