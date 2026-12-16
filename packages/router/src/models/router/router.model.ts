@@ -10,6 +10,7 @@ import type { GuardContext, GuardInject, GuardResult, MaybeAsync, RedirectComman
 import type { HrefOptions } from '../../types/href-options.type';
 import type { NavigateOptions } from '../../types/navigate-options.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
+import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
 
@@ -323,6 +324,17 @@ export const RELOADS: unique symbol = Symbol('reloads');
 export const ELEMENTS: unique symbol = Symbol('elements');
 
 /**
+ * Whether two navigations in progress are the same: a navigation issued again once guarded stays the one in progress.
+ *
+ * @param a - A navigation in progress, or none.
+ * @param b - Another one, or none.
+ * @returns Whether they are.
+ */
+function samePending(a: PendingNavigation | null, b: PendingNavigation | null): boolean {
+  return a?.url === b?.url && a?.navigationType === b?.navigationType;
+}
+
+/**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
  */
 const INITIAL_STATE: RouterState = Object.freeze({
@@ -414,6 +426,11 @@ export class Router {
    */
   public readonly preloaded: Getter<Readonly<Record<string, unknown>>>;
   /**
+   * The navigation the router handles, from its start to its page shown (guards, preloads and lazy routes included),
+   * `null` once it ends, refused, failed or superseded: for a progress bar or `aria-busy`.
+   */
+  public readonly navigating: Getter<PendingNavigation | null>;
+  /**
    * The elements the outlets show, by the record of their route.
    */
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
@@ -442,6 +459,10 @@ export class Router {
    * The state after the last navigation.
    */
   private readonly _state = new Signal.State<RouterState>(INITIAL_STATE);
+  /**
+   * The navigation in progress, a new object for each: ended only by its own end, never by the end of one it superseded.
+   */
+  private readonly _navigating = new Signal.State<PendingNavigation | null>(null);
   /**
    * The Navigation API of the document, once started.
    */
@@ -499,6 +520,8 @@ export class Router {
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
     this.preloaded = () => preloaded.get();
+    const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
+    this.navigating = () => navigating.get();
   }
 
   /**
@@ -533,8 +556,10 @@ export class Router {
     const entry = navigation.currentEntry!;
     const url = new URL(entry.url!);
     const data = entry.getState();
+    const pending = this._begin(url, 'initial');
+    const end = (): void => this._end(pending);
     if (!this._guarded) {
-      return this._commit(url, data, false);
+      return this._commit(url, data, false).finally(end);
     }
 
     const controller = this._pending = new AbortController();
@@ -563,7 +588,31 @@ export class Router {
           throw error;
         }
       }
-    );
+    ).finally(end);
+  }
+
+  /**
+   * Tells a navigation is in progress.
+   *
+   * @param url - Its destination.
+   * @param navigationType - How it happens.
+   * @returns The navigation in progress, which `_end` takes.
+   */
+  private _begin(url: URL, navigationType: NavigationType | 'initial'): PendingNavigation {
+    const pending: PendingNavigation = { url: url.href, path: this._pathOf(url) ?? '/', navigationType };
+    this._navigating.set(pending);
+    return pending;
+  }
+
+  /**
+   * Tells a navigation is over, unless another one superseded it.
+   *
+   * @param pending - The navigation, as `_begin` gave it.
+   */
+  private _end(pending: PendingNavigation): void {
+    if (this._navigating.get() === pending) {
+      this._navigating.set(null);
+    }
   }
 
   /**
@@ -651,6 +700,7 @@ export class Router {
   public [Symbol.dispose](): void {
     this._pending?.abort();
     this._pending = undefined;
+    this._navigating.set(null);
     this._navigation?.removeEventListener('navigate', this._listener);
     this._navigation = undefined;
   }
@@ -721,7 +771,9 @@ export class Router {
 
     const data = event.destination.getState();
     if (info instanceof Passed && info.href === url.href) {
-      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info) });
+      // the navigation guarded, issued again: still the one in progress
+      const passed = this._begin(url, this._navigating.get()!.navigationType);
+      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info).finally(() => this._end(passed)) });
       return;
     }
 
@@ -733,8 +785,10 @@ export class Router {
       return;
     }
 
+    const pending = this._begin(url, navigationType);
+    const end = (): void => this._end(pending);
     if (!this._guarded) {
-      event.intercept({ handler: () => this._commit(url, data, force, signal) });
+      event.intercept({ handler: () => this._commit(url, data, force, signal).finally(end) });
       return;
     }
 
@@ -742,7 +796,7 @@ export class Router {
     const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
     if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
       this._pending = undefined;
-      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded) });
+      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded).finally(end) });
       return;
     }
 
@@ -752,11 +806,11 @@ export class Router {
         ticket.deferred = true;
       }
 
-      this._settle(guarded, ticket, controller, navigationType, event.destination.key);
+      this._settle(guarded, ticket, controller, navigationType, event.destination.key, end);
       return;
     }
 
-    event.intercept({ handler: () => this._guardInPlace(guarded, url, data, force, signal, controller) });
+    event.intercept({ handler: () => this._guardInPlace(guarded, url, data, force, signal, controller).finally(end) });
   }
 
   /**
@@ -768,10 +822,14 @@ export class Router {
    * @param controller - Aborted when another navigation supersedes it.
    * @param type - The type of the navigation.
    * @param key - The key of the history entry a move in the history goes to.
+   * @param end - Tells the navigation is over.
    */
-  private _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string): void {
+  private _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string, end: () => void): void {
     const { signal } = controller;
-    signal.addEventListener('abort', () => ticket?.settle('cancelled'), { once: true });
+    signal.addEventListener('abort', () => {
+      ticket?.settle('cancelled');
+      end();
+    }, { once: true });
     Promise.resolve(guarded).then(
       result => {
         if (signal.aborted) {
@@ -781,6 +839,7 @@ export class Router {
         this._pending = undefined;
         if (result === BLOCKED) {
           ticket?.settle('blocked');
+          end();
           return;
         }
 
@@ -807,7 +866,7 @@ export class Router {
               ticket?.fail(error);
             }
           }
-        );
+        ).finally(end);
       },
       (error: unknown) => {
         if (signal.aborted) {
@@ -815,6 +874,7 @@ export class Router {
         }
 
         this._pending = undefined;
+        end();
         if (ticket) {
           ticket.fail(error);
         } else {

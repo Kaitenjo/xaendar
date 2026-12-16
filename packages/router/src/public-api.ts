@@ -8,6 +8,7 @@ export type { Getter } from './types/getter.type';
 export type { HrefOptions } from './types/href-options.type';
 export type { NavigateOptions } from './types/navigate-options.type';
 export type { NavigationOutcome } from './types/navigation-outcome.type';
+export type { PendingNavigation } from './types/pending-navigation.type';
 export type { QueryHandling } from './types/query-handling.type';
 export type { QueryInput, QueryValue } from './types/query-input.type';
 export { provideRouter } from './utils/provide-router/provide-router.utils';
