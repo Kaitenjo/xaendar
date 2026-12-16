@@ -226,7 +226,7 @@ const throwNotFound = (): never => { throw notFound(); };
 
 ### Scroll, focus, announcements
 
-Built in, nothing to configure: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives `document.title` (else the path) after each navigation changing the path (not the first URL, a query or a fragment); `announce: false` turns it off.
+Built in, nothing to configure: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); `announce: false` turns it off.
 
 ### Titles and meta
 
