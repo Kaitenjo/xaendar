@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["build-tools"],
+  "en": "The dev server answers what `render(url)` of the server entry returns: besides the HTML, a `RenderedPage` of `@xaendar/common` (as `renderPage` of `@xaendar/ssr` gives it) is answered with its status and its title in place of the `<title>` of `index.html`, and a redirect with its `Location` and no body.",
+  "it": "Il dev server risponde ciò che restituisce `render(url)` dell'entry del server: oltre all'HTML, una `RenderedPage` di `@xaendar/common` (come la dà `renderPage` di `@xaendar/ssr`) riceve come risposta il suo status e il suo titolo al posto del `<title>` di `index.html`, e un redirect il suo `Location` senza corpo."
+}

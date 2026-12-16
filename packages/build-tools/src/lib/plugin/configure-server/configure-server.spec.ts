@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RenderedPage } from '@xaendar/common';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 vi.mock('@xaendar/language-core', async (importOriginal) => {
@@ -182,7 +183,7 @@ describe('createConfigureServerHook()', () => {
     /**
      * Configures a dev server whose entry renders the page with the given function, returning the middleware the plugin adds.
      */
-    function configure(render: ((url: string) => Promise<string>) | undefined) {
+    function configure(render: ((url: string) => Promise<string | RenderedPage>) | undefined) {
       const middlewares = new Array<(request: unknown, response: unknown, next: unknown) => Promise<void>>();
       const server = {
         config: { logger: {}, root: '/project/src' },
@@ -224,6 +225,30 @@ describe('createConfigureServerHook()', () => {
       expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script></head><body><app-root>/about</app-root></body></html>');
       expect(next).not.toHaveBeenCalled();
+    });
+
+    it('answers the status and the title of the page the entry renders', async () => {
+      vi.mocked(readFile).mockResolvedValue('<html><head><title>App</title></head><body><!--xd-ssr--></body></html>' as never);
+      const { request } = configure(async () => ({ html: '<missing-page></missing-page>', status: 404, title: 'Not found · Shop' }));
+
+      const { response } = await request('GET', 'text/html');
+
+      expect(response.statusCode).toBe(404);
+      expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html');
+      expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script><title>Not found · Shop</title></head><body><missing-page></missing-page></body></html>');
+    });
+
+    it('answers 200 for a page without status, and a redirect with its location and no body', async () => {
+      const { request } = configure(async url => url === '/old' ? { html: '', status: 302, location: '/new?from=old' } : { html: '<app-root></app-root>' });
+
+      const page = await request('GET', 'text/html');
+      const redirect = await request('GET', 'text/html', '/old');
+
+      expect(page.response.statusCode).toBe(200);
+      expect(redirect.response.statusCode).toBe(302);
+      expect(redirect.response.setHeader).toHaveBeenCalledWith('Location', '/new?from=old');
+      expect(redirect.response.setHeader).not.toHaveBeenCalledWith('Content-Type', 'text/html');
+      expect(redirect.response.end).toHaveBeenCalledWith();
     });
 
     it('marks the dev server on globalThis before evaluating the entry, which provideRoot reads', async () => {
