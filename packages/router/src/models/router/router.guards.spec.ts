@@ -689,6 +689,27 @@ describe('Router guards', () => {
       expect(guard.mock.calls[0][0]).toMatchObject({ navigationType: 'initial', from: { url: '/', path: '/', params: {} } });
     });
 
+    it('runs no guard nor preload for a current URL out of the base, showing no route, then guards the next one', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      try {
+        const guard = vi.fn<CanActivate>(async () => true);
+        const preload = vi.fn(() => 'value');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }, { path: 'users/:id', component: UserPage, canActivate: [guard] }], '/elsewhere');
+        expect(router.matches()).toEqual([]);
+        expect(router.navigating()).toBeNull();
+        expect(guard).not.toHaveBeenCalled();
+        expect(preload).not.toHaveBeenCalled();
+        expect(await router.navigate('/users/1')).toBe('done');
+        expect(router.path()).toBe('/users/1');
+        expect(navigation.entries.at(-1)!.url).toBe(`${ORIGIN}/app/users/1`);
+        expect(guard.mock.calls[0][0]).toMatchObject({ navigationType: 'push', path: '/users/1' });
+      } finally {
+        base.remove();
+      }
+    });
+
     it('shows no route for a current URL its guards refuse', async () => {
       const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [() => false] }], '/users/1');
       expect(router.path()).toBe('/users/1');

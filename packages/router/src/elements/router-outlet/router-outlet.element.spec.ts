@@ -247,6 +247,19 @@ describe('RouterOutlet', () => {
       expect(removals).toEqual([true]);
     });
 
+    it('removes what it holds for a page out of the base, which shows no route', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      try {
+        const { router, outlet } = await serve('/elsewhere', document.createElement('p'));
+        expect(router.matches()).toEqual([]);
+        expect(outlet.childNodes.length).toBe(0);
+      } finally {
+        base.remove();
+      }
+    });
+
     it('adopts an element starting no hydration, and the element of an error page', async () => {
       const plain = new UserPage();
       expect((await serve('/users/1', plain)).outlet.firstElementChild).toBe(plain);

@@ -811,6 +811,11 @@ export class Router {
     const data = entry.getState();
     const pending = this._begin(url, 'initial');
     const end = (): void => this._end(pending);
+    // a page out of the base shows no route, as on the server: its links into the base are navigations as any
+    if (this._pathOf(url) === undefined) {
+      return this._commit(url, data, false, undefined, NOTHING).finally(end);
+    }
+
     if (!this._guarded) {
       return this._commit(url, data, false).finally(end);
     }
@@ -911,7 +916,6 @@ export class Router {
    */
   private _transferred(url: URL, data: unknown): Decided | undefined {
     const transfer = data === undefined ? readTransfer(document) : undefined;
-    // an URL out of the base has no path, never the one transferred
     const path = this._pathOf(url)!;
     if (!transfer || transfer.base !== this._base || transfer.path !== path || transfer.search !== url.search) {
       return undefined;

@@ -116,12 +116,14 @@ describe('Router', () => {
       }
     });
 
-    it('shows the root for a current URL out of the base', async () => {
+    it('shows no route for a current URL out of the base, as on the server', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;
       document.head.append(base);
       const router = await start('/elsewhere/users/1');
       expect(router.path()).toBe('/');
+      expect(router.matches()).toEqual([]);
+      expect(router.navigating()).toBeNull();
     });
   });
 
