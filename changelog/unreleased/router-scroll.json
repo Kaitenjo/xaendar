@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`@xaendar/router` scrolls once the page of a navigation is shown: to the element of the fragment, found in the open shadow roots too, which the browser misses; to the scroll restored for back, forward and reloads; to the top otherwise. It also announces each page whose path changed to screen readers, through a polite live region receiving the `document.title` (else the path), unless `provideRouter(routes, { announce: false })`.",
+  "it": "`@xaendar/router` scorre la pagina una volta mostrata quella di una navigazione: fino all'elemento del fragment, cercato anche negli shadow root aperti, che il browser non trova; fino alla posizione ripristinata per indietro, avanti e ricaricamenti; in cima negli altri casi. Inoltre annuncia agli screen reader ogni pagina il cui path cambia, con una regione live `polite` che riceve il `document.title` (altrimenti il path), salvo `provideRouter(routes, { announce: false })`."
+}

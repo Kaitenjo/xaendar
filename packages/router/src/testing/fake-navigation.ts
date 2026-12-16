@@ -56,6 +56,10 @@ export class FakeNavigation extends EventTarget {
    */
   public intercepted: FakeInterceptOptions | undefined;
   /**
+   * The URLs of the navigations whose `event.scroll()` was called, in order.
+   */
+  public scrolls: string[] = [];
+  /**
    * The count of the keys given.
    */
   private _keys = 0;
@@ -152,6 +156,7 @@ export class FakeNavigation extends EventTarget {
     this._running?.abort(new DOMException('Superseded', 'AbortError'));
     const controller = this._running = new AbortController();
     const handlers: (() => Promise<void>)[] = [];
+    let over = false;
     const traverse = init.navigationType === 'traverse';
     const destinationKey = traverse ? this.entries[init.index!].key : '';
     const event = Object.assign(new Event('navigate', { cancelable: init.cancelable ?? !traverse }), {
@@ -163,6 +168,14 @@ export class FakeNavigation extends EventTarget {
       info: init.info,
       signal: controller.signal,
       destination: { url, key: destinationKey, getState: () => init.state },
+      scroll: () => {
+        // as the browser: once its handlers settle, a navigation scrolls no more
+        if (over) {
+          throw new DOMException('Finished', 'InvalidStateError');
+        }
+
+        this.scrolls.push(url);
+      },
       intercept: (options: FakeInterceptOptions = {}) => {
         this.intercepted = options;
         if (options.handler) {
@@ -186,6 +199,7 @@ export class FakeNavigation extends EventTarget {
     }
 
     const finished = Promise.all(handlers.map(handler => handler())).then(() => {
+      over = true;
       if (controller.signal.aborted) {
         throw controller.signal.reason;
       }

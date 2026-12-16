@@ -7,4 +7,9 @@ export type RouterOptions = {
    * of its parents: without it, the navigation fails (`navigate` rejects, a link reports the error).
    */
   readonly errorComponent?: CustomElementConstructor;
+  /**
+   * Whether a screen reader is told the page shown after each navigation changing the path (`true` by default): a
+   * polite live region, visually hidden, receives the `document.title`, else the path.
+   */
+  readonly announce?: boolean;
 };

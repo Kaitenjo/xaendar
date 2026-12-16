@@ -444,6 +444,49 @@ const INITIAL_STATE: RouterState = Object.freeze({
 });
 
 /**
+ * The style hiding the live region announcing the pages, read by screen readers only.
+ */
+const VISUALLY_HIDDEN = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+
+/**
+ * Finds an element by its `id` in a document or a shadow root, then in the open shadow roots it holds, at any depth: the
+ * browser looks for the fragment of an URL in the document only.
+ *
+ * @param root - The document or the shadow root.
+ * @param id - The `id`.
+ * @returns The element, `null` when none has it.
+ */
+function findById(root: Document | ShadowRoot, id: string): Element | null {
+  const found = root.getElementById(id);
+  if (found) {
+    return found;
+  }
+
+  for (const element of root.querySelectorAll('*')) {
+    const inner = element.shadowRoot && findById(element.shadowRoot, id);
+    if (inner) {
+      return inner;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Decodes the fragment of an URL, as the browser does to find its element.
+ *
+ * @param fragment - The fragment, without its `#`.
+ * @returns It decoded, as written when its encoding is invalid.
+ */
+function decodeFragment(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
+}
+
+/**
  * Removes the slashes around a path.
  *
  * @param path - The path.
@@ -578,6 +621,10 @@ export class Router {
    * The path of the base of the application, ending with `/` (`/` for none).
    */
   private _base = '/';
+  /**
+   * The live region announcing the pages, once created.
+   */
+  private _announcer: HTMLElement | undefined;
   /**
    * Handles the `navigate` events of the document.
    */
@@ -818,6 +865,8 @@ export class Router {
     this._pending?.abort();
     this._pending = undefined;
     this._navigating.set(null);
+    this._announcer?.remove();
+    this._announcer = undefined;
     this._navigation?.removeEventListener('navigate', this._listener);
     this._navigation = undefined;
   }
@@ -890,7 +939,7 @@ export class Router {
     if (info instanceof Passed && info.href === url.href) {
       // the navigation guarded, issued again: still the one in progress
       const passed = this._begin(url, this._navigating.get()!.navigationType);
-      event.intercept({ handler: () => this._commit(url, data, info.force, signal, info).finally(() => this._end(passed)) });
+      this._intercept(event, url, () => this._commit(url, data, info.force, signal, info).finally(() => this._end(passed)));
       return;
     }
 
@@ -905,7 +954,7 @@ export class Router {
     const pending = this._begin(url, navigationType);
     const end = (): void => this._end(pending);
     if (!this._guarded) {
-      event.intercept({ handler: () => this._commit(url, data, force, signal).finally(end) });
+      this._intercept(event, url, () => this._commit(url, data, force, signal).finally(end));
       return;
     }
 
@@ -913,7 +962,7 @@ export class Router {
     const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
     if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
       this._pending = undefined;
-      event.intercept({ handler: () => this._commit(url, data, force, signal, guarded).finally(end) });
+      this._intercept(event, url, () => this._commit(url, data, force, signal, guarded).finally(end));
       return;
     }
 
@@ -927,7 +976,63 @@ export class Router {
       return;
     }
 
-    event.intercept({ handler: () => this._guardInPlace(guarded, url, data, force, signal, controller).finally(end) });
+    this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller).finally(end));
+  }
+
+  /**
+   * Intercepts a navigation, scrolling once its page is shown, as `_show` does.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @param commit - Shows its page.
+   */
+  private _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>): void {
+    event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit) });
+  }
+
+  /**
+   * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
+   * once the outlets updated and announces the page. A move in the history and a reload get the scroll the browser
+   * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
+   * page (or the fragment the browser finds, a named anchor). The page is announced when the path changed.
+   *
+   * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws.
+   *
+   * @param event - The event of the navigation.
+   * @param url - Its destination.
+   * @param commit - Shows its page.
+   * @returns A promise fulfilled once over.
+   */
+  private async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>): Promise<void> {
+    const from = this._state.get();
+    if (from !== INITIAL_STATE && this._options.announce !== false && !this._announcer) {
+      // in the document before it speaks, which a live region needs
+      const announcer = this._announcer = document.createElement('div');
+      announcer.setAttribute('aria-live', 'polite');
+      announcer.setAttribute('aria-atomic', 'true');
+      announcer.style.cssText = VISUALLY_HIDDEN;
+      document.body.append(announcer);
+    }
+
+    await commit();
+    const state = this._state.get();
+    if (event.signal.aborted || state === from) {
+      return;
+    }
+
+    // the outlets update in a microtask queued when the state changed
+    await Promise.resolve();
+    const id = decodeFragment(url.hash.slice(1));
+    const target = event.navigationType !== 'traverse' && event.navigationType !== 'reload' && id ? findById(document, id) : null;
+    if (target) {
+      target.scrollIntoView();
+    } else {
+      event.scroll();
+    }
+
+    if (this._announcer && state.path !== from.path) {
+      this._announcer.textContent = document.title || state.path;
+    }
   }
 
   /**
