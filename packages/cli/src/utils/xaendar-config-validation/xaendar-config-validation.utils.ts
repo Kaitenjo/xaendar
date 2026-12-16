@@ -31,10 +31,19 @@ const SSR_ENTRY: ConfigRule = {
   required: true
 };
 const BOOLEAN: ConfigRule = { kind: 'value', expected: 'true or false', test: value => typeof value === 'boolean' };
-const STRINGS: ConfigRule = {
+/**
+ * Tells whether a value is an array of strings.
+ *
+ * @param value - The value.
+ * @returns `true` for an array holding only strings.
+ */
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
+const STRINGS: ConfigRule = { kind: 'value', expected: 'an array of strings', test: isStrings };
+// The routes to prerender, or `true` for the route table of the entry
+const PRERENDER: ConfigRule = {
   kind: 'value',
-  expected: 'an array of strings',
-  test: value => Array.isArray(value) && value.every(item => typeof item === 'string')
+  expected: 'an array of strings, or true for every route of the table the entry exports',
+  test: value => value === true || isStrings(value)
 };
 const STYLE: ConfigRule = {
   kind: 'value',
@@ -62,7 +71,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     styles: STRINGS,
     ssr: {
       kind: 'object',
-      fields: { entry: SSR_ENTRY, prerender: STRINGS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
+      fields: { entry: SSR_ENTRY, prerender: PRERENDER, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
     },
     libs: {
       kind: 'record',

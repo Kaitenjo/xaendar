@@ -44,7 +44,7 @@ describe('readXaendarConfig()', () => {
     expect(error.mock.lastCall?.[0]).toContain('JSON');
     writeFileSync(path, JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: '/about' } }));
     expect(() => readXaendarConfig()).toThrow('process.exit');
-    expect(error).toHaveBeenLastCalledWith(`✖  Invalid ssr.prerender in ${path}: expected an array of strings.`);
+    expect(error).toHaveBeenLastCalledWith(`✖  Invalid ssr.prerender in ${path}: expected an array of strings, or true for every route of the table the entry exports.`);
   });
 
   it('exits, naming the file and the field, when the entry of the server is written with the extension of its module', () => {

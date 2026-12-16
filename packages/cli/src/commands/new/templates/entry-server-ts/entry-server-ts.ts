@@ -42,5 +42,12 @@ const RENDER_TIMEOUT = 10_000;
 export function render(url: string): Promise<RenderedPage> {
   return renderPage(${componentClassName}, undefined, { url, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
+
+/*
+  With "prerender": true in the ssr of xaendar.json, xd prerender renders every route of the table of @xaendar/router
+  this module exports as \`routes\` (export { routes } from './app.routes'), the \`:name\` segments filled by the
+  functions it exports as \`prerenderParams\`, by pattern:
+  export const prerenderParams = { '/products/:id': async () => (await listProducts()).map(({ id }) => ({ id })) };
+*/
 `;
 }

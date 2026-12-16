@@ -1315,7 +1315,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  Invalid ssr.prerender in <path>: expected an array of strings.',
+    message: '✖  Invalid ssr.prerender in <path>: expected an array of strings, or true for every route of the table the entry exports.',
     page: 'tools/cli'
   },
   {
@@ -1341,6 +1341,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'CLI',
     message: '✖  src/entry-server does not export render(url): export the function rendering a page on the server.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /broken answers 503: fix the error of its page.',
     page: 'tools/ssr/overview'
   },
   {

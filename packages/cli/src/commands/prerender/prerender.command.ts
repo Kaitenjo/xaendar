@@ -1,4 +1,4 @@
-import { fillPageTemplate, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
 import { Command } from 'commander';
 import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
+import { findPrerenderPaths, hasNotFoundRoute, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
@@ -23,6 +24,29 @@ export function prerenderCommand(): Command {
 }
 
 /**
+ * The path `xd prerender` renders to write `404.html`, which no route of a table names but a `**` one.
+ */
+const NOT_FOUND_PATH = '/__xd-not-found__';
+
+/**
+ * What the entry of the server exports for `xd prerender`.
+ */
+type ServerEntry = {
+  /**
+   * Renders a page.
+   */
+  readonly render?: (url: string) => Promise<string | RenderedPage>;
+  /**
+   * The route table of `@xaendar/router`, read with `"prerender": true`.
+   */
+  readonly routes?: unknown;
+  /**
+   * The parameters of its patterns (see `PrerenderParams`).
+   */
+  readonly prerenderParams?: PrerenderParams;
+};
+
+/**
  * Builds the project and renders each route its `xaendar.json` lists (`"ssr": { "prerender": ["/", "/about"] }`, `/`
  * by default) into an HTML file of the build of the browser: its `index.html`, with the HTML `render(route)` of the
  * entry of the server returns in place of `<!--xd-ssr-->` (and the title of a `RenderedPage` in place of its own), written as the `index.html` of the folder of the route, so
@@ -33,9 +57,16 @@ export function prerenderCommand(): Command {
  * with the hashes of its inline `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no
  * `'unsafe-inline'`.
  *
+ * With `"prerender": true`, the routes are the paths of the route table the entry exports as `routes`
+ * (`findPrerenderPaths`), the `:name` segments filled by the functions it exports as `prerenderParams`, a pattern without
+ * one left out with a warning; with a `**` route at the first level, a path no route names renders `404.html` at the root
+ * of the build, when it answers 404. A page redirecting (a `RenderedPage` with a 3xx status and a `location`) is written
+ * as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is written with a warning; a 5xx stops
+ * the command.
+ *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), or its entry does not export `render`.
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -60,14 +91,32 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
-  const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await import(pathToFileURL(builtEntry).href)).render;
+  const entry = await import(pathToFileURL(builtEntry).href) as ServerEntry;
+  const render = entry.render;
   if (!render) {
     console.error(`✖  ${ssr.entry} does not export render(url): export the function rendering a page on the server.`);
     process.exit(1);
   }
 
+  let listed = ssr.prerender ?? ['/'];
+  let notFound = false;
+  if (listed === true) {
+    if (!Array.isArray(entry.routes)) {
+      console.error(`✖  ${ssr.entry} does not export routes, which "prerender": true reads: export the route table of the application.`);
+      process.exit(1);
+    }
+
+    const { paths, skipped } = await findPrerenderPaths(entry.routes, entry.prerenderParams ?? {});
+    for (const pattern of skipped) {
+      console.warn(`⚠  ${pattern} has no function in the prerenderParams ${ssr.entry} exports: its pages are not prerendered.`);
+    }
+
+    listed = [...paths];
+    notFound = hasNotFoundRoute(entry.routes);
+  }
+
   // The entry gets the path the servers give it, starting with a single slash
-  const routes = (ssr.prerender ?? ['/']).map(route => toSameOriginPath(route));
+  const routes = listed.map(route => toSameOriginPath(route));
   const files = routes.map(route => resolve(clientDir, `.${toFilePath(route)}`, 'index.html'));
   const escaping = routes.find((_route, index) => !isInside(clientDir, files[index]));
   if (escaping) {
@@ -86,11 +135,44 @@ async function prerender(): Promise<void> {
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
-    await mkdir(dirname(file), { recursive: true });
-    const page = fillPageTemplate(template, SSR_OUTLET, toRenderedPage(await render(route)));
-    await writeFile(file, ssr.csp ? writeContentSecurityPolicy(page, ssr.csp) : page);
+    const page = toRenderedPage(await render(route));
+    const status = page.status ?? 200;
+    if (status >= 500) {
+      console.error(`✖  The route ${route} answers ${status}: fix the error of its page.`);
+      process.exit(1);
+    }
+
+    if (status >= 400 && !isRedirectPage(page)) {
+      console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
+    }
+
+    await writePage(file, template, page, ssr.csp);
     console.log(`✔  ${route} → ${file}`);
   }
+
+  if (notFound) {
+    const page = toRenderedPage(await render(NOT_FOUND_PATH));
+    if (page.status === 404) {
+      const file = resolve(clientDir, '404.html');
+      await writePage(file, template, page, ssr.csp);
+      console.log(`✔  404 → ${file}`);
+    }
+  }
+}
+
+/**
+ * Writes a page into its file: a redirect as a page sending the browser to its location, any other page into the
+ * template, with the policy of the project.
+ *
+ * @param file - The file.
+ * @param template - The `index.html` of the build.
+ * @param page - The page.
+ * @param csp - The `Content-Security-Policy` of the project.
+ */
+async function writePage(file: string, template: string, page: RenderedPage, csp: string | undefined): Promise<void> {
+  const html = isRedirectPage(page) ? writeRedirectPage(page.location) : fillPageTemplate(template, SSR_OUTLET, page);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, csp ? writeContentSecurityPolicy(html, csp) : html);
 }
 
 /**

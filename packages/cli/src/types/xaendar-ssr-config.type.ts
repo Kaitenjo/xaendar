@@ -8,9 +8,11 @@ export type XaendarSsrConfig = {
    */
   entry: string;
   /**
-   * The routes `xd prerender` renders into HTML files. Defaults to `['/']`.
+   * The routes `xd prerender` renders into HTML files, `['/']` by default; `true` for every route of the table the entry
+   * exports as `routes` (the paths of its `:name` segments from the functions it exports as `prerenderParams`, by
+   * pattern), and its `404.html` from a `**` route.
    */
-  prerender?: string[];
+  prerender?: string[] | true;
   /**
    * The `Content-Security-Policy` `xd prerender` writes into each page, as a `<meta http-equiv>` first in its `<head>`,
    * adding to `script-src` and `style-src` (and to `script-src-elem` and `style-src-elem` when it declares them) the

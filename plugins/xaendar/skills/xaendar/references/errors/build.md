@@ -266,10 +266,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A xaendar.json that is not JSON: a comma after its last field, a comment, a name without quotes. The message of JSON.parse tells where it stops being JSON.
 - **Fix:** Fix the file at the line and column the message gives.
 
-### `✖  Invalid ssr.prerender in <path>: expected an array of strings.`
+### `✖  Invalid ssr.prerender in <path>: expected an array of strings, or true for every route of the table the entry exports.`
 
 - **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
-- **Fix:** Give the field a value of its type: "prerender": ["/about"].
+- **Fix:** Give the field a value of its type: "prerender": ["/about"], or true for the route table of the entry.
 
 ### `✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.`
 
@@ -295,6 +295,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** xd prerender with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
+
+### `✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.`
+
+- **Cause:** xd prerender with "prerender": true in the ssr of xaendar.json, whose entry of the server does not export the route table: the export missing, or not an array.
+- **Fix:** Export from the entry the route table of @xaendar/router as routes (export { routes } from './app.routes'), or list the paths to prerender in "prerender".
+
+### `✖  The route /broken answers 503: fix the error of its page.`
+
+- **Cause:** xd prerender rendered a page answering a server error: its route showing an error page for an error that is not notFound(), or the entry setting the status. The pages written before it stay.
+- **Fix:** Fix the error of the page, often a preload failing at build time (an API not reachable), then run xd prerender again.
 
 ### `✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`
 

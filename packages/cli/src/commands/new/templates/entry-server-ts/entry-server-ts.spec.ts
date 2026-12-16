@@ -23,4 +23,11 @@ describe('entryServerTs()', () => {
 
     expect(content).toContain('const RENDER_TIMEOUT = 10_000;');
   });
+
+  it('tells how to prerender the route table of the application', () => {
+    const content = entryServerTs('my-app-root');
+
+    expect(content).toContain('With "prerender": true in the ssr of xaendar.json');
+    expect(content).toContain('export const prerenderParams = { \'/products/:id\': async () => (await listProducts()).map(({ id }) => ({ id })) };');
+  });
 });

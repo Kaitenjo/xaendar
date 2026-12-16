@@ -34,12 +34,14 @@ describe('validateXaendarConfig()', () => {
     };
 
     expect(validateXaendarConfig(config, PATH)).toBe(config);
+    expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server', prerender: true } }, PATH)).toEqual({ ssr: { entry: 'src/entry-server', prerender: true } });
     expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} }, PATH)).toEqual({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} });
     expect(error).not.toHaveBeenCalled();
   });
 
   it.each([
-    [{ ssr: { entry: 'src/entry-server', prerender: '/about' } }, 'Invalid ssr.prerender', 'an array of strings'],
+    [{ ssr: { entry: 'src/entry-server', prerender: '/about' } }, 'Invalid ssr.prerender', 'an array of strings, or true for every route of the table the entry exports'],
+    [{ ssr: { entry: 'src/entry-server', prerender: false } }, 'Invalid ssr.prerender', 'an array of strings, or true for every route of the table the entry exports'],
     [{ styles: 'src/theme.css' }, 'Invalid styles', 'an array of strings'],
     [{ customElements: ['sl-*', 1] }, 'Invalid customElements', 'an array of strings'],
     [{ strictEvents: 'false' }, 'Invalid strictEvents', 'true or false'],

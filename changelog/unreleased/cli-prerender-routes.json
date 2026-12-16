@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["cli"],
+  "en": "`\"prerender\": true` in the `ssr` of `xaendar.json` makes `xd prerender` render every route of the table of `@xaendar/router` the server entry exports as `routes`, the `:name` segments filled by the functions it exports as `prerenderParams` (by pattern, a pattern without one left out with a warning), and `404.html` from a `**` route answering 404. A page redirecting is written as a page sending the browser to its location, a page answering 4xx is written with a warning, a 5xx stops the command.",
+  "it": "`\"prerender\": true` nell'`ssr` di `xaendar.json` fa renderizzare a `xd prerender` ogni route della tabella di `@xaendar/router` che l'entry del server esporta come `routes`, i segmenti `:name` riempiti dalle funzioni che esporta come `prerenderParams` (per pattern; un pattern senza funzione viene saltato con un avviso), e `404.html` da una route `**` che risponde 404. Una pagina che fa redirect viene scritta come una pagina che manda il browser alla sua location, una pagina che risponde 4xx viene scritta con un avviso, un 5xx ferma il comando."
+}

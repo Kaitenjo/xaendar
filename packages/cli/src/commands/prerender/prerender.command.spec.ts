@@ -204,4 +204,89 @@ describe('prerenderCommand()', () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith('✖  src/entry-server does not export render(url): export the function rendering a page on the server.');
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
+
+  describe('the route table of the entry', () => {
+    /**
+     * Writes an entry rendering the pages of a small application: a 404 for the paths no route names, a redirect, a
+     * page answering 410 and one failing.
+     *
+     * @param exports - The code of the exports besides `render`.
+     */
+    const writeEntry = (exports: string) => writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `
+      export function render(url) {
+        const path = url.split('?')[0];
+        if (path === '/old') return { html: '', status: 302, location: '/about' };
+        if (path === '/gone') return { html: '<gone-page></gone-page>', status: 410 };
+        if (path === '/broken') return { html: '', status: 503 };
+        if (['/', '/about', '/users/1', '/users/a%20b', '/old'].includes(path)) return { html: '<app-root>' + path + '</app-root>', title: path };
+        return { html: '<missing-page></missing-page>', status: NOT_FOUND };
+      }
+      const NOT_FOUND = globalThis.notFoundStatus ?? 404;
+      ${exports}
+    `);
+
+    afterEach(() => {
+      delete (globalThis as { notFoundStatus?: number }).notFoundStatus;
+    });
+
+    it('renders every route of the table, its patterns filled by prerenderParams, a redirect as a page sending there, and 404.html', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: '' }, { path: 'about' }, { path: 'old', redirectTo: '/about' }, { path: 'users/:id' }, { path: 'posts/:slug' }, { path: '**' }];
+        export const prerenderParams = { '/users/:id': async () => [{ id: '1' }, { id: 'a b' }] };
+      `);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      const read = (...path: string[]) => readFileSync(join(projectDir, 'dist', 'client', ...path), 'utf-8');
+      expect(read('index.html')).toBe('<body><app-root>/</app-root></body>');
+      expect(read('users', 'a b', 'index.html')).toBe('<body><app-root>/users/a%20b</app-root></body>');
+      expect(read('users', '1', 'index.html')).toBe('<body><app-root>/users/1</app-root></body>');
+      expect(read('old', 'index.html')).toContain('<meta http-equiv="refresh" content="0; url=/about">');
+      expect(read('404.html')).toBe('<body><missing-page></missing-page></body>');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'posts'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /posts/:slug has no function in the prerenderParams src/entry-server exports: its pages are not prerendered.');
+    });
+
+    it('writes no 404.html without a ** route of the first level, nor when its page does not answer 404', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry('export const routes = [{ path: \'\' }, { path: \'**\' }];');
+      (globalThis as { notFoundStatus?: number }).notFoundStatus = 200;
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(existsSync(join(projectDir, 'dist', 'client', '404.html'))).toBe(false);
+    });
+
+    it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/gone', '/broken'] } }));
+      writeEntry('');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'gone', 'index.html'), 'utf-8')).toBe('<body><gone-page></gone-page></body>');
+      expect(warn).toHaveBeenCalledWith('⚠  The route /gone answers 410: its page is written all the same.');
+      expect(error).toHaveBeenCalledWith('✖  The route /broken answers 503: fix the error of its page.');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'broken'))).toBe(false);
+    });
+
+    it('exits when the entry exports no route table with "prerender": true', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry('export const routes = {};');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledWith('✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.');
+    });
+  });
 });

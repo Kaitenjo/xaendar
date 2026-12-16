@@ -5636,9 +5636,9 @@
       "cause": "Un xaendar.json che non è JSON: una virgola dopo l’ultimo campo, un commento, un nome senza virgolette. Il messaggio di JSON.parse indica dove smette di essere JSON.",
       "fix": "Correggi il file alla riga e alla colonna indicate dal messaggio."
     },
-    "✖  Invalid ssr.prerender in <path>: expected an array of strings.": {
+    "✖  Invalid ssr.prerender in <path>: expected an array of strings, or true for every route of the table the entry exports.": {
       "cause": "Un campo di xaendar.json letto dai comandi contiene un valore di un altro tipo: qui una rotta dove è attesa una lista di rotte. Il messaggio indica il campo, con il suo oggetto (ssr.prerender, libs[\"@acme/ui\"].root), e cosa contiene.",
-      "fix": "Dai al campo un valore del suo tipo: \"prerender\": [\"/about\"]."
+      "fix": "Dai al campo un valore del suo tipo: \"prerender\": [\"/about\"], o true per la tabella delle route dell’entry."
     },
     "✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.": {
       "cause": "Un oggetto di xaendar.json non ha un campo che richiede: l’entry di ssr, o la root di una libreria di libs.",
@@ -5995,6 +5995,14 @@
     "✖  src/entry-server does not export render(url): export the function rendering a page on the server.": {
       "cause": "xd prerender con un’entry del server che non esporta render: l’export è stato tolto o rinominato.",
       "fix": "Esporta dall’entry la funzione render(url), che restituisce l’HTML della pagina di un URL."
+    },
+    "✖  src/entry-server does not export routes, which \"prerender\": true reads: export the route table of the application.": {
+      "cause": "xd prerender con \"prerender\": true nell’ssr di xaendar.json, il cui entry del server non esporta la tabella delle route: l’export manca, o non è un array.",
+      "fix": "Esporta dall’entry la tabella delle route di @xaendar/router come routes (export { routes } from './app.routes'), o elenca i percorsi da prerenderizzare in \"prerender\"."
+    },
+    "✖  The route /broken answers 503: fix the error of its page.": {
+      "cause": "xd prerender ha renderizzato una pagina che risponde un errore del server: la sua route mostra una pagina d’errore per un errore che non è notFound(), o l’entry ne imposta lo status. Le pagine scritte prima restano.",
+      "fix": "Correggi l’errore della pagina, spesso un preload che fallisce al momento della build (un’API non raggiungibile), poi esegui di nuovo xd prerender."
     },
     "✖  The folder of the build of the server, <path>/dist, holds the one of the browser, <path>/dist/client, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.": {
       "cause": "xd build o xd prerender con uno ssr.outDir che contiene l’outDir della configurazione di Vite (\"outDir\": \"dist\" con il browser in dist/client): la build del server svuota la sua cartella, e cancellerebbe la build del browser. Non viene costruito niente.",
