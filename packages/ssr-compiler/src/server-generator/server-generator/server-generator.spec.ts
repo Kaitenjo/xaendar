@@ -26,7 +26,7 @@ describe('ServerGenerator', () => {
   it('writes the imports of the runtime helpers, then render creating the root context and writing the template', () => {
     expect(generate('<p>{ title() }</p>', ['title'])).toBe([
       'import { _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
+      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
       'const _layout0 = { size: 5, nodes: 5 };',
       'function render(out) {',
       '  const context = _scope(null, _layout0, undefined, this);',
@@ -304,10 +304,11 @@ describe('ServerGenerator', () => {
     expect(code).toContain('function div0$render(out, context) {\n  out.push(\'<div>\');\n  div0Children.call(this, out, context);');
   });
 
-  it('reads the members shadowing a global from the component, and writes the custom elements of other libraries like native ones', () => {
+  it('reads the members shadowing a global from the component, and writes the custom elements of other libraries through _ssrForeignElement', () => {
     const code = generate('<sl-icon name="{ name }"></sl-icon>', [], ['name'], ['sl-*']);
 
-    expect(code).toContain('out.push(\'<sl-icon\' + _ssrAttribute(\'name\', this.name) + \'></sl-icon>\');');
+    expect(code).toContain('function sl_icon0$name(context) {\n  return this.name;\n}');
+    expect(code).toContain('_ssrForeignElement(out, context, sl_icon0$element);');
   });
 
   it('imports the symbols an expression reads, after the runtime helpers, and reads them through their alias', () => {

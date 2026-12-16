@@ -26,7 +26,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../utils/server-code/serve
  */
 const RUNTIME_IMPORTS: readonly string[] = [
   'import { _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';'
+  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';'
 ];
 
 /**
@@ -100,7 +100,8 @@ export class ServerGenerator {
    *
    * @param signals - The signal members of the component.
    * @param shadowingMembers - The members of the component named like a global identifier, read from the component.
-   * @param customElements - The patterns of the tag names of the custom elements of other libraries, written like native elements.
+   * @param customElements - The patterns of the tag names of the custom elements of other libraries, written through
+   *   `_ssrForeignElement`.
    * @param symbols - The symbols the template imports from modules: the expressions read them through the declarations
    *   importing them, written after the imports of the runtime helpers, only for the ones an expression reads.
    * @param islands - The tag names of the interactive components a static template renders, if any.

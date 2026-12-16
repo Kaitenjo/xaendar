@@ -1,6 +1,5 @@
 import { entries, isNonEmpty, keys, type RenderedPage } from '@xaendar/common';
 import { _assertRequiredInputs, _stringifyState, _toPropertyName, _TRANSFER_STATE_ATTRIBUTE, _updateInput, type CustomElement } from '@xaendar/core';
-import { isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary } from '@xaendar/types';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
@@ -13,7 +12,7 @@ import { disposeInjectors, startInjector } from '../utils/injector-start/injecto
 import { _getServerRender } from '../utils/server-render-registry/server-render-registry.util';
 import { _createServerRuntime, _runOnServer } from '../utils/server-runtime/server-runtime.util';
 import { writeStyleElement } from '../utils/server-styles/server-styles.util';
-import { _getExtendedTagName, _isClientComponent, _renderComponent, _writeClientRoot } from '../utils/ssr-element/ssr-element.util';
+import { _getExtendedTagName, _isClientComponent, _writeComponentElement } from '../utils/ssr-element/ssr-element.util';
 
 /**
  * The escape of `<` in a string of JSON: a backslash, `u` and the code of the character, `003c`.
@@ -175,27 +174,18 @@ async function writePage<Component extends CustomElement>(component: Constructor
       const serializedInputs = properties && isNonEmpty(properties) ? _stringifyState(properties, 'inputs') : undefined;
       const transferred = joinState(state, page.state);
       const serializedState = transferred && isNonEmpty(transferred) ? _stringifyState(transferred, 'state') : undefined;
-      if (clientOnly) {
-        _writeClientRoot(out, tagName, is, component, serializedInputs);
-      } else {
-        _renderComponent<Component>(out, tagName, is, component, definition, element => {
-          if (properties) {
-            const _entries = entries(properties);
-            for (let i = 0; i < _entries.length; i++) {
-              const [name, value] = _entries[i];
-              // As the templates and createComponent set an input, rejecting a name that is not one
-              _updateInput(element, name, value);
-            }
+      _writeComponentElement<Component>(out, tagName, is, component, definition, clientOnly, serializedInputs, element => {
+        if (properties) {
+          const _entries = entries(properties);
+          for (let i = 0; i < _entries.length; i++) {
+            const [name, value] = _entries[i];
+            // As the templates and createComponent set an input, rejecting a name that is not one
+            _updateInput(element, name, value);
           }
+        }
 
-          return serializedInputs;
-        });
-      }
-
-      // A void element, such as the `input` a customized built-in element extends, has no end tag
-      if (!isVoidElement(tagName)) {
-        out.push(`</${tagName}>`);
-      }
+        return serializedInputs;
+      });
 
       if (serializedState) {
         // `<` written as an escape of JSON, so that the state cannot end the script early

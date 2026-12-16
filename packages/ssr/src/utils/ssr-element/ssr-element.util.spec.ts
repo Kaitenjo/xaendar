@@ -20,7 +20,7 @@ const { _defineDirective, _scope, _setExposedInput, _setExpressionExposedInput, 
 const EMPTY_LAYOUT: _ScopeLayout = { size: 5, nodes: 5 };
 type RenderConditionalBinding = import('@xaendar/core').RenderConditionalBinding<ServerBindings>;
 const { _defineServerRender } = await import('../server-render-registry/server-render-registry.util');
-const { _ssrClientComponent, _ssrComponent, _ssrIsland, _ssrStartTag } = await import('./ssr-element.util');
+const { _ssrClientComponent, _ssrComponent, _ssrForeignElement, _ssrIsland, _ssrStartTag } = await import('./ssr-element.util');
 const { _ssrRenderTemplateRef } = await import('../ssr-template/ssr-template.util');
 const { _createServerRuntime, _runOnServer } = await import('../server-runtime/server-runtime.util');
 
@@ -400,5 +400,26 @@ describe('scopes', () => {
     _ssrClientComponent(out, context, { tagName: 'x-map', scope }, { island: false });
 
     expect(out).toEqual(['<x-map data-xd-scope="ssr-client" data-xd-client="">']);
+  });
+});
+
+describe('_ssrForeignElement', () => {
+  it('renders the content of a foreign element outside of a page, the element without parent', () => {
+    const parents = new Array<unknown>();
+    class LoneHolderElement extends HTMLElement {
+      public [Symbol.for('xaendar.serverContent')](): unknown {
+        parents.push((this as unknown as { parentNode: unknown }).parentNode);
+        return LoneChildElement;
+      }
+    }
+    class LoneChildElement extends HTMLElement { }
+    customElements.define('lone-holder', LoneHolderElement);
+    customElements.define('lone-child', LoneChildElement);
+    const out: ServerOutput = [];
+
+    _ssrForeignElement(out, context, { tagName: 'lone-holder', attributes: [{ name: 'title', value: 'x', setter: _setProperty }] });
+
+    expect(out.join('')).toBe('<lone-holder title="x"><lone-child></lone-child>');
+    expect(parents).toEqual([null]);
   });
 });

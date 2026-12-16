@@ -19,7 +19,9 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  * `class` or a `part` bound to an expression, whose value the styling setter reads as the client does (see
  * {@link hasRuntimeAttribute}), toggling classes or parts, setting style properties, with conditional bindings or
  * applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives
- * as the client applies them, receiving a constant of the module describing the element (`div0$element`), whose
+ * as the client applies them, an autonomous custom element of another library (a foreign element, declared in the
+ * `customElements` of `xaendar.json`) through `_ssrForeignElement`, which also writes the content its class may render
+ * on the server, such as the page of `<xd-router-outlet>`, unless its children are given (`children: true`), receiving a constant of the module describing the element (`div0$element`), whose
  * expressions are
  * functions of the module named after the element and called with the component and the context, and a component through
  * `_ssrComponent`, which renders it, `_ssrIsland` for an interactive one a static template renders, or
@@ -118,7 +120,10 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const isHtml = getElementNamespace(tagName, generatorContext.namespace) === 'html';
   // The name its component is looked up by: the `is` of a customized built-in element, the tag name of any other element
   const selector = getElementSelector(node);
-  const isComponent = isCustomElementSelector(selector) && !generatorContext.isForeignElement(selector);
+  const isCustomElement = isCustomElementSelector(selector);
+  const isComponent = isCustomElement && !generatorContext.isForeignElement(selector);
+  // An autonomous custom element of another library may render its content on the server (see `_ssrForeignElement`)
+  const isForeign = isCustomElement && !isComponent && !node.is;
   // Only a native element applies its custom directives on the server
   const withDirectives = !isComponent;
   orderDirectives(node);
@@ -136,7 +141,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const leadingNewline = isHtml && dropsLeadingNewline(tagName);
   let runtimeStartTag = false;
   let lightDom = false;
-  if (isComponent || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasRuntimeAttribute(attributes)) {
+  if (isComponent || isForeign || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasRuntimeAttribute(attributes)) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
@@ -161,6 +166,11 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     if (isComponent) {
       appendList(members, 'templates', mapContentTemplates(node, generatorContext, true));
     }
+
+    // Given children, a foreign element writes them instead of the content of its class
+    if (isForeign && children.length) {
+      members.push('children: true');
+    }
     const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
     if (!clientComponent && directives?.length) {
       appendList(members, 'directives', directives);
@@ -168,7 +178,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
 
     const element = generatorContext.declareConstant(`${id}$element`, toObjectLiteral(members));
     const options = clientComponent ? `, ${generatorContext.declareConstant(`${id}$client`, toClientOptions(clientComponent, generatorContext))}` : '';
-    const call = `${getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options})`;
+    const call = `${isForeign ? '_ssrForeignElement' : getStartTagWriter(selector, isComponent, generatorContext)}(out, context, ${element}${options})`;
     // A component the server constructs is the parent of the components its light DOM renders, as in the browser
     lightDom = isComponent && !clientComponent && hasStatement(children);
     pieces.push({ statement: lightDom ? `const ${id}$parent = _ssrEnterLightDom(${call});` : `${call};` });

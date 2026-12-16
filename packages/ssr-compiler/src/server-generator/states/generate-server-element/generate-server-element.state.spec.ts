@@ -218,11 +218,20 @@ describe('generateServerElement', () => {
     expect(generate('<button is="sl-copy" class.on="{ on() }"></button>', foreign()).constants.at(-1)).toContain('tagName: \'button\',\n  is: \'sl-copy\',');
   });
 
-  it('writes a custom element of another library like a native element', () => {
-    const context = new GeneratorContext(cache);
-    context.addCustomElementPatterns('sl-*');
+  it('writes a custom element of another library through _ssrForeignElement, which may render its content, telling it the children the template gives it', () => {
+    const foreign = () => {
+      const context = new GeneratorContext(cache);
+      context.addCustomElementPatterns('sl-*');
+      return context;
+    };
 
-    expect(generate('<sl-button variant="primary"></sl-button>', context).code).toEqual(['out.push(\'<sl-button variant="primary"></sl-button>\');']);
+    const empty = generate('<sl-button variant="primary"></sl-button>', foreign());
+    expect(empty.code).toEqual(['_ssrForeignElement(out, context, sl_button0$element);', 'out.push(\'</sl-button>\');']);
+    expect(empty.constants).toEqual(['const sl_button0$element = { tagName: \'sl-button\', attributes: [{ name: \'variant\', value: \'primary\', setter: _setProperty }] };']);
+
+    const filled = generate('<sl-button>Go</sl-button>', foreign());
+    expect(filled.code).toEqual(['_ssrForeignElement(out, context, sl_button0$element);', 'out.push(\'{children of sl_button0}</sl-button>\');']);
+    expect(filled.constants.at(-1)).toContain('children: true');
   });
 
   it('writes the start tag of an element toggling classes through _ssrStartTag, the class string and the classes in one descriptor', () => {

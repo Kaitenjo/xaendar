@@ -1366,6 +1366,99 @@ describe('renderToString', () => {
     await expect(renderToString(ClientOnlyElement)).rejects.toThrow('ClientOnlyElement has no template compiled for the server');
   });
 
+  describe('foreign elements', () => {
+    /**
+     * Compiles a template declaring the custom elements of other libraries `xo-*`.
+     */
+    const compileForeign = (source: string) => compileServer(source, { signals: [], shadowingMembers: [], customElements: ['xo-*'], templateDir: '/', cache: {} as ContextCache }).then(code => {
+      const body = `${code.split('\n').filter(line => !line.startsWith('import ')).join('\n')}\nreturn render;`;
+      const helpers: Record<string, unknown> = Object.assign({}, core, ssr);
+      return new Function(...Object.keys(helpers), body)(...Object.values(helpers)) as ServerRenderFunction;
+    });
+    const SERVER_CONTENT = Symbol.for('xaendar.serverContent');
+    const parents = new Array<unknown>();
+
+    /**
+     * A foreign element rendering the class its `child` property gives.
+     */
+    class HolderElement extends HTMLElement {
+      public static child: unknown;
+      public readonly holder = true;
+
+      public [SERVER_CONTENT](): unknown {
+        parents.push((this as unknown as { parentNode: unknown }).parentNode);
+        return HolderElement.child;
+      }
+    }
+    customElements.define('xo-holder', HolderElement);
+
+    /**
+     * The page the holder renders, keeping its parent.
+     */
+    class HeldElement extends CustomElement {
+      public onInit(): void {
+        parents.push((this as unknown as { parentNode: unknown }).parentNode);
+      }
+    }
+    customElements.define('held-page', HeldElement);
+    beforeAll(async () => {
+      _defineServerRender(HeldElement, await compile('<p>Held</p>'));
+    });
+
+    it('writes a foreign element without content of its own as a native element', async () => {
+      class PlainHostElement extends CustomElement { }
+      customElements.define('plain-host', PlainHostElement);
+      _defineServerRender(PlainHostElement, await compileForeign('<xo-plain title="t"></xo-plain><xo-holder>Given</xo-holder>'));
+      HolderElement.child = HeldElement;
+      parents.length = 0;
+
+      expect(await renderToString(PlainHostElement)).toBe('<plain-host><template shadowrootmode="open"><xo-plain title="t"></xo-plain><xo-holder>Given</xo-holder></template></plain-host>');
+      expect(parents).toEqual([]);
+    });
+
+    it('renders the class the method of a foreign element gives as its child, without inputs, the element its parent', async () => {
+      class HostElement extends CustomElement { }
+      customElements.define('holder-host', HostElement);
+      _defineServerRender(HostElement, await compileForeign('<xo-holder title="{ \'t\' }"></xo-holder>'));
+      HolderElement.child = HeldElement;
+      parents.length = 0;
+
+      const html = await renderToString(HostElement);
+
+      expect(html).toBe('<holder-host><template shadowrootmode="open"><xo-holder title="t"><held-page><template shadowrootmode="open"><p>Held</p></template></held-page></xo-holder></template></holder-host>');
+      expect(parents).toHaveLength(2);
+      expect(parents[0]).toMatchObject({ nodeType: 11 });
+      expect(parents[1]).toBeInstanceOf(HolderElement);
+      expect(parents[1]).toMatchObject({ holder: true, parentNode: parents[0] });
+    });
+
+    it('writes nothing more for no class or a class not defined, the start tag of a custom element without server render, the element of one rendering in the browser', async () => {
+      class EmptyHostElement extends CustomElement { }
+      customElements.define('empty-host', EmptyHostElement);
+      _defineServerRender(EmptyHostElement, await compileForeign('<xo-holder></xo-holder>'));
+      class VanillaElement extends HTMLElement { }
+      customElements.define('vanilla-page', VanillaElement);
+      class BrowserPageElement extends CustomElement { }
+      Object.defineProperty(BrowserPageElement, Symbol.for('Symbol.metadata'), { value: { render: false } });
+      customElements.define('browser-page', BrowserPageElement);
+      class FieldElement extends CustomElement { }
+      Object.defineProperty(FieldElement, Symbol.for('Symbol.metadata'), { value: { selector: 'held-field', extends: 'input' } });
+      customElements.define('held-field', FieldElement, { extends: 'input' });
+      const wrap = (content: string) => `<empty-host><template shadowrootmode="open"><xo-holder>${content}</xo-holder></template></empty-host>`;
+
+      HolderElement.child = undefined;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap(''));
+      HolderElement.child = class extends HTMLElement { };
+      expect(await renderToString(EmptyHostElement)).toBe(wrap(''));
+      HolderElement.child = VanillaElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<vanilla-page></vanilla-page>'));
+      HolderElement.child = BrowserPageElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<browser-page data-xd-client=""></browser-page>'));
+      HolderElement.child = FieldElement;
+      expect(await renderToString(EmptyHostElement)).toBe(wrap('<input is="held-field" data-xd-client="">'));
+    });
+  });
+
   describe('customized built-in elements', () => {
     const copyMetadata: DecoratorMetadataObject = { selector: 'copy-button', extends: 'button', hostListeners: [{ name: 'click' }] };
     (HostAttribute('aria-label') as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: 'label', static: false, metadata: copyMetadata, access: { get: (owner: { label: () => string }) => owner.label } });
