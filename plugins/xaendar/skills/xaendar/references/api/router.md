@@ -2,7 +2,7 @@
 
 ## `@xaendar/router`
 
-Router for any web component, on `@xaendar/di` and independent of `@xaendar/core`, on the Navigation API only (Baseline 2026: no History API fallback, no hash URLs, real paths). Routes are data, guarded by plain functions (`canMatch`, `canActivate`, `canDeactivate`, `redirectTo`); the router of each document is a root value of `@xaendar/di`; the URL is exposed as signals read by calling them (`router.params()`), built on the global TC39 `Signal` the application installs with `loadSignals()` first. A change of the query, the fragment, the parameters or the data keeps the routed elements; another route, or `navigate(url, { force: true })`, creates them again. Links are plain `<a href>`: the Navigation API intercepts their clicks, no directive. Not on the server yet (SSR and prerendering of routes come later): `start()` does nothing without a document.
+Router for any web component, on `@xaendar/di` and independent of `@xaendar/core`, on the Navigation API only (Baseline 2026: no History API fallback, no hash URLs, real paths). Routes are data, guarded by plain functions (`canMatch`, `canActivate`, `canDeactivate`, `redirectTo`); the router of each document is a root value of `@xaendar/di`; the URL is exposed as signals read by calling them (`router.params()`), built on the global TC39 `Signal` the application installs with `loadSignals()` first. A change of the query, the fragment, the parameters or the data keeps the routed elements; another route, or `navigate(url, { force: true })`, creates them again. Links are plain `<a href>`: the Navigation API intercepts their clicks, no directive. On the server (`@xaendar/ssr`), the root of each page `renderPage(App, undefined, { url })` renders starts the router on that URL: guards and preloads run with the page's signal, each outlet writes the element of its route, and the page gets its `status` (302 + `location` for a redirect, 403 for a guard refusing, 404 for no route or `notFound()`, 500 for another error page, else the innermost route's `status`, 200), and its `title`; `start()` does nothing on the server without a page.
 
 ### Route, defineRoutes
 
@@ -19,6 +19,7 @@ type ViewRoute = {
   readonly preload?: Preloads;                             // { key: Preload }, read in router.preloaded()
   readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
   readonly title?: string | ((context: TitleContext) => string); // TitleContext: { params, query, preloaded }
+  readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
   readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
 };
 type RedirectRoute = {
@@ -256,3 +257,5 @@ const ROUTER_OUTLET_TAG = 'xd-router-outlet'
 ```
 
 `<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, not inputs.
+
+On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xaendar/router` dynamically, like the components): `@xaendar/ssr` constructs the outlet and writes the element of its route inside it, nested outlets included. In the browser the outlet keeps that element until the router shows its first navigation, then adopts it when it is an element of the same route, starting its hydration (`Symbol.for('xaendar.hydrate')`): nothing is created again. A guarded table transfers the routes matched and their preloads (plain JSON only) in the transfer state: the first navigation of the browser reuses them for the same URL, running no guard nor preload. Never write children inside `<xd-router-outlet>` in a template: the server would not render the route there.

@@ -1,6 +1,6 @@
 ---
 name: xaendar
-description: Writing, editing, testing and debugging Xaendar Web Components — `*.xd.component.ts` classes, `*.xd.component.html` templates, directives, signals from `@xaendar/core/signals`, stylesheets, and the `xd` CLI. Use whenever a project depends on `@xaendar/*`, a file ends in `.xd.component.ts`/`.xd.component.html`/`.directive.ts`, the user mentions Xaendar, `@WebComponent`, `CustomElement`, `@Property`, `@Event`, `@Model`, `@Query`, `@HostAttribute`, `@HostListener`, `createComponent`, `renderToString` or `xd new`/`start`/`build`/`test`/`prerender`, asks for server-side rendering of Xaendar components, or asks to port Angular code to Xaendar.
+description: Writing, editing, testing and debugging Xaendar Web Components — `*.xd.component.ts` classes, `*.xd.component.html` templates, directives, signals from `@xaendar/core/signals`, stylesheets, and the `xd` CLI. Use whenever a project depends on `@xaendar/*`, a file ends in `.xd.component.ts`/`.xd.component.html`/`.directive.ts`, the user mentions Xaendar, `@WebComponent`, `CustomElement`, `@Property`, `@Event`, `@Model`, `@Query`, `@HostAttribute`, `@HostListener`, `createComponent`, `renderToString`, `renderPage` or `xd new`/`start`/`build`/`test`/`prerender`, asks for server-side rendering of Xaendar components, or asks to port Angular code to Xaendar.
 ---
 
 # Xaendar
@@ -212,5 +212,5 @@ Read only the file a task needs; grep the large ones for the symbol or message i
   - [di.md](references/api/di.md): `@xaendar/di` (`DIToken`, `@Provide`, `@Inject`, `@ProvideIn`, `inject`, `provideRoot`, `provideInitializer`, `resetRoot`, `disposeProviders`)
   - [router.md](references/api/router.md): `@xaendar/router` (`defineRoutes`, `provideRouter`, `Router`, `<xd-router-outlet>`, `navigate` with `data`/`force`/`queryHandling` and its outcomes, `href`, `isActive`, the guards `canMatch`/`canActivate`/`canDeactivate` with `context.inject` and `RedirectCommand`, `redirectTo`, `preload` and `router.preloaded()`, `navigating()`, the error pages (`errorComponent`, `router.error()`, `notFound()`), scrolling and announcements, `title`/`meta`, view transitions, `RouterOptions`)
   - [build-tools.md](references/api/build-tools.md): `xaendarPlugin`, `buildLibrary`
-  - [ssr.md](references/api/ssr.md): `@xaendar/ssr` (`renderToString`), `@xaendar/ssr/dom`
+  - [ssr.md](references/api/ssr.md): `@xaendar/ssr` (`renderPage`, `renderToString`), `@xaendar/ssr/dom`
 - `references/errors/`: [template.md](references/errors/template.md) (`[Lexer]`, `[Parser]`), [type-check.md](references/errors/type-check.md) (`[TypeChecker]`), [build.md](references/errors/build.md) (build, Vite plugin, CLI), [runtime.md](references/errors/runtime.md) (browser, server, signals)

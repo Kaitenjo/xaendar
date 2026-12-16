@@ -12,7 +12,7 @@ loadSignals();
 loadServerDom();
 
 // Loaded afterwards: a static import would be evaluated before the two calls
-const { renderToString } = await import('@xaendar/ssr');
+const { renderPage, renderToString } = await import('@xaendar/ssr');
 const { ProductPageComponent } = await import('./product-page/product-page.xd.component');
 const { MyAppRootComponent } = await import('./my-app-root/my-app-root.xd.component');
 
@@ -23,6 +23,22 @@ export function render(url: string): Promise<string> {
   const options = { signal: AbortSignal.timeout(10_000) };
   return productId ? renderToString(ProductPageComponent, { productId }, options) : renderToString(MyAppRootComponent, undefined, options);
 }
+```
+
+With `@xaendar/router`, render the root at the URL instead, with the same providers as `main.ts`, and return the page with its response:
+
+```ts
+const { provideRoot } = await import('@xaendar/di');
+const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { routes } = await import('./app.routes');
+await provideRoot(provideRouter(routes));
+defineRouterOutlet();
+
+export function render(url: string): Promise<RenderedPage> {   // RenderedPage of @xaendar/common
+  return renderPage(MyAppRootComponent, undefined, { url, signal: AbortSignal.timeout(10_000) });
+}
+export { routes };                                              // read by xd prerender with "prerender": true
+export const prerenderParams = { '/products/:id': async () => (await listProducts()).map(({ id }) => ({ id })) };
 ```
 
 - The constructor, the field initializers and `onInit` run on the server, where `document` and `window` do not exist: check `typeof document !== 'undefined'`, or move the code to `afterRender` or an effect, which run in the browser only. Template expressions read the browser globals through `globalThis`, so there they get `undefined` instead of throwing. The initializers of `@xaendar/di` run there too: the root's before each page renders (the async ones awaited), a component's before its `onInit`, each in the runtime of the page (`getTransferState` reads its state), the ones after an asynchronous initializer too; code after an `await` inside one initializer does not.
@@ -69,5 +85,5 @@ export function render(url: string): Promise<string> {
 - A static component can render interactive ones: the server writes the inputs into their `data-xd-inputs`, visible in the HTML, and they hydrate by themselves. Passing them an input whose declared type cannot be written (function, class instance, symbol key as `SafeHtml`, `any`, `unknown`) makes the static component interactive. `ssr: { static: false }` keeps in the bundle what the build cannot see: a script calling a method of the element, `customElements.whenDefined()`, `:defined` in a stylesheet. `xd build --static-report` tells what keeps each component in the bundle (nothing to report with the search off). `bootstrap.ts` imports the root for its effects (`import './app/app.xd.component';`), or the root stays in the bundle with everything it renders.
 - Bound `value`/`checked` attributes never overwrite a field the user edited before the page hydrated. A directive writing `value` itself (see Forms) skips its first write when `element.value !== element.defaultValue`.
 - Nest elements as the HTML parser builds them (no block element inside `<p>`, a `<tbody>` between `<table>` and `<tr>`): the parser closes or adds elements, and the HTML of the server shows another tree: the hydration creates the browser's elements and removes what the server rendered in their place, with a warning (`… the browser does not render, which it removes …`).
-- `xd start` renders on the server; `xd build` builds `dist/client`, then the server into `dist/server`; `npm run serve` runs the generated `server.ts`; `xd prerender` writes the routes listed in `"prerender": ["/", "/about"]` as HTML files, replacing `dist/client/index.html` too, each with the policy of `"csp"` and the hashes of its inline elements when set: serve a prerendered build from a static host.
-- `xd new my-app --ssr` writes `src/entry-server.ts` (exports `render(url)`, built on `renderToString`, giving up on a page after `RENDER_TIMEOUT`, 10 s, through `signal`), `server.ts` (`node:http` and `toSameOriginPath` of `@xaendar/common`; it serves a file of `dist/client` its path names, a 404 for a missing `.js`, `.css`…, and renders any other path, `/users/john.doe` included), `"ssr": { "entry": "src/entry-server" }` in `xaendar.json` (the entry without extension) and `<!--xd-ssr-->` in `index.html` in place of the root component.
+- `xd start` renders on the server; `xd build` builds `dist/client`, then the server into `dist/server`; `npm run serve` runs the generated `server.ts`; `xd prerender` writes the routes listed in `"prerender": ["/", "/about"]` (or, with `"prerender": true`, every route of the `routes` the entry exports, `:name` segments filled by its `prerenderParams['/pattern']()`, a pattern without one skipped with a warning, plus `404.html` from a first-level `**` route answering 404) as HTML files: a redirect as a meta-refresh page, a 4xx with a warning, a 5xx stopping the command;, replacing `dist/client/index.html` too, each with the policy of `"csp"` and the hashes of its inline elements when set: serve a prerendered build from a static host.
+- `xd new my-app --ssr` writes `src/entry-server.ts` (exports `render(url)`, built on `renderPage` at that URL, giving up on a page after `RENDER_TIMEOUT`, 10 s, through `signal`), `server.ts` (`node:http` and `toSameOriginPath`, `fillPageTemplate` of `@xaendar/common`; it answers the page's status and title, a redirect with its `Location`, a page failing with the root component and 500; it serves a file of `dist/client` its path names, a 404 for a missing `.js`, `.css`…, and renders any other path, `/users/john.doe` included), `"ssr": { "entry": "src/entry-server" }` in `xaendar.json` (the entry without extension) and `<!--xd-ssr-->` in `index.html` in place of the root component.

@@ -2,6 +2,15 @@
 
 ## `@xaendar/ssr`
 
+### renderPage (function)
+
+```ts
+renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage>
+// RenderedPage of @xaendar/common: { readonly html: string, readonly status?: number, readonly location?: string, readonly title?: string }
+```
+
+Renders a page as `renderToString` does, at `options.url` (the path of the request with its query string) and `options.base` (the path of the `<base href>`, `/` by default), and gives its response: `html`, `status` (`200` unless the page's code set another), `location` of a redirect, `title`. The document of the page holds a `ServerPage` under `Symbol.for('xaendar.page')` (`url`, `base`, `signal`, `status`, `location`, `title`, `state`), which `@xaendar/router` fills for the route of the URL; its `state` joins `options.state` in the transfer state (a key set by both throws). The entry's `render(url)` returns it; `server.ts`, the dev server and `xd prerender` answer a redirect with its `Location` (a meta-refresh page when prerendered), any other page with its status and its title in place of the `<title>` of `index.html` (`fillPageTemplate` of `@xaendar/common`).
+
 ### renderToString (function)
 
 ```ts
@@ -23,10 +32,10 @@ The inputs `renderToString` sets, named like the properties declaring them with 
 ### RenderOptions (type)
 
 ```ts
-{ readonly state?: Readonly<Record<string, unknown>>, readonly nonce?: string, readonly signal?: AbortSignal }
+{ readonly url?: string, readonly base?: string, readonly state?: Readonly<Record<string, unknown>>, readonly nonce?: string, readonly signal?: AbortSignal }
 ```
 
-The options of `renderToString`: `state` is the transfer state of the page, a value per key, read by `getTransferState(key)` on the server during the render and in the browser from the page; `nonce` is the nonce of the `Content-Security-Policy` of the response, written on the inline script of the event contract and on every `<style>` (stylesheets and inline styles), a new one for each response: the same one goes in `script-src` and `style-src`, which then need no `'unsafe-inline'`; `signal` aborts the rendering (`AbortSignal.timeout(ms)`, the request's): the promise rejects with its reason, so a part never settling (a request without a timeout) holds neither the response nor the page; aborted before the call, no component code runs; what the page awaits is not cancelled (pass the same signal to the entry's requests).
+The options of `renderPage` and `renderToString`: `url` and `base` are the request's path and the `<base href>`'s path, read by `@xaendar/router`; `state` is the transfer state of the page, a value per key, read by `getTransferState(key)` on the server during the render and in the browser from the page; `nonce` is the nonce of the `Content-Security-Policy` of the response, written on the inline script of the event contract and on every `<style>` (stylesheets and inline styles), a new one for each response: the same one goes in `script-src` and `style-src`, which then need no `'unsafe-inline'`; `signal` aborts the rendering (`AbortSignal.timeout(ms)`, the request's): the promise rejects with its reason, so a part never settling (a request without a timeout) holds neither the response nor the page; aborted before the call, no component code runs; what the page awaits is not cancelled (pass the same signal to the entry's requests).
 
 ## `@xaendar/ssr/dom`
 
