@@ -97,8 +97,18 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    inputs of any custom element without reading core's metadata; if needed, an explicit mapping per route
    (`inputs: ({ params, query, preloaded }) => ({ … })`). Later: the non-blocking variant (a page showing at once,
    its data arriving) with item 2 (`resource`); a `prefetch` loading the code and the preloads of a link ahead, on
-   hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively); a
-   `navigating()` signal while guards, preloads and lazy routes run.
+   hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively).
+   ☑ The navigation state and the page around it: `router.navigating()` while guards, preloads and lazy routes run;
+   error pages (`errorComponent` per route, the innermost winning, or `RouterOptions.errorComponent`; `router.error()`,
+   the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back, forward and reloads, a
+   fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
+   (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
+   (`viewTransitions`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
+   Queued, after the owner's review: typed matching and search (a `matcher` per segment or regular expressions,
+   optional segments, parameters parsed and validated, typed `href()`/`navigate()` from the table, the query as a
+   typed schema); loading ahead and per route (a `prefetch` of the code and preloads on hover or on visibility,
+   `providers` per route for services living as long as the route, a contract with the routed elements through
+   `Symbol.for` keys for entering and leaving without depending on core).
 6. ☐ SSR and prerendering: the server gives the request URL to the router of each page (a `Symbol.for` hook, as di's
    `CONNECTED`), the outlet renders on the server, the CLI's `xd prerender` reads the route table.
 7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare). Done
@@ -197,7 +207,7 @@ and throttled signals, conversions from and to `Promise`, `AsyncIterable`, `Even
 
 **Today.** `@@animation` for elements entering and leaving.
 
-**Missing.** The View Transitions API wrapped for navigations of the router and for `@if`/`@switch` changes
+**Missing.** The View Transitions API wrapped for `@if`/`@switch` changes (the navigations of the router have them: item 1)
 (`document.startViewTransition`, `view-transition-name` per element), FLIP animations of `@for` rows that move
 (`<TransitionGroup>` move class), cross-fade of shared elements.
 
