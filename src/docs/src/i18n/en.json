@@ -2748,11 +2748,6 @@
           "p3": "A preload throwing, or whose promise rejects, refuses the navigation as a guard does: <code>navigate()</code> rejects, a link reports the error, a move in the history is taken back, and on the first URL <code>provideRoot</code> rejects and the application does not start. Catch in the preload the failures the page can show, answering <code>null</code> or an empty state.",
           "p4": "It is the <code>resolve</code> of other routers, blocking by design: the page never shows without its data. It is not a <code>prefetch</code>, loading ahead when a link is hovered, which the router does not do; and a page that should show at once and fill itself later loads its data itself."
         },
-        "inputs": {
-          "title": "Inputs from the route",
-          "p1": "With <a href=\"#/en/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>, given to <code>provideRouter</code> after the routes, the outlets write into the inputs of the pages the values they are shown with, by name: the query, then the parameters of the route and its parents, then the data of the navigation when it is a plain object, then the preloads, each overriding the ones before: a preload wins. The page needs no <code>Router</code> to read them.",
-          "p2": "They are written before the page connects, then at every navigation keeping it; a key gone from the URL is written <code>undefined</code>. Only inputs: the <code>@Property</code> and <code>@Model</code> of a component, by the name of the property, or the setters of another custom element; never a field, a method, an <code>@Inject</code> or a property of <code>HTMLElement</code>, since anyone can write the query of a link. An input cannot be named after a property of <code>HTMLElement</code> such as <code>id</code>: name the parameter of the path as the input."
-        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -2793,9 +2788,7 @@
           "r8c1": "Redirect a path",
           "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>",
           "r9c1": "Load the data first",
-          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, read in <code>router.preloaded()</code>",
-          "r10c1": "Fill the inputs of the page",
-          "r10c2": "<code>provideRouter(routes, withComponentInputBinding())</code>: query, parameters, data, then preloads"
+          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, read in <code>router.preloaded()</code>"
         }
       },
       "theming": {

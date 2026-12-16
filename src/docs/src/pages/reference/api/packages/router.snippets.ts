@@ -407,39 +407,3 @@ export const routes = defineRoutes([
 
 // In the page: this.router.preloaded().user`
 };
-
-/**
- * The snippet `user-page.xd.component.ts`, shown by the API reference of router for the inputs bound.
- */
-export const INPUT_BINDING: SourceFile = {
-  name: 'user-page.xd.component.ts',
-  lang: 'ts',
-  code: `import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import type { User } from './user.api';
-
-// main.ts: await provideRoot(provideRouter(routes, withComponentInputBinding()));
-// route: { path: 'users/:userId', component: UserPageComponent, preload: { user } }
-
-@WebComponent({
-  selector: 'ex-user-page',
-  templateUrl: './user-page.xd.component.html'
-})
-export class UserPageComponent extends CustomElement {
-  /**
-   * The :userId of the path (an input cannot be named id, a property of HTMLElement).
-   */
-  @Property('')
-  public accessor userId!: InputSignal<string>;
-  /**
-   * ?tab=… of the query, undefined once gone from the URL.
-   */
-  @Property<InputSignal<string | undefined>>(undefined)
-  public accessor tab!: InputSignal<string | undefined>;
-  /**
-   * What the preload of the route gave: a preload wins over the data, the parameters and the query.
-   */
-  @Property<InputSignal<User | null>>(null)
-  public accessor user!: InputSignal<User | null>;
-}`
-};

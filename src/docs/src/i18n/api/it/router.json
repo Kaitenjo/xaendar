@@ -51,43 +51,20 @@
   },
   "provideRouter": {
     "summary": "Dà il router alla root dell’applicazione: le route, il Router e il suo avvio.",
-    "description": "<p>Restituisce tre provider, poi le opzioni date dopo le route, da espandere in quelli di <code>provideRoot</code>, chiamato una volta: la tabella delle route sotto <a href=\"#/it/reference/api/router/ROUTES\"><code>ROUTES</code></a>, la classe <a href=\"#/it/reference/api/router/Router\"><code>Router</code></a>, e un initializer che chiama <code>start()</code>, la cui promise è attesa da <code>provideRoot</code>: una volta risolta, le classi delle route dell’URL corrente sono caricate, quelle lazy incluse, e il primo render mostra la pagina giusta.</p>",
+    "description": "<p>Restituisce tre provider da espandere in quelli di <code>provideRoot</code>, chiamato una volta: la tabella delle route sotto <a href=\"#/it/reference/api/router/ROUTES\"><code>ROUTES</code></a>, la classe <a href=\"#/it/reference/api/router/Router\"><code>Router</code></a>, e un initializer che chiama <code>start()</code>, la cui promise è attesa da <code>provideRoot</code>: una volta risolta, le classi delle route dell’URL corrente sono caricate, quelle lazy incluse, e il primo render mostra la pagina giusta.</p>",
     "members": {
-      "routes": "<p>Le route, come le tipizza <a href=\"#/it/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>, nell’ordine in cui sono provate.</p>",
-      "features": "<p>Le opzioni del router: <a href=\"#/it/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>.</p>"
+      "routes": "<p>Le route, come le tipizza <a href=\"#/it/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>, nell’ordine in cui sono provate.</p>"
     },
     "usage": {
       "startup": {
         "title": "Avviare l’applicazione",
         "body": "<p>Dopo <code>loadSignals()</code>, la root riceve il router e lo avvia; l’outlet è definito prima che la shell ne renderizzi uno.</p>"
       },
-      "features": {
-        "title": "Opzioni",
-        "body": "<p>Dopo le route, <code>provideRouter</code> accetta delle opzioni: <a href=\"#/it/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a> scrive la query, i parametri, i data e i preload negli input delle pagine.</p>"
-      },
       "navigationApi": {
         "title": "La Navigation API, e il server",
         "body": "<p>Il router usa solo la Navigation API, disponibile in tutti i browser attuali: in un browser che non la ha, l’initializer lancia un <code>TypeError</code> e <code>provideRoot</code> viene rifiutata. Sul server, senza documento, per ora non fa nulla: gli outlet lì non renderizzano niente.</p>"
       }
     }
-  },
-  "withComponentInputBinding": {
-    "summary": "Fa scrivere agli outlet i valori dell’URL, i data e i preload negli input delle pagine.",
-    "description": "<p>Data a <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a> dopo le route. Ogni <code>&lt;xd-router-outlet&gt;</code> scrive allora nell’elemento che mostra, nei suoi input con il nome di una chiave: la query (il primo valore di ogni chiave), poi i parametri della route e dei suoi genitori, poi i data della navigazione quando sono un oggetto semplice, poi i valori precaricati dalla route e dai suoi genitori. Ognuno sovrascrive i precedenti: un preload vince sui data, i data sui parametri, i parametri sulla query. I valori sono scritti prima che l’elemento si connetta, così il primo render li vede, poi a ogni navigazione che mantiene l’elemento (un cambio della query o dei parametri); una chiave scritta prima e sparita dall’URL viene scritta <code>undefined</code>.</p>",
-    "usage": {
-      "inputs": {
-        "title": "Input dalla route",
-        "body": "<p>La pagina dichiara i suoi input come per un template; il router li scrive per nome della proprietà, mai per alias. Un input non può chiamarsi come una proprietà di <code>HTMLElement</code> (<code>id</code>, <code>title</code>): dai al parametro del path il nome dell’input (<code>users/:userId</code>).</p>"
-      },
-      "safety": {
-        "title": "Cosa scrive",
-        "body": "<p>Chiunque può scrivere la query di un link: il router scrive solo gli input. Per un componente di <code>@xaendar/core</code>, i suoi <code>@Property</code> e <code>@Model</code>; per un altro custom element, le proprietà con un setter dichiarate dalla sua classe sotto <code>HTMLElement</code>. Mai un campo, un metodo, un <code>@Inject</code> di un componente né una proprietà del DOM come <code>innerHTML</code>. Un valore della query o del path è una stringa: gli input che li leggono accettano stringhe, o le convertono con una <code>transform</code>.</p>"
-      }
-    }
-  },
-  "RouterFeature": {
-    "summary": "Un’opzione del router, data a provideRouter dopo le route.",
-    "description": "<p>Creata da una funzione del router, oggi <a href=\"#/it/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>: un provider della root, distribuito con gli altri da <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a>.</p>"
   },
   "defineRoutes": {
     "summary": "Tipizza una tabella di route, così come è scritta.",

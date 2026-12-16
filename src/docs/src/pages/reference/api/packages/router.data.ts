@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, INPUT_BINDING, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -117,41 +117,19 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'provideRouter',
       kind: 'function',
-      signature: 'function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider, ...RouterFeature[]]',
+      signature: 'function provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]',
       members: [
         {
           name: 'routes',
           group: 'parameters',
           signature: 'routes: readonly Route[]'
-        },
-        {
-          name: 'features',
-          group: 'parameters',
-          signature: '...features: readonly RouterFeature[]'
         }
       ],
       usage: [
         { key: 'startup', snippets: [MAIN] },
-        { key: 'features', snippets: [INPUT_BINDING] },
         { key: 'navigationApi' }
       ],
       guides: ['patterns/router', 'dependency-injection/initializers']
-    },
-    {
-      name: 'withComponentInputBinding',
-      kind: 'function',
-      signature: 'function withComponentInputBinding(): RouterFeature',
-      usage: [
-        { key: 'inputs', snippets: [INPUT_BINDING] },
-        { key: 'safety' }
-      ],
-      guides: ['patterns/router']
-    },
-    {
-      name: 'RouterFeature',
-      kind: 'type',
-      signature: 'type RouterFeature = ValueProvider<boolean>;',
-      guides: ['patterns/router']
     },
     {
       name: 'defineRoutes',

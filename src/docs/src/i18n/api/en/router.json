@@ -51,43 +51,20 @@
   },
   "provideRouter": {
     "summary": "Gives the router to the root of the application: the routes, the Router and its start.",
-    "description": "<p>Returns three providers, then the options given after the routes, to spread into the ones of <code>provideRoot</code>, called once: the table of the routes under <a href=\"#/en/reference/api/router/ROUTES\"><code>ROUTES</code></a>, the class <a href=\"#/en/reference/api/router/Router\"><code>Router</code></a>, and an initializer calling <code>start()</code>, whose promise <code>provideRoot</code> waits for: once it is fulfilled, the classes of the routes of the current URL are loaded, lazy ones included, and the first render shows the right page.</p>",
+    "description": "<p>Returns three providers to spread into the ones of <code>provideRoot</code>, called once: the table of the routes under <a href=\"#/en/reference/api/router/ROUTES\"><code>ROUTES</code></a>, the class <a href=\"#/en/reference/api/router/Router\"><code>Router</code></a>, and an initializer calling <code>start()</code>, whose promise <code>provideRoot</code> waits for: once it is fulfilled, the classes of the routes of the current URL are loaded, lazy ones included, and the first render shows the right page.</p>",
     "members": {
-      "routes": "<p>The routes, as <a href=\"#/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> types them, in the order they are tried.</p>",
-      "features": "<p>The options of the router: <a href=\"#/en/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>.</p>"
+      "routes": "<p>The routes, as <a href=\"#/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> types them, in the order they are tried.</p>"
     },
     "usage": {
       "startup": {
         "title": "Starting the application",
         "body": "<p>After <code>loadSignals()</code>, the root receives the router and starts it; the outlet is defined before the shell renders one.</p>"
       },
-      "features": {
-        "title": "Options",
-        "body": "<p>After the routes, <code>provideRouter</code> takes options: <a href=\"#/en/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a> writes the query, the parameters, the data and the preloads into the inputs of the pages.</p>"
-      },
       "navigationApi": {
         "title": "The Navigation API, and the server",
         "body": "<p>The router uses the Navigation API only, available in every current browser: in a browser without it, the initializer throws a <code>TypeError</code> and <code>provideRoot</code> rejects. On the server, without a document, it does nothing for now: the outlets render nothing there.</p>"
       }
     }
-  },
-  "withComponentInputBinding": {
-    "summary": "Makes the outlets write the values of the URL, the data and the preloads into the inputs of the pages.",
-    "description": "<p>Given to <a href=\"#/en/reference/api/router/provideRouter\"><code>provideRouter</code></a> after the routes. Each <code>&lt;xd-router-outlet&gt;</code> then writes into the element it shows, into its inputs named as a key: the query (the first value of each key), then the parameters of the route and of its parents, then the data of the navigation when it is a plain object, then the values the route and its parents preloaded; each overrides the ones before, so a preload wins over the data, the data over the parameters, the parameters over the query. The values are written before the element connects, so its first render sees them, then at every navigation keeping the element (a change of the query or of the parameters); a key bound before and gone from the URL is written <code>undefined</code>.</p>",
-    "usage": {
-      "inputs": {
-        "title": "Inputs from the route",
-        "body": "<p>The page declares its inputs as for a template; the router writes them by the name of the property, never the alias. An input cannot be named after a property of <code>HTMLElement</code> (<code>id</code>, <code>title</code>): name the parameter of the path as the input (<code>users/:userId</code>).</p>"
-      },
-      "safety": {
-        "title": "What it writes",
-        "body": "<p>Anyone can write the query of a link: the router writes only inputs. For a component of <code>@xaendar/core</code>, its <code>@Property</code> and <code>@Model</code>; for another custom element, the properties with a setter its class declares below <code>HTMLElement</code>. Never a field, a method, an <code>@Inject</code> of a component nor a property of the DOM such as <code>innerHTML</code>. A value of the query or of the path is a string: the inputs reading them take strings, or convert them with a <code>transform</code>.</p>"
-      }
-    }
-  },
-  "RouterFeature": {
-    "summary": "An option of the router, given to provideRouter after the routes.",
-    "description": "<p>Made by a function of the router, today <a href=\"#/en/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>: a provider of the root, spread with the others by <a href=\"#/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>.</p>"
   },
   "defineRoutes": {
     "summary": "Types a table of routes, as written.",

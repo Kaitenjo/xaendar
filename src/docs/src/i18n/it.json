@@ -2748,11 +2748,6 @@
           "p3": "Un preload che lancia un errore, o la cui promise rifiuta, rifiuta la navigazione come una guard: <code>navigate()</code> rigetta, un link segnala l’errore, uno spostamento nella cronologia viene riportato indietro, e sul primo URL <code>provideRoot</code> rigetta e l’applicazione non parte. Intercetta nel preload gli errori che la pagina sa mostrare, rispondendo <code>null</code> o uno stato vuoto.",
           "p4": "È il <code>resolve</code> di altri router, bloccante per scelta: la pagina non si mostra mai senza i suoi dati. Non è un <code>prefetch</code>, cioè un caricamento anticipato al passaggio del mouse su un link, che il router non fa; e una pagina che deve apparire subito e riempirsi dopo carica i suoi dati da sé."
         },
-        "inputs": {
-          "title": "Input dalla route",
-          "p1": "Con <a href=\"#/it/reference/api/router/withComponentInputBinding\"><code>withComponentInputBinding</code></a>, data a <code>provideRouter</code> dopo le route, gli outlet scrivono negli input delle pagine i valori con cui sono mostrate, per nome: la query, poi i parametri della route e dei genitori, poi i data della navigazione quando sono un oggetto semplice, poi i preload, ognuno sovrascrivendo i precedenti: vince un preload. La pagina non ha bisogno del <code>Router</code> per leggerli.",
-          "p2": "Sono scritti prima che la pagina si connetta, poi a ogni navigazione che la mantiene; una chiave sparita dall’URL viene scritta <code>undefined</code>. Solo input: i <code>@Property</code> e <code>@Model</code> di un componente, per nome della proprietà, o i setter di un altro custom element; mai un campo, un metodo, un <code>@Inject</code> o una proprietà di <code>HTMLElement</code>, dato che chiunque può scrivere la query di un link. Un input non può chiamarsi come una proprietà di <code>HTMLElement</code> come <code>id</code>: dai al parametro del path il nome dell’input."
-        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -2793,9 +2788,7 @@
           "r8c1": "Reindirizzare un percorso",
           "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>",
           "r9c1": "Caricare prima i dati",
-          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, letto in <code>router.preloaded()</code>",
-          "r10c1": "Riempire gli input della pagina",
-          "r10c2": "<code>provideRouter(routes, withComponentInputBinding())</code>: query, parametri, data, poi preload"
+          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, letto in <code>router.preloaded()</code>"
         }
       },
       "theming": {
