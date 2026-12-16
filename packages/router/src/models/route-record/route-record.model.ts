@@ -25,6 +25,10 @@ export class RouteRecord {
    */
   public readonly children: readonly RouteRecord[];
   /**
+   * The record of the route it is nested in, `undefined` at the top of the table.
+   */
+  public readonly parent: RouteRecord | undefined;
+  /**
    * Its `canMatch` guards, none when it declares none.
    */
   public readonly canMatch: readonly CanMatch[];
@@ -63,11 +67,13 @@ export class RouteRecord {
    * Creates the record of a route and of its nested routes.
    *
    * @param route - The route.
+   * @param parent - The record of the route it is nested in.
    */
-  constructor(route: Route) {
+  constructor(route: Route, parent?: RouteRecord) {
     this.route = route;
+    this.parent = parent;
     this.segments = route.path.split('/').filter(Boolean);
-    this.children = route.children ? compileRoutes(route.children) : [];
+    this.children = route.children ? compileRoutes(route.children, this) : [];
     this.component = route.component;
     this.canMatch = route.canMatch ?? NONE;
     this.canActivate = route.canActivate ?? NONE;
@@ -115,8 +121,9 @@ export class RouteRecord {
  * Creates the records of a list of routes.
  *
  * @param routes - The routes.
+ * @param parent - The record of the route they are nested in.
  * @returns Their records, in the same order.
  */
-export function compileRoutes(routes: readonly Route[]): readonly RouteRecord[] {
-  return routes.map(route => new RouteRecord(route));
+export function compileRoutes(routes: readonly Route[], parent?: RouteRecord): readonly RouteRecord[] {
+  return routes.map(route => new RouteRecord(route, parent));
 }

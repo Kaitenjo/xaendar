@@ -70,6 +70,12 @@ export type ViewRoute = RouteBase & {
    */
   readonly preload?: Preloads;
   /**
+   * The element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or
+   * loadings throws: the navigation then goes on to its URL, and the element reads the error with `router.error()`.
+   * The innermost route declaring one, from the one failing, wins; else the `errorComponent` of `provideRouter`.
+   */
+  readonly errorComponent?: CustomElementConstructor;
+  /**
    * Only on a redirect route.
    */
   readonly redirectTo?: never;
@@ -90,4 +96,5 @@ export type RedirectRoute = RouteBase & {
   readonly canActivate?: never;
   readonly canDeactivate?: never;
   readonly preload?: never;
+  readonly errorComponent?: never;
 };

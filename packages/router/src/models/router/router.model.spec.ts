@@ -3,6 +3,7 @@ import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing/fake-navigation';
+import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { RELOADS, Router, VIEWS } from './router.model';
@@ -58,7 +59,7 @@ describe('Router', () => {
       expect(router.hash()).toBe('bio');
       expect(router.data()).toEqual({ from: 'mail' });
       expect(router.matches()).toEqual([ROUTES[1]]);
-      expect(router[VIEWS]().map(record => record.route)).toEqual([ROUTES[1]]);
+      expect((router[VIEWS]() as RouteRecord[]).map(record => record.route)).toEqual([ROUTES[1]]);
       expect(router[RELOADS]()).toBe(0);
     });
 
@@ -258,7 +259,7 @@ describe('Router', () => {
   it('matches a route showing no element, the outlet of its depth showing its nested route', async () => {
     const router = await start('/group/a');
     expect(router.matches().map(route => route.path)).toEqual(['group', ':name']);
-    expect(router[VIEWS]().map(record => record.route.path)).toEqual([':name']);
+    expect((router[VIEWS]() as RouteRecord[]).map(record => record.route.path)).toEqual([':name']);
   });
 
   it('matches the nested routes', async () => {

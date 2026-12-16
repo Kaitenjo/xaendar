@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`@xaendar/router` shows an error page when a guard, a preload or the loading of a route throws: the `errorComponent` of the route, or of the closest route holding it that declares one, else the one given by `provideRouter(routes, { errorComponent })`. The navigation goes on to its URL, `navigate` resolves `error`, and the page reads the error with `router.error()`; `notFound()` makes the error to throw when what a route shows does not exist, which `isNotFound()` tells. Without any `errorComponent` the navigation fails as before.",
+  "it": "`@xaendar/router` mostra una pagina d'errore quando una guard, un preload o il caricamento di una route lancia un errore: l'`errorComponent` della route, o della route più vicina che la contiene e ne dichiara uno, altrimenti quello dato da `provideRouter(routes, { errorComponent })`. La navigazione arriva al suo URL, `navigate` risolve `error` e la pagina legge l'errore con `router.error()`; `notFound()` crea l'errore da lanciare quando ciò che una route mostra non esiste, riconosciuto da `isNotFound()`. Senza alcun `errorComponent` la navigazione fallisce come prima."
+}

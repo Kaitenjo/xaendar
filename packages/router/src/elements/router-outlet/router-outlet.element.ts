@@ -1,5 +1,5 @@
 import { DIToken, inject, Provide } from '@xaendar/di';
-import { ELEMENTS, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ELEMENTS, ErrorView, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -34,7 +34,8 @@ let provided = false;
  * Shows the element of the route of its depth: the outlet of an application shows the outermost route matched, an
  * outlet inside that element the route nested in it, and so on. It keeps its element while the route stays the same,
  * whatever the query, the fragment, the parameters or the data, and creates it again for another route or a navigation
- * with `force`. The element it replaces is destroyed, as a removal of the framework destroys components.
+ * with `force`. When a guard, a preload or the loading of its route (or of a route nested in it) throws, it shows the
+ * `errorComponent` of the route instead. The element it replaces is destroyed, as a removal of the framework destroys components.
  *
  * A plain custom element, independent of `@xaendar/core`: declare it in the `customElements` of `xaendar.json` to use
  * it in a template, and define it once with `defineRouterOutlet()`.
@@ -49,9 +50,9 @@ export class RouterOutlet extends HTMLElement {
    */
   private _router: Router | undefined;
   /**
-   * The record of the route whose element it shows, `undefined` for none.
+   * The record of the route whose element it shows, or the error page shown in its place, `undefined` for none.
    */
-  private _record: RouteRecord | undefined;
+  private _record: RouteRecord | ErrorView | undefined;
   /**
    * The count of the navigations creating the elements again when it showed its element, `-1` before the first.
    */
@@ -61,9 +62,9 @@ export class RouterOutlet extends HTMLElement {
    */
   private _watcher: Signal.subtle.Watcher | undefined;
   /**
-   * The record of the route of its depth.
+   * The record of the route of its depth, or the error page shown in its place.
    */
-  private _view: Signal.Computed<RouteRecord | undefined> | undefined;
+  private _view: Signal.Computed<RouteRecord | ErrorView | undefined> | undefined;
   /**
    * The count of the navigations creating the elements again.
    */
@@ -116,7 +117,7 @@ export class RouterOutlet extends HTMLElement {
     }
 
     const elements = this._router![ELEMENTS];
-    if (this._record) {
+    if (this._record && !(this._record instanceof ErrorView)) {
       elements.delete(this._record);
     }
 
@@ -132,7 +133,11 @@ export class RouterOutlet extends HTMLElement {
 
     if (record?.component) {
       const element = new record.component();
-      elements.set(record, element);
+      // an error page has no `canDeactivate` guard to give its element to
+      if (!(record instanceof ErrorView)) {
+        elements.set(record, element);
+      }
+
       this.append(element);
     }
   }

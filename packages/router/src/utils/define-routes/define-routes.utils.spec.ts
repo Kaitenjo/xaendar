@@ -24,8 +24,11 @@ describe('Route', () => {
       { path: 'bad', redirectTo: '/new', canActivate: [() => true] },
       { path: 'users/:id', preload: { user: ({ params, signal }) => fetch(`/api/${params.id}`, { signal }), id: ({ params }) => params.id } },
       // @ts-expect-error a redirect preloads nothing
-      { path: 'bad', redirectTo: '/new', preload: { a: () => 1 } }
+      { path: 'bad', redirectTo: '/new', preload: { a: () => 1 } },
+      { path: 'shop', errorComponent: EditPage, children: [{ path: 'item', component: EditPage }] },
+      // @ts-expect-error a redirect shows no error page
+      { path: 'bad', redirectTo: '/new', errorComponent: EditPage }
     ];
-    expect(routes).toHaveLength(6);
+    expect(routes).toHaveLength(8);
   });
 });

@@ -1,8 +1,9 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
-import { andThen, isThenable } from '../../utils/maybe-async/maybe-async.utils';
+import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, matchRoutes, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
+import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
 import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
@@ -54,6 +55,10 @@ type RouterState = {
    * The key of its history entry, `undefined` before the router starts.
    */
   readonly key: string | undefined;
+  /**
+   * The error page shown in place of the routes failing, `undefined` when none failed.
+   */
+  readonly failure: ErrorView | undefined;
 };
 
 /**
@@ -73,6 +78,10 @@ type Decided = {
    * The values its routes preloaded.
    */
   readonly preloads: Preloaded;
+  /**
+   * The error page shown, when a guard, a preload or a loading of a route threw.
+   */
+  readonly failure?: ErrorView | undefined;
 };
 
 /**
@@ -169,6 +178,10 @@ class Passed implements Decided {
    * Whether the elements of the routes are created again.
    */
   public readonly force: boolean;
+  /**
+   * The error page shown.
+   */
+  public readonly failure: ErrorView | undefined;
 
   /**
    * Creates the info of a navigation guarded.
@@ -180,6 +193,71 @@ class Passed implements Decided {
     this.match = allowed.match;
     this.preloads = allowed.preloads;
     this.force = allowed.force;
+    this.failure = allowed.failure;
+  }
+}
+
+/**
+ * The error page an outlet shows in place of the routes failing: one object per failure, so that the outlet creates
+ * the element again when the navigation is tried again.
+ */
+export class ErrorView {
+  /**
+   * The record of the route declaring the `errorComponent`, `undefined` for the one of the options of the router.
+   */
+  public readonly record: RouteRecord | undefined;
+  /**
+   * The class of the element shown.
+   */
+  public readonly component: CustomElementConstructor;
+  /**
+   * What the guard, the preload or the loading threw.
+   */
+  public readonly error: unknown;
+
+  /**
+   * Creates the error page of a failure.
+   *
+   * @param record - The record of the route declaring the `errorComponent`, `undefined` for the options'.
+   * @param component - The class of the element shown.
+   * @param error - What was thrown.
+   */
+  constructor(record: RouteRecord | undefined, component: CustomElementConstructor, error: unknown) {
+    this.record = record;
+    this.component = component;
+    this.error = error;
+  }
+}
+
+/**
+ * What a guard, a preload or a loading of a route threw, with the route: the error page shown is the one of the route or
+ * of the closest route holding it that declares one.
+ */
+class Blamed {
+  /**
+   * The record of the route, `undefined` when no route is to blame (redirects in a loop).
+   */
+  public readonly record: RouteRecord | undefined;
+  /**
+   * What was thrown.
+   */
+  public readonly error: unknown;
+  /**
+   * The parameters matched.
+   */
+  public readonly params: Readonly<Record<string, string>>;
+
+  /**
+   * Blames a route for an error.
+   *
+   * @param record - The record of the route, `undefined` for none.
+   * @param error - What was thrown.
+   * @param params - The parameters matched.
+   */
+  constructor(record: RouteRecord | undefined, error: unknown, params: Readonly<Record<string, string>>) {
+    this.record = record;
+    this.error = error;
+    this.params = params;
   }
 }
 
@@ -193,6 +271,21 @@ const REVERT = Object.freeze({ revert: true });
  * Thrown by the guards of a navigation another one superseded: none is called once it is.
  */
 const ABORTED = Object.freeze({ aborted: true });
+
+/**
+ * Calls a function of a route, blaming the route for what it throws or rejects with (a superseded guarding excepted).
+ *
+ * @param record - The record of the route.
+ * @param params - The parameters matched.
+ * @param call - The function.
+ * @returns What it returns.
+ * @throws {Blamed} What it throws, with the route.
+ */
+function blame<Value>(record: RouteRecord, params: Readonly<Record<string, string>>, call: () => MaybeAsync<Value>): MaybeAsync<Value> {
+  return rescue(call, error => {
+    throw error === ABORTED ? error : new Blamed(record, error, params);
+  });
+}
 
 /**
  * What the guards of a navigation answered: refused.
@@ -346,7 +439,8 @@ const INITIAL_STATE: RouterState = Object.freeze({
   match: NO_MATCH,
   preloads: NO_PRELOADS,
   reloads: 0,
-  key: undefined
+  key: undefined,
+  failure: undefined
 });
 
 /**
@@ -415,7 +509,7 @@ export class Router {
    * The records of the routes showing an element, outermost first: the one of depth `n` is shown by the outlet of
    * depth `n`.
    */
-  public readonly [VIEWS]: Getter<readonly RouteRecord[]>;
+  public readonly [VIEWS]: Getter<readonly (RouteRecord | ErrorView)[]>;
   /**
    * How many navigations created the elements of the routes again.
    */
@@ -431,6 +525,11 @@ export class Router {
    */
   public readonly navigating: Getter<PendingNavigation | null>;
   /**
+   * What a guard, a preload or the loading of a route threw, which the `errorComponent` shown in its place reads;
+   * `undefined` while no error page is shown.
+   */
+  public readonly error: Getter<unknown>;
+  /**
    * The elements the outlets show, by the record of their route.
    */
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
@@ -443,6 +542,10 @@ export class Router {
    * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
    */
   private readonly _guarded = this._records.some(record => record.guarded);
+  /**
+   * The options of `provideRouter`.
+   */
+  private readonly _options = inject(ROUTER_OPTIONS);
   /**
    * Aborts the guarding running, if any.
    */
@@ -498,7 +601,19 @@ export class Router {
     const data = new Signal.Computed(() => state.get().data);
     const records = new Signal.Computed(() => state.get().match.records, { equals: sameList });
     const matches = new Signal.Computed(() => records.get().map(record => record.route), { equals: sameList });
-    const views = new Signal.Computed(() => records.get().filter(record => record.renders), { equals: sameList });
+    const views = new Signal.Computed(() => {
+      const { failure } = state.get();
+      const shown = records.get();
+      if (!failure) {
+        return shown.filter(record => record.renders);
+      }
+
+      // the match ends with the route declaring the error page, which shows it in place of its element
+      const above: (RouteRecord | ErrorView)[] = (failure.record ? shown.slice(0, -1) : []).filter(record => record.renders);
+      above.push(failure);
+      return above;
+    }, { equals: sameList });
+    const error = new Signal.Computed(() => state.get().failure?.error);
     const reloads = new Signal.Computed(() => state.get().reloads);
     const preloaded = new Signal.Computed(() => {
       const { preloads } = state.get();
@@ -522,6 +637,7 @@ export class Router {
     this.preloaded = () => preloaded.get();
     const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
     this.navigating = () => navigating.get();
+    this.error = () => error.get();
   }
 
   /**
@@ -622,8 +738,9 @@ export class Router {
    * @param target - The target.
    * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
    *   history entry and whether it happens even to the current URL.
-   * @returns A promise fulfilled with how the navigation ended once it did, rejected with what a guard threw, the error
-   *   of the loading of a route, or after too many redirects.
+   * @returns A promise fulfilled with how the navigation ended once it did (`error` for an error page shown), rejected
+   *   with what a guard threw, the error of the loading of a route, or after too many redirects, when no
+   *   `errorComponent` shows it.
    * @throws {TypeError} Before the router starts.
    */
   public navigate(target: string, options: NavigateOptions = {}): Promise<NavigationOutcome> {
@@ -648,7 +765,7 @@ export class Router {
     }
 
     return finished.then(
-      (): NavigationOutcome => 'done',
+      (): NavigationOutcome => this._state.get().failure ? 'error' : 'done',
       (error: unknown): NavigationOutcome => {
         if ((error as { name?: unknown } | null)?.name === 'AbortError') {
           return 'cancelled';
@@ -857,7 +974,7 @@ export class Router {
         }
 
         finishedOf(issued).then(
-          () => ticket?.settle(result.redirected ? 'redirected' : 'done'),
+          () => ticket?.settle(this._state.get().failure ? 'error' : result.redirected ? 'redirected' : 'done'),
           (error: unknown) => {
             if (isCancellation(error)) {
               ticket?.settle('cancelled');
@@ -968,14 +1085,64 @@ export class Router {
    * @param run - The guarding.
    * @param url - The URL.
    * @param data - The data of its entry.
-   * @returns What the guards answer: at once while they all answer at once, else a promise.
-   * @throws What a guard throws, and after too many redirects.
+   * @returns What the guards answer, the error page of the route failing included: at once while they all answer at
+   *   once, else a promise.
+   * @throws What a `canDeactivate` guard throws, and what a route throws when none of its routes nor the options give
+   *   an `errorComponent`.
    */
   private _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
+    return rescue(() => this._guard(run, url, data), (error): Allowed => {
+      if (!(error instanceof Blamed)) {
+        throw error;
+      }
+
+      const { match, failure } = this._failure(error);
+      return { url, data, match, preloads: NO_PRELOADS, failure, force: run.force, redirected: run.hops.length > 0, replace: run.replace };
+    });
+  }
+
+  /**
+   * Finds the error page of a failure: the `errorComponent` of the route to blame or of the closest route holding it
+   * that declares one, else the one of the options.
+   *
+   * @param blamed - What was thrown, with the route.
+   * @returns The match, ending with the route declaring the error page (empty for the options'), and the error page.
+   * @throws What was thrown, when no route nor the options give an `errorComponent`.
+   */
+  private _failure(blamed: Blamed): Decided & { readonly failure: ErrorView } {
+    let boundary = blamed.record;
+    while (boundary && !boundary.route.errorComponent) {
+      boundary = boundary.parent;
+    }
+
+    const component = boundary ? boundary.route.errorComponent : this._options.errorComponent;
+    if (!component) {
+      throw blamed.error;
+    }
+
+    const records: RouteRecord[] = [];
+    for (let record = boundary; record; record = record.parent) {
+      records.unshift(record);
+    }
+
+    return { match: { records, params: blamed.params }, preloads: NO_PRELOADS, failure: new ErrorView(boundary, component, blamed.error) };
+  }
+
+  /**
+   * Calls the guards of a navigation, as `_decide` describes, without the error pages.
+   *
+   * @param run - The guarding.
+   * @param url - The URL.
+   * @param data - The data of its entry.
+   * @returns What the guards answer.
+   * @throws What a guard or a preload throws, with its route, and after too many redirects.
+   */
+  private _guard(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
     const path = this._pathOf(url)!;
     const { from } = run;
-    // nothing is shown before the first navigation, whatever the path of the initial state
-    if (!run.force && from !== INITIAL_STATE && path === from.path) {
+    // nothing is shown before the first navigation, whatever the path of the initial state; an error page shown is
+    // tried again, whatever changed
+    if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path) {
       return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
     }
 
@@ -991,7 +1158,7 @@ export class Router {
       inject: this._inject,
       signal: run.signal
     });
-    const matched = matchGuarded(this._records, path, (record, params) => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal));
+    const matched = matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
     return andThen(matched, match => {
       if (match instanceof Redirection) {
         return this._redirect(run, url, data, match.target, match.static);
@@ -1000,7 +1167,7 @@ export class Router {
       const { records, params } = match;
       const previous = from.match.records;
       let first = 0;
-      if (!run.force) {
+      if (!run.force && !from.failure) {
         while (first < records.length && first < previous.length && records[first] === previous[first]) {
           first++;
         }
@@ -1031,7 +1198,7 @@ export class Router {
       for (let i = first; i < records.length; i++) {
         const record = records[i];
         for (const guard of record.canActivate) {
-          checks.push(() => guard(context(record.route, params)));
+          checks.push(() => blame(record, params, () => guard(context(record.route, params))));
         }
       }
 
@@ -1085,7 +1252,7 @@ export class Router {
       const values: Record<string, unknown> = {};
       const given = context(record);
       for (const [key, preload] of record.preload) {
-        const value = preload(given);
+        const value = blame(record, match.params, () => preload(given));
         if (isThenable(value)) {
           pending.push(Promise.resolve(value).then(result => {
             values[key] = result;
@@ -1168,7 +1335,8 @@ export class Router {
     }
 
     if (hops.length > MAX_REDIRECTS) {
-      throw new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`);
+      // no route to blame: the error page of the options only
+      throw new Blamed(undefined, new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`), {});
     }
 
     return this._decide(run, next, nextData);
@@ -1181,16 +1349,25 @@ export class Router {
    * @param data - The data of its history entry.
    * @param force - Whether the elements of the routes are created again.
    * @param signal - Aborted when the navigation is cancelled, absent for the first.
-   * @param guarded - The match its guards passed and the values its routes preloaded, matched here for a table without
-   *   guards nor preloads.
-   * @returns A promise fulfilled once shown, or cancelled.
+   * @param guarded - The match its guards passed, the values its routes preloaded and the error page shown, matched here
+   *   for a table without guards nor preloads.
+   * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled.
+   * @throws {Error} What a loading threw, when no route nor the options give an `errorComponent`.
    */
   private async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided): Promise<void> {
     const path = this._pathOf(url) ?? '/';
-    const match = guarded?.match ?? matchRoutes(this._records, path);
-    await Promise.all(match.records.map(record => record.load()));
+    let match = guarded?.match ?? matchRoutes(this._records, path);
+    let failure = guarded?.failure;
+    // the route declaring the error page shows it, not its element
+    const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
+    const loadings = await Promise.allSettled(loaded.map(record => record.load()));
     if (signal?.aborted) {
       return;
+    }
+
+    const failed = loadings.findIndex(loading => loading.status === 'rejected');
+    if (failed !== -1) {
+      ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
     }
 
     const { reloads } = this._state.get();
@@ -1201,9 +1378,10 @@ export class Router {
       hash: url.hash,
       data,
       match,
-      preloads: guarded?.preloads ?? NO_PRELOADS,
+      preloads: failure ? NO_PRELOADS : guarded?.preloads ?? NO_PRELOADS,
       reloads: force ? reloads + 1 : reloads,
-      key: this._navigation?.currentEntry?.key
+      key: this._navigation?.currentEntry?.key,
+      failure
     });
   }
 }

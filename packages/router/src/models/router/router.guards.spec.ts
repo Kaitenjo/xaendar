@@ -4,6 +4,7 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing/fake-navigation';
 import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } from '../../types/guard.type';
+import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { ELEMENTS, RELOADS, Router, VIEWS } from './router.model';
@@ -225,7 +226,7 @@ describe('Router guards', () => {
         ] }
       ];
       const router = await start(routes, '/admin/users/1');
-      const [admin, users] = router[VIEWS]();
+      const [admin, users] = router[VIEWS]() as RouteRecord[];
       const element = new UserPage();
       router[ELEMENTS].set(users, element);
       await router.navigate('/');

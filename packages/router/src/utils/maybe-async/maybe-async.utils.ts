@@ -21,3 +21,23 @@ export function isThenable(value: unknown): value is PromiseLike<unknown> {
 export function andThen<Value, Result>(value: MaybeAsync<Value>, next: (value: Value) => MaybeAsync<Result>): MaybeAsync<Result> {
   return isThenable(value) ? Promise.resolve(value).then(next) : next(value as Value);
 }
+
+/**
+ * Calls a function, handing what it throws, at once or as a rejection, to a handler: synchronous while both answer at
+ * once.
+ *
+ * @template Value - The type of the value.
+ * @param call - The function.
+ * @param handle - Answers in place of the error, or throws.
+ * @returns What the function or the handler answers, a promise when one does.
+ */
+export function rescue<Value>(call: () => MaybeAsync<Value>, handle: (error: unknown) => MaybeAsync<Value>): MaybeAsync<Value> {
+  let value: MaybeAsync<Value>;
+  try {
+    value = call();
+  } catch (error) {
+    return handle(error);
+  }
+
+  return isThenable(value) ? Promise.resolve(value).then(undefined, handle) : value;
+}
