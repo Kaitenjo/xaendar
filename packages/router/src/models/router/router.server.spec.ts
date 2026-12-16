@@ -1,0 +1,191 @@
+import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { Route } from '../../types/route.type';
+import type { RouterOptions } from '../../types/router-options.type';
+import type { ServerPage } from '../../types/server-page.type';
+import { notFound } from '../../utils/not-found/not-found.utils';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { Router, START, VIEWS } from './router.model';
+
+const PAGE = Symbol.for('xaendar.page');
+const CONNECTED = Symbol.for('xaendar.connected');
+const DISPOSED = Symbol.for('xaendar.disposed');
+
+/**
+ * A custom element class standing for a page: the server never constructs it here.
+ */
+const page = (name: string) => ({ [name]: class { } })[name] as unknown as CustomElementConstructor;
+const Home = page('Home');
+const User = page('User');
+const Missing = page('Missing');
+const Failed = page('Failed');
+const Lazy = page('Lazy');
+
+const SESSION = new DIToken<{ readonly user?: string }>('SESSION');
+const guardSignals = new Array<AbortSignal>();
+
+const ROUTES: readonly Route[] = [
+  { path: '', component: Home, title: 'Home' },
+  { path: 'users/:id', component: User, title: ({ params }) => `User ${params.id}` },
+  { path: 'lazy', load: () => Promise.resolve(Lazy) },
+  { path: 'account', component: User, canActivate: [({ inject: read, signal }) => {
+    guardSignals.push(signal);
+    return read(SESSION).user ? true : '/login';
+  }] },
+  { path: 'admin', component: User, canActivate: [() => false] },
+  { path: 'old', redirectTo: '/users/1' },
+  { path: 'broken', component: User, errorComponent: Failed, preload: { user: () => {
+    throw new Error('down');
+  } } },
+  { path: 'gone', component: User, errorComponent: Failed, preload: { user: () => {
+    throw notFound();
+  } } },
+  { path: 'crash', component: User, preload: { user: () => {
+    throw new Error('crash');
+  } } },
+  { path: 'shop', children: [{ path: '**', component: Missing, status: 410 }] },
+  { path: '**', component: Missing, status: 404 }
+];
+
+/**
+ * A document of a page rendered on the server, holding the page as `@xaendar/ssr` gives it.
+ */
+type ServerDocument = { readonly nodeType: 9, readonly parentNode: null, readonly [PAGE]?: ServerPage };
+
+const documents = new Array<ServerDocument>();
+
+/**
+ * Renders a request with the router: its root started on a document of the server, as `renderPage` does.
+ *
+ * @param url - The URL of the request.
+ * @param options - The base of the page, its signal and the status the entry set, the providers of the root and the
+ *   options of the router.
+ * @returns The document, its page and its router.
+ */
+async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, providers?: readonly unknown[], router?: RouterOptions, routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
+  const served: ServerPage = { url, base: options.base ?? '/', signal: options.signal, state: {}, status: options.status };
+  const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
+  documents.push(document);
+  // each page is its own request: the root gets the providers of its table
+  resetRoot();
+  provideRoot([...provideRouter(options.routes ?? ROUTES, options.router), ...(options.providers ?? [])] as never);
+  await (globalThis as unknown as Record<symbol, (node: object, run: (fn: () => unknown) => unknown) => unknown>)[CONNECTED](document, fn => fn());
+  return { document, page: served, router: inject(document as unknown as Node, Router) };
+}
+
+beforeAll(() => {
+  loadSignals();
+});
+
+afterEach(() => {
+  for (const document of documents.splice(0)) {
+    (globalThis as unknown as Record<symbol, (node: object) => void>)[DISPOSED](document);
+  }
+
+  resetRoot();
+  guardSignals.length = 0;
+});
+
+describe('Router on the server', () => {
+  it('renders the route of the request, answering 200 with its title, without a document nor a Navigation API', async () => {
+    expect(typeof document).toBe('undefined');
+
+    const { page: served, router } = await render('/users/7?tab=orders', { router: { title: title => `${title} · Shop` } });
+
+    expect(router.path()).toBe('/users/7');
+    expect(router.params()).toEqual({ id: '7' });
+    expect(router.query()).toEqual({ tab: 'orders' });
+    expect(router[VIEWS]().map(view => view.component)).toEqual([User]);
+    expect(served).toMatchObject({ status: 200, title: 'User 7 · Shop' });
+    expect(router.navigating()).toBeNull();
+  });
+
+  it('reads the paths from the base of the page, as the folder of its <base href>', async () => {
+    const { page: served, router } = await render('/shop/users/3', { base: '/shop/' });
+
+    expect(router.path()).toBe('/users/3');
+    expect(router.href('/users/4')).toBe('/shop/users/4');
+    expect(served.status).toBe(200);
+    expect((await render('/app/users/3', { base: '/app/index.html' })).router.path()).toBe('/users/3');
+  });
+
+  it('renders no route and answers 404 for an URL out of the base', async () => {
+    const { page: served, router } = await render('/other/users/3', { base: '/shop/' });
+
+    expect(router[VIEWS]()).toEqual([]);
+    expect(served.status).toBe(404);
+  });
+
+  it('answers the status of the innermost route declaring one, 404 for no route matched', async () => {
+    expect((await render('/nowhere')).page.status).toBe(404);
+    expect((await render('/shop/old-item')).page.status).toBe(410);
+    expect((await render('/nowhere', { routes: [{ path: '', component: Home }] })).page.status).toBe(404);
+    const plain = await render('/', { routes: [{ path: '', component: Home }] });
+    expect(plain.page.status).toBe(200);
+    expect(plain.page).not.toHaveProperty('title');
+  });
+
+  it('loads the class of a lazy route before answering', async () => {
+    const { page: served, router } = await render('/lazy');
+
+    expect(router[VIEWS]().map(view => view.component)).toEqual([Lazy]);
+    expect(served.status).toBe(200);
+  });
+
+  it('guards the request with the root of the page and its signal, rendering the route allowed', async () => {
+    const signal = new AbortController().signal;
+    const { page: served, router } = await render('/account', { signal, providers: [{ token: SESSION, value: { user: 'ada' } }] });
+
+    expect(router.path()).toBe('/account');
+    expect(served.status).toBe(200);
+    expect(guardSignals).toEqual([signal]);
+  });
+
+  it('answers a redirection of a guard or of a route with 302 and its location, base included, rendering no route', async () => {
+    const guarded = await render('/shop/account?from=menu', { base: '/shop/', providers: [{ token: SESSION, value: {} }] });
+
+    expect(guarded.page).toMatchObject({ status: 302, location: '/shop/login' });
+    expect(guarded.router[VIEWS]()).toEqual([]);
+    expect(guardSignals[0]).toBeInstanceOf(AbortSignal);
+    expect((await render('/old')).page).toMatchObject({ status: 302, location: '/users/1' });
+  });
+
+  it('answers 403 for an URL a guard refuses, rendering no route', async () => {
+    const { page: served, router } = await render('/admin');
+
+    expect(served.status).toBe(403);
+    expect(router[VIEWS]()).toEqual([]);
+  });
+
+  it('answers 404 for the error page of notFound(), 500 for another one', async () => {
+    const gone = await render('/gone');
+    expect(gone.page.status).toBe(404);
+    expect(gone.router[VIEWS]().map(view => view.component)).toEqual([Failed]);
+    expect(gone.page.title).toBeUndefined();
+
+    expect((await render('/broken')).page.status).toBe(500);
+  });
+
+  it('rejects with the error of a route without error page', async () => {
+    await expect(render('/crash')).rejects.toThrow('crash');
+  });
+
+  it('keeps the status and the location the entry set', async () => {
+    expect((await render('/nowhere', { status: 503 })).page.status).toBe(503);
+    expect((await render('/old', { status: 301 })).page).toMatchObject({ status: 301, location: '/users/1' });
+  });
+
+  it('renders nothing for a page without URL, and starts once', async () => {
+    const { page: served, router } = await render(undefined);
+
+    expect(router.path()).toBe('/');
+    expect(router[VIEWS]()).toEqual([]);
+    expect(served.status).toBeUndefined();
+
+    const started = await render('/users/1');
+    expect(started.router.start()).toBeUndefined();
+    expect(started.router[START](started.document as unknown as Node)).toBeUndefined();
+    expect(started.router.path()).toBe('/users/1');
+  });
+});

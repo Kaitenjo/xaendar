@@ -38,8 +38,11 @@ describe('Route', () => {
       // @ts-expect-error the meta of a route is the RouteMeta completed by the application
       { path: 'meta', meta: { unknown: true } },
       // @ts-expect-error a redirect has no title
-      { path: 'bad', redirectTo: '/new', title: 'Bad' }
+      { path: 'bad', redirectTo: '/new', title: 'Bad' },
+      { path: '**', component: EditPage, status: 404 },
+      // @ts-expect-error a redirect has no status of its own
+      { path: 'bad', redirectTo: '/new', status: 301 }
     ];
-    expect(routes).toHaveLength(11);
+    expect(routes).toHaveLength(13);
   });
 });

@@ -84,6 +84,11 @@ export type ViewRoute = RouteBase & {
    */
   readonly title?: string | ((context: TitleContext) => string);
   /**
+   * The status of the response of the page rendered on the server (`404` for a `**` route showing a page not found): the
+   * one of the innermost route matched declaring one wins, 200 by default. The browser never reads it.
+   */
+  readonly status?: number;
+  /**
    * The data the route carries for the application, which the router never reads: typed by completing `RouteMeta`.
    */
   readonly meta?: RouteMeta;
@@ -110,5 +115,6 @@ export type RedirectRoute = RouteBase & {
   readonly preload?: never;
   readonly errorComponent?: never;
   readonly title?: never;
+  readonly status?: never;
   readonly meta?: never;
 };

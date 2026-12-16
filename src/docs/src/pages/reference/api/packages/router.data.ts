@@ -203,6 +203,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: Preloads;',
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | ((context: TitleContext) => string);',
+        '  readonly status?: number;',
         '  readonly meta?: RouteMeta;',
         '  readonly redirectTo?: never;',
         '};'
@@ -259,6 +260,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly title?: string | ((context: TitleContext) => string)'
         },
         {
+          name: 'status',
+          group: 'properties',
+          signature: 'readonly status?: number'
+        },
+        {
           name: 'meta',
           group: 'properties',
           signature: 'readonly meta?: RouteMeta'
@@ -288,6 +294,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: never;',
         '  readonly errorComponent?: never;',
         '  readonly title?: never;',
+        '  readonly status?: never;',
         '  readonly meta?: never;',
         '};'
       ].join('\n'),
