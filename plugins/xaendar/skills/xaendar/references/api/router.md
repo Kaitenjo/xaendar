@@ -17,16 +17,19 @@ type ViewRoute = {
   readonly canActivate?: readonly CanActivate[];
   readonly canDeactivate?: readonly CanDeactivate[];
   readonly preload?: Preloads;                             // { key: Preload }, read in router.preloaded()
+  readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
+  readonly title?: string | ((context: TitleContext) => string); // TitleContext: { params, query, preloaded }
+  readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
 };
 type RedirectRoute = {
   readonly path: string;
   readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
-  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload: never
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload, errorComponent, title, meta: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
 
-The first route in the order of the table whose segments match the beginning of the path, whose `canMatch` guards let it and whose nested routes match the rest wins (put `**` last). `:name` segments are decoded into `router.params()`, the innermost route winning for a name repeated. A route with `children` matches alone when no segment is left (its nested outlet empty). A route without `component` nor `load` shows nothing: its nested routes are shown by the outlet of its depth. `load` runs once, the first time a navigation matches the route, after its guards (a route refused never downloads its code): the navigation ends once loaded, the previous page staying meanwhile; a failure rejects the `navigate` and is tried again next time.
+The first route in the order of the table whose segments match the beginning of the path, whose `canMatch` guards let it and whose nested routes match the rest wins (put `**` last). `:name` segments are decoded into `router.params()`, the innermost route winning for a name repeated. A route with `children` matches alone when no segment is left (its nested outlet empty). A route without `component` nor `load` shows nothing: its nested routes are shown by the outlet of its depth. `load` runs once, the first time a navigation matches the route, after its guards (a route refused never downloads its code): the navigation ends once loaded, the previous page staying meanwhile; a failure shows the error page (see Error pages), else rejects the `navigate`, and is tried again next time.
 
 A redirect route matches the whole path only (never a beginning followed by more segments) and takes `canMatch` only. `redirectTo` is a path from the root of the application (a leading `/` or not), its `:name` segments filled with the parameters matched (encoded again); it keeps the query, the fragment and the `data` of the navigation, unless it has its own query or fragment (`'users/:id?tab=x#top'`).
 
@@ -94,7 +97,7 @@ const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserAp
 
 - Run after every guard, on the final URL of the redirects only (a route refused or redirected preloads nothing), all at once: the keys of a route and the routes nested in it. A nested route never sees its parent's value.
 - A route entered runs its preloads; a route kept runs them again only when the parameters of its path or of its parents' change (`/users/1` → `/users/2`), with `force: true` and on a reload; never for a change of the query or the fragment alone. Values kept are not loaded again.
-- A throw or a rejection refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back); on the first URL it rejects `provideRoot` and the application does not start: catch in the preload what the page can show (`null`, an empty state).
+- A throw or a rejection shows the `errorComponent` of the route or of the closest route holding it, else of the options (see Error pages); without any, it refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back), and on the first URL it rejects `provideRoot`, the application not starting. Throw `notFound()` for a resource that does not exist; catch in the preload what the page itself can show (`null`, an empty state).
 - `context.signal` aborts when another navigation supersedes this one: pass it to `fetch`.
 - Not a `prefetch` (loading ahead on hover: the router has none). A page that must show at once and fill itself later loads its data itself instead.
 
@@ -126,14 +129,20 @@ How it works on the Navigation API:
 - The first URL is guarded too (`navigationType: 'initial'`, `from` being `/`): refused, it shows no route (prefer a redirect, to a login page or `/`); redirected, it replaces the entry; a guard throwing rejects the promise of `provideRoot`.
 - Leaving the document (an URL typed, a link to another site, closing the tab) is not a navigation of the router and calls no guard: warn about unsaved changes with a `beforeunload` listener of the application, next to the `canDeactivate`.
 
-### provideRouter, ROUTES
+### provideRouter, RouterOptions, ROUTES
 
 ```ts
-provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]
+provideRouter(routes: readonly Route[], options?: RouterOptions): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, typeof Router, InitializerProvider]
+type RouterOptions = {
+  readonly errorComponent?: CustomElementConstructor;  // the error page of the routes declaring none
+  readonly announce?: boolean;                         // live region announcing the pages, true by default
+  readonly title?: (title: string) => string;          // document.title of the routes' title: title => `${title} · Shop`
+  readonly viewTransitions?: boolean;                  // false by default
+};
 const ROUTES: DIToken<readonly Route[]>
 ```
 
-The providers of the root: the table (`ROUTES`), the `Router` class, and an initializer starting it, whose promise `provideRoot` returns (the routes of the current URL loaded). Spread into the single `provideRoot` call, awaited before importing the shell:
+The providers of the root: the table (`ROUTES`), the options, the `Router` class, and an initializer starting it, whose promise `provideRoot` returns (the routes of the current URL loaded). Spread into the single `provideRoot` call, awaited before importing the shell:
 
 ```ts
 loadSignals();
@@ -155,6 +164,9 @@ class Router {
   readonly data: Getter<unknown>;                                  // the `data` of the navigation
   readonly matches: Getter<readonly Route[]>;                      // outermost first
   readonly preloaded: Getter<Readonly<Record<string, unknown>>>;   // the preloads of the routes matched, innermost wins
+  readonly navigating: Getter<PendingNavigation | null>;           // the navigation in progress
+  readonly error: Getter<unknown>;                                 // what failed, while an error page shows
+  readonly title: Getter<string | undefined>;                      // the title of the routes, untemplated
   start(): Promise<void> | undefined;
   navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;
   href(target: string, options?: HrefOptions): string;
@@ -162,16 +174,17 @@ class Router {
   [Symbol.dispose](): void;
 }
 type Getter<Value> = () => Value
-type NavigateOptions = HrefOptions & { readonly data?: unknown; readonly replace?: boolean; readonly force?: boolean }
+type NavigateOptions = HrefOptions & { readonly data?: unknown; readonly replace?: boolean; readonly force?: boolean; readonly viewTransition?: boolean }
 type HrefOptions = { readonly query?: QueryInput; readonly queryHandling?: QueryHandling }
 type QueryHandling = 'replace' | 'merge' | 'preserve'
 type QueryInput = Readonly<Record<string, QueryValue | readonly QueryValue[] | null | undefined>>
 type QueryValue = string | number | boolean
-type NavigationOutcome = 'done' | 'same-url' | 'cancelled' | 'blocked' | 'redirected'
+type NavigationOutcome = 'done' | 'same-url' | 'cancelled' | 'blocked' | 'redirected' | 'error'
+type PendingNavigation = { readonly url: string; readonly path: string; readonly navigationType: NavigationType | 'initial' }
 ```
 
 - Inject it (`@Inject(Router) public accessor router!: Router;`) and read its getters in the template or in `computed`s: each is a `Signal.Computed` with structural equality, so a change of query never reruns what reads only `params()`.
-- `navigate(target)`: a path from the root of the application (`/users/42` or `users/42`, the base of `document.baseURI` prepended), or `?…`/`#…` resolved against the current URL. The current URL (path, query, fragment) is refused (`'same-url'`, a link to it too) unless `force: true`, which also creates the routed elements again. `replace` replaces the history entry. Resolves `'done'`, `'cancelled'` when another navigation supersedes it, `'blocked'` when a guard refuses it, `'redirected'` when a guard or a `redirectTo` sent it elsewhere (read `router.url()` for where); rejects with the error of a `load`, with what a guard throws, or after 10 redirects. Throws a `TypeError` before the router starts. A `switch` on the outcome handles all five.
+- `navigate(target)`: a path from the root of the application (`/users/42` or `users/42`, the base of `document.baseURI` prepended), or `?…`/`#…` resolved against the current URL. The current URL (path, query, fragment) is refused (`'same-url'`, a link to it too) unless `force: true`, which also creates the routed elements again. `replace` replaces the history entry. Resolves `'done'`, `'cancelled'` when another navigation supersedes it, `'blocked'` when a guard refuses it, `'redirected'` when a guard or a `redirectTo` sent it elsewhere (read `router.url()` for where), `'error'` when it shows an error page; without an `errorComponent`, rejects with the error of a `load`, with what a guard throws, or after 10 redirects (always with the error of a `canDeactivate`). Throws a `TypeError` before the router starts. A `switch` on the outcome handles all six.
 - `data`: hidden data out of the URL, kept in the state of the history entry: back, forward and reloads give it again, a link or an URL typed gives `undefined`. Structured-cloneable only (no functions, no class instances).
 - `queryHandling`: `replace` (default: only the target's query and `query`), `merge` (the current query, whose parameters the target and `query` replace; `null`/`undefined` removes one), `preserve` (the current query, the others ignored). Resolved before the same-URL check.
 - `href(target, options)`: the `href` of a link (base included, no origin), made as `navigate` makes its URL.
@@ -183,6 +196,55 @@ type NavigationOutcome = 'done' | 'same-url' | 'cancelled' | 'blocked' | 'redire
    aria-current="{router.isActive('/users', { exact: true }) ? 'page' : null}">Users</a>
 <p>User { router.params().id }, tab { router.query().tab ?? 'posts' }</p>
 <button (click)="router.navigate('?tab=likes', { queryHandling: 'merge' })">Likes</button>
+```
+
+### Navigation in progress
+
+`router.navigating()`: a `PendingNavigation` (`url`, `path`, `navigationType`) from the start of a navigation the router takes to its page shown (guards, preloads, lazy loading), `null` once it ends, shown, refused, failed or superseded. A navigation issued again after async guards stays the same one. For a progress bar or `aria-busy`: the previous page stays meanwhile.
+
+```html
+<main aria-busy="{router.navigating() !== null}"><xd-router-outlet></xd-router-outlet></main>
+```
+
+### Error pages, notFound
+
+```ts
+notFound(message?: string): NotFoundError          // class NotFoundError extends Error, name 'NotFoundError'
+isNotFound(error: unknown): error is NotFoundError
+```
+
+- A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else `RouterOptions.errorComponent`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the options'), `router.preloaded()` is empty, the routes nested below show nothing.
+- The error page reads `router.error()` in its template, `isNotFound(router.error())` for a missing resource; a retry is `router.navigate(router.url(), { force: true })` (every navigation after an error page runs the guards and preloads again; each failure creates a new element).
+- Without any `errorComponent`, the failure rejects as before. The error of a `canDeactivate` (the page left) always rejects; redirects in a loop use only the options' page.
+- `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route.
+
+```ts
+{ path: 'users/:id', component: UserPage, errorComponent: UserErrorPage,
+  preload: { user: async ({ params, inject, signal }) => (await inject(UserApi).get(params.id, { signal })) ?? throwNotFound() } }
+const throwNotFound = (): never => { throw notFound(); };
+```
+
+### Scroll, focus, announcements
+
+Built in, nothing to configure: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives `document.title` (else the path) after each navigation changing the path (not the first URL, a query or a fragment); `announce: false` turns it off.
+
+### Titles and meta
+
+`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through `RouterOptions.title`; none leaves `document.title` alone, as does an error page (which sets its own). `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
+
+```ts
+declare module '@xaendar/router' {
+  interface RouteMeta { readonly breadcrumb?: string }
+}
+// router.matches().map(route => route.meta?.breadcrumb)
+```
+
+### View transitions
+
+`provideRouter(routes, { viewTransitions: true })`, or `navigate(target, { viewTransition })` per call: the state is set inside `document.startViewTransition({ update, types })` where the browser has it (never for the first URL), the router scrolling once the update is done. Types: `xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`, plus `xd-back`/`xd-forward` for a move in the history:
+
+```css
+html:active-view-transition-type(xd-back)::view-transition-old(root) { animation: slide-to-right 200ms; }
 ```
 
 ### defineRouterOutlet, RouterOutlet, ROUTER_OUTLET_TAG

@@ -56,7 +56,13 @@
 | `resolve: { user: userResolver }`, `ResolveFn<User>` | `preload: { user }` with `const user: Preload<User> = ({ params, inject, signal }) => …` (blocking as a resolver; run again when the parameters of the route change, with `force` and on a reload, not for the query: no `runGuardsAndResolvers`) |
 | `ActivatedRoute.data` (the resolved values), `route.snapshot.data` | `router.preloaded()` (the preloads of the routes matched, merged, the innermost winning); static `data` of a route → a constant in the page |
 | `withComponentInputBinding()`, route values as inputs | none: the router writes no input (it cannot tell the inputs of any custom element); read `router.params()`, `query()`, `preloaded()` from an `@Inject(Router)` accessor, in the template or a `computed` |
-| `NavigationCancel`/`NavigationError` events of a guarded navigation | the outcome of `router.navigate`: `'blocked'`, `'redirected'`, `'cancelled'`, or a rejection with what the guard threw |
+| `NavigationCancel`/`NavigationError` events of a guarded navigation | the outcome of `router.navigate`: `'blocked'`, `'redirected'`, `'cancelled'`, `'error'` (an error page shown), or a rejection with what the guard threw |
+| `router.currentNavigation()`, `NavigationStart`/`NavigationEnd` for a spinner | `router.navigating()`: a `PendingNavigation` or `null` |
+| `withNavigationErrorHandler`, a redirect to an error route on `NavigationError` | `errorComponent` on the route (the innermost wins) or `provideRouter(routes, { errorComponent })`; the page reads `router.error()`; `notFound()`/`isNotFound()` for a resource missing |
+| `title: 'Users'` / `ResolveFn<string>` title, `TitleStrategy` | `title: 'Users'` or `title: ({ preloaded }) => …`; `` provideRouter(routes, { title: title => `${title} · Shop` }) `` for the strategy; `router.title()` |
+| static `data` of a route (breadcrumbs, roles) | `meta: { … }`, typed by completing `RouteMeta`, read from `router.matches()` |
+| `withInMemoryScrolling({ scrollPositionRestoration, anchorScrolling })` | built in: restored on back/forward/reload, fragments found in shadow roots too, top otherwise |
+| `withViewTransitions()` | `provideRouter(routes, { viewTransitions: true })`, types `xd-back`/`xd-forward` instead of `onViewTransitionCreated` |
 | `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |
 
