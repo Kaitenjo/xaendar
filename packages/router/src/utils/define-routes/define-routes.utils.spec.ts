@@ -3,6 +3,12 @@ import type { CanDeactivate } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
 import { defineRoutes } from './define-routes.utils';
 
+declare module '../../types/route-meta.type' {
+  interface RouteMeta {
+    readonly breadcrumb?: string;
+  }
+}
+
 describe('defineRoutes', () => {
   it('returns the routes unchanged', () => {
     const routes = [{ path: 'a' }] as const;
@@ -27,8 +33,13 @@ describe('Route', () => {
       { path: 'bad', redirectTo: '/new', preload: { a: () => 1 } },
       { path: 'shop', errorComponent: EditPage, children: [{ path: 'item', component: EditPage }] },
       // @ts-expect-error a redirect shows no error page
-      { path: 'bad', redirectTo: '/new', errorComponent: EditPage }
+      { path: 'bad', redirectTo: '/new', errorComponent: EditPage },
+      { path: 'titled', title: ({ params, query, preloaded }) => `${params.id} ${query.tab} ${String(preloaded.user)}`, meta: { breadcrumb: 'Titled' } },
+      // @ts-expect-error the meta of a route is the RouteMeta completed by the application
+      { path: 'meta', meta: { unknown: true } },
+      // @ts-expect-error a redirect has no title
+      { path: 'bad', redirectTo: '/new', title: 'Bad' }
     ];
-    expect(routes).toHaveLength(8);
+    expect(routes).toHaveLength(11);
   });
 });

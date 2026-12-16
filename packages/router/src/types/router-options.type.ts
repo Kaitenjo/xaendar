@@ -12,4 +12,8 @@ export type RouterOptions = {
    * polite live region, visually hidden, receives the `document.title`, else the path.
    */
   readonly announce?: boolean;
+  /**
+   * Makes the `document.title` of the title of the routes (`title => \`${title} · Shop\``), the title itself without.
+   */
+  readonly title?: (title: string) => string;
 };

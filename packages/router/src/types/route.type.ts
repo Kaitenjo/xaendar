@@ -1,5 +1,7 @@
 import type { CanActivate, CanDeactivate, CanMatch } from './guard.type';
 import type { Preloads } from './preload.type';
+import type { RouteMeta } from './route-meta.type';
+import type { TitleContext } from './title-context.type';
 
 /**
  * A route of the table `provideRouter` takes: the segments of the path it matches, the element its outlet shows and the
@@ -76,6 +78,16 @@ export type ViewRoute = RouteBase & {
    */
   readonly errorComponent?: CustomElementConstructor;
   /**
+   * The title of the page, written to `document.title` once shown (through the `title` option of `provideRouter`): the
+   * one of the innermost route matched declaring one wins. A function reads the parameters, the query and the values
+   * preloaded (`({ preloaded }) => preloaded.user.name`).
+   */
+  readonly title?: string | ((context: TitleContext) => string);
+  /**
+   * The data the route carries for the application, which the router never reads: typed by completing `RouteMeta`.
+   */
+  readonly meta?: RouteMeta;
+  /**
    * Only on a redirect route.
    */
   readonly redirectTo?: never;
@@ -97,4 +109,6 @@ export type RedirectRoute = RouteBase & {
   readonly canDeactivate?: never;
   readonly preload?: never;
   readonly errorComponent?: never;
+  readonly title?: never;
+  readonly meta?: never;
 };

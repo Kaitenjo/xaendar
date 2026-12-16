@@ -573,6 +573,12 @@ export class Router {
    */
   public readonly error: Getter<unknown>;
   /**
+   * The title of the page shown: the `title` of the innermost route matched declaring one, `undefined` when none does
+   * and while an error page is shown (the error page writes its own). The `title` option of `provideRouter` makes the
+   * `document.title` of it.
+   */
+  public readonly title: Getter<string | undefined>;
+  /**
    * The elements the outlets show, by the record of their route.
    */
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
@@ -685,6 +691,22 @@ export class Router {
     const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
     this.navigating = () => navigating.get();
     this.error = () => error.get();
+    const title = new Signal.Computed(() => {
+      if (state.get().failure) {
+        return undefined;
+      }
+
+      const shown = records.get();
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const given = shown[i].route.title;
+        if (given !== undefined) {
+          return typeof given === 'string' ? given : given({ params: params.get(), query: query.get(), preloaded: preloaded.get() });
+        }
+      }
+
+      return undefined;
+    });
+    this.title = () => title.get();
   }
 
   /**
@@ -1488,5 +1510,9 @@ export class Router {
       key: this._navigation?.currentEntry?.key,
       failure
     });
+    const title = this.title();
+    if (title !== undefined) {
+      document.title = this._options.title ? this._options.title(title) : title;
+    }
   }
 }
