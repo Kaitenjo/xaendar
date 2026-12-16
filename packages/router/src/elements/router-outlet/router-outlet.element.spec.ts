@@ -10,6 +10,8 @@ import { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './router-ou
 
 const ORIGIN = location.origin;
 const REMOVALS = Symbol.for('xaendar.removals');
+const HYDRATE = Symbol.for('xaendar.hydrate');
+const SERVER_CONTENT = Symbol.for('xaendar.serverContent');
 
 /**
  * What the pages saw when removed: whether the removal counted as one of the framework.
@@ -34,18 +36,26 @@ class LayoutPage extends Page {
   }
 }
 class LogsPage extends Page {}
+/**
+ * A page the server rendered, waiting for the element holding it to start its hydration, as a component of core does.
+ */
+class ServerUserPage extends UserPage {
+  public readonly [HYDRATE] = vi.fn();
+}
 
 customElements.define('home-page', HomePage);
 customElements.define('user-page', UserPage);
 customElements.define('layout-page', LayoutPage);
 customElements.define('logs-page', LogsPage);
+customElements.define('server-user-page', ServerUserPage);
 
 const ROUTES: readonly Route[] = [
   { path: '', component: HomePage },
   { path: 'users/:id', component: UserPage },
   { path: 'lazy', load: () => Promise.resolve(UserPage) },
   { path: 'admin', component: LayoutPage, children: [{ path: 'logs', component: LogsPage }] },
-  { path: 'empty' }
+  { path: 'empty' },
+  { path: 'broken', component: UserPage, errorComponent: HomePage, preload: { user: () => Promise.reject(new Error('down')) } }
 ];
 
 let navigation: FakeNavigation;
@@ -64,6 +74,29 @@ async function start(path: string): Promise<{ router: Router, outlet: RouterOutl
   const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
   document.body.append(outlet);
   return { router: inject(document, Router), outlet };
+}
+
+/**
+ * Starts the router on an URL with an outlet holding the nodes the server rendered, connected as the page loads,
+ * before the router shows its first navigation.
+ *
+ * @param path - The path shown.
+ * @param nodes - The nodes the server rendered in the outlet.
+ * @returns The router, the outlet and whether it held the nodes while the router started.
+ */
+async function serve(path: string, ...nodes: Node[]): Promise<{ router: Router, outlet: RouterOutlet, kept: boolean }> {
+  navigation = new FakeNavigation(ORIGIN + path);
+  (globalThis as { navigation?: unknown }).navigation = navigation;
+  const started = provideRoot(provideRouter(ROUTES));
+  defineRouterOutlet();
+  const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
+  outlet.append(...nodes);
+  document.body.append(outlet);
+  await Promise.resolve();
+  const kept = nodes.every((node, i) => outlet.childNodes[i] === node);
+  await started;
+  await flush();
+  return { router: inject(document, Router), outlet, kept };
 }
 
 /**
@@ -185,5 +218,60 @@ describe('RouterOutlet', () => {
     document.body.append(outlet);
     expect(outlet.firstElementChild).toBeInstanceOf(UserPage);
     expect(router.params()).toEqual({ id: '2' });
+  });
+
+  describe('rendered on the server', () => {
+    it('gives the server the class of the element of the route of its depth', async () => {
+      const { outlet } = await start('/admin/logs');
+      const inner = (outlet.firstElementChild as LayoutPage).shadowRoot!.firstElementChild as RouterOutlet;
+      const content = (element: RouterOutlet): unknown => (element as unknown as Record<symbol, () => unknown>)[SERVER_CONTENT]();
+      expect(content(outlet)).toBe(LayoutPage);
+      expect(content(inner)).toBe(LogsPage);
+      expect(inner.depth).toBe(1);
+      const deeper = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
+      inner.firstElementChild!.attachShadow({ mode: 'open' }).append(deeper);
+      expect(content(deeper)).toBeUndefined();
+    });
+
+    it('keeps the page of the server until the router shows its route, then adopts it and starts its hydration', async () => {
+      const page = new ServerUserPage();
+      const { router, outlet, kept } = await serve('/lazy', page);
+      expect(kept).toBe(true);
+      expect([...outlet.childNodes]).toEqual([page]);
+      expect(page[HYDRATE]).toHaveBeenCalledTimes(1);
+      expect([...router[ELEMENTS].values()]).toEqual([page]);
+      expect(removals).toEqual([]);
+      await router.navigate('/users/1');
+      await flush();
+      expect(outlet.firstElementChild).not.toBe(page);
+      expect(removals).toEqual([true]);
+    });
+
+    it('adopts an element starting no hydration, and the element of an error page', async () => {
+      const plain = new UserPage();
+      expect((await serve('/users/1', plain)).outlet.firstElementChild).toBe(plain);
+      document.body.replaceChildren();
+      disposeProviders(document);
+      resetRoot();
+      const failed = new HomePage();
+      const { router, outlet } = await serve('/broken', failed);
+      expect(router.error()).toEqual(new Error('down'));
+      expect(router[ELEMENTS].size).toBe(0);
+      expect(outlet.firstElementChild).toBe(failed);
+    });
+
+    it('replaces what the server rendered when it is not the only element of the route', async () => {
+      const other = new HomePage();
+      expect((await serve('/users/1', other)).outlet.firstElementChild).toBeInstanceOf(UserPage);
+      expect(removals).toEqual([true]);
+      for (const nodes of [[new UserPage(), new UserPage()], [new UserPage(), document.createTextNode(' ')], [document.createTextNode('server')]]) {
+        document.body.replaceChildren();
+        disposeProviders(document);
+        resetRoot();
+        const { outlet } = await serve('/users/1', ...nodes);
+        expect([...outlet.childNodes]).toEqual([expect.any(UserPage)]);
+        expect(outlet.firstChild).not.toBe(nodes[0]);
+      }
+    });
   });
 });

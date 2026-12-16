@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`<xd-router-outlet>` renders on the server the element of its route, nested outlets included, when `@xaendar/ssr` renders the page (the outlet declared in the `customElements` of `xaendar.json`, defined after `loadServerDom()`). In the browser it keeps that element until the router shows its first navigation, then adopts it when it is an element of the same route and starts its hydration, instead of creating it again.",
+  "it": "`<xd-router-outlet>` renderizza sul server l'elemento della sua route, outlet annidati inclusi, quando `@xaendar/ssr` renderizza la pagina (l'outlet dichiarato nei `customElements` di `xaendar.json`, definito dopo `loadServerDom()`). Nel browser tiene quell'elemento finché il router non mostra la sua prima navigazione, poi lo adotta se è un elemento della stessa route e ne avvia l'idratazione, invece di ricrearlo."
+}

@@ -431,6 +431,12 @@ export const RELOADS: unique symbol = Symbol('reloads');
 export const ELEMENTS: unique symbol = Symbol('elements');
 
 /**
+ * The key of the getter telling whether the router has shown no navigation yet, started or not: read by
+ * `<xd-router-outlet>` only, which keeps the page the server rendered meanwhile.
+ */
+export const PENDING: unique symbol = Symbol('pending');
+
+/**
  * The key of the method starting the router from the document whose root starts it, which `provideRouter` calls: out of
  * the public API, `start()` starting it from the document of the window.
  */
@@ -585,6 +591,10 @@ export class Router {
    */
   public readonly [RELOADS]: Getter<number>;
   /**
+   * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
+   */
+  public readonly [PENDING]: Getter<boolean>;
+  /**
    * The values the routes matched preloaded (their `preload`), by key, the innermost route winning for a key several
    * declare: ready when the page is shown, the navigation waiting for them.
    */
@@ -723,6 +733,8 @@ export class Router {
     this.matches = () => matches.get();
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
+    const pending = new Signal.Computed(() => state.get() === INITIAL_STATE);
+    this[PENDING] = () => pending.get();
     this.preloaded = () => preloaded.get();
     const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
     this.navigating = () => navigating.get();

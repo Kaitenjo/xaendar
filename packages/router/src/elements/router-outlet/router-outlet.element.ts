@@ -1,5 +1,5 @@
 import { DIToken, inject, Provide } from '@xaendar/di';
-import { ELEMENTS, ErrorView, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ELEMENTS, ErrorView, PENDING, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -14,6 +14,32 @@ export const ROUTER_OUTLET_TAG = 'xd-router-outlet';
  * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports core.
  */
 const REMOVALS: unique symbol = Symbol.for('xaendar.removals');
+
+/**
+ * The key of the method `@xaendar/ssr` calls on a custom element of another library it renders, giving the class of the
+ * element to write inside it: the outlet gives the one of its route.
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports ssr.
+ */
+const SERVER_CONTENT: unique symbol = Symbol.for('xaendar.serverContent');
+
+/**
+ * The key of the method of a component of `@xaendar/core` the server rendered inside the outlet, starting its
+ * hydration: the outlet calls it once it adopts the element (see `_HYDRATE_KEY` of core).
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports core.
+ */
+const HYDRATE: unique symbol = Symbol.for('xaendar.hydrate');
+
+/**
+ * An element the server rendered, which may start its hydration.
+ */
+type Hydratable = Element & { [HYDRATE]?: () => void };
+
+/**
+ * The view of the outlet while the router has shown no navigation: it keeps its children, the page of the server.
+ */
+const WAITING = null;
 
 /**
  * `globalThis` as the outlet counts its removals on it.
@@ -36,6 +62,10 @@ let provided = false;
  * whatever the query, the fragment, the parameters or the data, and creates it again for another route or a navigation
  * with `force`. When a guard, a preload or the loading of its route (or of a route nested in it) throws, it shows the
  * `errorComponent` of the route instead. The element it replaces is destroyed, as a removal of the framework destroys components.
+ *
+ * Rendered on the server by `@xaendar/ssr`, it holds the element of its route; in the browser it keeps it until the
+ * router shows its first navigation, then adopts it when it is the element of the same route, starting its hydration,
+ * or replaces it.
  *
  * A plain custom element, independent of `@xaendar/core`: declare it in the `customElements` of `xaendar.json` to use
  * it in a template, and define it once with `defineRouterOutlet()`.
@@ -64,7 +94,7 @@ export class RouterOutlet extends HTMLElement {
   /**
    * The record of the route of its depth, or the error page shown in its place.
    */
-  private _view: Signal.Computed<RouteRecord | ErrorView | undefined> | undefined;
+  private _view: Signal.Computed<RouteRecord | ErrorView | typeof WAITING | undefined> | undefined;
   /**
    * The count of the navigations creating the elements again.
    */
@@ -77,11 +107,25 @@ export class RouterOutlet extends HTMLElement {
     const router = this._router = inject(this, Router);
     const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
     const depth = this.depth = parent ? parent.depth + 1 : 0;
-    const view = this._view = new Signal.Computed(() => router[VIEWS]()[depth]);
+    const view = this._view = new Signal.Computed(() => router[PENDING]() ? WAITING : router[VIEWS]()[depth]);
     const reloads = this._reloadCount = new Signal.Computed(() => router[RELOADS]());
     this._watcher ??= new Signal.subtle.Watcher(() => this._queue());
     this._watcher.watch(view, reloads);
     this._update();
+  }
+
+  /**
+   * Gives `@xaendar/ssr` the class of the element of its route, which the server writes inside it: called on the
+   * server, by an outlet the page of the server constructed, its parent set but not connected through
+   * `connectedCallback`.
+   *
+   * @returns The class of the element of the route of its depth, or of the error page shown in its place; `undefined`
+   *   for none.
+   */
+  public [SERVER_CONTENT](): CustomElementConstructor | undefined {
+    const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
+    this.depth = parent ? parent.depth + 1 : 0;
+    return inject(this, Router)[VIEWS]()[this.depth]?.component;
   }
 
   /**
@@ -112,11 +156,16 @@ export class RouterOutlet extends HTMLElement {
     const record = this._view!.get();
     const reloads = this._reloadCount!.get();
     this._watcher!.watch();
-    if (record === this._record && reloads === this._reloads) {
+    if (record === WAITING || record === this._record && reloads === this._reloads) {
       return;
     }
 
     const elements = this._router![ELEMENTS];
+    if (this._reloads === -1 && record && this._adopt(record, elements)) {
+      this._reloads = reloads;
+      return;
+    }
+
     if (this._record && !(this._record instanceof ErrorView)) {
       elements.delete(this._record);
     }
@@ -140,6 +189,29 @@ export class RouterOutlet extends HTMLElement {
 
       this.append(element);
     }
+  }
+
+  /**
+   * Adopts the element the server rendered as the first one it shows, when it is the only child of the outlet and an
+   * element of the route: its hydration starts, nothing is created again.
+   *
+   * @param record - The record of the route, or the error page shown in its place.
+   * @param elements - The elements the outlets show, by record.
+   * @returns Whether it adopted the element.
+   */
+  private _adopt(record: RouteRecord | ErrorView, elements: Map<RouteRecord, HTMLElement>): boolean {
+    const element = this.firstElementChild as Hydratable | null;
+    if (!element || this.childNodes.length !== 1 || !(element instanceof record.component!)) {
+      return false;
+    }
+
+    this._record = record;
+    if (!(record instanceof ErrorView)) {
+      elements.set(record, element as HTMLElement);
+    }
+
+    (element as Hydratable)[HYDRATE]?.();
+    return true;
   }
 }
 
