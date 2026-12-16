@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, PRELOAD, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, UNSAVED_CHANGES, USER_PAGE } from '../../reference/api/packages/router.snippets.ts'
+@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
 @import { THREE_APIS } from './router.snippets.ts'
 
 <span class="eyebrow">
@@ -185,6 +185,42 @@
 <p @@htmlTranslation(key="pages.patterns.router.preload.p3") />
 <p @@htmlTranslation(key="pages.patterns.router.preload.p4") />
 
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.progress.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.progress.p1") />
+<docs-code snippet="{PROGRESS}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.errors.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.errors.p1") />
+<docs-code snippet="{ERROR_PAGES}" />
+<p @@htmlTranslation(key="pages.patterns.router.errors.p2") />
+<docs-code snippet="{ERROR_PAGE}" />
+<p @@htmlTranslation(key="pages.patterns.router.errors.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.scroll.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.scroll.p1") />
+<p @@htmlTranslation(key="pages.patterns.router.scroll.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.titles.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.titles.p1") />
+<docs-code snippet="{TITLES}" />
+<p @@htmlTranslation(key="pages.patterns.router.titles.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.transitions.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.transitions.p1") />
+<docs-code snippet="{VIEW_TRANSITIONS}" />
+<docs-code snippet="api/router/view-transitions.css" />
+<p @@htmlTranslation(key="pages.patterns.router.transitions.p2") />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.patterns.router.edgeCases.title') }
@@ -270,6 +306,30 @@
           { t(i18n.translations(), 'pages.patterns.router.summary.r9c1') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.router.summary.r9c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r10c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r10c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r11c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r11c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r12c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r12c2") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.router.summary.r13c1') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.router.summary.r13c2") />
       </tr>
     </tbody>
   </table>

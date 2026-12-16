@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, UNSAVED_CHANGES, USER_PAGE } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -21,6 +21,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly data: Getter<unknown>;',
         '  readonly matches: Getter<readonly Route[]>;',
         '  readonly preloaded: Getter<Readonly<Record<string, unknown>>>;',
+        '  readonly navigating: Getter<PendingNavigation | null>;',
+        '  readonly error: Getter<unknown>;',
+        '  readonly title: Getter<string | undefined>;',
         '  constructor();',
         '  start(): Promise<void> | undefined;',
         '  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;',
@@ -77,6 +80,23 @@ export const ROUTER_API: ApiPackage = {
           snippets: [PRELOAD]
         },
         {
+          name: 'navigating',
+          group: 'properties',
+          signature: 'readonly navigating: Getter<PendingNavigation | null>',
+          snippets: [PROGRESS]
+        },
+        {
+          name: 'error',
+          group: 'properties',
+          signature: 'readonly error: Getter<unknown>',
+          snippets: [ERROR_PAGE]
+        },
+        {
+          name: 'title',
+          group: 'properties',
+          signature: 'readonly title: Getter<string | undefined>'
+        },
+        {
           name: 'start',
           group: 'methods',
           signature: 'start(): Promise<void> | undefined'
@@ -109,6 +129,9 @@ export const ROUTER_API: ApiPackage = {
         { key: 'navigating', snippets: [NAVIGATE] },
         { key: 'guarding', snippets: [AUTH_GUARD] },
         { key: 'preloading', snippets: [PRELOAD] },
+        { key: 'progress', snippets: [PROGRESS] },
+        { key: 'errors', snippets: [ERROR_PAGES, ERROR_PAGE] },
+        { key: 'scroll' },
         { key: 'kept' },
         { key: 'withoutCore', snippets: [PLAIN_ELEMENT] }
       ],
@@ -117,16 +140,22 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'provideRouter',
       kind: 'function',
-      signature: 'function provideRouter(routes: readonly Route[]): readonly [ValueProvider<readonly Route[]>, typeof Router, InitializerProvider]',
+      signature: 'function provideRouter(routes: readonly Route[], options?: RouterOptions): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, typeof Router, InitializerProvider]',
       members: [
         {
           name: 'routes',
           group: 'parameters',
           signature: 'routes: readonly Route[]'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: RouterOptions'
         }
       ],
       usage: [
         { key: 'startup', snippets: [MAIN] },
+        { key: 'options', snippets: [VIEW_TRANSITIONS] },
         { key: 'navigationApi' }
       ],
       guides: ['patterns/router', 'dependency-injection/initializers']
@@ -172,6 +201,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canActivate?: readonly CanActivate[];',
         '  readonly canDeactivate?: readonly CanDeactivate[];',
         '  readonly preload?: Preloads;',
+        '  readonly errorComponent?: CustomElementConstructor;',
+        '  readonly title?: string | ((context: TitleContext) => string);',
+        '  readonly meta?: RouteMeta;',
         '  readonly redirectTo?: never;',
         '};'
       ].join('\n'),
@@ -215,11 +247,28 @@ export const ROUTER_API: ApiPackage = {
           name: 'preload',
           group: 'properties',
           signature: 'readonly preload?: Preloads'
+        },
+        {
+          name: 'errorComponent',
+          group: 'properties',
+          signature: 'readonly errorComponent?: CustomElementConstructor'
+        },
+        {
+          name: 'title',
+          group: 'properties',
+          signature: 'readonly title?: string | ((context: TitleContext) => string)'
+        },
+        {
+          name: 'meta',
+          group: 'properties',
+          signature: 'readonly meta?: RouteMeta'
         }
       ],
       usage: [
         { key: 'table', snippets: [ROUTES_TABLE] },
-        { key: 'preload', snippets: [PRELOAD] }
+        { key: 'preload', snippets: [PRELOAD] },
+        { key: 'errors', snippets: [ERROR_PAGES] },
+        { key: 'titles', snippets: [TITLES] }
       ],
       guides: ['patterns/router']
     },
@@ -237,6 +286,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canActivate?: never;',
         '  readonly canDeactivate?: never;',
         '  readonly preload?: never;',
+        '  readonly errorComponent?: never;',
+        '  readonly title?: never;',
+        '  readonly meta?: never;',
         '};'
       ].join('\n'),
       members: [
@@ -493,7 +545,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'NavigateOptions',
       kind: 'type',
-      signature: 'type NavigateOptions = HrefOptions & {\n  readonly data?: unknown;\n  readonly replace?: boolean;\n  readonly force?: boolean;\n};',
+      signature: 'type NavigateOptions = HrefOptions & {\n  readonly data?: unknown;\n  readonly replace?: boolean;\n  readonly force?: boolean;\n  readonly viewTransition?: boolean;\n};',
       members: [
         {
           name: 'query',
@@ -519,6 +571,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'force',
           group: 'options',
           signature: 'readonly force?: boolean'
+        },
+        {
+          name: 'viewTransition',
+          group: 'options',
+          signature: 'readonly viewTransition?: boolean'
         }
       ],
       usage: [
@@ -547,9 +604,165 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'NavigationOutcome',
       kind: 'type',
-      signature: 'type NavigationOutcome = \'done\' | \'same-url\' | \'cancelled\' | \'blocked\' | \'redirected\';',
+      signature: 'type NavigationOutcome = \'done\' | \'same-url\' | \'cancelled\' | \'blocked\' | \'redirected\' | \'error\';',
       usage: [
         { key: 'handling', snippets: [OUTCOMES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'PendingNavigation',
+      kind: 'type',
+      signature: [
+        'type PendingNavigation = {',
+        '  readonly url: string;',
+        '  readonly path: string;',
+        '  readonly navigationType: NavigationType | \'initial\';',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'url',
+          group: 'properties',
+          signature: 'readonly url: string'
+        },
+        {
+          name: 'path',
+          group: 'properties',
+          signature: 'readonly path: string'
+        },
+        {
+          name: 'navigationType',
+          group: 'properties',
+          signature: 'readonly navigationType: NavigationType | \'initial\''
+        }
+      ],
+      usage: [
+        { key: 'progress', snippets: [PROGRESS] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouterOptions',
+      kind: 'type',
+      signature: [
+        'type RouterOptions = {',
+        '  readonly errorComponent?: CustomElementConstructor;',
+        '  readonly announce?: boolean;',
+        '  readonly title?: (title: string) => string;',
+        '  readonly viewTransitions?: boolean;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'errorComponent',
+          group: 'options',
+          signature: 'readonly errorComponent?: CustomElementConstructor'
+        },
+        {
+          name: 'announce',
+          group: 'options',
+          signature: 'readonly announce?: boolean'
+        },
+        {
+          name: 'title',
+          group: 'options',
+          signature: 'readonly title?: (title: string) => string'
+        },
+        {
+          name: 'viewTransitions',
+          group: 'options',
+          signature: 'readonly viewTransitions?: boolean'
+        }
+      ],
+      usage: [
+        { key: 'transitions', snippets: [VIEW_TRANSITIONS, 'api/router/view-transitions.css'] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouteMeta',
+      kind: 'type',
+      signature: 'interface RouteMeta {}',
+      usage: [
+        { key: 'merging', snippets: [TITLES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'TitleContext',
+      kind: 'type',
+      signature: [
+        'type TitleContext = {',
+        '  readonly params: Readonly<Record<string, string>>;',
+        '  readonly query: Readonly<Record<string, string>>;',
+        '  readonly preloaded: Readonly<Record<string, unknown>>;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'params',
+          group: 'properties',
+          signature: 'readonly params: Readonly<Record<string, string>>'
+        },
+        {
+          name: 'query',
+          group: 'properties',
+          signature: 'readonly query: Readonly<Record<string, string>>'
+        },
+        {
+          name: 'preloaded',
+          group: 'properties',
+          signature: 'readonly preloaded: Readonly<Record<string, unknown>>'
+        }
+      ],
+      usage: [
+        { key: 'titles', snippets: [TITLES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'notFound',
+      kind: 'function',
+      signature: 'function notFound(message?: string): NotFoundError',
+      members: [
+        {
+          name: 'message',
+          group: 'parameters',
+          signature: 'message?: string'
+        }
+      ],
+      usage: [
+        { key: 'throwing', snippets: [ERROR_PAGES] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'isNotFound',
+      kind: 'function',
+      signature: 'function isNotFound(error: unknown): error is NotFoundError',
+      members: [
+        {
+          name: 'error',
+          group: 'parameters',
+          signature: 'error: unknown'
+        }
+      ],
+      usage: [
+        { key: 'telling', snippets: [ERROR_PAGE] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'NotFoundError',
+      kind: 'class',
+      signature: 'class NotFoundError extends Error {\n  readonly name: \'NotFoundError\';\n}',
+      members: [
+        {
+          name: 'name',
+          group: 'properties',
+          signature: 'readonly name: \'NotFoundError\''
+        }
       ],
       guides: ['patterns/router']
     },

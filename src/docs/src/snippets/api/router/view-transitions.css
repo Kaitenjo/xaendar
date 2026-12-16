@@ -1,0 +1,17 @@
+/* The page slides in from the side the navigation goes to, typed by the router */
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(xd-push, xd-forward) {
+    &::view-transition-old(root) { animation: 200ms ease-in both slide-to-left; }
+    &::view-transition-new(root) { animation: 200ms ease-out both slide-from-right; }
+  }
+
+  html:active-view-transition-type(xd-back) {
+    &::view-transition-old(root) { animation: 200ms ease-in both slide-to-right; }
+    &::view-transition-new(root) { animation: 200ms ease-out both slide-from-left; }
+  }
+}
+
+@keyframes slide-to-left { to { translate: -30% 0; opacity: 0; } }
+@keyframes slide-from-right { from { translate: 30% 0; opacity: 0; } }
+@keyframes slide-to-right { to { translate: 30% 0; opacity: 0; } }
+@keyframes slide-from-left { from { translate: -30% 0; opacity: 0; } }

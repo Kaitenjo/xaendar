@@ -407,3 +407,149 @@ export const routes = defineRoutes([
 
 // In the page: this.router.preloaded().user`
 };
+
+/**
+ * The snippet `app.xd.component.ts` showing the navigation in progress, shown by the API reference of router.
+ */
+export const PROGRESS: SourceFile = {
+  name: 'app.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { Router } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'ex-app',
+  templateUrl: './app.xd.component.html'
+})
+export class AppComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
+
+  /**
+   * Whether a navigation runs its guards, preloads or lazy loading: the previous page stays meanwhile.
+   */
+  public busy(): boolean {
+    return this.router.navigating() !== null;
+  }
+}
+
+// In the template: <main aria-busy="{busy()}"><xd-router-outlet></xd-router-outlet></main>`
+};
+
+/**
+ * The snippet `user.routes.ts` with an error page, shown by the API reference of router.
+ */
+export const ERROR_PAGES: SourceFile = {
+  name: 'user.routes.ts',
+  lang: 'ts',
+  code: `import { defineRoutes, notFound } from '@xaendar/router';
+import { UserErrorPageComponent } from './users/user-error-page.xd.component';
+import { UserApi } from './users/user.api';
+
+export const routes = defineRoutes([
+  {
+    path: 'users/:id',
+    load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
+    // Shown in place of the page, at its URL, when a guard, a preload or the loading of the route throws
+    errorComponent: UserErrorPageComponent,
+    preload: {
+      user: async ({ params, inject, signal }) => {
+        const user = await inject(UserApi).get(params.id, { signal });
+        if (!user) {
+          throw notFound(\`No user \${params.id}\`);
+        }
+
+        return user;
+      }
+    }
+  }
+]);
+
+// main.ts, for the routes declaring none: provideRouter(routes, { errorComponent: AppErrorPageComponent })`
+};
+
+/**
+ * The snippet `user-error-page.xd.component.ts`, shown by the API reference of router.
+ */
+export const ERROR_PAGE: SourceFile = {
+  name: 'user-error-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { isNotFound, Router } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'ex-user-error-page',
+  templateUrl: './user-error-page.xd.component.html'
+})
+export class UserErrorPageComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
+
+  /**
+   * Whether the user does not exist, rather than the request failing.
+   */
+  public missing(): boolean {
+    return isNotFound(this.router.error());
+  }
+
+  /**
+   * Tries the navigation again: its guards and preloads run again, a new error page shown if they fail again.
+   */
+  public retry(): void {
+    void this.router.navigate(this.router.url(), { force: true });
+  }
+}`
+};
+
+/**
+ * The snippet `app.routes.ts` with titles and meta, shown by the API reference of router.
+ */
+export const TITLES: SourceFile = {
+  name: 'app.routes.ts',
+  lang: 'ts',
+  code: `import { defineRoutes } from '@xaendar/router';
+import { HomePageComponent } from './home-page.xd.component';
+import { UserApi, type User } from './users/user.api';
+
+// The data the routes carry for the application, checked in every route
+declare module '@xaendar/router' {
+  interface RouteMeta {
+    readonly breadcrumb?: string;
+  }
+}
+
+export const routes = defineRoutes([
+  { path: '', component: HomePageComponent, title: 'Home', meta: { breadcrumb: 'Home' } },
+  {
+    path: 'users/:id',
+    load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
+    preload: { user: ({ params, inject }) => inject(UserApi).get(params.id) },
+    // Read once the user is preloaded
+    title: ({ preloaded }) => (preloaded.user as User).name
+  }
+]);
+
+// main.ts: provideRouter(routes, { title: title => \`\${title} · Shop\` }) writes "Ada · Shop" to document.title
+// A breadcrumb: router.matches().map(route => route.meta?.breadcrumb)`
+};
+
+/**
+ * The snippet `main.ts` with view transitions, shown by the API reference of router.
+ */
+export const VIEW_TRANSITIONS: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { routes } from './app/app.routes';
+
+loadSignals();
+// Every navigation animated where the browser has view transitions, the first URL excepted
+await provideRoot([...provideRouter(routes, { viewTransitions: true })]);
+defineRouterOutlet();
+
+// One navigation without: router.navigate('/search?q=shoes', { viewTransition: false })`
+};

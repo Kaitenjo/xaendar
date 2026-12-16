@@ -2748,6 +2748,31 @@
           "p3": "Un preload che lancia un errore, o la cui promise rifiuta, rifiuta la navigazione come una guard: <code>navigate()</code> rigetta, un link segnala l’errore, uno spostamento nella cronologia viene riportato indietro, e sul primo URL <code>provideRoot</code> rigetta e l’applicazione non parte. Intercetta nel preload gli errori che la pagina sa mostrare, rispondendo <code>null</code> o uno stato vuoto.",
           "p4": "È il <code>resolve</code> di altri router, bloccante per scelta: la pagina non si mostra mai senza i suoi dati. Non è un <code>prefetch</code>, cioè un caricamento anticipato al passaggio del mouse su un link, che il router non fa; e una pagina che deve apparire subito e riempirsi dopo carica i suoi dati da sé."
         },
+        "progress": {
+          "title": "La navigazione in corso",
+          "p1": "Mentre girano guard, preload e route lazy, la pagina precedente resta: <code>router.navigating()</code> indica nel frattempo la navigazione, una <a href=\"#/it/reference/api/router/PendingNavigation\"><code>PendingNavigation</code></a> (<code>url</code>, <code>path</code>, <code>navigationType</code>), e torna <code>null</code> quando la pagina viene mostrata, o la navigazione viene rifiutata, fallisce o un’altra la sostituisce. Letto in un binding, guida una barra di progresso o l’<code>aria-busy</code> del contenitore dell’outlet."
+        },
+        "errors": {
+          "title": "Pagine d’errore",
+          "p1": "Una guard, un preload o il caricamento di una route che lancia un errore rifiuta la navigazione di default. Con un <code>errorComponent</code>, la route lo mostra invece al posto del suo elemento, all’URL della navigazione: vince la route più interna che ne dichiara uno, dalla route che fallisce verso l’esterno, altrimenti quello delle opzioni di <code>provideRouter(routes, { errorComponent })</code>. <code>navigate()</code> risolve <code>'error'</code> e la pagina d’errore legge <code>router.error()</code>.",
+          "p2": "Lancia <a href=\"#/it/reference/api/router/notFound\"><code>notFound()</code></a> quando ciò che la route mostra non esiste (un’API che non trova l’utente): la pagina d’errore lo distingue dagli altri errori con <code>isNotFound(router.error())</code>. Un path che non corrisponde a nessuna route resta compito di una route <code>**</code>.",
+          "p3": "Ogni navigazione dopo una pagina d’errore riesegue guard e preload, quindi <code>router.navigate(router.url(), { force: true })</code> è un nuovo tentativo, che crea una nuova pagina d’errore se fallisce ancora. L’errore di una guard <code>canDeactivate</code>, che riguarda la pagina da cui si esce, rifiuta sempre la navigazione; le route che fanno redirect in un ciclo mostrano solo la pagina d’errore delle opzioni."
+        },
+        "scroll": {
+          "title": "Scroll, focus e annunci",
+          "p1": "Mostrata una pagina, il router scorre come farebbe il browser, con una differenza: indietro, avanti e ricaricamenti ripristinano lo scroll; un fragment scorre fino al suo elemento, cercato anche negli shadow root aperti, dove i componenti tengono il loro contenuto e il browser non cerca; tutto il resto va in cima. Il focus viene reimpostato come fa il browser, sul documento o sul primo elemento con <code>autofocus</code>.",
+          "p2": "Uno screen reader non sente nulla quando il contenuto di una pagina cambia senza un caricamento: il router aggiunge una regione live <code>polite</code>, visivamente nascosta, che riceve il <code>document.title</code> (altrimenti il path) dopo ogni navigazione che cambia il path; mai per il primo URL, né per un cambio della query o del fragment. <code>announce: false</code> la disattiva, per un’applicazione che annuncia da sé le sue pagine."
+        },
+        "titles": {
+          "title": "Titoli e meta",
+          "p1": "Il <code>title</code> di una route, una stringa o una funzione dei parametri, della query e dei valori precaricati (<a href=\"#/it/reference/api/router/TitleContext\"><code>TitleContext</code></a>), viene scritto in <code>document.title</code> una volta mostrata la pagina, passando per l’opzione <code>title</code> di <code>provideRouter</code>, che aggiunge il nome del sito. Vince la route più interna che ne dichiara uno; senza, il titolo del documento resta; <code>router.title()</code> lo dà così come lo danno le route.",
+          "p2": "Il <code>meta</code> di una route porta ciò che serve all’applicazione, un breadcrumb, dei ruoli, un layout, mai letto dal router: estendi <a href=\"#/it/reference/api/router/RouteMeta\"><code>RouteMeta</code></a> con il declaration merging e ogni route viene controllata, poi leggilo da <code>router.matches()</code>."
+        },
+        "transitions": {
+          "title": "View transition",
+          "p1": "Con <code>viewTransitions: true</code>, ogni navigazione mostra la sua pagina dentro <code>document.startViewTransition</code> dove il browser lo supporta, escluso il primo URL; <code>navigate()</code> decide per singola chiamata con <code>viewTransition</code>. Il router dà un tipo a ogni transizione, <code>xd-push</code>, <code>xd-replace</code>, <code>xd-reload</code>, <code>xd-traverse</code>, più <code>xd-back</code> o <code>xd-forward</code> per uno spostamento nella cronologia, così il CSS anima ogni direzione con <code>:active-view-transition-type()</code>:",
+          "p2": "L’aggiornamento attende gli outlet, così la transizione cattura la nuova pagina, poi il router scorre. Un browser senza view transition mostra subito la pagina, e una transizione saltata (un’altra navigazione, una pagina nascosta) non cambia nulla per la navigazione."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -2788,7 +2813,15 @@
           "r8c1": "Reindirizzare un percorso",
           "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>",
           "r9c1": "Caricare prima i dati",
-          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, letto in <code>router.preloaded()</code>"
+          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, letto in <code>router.preloaded()</code>",
+          "r10c1": "Mostrare la navigazione in corso",
+          "r10c2": "<code>router.navigating()</code>, <code>null</code> una volta mostrata la pagina",
+          "r11c1": "Mostrare una pagina d’errore",
+          "r11c2": "<code>errorComponent</code> su una route o in <code>provideRouter(routes, { errorComponent })</code>, <code>router.error()</code>, <code>notFound()</code>",
+          "r12c1": "Dare un titolo alle pagine",
+          "r12c2": "<code>title: ({ preloaded }) =&gt; …</code>, <code>provideRouter(routes, { title })</code>",
+          "r13c1": "Animare le navigazioni",
+          "r13c2": "<code>provideRouter(routes, { viewTransitions: true })</code>, <code>:active-view-transition-type(xd-back)</code>"
         }
       },
       "theming": {
