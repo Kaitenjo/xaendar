@@ -1185,7 +1185,7 @@ export class Router {
         ticket.deferred = true;
       }
 
-      this._settle(guarded, ticket, controller, navigationType, event.destination.key, end);
+      this._settle(guarded, ticket, controller, navigationType, event.destination.key, pending);
       return;
     }
 
@@ -1281,10 +1281,11 @@ export class Router {
    * @param controller - Aborted when another navigation supersedes it.
    * @param type - The type of the navigation.
    * @param key - The key of the history entry a move in the history goes to.
-   * @param end - Tells the navigation is over.
+   * @param pending - The navigation in progress, which it ends.
    */
-  private _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string, end: () => void): void {
+  private _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string, pending: PendingNavigation): void {
     const { signal } = controller;
+    const end = (): void => this._end(pending);
     signal.addEventListener('abort', () => {
       ticket?.settle('cancelled');
       end();
@@ -1304,18 +1305,18 @@ export class Router {
 
         const navigation = this._navigation!;
         const info = new Passed(result, ticket?.viewTransition);
-        let issued: NavigationResult;
+        let finished: Promise<NavigationHistoryEntry>;
         if (result.redirected) {
-          issued = navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info });
+          finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }));
         } else if (type === 'reload') {
-          issued = navigation.reload({ state: result.data, info });
+          finished = finishedOf(navigation.reload({ state: result.data, info }));
         } else if (type === 'traverse') {
-          issued = navigation.traverseTo(key, { info });
+          finished = this._traverseAgain(key, info, pending);
         } else {
-          issued = navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info });
+          finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info }));
         }
 
-        finishedOf(issued).then(
+        finished.then(
           () => ticket?.settle(this._state.get().failure ? 'error' : result.redirected ? 'redirected' : 'done'),
           (error: unknown) => {
             if (isCancellation(error)) {
@@ -1341,6 +1342,38 @@ export class Router {
         }
       }
     );
+  }
+
+  /**
+   * Moves to an entry of the history again, for a move the router prevented to guard it: once more in the next task
+   * when the key is refused, unless another navigation began meanwhile.
+   *
+   * N.B. Chromium refuses every key to `traverseTo` (`InvalidStateError`) in the task preventing a `traverse`, in which
+   * guards settling at once answer: the move would be lost.
+   *
+   * @param key - The key of the entry.
+   * @param info - The info of the move.
+   * @param pending - The navigation in progress, no longer `navigating()` once another one began.
+   * @returns The promise of its end, rejected with an `AbortError` once superseded.
+   */
+  private _traverseAgain(key: string, info: Passed, pending: PendingNavigation): Promise<NavigationHistoryEntry> {
+    const navigation = this._navigation!;
+    return finishedOf(navigation.traverseTo(key, { info })).catch((error: unknown) => {
+      if ((error as { name?: unknown } | null)?.name !== 'InvalidStateError') {
+        throw error;
+      }
+
+      return new Promise<NavigationHistoryEntry>((resolve, reject) => {
+        setTimeout(() => {
+          if (this._navigating.get() !== pending) {
+            reject(new DOMException('Superseded', 'AbortError'));
+            return;
+          }
+
+          finishedOf(navigation.traverseTo(key, { info })).then(resolve, reject);
+        });
+      });
+    });
   }
 
   /**

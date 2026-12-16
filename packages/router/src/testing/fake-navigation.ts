@@ -40,7 +40,8 @@ type FakeInterceptOptions = {
 /**
  * The Navigation API as the specs of the router need it, which happy-dom lacks: entries with their keys, `navigate`,
  * `reload`, `traverseTo`, and `navigate` events intercepted, prevented and aborted as the browser does. Used by the
- * specs only.
+ * specs only. As Chromium, it refuses every key to `traverseTo` (`InvalidStateError`) until the task after the one
+ * preventing a `traverse`.
  */
 export class FakeNavigation extends EventTarget {
   /**
@@ -67,6 +68,10 @@ export class FakeNavigation extends EventTarget {
    * Aborts the navigation running, if any.
    */
   private _running: AbortController | undefined;
+  /**
+   * Whether a `traverse` was prevented in the current task, during which Chromium refuses every key to `traverseTo`.
+   */
+  private _closing = false;
 
   /**
    * Creates the navigation of a document showing an URL.
@@ -129,10 +134,11 @@ export class FakeNavigation extends EventTarget {
    *
    * @param key - The key of the entry.
    * @param options - The info.
-   * @returns The promises of the navigation, rejected with an `InvalidStateError` for a key no entry has.
+   * @returns The promises of the navigation, rejected with an `InvalidStateError` for a key no entry has, and for any
+   *   key in the task that prevented a `traverse`.
    */
   public traverseTo(key: string, options: NavigationOptions = {}): NavigationResult {
-    const index = this.entries.findIndex(entry => entry.key === key);
+    const index = this._closing ? -1 : this.entries.findIndex(entry => entry.key === key);
     if (index === -1) {
       const invalid = Promise.reject(new DOMException('No entry has the key', 'InvalidStateError'));
       invalid.catch(() => undefined);
@@ -185,6 +191,13 @@ export class FakeNavigation extends EventTarget {
     });
     this.dispatchEvent(event);
     if (event.defaultPrevented) {
+      if (traverse) {
+        this._closing = true;
+        setTimeout(() => {
+          this._closing = false;
+        });
+      }
+
       const aborted = Promise.reject(new DOMException('Prevented', 'AbortError'));
       aborted.catch(() => undefined);
       return { committed: aborted, finished: aborted };
