@@ -710,6 +710,25 @@ describe('Router guards', () => {
       }
     });
 
+    it('guards and shows the root of the base after a first URL out of it, whose path is the root too', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      try {
+        const guard = vi.fn<CanActivate>(async () => true);
+        const preload = vi.fn(() => 'value');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }], '/elsewhere');
+        expect(router.path()).toBe('/');
+        expect(await router.navigate('/')).toBe('done');
+        expect(navigation.entries.at(-1)!.url).toBe(`${ORIGIN}/app/`);
+        expect(router.matches().map(route => (route as { component?: unknown }).component)).toEqual([HomePage]);
+        expect(guard).toHaveBeenCalledOnce();
+        expect(router.preloaded()).toEqual({ value: 'value' });
+      } finally {
+        base.remove();
+      }
+    });
+
     it('shows no route for a current URL its guards refuse', async () => {
       const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [() => false] }], '/users/1');
       expect(router.path()).toBe('/users/1');

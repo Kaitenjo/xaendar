@@ -1520,9 +1520,9 @@ export class Router {
   private _guard(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
     const path = this._pathOf(url)!;
     const { from } = run;
-    // nothing is shown before the first navigation, whatever the path of the initial state; an error page shown is
-    // tried again, whatever changed
-    if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path) {
+    // nothing is shown before the first navigation, whatever the path of the initial state, nor for a first URL out of
+    // the base, whose path `/` is no path of the application; an error page shown is tried again, whatever changed
+    if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined) {
       return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
     }
 
