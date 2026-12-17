@@ -23,4 +23,16 @@ describe('firstValues and allValues', () => {
     expect(firstValues('?a=1&b=2&b=3')).toEqual({ a: '1', b: '2' });
     expect(allValues('a=1&b=2&b=3')).toEqual({ a: ['1'], b: ['2', '3'] });
   });
+
+  it('read a parameter named as a member of Object.prototype as any other', () => {
+    const first = firstValues('?constructor=1&__proto__=2&toString=3&constructor=4');
+    expect(Object.keys(first)).toEqual(['constructor', '__proto__', 'toString']);
+    expect(first.constructor).toBe('1');
+    expect(first.__proto__).toBe('2');
+    const all = allValues('?constructor=1&__proto__=2&toString=3&constructor=4');
+    expect(all.constructor).toEqual(['1', '4']);
+    expect(all.__proto__).toEqual(['2']);
+    expect(all.toString).toEqual(['3']);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });

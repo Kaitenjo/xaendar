@@ -92,7 +92,8 @@ export function matchGuarded(records: readonly RouteRecord[], path: string, visi
  * @returns The parameters.
  */
 function paramsOf(walk: Walk): Record<string, string> {
-  const params: Record<string, string> = {};
+  // no prototype: a parameter named as a member of `Object.prototype` is a value as any other
+  const params = Object.create(null) as Record<string, string>;
   for (let i = walk.found.length - 1; i >= 0; i--) {
     const found = walk.found[i];
     for (const name in found) {
@@ -117,7 +118,7 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
   const { segments } = walk;
   for (let i = from; i < records.length; i++) {
     const record = records[i];
-    const found: Record<string, string> = {};
+    const found = Object.create(null) as Record<string, string>;
     const end = matchSegments(record.segments, segments, start, found);
     // a redirect and a route without nested routes take the whole path: their guards never run for a longer one
     if (end === -1 || ((record.redirectTo !== undefined || !record.children.length) && end !== segments.length)) {

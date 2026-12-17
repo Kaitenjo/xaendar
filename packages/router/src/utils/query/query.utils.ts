@@ -50,7 +50,8 @@ export function resolveQuery(current: URLSearchParams, target: URLSearchParams, 
  * @returns The value of each parameter, the first for a repeated one.
  */
 export function firstValues(search: string): Readonly<Record<string, string>> {
-  const values: Record<string, string> = {};
+  // no prototype: a parameter named `constructor` or `__proto__` is a value as any other
+  const values = Object.create(null) as Record<string, string>;
   new URLSearchParams(search).forEach((value, name) => {
     values[name] ??= value;
   });
@@ -64,7 +65,7 @@ export function firstValues(search: string): Readonly<Record<string, string>> {
  * @returns The values of each parameter, in order.
  */
 export function allValues(search: string): Readonly<Record<string, readonly string[]>> {
-  const values: Record<string, string[]> = {};
+  const values = Object.create(null) as Record<string, string[]>;
   new URLSearchParams(search).forEach((value, name) => {
     (values[name] ??= []).push(value);
   });

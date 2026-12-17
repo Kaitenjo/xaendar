@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "`router.query()`, `router.queryAll()` and `router.params()` give objects without prototype: an URL holding `?constructor=1`, `?__proto__=1` or `?toString=1` made `queryAll()` throw (any visitor could break a page reading it) and `query()` drop the parameter.",
+  "it": "`router.query()`, `router.queryAll()` e `router.params()` danno oggetti senza prototipo: un URL con `?constructor=1`, `?__proto__=1` o `?toString=1` faceva lanciare `queryAll()` (qualsiasi visitatore poteva rompere una pagina che lo legge) e perdere il parametro a `query()`."
+}
