@@ -27,7 +27,7 @@
       },
       "elements": {
         "title": "Un elemento che non è un link",
-        "body": "<p>Su qualsiasi altro elemento la direttiva non scrive un <code>href</code> ma <code>role=\"link\"</code> e <code>tabindex=\"0\"</code>, e naviga con un click o con <code>Invio</code>; <code>Ctrl</code> o <code>Meta</code> aprono il target in una nuova finestra. Preferisci un <code>&lt;a&gt;</code> ovunque vada bene: un link HTML si copia, si apre e viene indicizzato da solo.</p>"
+        "body": "<p>Su qualsiasi altro elemento la direttiva non scrive un <code>href</code> ma <code>role=\"link\"</code> e <code>tabindex=\"0\"</code>, e naviga con un click o con <code>Invio</code> come un link: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> o il tasto centrale aprono il target in una nuova scheda o finestra, e un pulsante, un campo o un link dentro l’elemento tiene i suoi click e i suoi tasti. Preferisci un <code>&lt;a&gt;</code> ovunque vada bene: un link HTML si copia, si apre e viene indicizzato da solo.</p>"
       },
       "server": {
         "title": "Sul server e senza Navigation API",

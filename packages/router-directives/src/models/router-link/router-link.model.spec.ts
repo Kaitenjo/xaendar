@@ -125,7 +125,7 @@ describe('RouterLink', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('navigates on the click of an element that is no link, opening a new window with Ctrl or Meta', () => {
+  it('navigates on the click of an element that is no link, opening a new window with Ctrl, Meta or Shift', () => {
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue('done');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const button = link(element('span'), { to: '/about', query: { q: 'tea' } });
@@ -133,7 +133,9 @@ describe('RouterLink', () => {
     expect(navigate).toHaveBeenCalledWith('/about', expect.objectContaining({ query: { q: 'tea' } }));
     button.click(click({ metaKey: true }));
     button.click(click({ ctrlKey: true }));
-    expect(open).toHaveBeenCalledTimes(2);
+    button.click(click({ shiftKey: true }));
+    button.click(click({ altKey: true }));
+    expect(open).toHaveBeenCalledTimes(3);
     expect(open).toHaveBeenCalledWith('/about?q=tea', '_blank', 'noopener');
     expect(navigate).toHaveBeenCalledTimes(1);
   });
@@ -150,8 +152,9 @@ describe('RouterLink', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('navigates on Enter of an element that is no link, never of a link nor with a modifier', () => {
+  it('navigates on Enter of an element that is no link, never of a link, opening a new window with Ctrl, Meta or Shift', () => {
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue('done');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
     link(element('span'), { to: '/about' }).keydown(enter);
     expect(enter.defaultPrevented).toBe(true);
@@ -162,10 +165,52 @@ describe('RouterLink', () => {
     for (const key of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
       link(element('span'), { to: '/about' }).keydown(new KeyboardEvent('keydown', { key: 'Enter', [key]: true }));
     }
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenCalledWith('/about', '_blank', 'noopener');
     const prevented = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
     prevented.preventDefault();
     link(element('span'), { to: '/about' }).keydown(prevented);
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the target of an element that is no link in a new tab on a click of the middle button', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    link(element('span'), { to: '/about' }).auxclick(click({ button: 1 }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('/about', '_blank', 'noopener');
+    link(element('span'), { to: '/about' }).auxclick(click({ button: 2 }));
+    link(element('span'), {}).auxclick(click({ button: 1 }));
+    link(element('a'), { to: '/about' }).auxclick(click({ button: 1 }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('leaves to a control inside an element that is no link its clicks and keys', () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue('done');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const card = element('div');
+    const text = element('span');
+    const button = element('button');
+    const icon = element('span');
+    button.append(icon);
+    card.append(text, button);
+    document.body.append(card);
+    const cardLink = link(card, { to: '/about' });
+    card.addEventListener('click', event => cardLink.click(event));
+    card.addEventListener('auxclick', event => cardLink.auxclick(event));
+    card.addEventListener('keydown', event => cardLink.keydown(event));
+    try {
+      icon.dispatchEvent(click({ bubbles: true }));
+      icon.dispatchEvent(click({ bubbles: true, button: 1 }));
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      button.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+      text.dispatchEvent(click({ bubbles: true }));
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      expect(navigate).toHaveBeenCalledTimes(2);
+    } finally {
+      card.remove();
+    }
   });
 
   it('loads the page when the router is not started, as without the Navigation API', () => {

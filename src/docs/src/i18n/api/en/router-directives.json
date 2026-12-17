@@ -27,7 +27,7 @@
       },
       "elements": {
         "title": "An element that is no link",
-        "body": "<p>On any other element the directive writes no <code>href</code> but <code>role=\"link\"</code> and <code>tabindex=\"0\"</code>, and navigates on a click or <code>Enter</code>; <code>Ctrl</code> or <code>Meta</code> opens the target in a new window. Prefer an <code>&lt;a&gt;</code> wherever one fits: a link of HTML is copied, opened and crawled by itself.</p>"
+        "body": "<p>On any other element the directive writes no <code>href</code> but <code>role=\"link\"</code> and <code>tabindex=\"0\"</code>, and navigates on a click or <code>Enter</code> as a link does: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> or the middle button open the target in a new tab or window, and a button, a field or a link inside the element keeps its own clicks and keys. Prefer an <code>&lt;a&gt;</code> wherever one fits: a link of HTML is copied, opened and crawled by itself.</p>"
       },
       "server": {
         "title": "On the server and without the Navigation API",

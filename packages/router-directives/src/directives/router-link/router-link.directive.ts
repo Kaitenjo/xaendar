@@ -13,7 +13,8 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  * navigation in the page. The options a link cannot carry (`data`, `replace`, `force`, `viewTransition`,
  * `scroll: 'preserve'`) make a plain click navigate through `router.navigate()`; a click with a modifier key, a `target`
  * or a `download` stays the browser's. Any other element gets `role="link"` and `tabindex="0"`, and navigates on a click
- * or `Enter` (a new window for a click with `Ctrl` or `Meta`): prefer an `<a>`.
+ * or `Enter` as a link does (a new tab or window with `Ctrl`, `Meta`, `Shift` or the middle button), leaving to a
+ * button, a field or a link it holds their own clicks and keys: prefer an `<a>`.
  *
  * While its target is active (the paths below it too, unless `exact`) the element gets `activeClass`; while it is the
  * current page, `aria-current="page"`. A target of the current page (`?…`, `#…`) is never active. Everything is written
@@ -176,6 +177,16 @@ export class RouterLinkDirective extends CustomDirective<HTMLElement> {
   @HostListener('click')
   private _onClick(event: MouseEvent): void {
     this._link?.click(event);
+  }
+
+  /**
+   * Opens the target of an element that is no link in a new tab on a click of the middle button.
+   *
+   * @param event - The click.
+   */
+  @HostListener('auxclick')
+  private _onAuxclick(event: MouseEvent): void {
+    this._link?.auxclick(event);
   }
 
   /**

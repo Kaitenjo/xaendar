@@ -1,4 +1,5 @@
 import type { NavigateOptions, QueryHandling, QueryInput, Router } from '@xaendar/router';
+import { fromInnerControl } from '../../utils/inner-control/inner-control.utils';
 import { isLinkElement } from '../../utils/link-element/link-element.utils';
 import { isPlainClick } from '../../utils/plain-click/plain-click.utils';
 
@@ -60,8 +61,10 @@ export type RouterLinkInputs = {
  * An `<a>` (or `<area>`) is followed as any link of the page: the router intercepts the navigation of the browser, so the
  * modifier keys, `target` and `download` keep their meaning. Only the options a link cannot carry (`data`, `replace`,
  * `force`, `viewTransition`, `scroll: 'preserve'`) make it navigate through `Router.navigate` on a plain click. Any other
- * element gets the role of a link and navigates on a click or `Enter`, opening a new window for a click with `Ctrl` or
- * `Meta`. A router that is not started (a browser without the Navigation API) loads the page.
+ * element gets the role of a link and navigates on a click or `Enter`, as a link does: `Ctrl`, `Meta` or `Shift` (and the
+ * middle button) open the target in a new tab or window, `Alt` does nothing, and the events of a control it holds (a
+ * button, a field, a link) stay that control's. A router that is not started (a browser without the Navigation API)
+ * loads the page.
  */
 export class RouterLink {
   /**
@@ -146,16 +149,22 @@ export class RouterLink {
       return;
     }
 
-    if (event.button !== 0 || event.defaultPrevented) {
-      return;
+    if (event.button === 0 && this._follows(event)) {
+      this._follow(to, event);
     }
+  }
 
-    if (event.ctrlKey || event.metaKey) {
-      window.open(this._url(to), '_blank', 'noopener');
-      return;
+  /**
+   * Handles a click of another button than the main one: the middle button opens the target of an element that is no
+   * link in a new tab, as it does for a link (which the browser follows by itself).
+   *
+   * @param event - The click.
+   */
+  public auxclick(event: MouseEvent): void {
+    const to = this._inputs.to();
+    if (!this._link && to !== null && event.button === 1 && this._follows(event)) {
+      this._open(to);
     }
-
-    this._navigate(to);
   }
 
   /**
@@ -166,12 +175,44 @@ export class RouterLink {
    */
   public keydown(event: KeyboardEvent): void {
     const to = this._inputs.to();
-    if (this._link || to === null || event.key !== 'Enter' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
+    if (!this._link && to !== null && event.key === 'Enter' && this._follows(event)) {
+      event.preventDefault();
+      this._follow(to, event);
     }
+  }
 
-    event.preventDefault();
-    this._navigate(to);
+  /**
+   * Tells whether an event on an element that is no link follows it: neither prevented by another listener nor coming
+   * from a control the element holds, and without `Alt` (which a link leaves to the browser, to download).
+   *
+   * @param event - The click or the key pressed.
+   * @returns Whether it follows the link.
+   */
+  private _follows(event: MouseEvent | KeyboardEvent): boolean {
+    return !event.defaultPrevented && !event.altKey && !fromInnerControl(event, this._element);
+  }
+
+  /**
+   * Follows the target as a link does: in a new tab or window with `Ctrl`, `Meta` or `Shift`, else in the page.
+   *
+   * @param to - The target.
+   * @param event - The click or the key pressed.
+   */
+  private _follow(to: string, event: MouseEvent | KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      this._open(to);
+    } else {
+      this._navigate(to);
+    }
+  }
+
+  /**
+   * Opens the target in a new tab or window, which gets no reference to this one.
+   *
+   * @param to - The target.
+   */
+  private _open(to: string): void {
+    window.open(this._url(to), '_blank', 'noopener');
   }
 
   /**

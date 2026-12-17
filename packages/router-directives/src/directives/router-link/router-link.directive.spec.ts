@@ -78,12 +78,15 @@ describe('RouterLinkDirective', () => {
     expect(element.hasAttribute('href')).toBe(false);
   });
 
-  it('follows its clicks and its Enter through the link', () => {
+  it('follows its clicks, its middle clicks and its Enter through the link', () => {
     const navigate = vi.spyOn(inject(document, Router), 'navigate').mockResolvedValue('done');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const { directive } = apply('span', { to: '/about', replace: true });
-    const handlers = directive as unknown as { _onClick(event: MouseEvent): void, _onKeydown(event: KeyboardEvent): void };
+    const handlers = directive as unknown as { _onClick(event: MouseEvent): void, _onAuxclick(event: MouseEvent): void, _onKeydown(event: KeyboardEvent): void };
     handlers._onClick(new MouseEvent('click'));
+    handlers._onAuxclick(new MouseEvent('auxclick', { button: 1 }));
     handlers._onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('/about', '_blank', 'noopener');
     expect(navigate).toHaveBeenCalledTimes(2);
     expect(navigate).toHaveBeenCalledWith('/about', expect.objectContaining({ replace: true }));
   });
