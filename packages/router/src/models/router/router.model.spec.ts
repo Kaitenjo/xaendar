@@ -6,7 +6,7 @@ import { FakeNavigation } from '../../testing';
 import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { PENDING, RELOADS, Router, VIEWS } from './router.model';
+import { ELEMENTS, PENDING, RELOADS, Router, VIEWS } from './router.model';
 
 const ORIGIN = location.origin;
 
@@ -303,8 +303,10 @@ describe('Router', () => {
 
     it('follows the navigations no more once disposed', async () => {
       const router = await start('/');
+      router[ELEMENTS].set({} as RouteRecord, document.createElement('div'));
       router[Symbol.dispose]();
       router[Symbol.dispose]();
+      expect(router[ELEMENTS].size).toBe(0);
       await navigation.navigate(`${ORIGIN}/users/3`).finished;
       expect(router.path()).toBe('/');
     });

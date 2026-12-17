@@ -1120,6 +1120,8 @@ export class Router {
     this._navigating.set(null);
     this._announcer?.remove();
     this._announcer = undefined;
+    // the elements the outlets gave it go with it; the head stays as the last page left it
+    this[ELEMENTS].clear();
     this._navigation?.removeEventListener('navigate', this._listener);
     this._navigation = undefined;
   }
@@ -1590,13 +1592,17 @@ export class Router {
       return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
     }
 
+    // what every guard and preload of the navigation gets alike is made once, at the first one called
+    let target: string | undefined;
+    let query: Readonly<Record<string, string>>;
+    let left: GuardContext['from'];
     const context = (route: Route, params: Readonly<Record<string, string>>): GuardContext => ({
-      url: path + url.search + url.hash,
+      url: target ??= path + url.search + url.hash,
       path,
       params,
-      query: firstValues(url.search),
+      query: query ??= firstValues(url.search),
       data,
-      from: { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
+      from: left ??= { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
       navigationType: run.type,
       route,
       inject: this._inject,
