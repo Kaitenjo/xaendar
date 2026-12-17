@@ -1,3 +1,5 @@
+import type { HeadLink, HeadMeta } from './page-head.type';
+
 /**
  * What `@xaendar/ssr` gives the document of a page it renders under `Symbol.for('xaendar.page')`: the request the router
  * reads and the response it writes. Written again here, structurally, since the router never depends on
@@ -28,6 +30,18 @@ export type ServerPage = {
    * The title of the page.
    */
   title?: string;
+  /**
+   * The language of the page.
+   */
+  lang?: string;
+  /**
+   * The links of the head of the page.
+   */
+  links?: readonly HeadLink[];
+  /**
+   * The metas of the head of the page.
+   */
+  meta?: readonly HeadMeta[];
   /**
    * Values added to the transfer state of the page, by key.
    */

@@ -103,6 +103,20 @@ describe('Router on the server', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('writes the head of the page, leaving what it does not give', async () => {
+    const { page: served } = await render('/users/7', { router: { head: ({ path, params }) => ({
+      lang: 'it',
+      links: [{ rel: 'canonical', href: `https://shop.example${path}` }],
+      meta: [{ name: 'description', content: `User ${params.id}` }]
+    }) } });
+    expect(served).toMatchObject({ lang: 'it', links: [{ rel: 'canonical', href: 'https://shop.example/users/7' }], meta: [{ name: 'description', content: 'User 7' }] });
+
+    const { page: partial } = await render('/', { router: { head: () => ({}) } });
+    expect(partial).not.toHaveProperty('lang');
+    expect(partial).not.toHaveProperty('links');
+    expect(partial).not.toHaveProperty('meta');
+  });
+
   it('reads the paths from the base of the page, as the folder of its <base href>', async () => {
     const { page: served, router } = await render('/shop/users/3', { base: '/shop/' });
 

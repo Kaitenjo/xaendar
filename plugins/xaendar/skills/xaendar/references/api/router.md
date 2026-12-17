@@ -138,6 +138,7 @@ type RouterOptions = {
   readonly errorComponent?: CustomElementConstructor;  // the error page of the routes declaring none
   readonly announce?: boolean;                         // live region announcing the pages, true by default
   readonly title?: (title: string) => string;          // document.title of the routes' title: title => `${title} · Shop`
+  readonly head?: (context: HeadContext) => PageHead | undefined; // lang, links, metas of each page (below)
   readonly viewTransitions?: boolean;                  // false by default
 };
 const ROUTES: DIToken<readonly Route[]>
@@ -238,6 +239,14 @@ declare module '@xaendar/router' {
   interface RouteMeta { readonly breadcrumb?: string }
 }
 // router.matches().map(route => route.meta?.breadcrumb)
+```
+
+`RouterOptions.head(context)` gives the rest of the head after each navigation, once the title is written: `HeadContext` is the `TitleContext` plus `path`, `matches` and `title` (the routes' title, before `RouterOptions.title`; `undefined` on an error page); it returns `PageHead` (`{ lang?, links?: HeadLink[] /* { rel, href, hreflang? } */, meta?: HeadMeta[] /* { name? | property?, content } */ }`) or `undefined` (nothing changes). In the browser `lang` goes on `<html>`, each link replaces the `<link>` of `document.head` with the same `rel` + `hreflang`, each meta the `<meta>` with the same `name` (else `property`), else it is appended; the ones written for the previous page and not given again are removed, the rest of the head (icon, charset) stays, an element already holding the values is not rewritten. On the server they go into the page (`ServerPage.lang/links/meta`), which `fillPageTemplate` writes into `index.html`: canonical URLs, `hreflang` alternates and Open Graph metas are then in the prerendered HTML.
+
+```ts
+provideRouter(routes, {
+  head: ({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: SITE + path }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] })
+})
 ```
 
 ### View transitions

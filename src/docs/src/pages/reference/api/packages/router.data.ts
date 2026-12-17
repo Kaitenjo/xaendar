@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -662,6 +662,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly announce?: boolean;',
         '  readonly title?: (title: string) => string;',
+        '  readonly head?: (context: HeadContext) => PageHead | undefined;',
         '  readonly viewTransitions?: boolean;',
         '};'
       ].join('\n'),
@@ -682,12 +683,18 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly title?: (title: string) => string'
         },
         {
+          name: 'head',
+          group: 'options',
+          signature: 'readonly head?: (context: HeadContext) => PageHead | undefined'
+        },
+        {
           name: 'viewTransitions',
           group: 'options',
           signature: 'readonly viewTransitions?: boolean'
         }
       ],
       usage: [
+        { key: 'head', snippets: [PAGE_HEAD] },
         { key: 'transitions', snippets: [VIEW_TRANSITIONS, 'api/router/view-transitions.css'] }
       ],
       guides: ['patterns/router']
@@ -732,6 +739,75 @@ export const ROUTER_API: ApiPackage = {
         { key: 'titles', snippets: [TITLES] }
       ],
       guides: ['patterns/router']
+    },
+    {
+      name: 'HeadContext',
+      kind: 'type',
+      signature: [
+        'type HeadContext = TitleContext & {',
+        '  readonly path: string;',
+        '  readonly matches: readonly Route[];',
+        '  readonly title: string | undefined;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'path', group: 'properties', signature: 'readonly path: string' },
+        { name: 'matches', group: 'properties', signature: 'readonly matches: readonly Route[]' },
+        { name: 'title', group: 'properties', signature: 'readonly title: string | undefined' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'PageHead',
+      kind: 'type',
+      signature: [
+        'type PageHead = {',
+        '  readonly lang?: string;',
+        '  readonly links?: readonly HeadLink[];',
+        '  readonly meta?: readonly HeadMeta[];',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'lang', group: 'properties', signature: 'readonly lang?: string' },
+        { name: 'links', group: 'properties', signature: 'readonly links?: readonly HeadLink[]' },
+        { name: 'meta', group: 'properties', signature: 'readonly meta?: readonly HeadMeta[]' }
+      ],
+      usage: [
+        { key: 'head', snippets: [PAGE_HEAD] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'HeadLink',
+      kind: 'type',
+      signature: [
+        'type HeadLink = {',
+        '  readonly rel: string;',
+        '  readonly href: string;',
+        '  readonly hreflang?: string;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'rel', group: 'properties', signature: 'readonly rel: string' },
+        { name: 'href', group: 'properties', signature: 'readonly href: string' },
+        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' }
+      ]
+    },
+    {
+      name: 'HeadMeta',
+      kind: 'type',
+      signature: [
+        'type HeadMeta = {',
+        '  readonly name?: string;',
+        '  readonly property?: string;',
+        '  readonly content: string;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'name', group: 'properties', signature: 'readonly name?: string' },
+        { name: 'property', group: 'properties', signature: 'readonly property?: string' },
+        { name: 'content', group: 'properties', signature: 'readonly content: string' }
+      ]
     },
     {
       name: 'notFound',

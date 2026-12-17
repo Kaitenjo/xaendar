@@ -394,14 +394,19 @@
   },
   "RouterOptions": {
     "summary": "Le opzioni del router, date a provideRouter dopo le route.",
-    "description": "<p>Tutte opzionali. <code>errorComponent</code>: la pagina d’errore delle route che non ne dichiarano una, né i loro genitori (vedi <a href=\"#/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>); senza, la navigazione fallisce. <code>announce</code> (<code>true</code> di default): una regione live <code>polite</code>, visivamente nascosta, annuncia agli screen reader la pagina mostrata dopo ogni navigazione che cambia il path, con il titolo della pagina, dato dalle sue route o impostato dalla pagina, altrimenti il path (mai il titolo della pagina lasciata). <code>title</code>: crea il <code>document.title</code> dal titolo delle route, <code>title =&gt; `${title} · Shop`</code>. <code>viewTransitions</code> (<code>false</code> di default): anima le navigazioni con <code>document.startViewTransition</code> dove il browser lo supporta, escluso il primo URL; <code>navigate()</code> decide per singola chiamata con <code>viewTransition</code>.</p>",
+    "description": "<p>Tutte opzionali. <code>errorComponent</code>: la pagina d’errore delle route che non ne dichiarano una, né i loro genitori (vedi <a href=\"#/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>); senza, la navigazione fallisce. <code>announce</code> (<code>true</code> di default): una regione live <code>polite</code>, visivamente nascosta, annuncia agli screen reader la pagina mostrata dopo ogni navigazione che cambia il path, con il titolo della pagina, dato dalle sue route o impostato dalla pagina, altrimenti il path (mai il titolo della pagina lasciata). <code>title</code>: crea il <code>document.title</code> dal titolo delle route, <code>title =&gt; `${title} · Shop`</code>. <code>head</code>: dà l’head di ogni pagina dopo ogni navigazione, un <a href=\"#/it/reference/api/router/PageHead\"><code>PageHead</code></a> dell’<a href=\"#/it/reference/api/router/HeadContext\"><code>HeadContext</code></a>: il <code>lang</code> del documento, i suoi link e i suoi meta, scritti in <code>document.head</code> nel browser e nella pagina sul server. <code>viewTransitions</code> (<code>false</code> di default): anima le navigazioni con <code>document.startViewTransition</code> dove il browser lo supporta, escluso il primo URL; <code>navigate()</code> decide per singola chiamata con <code>viewTransition</code>.</p>",
     "members": {
       "errorComponent": "<p>La pagina d’errore delle route che non ne dichiarano una, né i loro genitori, e delle route che fanno redirect in un ciclo.</p>",
       "announce": "<p>Se le pagine vengono annunciate agli screen reader; <code>true</code> di default.</p>",
       "title": "<p>Crea il <code>document.title</code> dal titolo delle route; senza, il titolo stesso.</p>",
+      "head": "<p>Dà l’head di ogni pagina: la sua lingua, i suoi link e i suoi meta.</p>",
       "viewTransitions": "<p>Se le navigazioni sono animate con le view transition; <code>false</code> di default.</p>"
     },
     "usage": {
+      "head": {
+        "title": "L’head di ogni pagina",
+        "body": "<p>L’URL canonico e i meta di Open Graph di ogni pagina, che leggono i motori di ricerca e le anteprime dei link: scritti sul server nella pagina, poi aggiornati in <code>document.head</code> a ogni navigazione.</p>"
+      },
       "transitions": {
         "title": "View transition",
         "body": "<p>Il router dà a ogni transizione i suoi tipi: <code>xd-push</code>, <code>xd-replace</code>, <code>xd-reload</code>, <code>xd-traverse</code>, più <code>xd-back</code> o <code>xd-forward</code> per uno spostamento nella cronologia, che il CSS seleziona con <code>:active-view-transition-type()</code>. Un browser senza view transition mostra subito la pagina.</p>"
@@ -431,6 +436,48 @@
         "title": "Un titolo da un preload",
         "body": "<p>Il titolo della pagina di un utente è il nome dell’utente precaricato.</p>"
       }
+    }
+  },
+  "HeadContext": {
+    "summary": "Ciò che legge l’opzione <code>head</code> del router: il contesto di un titolo, con il percorso, le route corrispondenti e il loro titolo.",
+    "description": "<p>I parametri, la query e i valori precaricati della pagina mostrata, come per un titolo (<a href=\"#/it/reference/api/router/TitleContext\"><code>TitleContext</code></a>), il suo percorso dalla radice dell’applicazione, le route corrispondenti come le dà <code>router.matches()</code>, per leggerne il <code>meta</code>, e il titolo delle route come lo dà <code>router.title()</code>, prima dell’opzione <code>title</code>.</p>",
+    "members": {
+      "path": "<p>Il percorso mostrato, dalla radice dell’applicazione.</p>",
+      "matches": "<p>Le route corrispondenti, la più esterna per prima.</p>",
+      "title": "<p>Il titolo delle route, <code>undefined</code> se non ce n’è uno e mentre è mostrata una pagina d’errore.</p>"
+    }
+  },
+  "PageHead": {
+    "summary": "L’head di una pagina, che dà l’opzione <code>head</code> del router: la lingua del documento, i link e i meta del suo head.",
+    "description": "<p>Nel browser, <code>lang</code> diventa il <code>lang</code> di <code>&lt;html&gt;</code>; ogni link prende il posto del <code>&lt;link&gt;</code> di <code>document.head</code> con lo stesso <code>rel</code> e <code>hreflang</code>, ogni meta il posto del <code>&lt;meta&gt;</code> con lo stesso <code>name</code> o <code>property</code>, altrimenti viene aggiunto, e quelli scritti per la pagina lasciata e non dati di nuovo vengono rimossi: gli altri dell’head, l’icona, il charset, restano. Un elemento che ha già i valori non viene scritto, così l’head del server resta com’è. Sul server finiscono nella pagina, che <a href=\"#/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> scrive nel template.</p>",
+    "members": {
+      "lang": "<p>Il <code>lang</code> dell’<code>&lt;html&gt;</code> del documento.</p>",
+      "links": "<p>I link dell’head.</p>",
+      "meta": "<p>I meta dell’head.</p>"
+    },
+    "usage": {
+      "head": {
+        "title": "Un URL canonico e i meta di Open Graph",
+        "body": "<p>La stessa funzione dà l’head nel browser e sul server.</p>"
+      }
+    }
+  },
+  "HeadLink": {
+    "summary": "Un <code>&lt;link&gt;</code> dell’head di una pagina, al posto di quello con lo stesso <code>rel</code> e <code>hreflang</code>.",
+    "description": "<p>Un URL canonico, o la stessa pagina in un’altra lingua con <code>rel: 'alternate'</code> e il suo <code>hreflang</code>. La stessa forma di <a href=\"#/it/reference/api/common/PageLink\"><code>PageLink</code></a> di <code>@xaendar/common</code>.</p>",
+    "members": {
+      "rel": "<p>La sua relazione: <code>canonical</code>, <code>alternate</code>…</p>",
+      "href": "<p>L’URL a cui punta.</p>",
+      "hreflang": "<p>La lingua della pagina a cui punta, per un link <code>alternate</code>.</p>"
+    }
+  },
+  "HeadMeta": {
+    "summary": "Un <code>&lt;meta&gt;</code> dell’head di una pagina, al posto di quello con lo stesso <code>name</code> o <code>property</code>.",
+    "description": "<p><code>name</code> per i meta come <code>description</code>, <code>property</code> per quelli di Open Graph. La stessa forma di <a href=\"#/it/reference/api/common/PageMeta\"><code>PageMeta</code></a> di <code>@xaendar/common</code>.</p>",
+    "members": {
+      "name": "<p>Il suo nome, come <code>description</code>.</p>",
+      "property": "<p>La sua property, come <code>og:title</code>, usata quando non ha <code>name</code>.</p>",
+      "content": "<p>Il suo valore.</p>"
     }
   },
   "notFound": {

@@ -2766,7 +2766,8 @@
         "titles": {
           "title": "Titles and meta",
           "p1": "The <code>title</code> of a route, a string or a function of the parameters, the query and the values preloaded (<a href=\"#/en/reference/api/router/TitleContext\"><code>TitleContext</code></a>), is written to <code>document.title</code> once the page shows, through the <code>title</code> option of <code>provideRouter</code>, which adds the name of the site. The innermost route declaring one wins; without, the document title stays; <code>router.title()</code> gives it as the routes do.",
-          "p2": "The <code>meta</code> of a route carries what the application needs, a breadcrumb, roles, a layout, never read by the router: complete <a href=\"#/en/reference/api/router/RouteMeta\"><code>RouteMeta</code></a> by declaration merging and every route is checked, then read it from <code>router.matches()</code>."
+          "p2": "The <code>meta</code> of a route carries what the application needs, a breadcrumb, roles, a layout, never read by the router: complete <a href=\"#/en/reference/api/router/RouteMeta\"><code>RouteMeta</code></a> by declaration merging and every route is checked, then read it from <code>router.matches()</code>.",
+          "p3": "The <code>head</code> option gives the rest of the head of each page from the same context, with its path, its routes and its title (<a href=\"#/en/reference/api/router/HeadContext\"><code>HeadContext</code></a>): the <code>lang</code> of the document, a canonical URL, the alternates in other languages, a description, the metas of Open Graph. In the browser the router updates them in <code>document.head</code> at each navigation, in place of the elements with the same keys; on the server they go into the page, written into <code>index.html</code>, so that the search engines and the previews of the links read them without running a script."
         },
         "transitions": {
           "title": "View transitions",

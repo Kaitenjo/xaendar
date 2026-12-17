@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import type { RouterOptions } from '../../types/router-options.type';
@@ -51,6 +51,8 @@ beforeAll(() => {
 afterEach(() => {
   document.body.replaceChildren();
   document.title = '';
+  document.head.replaceChildren();
+  document.documentElement.removeAttribute('lang');
   disposeProviders(document);
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
@@ -96,5 +98,84 @@ describe('Router titles', () => {
     expect(router.title()).toBe('Users');
     expect(document.title).toBe('Users · Shop');
     expect(document.body.querySelector('[aria-live]')?.textContent).toBe('Users · Shop');
+  });
+});
+
+describe('Router head', () => {
+  /**
+   * The elements of the head but the title, which `document.title` creates.
+   *
+   * @returns Their HTML.
+   */
+  const headHtml = (): string => Array.from(document.head.children).filter(element => element.localName !== 'title').map(element => element.outerHTML).join('');
+  const head: RouterOptions['head'] = ({ path, params, query, preloaded, matches, title }) => path === '/untitled' ? undefined : {
+    lang: query.lang ?? 'en',
+    links: path === '/users' ? [] : [
+      { rel: 'canonical', href: `https://shop.example${path}` },
+      ...query.lang ? [{ rel: 'alternate', hreflang: 'en', href: `https://shop.example${path}` }] : []
+    ],
+    meta: [
+      { name: 'description', content: `${title ?? 'none'} ${String(preloaded.name ?? '')} ${params.id ?? ''} ${matches.length}` },
+      { property: 'og:url', content: path },
+      ...path === '/' ? [{ content: 'nameless' }] : []
+    ]
+  };
+
+  it('writes the lang, the links and the metas of the first URL, reusing the elements of the head with their keys', async () => {
+    document.head.innerHTML = '<meta charset="utf-8"><link rel="icon" href="/favicon.ico"><link rel="Canonical" href="/old">'
+      + '<meta name="Description" content="Old"><meta name="description" content="Second">';
+    const canonical = document.head.querySelector('link[rel=Canonical]');
+    const description = document.head.querySelector('meta[name=Description]');
+    await start('/', { head });
+
+    expect(document.documentElement.lang).toBe('en');
+    expect(headHtml()).toBe('<meta charset="utf-8"><link rel="icon" href="/favicon.ico"><link rel="canonical" href="https://shop.example/">'
+      + '<meta name="description" content="Home   1"><meta name="description" content="Second">'
+      + '<meta property="og:url" content="/"><meta property="" content="nameless">');
+    expect(document.head.querySelector('link[rel=canonical]')).toBe(canonical);
+    expect(document.head.querySelector('meta[name=description]')).toBe(description);
+  });
+
+  it('updates them at each navigation, removing the ones written for the page left and not given again', async () => {
+    document.head.innerHTML = '<link rel="icon" href="/favicon.ico">';
+    const router = await start('/', { head });
+    await router.navigate('/users/7?lang=it');
+
+    expect(document.documentElement.lang).toBe('it');
+    expect(headHtml()).toBe('<link rel="icon" href="/favicon.ico"><link rel="canonical" href="https://shop.example/users/7">'
+      + '<meta name="description" content="User 7 (7) profile User 7 7 2"><meta property="og:url" content="/users/7">'
+      + '<link rel="alternate" href="https://shop.example/users/7" hreflang="en">');
+
+    await router.navigate('/users');
+    expect(document.documentElement.lang).toBe('en');
+    expect(headHtml()).toBe('<link rel="icon" href="/favicon.ico">'
+      + '<meta name="description" content="Users   2"><meta property="og:url" content="/users">');
+  });
+
+  it('changes nothing when the head gives undefined, nor an element holding its values', async () => {
+    const router = await start('/users/7', { head });
+    const description = document.head.querySelector('meta[name=description]')!;
+    const written = vi.spyOn(description, 'setAttribute');
+    await router.navigate('/users/7?tab=profile');
+    expect(written).not.toHaveBeenCalled();
+
+    await router.navigate('/untitled');
+    expect(document.head.querySelector('meta[name=description]')).toBe(description);
+  });
+
+  it('sets the lang alone when the head gives no links nor metas, passing over a link without rel', async () => {
+    document.head.innerHTML = '<link href="/x"><meta name="description" content="Kept">';
+    const router = await start('/', { head: ({ path }) => path === '/' ? { lang: 'fr' } : { links: [{ rel: 'canonical', href: path }], meta: [{ property: 'og:url', content: path }] } });
+    expect(document.documentElement.lang).toBe('fr');
+    expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept">');
+    await router.navigate('/users');
+    expect(document.documentElement.lang).toBe('fr');
+    expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept"><link rel="canonical" href="/users"><meta property="og:url" content="/users">');
+  });
+
+  it('gives no title to the head while an error page is shown', async () => {
+    const router = await start('/', { head });
+    await router.navigate('/broken');
+    expect(document.head.querySelector('meta[name=description]')?.getAttribute('content')).toBe('none   1');
   });
 });

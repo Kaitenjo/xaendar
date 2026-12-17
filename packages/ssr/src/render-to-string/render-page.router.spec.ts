@@ -1,3 +1,4 @@
+import type { RenderedPage } from '@xaendar/common';
 import type { ContextCache } from '@xaendar/compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ServerRenderFunction } from '../types/server-render-function.type';
@@ -38,7 +39,7 @@ async function compile(source: string): Promise<ServerRenderFunction> {
  * @param url - The URL of the request.
  * @returns The page.
  */
-async function render(url: string): Promise<{ html: string, status?: number, location?: string, title?: string }> {
+async function render(url: string): Promise<RenderedPage> {
   const page = await ssr.renderPage(AppElement, undefined, { url });
   return { ...page, html: page.html.replace(/<script>\(.*?<\/script>/s, '') };
 }
@@ -68,7 +69,7 @@ beforeAll(async () => {
     ] },
     { path: 'old', redirectTo: '/admin/users' },
     { path: '**', component: MissingElement, status: 404 }
-  ], { title: title => `${title} · Shop` }));
+  ], { title: title => `${title} · Shop`, head: ({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }) }));
 });
 
 describe('renderPage with @xaendar/router', () => {
@@ -76,7 +77,7 @@ describe('renderPage with @xaendar/router', () => {
     const page = await render('/admin/users/7');
 
     expect(page.html).toBe('<app-root><template shadowrootmode="open"><nav>Menu</nav><xd-router-outlet><admin-layout><template shadowrootmode="open"><h1>Admin</h1><xd-router-outlet><user-page><template shadowrootmode="open"><p>User</p></template></user-page></xd-router-outlet></template></admin-layout></xd-router-outlet></template></app-root><script type="application/json" data-xd-state>{"xaendar.router":{"base":"/","path":"/admin/users/7","search":"","records":[0,1],"preloads":[null,null]}}</script>');
-    expect(page).toMatchObject({ status: 200, title: 'User 7 · Shop' });
+    expect(page).toMatchObject({ status: 200, title: 'User 7 · Shop', lang: 'en', links: [{ rel: 'canonical', href: 'https://shop.example/admin/users/7' }], meta: [{ property: 'og:title', content: 'User 7' }] });
   });
 
   it('renders each page with its own router, an outlet without route left empty', async () => {

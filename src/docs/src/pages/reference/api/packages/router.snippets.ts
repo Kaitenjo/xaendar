@@ -536,6 +536,35 @@ export const routes = defineRoutes([
 };
 
 /**
+ * The snippet `main.ts` giving each page its head, shown by the API reference of router.
+ */
+export const PAGE_HEAD: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { routes } from './app/app.routes';
+
+loadSignals();
+const SITE = 'https://shop.example';
+
+await provideRoot(provideRouter(routes, {
+  title: title => \`\${title} · Shop\`,
+  // The canonical URL and the metas of each page, written on the server too, for the search engines and the previews
+  head: ({ path, title }) => ({
+    lang: 'en',
+    links: [{ rel: 'canonical', href: SITE + path }],
+    meta: [
+      { property: 'og:url', content: SITE + path },
+      { property: 'og:title', content: title ?? 'Shop' }
+    ]
+  })
+}));
+defineRouterOutlet();`
+};
+
+/**
  * The snippet `main.ts` with view transitions, shown by the API reference of router.
  */
 export const VIEW_TRANSITIONS: SourceFile = {
