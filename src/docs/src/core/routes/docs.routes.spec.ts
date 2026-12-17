@@ -170,7 +170,7 @@ describe('the links of the site', () => {
   it('point from the templates at the pages of the site', () => {
     let count = 0;
     for (const file of files.filter(name => name.endsWith('.html'))) {
-      for (const [link, path] of (ts.sys.readFile(file) ?? '').matchAll(/router\.href\('([^']*)'/g)) {
+      for (const [link, path] of (ts.sys.readFile(file) ?? '').matchAll(/router\.(?:href|pathOf)\('([^']*)'/g)) {
         count++;
         expect(PATHS.has(path), `${file}: ${link}`).toBe(true);
       }
