@@ -45,9 +45,12 @@ export class DocsSidenavComponent extends CustomElement {
   public readonly currentGroup = computed(() => this._computeCurrentGroup());
 
   /**
-   * Selects the section and opens the group of the page being read, whenever another page is displayed.
+   * Selects the section and opens the group of the page being read, at once (the server, which runs no effect, renders
+   * them as the browser does), then whenever another page is displayed.
    */
   public onInit(): void {
+    this.selected.set(this.currentSection() ?? null);
+    this.opened.set(this.currentGroup() ?? null);
     this.effect(() => {
       this.router.navPath();
       const section = this.currentSection();
