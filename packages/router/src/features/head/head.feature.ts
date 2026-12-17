@@ -1,6 +1,7 @@
 import type { Router } from '../../models/router/router.model';
 import type { HeadContext, PageHead } from '../../types/page-head.type';
 import type { RouterFeature } from '../../types/router-feature.type';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
 
 /**
  * Extends the router with the head of its pages.
@@ -32,7 +33,7 @@ function headed(Base: typeof Router): typeof Router {
       }
 
       const { lang, links, meta } = head;
-      if (this._server) {
+      if (SERVER && this._server) {
         if (lang !== undefined) {
           this._server.lang = lang;
         }

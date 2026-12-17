@@ -15,7 +15,7 @@ import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { isNotFound } from '../../utils/not-found/not-found.utils';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
 
 /**
  * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
@@ -459,7 +459,7 @@ export const START: unique symbol = Symbol('start');
  *
  * N.B. A key of the global symbol registry, the one of `@xaendar/ssr`, read without depending on it: never change it.
  */
-const PAGE = Symbol.for('xaendar.page');
+export const PAGE = Symbol.for('xaendar.page');
 
 /**
  * Whether two navigations in progress are the same: a navigation issued again once guarded stays the one in progress.
@@ -810,16 +810,7 @@ export class Router {
    */
   public [START](owner: Node | undefined): Promise<void> | undefined {
     const navigation = (globalThis as { navigation?: Navigation }).navigation;
-    const page = (owner as Partial<Record<typeof PAGE, ServerPage>> | undefined)?.[PAGE];
-    if (this._guarded && !this._guards) {
-      // always checked, in a build for production too: a guard left out lets everything in
-      throw new TypeError('@xaendar/router: the routes declare guards, redirects or preloads, which need withGuards(): provideRouter(routes, withGuards())');
-    }
-
-    if (page?.url !== undefined) {
-      return this._document ? undefined : this._startOnServer(owner!, page, page.url);
-    }
-
+    this._checkTable();
     if (!navigation) {
       if (typeof document !== 'undefined') {
         // the getters and `href` still describe the page: its links, written by the server, keep their URLs
@@ -857,6 +848,20 @@ export class Router {
 
 
   /**
+   * Checks that the router runs what its routes declare: a table with a guard, a redirect or a preload needs
+   * `withGuards()`.
+   *
+   * N.B. Always checked, in a build for production too: a guard left out lets everything in.
+   *
+   * @throws {TypeError} For such a table without `withGuards()`.
+   */
+  protected _checkTable(): void {
+    if (this._guarded && !this._guards) {
+      throw new TypeError('@xaendar/router: the routes declare guards, redirects or preloads, which need withGuards(): provideRouter(routes, withGuards())');
+    }
+  }
+
+  /**
    * Shows the first URL of the document: at once, the table of a router without `withGuards()` having no guard.
    *
    * @param navigation - The Navigation API of the document.
@@ -867,42 +872,6 @@ export class Router {
   protected _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
     return this._commit(url, data, false);
   }
-  /**
-   * Renders the route of the request of a page on the server: the URL guarded as the first one of a browser, its classes
-   * loaded, its values preloaded, with the base of the page, then the response written into the page (see
-   * `_respond`). A redirection renders no route: the page answers it. An URL out of the base renders none and answers 404.
-   * The guards get the signal of the page, aborting with the rendering.
-   *
-   * @param owner - The document of the page.
-   * @param page - The page.
-   * @param target - The URL of the request.
-   * @returns A promise fulfilled once the route is rendered, rejected with what a guard throws without error page.
-   */
-  protected async _startOnServer(owner: Node, page: ServerPage, target: string): Promise<void> {
-    this._document = owner;
-    this._server = page;
-    const base = new URL(page.base, this._origin).pathname;
-    this._base = base.slice(0, base.lastIndexOf('/') + 1);
-    const url = new URL(target, this._origin);
-    if (this._pathOf(url) === undefined) {
-      page.status ??= 404;
-      return;
-    }
-
-    const pending = this._begin(url, 'initial');
-    try {
-      const blocked = await this._serve(page, url);
-      if (blocked === undefined) {
-        return;
-      }
-
-      this._respond(page, blocked);
-    } finally {
-      this._end(pending);
-    }
-  }
-
-
   /**
    * Shows the URL of the request of a page on the server: at once, the table of a router without `withGuards()` having
    * no guard.
@@ -915,38 +884,6 @@ export class Router {
     await this._commit(url, undefined, false);
     return false;
   }
-  /**
-   * Writes the status of the response of a page rendered on the server, unless its entry did: 404 for an error page of
-   * `notFound()`, 500 for another one, 403 for an URL a guard refused, 404 for an URL no route matches, else the `status`
-   * of the innermost route matched declaring one, 200 by default.
-   *
-   * @param page - The page.
-   * @param blocked - Whether a guard refused the URL.
-   */
-  protected _respond(page: ServerPage, blocked: boolean): void {
-    if (page.status !== undefined) {
-      return;
-    }
-
-    const { failure, match } = this._state.get();
-    if (failure) {
-      page.status = isNotFound(failure.error) ? 404 : 500;
-    } else if (blocked) {
-      page.status = 403;
-    } else if (!match.records.length) {
-      page.status = 404;
-    } else {
-      page.status = 200;
-      for (let i = match.records.length - 1; i >= 0; i--) {
-        const { status } = match.records[i].route;
-        if (status !== undefined) {
-          page.status = status;
-          break;
-        }
-      }
-    }
-  }
-
   /**
    * Tells a navigation is in progress.
    *
@@ -1373,7 +1310,7 @@ export class Router {
     if (title !== undefined) {
       const text = this._options.title ? this._options.title(title) : title;
       // on the server, the title of the response, written into the template
-      if (this._server) {
+      if (SERVER && this._server) {
         this._server.title = text;
       } else {
         document.title = text;

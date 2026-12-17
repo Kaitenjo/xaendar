@@ -12,6 +12,15 @@ import { withAnnouncer } from '../../features/announcer/announcer.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
+// The flag of the server read through a getter, so that a spec checks what the bundle of a browser leaves out
+const flags = vi.hoisted(() => ({ server: true }));
+vi.mock('../../utils/build-flags/build-flags.utils', () => ({
+  HYDRATION: true,
+  get SERVER() {
+    return flags.server;
+  }
+}));
+
 const ORIGIN = location.origin;
 
 class HomePage extends HTMLElement {}
@@ -165,6 +174,17 @@ describe('Router head', () => {
 
     await router.navigate('/untitled');
     expect(document.head.querySelector('meta[name=description]')).toBe(description);
+  });
+
+  it('writes the title and the head to the document in the bundle of a browser, which leaves the page of the server out', async () => {
+    flags.server = false;
+    try {
+      await start('/', withTitle(title => `${title} · Shop`), withHead(() => ({ lang: 'de' })));
+      expect(document.documentElement.lang).toBe('de');
+      expect(document.title).toMatch(/ · Shop$/);
+    } finally {
+      flags.server = true;
+    }
   });
 
   it('sets the lang alone when the head gives no links nor metas, passing over a link without rel', async () => {

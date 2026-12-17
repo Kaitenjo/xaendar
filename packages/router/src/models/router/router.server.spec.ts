@@ -11,6 +11,17 @@ import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router, START, VIEWS } from './router.model';
 
+// The flags of the build read through getters, so that a spec checks what the bundle of a browser leaves out
+const flags = vi.hoisted(() => ({ server: true, hydration: true }));
+vi.mock('../../utils/build-flags/build-flags.utils', () => ({
+  get SERVER() {
+    return flags.server;
+  },
+  get HYDRATION() {
+    return flags.hydration;
+  }
+}));
+
 const PAGE = Symbol.for('xaendar.page');
 const CONNECTED = Symbol.for('xaendar.connected');
 const DISPOSED = Symbol.for('xaendar.disposed');
@@ -90,6 +101,7 @@ afterEach(() => {
 
   resetRoot();
   guardSignals.length = 0;
+  flags.server = true;
 });
 
 describe('Router on the server', () => {
@@ -227,5 +239,12 @@ describe('Router on the server', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('runs no guard of the server where the flag of the build says the browser, whose bundle leaves them out', async () => {
+    // the class was extended for the server before: only the code the flag guards in place is skipped
+    expect((await render('/admin')).page.status).toBe(403);
+    flags.server = false;
+    expect((await render('/admin')).page.status).toBe(200);
   });
 });

@@ -1,4 +1,4 @@
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, REVERT, type Allowed, type Decided, type Preloaded, type Router, type Run, type Ticket } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, REVERT, type Allowed, type Preloaded, type Router, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
@@ -6,11 +6,11 @@ import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { sameList } from '../../utils/equality/equality.utils';
+import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { matchGuarded, matchRoutes, Redirection } from '../../utils/match/match.utils';
+import { matchGuarded, Redirection } from '../../utils/match/match.utils';
 import { firstValues } from '../../utils/query/query.utils';
-import { readTransfer, recordsOf, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
+import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 
 /**
  * Extends the router with the guards, the redirects and the preloads of its routes.
@@ -24,7 +24,7 @@ function guarded(Base: typeof Router): typeof Router {
 
     /**
      * Shows the first URL of the document once guarded as any navigation, or as the server decided it (see
-     * `_transferred`): refused it shows no route, redirected it replaces its entry.
+     * `decidedByServer`): refused it shows no route, redirected it replaces its entry.
      *
      * @param navigation - The Navigation API of the document.
      * @param url - The first URL.
@@ -36,7 +36,7 @@ function guarded(Base: typeof Router): typeof Router {
         return super._first(navigation, url, data);
       }
 
-      const transferred = this._transferred(url, data);
+      const transferred = HYDRATION && data === undefined ? decidedByServer(this._records, this._base, this._pathOf(url)!, url.search) : undefined;
       if (transferred) {
         return this._commit(url, data, false, undefined, transferred);
       }
@@ -79,7 +79,8 @@ function guarded(Base: typeof Router): typeof Router {
      * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection.
      */
     protected override async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
-      if (!this._guarded) {
+      // nothing of it in the bundle of the browser
+      if (!SERVER || !this._guarded) {
         return super._serve(page, url);
       }
 
@@ -169,39 +170,6 @@ function guarded(Base: typeof Router): typeof Router {
 
       this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller, types).finally(end));
     }
-
-    /**
-     * Gives what the server decided for the first URL of the browser, which it reuses instead of running the guards and the
-     * preloads again: only when the page transferred it for the same base, path and query, the history entry has no data,
-     * and its routes are the ones the table of the browser matches (the classes are loaded by `_commit`).
-     *
-     * @param url - The first URL.
-     * @param data - The data of its history entry.
-     * @returns The match and the values preloaded, `undefined` to guard the URL.
-     */
-    protected _transferred(url: URL, data: unknown): Decided | undefined {
-      const transfer = data === undefined ? readTransfer(document) : undefined;
-      const path = this._pathOf(url)!;
-      if (!transfer || transfer.base !== this._base || transfer.path !== path || transfer.search !== url.search) {
-        return undefined;
-      }
-
-      const records = recordsOf(this._records, transfer.records);
-      const match = matchRoutes(this._records, path);
-      if (!records || !sameList(records, match.records)) {
-        return undefined;
-      }
-
-      const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
-      records.forEach((record, i) => {
-        const values = transfer.preloads[i];
-        if (values) {
-          preloads.set(record, values);
-        }
-      });
-      return { match, preloads };
-    }
-
 
     /**
      * Ends a navigation prevented to be guarded once its guards answer: issues it again (to the URL it was redirected

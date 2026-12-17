@@ -8,6 +8,7 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolveWorkspaceLibraries, withLibraryDependencies } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { createBuildEndHook } from '../build-end/build-end';
 import { createBuildStartHook } from '../build-start/build-start';
+import { createConfigEnvironmentHook } from '../config-environment/config-environment';
 import { createConfigResolvedHook } from '../config-resolved/config-resolved';
 import { createConfigHook } from '../config/config';
 import { createConfigureServerHook } from '../configure-server/configure-server';
@@ -123,6 +124,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   return {
     name: 'xaendar',
     config: createConfigHook(state),
+    configEnvironment: createConfigEnvironmentHook(),
     configResolved: createConfigResolvedHook(state),
     buildStart: createBuildStartHook(state),
     resolveId: createResolveIdHook(),

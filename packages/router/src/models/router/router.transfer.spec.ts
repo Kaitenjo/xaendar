@@ -9,6 +9,17 @@ import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import type { Transfer } from '../../utils/server-transfer/server-transfer.utils';
 import { Router } from './router.model';
 
+// The flags of the build read through getters, so that a spec checks what the bundle of a browser leaves out
+const flags = vi.hoisted(() => ({ server: true, hydration: true }));
+vi.mock('../../utils/build-flags/build-flags.utils', () => ({
+  get SERVER() {
+    return flags.server;
+  },
+  get HYDRATION() {
+    return flags.hydration;
+  }
+}));
+
 const ORIGIN = location.origin;
 
 class HomePage extends HTMLElement {}
@@ -57,6 +68,7 @@ afterEach(() => {
   document.head.replaceChildren();
   guard.mockClear();
   preload.mockClear();
+  flags.hydration = true;
 });
 
 describe('Router reusing the navigation of the server', () => {
@@ -101,5 +113,12 @@ describe('Router reusing the navigation of the server', () => {
       resetRoot();
       guard.mockClear();
     }
+  });
+
+  it('guards the first URL in an application not rendered on the server, whose bundle reads no transfer', async () => {
+    flags.hydration = false;
+    const router = await start('/users/7?tab=posts', TRANSFER);
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(router.preloaded()).toEqual({ user: { name: 'user 7' } });
   });
 });

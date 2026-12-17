@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "build-tools"
+  ],
+  "en": "The bundle of the browser leaves out what the router runs only on the server (the start on the URL of a request, the status of the response, the transfer of what the guards decided), and an application not rendered on the server leaves out the reading of that transfer: the plugin of `@xaendar/build-tools` defines `__XAENDAR_SERVER__` for each environment of Vite. Without the plugin nothing changes: the router keeps everything.",
+  "it": "Il bundle del browser tralascia ciò che il router esegue solo sul server (l'avvio sull'URL di una richiesta, lo status della risposta, il trasferimento di ciò che le guard hanno deciso), e un'applicazione non renderizzata sul server tralascia la lettura di quel trasferimento: il plugin di `@xaendar/build-tools` definisce `__XAENDAR_SERVER__` per ogni ambiente di Vite. Senza il plugin non cambia nulla: il router tiene tutto."
+}

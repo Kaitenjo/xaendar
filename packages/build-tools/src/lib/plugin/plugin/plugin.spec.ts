@@ -116,11 +116,12 @@ beforeEach(() => {
 });
 
 describe('xaendarPlugin()', () => {
-  it('builds a Vite plugin wiring the config, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {
+  it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {
     const plugin = xaendarPlugin();
 
     expect(plugin.name).toBe('xaendar');
     expect(plugin.config).toEqual(expect.any(Function));
+    expect(plugin.configEnvironment).toEqual(expect.any(Function));
     expect(plugin.configResolved).toBe(configResolvedHook);
     expect(plugin.resolveId).toBe(resolveIdHook);
     expect(plugin.load).toBe(loadHook);

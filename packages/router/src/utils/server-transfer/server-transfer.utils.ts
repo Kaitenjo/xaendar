@@ -1,4 +1,7 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
+import type { RouteMatch } from '../../types/route-match.type';
+import { sameList } from '../equality/equality.utils';
+import { matchRoutes } from '../match/match.utils';
 
 /**
  * The key of the transfer state of a page rendered on the server holding what its router decided (see `Transfer`).
@@ -144,4 +147,37 @@ function isPlainJson(value: unknown, ancestors: Set<object>): boolean {
     : Object.entries(value).every(([key, item]) => !key.startsWith('$') && isPlainJson(item, ancestors));
   ancestors.delete(value);
   return plain;
+}
+
+/**
+ * Gives what the server decided for the first URL of the browser, which the router reuses instead of running the guards
+ * and the preloads again: only when the page transferred it for the same base, path and query, and its routes are the
+ * ones the table of the browser matches (their classes are loaded when the URL is shown).
+ *
+ * @param roots - The records of the table.
+ * @param base - The base of the application.
+ * @param path - The path of the first URL, from the base.
+ * @param search - Its query, `?` included.
+ * @returns The match and the values preloaded, `undefined` to guard the URL.
+ */
+export function decidedByServer(roots: readonly RouteRecord[], base: string, path: string, search: string): { readonly match: RouteMatch, readonly preloads: ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>> } | undefined {
+  const transfer = readTransfer(document);
+  if (!transfer || transfer.base !== base || transfer.path !== path || transfer.search !== search) {
+    return undefined;
+  }
+
+  const records = recordsOf(roots, transfer.records);
+  const match = matchRoutes(roots, path);
+  if (!records || !sameList(records, match.records)) {
+    return undefined;
+  }
+
+  const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
+  records.forEach((record, i) => {
+    const values = transfer.preloads[i];
+    if (values) {
+      preloads.set(record, values);
+    }
+  });
+  return { match, preloads };
 }

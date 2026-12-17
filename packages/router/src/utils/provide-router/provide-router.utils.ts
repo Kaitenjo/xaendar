@@ -1,10 +1,12 @@
 import { inject, provideInitializer, type ClassProvider, type InitializerProvider, type ValueProvider } from '@xaendar/di';
+import { served } from '../../features/server/server.feature';
 import { Router, START } from '../../models/router/router.model';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
 import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import type { RouterOptions } from '../../types/router-options.type';
+import { SERVER } from '../build-flags/build-flags.utils';
 
 /**
  * The classes of the router extended by the features, by the places of those features: one class per set of features,
@@ -39,7 +41,8 @@ export function provideRouter(routes: readonly Route[], ...features: readonly Ro
   const key = orders.join();
   let extended = EXTENDED.get(key);
   if (!extended) {
-    extended = orders.reduce((Base, order) => extensions.get(order)!(Base), Router);
+    // the rendering of a request first, under the features: left out of the bundle of the browser
+    extended = orders.reduce((Base, order) => extensions.get(order)!(Base), SERVER ? served(Router) : Router);
     EXTENDED.set(key, extended);
   }
 
