@@ -80,7 +80,14 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
       lang: 'it',
       title: `${docs.i18n.translations().nav.pages['signals/computed']} — Xaendar`,
       links: [`canonical ${page}`, `alternate en ${SITE_ORIGIN}/en/signals/computed`, `alternate it ${page}`, `alternate x-default ${SITE_ORIGIN}/en/signals/computed`],
-      meta: { 'og:locale': 'it_IT', 'og:title': document.title, 'og:url': page, robots: 'index, follow, max-snippet:-1, max-image-preview:large' }
+      meta: {
+        'og:locale': 'it_IT',
+        'og:title': document.title,
+        'og:url': page,
+        robots: 'index, follow, max-snippet:-1, max-image-preview:large',
+        description: expect.stringContaining('Xaendar is a front-end library'),
+        'og:description': expect.stringContaining('Build declarative Web Components')
+      }
     });
 
     // The English home page at the root, whose canonical URL is /en
@@ -97,6 +104,10 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
     expect(meta.description).not.toBe('');
     expect(meta.description).not.toMatch(/<|&[a-z]+;/);
     expect(meta['og:description']).toBe(meta.description);
+
+    // The next page gives the description of the site again
+    expect(await docs!.docsRouter.navigate('/en/signals/computed')).toBe('done');
+    expect(head().meta.description).toContain('Xaendar is a front-end library');
   });
 
   it('show the page not found, not indexed, for a path of no page, in a language or out of one', async () => {

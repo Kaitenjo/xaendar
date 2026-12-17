@@ -21,6 +21,17 @@ const SITE_NAME = 'Xaendar';
 const HOME_TITLE = 'Xaendar — Declarative Web Components with Compile-Time Reactivity';
 
 /**
+ * The description of the pages giving none of their own, the one of `index.html`: given again after a page giving its
+ * own, whose metas the router would remove otherwise.
+ */
+const SITE_DESCRIPTION = 'Xaendar is a front-end library for building declarative Web Components with fine-grained, compile-time reactivity. Read the official documentation and guides.';
+
+/**
+ * The Open Graph description of the pages giving none of their own, the one of `index.html`.
+ */
+const SITE_OG_DESCRIPTION = 'Build declarative Web Components with fine-grained, compile-time reactivity. Explore the official Xaendar documentation.';
+
+/**
  * The locale of each language, for the metas of Open Graph.
  */
 const LOCALES: Readonly<Record<Lang, string>> = { en: 'en_US', it: 'it_IT' };
@@ -240,9 +251,7 @@ export function docsHead({ path, params, matches, title }: HeadContext): PageHea
 
   meta.push({ property: 'og:url', content: siteUrl(lang, page) }, { name: 'robots', content: 'index, follow, max-snippet:-1, max-image-preview:large' });
   const summary = apiSymbolSummary(lang, page);
-  if (summary) {
-    meta.push({ name: 'description', content: summary }, { property: 'og:description', content: summary });
-  }
+  meta.push({ name: 'description', content: summary || SITE_DESCRIPTION }, { property: 'og:description', content: summary || SITE_OG_DESCRIPTION });
 
   return {
     lang,
