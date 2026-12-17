@@ -167,6 +167,22 @@ describe('providers', () => {
     expect(inject(child(section), Store)).toBe(inject(page, CartStore));
   });
 
+  it('gives through an existing token the value its token gives now, never one disposed of', () => {
+    class Store {}
+    class CartStore extends Store {}
+    const page = connect([CartStore]);
+    const section = connect([{ token: Store, existing: CartStore }, { token: 'other', value: 1 }], page);
+    const alone = connect([{ token: Store, existing: CartStore }], page);
+    const first = inject(page, CartStore);
+    expect(inject(section, Store)).toBe(first);
+    expect(inject(alone, Store)).toBe(first);
+    disposeProviders(page);
+    const second = inject(page, CartStore);
+    expect(second).not.toBe(first);
+    expect(inject(section, Store)).toBe(second);
+    expect(inject(alone, Store)).toBe(second);
+  });
+
   it('reads the kind of a provider by what it holds, an undefined field of another kind written by plain code passed over', () => {
     class Logger {
       public [Symbol.dispose] = vi.fn();
@@ -329,7 +345,11 @@ describe('root', () => {
     class Logger {}
     class ConsoleLogger extends Logger {}
     provideRoot([ConsoleLogger, { token: Logger, existing: ConsoleLogger }]);
+    const first = inject(document, ConsoleLogger);
+    expect(inject(document, Logger)).toBe(first);
+    disposeProviders(document);
     expect(inject(document, Logger)).toBe(inject(document, ConsoleLogger));
+    expect(inject(document, Logger)).not.toBe(first);
   });
 
   it('names the tokens of a circular dependency of the root, and creates again a value whose creation threw', () => {

@@ -797,7 +797,8 @@ function valueIn(node: InjectionNode, providers: readonly GivenProvider[], index
   writeValue(node, state, index, CREATING);
   try {
     const created = create(node, providers[index], token);
-    writeValue(node, state, index, created === undefined ? UNDEFINED : created);
+    // the value of an alias is the one of its token, kept there: kept here too, it would outlive its disposal
+    writeValue(node, state, index, isAlias(providers[index]) ? NOT_CREATED : created === undefined ? UNDEFINED : created);
     return created;
   } catch (error) {
     writeValue(node, state, index, NOT_CREATED);
@@ -1349,7 +1350,12 @@ function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
   values.set(token, CREATING);
   try {
     const created = partial ? collectAtRoot(root, multiple!, token, partial) : create(root, provider, token);
-    values.set(token, created);
+    if (!partial && isAlias(provider)) {
+      values.delete(token);
+    } else {
+      values.set(token, created);
+    }
+
     return created;
   } catch (error) {
     if (partial?.created) {
@@ -1478,6 +1484,17 @@ function rootProviderOf(token: Token<unknown>): GivenProvider | ProviderRecord |
 
   // Safe assertion, if root class has the token it is an instance for sure
   return ROOT_CLASSES.has(token) ? token as new () => unknown : null;
+}
+
+/**
+ * Tells whether a provider gives the value of another token (`existing`), which is never kept as its own: the lookup of
+ * that token gives it each time, so the alias follows a disposal of the value, and a new one created after it.
+ *
+ * @param provider - The provider.
+ * @returns Whether it is an alias.
+ */
+function isAlias(provider: GivenProvider | ProviderRecord): boolean {
+  return typeof provider !== 'function' && (provider as ProviderFields).existing !== undefined;
 }
 
 /**
