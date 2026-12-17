@@ -6,6 +6,12 @@ import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
 import { defineClassProviders, defineRootClass, disposeProviders, inject, injectInto, isForgotten, MERGE, OPTIONAL, INITIALIZED, provideInitializer, provideRoot, resetRoot, SELF, SKIP_SELF, STATE, toFlags } from './injector.utils';
 
+// `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
 let tags = 0;
 
 /**
@@ -1499,6 +1505,21 @@ describe('provideInitializer', () => {
       expect(reasons.map(reason => (reason as Error).message).sort()).toEqual(['rejected', failed(tags - 1), failed(tags - 1), failed(tags - 2)].sort());
     });
 
+    it('tells it with a short message in a build for production', async () => {
+      devMode.value = false;
+      try {
+        const reasons = await unhandled(async () => {
+          const failing = new (defineLogged([], [provideInitializer(() => Promise.reject(new Error('rejected')))]))();
+          document.body.append(failing);
+          await flush();
+          failing.append(new (defineLogged([], []))());
+        });
+        expect(reasons.map(reason => (reason as Error).message).sort()).toEqual([`<x-element-${tags - 1}>: initializers failed`, 'rejected']);
+      } finally {
+        devMode.value = true;
+      }
+    });
+
     it('neither connects nor disconnects an element whose initializer throws at once', async () => {
       const log = new Array<string>();
       const reasons = await unhandled(async () => {
@@ -1599,5 +1620,61 @@ describe('provideInitializer', () => {
       await expect(waiting).resolves.toBeUndefined();
       expect(serverConnect(new Waiting())).toBeUndefined();
     });
+  });
+});
+
+describe('a build for production', () => {
+  afterEach(() => {
+    devMode.value = true;
+    resetRoot();
+    document.body.replaceChildren();
+  });
+
+  it('throws the errors with a short message, naming the token and the node', async () => {
+    devMode.value = false;
+    const TOKEN = new DIToken<number>('TOKEN');
+    expect(() => inject(TOKEN)).toThrow(new Error('inject(DIToken(TOKEN)): no provider creating'));
+    expect(() => injectInto(document.createElement('div'), TOKEN, 0)).toThrow(new Error('<div> injects DIToken(TOKEN): not connected'));
+    expect(() => inject(child(document.body), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
+
+    const Element = class extends HTMLElement {};
+    defineClassProviders(Element, []);
+    expect(() => defineClassProviders(Element, [])).toThrow(new TypeError(`${Element.name}: providers already given`));
+
+    const ROOT = new DIToken<number>('ROOT', { factory: () => 1 });
+    inject(document, ROOT);
+    expect(() => provideRoot([{ token: ROOT, value: 2 }])).toThrow(new TypeError('DIToken(ROOT): root value already created'));
+    resetRoot();
+    await provideRoot([]);
+    expect(() => provideRoot([])).toThrow(new Error('provideRoot(): called twice'));
+  });
+
+  it('does not look for the element not defined yet above a node no provider gives a token to', () => {
+    devMode.value = false;
+    const TOKEN = new DIToken<number>('TOKEN');
+    const pending = document.createElement('x-never-defined');
+    document.body.append(pending);
+    expect(() => inject(child(pending), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
+  });
+
+  it('leaves out the checks of the declarations', () => {
+    devMode.value = false;
+    const MANY = new DIToken<number>('MANY');
+    expect(() => connect([{ token: MANY, value: 1, multi: true }, { token: MANY, value: 2 }])).not.toThrow();
+
+    const Defined = class extends HTMLElement {};
+    customElements.define(`x-element-${tags++}`, Defined);
+    expect(() => defineClassProviders(Defined, [provideInitializer(() => undefined)])).not.toThrow();
+  });
+
+  it('does not check the callbacks of a subclass of a class waiting for its injectors', () => {
+    devMode.value = false;
+    const Waiting = class extends HTMLElement {};
+    defineClassProviders(Waiting, [], { waitForConnection: true });
+    const Sub = class extends Waiting {
+      public connectedCallback(): void {}
+    };
+    customElements.define(`x-element-${tags++}`, Sub);
+    expect(() => document.body.append(new Sub())).not.toThrow();
   });
 });

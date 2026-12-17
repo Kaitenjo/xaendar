@@ -10,6 +10,7 @@ import type { ProviderFields } from '../../types/provider-fields.type';
 import type { ProviderRecord } from '../../types/provider-record.type';
 import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * Whether an injector started (see {@link INITIALIZED}): `true` once its initializers are over, `false` once one failed
@@ -407,7 +408,7 @@ export function inject(first: Node | Token<unknown>, second?: Token<unknown> | I
   }
 
   if (!creator) {
-    throw new Error(`inject(${nameOf(first)}) is called while no provider creates a value: call it in a factory, or in the constructor or a field initializer of a class a provider creates; an element injects with @Inject, or with inject(element, token) once connected`);
+    throw new Error(!DEV_MODE ? `inject(${nameOf(first)}): no provider creating` : `inject(${nameOf(first)}) is called while no provider creates a value: call it in a factory, or in the constructor or a field initializer of a class a provider creates; an element injects with @Inject, or with inject(element, token) once connected`);
   }
 
   return lookup(creator, first, toFlags(second as InjectOptions | undefined));
@@ -447,7 +448,7 @@ export function provideRoot<const Values extends readonly unknown[]>(providers: 
   if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true) {
     resetRoot();
   } else if (rootProviders) {
-    throw new Error('provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
+    throw new Error(!DEV_MODE ? 'provideRoot(): called twice' : 'provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
   }
 
   const merged = mergeProviders(null, providers);
@@ -480,7 +481,7 @@ function assertNoRootValue(providers: readonly GivenProvider[]): void {
   for (let i = 0; i < providers.length; i++) {
     const token = tokenOf(providers[i]);
     if (values.has(token)) {
-      throw new TypeError(`${nameOf(token)} has a value at the root of the document already, created before provideRoot() gave its provider: call provideRoot() before anything injects it, as the application starts`);
+      throw new TypeError(!DEV_MODE ? `${nameOf(token)}: root value already created` : `${nameOf(token)} has a value at the root of the document already, created before provideRoot() gave its provider: call provideRoot() before anything injects it, as the application starts`);
     }
   }
 }
@@ -662,7 +663,7 @@ export function holdsForgotten(values: readonly unknown[]): boolean {
  */
 export function defineClassProviders(target: CustomElementConstructor, providers: readonly (GivenProvider | InitializerProvider)[], options?: ProvideOptions): void {
   if (CLASS_PROVIDERS.has(target)) {
-    throw new TypeError(`${target.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`);
+    throw new TypeError(!DEV_MODE ? `${target.name}: providers already given` : `${target.name} already has its providers: @Provide gives them once, in one list, before any element of the class or of its subclasses is looked up`);
   }
 
   const merged = mergeProviders(classProvidersOf(Object.getPrototypeOf(target)), providers);
@@ -711,7 +712,7 @@ export function toFlags(options: InjectOptions | undefined): number {
  */
 export function injectInto(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
   if (node.isConnected === false) {
-    throw new Error(`${describe(node)} injects ${nameOf(token)} before being connected: the providers are found above it, once it is in its tree`);
+    throw new Error(!DEV_MODE ? `${describe(node)} injects ${nameOf(token)}: not connected` : `${describe(node)} injects ${nameOf(token)} before being connected: the providers are found above it, once it is in its tree`);
   }
 
   return lookup(node, token, flags);
@@ -862,7 +863,8 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
  * @throws A `TypeError` when the class is already defined in the global registry.
  */
 function startOnConnection(target: CustomElementConstructor, wait: boolean): void {
-  const name = globalThis.customElements?.getName(target);
+  // A mistake of the declaration, which a first run in development shows
+  const name = DEV_MODE && globalThis.customElements?.getName(target);
   if (name) {
     throw new TypeError(`${target.name} holds initializers or waits for them, and is already defined as <${name}>: its elements start their injector in their connectedCallback, which customElements.define reads, so apply @Provide before defining it`);
   }
@@ -934,7 +936,10 @@ function startOnConnection(target: CustomElementConstructor, wait: boolean): voi
 function startHeld(element: InjectionNode & Partial<ConnectedElement>, holding: object): Promise<void> | undefined {
   try {
     const started = startInjector(element);
-    checkHeldCallbacks(element, holding);
+    if (DEV_MODE) {
+      checkHeldCallbacks(element, holding);
+    }
+
     return readiness(element, started);
   } catch (error) {
     element[DEFERRED] = NEVER_READY;
@@ -1054,7 +1059,7 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
     }
 
     if (!over) {
-      throw new Error(`The initializers of ${describe(node)}, or of the injectors above it, failed: it waits for them to connect, so it is never connected`);
+      throw new Error(!DEV_MODE ? `${describe(node)}: initializers failed` : `The initializers of ${describe(node)}, or of the injectors above it, failed: it waits for them to connect, so it is never connected`);
     }
   });
 }
@@ -1576,7 +1581,7 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
     return undefined;
   }
 
-  const pending = findUndefinedAncestor(node);
+  const pending = DEV_MODE && findUndefinedAncestor(node);
   const hint = pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
   throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}`);
 }
@@ -1666,7 +1671,10 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
   }
 
   const merged = current ? current.concat(providers) : providers;
-  checkMultiple(merged);
+  if (DEV_MODE) {
+    checkMultiple(merged);
+  }
+
   installDisposal();
   const inherited = current && INITIALIZERS.get(current);
   if (inherited || initializers.length > 0) {

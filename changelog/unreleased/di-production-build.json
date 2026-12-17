@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "di"
+  ],
+  "en": "A build for production leaves out the checks of the declarations a first run in development always shows (providers of one token with and without `multi`, `@Provide` on a class already defined, the connection callbacks of a subclass) and throws its errors with a short message keeping the token and the node, as `@xaendar/core` does: the injector weighs less in the bundle.",
+  "it": "Una build di produzione tralascia i controlli delle dichiarazioni che la prima esecuzione in sviluppo mostra sempre (provider di uno stesso token con e senza `multi`, `@Provide` su una classe già definita, le callback di connessione di una sottoclasse) e lancia gli errori con un messaggio breve che mantiene il token e il nodo, come fa `@xaendar/core`: l'injector pesa meno nel bundle."
+}
