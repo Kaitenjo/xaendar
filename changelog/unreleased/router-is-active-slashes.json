@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "`router.isActive()` takes a time growing with the length of the path, no longer with its square: an URL holding a long run of slashes froze the page, once per link reading it.",
+  "it": "`router.isActive()` impiega un tempo che cresce con la lunghezza del path, non più con il suo quadrato: un URL con una lunga serie di barre bloccava la pagina, una volta per ogni link che lo legge."
+}

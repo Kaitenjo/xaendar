@@ -540,7 +540,18 @@ function decodeFragment(fragment: string): string {
  * @returns The path without its leading and trailing slashes.
  */
 function trimSlashes(path: string): string {
-  return path.replace(/^\/+|\/+$/g, '');
+  // indexes, not a regular expression: `/^\/+|\/+$/` takes a time growing with the square of a run of slashes
+  let start = 0;
+  let end = path.length;
+  while (start < end && path.charCodeAt(start) === 47 /* / */) {
+    start++;
+  }
+
+  while (end > start && path.charCodeAt(end - 1) === 47 /* / */) {
+    end--;
+  }
+
+  return path.slice(start, end);
 }
 
 /**

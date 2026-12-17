@@ -333,6 +333,15 @@ describe('Router', () => {
       expect(router.isActive('/', { exact: true })).toBe(false);
       expect(router.isActive('/adm')).toBe(false);
       expect(router.isActive('/users')).toBe(false);
+      expect(router.isActive('///admin///')).toBe(true);
+      expect(router.isActive('////')).toBe(true);
+    });
+
+    it('takes a time growing with the length of a target full of slashes, not with its square', async () => {
+      const router = await start('/admin/users/5');
+      const started = performance.now();
+      expect(router.isActive(`a${'/'.repeat(200_000)}b`)).toBe(false);
+      expect(performance.now() - started).toBeLessThan(1000);
     });
 
     it('runs again the computations reading it when the path changes', async () => {
