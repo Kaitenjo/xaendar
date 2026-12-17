@@ -123,6 +123,18 @@ describe('Router scroll and announcements', () => {
     expect(navigation.scrolls).toEqual([]);
   });
 
+  it('keeps the scroll position with scroll: preserve, guarded or not, a fragment included', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    deepTarget('bio');
+    expect(await router.navigate('/users/1#bio', { scroll: 'preserve' })).toBe('done');
+    expect(await router.navigate('/old', { scroll: 'preserve' })).toBe('redirected');
+    expect(router.path()).toBe('/users/1');
+    expect(await router.navigate('/users/2', { scroll: 'auto' })).toBe('done');
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/2`]);
+  });
+
   it('leaves to the browser a fragment no element has, or written with an invalid encoding', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     const router = await start();

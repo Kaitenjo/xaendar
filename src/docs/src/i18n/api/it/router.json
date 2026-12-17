@@ -327,7 +327,8 @@
       "data": "<p>Dati che la navigazione porta fuori dall’URL, letti da <code>router.data()</code>: tenuti nello stato della voce della cronologia, quindi indietro, avanti e i ricaricamenti li ridanno. Devono essere clonabili con lo structured clone: oggetti semplici, array, date, mappe, nessuna funzione e nessuna istanza di una classe propria.</p>",
       "replace": "<p>Sostituisce la voce corrente della cronologia invece di aggiungerne una: indietro poi la salta.</p>",
       "force": "<p>Naviga anche verso l’URL corrente, altrimenti rifiutato con <code>'same-url'</code>, e crea di nuovo gli elementi delle route, come farebbe un ricaricamento della pagina senza caricarla.</p>",
-      "viewTransition": "<p>Anima questa navigazione con una view transition, o no, qualunque sia l’opzione <code>viewTransitions</code> di <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a>. Senza effetto in un browser senza view transition.</p>"
+      "viewTransition": "<p>Anima questa navigazione con una view transition, o no, qualunque sia l’opzione <code>viewTransitions</code> di <a href=\"#/it/reference/api/router/provideRouter\"><code>provideRouter</code></a>. Senza effetto in un browser senza view transition.</p>",
+      "scroll": "<p>Dove la pagina viene scorsa una volta mostrata: <code>'auto'</code> per impostazione predefinita, fino all’elemento del frammento, altrimenti in cima; <code>'preserve'</code> lascia la posizione di scorrimento com’è, per una navigazione che cambia la pagina sul posto: un cambio di lingua, una scheda o un filtro nella query. Indietro, avanti e i ricaricamenti ricevono sempre la posizione che il browser ripristina.</p>"
     },
     "usage": {
       "navigating": {

@@ -175,7 +175,7 @@ class Router {
   [Symbol.dispose](): void;
 }
 type Getter<Value> = () => Value
-type NavigateOptions = HrefOptions & { readonly data?: unknown; readonly replace?: boolean; readonly force?: boolean; readonly viewTransition?: boolean }
+type NavigateOptions = HrefOptions & { readonly data?: unknown; readonly replace?: boolean; readonly force?: boolean; readonly viewTransition?: boolean; readonly scroll?: 'auto' | 'preserve' }
 type HrefOptions = { readonly query?: QueryInput; readonly queryHandling?: QueryHandling }
 type QueryHandling = 'replace' | 'merge' | 'preserve'
 type QueryInput = Readonly<Record<string, QueryValue | readonly QueryValue[] | null | undefined>>
@@ -227,7 +227,7 @@ const throwNotFound = (): never => { throw notFound(); };
 
 ### Scroll, focus, announcements
 
-Built in, nothing to configure: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); `announce: false` turns it off.
+Built in: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); `announce: false` turns it off. `navigate(target, { scroll: 'preserve' })` leaves the scroll position as it is (a switch of language, a tab, a filter in the query).
 
 ### Titles and meta
 

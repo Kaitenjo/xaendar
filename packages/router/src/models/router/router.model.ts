@@ -124,6 +124,10 @@ class Ticket {
    */
   public readonly viewTransition: boolean | undefined;
   /**
+   * Whether the navigation keeps the scroll position of the page (`scroll: 'preserve'`).
+   */
+  public readonly keepScroll: boolean;
+  /**
    * Fulfils the promise.
    */
   private _resolve!: (outcome: NavigationOutcome) => void;
@@ -137,10 +141,12 @@ class Ticket {
    *
    * @param force - Whether the navigation creates the elements of the routes again.
    * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
    */
-  constructor(force: boolean, viewTransition: boolean | undefined) {
+  constructor(force: boolean, viewTransition: boolean | undefined, keepScroll: boolean) {
     this.force = force;
     this.viewTransition = viewTransition;
+    this.keepScroll = keepScroll;
     this.promise = new Promise<NavigationOutcome>((resolve, reject) => {
       this._resolve = resolve;
       this._reject = reject;
@@ -195,15 +201,21 @@ class Passed implements Decided {
    * Whether it is animated with a view transition, `undefined` for the option of the router.
    */
   public readonly viewTransition: boolean | undefined;
+  /**
+   * Whether it keeps the scroll position of the page.
+   */
+  public readonly keepScroll: boolean;
 
   /**
    * Creates the info of a navigation guarded.
    *
    * @param allowed - What its guards let it show.
    * @param viewTransition - Whether it is animated with a view transition, `undefined` for the option of the router.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
    */
-  constructor(allowed: Allowed, viewTransition?: boolean) {
+  constructor(allowed: Allowed, viewTransition?: boolean, keepScroll = false) {
     this.viewTransition = viewTransition;
+    this.keepScroll = keepScroll;
     this.href = allowed.url.href;
     this.match = allowed.match;
     this.preloads = allowed.preloads;
@@ -1016,7 +1028,7 @@ export class Router {
       return Promise.resolve('same-url');
     }
 
-    const ticket = new Ticket(!!options.force, options.viewTransition);
+    const ticket = new Ticket(!!options.force, options.viewTransition, options.scroll === 'preserve');
     const finished = finishedOf(navigation.navigate(url.href, {
       state: options.data,
       info: ticket,
@@ -1155,7 +1167,7 @@ export class Router {
       // the navigation guarded, issued again: still the one in progress
       const passed = this._begin(url, this._navigating.get()!.navigationType);
       const types = this._transition(event, info.viewTransition);
-      this._intercept(event, url, () => this._commit(url, data, info.force, signal, info, types).finally(() => this._end(passed)));
+      this._intercept(event, url, () => this._commit(url, data, info.force, signal, info, types).finally(() => this._end(passed)), info.keepScroll);
       return;
     }
 
@@ -1171,7 +1183,7 @@ export class Router {
     const end = (): void => this._end(pending);
     const types = this._transition(event, ticket?.viewTransition);
     if (!this._guarded) {
-      this._intercept(event, url, () => this._commit(url, data, force, signal, undefined, types).finally(end));
+      this._intercept(event, url, () => this._commit(url, data, force, signal, undefined, types).finally(end), !!ticket?.keepScroll);
       return;
     }
 
@@ -1179,7 +1191,7 @@ export class Router {
     const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
     if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
       this._pending = undefined;
-      this._intercept(event, url, () => this._commit(url, data, force, signal, guarded, types).finally(end));
+      this._intercept(event, url, () => this._commit(url, data, force, signal, guarded, types).finally(end), !!ticket?.keepScroll);
       return;
     }
 
@@ -1222,16 +1234,17 @@ export class Router {
    * @param event - The event of the navigation.
    * @param url - Its destination.
    * @param commit - Shows its page.
+   * @param keepScroll - Whether it keeps the scroll position of the page (`scroll: 'preserve'`).
    */
-  private _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>): void {
-    event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit) });
+  private _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
+    event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit, keepScroll) });
   }
 
   /**
    * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
    * once the outlets updated and announces the page. A move in the history and a reload get the scroll the browser
    * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
-   * page (or the fragment the browser finds, a named anchor). The page is announced when the path changed, or an error
+   * page (or the fragment the browser finds, a named anchor); nothing with `scroll: 'preserve'`. The page is announced when the path changed, or an error
    * page was shown or left: by its title when the routes give one or the page changed it, else by its path.
    *
    * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws.
@@ -1239,9 +1252,10 @@ export class Router {
    * @param event - The event of the navigation.
    * @param url - Its destination.
    * @param commit - Shows its page.
+   * @param keepScroll - Whether it keeps the scroll position of the page.
    * @returns A promise fulfilled once over.
    */
-  private async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>): Promise<void> {
+  private async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
     const from = this._state.get();
     const titled = document.title;
     if (from !== INITIAL_STATE && this._options.announce !== false && !this._announcer) {
@@ -1261,12 +1275,15 @@ export class Router {
 
     // the outlets update in a microtask queued when the state changed
     await Promise.resolve();
-    const id = decodeFragment(url.hash.slice(1));
-    const target = event.navigationType !== 'traverse' && event.navigationType !== 'reload' && id ? findById(document, id) : null;
-    if (target) {
-      target.scrollIntoView();
-    } else {
-      event.scroll();
+    // `scroll: 'preserve'` leaves the reader where they are: a switch of language, a tab or a filter in the query
+    if (!keepScroll) {
+      const id = decodeFragment(url.hash.slice(1));
+      const target = event.navigationType !== 'traverse' && event.navigationType !== 'reload' && id ? findById(document, id) : null;
+      if (target) {
+        target.scrollIntoView();
+      } else {
+        event.scroll();
+      }
     }
 
     // another page: another path, or an error page shown or gone
@@ -1308,7 +1325,7 @@ export class Router {
         }
 
         const navigation = this._navigation!;
-        const info = new Passed(result, ticket?.viewTransition);
+        const info = new Passed(result, ticket?.viewTransition, ticket?.keepScroll);
         let finished: Promise<NavigationHistoryEntry>;
         if (result.redirected) {
           finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }));

@@ -2760,7 +2760,7 @@
         },
         "scroll": {
           "title": "Scroll, focus e annunci",
-          "p1": "Mostrata una pagina, il router scorre come farebbe il browser, con una differenza: indietro, avanti e ricaricamenti ripristinano lo scroll; un fragment scorre fino al suo elemento, cercato anche negli shadow root aperti, dove i componenti tengono il loro contenuto e il browser non cerca; tutto il resto va in cima. Il focus viene reimpostato come fa il browser, sul documento o sul primo elemento con <code>autofocus</code>.",
+          "p1": "Mostrata una pagina, il router scorre come farebbe il browser, con una differenza: indietro, avanti e ricaricamenti ripristinano lo scroll; un fragment scorre fino al suo elemento, cercato anche negli shadow root aperti, dove i componenti tengono il loro contenuto e il browser non cerca; tutto il resto va in cima, a meno che <code>navigate()</code> chieda <code>scroll: 'preserve'</code>, che lascia il lettore dov’è (un cambio di lingua, una scheda, un filtro nella query). Il focus viene reimpostato come fa il browser, sul documento o sul primo elemento con <code>autofocus</code>.",
           "p2": "Uno screen reader non sente nulla quando il contenuto di una pagina cambia senza un caricamento: il router aggiunge una regione live <code>polite</code>, visivamente nascosta, che riceve il titolo della pagina (quello dato dalle sue route o impostato dalla pagina, altrimenti il path, mai il titolo della pagina lasciata) dopo ogni navigazione che cambia il path, o che mostra o lascia una pagina d’errore; mai per il primo URL, né per un cambio della query o del fragment. <code>announce: false</code> la disattiva, per un’applicazione che annuncia da sé le sue pagine."
         },
         "titles": {

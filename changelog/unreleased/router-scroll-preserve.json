@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`router.navigate(target, { scroll: 'preserve' })` leaves the scroll position as it is once the page is shown, for a navigation changing the page in place (a switch of language, a tab, a filter in the query); `'auto'`, the default, scrolls to the element of the fragment or to the top as before.",
+  "it": "`router.navigate(target, { scroll: 'preserve' })` lascia la posizione di scorrimento com'è una volta mostrata la pagina, per una navigazione che cambia la pagina sul posto (un cambio di lingua, una scheda, un filtro nella query); `'auto'`, il valore predefinito, scorre fino all'elemento del frammento o in cima come prima."
+}

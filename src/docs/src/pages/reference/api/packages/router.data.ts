@@ -552,7 +552,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'NavigateOptions',
       kind: 'type',
-      signature: 'type NavigateOptions = HrefOptions & {\n  readonly data?: unknown;\n  readonly replace?: boolean;\n  readonly force?: boolean;\n  readonly viewTransition?: boolean;\n};',
+      signature: 'type NavigateOptions = HrefOptions & {\n  readonly data?: unknown;\n  readonly replace?: boolean;\n  readonly force?: boolean;\n  readonly viewTransition?: boolean;\n  readonly scroll?: \'auto\' | \'preserve\';\n};',
       members: [
         {
           name: 'query',
@@ -583,6 +583,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'viewTransition',
           group: 'options',
           signature: 'readonly viewTransition?: boolean'
+        },
+        {
+          name: 'scroll',
+          group: 'options',
+          signature: "readonly scroll?: 'auto' | 'preserve'"
         }
       ],
       usage: [
