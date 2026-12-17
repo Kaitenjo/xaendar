@@ -1,4 +1,4 @@
-import type { Messages } from '../i18n/i18n.service';
+import type { Messages } from '../i18n/messages';
 
 /**
  * The path of a page listed in the navigation, e.g. `signals/computed`: the key of its title

@@ -1,180 +1,88 @@
-import { computed, signal } from '@xaendar/core/signals';
+import { computed } from '@xaendar/core/signals';
+import { inject } from '@xaendar/di';
+import { Router, type NavigationOutcome } from '@xaendar/router';
+import { isLang, langOf, pagePathOf, type Lang } from '../i18n/lang.utils';
 import { navPathOf } from '../routes/routes';
-import type { Lang, Route } from './route-hash.utils';
-import { formatHash, isLang, parseHash } from './route-hash.utils';
 
 /**
- * The router of the documentation: the route it displays derives from the hash of the location. The bootstrap of the
- * browser gives the class to the root of the document, the entry of the server one instance to the root of every
- * document (`provideRoot`); the components inject it.
+ * The router of the documentation, over the `Router` of `@xaendar/router`: the language and the page read from its
+ * path (`/<lang>/<page>`), and the links to the pages. The root of each document creates it, after the router
+ * (`provideRoot`); the components inject it.
  */
 export class RouterService {
   /**
-   * The route currently displayed.
+   * The language the documentation is currently read in: English for the paths of no language.
    */
-  public readonly route = computed(() => this._computeRoute());
+  public readonly lang = computed(() => langOf(this._router.params()));
   /**
-   * The language the documentation is currently read in.
+   * The path of the page currently displayed, below its language: `''` for the home page.
    */
-  public readonly lang = computed(() => this._computeLang());
-  /**
-   * The path of the page currently displayed.
-   */
-  public readonly path = computed(() => this._computePath());
+  public readonly path = computed(() => pagePathOf(this._router.path()));
   /**
    * The path of the navigation entry of the page currently displayed: the pages of the symbols of the API reference
    * highlight the reference.
    */
-  public readonly navPath = computed(() => this._computeNavPath());
+  public readonly navPath = computed(() => navPathOf(this.path()));
   /**
-   * Key under which the language last chosen by the reader is stored.
+   * Key under which the language last chosen by the reader is stored, which the script of `index.html` reads at the
+   * root of the site.
    */
   private static readonly _langStorageKey = 'xaendar-docs-lang';
   /**
-   * The current location hash. The whole application state of the router derives from it.
-   *
-   * It starts empty, as the server sees it: the hash is never sent to the server, which renders the home page whatever
-   * page the URL asks for. The browser hydrates that HTML with the same route, so that it adopts every block the server
-   * rendered instead of finding other ones there, then follows the location (see {@link followLocation}).
+   * The router of the document.
    */
-  private readonly _hash = signal('');
-  /**
-   * The language used when the location does not specify one. It starts as the server renders, in English, the language
-   * of `index.html`: the server knows nothing of the reader, the language of the machine it runs on says nothing of them,
-   * and the `localStorage` of Node, without a file, only warns. The browser then reads the preferred one (see
-   * {@link followLocation}).
-   */
-  private readonly _fallbackLang = signal<Lang>('en');
-  /**
-   * Whether the reader moved to another page since the router follows the location (see {@link followLocation}).
-   */
-  private _navigated = false;
+  private readonly _router = inject(Router);
 
   /**
-   * Reads the route the location of the browser asks for, which the router displays once it follows the location.
+   * Builds the link to a page, from the base of the site.
    *
-   * @returns The route of the location.
-   */
-  public locationRoute(): Route {
-    return parseHash(location.hash, this._readPreferredLang());
-  }
-
-  /**
-   * Makes the router follow the location of the browser, once the page the server rendered is hydrated: it displays the
-   * route of the location, in the preferred language when the location does not specify one, and the next ones as the
-   * hash changes. Another page is displayed from its top; a switch of language keeps the reader where they are.
-   */
-  public followLocation(): void {
-    this._fallbackLang.set(this._readPreferredLang());
-    this._hash.set(location.hash);
-    globalThis.addEventListener('hashchange', () => {
-      const previous = this.path();
-      this._hash.set(location.hash);
-      if (this.path() !== previous) {
-        this._navigated = true;
-        globalThis.scrollTo({ top: 0 });
-      }
-    });
-  }
-
-  /**
-   * Tells whether the page displayed was reached by the reader: the router followed a change of the location to another
-   * page since it follows it, rather than the page of the location the document was opened at.
-   *
-   * @returns `true` once the location changed to another page since {@link followLocation}.
-   */
-  public hasNavigated(): boolean {
-    return this._navigated;
-  }
-
-  /**
-   * Builds the link to a page.
-   *
-   * @param target - The path of the page.
+   * @param target - The path of the page, `''` for the home page.
    * @param targetLang - The language of the page, the current one by default.
    * @returns The `href` of the page.
    */
   public href(target: string, targetLang: Lang = this.lang()): string {
-    return formatHash({ lang: targetLang, path: target });
+    return this._router.href(target ? `/${targetLang}/${target}` : `/${targetLang}`);
   }
 
   /**
    * Displays a page.
    *
-   * @param target - The path of the page.
+   * @param target - The path of the page, `''` for the home page.
    * @param targetLang - The language of the page, the current one by default.
+   * @param scroll - `'preserve'` to keep the reader where they are, as for a switch of language.
+   * @returns The outcome of the navigation.
    */
-  public navigate(target: string, targetLang: Lang = this.lang()): void {
-    location.hash = this.href(target, targetLang);
+  public navigate(target: string, targetLang: Lang = this.lang(), scroll: 'auto' | 'preserve' = 'auto'): Promise<NavigationOutcome> {
+    return this._router.navigate(target ? `/${targetLang}/${target}` : `/${targetLang}`, { scroll });
   }
 
   /**
-   * Displays the current page in another language, and remembers the choice.
+   * Displays the current page in another language, where the reader is, and remembers the choice.
    *
    * @param targetLang - The language to switch to.
+   * @returns The outcome of the navigation.
    */
-  public switchLang(targetLang: Lang): void {
+  public switchLang(targetLang: Lang): Promise<NavigationOutcome> {
     try {
       localStorage.setItem(RouterService._langStorageKey, targetLang);
     } catch {
       // The choice is still applied, it just won't be remembered
     }
 
-    this.navigate(this.path(), targetLang);
+    return this.navigate(this.path(), targetLang, 'preserve');
   }
 
   /**
-   * Reads the language to use when the location does not specify one: the one last chosen by
-   * the reader, otherwise the browser language.
+   * Reads the language the reader chose last, if any.
    *
-   * @returns The preferred language.
+   * @returns The language stored, `undefined` without one or when the storage is unavailable.
    */
-  private _readPreferredLang(): Lang {
+  public static storedLang(): Lang | undefined {
     try {
       const stored = localStorage.getItem(RouterService._langStorageKey);
-      if (isLang(stored)) {
-        return stored;
-      }
+      return isLang(stored) ? stored : undefined;
     } catch {
-      // Storage can be unavailable (e.g. blocked site data): the browser language is used instead
+      return undefined;
     }
-
-    return navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en';
-  }
-
-  /**
-   * Computes the value of `route`.
-   *
-   * @returns The route currently displayed.
-   */
-  private _computeRoute(): Route {
-    return parseHash(this._hash(), this._fallbackLang());
-  }
-
-  /**
-   * Computes the value of `lang`.
-   *
-   * @returns The language the documentation is currently read in.
-   */
-  private _computeLang(): Lang {
-    return this.route().lang;
-  }
-
-  /**
-   * Computes the value of `path`.
-   *
-   * @returns The path of the page currently displayed.
-   */
-  private _computePath(): string {
-    return this.route().path;
-  }
-
-  /**
-   * Computes the value of `navPath`.
-   *
-   * @returns The path of the navigation entry of the page currently displayed.
-   */
-  private _computeNavPath(): string {
-    return navPathOf(this.path());
   }
 }

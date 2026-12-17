@@ -1,6 +1,6 @@
-import { toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, toRenderedPage, toSameOriginPath, type RenderedPage } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 
 /**
@@ -26,7 +26,9 @@ const FALLBACK = '<docs-app></docs-app>';
 const INDEX = join(CLIENT_DIR, 'index.html');
 
 /**
- * The content type of the files of the build, by extension.
+ * The content type of the files of the build, by extension: a path ending with one of them, `.html` aside, names a
+ * file, missing when the build holds none, rather than a page (the symbols of the API reference, `Signal.State`, are
+ * pages).
  */
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css',
@@ -43,7 +45,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 const templateFile = await readFile(INDEX);
 const template = templateFile.toString('utf-8');
-const render: ((url: string) => Promise<string>) | undefined = (await import(SERVER_ENTRY)).render;
+const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await import(SERVER_ENTRY)).render;
 if (!render) {
   throw new Error('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
 }
@@ -74,32 +76,48 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
   }
 }
 
+/**
+ * Answers a page: a redirection with its status and its `Location`, any other page with its status (200 by default), its
+ * HTML in place of `<!--xd-ssr-->` and its head (title, language, links and metas) in place of the one of the template.
+ *
+ * @param response - The response.
+ * @param page - The page.
+ */
+function sendPage(response: ServerResponse, page: RenderedPage): void {
+  if (isRedirectPage(page)) {
+    response.writeHead(page.status!, { Location: page.location }).end();
+    return;
+  }
+
+  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
+}
+
 createServer(async (request, response) => {
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
   const { pathname } = new URL(url, 'http://localhost');
   const extension = extname(pathname);
-  // The files of the build are served as they are, the pages of the demos included: only the application is rendered
-  if (extension && pathname !== '/index.html') {
-    const content = await readBuildFile(pathname);
-    if (content) {
-      response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' });
-      response.end(content);
-    } else {
-      response.writeHead(404).end();
-    }
+  // The files of the build are served as they are, the pages of the demos and the prerendered pages included
+  const content = await readBuildFile(pathname);
+  if (content) {
+    response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' });
+    response.end(content);
     return;
   }
 
-  let html: string;
-  try {
-    html = await render(url);
-  } catch (error) {
-    console.error(error);
-    html = FALLBACK;
+  if (extension !== '.html' && Object.hasOwn(CONTENT_TYPES, extension)) {
+    response.writeHead(404).end();
+    return;
   }
 
-  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  // A function, because a `$` in a replacement string is a pattern: the text of a page would change the page
-  response.end(template.replace('<!--xd-ssr-->', () => html));
+  let page: RenderedPage;
+  try {
+    page = toRenderedPage(await render(url));
+  } catch (error) {
+    console.error(error);
+    page = { html: FALLBACK, status: 500 };
+  }
+
+  sendPage(response, page);
 }).listen(port, () => console.log(`Listening on http://localhost:${port}`));

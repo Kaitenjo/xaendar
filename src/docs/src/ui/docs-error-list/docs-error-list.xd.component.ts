@@ -68,11 +68,10 @@ export class DocsErrorListComponent extends CustomElement {
   private _computeEntries(): Array<ErrorEntry & { causeText: string; fixText: string; href: string }> {
     const query = this.query().trim().toLowerCase();
     const phase = this.phase();
-    const current = this.router.lang();
     const texts = this.i18n.translations().errors;
     return ERRORS
       .filter(entry => !phase || entry.phase === phase)
-      .map(entry => ({ ...entry, causeText: texts[entry.message].cause, fixText: texts[entry.message].fix, href: `#/${current}/${entry.page}` }))
+      .map(entry => ({ ...entry, causeText: texts[entry.message].cause, fixText: texts[entry.message].fix, href: this.router.href(entry.page) }))
       .filter(entry => !query || `${entry.message} ${entry.causeText} ${entry.fixText}`.toLowerCase().includes(query));
   }
 }

@@ -1,8 +1,6 @@
 import { createFixture, destroyFixtures } from '@xaendar/core/testing';
-import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { I18nService } from '../../../core/i18n/i18n.service';
-import { RouterService } from '../../../core/router/router.service';
+import { startDocs, stopDocs, type DocsRoot } from '../../../testing/docs-root';
 import { ReferenceChangelogPage } from './changelog.xd.component';
 
 /**
@@ -14,14 +12,13 @@ const changelog = vi.hoisted(() => ({
 
 vi.mock('./changelog.json', () => ({ default: changelog }));
 
-// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
+// the texts are loaded by the guards of the routes, and reading them before that throws: the root starts the router
+let docs: DocsRoot;
 beforeAll(async () => {
-  const i18n = new I18nService();
-  await i18n.load('en');
-  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: new RouterService() }]);
+  docs = await startDocs();
 });
 
-afterAll(() => resetRoot());
+afterAll(() => stopDocs(docs));
 
 describe('ReferenceChangelogPage', () => {
   afterEach(() => {

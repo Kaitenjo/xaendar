@@ -1,8 +1,6 @@
 import { createFixture, destroyFixtures } from '@xaendar/core/testing';
-import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { I18nService } from '../../../core/i18n/i18n.service';
-import { RouterService } from '../../../core/router/router.service';
+import { startDocs, stopDocs, type DocsRoot } from '../../../testing/docs-root';
 import { ReferenceApiSymbolPage } from './api-symbol.xd.component';
 
 /**
@@ -19,14 +17,13 @@ vi.mock('../../../i18n/api/en/core-signals.json', async importOriginal => {
   return importOriginal();
 });
 
-// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
+// the guard of the page loads the texts of the symbol before it shows: the first one fails
+let docs: DocsRoot;
 beforeAll(async () => {
-  const i18n = new I18nService();
-  await i18n.load('en');
-  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: new RouterService() }]);
+  docs = await startDocs('/en/reference/api/core/signals/signal');
 });
 
-afterAll(() => resetRoot());
+afterAll(() => stopDocs(docs));
 
 // the texts of the symbols are compiled at their first load: up to ten seconds on a cold cache,
 // with every spec running, beyond the default timeout of five seconds
@@ -36,29 +33,30 @@ describe('ReferenceApiSymbolPage', { timeout: 30_000 }, () => {
     vi.restoreAllMocks();
   });
 
-  it('tells in place of the symbol that its texts cannot be loaded, offering to reload the site, and tries again at its next display', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fixture = createFixture(ReferenceApiSymbolPage, { inputs: { path: 'reference/api/core/signals/signal' } });
-    const root = fixture.element.shadowRoot!;
-    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
-    expect(root.querySelector('[role="alert"] p')!.textContent.trim()).toBe('This page could not be loaded: the site may have been updated, or you are offline.');
-    expect(root.querySelector('h1')).toBeNull();
-    expect(consoleError).toHaveBeenCalledOnce();
+  it('shows the error page when the texts of the symbol cannot be loaded, and loads them again at the next navigation', async () => {
+    expect(docs.docsRouter.error()).toBeInstanceOf(Error);
+    expect(docs.docsRouter.matches()).toEqual([]);
 
-    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
-    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
-    expect(reload).toHaveBeenCalledOnce();
-
-    // Another symbol, of another package, then the first one again
     texts.fail = false;
-    fixture.setInputs({ path: 'reference/api/core/WebComponent' });
-    await vi.waitFor(() => expect(root.querySelector('h1')?.textContent.trim()).toBe('WebComponent'), { timeout: 10_000 });
-    fixture.setInputs({ path: 'reference/api/core/signals/signal' });
+    expect(await docs.router.navigate('reference/api/core/WebComponent')).toBe('done');
+    expect(docs.docsRouter.error()).toBeUndefined();
+    const fixture = createFixture(ReferenceApiSymbolPage);
+    const root = fixture.element.shadowRoot!;
     await fixture.whenStable();
-    await vi.waitFor(() => {
-      expect(root.querySelector('h1')?.textContent.trim()).toBe('signal');
-      expect(root.querySelector('.lead')!.textContent.trim()).not.toBe('');
-    }, { timeout: 10_000 });
-    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('h1')?.textContent.trim()).toBe('WebComponent');
+
+    expect(await docs.router.navigate('reference/api/core/signals/signal')).toBe('done');
+    await fixture.whenStable();
+    expect(root.querySelector('h1')?.textContent.trim()).toBe('signal');
+    expect(root.querySelector('.lead')!.textContent.trim()).not.toBe('');
+  });
+
+  it('shows nothing of a symbol for a path naming none', async () => {
+    expect(await docs.router.navigate('reference/api/core/Missing')).toBe('done');
+    expect(docs.docsRouter.matches().at(-1)!.status).toBe(404);
+    const fixture = createFixture(ReferenceApiSymbolPage);
+    await fixture.whenStable();
+    expect(fixture.element.shadowRoot!.querySelector('.symbol-name')).toBeNull();
+    expect(fixture.element.shadowRoot!.querySelector('h1')!.textContent.trim()).toBe('No symbol has this name');
   });
 });

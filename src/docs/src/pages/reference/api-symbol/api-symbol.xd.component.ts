@@ -1,17 +1,11 @@
-import { Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import { computed, signal, untracked } from '@xaendar/core/signals';
+import { WebComponent } from '@xaendar/core';
+import { computed } from '@xaendar/core/signals';
+import { apiTextsOf } from '../../../core/i18n/api-texts';
 import type { PagePath } from '../../../core/routes/routes';
 import { API_REFERENCE_PATH } from '../../../core/routes/routes';
 import { PageElement } from '../../page-element';
-import type { ApiKind, ApiMember, ApiMemberGroup, ApiPackageTexts, ApiSymbolEntry, ApiSymbolTexts, ApiUsage } from '../api/api.data';
-import { findApiSymbol, packageFile } from '../api/api.data';
-
-/**
- * The texts of every package in every language, loaded on demand: a page loads the ones of the package of its symbol,
- * in the current language.
- */
-const API_TEXTS = import.meta.glob<ApiPackageTexts>('../../../i18n/api/*/*.json', { import: 'default' });
+import type { ApiKind, ApiMember, ApiMemberGroup, ApiSymbolEntry, ApiSymbolTexts, ApiUsage } from '../api/api.data';
+import { findApiSymbol } from '../api/api.data';
 
 /**
  * A group of members of the symbol, under its heading.
@@ -83,9 +77,8 @@ type SymbolView = {
 
 /**
  * The page of a symbol of the API reference, below `reference/api`: the path names the package and the symbol, as in
- * `reference/api/core/signals/signal`. Its texts are loaded with the page, separately from the messages of the site.
- * It reads the path from its input, which the outlet binds to the path it displays rather than the one of the router:
- * the page keeps its symbol while the outlet loads the module of the next page, instead of finding no symbol there.
+ * `reference/api/core/signals/signal`, read from the router. Its texts, separate from the messages of the site, are
+ * loaded by the guard of its route before it shows, so that the server renders them too.
  */
 @WebComponent({
   selector: 'page-reference-api-symbol',
@@ -93,11 +86,6 @@ type SymbolView = {
   templateUrl: './api-symbol.xd.component.html'
 })
 export class ReferenceApiSymbolPage extends PageElement {
-  /**
-   * The path of the symbol displayed, as in `reference/api/core/signals/signal`.
-   */
-  @Property('')
-  public accessor path!: InputSignal<string>;
   /**
    * The link back to the API reference.
    */
@@ -107,71 +95,13 @@ export class ReferenceApiSymbolPage extends PageElement {
    */
   public readonly view = computed(() => this._computeView());
   /**
-   * Whether the texts the page needs could not be loaded (the site was updated since the document was opened, or the
-   * reader is offline): the page displays an error in place of the symbol, offering to reload the site.
-   */
-  public readonly textsFailed = computed(() => this._computeTextsFailed());
-  /**
-   * The texts loaded last, with the key of the file they were loaded from.
-   */
-  private readonly _loaded = signal<{ key: string; texts: ApiPackageTexts } | undefined>(undefined);
-  /**
-   * The key of the file of texts that could not be loaded last, `undefined` once a file is loaded.
-   */
-  private readonly _failedKey = signal<string | undefined>(undefined);
-  /**
    * The symbol of the path, with its package.
    */
   private readonly _entry = computed(() => this._computeEntry());
   /**
-   * The key of the file of the texts the page needs: the ones of the package of the symbol, in the current language.
-   */
-  private readonly _textsKey = computed(() => this._computeTextsKey());
-  /**
    * The groups of members, in the order they are listed in.
    */
   private readonly _groups: readonly ApiMemberGroup[] = ['variants', 'parameters', 'options', 'properties', 'methods'];
-
-  /**
-   * Loads the texts the page needs whenever they change: when another package or another language is displayed.
-   */
-  public onInit(): void {
-    this.effect(() => {
-      const key = this._textsKey();
-      if (key) {
-        untracked(() => this._load(key));
-      }
-    });
-  }
-
-  /**
-   * Reloads the site, offered when the texts cannot be loaded: the document of the site loads the files of its last
-   * build.
-   */
-  public reload(): void {
-    location.reload();
-  }
-
-  /**
-   * Loads a file of texts and, unless another one was asked for in the meantime, stores it, or remembers that it cannot
-   * be loaded. The next display of the file tries again.
-   *
-   * @param key - The key of the file.
-   */
-  private async _load(key: string): Promise<void> {
-    try {
-      const texts = await API_TEXTS[key]();
-      if (this._textsKey() === key) {
-        this._loaded.set({ key, texts });
-        this._failedKey.set(undefined);
-      }
-    } catch (error) {
-      console.error(error);
-      if (this._textsKey() === key) {
-        this._failedKey.set(key);
-      }
-    }
-  }
 
   /**
    * Computes the value of `_entry`.
@@ -179,7 +109,7 @@ export class ReferenceApiSymbolPage extends PageElement {
    * @returns The symbol of the path with its package, `undefined` if no symbol has the path.
    */
   private _computeEntry(): ApiSymbolEntry | undefined {
-    return findApiSymbol(this.path());
+    return findApiSymbol(this.router.path());
   }
 
   /**
@@ -189,26 +119,6 @@ export class ReferenceApiSymbolPage extends PageElement {
    */
   private _computeReferenceHref(): string {
     return this.router.href(API_REFERENCE_PATH);
-  }
-
-  /**
-   * Computes the value of `_textsKey`.
-   *
-   * @returns The key of the file of the texts, `undefined` when no symbol has the path.
-   */
-  private _computeTextsKey(): string | undefined {
-    const entry = this._entry();
-    return entry && `../../../i18n/api/${this.router.lang()}/${packageFile(entry.apiPackage.name)}.json`;
-  }
-
-  /**
-   * Computes the value of `textsFailed`.
-   *
-   * @returns Whether the file of the texts the page needs is the one that could not be loaded last.
-   */
-  private _computeTextsFailed(): boolean {
-    const key = this._textsKey();
-    return key !== undefined && key === this._failedKey();
   }
 
   /**
@@ -234,8 +144,7 @@ export class ReferenceApiSymbolPage extends PageElement {
       };
     }
 
-    const loaded = this._loaded();
-    const texts = loaded && loaded.key === this._textsKey() ? loaded.texts[entry.symbol.name] : undefined;
+    const texts = apiTextsOf(this.router.lang(), entry.apiPackage.name)?.[entry.symbol.name];
     const { symbol } = entry;
     return {
       found: true,

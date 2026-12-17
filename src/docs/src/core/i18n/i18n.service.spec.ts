@@ -1,46 +1,43 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RouterService } from '../router/router.service';
-import { I18nService } from './i18n.service';
-
-/**
- * Waits for the browser to tell that the hash of the location changed, and for the texts to be loaded.
- */
-const settled = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
+import { MESSAGE_SOURCES } from './messages';
 
 // the texts of a language are compiled at their first load: up to ten seconds on a cold cache,
 // with every spec running, beyond the default timeout of five seconds
 describe('I18nService', { timeout: 30_000 }, () => {
-  afterEach(() => vi.restoreAllMocks());
+  let docs: DocsRoot | undefined;
 
-  it('keeps the texts and the language of the document when the ones of another language cannot be loaded, and tries again at the next switch', async () => {
-    location.hash = '#/en';
-    await settled();
-    const router = new RouterService();
-    router.followLocation();
-    const i18n = new I18nService();
-    await i18n.start(router);
-    await settled();
-    const english = i18n.translations();
-    expect(document.documentElement.lang).toBe('en');
-    expect(i18n.failed()).toBe(false);
+  afterEach(() => {
+    if (docs) {
+      stopDocs(docs);
+      docs = undefined;
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('throws while no texts are loaded, as when the ones of the first path cannot be', async () => {
+    const error = new Error('Failed to fetch dynamically imported module');
+    vi.spyOn(MESSAGE_SOURCES, 'it').mockRejectedValueOnce(error);
+    docs = await startDocs('/it/signals/computed');
+    expect(docs.docsRouter.error()).toBe(error);
+    expect(() => docs!.i18n.translations()).toThrow('The texts of the documentation are read before being loaded');
+  });
+
+  it('gives the texts of the language of the route, and keeps the ones loaded while the ones of another language cannot be', async () => {
+    docs = await startDocs('/en/signals/computed');
+    const english = docs.i18n.translations();
+    expect(english.nav.back).toBe('All sections');
 
     const error = new Error('Failed to fetch dynamically imported module');
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(i18n['_sources'], 'it').mockRejectedValueOnce(error);
-    router.switchLang('it');
-    await settled();
-    expect(i18n.translations()).toBe(english);
-    expect(document.documentElement.lang).toBe('en');
-    expect(i18n.failed()).toBe(true);
-    expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+    vi.spyOn(MESSAGE_SOURCES, 'it').mockRejectedValueOnce(error);
+    expect(await docs.router.switchLang('it')).toBe('error');
+    expect(docs.docsRouter.error()).toBe(error);
+    expect(docs.i18n.translations()).toBe(english);
 
-    router.switchLang('en');
-    await settled();
-    expect(i18n.failed()).toBe(false);
-
-    router.switchLang('it');
-    await vi.waitFor(() => expect(i18n.translations().nav.back).toBe('Tutte le sezioni'), { timeout: 10_000 });
-    expect(document.documentElement.lang).toBe('it');
-    expect(i18n.failed()).toBe(false);
+    // The error page is at the path of the language: the reader goes back, then switches again
+    expect(await docs.router.switchLang('en')).toBe('done');
+    expect(await docs.router.switchLang('it')).toBe('done');
+    expect(docs.router.lang()).toBe('it');
+    expect(docs.i18n.translations().nav.back).toBe('Tutte le sezioni');
   });
 });

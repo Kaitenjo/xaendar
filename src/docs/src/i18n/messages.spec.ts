@@ -86,7 +86,9 @@ describe('messages', () => {
   });
 
   it('links every page in its own language', () => {
-    expect(JSON.stringify(en.pages)).not.toContain('href=\\"#/it');
-    expect(JSON.stringify(it_.pages)).not.toContain('href=\\"#/en');
+    expect(JSON.stringify(en.pages)).toContain('href=\\"/en/');
+    expect(JSON.stringify(en.pages)).not.toContain('href=\\"/it');
+    expect(JSON.stringify(it_.pages)).toContain('href=\\"/it/');
+    expect(JSON.stringify(it_.pages)).not.toContain('href=\\"/en');
   });
 });

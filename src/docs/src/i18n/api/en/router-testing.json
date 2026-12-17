@@ -1,7 +1,7 @@
 {
   "installFakeNavigation": {
-    "summary": "Installs a <a href=\"#/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> as the <code>navigation</code> of the global object, for the router a test starts.",
-    "description": "<p>happy-dom and jsdom have no Navigation API, which <a href=\"#/en/reference/api/router/Router\"><code>Router</code></a> needs: <code>provideRouter</code> starts it in <code>provideRoot</code>, which throws a <code>TypeError</code> without one. Call it before <code>provideRoot</code>: the router then starts on its first entry, the URL given or the one of the document. Declared with <code>using</code>, or disposed of after each test, it puts back the <code>navigation</code> there was before (none in happy-dom); one installed after it is left alone.</p>",
+    "summary": "Installs a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> as the <code>navigation</code> of the global object, for the router a test starts.",
+    "description": "<p>happy-dom and jsdom have no Navigation API, which <a href=\"/en/reference/api/router/Router\"><code>Router</code></a> needs: <code>provideRouter</code> starts it in <code>provideRoot</code>, which throws a <code>TypeError</code> without one. Call it before <code>provideRoot</code>: the router then starts on its first entry, the URL given or the one of the document. Declared with <code>using</code>, or disposed of after each test, it puts back the <code>navigation</code> there was before (none in happy-dom); one installed after it is left alone.</p>",
     "members": {
       "url": "<p>The URL of the first entry, absolute: the path the router shows first, below the origin of the document. The URL of the document by default.</p>",
       "state": "<p>The state of the first entry, which <code>router.data()</code> gives.</p>"
@@ -15,7 +15,7 @@
   },
   "FakeNavigation": {
     "summary": "The Navigation API the router needs, for the tests running in a DOM that lacks it.",
-    "description": "<p>A history of entries with their keys, whose navigations dispatch the <code>navigate</code> event as the browser does: intercepted, the entry is committed at once and the navigation ends with its handlers; prevented, the history stays as it is; superseded, the navigation aborts. As Chromium, it refuses every key to <code>traverseTo</code> in the task preventing a move in the history.</p><p>It changes neither <code>location</code> nor the address of the document, and turns no click on a link into a navigation: a test navigates with <code>router.navigate()</code>, or with <code>dispatch</code> as a link would. See <a href=\"#/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
+    "description": "<p>A history of entries with their keys, whose navigations dispatch the <code>navigate</code> event as the browser does: intercepted, the entry is committed at once and the navigation ends with its handlers; prevented, the history stays as it is; superseded, the navigation aborts. As Chromium, it refuses every key to <code>traverseTo</code> in the task preventing a move in the history.</p><p>It changes neither <code>location</code> nor the address of the document, and turns no click on a link into a navigation: a test navigates with <code>router.navigate()</code>, or with <code>dispatch</code> as a link would. See <a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
     "members": {
       "entries": "<p>The entries of the history, the first one being the URL it was created with.</p>",
       "index": "<p>The index of the current entry in <code>entries</code>.</p>",
@@ -26,19 +26,19 @@
       "reload": "<p>Reloads the current entry, with the state of the options if given.</p>",
       "traverse": "<p>Moves to the entry of an index, as the back and forward buttons do: the event cannot be prevented unless <code>cancelable</code>, as a button pressed with a user activation.</p>",
       "traverseTo": "<p>Moves to the entry of a key, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> for a key no entry has.</p>",
-      "dispatch": "<p>Dispatches the <code>navigate</code> event of a navigation described by <a href=\"#/en/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> and runs it: what a link, a form or a download would start, for the cases <code>navigate</code> does not make.</p>"
+      "dispatch": "<p>Dispatches the <code>navigate</code> event of a navigation described by <a href=\"/en/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> and runs it: what a link, a form or a download would start, for the cases <code>navigate</code> does not make.</p>"
     }
   },
   "FakeHistoryEntry": {
-    "summary": "An entry of the history of a <a href=\"#/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "summary": "An entry of the history of a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p>"
   },
   "FakeNavigateInit": {
-    "summary": "The navigation <code>dispatch</code> of <a href=\"#/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> runs.",
+    "summary": "The navigation <code>dispatch</code> of <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> runs.",
     "description": "<p>Its <code>navigationType</code>, the <code>state</code> and <code>info</code> its event carries, <code>canIntercept</code> (<code>true</code> by default), <code>downloadRequest</code> and <code>formData</code> (<code>null</code> by default), <code>cancelable</code> (every type but <code>traverse</code> by default) and, for a <code>traverse</code>, the <code>index</code> of the entry it goes to.</p>"
   },
   "FakeInterceptOptions": {
-    "summary": "The options of an interception, which <a href=\"#/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps as <code>intercepted</code>.",
+    "summary": "The options of an interception, which <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps as <code>intercepted</code>.",
     "description": "<p>The <code>handler</code> showing the page, and the <code>focusReset</code> and <code>scroll</code> asked for: a test reads them to check how the router intercepted a navigation.</p>"
   }
 }

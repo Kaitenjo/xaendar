@@ -175,7 +175,7 @@ export class DocsSearchComponent extends CustomElement {
    * @param target - The path of the page.
    */
   public go(target: string): void {
-    this.router.navigate(target);
+    void this.router.navigate(target);
     this._reset();
   }
 

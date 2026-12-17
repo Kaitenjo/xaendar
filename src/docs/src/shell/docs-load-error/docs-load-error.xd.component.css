@@ -1,0 +1,24 @@
+/* Shown in place of a page whose module or texts cannot be loaded, with the look of the lead and buttons of the pages */
+:host {
+  display: block;
+  padding: 1.5rem 0;
+  color: var(--xd-text-soft);
+  font-size: 1.15rem;
+  line-height: 1.7;
+}
+
+p {
+  margin: 0 0 1.25rem;
+}
+
+button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--xd-accent-fill);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}

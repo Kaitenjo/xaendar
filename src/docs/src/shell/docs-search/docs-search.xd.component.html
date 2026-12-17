@@ -17,7 +17,7 @@
         @for (result of results(); track result.path) {
           <li id="{`search-result-${$index}`}" role="option" aria-selected="{$index === active()}">
             <a class="result" class.result--active="{$index === active()}" tabindex="-1"
-              href="{`#/${router.lang()}/${result.path}`}" (mousedown)="$event.preventDefault()"
+              href="{router.href(result.path)}" (mousedown)="$event.preventDefault()"
               (click)="onResultClick($event, result.path)">
               <span class="result__title">{ result.title }</span>
               <span class="result__path">{ result.detail }</span>

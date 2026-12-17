@@ -32,7 +32,7 @@
         @for (item of selectedValue.items; track item) {
           <li>
             @if (item.page) {
-              <a class="link" href="{`#/${router.lang()}/${item.page.path}`}"
+              <a class="link" href="{router.href(item.page.path)}"
                 class.link--active="{item.page.path === navPathValue}"
                 aria-current="{item.page.path === navPathValue ? 'page' : null}">
                 { itemTitle(item, i18n.translations()) }
@@ -66,7 +66,7 @@
         <ul class="list">
           @for (page of openedValue.pages; track page.path) {
             <li>
-              <a class="link" href="{`#/${router.lang()}/${page.path}`}"
+              <a class="link" href="{router.href(page.path)}"
                 class.link--active="{page.path === navPathValue}"
                 aria-current="{page.path === navPathValue ? 'page' : null}">
                 { pageTitle(page, i18n.translations()) }

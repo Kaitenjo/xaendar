@@ -4,8 +4,8 @@ import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
 import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
 import { I18nService } from '../../core/i18n/i18n.service';
-import type { Lang } from '../../core/router/route-hash.utils';
-import { LANGS } from '../../core/router/route-hash.utils';
+import type { Lang } from '../../core/i18n/lang.utils';
+import { LANGS } from '../../core/i18n/lang.utils';
 import { RouterService } from '../../core/router/router.service';
 
 /**
@@ -78,7 +78,7 @@ export class DocsTopbarComponent extends CustomElement {
    * @param target - The language to switch to.
    */
   public switchTo(target: CustomEvent<typeof this.langs[number]>): void {
-    this.router.switchLang(target.detail.value);
+    void this.router.switchLang(target.detail.value);
   }
 
   /**

@@ -1,7 +1,7 @@
 {
   "installFakeNavigation": {
-    "summary": "Installa una <a href=\"#/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> come <code>navigation</code> dell’oggetto globale, per il router che un test avvia.",
-    "description": "<p>happy-dom e jsdom non hanno la Navigation API, di cui <a href=\"#/it/reference/api/router/Router\"><code>Router</code></a> ha bisogno: <code>provideRouter</code> lo avvia in <code>provideRoot</code>, che senza lancia un <code>TypeError</code>. Va chiamata prima di <code>provideRoot</code>: il router parte allora dalla sua prima voce, l’URL dato o quello del documento. Dichiarata con <code>using</code>, o eliminata dopo ogni test, rimette la <code>navigation</code> che c’era prima (nessuna in happy-dom); una installata dopo resta.</p>",
+    "summary": "Installa una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> come <code>navigation</code> dell’oggetto globale, per il router che un test avvia.",
+    "description": "<p>happy-dom e jsdom non hanno la Navigation API, di cui <a href=\"/it/reference/api/router/Router\"><code>Router</code></a> ha bisogno: <code>provideRouter</code> lo avvia in <code>provideRoot</code>, che senza lancia un <code>TypeError</code>. Va chiamata prima di <code>provideRoot</code>: il router parte allora dalla sua prima voce, l’URL dato o quello del documento. Dichiarata con <code>using</code>, o eliminata dopo ogni test, rimette la <code>navigation</code> che c’era prima (nessuna in happy-dom); una installata dopo resta.</p>",
     "members": {
       "url": "<p>L’URL della prima voce, assoluto: il percorso che il router mostra per primo, sotto l’origine del documento. Per impostazione predefinita l’URL del documento.</p>",
       "state": "<p>Lo stato della prima voce, che <code>router.data()</code> restituisce.</p>"
@@ -15,7 +15,7 @@
   },
   "FakeNavigation": {
     "summary": "La Navigation API di cui il router ha bisogno, per i test che girano in un DOM che non ce l’ha.",
-    "description": "<p>Una cronologia di voci con le loro chiavi, le cui navigazioni emettono l’evento <code>navigate</code> come il browser: intercettata, la voce viene registrata subito e la navigazione finisce con i suoi handler; prevenuta, la cronologia resta com’è; superata, la navigazione si interrompe. Come Chromium, rifiuta ogni chiave a <code>traverseTo</code> nel task che previene uno spostamento nella cronologia.</p><p>Non cambia né <code>location</code> né l’indirizzo del documento, e non trasforma un click su un link in una navigazione: un test naviga con <code>router.navigate()</code>, o con <code>dispatch</code> come farebbe un link. Vedi <a href=\"#/it/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
+    "description": "<p>Una cronologia di voci con le loro chiavi, le cui navigazioni emettono l’evento <code>navigate</code> come il browser: intercettata, la voce viene registrata subito e la navigazione finisce con i suoi handler; prevenuta, la cronologia resta com’è; superata, la navigazione si interrompe. Come Chromium, rifiuta ogni chiave a <code>traverseTo</code> nel task che previene uno spostamento nella cronologia.</p><p>Non cambia né <code>location</code> né l’indirizzo del documento, e non trasforma un click su un link in una navigazione: un test naviga con <code>router.navigate()</code>, o con <code>dispatch</code> come farebbe un link. Vedi <a href=\"/it/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>.</p>",
     "members": {
       "entries": "<p>Le voci della cronologia, la prima è l’URL con cui è stata creata.</p>",
       "index": "<p>L’indice della voce corrente in <code>entries</code>.</p>",
@@ -26,19 +26,19 @@
       "reload": "<p>Ricarica la voce corrente, con lo stato delle opzioni se dato.</p>",
       "traverse": "<p>Si sposta alla voce di un indice, come fanno i pulsanti indietro e avanti: l’evento non si può prevenire a meno di <code>cancelable</code>, come un pulsante premuto con un’attivazione dell’utente.</p>",
       "traverseTo": "<p>Si sposta alla voce di una chiave, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> per una chiave che nessuna voce ha.</p>",
-      "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"#/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"
+      "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"
     }
   },
   "FakeHistoryEntry": {
-    "summary": "Una voce della cronologia di una <a href=\"#/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "summary": "Una voce della cronologia di una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Il suo <code>url</code> assoluto, il suo <code>state</code> e la sua <code>key</code>, unica nella cronologia. Un test può cambiarli, per simulare una voce rimossa dal browser per esempio.</p>"
   },
   "FakeNavigateInit": {
-    "summary": "La navigazione che esegue <code>dispatch</code> di <a href=\"#/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
+    "summary": "La navigazione che esegue <code>dispatch</code> di <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Il suo <code>navigationType</code>, lo <code>state</code> e l’<code>info</code> che porta il suo evento, <code>canIntercept</code> (<code>true</code> per impostazione predefinita), <code>downloadRequest</code> e <code>formData</code> (<code>null</code> per impostazione predefinita), <code>cancelable</code> (ogni tipo tranne <code>traverse</code> per impostazione predefinita) e, per un <code>traverse</code>, l’<code>index</code> della voce verso cui va.</p>"
   },
   "FakeInterceptOptions": {
-    "summary": "Le opzioni di un’intercettazione, che <a href=\"#/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> tiene come <code>intercepted</code>.",
+    "summary": "Le opzioni di un’intercettazione, che <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> tiene come <code>intercepted</code>.",
     "description": "<p>L’<code>handler</code> che mostra la pagina, e il <code>focusReset</code> e lo <code>scroll</code> richiesti: un test li legge per verificare come il router ha intercettato una navigazione.</p>"
   }
 }

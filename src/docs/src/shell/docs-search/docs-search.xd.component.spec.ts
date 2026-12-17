@@ -1,18 +1,15 @@
 import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
-import { provideRoot, resetRoot } from '@xaendar/di';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { I18nService } from '../../core/i18n/i18n.service';
-import { RouterService } from '../../core/router/router.service';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsSearchComponent } from './docs-search.xd.component';
 
-// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
+// the texts are loaded by the guards of the routes, and reading them before that throws: the root starts the router
+let docs: DocsRoot;
 beforeAll(async () => {
-  const i18n = new I18nService();
-  await i18n.load('en');
-  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: new RouterService() }]);
+  docs = await startDocs();
 });
 
-afterAll(() => resetRoot());
+afterAll(() => stopDocs(docs));
 
 /**
  * Creates the search, focuses its field and types a query in it, then waits for the results, those of the API reference
@@ -56,9 +53,9 @@ function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
 }
 
 describe('DocsSearchComponent', () => {
-  afterEach(() => {
+  afterEach(async () => {
     destroyFixtures();
-    location.hash = '';
+    await docs.router.navigate('');
   });
 
   it('focuses the search field when / is pressed, with Shift too as many keyboards type it', async () => {
@@ -82,19 +79,19 @@ describe('DocsSearchComponent', () => {
     // A right or a middle mousedown only keeps the focus in the field: the list stays for the menu or the click
     for (const button of [2, 1]) {
       expect(await mouse(link, 'mousedown', { button })).toBe(false);
-      expect(location.hash).toBe('');
+      expect(docs.docsRouter.path()).toBe('/en');
       expect(root.querySelector('[role="listbox"]')).not.toBeNull();
     }
 
     for (const init of [{ button: 1 }, { button: 0, ctrlKey: true }, { button: 0, metaKey: true }, { button: 0, shiftKey: true }]) {
       expect(await mouse(link, 'click', init)).toBe(true);
-      expect(location.hash).toBe('');
+      expect(docs.docsRouter.path()).toBe('/en');
       expect(field.value).toBe('signal');
       expect(root.querySelector('[role="listbox"]')).not.toBeNull();
     }
 
     expect(await mouse(link, 'click', { button: 0 })).toBe(false);
-    expect(location.hash).toBe(href);
+    await vi.waitFor(() => expect(docs.docsRouter.path()).toBe(href));
     expect(field.value).toBe('');
     expect(root.querySelector('[role="listbox"]')).toBeNull();
   });

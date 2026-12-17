@@ -1,7 +1,8 @@
 {
   "name": "docs",
   "customElements": [
-    "vanilla-*"
+    "vanilla-*",
+    "xd-router-outlet"
   ],
   "generate": {
     "components": {
@@ -10,8 +11,6 @@
   },
   "ssr": {
     "entry": "src/entry-server",
-    "prerender": [
-      "/"
-    ]
+    "prerender": true
   }
 }

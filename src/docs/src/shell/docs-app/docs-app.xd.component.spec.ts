@@ -1,22 +1,15 @@
 import { createFixture, destroyFixtures } from '@xaendar/core/testing';
-import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { I18nService } from '../../core/i18n/i18n.service';
-import { PagesService } from '../../core/pages/pages.service';
-import { RouterService } from '../../core/router/router.service';
+import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { DocsAppComponent } from './docs-app.xd.component';
 
-// the texts are loaded at runtime, and reading them before that throws: the root gives a service holding them
+// the texts are loaded by the guards of the routes, and reading them before that throws: the root starts the router
+let docs: DocsRoot;
 beforeAll(async () => {
-  const i18n = new I18nService();
-  await i18n.load('en');
-  const router = new RouterService();
-  const pages = new PagesService();
-  await pages.loadInitialPage(router.path());
-  provideRoot([{ token: I18nService, value: i18n }, { token: RouterService, value: router }, { token: PagesService, value: pages }]);
+  docs = await startDocs();
 });
 
-afterAll(() => resetRoot());
+afterAll(() => stopDocs(docs));
 
 /**
  * Waits for the templates to render the changes made.

@@ -2,7 +2,7 @@
 @if (previous() || next()) {
   <nav class="pager">
     @if (previous()) {
-      <a class="card card--previous" href="{`#/${router.lang()}/${previous()?.path}`}">
+      <a class="card card--previous" href="{router.href(`${previous()?.path}`)}">
         <span class="card__label">← { i18n.translations().pager.previous }</span>
         <span class="card__title">{ titleOf(previous()) }</span>
       </a>
@@ -10,7 +10,7 @@
       <span />
     }
     @if (next()) {
-      <a class="card card--next" href="{`#/${router.lang()}/${next()?.path}`}">
+      <a class="card card--next" href="{router.href(`${next()?.path}`)}">
         <span class="card__label">{ i18n.translations().pager.next } →</span>
         <span class="card__title">{ titleOf(next()) }</span>
       </a>

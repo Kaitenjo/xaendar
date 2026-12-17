@@ -63,7 +63,7 @@
   },
   "toPascalCase": {
     "summary": "Converte una stringa in kebab-case, snake_case, dot.case o camelCase in PascalCase.",
-    "description": "<p>Toglie ogni <code>-</code>, <code>_</code> e <code>.</code> e rende maiuscolo il carattere che lo segue, poi rende maiuscolo il primo carattere. Nient’altro cambia: le altre lettere restano come sono, quindi <code>'USER-CARD'</code> diventa <code>'USERCARD'</code>, e gli spazi restano al loro posto.</p><p>La CLI lo usa per dare alla classe di un componente il nome del suo selettore: <code>xd g c user-card</code> dichiara <code>UserCardComponent</code>, e <code>xd g c my.card-x</code> dichiara <code>MyCardXComponent</code>. La CLI toglie anche i caratteri che un selettore accetta ma il nome di una classe no, come un’emoji. Vedi <a href=\"#/it/tools/cli\">CLI</a>.</p>",
+    "description": "<p>Toglie ogni <code>-</code>, <code>_</code> e <code>.</code> e rende maiuscolo il carattere che lo segue, poi rende maiuscolo il primo carattere. Nient’altro cambia: le altre lettere restano come sono, quindi <code>'USER-CARD'</code> diventa <code>'USERCARD'</code>, e gli spazi restano al loro posto.</p><p>La CLI lo usa per dare alla classe di un componente il nome del suo selettore: <code>xd g c user-card</code> dichiara <code>UserCardComponent</code>, e <code>xd g c my.card-x</code> dichiara <code>MyCardXComponent</code>. La CLI toglie anche i caratteri che un selettore accetta ma il nome di una classe no, come un’emoji. Vedi <a href=\"/it/tools/cli\">CLI</a>.</p>",
     "usage": {
       "converting": {
         "title": "Convertire i nomi",
@@ -73,7 +73,7 @@
   },
   "toKebabCase": {
     "summary": "Converte una stringa in camelCase, PascalCase o snake_case in kebab-case.",
-    "description": "<p>Mette un <code>-</code> tra una lettera minuscola e la maiuscola che la segue, sostituisce ogni <code>_</code> con <code>-</code>, poi rende minuscola tutta la stringa.</p><p>Solo una minuscola seguita da una maiuscola inizia una nuova parola: una sequenza di maiuscole, come in un acronimo, non viene divisa, e neanche una cifra seguita da una maiuscola. <code>'parseXML'</code> diventa <code>'parse-xml'</code>, ma <code>'XMLParser'</code> diventa <code>'xmlparser'</code>. Gli spazi restano.</p><p>Per i nomi fatti di parole minuscole annulla <a href=\"#/it/reference/api/common/toPascalCase\"><code>toPascalCase</code></a>: <code>toKebabCase(toPascalCase('user-card'))</code> è <code>'user-card'</code>.</p>",
+    "description": "<p>Mette un <code>-</code> tra una lettera minuscola e la maiuscola che la segue, sostituisce ogni <code>_</code> con <code>-</code>, poi rende minuscola tutta la stringa.</p><p>Solo una minuscola seguita da una maiuscola inizia una nuova parola: una sequenza di maiuscole, come in un acronimo, non viene divisa, e neanche una cifra seguita da una maiuscola. <code>'parseXML'</code> diventa <code>'parse-xml'</code>, ma <code>'XMLParser'</code> diventa <code>'xmlparser'</code>. Gli spazi restano.</p><p>Per i nomi fatti di parole minuscole annulla <a href=\"/it/reference/api/common/toPascalCase\"><code>toPascalCase</code></a>: <code>toKebabCase(toPascalCase('user-card'))</code> è <code>'user-card'</code>.</p>",
     "usage": {
       "converting": {
         "title": "Convertire i nomi",
@@ -93,7 +93,7 @@
   },
   "isNonEmpty": {
     "summary": "Verifica se un oggetto ha almeno una proprietà propria enumerabile, e in quel caso ne restringe il tipo.",
-    "description": "<p>Restituisce <code>true</code> quando <code>Object.keys(object)</code> non è vuoto: quando l’oggetto ha almeno una proprietà propria, enumerabile, con chiave stringa. Una proprietà che vale <code>undefined</code> conta; le proprietà ereditate, quelle non enumerabili e le chiavi symbol no.</p><p>È un type guard: dove restituisce <code>true</code>, l’oggetto ha il tipo <code>NonEmptyObject&lt;Obj&gt;</code> di <a href=\"https://github.com/sindresorhus/type-fest\">type-fest</a>. Un tipo con tutte le chiavi opzionali diventa un tipo che ne richiede almeno una, come fa <a href=\"#/it/reference/api/types/RequireOne\"><code>RequireOne</code></a>, e un tipo con una chiave obbligatoria resta com’è. Il type guard legge le chiavi, non i valori: un oggetto la cui unica chiave vale <code>undefined</code> lo supera.</p><p>Gli array sono oggetti: <code>[]</code> è vuoto, <code>[0]</code> no. Una <code>Map</code> o un <code>Set</code> tengono le loro voci fuori dalle proprietà, quindi non contano: controlla la loro <code>size</code>.</p>",
+    "description": "<p>Restituisce <code>true</code> quando <code>Object.keys(object)</code> non è vuoto: quando l’oggetto ha almeno una proprietà propria, enumerabile, con chiave stringa. Una proprietà che vale <code>undefined</code> conta; le proprietà ereditate, quelle non enumerabili e le chiavi symbol no.</p><p>È un type guard: dove restituisce <code>true</code>, l’oggetto ha il tipo <code>NonEmptyObject&lt;Obj&gt;</code> di <a href=\"https://github.com/sindresorhus/type-fest\">type-fest</a>. Un tipo con tutte le chiavi opzionali diventa un tipo che ne richiede almeno una, come fa <a href=\"/it/reference/api/types/RequireOne\"><code>RequireOne</code></a>, e un tipo con una chiave obbligatoria resta com’è. Il type guard legge le chiavi, non i valori: un oggetto la cui unica chiave vale <code>undefined</code> lo supera.</p><p>Gli array sono oggetti: <code>[]</code> è vuoto, <code>[0]</code> no. Una <code>Map</code> o un <code>Set</code> tengono le loro voci fuori dalle proprietà, quindi non contano: controlla la loro <code>size</code>.</p>",
     "usage": {
       "narrowing": {
         "title": "Richiedere almeno un filtro",
@@ -103,7 +103,7 @@
   },
   "isEmpty": {
     "summary": "Verifica se un oggetto non ha proprietà proprie enumerabili.",
-    "description": "<p>L’opposto di <a href=\"#/it/reference/api/common/isNonEmpty\"><code>isNonEmpty</code></a>: restituisce <code>true</code> quando <code>Object.keys(object)</code> è vuoto. Contano le stesse proprietà: proprie, enumerabili, con chiave stringa, anche quando valgono <code>undefined</code>. Le voci di una <code>Map</code> o di un <code>Set</code> non sono proprietà, quindi non contano.</p><p>Non è un type guard: restituisce un semplice <code>boolean</code>, e il tipo dell’oggetto non cambia.</p>",
+    "description": "<p>L’opposto di <a href=\"/it/reference/api/common/isNonEmpty\"><code>isNonEmpty</code></a>: restituisce <code>true</code> quando <code>Object.keys(object)</code> è vuoto. Contano le stesse proprietà: proprie, enumerabili, con chiave stringa, anche quando valgono <code>undefined</code>. Le voci di una <code>Map</code> o di un <code>Set</code> non sono proprietà, quindi non contano.</p><p>Non è un type guard: restituisce un semplice <code>boolean</code>, e il tipo dell’oggetto non cambia.</p>",
     "usage": {
       "whatCounts": {
         "title": "Cosa conta come vuoto",
@@ -123,7 +123,7 @@
   },
   "entries": {
     "summary": "Restituisce le coppie [chiave, valore] proprie enumerabili di un oggetto, tipizzate con le chiavi e i valori del suo tipo.",
-    "description": "<p>Chiama <code>Object.entries</code> e tipizza ogni coppia come <code>[Key, Value]</code>: una chiave del tipo dell’oggetto, dove <code>Object.entries</code> dà <code>string</code>, e i suoi valori, dove <code>Object.entries</code> dà <code>any</code> per un’interfaccia o una classe. Chiamata con <code>undefined</code>, restituisce <code>undefined</code>.</p><p>La chiave e il valore di una coppia sono tipizzati separatamente: per <code>{ id: number; name: string }</code> una coppia è <code>['id' | 'name', string | number]</code>, quindi controllare la chiave non restringe il valore. Come per <a href=\"#/it/reference/api/common/keys\"><code>keys</code></a>, il tipo si fida dell’oggetto, le chiavi numeriche sono tipizzate come stringhe, ed è accettato un valore tipizzato come oggetto o <code>undefined</code>.</p>",
+    "description": "<p>Chiama <code>Object.entries</code> e tipizza ogni coppia come <code>[Key, Value]</code>: una chiave del tipo dell’oggetto, dove <code>Object.entries</code> dà <code>string</code>, e i suoi valori, dove <code>Object.entries</code> dà <code>any</code> per un’interfaccia o una classe. Chiamata con <code>undefined</code>, restituisce <code>undefined</code>.</p><p>La chiave e il valore di una coppia sono tipizzati separatamente: per <code>{ id: number; name: string }</code> una coppia è <code>['id' | 'name', string | number]</code>, quindi controllare la chiave non restringe il valore. Come per <a href=\"/it/reference/api/common/keys\"><code>keys</code></a>, il tipo si fida dell’oggetto, le chiavi numeriche sono tipizzate come stringhe, ed è accettato un valore tipizzato come oggetto o <code>undefined</code>.</p>",
     "usage": {
       "typedPairs": {
         "title": "Coppie tipizzate",
@@ -133,7 +133,7 @@
   },
   "values": {
     "summary": "Restituisce i valori delle proprietà proprie enumerabili di un oggetto, tipizzati con i valori del suo tipo.",
-    "description": "<p>Chiama <code>Object.values</code> e tipizza il risultato con i valori del tipo dell’oggetto, un’unione quando sono diversi. <code>Object.values</code> deduce lo stesso per un tipo oggetto letterale, ma dà <code>any[]</code> per un’interfaccia o una classe. Chiamata con <code>undefined</code>, restituisce <code>undefined</code>.</p><p>Come per <a href=\"#/it/reference/api/common/keys\"><code>keys</code></a>, il tipo si fida dell’oggetto, ed è accettato un valore tipizzato come oggetto o <code>undefined</code>.</p>",
+    "description": "<p>Chiama <code>Object.values</code> e tipizza il risultato con i valori del tipo dell’oggetto, un’unione quando sono diversi. <code>Object.values</code> deduce lo stesso per un tipo oggetto letterale, ma dà <code>any[]</code> per un’interfaccia o una classe. Chiamata con <code>undefined</code>, restituisce <code>undefined</code>.</p><p>Come per <a href=\"/it/reference/api/common/keys\"><code>keys</code></a>, il tipo si fida dell’oggetto, ed è accettato un valore tipizzato come oggetto o <code>undefined</code>.</p>",
     "usage": {
       "typedValues": {
         "title": "Valori tipizzati",
@@ -173,11 +173,11 @@
   },
   "RenderedPage": {
     "summary": "Una pagina renderizzata da un server: il suo HTML, con lo status della risposta, l'URL verso cui reindirizza, il suo titolo, la sua lingua e i link e i meta del suo head.",
-    "description": "<p>La restituisce <code>render(url)</code> dell'entry server di un'applicazione, oppure il solo HTML come stringa, cioè una pagina che risponde 200. <code>renderPage</code> di <code>@xaendar/ssr</code> la costruisce da ciò che la pagina imposta mentre viene renderizzata, router compreso:</p><ul><li><code>html</code>: scritto al posto dell'outlet del template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: lo status della risposta, 200 se omesso;</li><li><code>location</code>: l'URL verso cui va un reindirizzamento (uno status da 300 a 399), inviato come header <code>Location</code>;</li><li><code>title</code>: scritto al posto del <code>&lt;title&gt;</code> del template;</li><li><code>lang</code>: scritto come <code>lang</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>links</code>: ognuno, un <a href=\"#/it/reference/api/common/PageLink\"><code>PageLink</code></a>, al posto degli elementi <code>&lt;link&gt;</code> del template con lo stesso <code>rel</code> e <code>hreflang</code>;</li><li><code>meta</code>: ognuno, un <a href=\"#/it/reference/api/common/PageMeta\"><code>PageMeta</code></a>, al posto degli elementi <code>&lt;meta&gt;</code> del template con lo stesso <code>name</code> o <code>property</code>.</li></ul><p>La leggono il dev server, il <code>server.ts</code> generato da <code>xd new --ssr</code> e <code>xd prerender</code>.</p>"
+    "description": "<p>La restituisce <code>render(url)</code> dell'entry server di un'applicazione, oppure il solo HTML come stringa, cioè una pagina che risponde 200. <code>renderPage</code> di <code>@xaendar/ssr</code> la costruisce da ciò che la pagina imposta mentre viene renderizzata, router compreso:</p><ul><li><code>html</code>: scritto al posto dell'outlet del template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: lo status della risposta, 200 se omesso;</li><li><code>location</code>: l'URL verso cui va un reindirizzamento (uno status da 300 a 399), inviato come header <code>Location</code>;</li><li><code>title</code>: scritto al posto del <code>&lt;title&gt;</code> del template;</li><li><code>lang</code>: scritto come <code>lang</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>links</code>: ognuno, un <a href=\"/it/reference/api/common/PageLink\"><code>PageLink</code></a>, al posto degli elementi <code>&lt;link&gt;</code> del template con lo stesso <code>rel</code> e <code>hreflang</code>;</li><li><code>meta</code>: ognuno, un <a href=\"/it/reference/api/common/PageMeta\"><code>PageMeta</code></a>, al posto degli elementi <code>&lt;meta&gt;</code> del template con lo stesso <code>name</code> o <code>property</code>.</li></ul><p>La leggono il dev server, il <code>server.ts</code> generato da <code>xd new --ssr</code> e <code>xd prerender</code>.</p>"
   },
   "PageLink": {
     "summary": "Un <code>&lt;link&gt;</code> dell'head di una pagina: sostituisce i link del template con lo stesso <code>rel</code> e <code>hreflang</code>.",
-    "description": "<p>Un URL canonico, o la stessa pagina in un'altra lingua con <code>rel: 'alternate'</code> e il suo <code>hreflang</code>: scritto nel template da <a href=\"#/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, con l'escape.</p>",
+    "description": "<p>Un URL canonico, o la stessa pagina in un'altra lingua con <code>rel: 'alternate'</code> e il suo <code>hreflang</code>: scritto nel template da <a href=\"/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, con l'escape.</p>",
     "members": {
       "rel": "<p>La sua relazione: <code>canonical</code>, <code>alternate</code>…</p>",
       "href": "<p>L'URL a cui punta.</p>",
@@ -186,7 +186,7 @@
   },
   "PageMeta": {
     "summary": "Un <code>&lt;meta&gt;</code> dell'head di una pagina, identificato da <code>name</code> o da <code>property</code>: sostituisce i meta del template con lo stesso nome o la stessa property.",
-    "description": "<p><code>name</code> per i meta come <code>description</code>, <code>property</code> per quelli di Open Graph (<code>og:title</code>, <code>og:url</code>…), che i motori di ricerca e le anteprime dei link leggono senza eseguire script: scritto nel template da <a href=\"#/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, con l'escape.</p>",
+    "description": "<p><code>name</code> per i meta come <code>description</code>, <code>property</code> per quelli di Open Graph (<code>og:title</code>, <code>og:url</code>…), che i motori di ricerca e le anteprime dei link leggono senza eseguire script: scritto nel template da <a href=\"/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, con l'escape.</p>",
     "members": {
       "name": "<p>Il suo nome, come <code>description</code>.</p>",
       "property": "<p>La sua property, come <code>og:title</code>, scritta quando non ha <code>name</code>.</p>",
@@ -203,7 +203,7 @@
   },
   "fillPageTemplate": {
     "summary": "Scrive una pagina nel template dell'applicazione: il suo titolo al posto del <code>&lt;title&gt;</code> del template, la sua lingua e i link e i meta del suo head, poi il suo HTML al posto dell'outlet.",
-    "description": "<p>Il titolo, con l'escape, sostituisce il primo <code>&lt;title&gt;</code> del template, oppure viene scritto prima di <code>&lt;/head&gt;</code> se il template non ne ha. La lingua diventa il <code>lang</code> del suo <code>&lt;html&gt;</code>. Ogni link prende il posto del primo <code>&lt;link&gt;</code> dell'head con lo stesso <code>rel</code> e <code>hreflang</code>, confrontati senza maiuscole, ogni meta il posto del primo <code>&lt;meta&gt;</code> con lo stesso <code>name</code>, confrontato senza maiuscole, o la stessa <code>property</code>; gli altri elementi con quella chiave vengono rimossi, e i link e i meta che non corrispondono a nessuno vengono scritti prima di <code>&lt;/head&gt;</code>. L'head sono gli elementi prima del <code>&lt;body&gt;</code>, letti come li legge il parser HTML con <a href=\"#/it/reference/api/common/scanElements\"><code>scanElements()</code></a>: mai ciò che contiene un commento o uno script.</p><p>L'head viene scritto prima della pagina, così un elemento della pagina, il <code>&lt;title&gt;</code> di un SVG, non viene mai scambiato per uno del documento. L'HTML viene inserito così com'è, qualunque pattern <code>$</code> contenga.</p>",
+    "description": "<p>Il titolo, con l'escape, sostituisce il primo <code>&lt;title&gt;</code> del template, oppure viene scritto prima di <code>&lt;/head&gt;</code> se il template non ne ha. La lingua diventa il <code>lang</code> del suo <code>&lt;html&gt;</code>. Ogni link prende il posto del primo <code>&lt;link&gt;</code> dell'head con lo stesso <code>rel</code> e <code>hreflang</code>, confrontati senza maiuscole, ogni meta il posto del primo <code>&lt;meta&gt;</code> con lo stesso <code>name</code>, confrontato senza maiuscole, o la stessa <code>property</code>; gli altri elementi con quella chiave vengono rimossi, e i link e i meta che non corrispondono a nessuno vengono scritti prima di <code>&lt;/head&gt;</code>. L'head sono gli elementi prima del <code>&lt;body&gt;</code>, letti come li legge il parser HTML con <a href=\"/it/reference/api/common/scanElements\"><code>scanElements()</code></a>: mai ciò che contiene un commento o uno script.</p><p>L'head viene scritto prima della pagina, così un elemento della pagina, il <code>&lt;title&gt;</code> di un SVG, non viene mai scambiato per uno del documento. L'HTML viene inserito così com'è, qualunque pattern <code>$</code> contenga.</p>",
     "usage": {
       "serving": {
         "title": "Rispondere con la pagina di render",
@@ -217,21 +217,21 @@
   },
   "scanElements": {
     "summary": "Legge gli elementi di una pagina HTML come fa il parser, in ordine, fin dove arrivano i loro tag di apertura: nomi, attributi, indici.",
-    "description": "<p>Commenti e tag di chiusura vengono saltati, e il doctype viene tenuto come <code>!doctype</code>. Il valore di un attributo può contenere qualunque carattere, un <code>&gt;</code> o un altro attributo scritto come testo, e un tag è identificato dal suo nome intero: <code>&lt;style-guide&gt;</code> non è uno <code>&lt;style&gt;</code>. Il testo di un elemento di testo grezzo (uno <code>&lt;script&gt;</code>, uno <code>&lt;style&gt;</code>, un <code>&lt;title&gt;</code>, una <code>&lt;textarea&gt;</code>…) arriva fino al suo tag di chiusura, e un tag in cui la pagina finisce viene scartato. Un'espressione regolare scambierebbe per un elemento ciò che contiene un commento o il valore di un attributo.</p><p><a href=\"#/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> legge con essa l'head del template, e <code>xd prerender</code> gli script e gli stili inline che una <code>Content-Security-Policy</code> consente.</p>",
+    "description": "<p>Commenti e tag di chiusura vengono saltati, e il doctype viene tenuto come <code>!doctype</code>. Il valore di un attributo può contenere qualunque carattere, un <code>&gt;</code> o un altro attributo scritto come testo, e un tag è identificato dal suo nome intero: <code>&lt;style-guide&gt;</code> non è uno <code>&lt;style&gt;</code>. Il testo di un elemento di testo grezzo (uno <code>&lt;script&gt;</code>, uno <code>&lt;style&gt;</code>, un <code>&lt;title&gt;</code>, una <code>&lt;textarea&gt;</code>…) arriva fino al suo tag di chiusura, e un tag in cui la pagina finisce viene scartato. Un'espressione regolare scambierebbe per un elemento ciò che contiene un commento o il valore di un attributo.</p><p><a href=\"/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> legge con essa l'head del template, e <code>xd prerender</code> gli script e gli stili inline che una <code>Content-Security-Policy</code> consente.</p>",
     "members": {
       "html": "<p>La pagina.</p>",
       "options": "<p>Se la pagina viene letta come la interpreta un browser che esegue script.</p>"
     }
   },
   "ScanOptions": {
-    "summary": "Le opzioni di <a href=\"#/it/reference/api/common/scanElements\"><code>scanElements()</code></a>.",
+    "summary": "Le opzioni di <a href=\"/it/reference/api/common/scanElements\"><code>scanElements()</code></a>.",
     "description": "<p><code>scripting</code> legge la pagina come la interpreta un browser che esegue script: il testo di un <code>&lt;noscript&gt;</code> è allora testo, mai elementi. Senza, gli elementi sono quelli che legge anche un browser senza script, quelli che una <code>Content-Security-Policy</code> deve consentire.</p>",
     "members": {
       "scripting": "<p>Se il testo di un <code>&lt;noscript&gt;</code> è testo; <code>false</code> per impostazione predefinita.</p>"
     }
   },
   "ScannedElement": {
-    "summary": "Un elemento letto da <a href=\"#/it/reference/api/common/scanElements\"><code>scanElements()</code></a>, come lo dà il suo tag di apertura.",
+    "summary": "Un elemento letto da <a href=\"/it/reference/api/common/scanElements\"><code>scanElements()</code></a>, come lo dà il suo tag di apertura.",
     "description": "<p>Il suo nome in minuscolo, i suoi attributi per nome in minuscolo, il primo di un nome come lo tiene il parser, gli indici del suo tag di apertura nella pagina, e il testo di un elemento di testo grezzo.</p>",
     "members": {
       "name": "<p>Il suo nome, in minuscolo: <code>!doctype</code> per il doctype.</p>",
@@ -242,7 +242,7 @@
     }
   },
   "ScannedAttribute": {
-    "summary": "Un attributo di uno <a href=\"#/it/reference/api/common/ScannedElement\"><code>ScannedElement</code></a>.",
+    "summary": "Un attributo di uno <a href=\"/it/reference/api/common/ScannedElement\"><code>ScannedElement</code></a>.",
     "description": "<p>Il suo valore come scritto tra le virgolette, senza decodificare i riferimenti a caratteri, e gli indici dell'intero attributo nella pagina, per sostituirlo.</p>",
     "members": {
       "value": "<p>Il suo valore, <code>''</code> se non ne ha.</p>",

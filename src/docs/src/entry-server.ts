@@ -1,33 +1,41 @@
-import { provideRoot } from '@xaendar/di';
+import type { RenderedPage } from '@xaendar/common';
 import { loadSignals } from '@xaendar/signals';
 import { loadServerDom } from '@xaendar/ssr/dom';
 
 loadSignals();
 loadServerDom();
 
+// The server DOM first, then the router and the components, imported once it is installed
+const { provideRoot } = await import('@xaendar/di');
+const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { renderPage } = await import('@xaendar/ssr');
 const { I18nService } = await import('./core/i18n/i18n.service');
-const { PagesService } = await import('./core/pages/pages.service');
 const { RouterService } = await import('./core/router/router.service');
-/*
-  Each page is rendered in a document of its own, whose root would create services of its own: the services are
-  created once and given to the root of every document, with the texts and the first page loaded, since the server
-  runs no effect and the outlet renders only a page loaded before it
-*/
-const router = new RouterService();
-const i18n = new I18nService();
-const pages = new PagesService();
-provideRoot([{ token: RouterService, value: router }, { token: I18nService, value: i18n }, { token: PagesService, value: pages }]);
-await Promise.all([i18n.start(router), pages.loadInitialPage(router.path())]);
-
-const { renderToString } = await import('@xaendar/ssr');
+const { prerenderParams, routerOptions, routes } = await import('./core/routes/docs.routes');
 const { DocsAppComponent } = await import('./shell/docs-app/docs-app.xd.component');
 
+/*
+  Each page is rendered in a document of its own, whose root creates its own router, started on the URL of the page,
+  and its own services: the texts and the modules of the pages, loaded by the guards of the routes, are shared by every
+  page
+*/
+await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
+defineRouterOutlet();
+
 /**
- * Renders the page of a URL on the server: the HTML replacing `<!--xd-ssr-->` in `index.html`.
- *
- * @param _url - The path of the page, with its query string (`/products/42?ref=mail`), to render the one of a route.
- * @returns The HTML of the root component.
+ * The time a page may take to render before the server gives up on it.
  */
-export function render(_url: string): Promise<string> {
-  return renderToString(DocsAppComponent);
+const RENDER_TIMEOUT = 10_000;
+
+/**
+ * Renders the page of a URL on the server: its HTML, its status (404 for a path of no page), its title and its head.
+ *
+ * @param url - The path of the page, with its query string.
+ * @returns The page.
+ */
+export function render(url: string): Promise<RenderedPage> {
+  return renderPage(DocsAppComponent, undefined, { url, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
+
+// Read by xd prerender, with "prerender": true
+export { prerenderParams, routes };
