@@ -123,6 +123,27 @@ describe('Router', () => {
       }
     });
 
+    it('refuses a target out of the application, in navigate and in href', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      const router = await start('/app/');
+      for (const target of ['https://evil.example/x', '/\\evil.example', '\\\\evil.example', 'javascript:alert(1)', '../other']) {
+        expect(() => router.href(target), target).toThrow(TypeError);
+        expect(() => router.navigate(target), target).toThrow(TypeError);
+      }
+      expect(router.href('/users/1')).toBe('/app/users/1');
+      expect(router.href('//evil.example')).toBe('/app/evil.example');
+      expect(router.href('#top')).toBe('/app/#top');
+    });
+
+    it('refuses a target whose path would be read as a host, at the root of the origin', async () => {
+      const router = await start('/');
+      for (const target of ['.//evil.example', 'a/..//evil.example']) {
+        expect(() => router.href(target), target).toThrow(TypeError);
+      }
+    });
+
     it('takes the base of the document, its root included', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/index.html`;

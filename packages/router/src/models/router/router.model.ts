@@ -1117,12 +1117,22 @@ export class Router {
    * @param options - The query added and its handling.
    * @param current - The URL a query or a fragment is relative to, and whose query the handling starts from.
    * @returns The URL.
+   * @throws {TypeError} For a target out of the application: an absolute URL, another origin (`//host`), a path climbing
+   *   out of the base. A target an application takes from outside (a `returnTo` of the query) never leaves it.
    */
   private _resolve(target: string, options: HrefOptions | undefined, current: URL): URL {
     const first = target.charCodeAt(0);
-    const url = first === 63 /* ? */ || first === 35 /* # */
-      ? new URL(target, current)
-      : new URL(target.replace(/^\/+/, ''), this._origin + this._base);
+    let url: URL;
+    if (first === 63 /* ? */ || first === 35 /* # */) {
+      url = new URL(target, current);
+    } else {
+      url = new URL(target.replace(/^\/+/, ''), this._origin + this._base);
+      // a path starting with `//` would be read as a host by whatever resolves it again
+      if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
+        throw new TypeError(`@xaendar/router: the target ${JSON.stringify(target)} is out of the application`);
+      }
+    }
+
     url.search = resolveQuery(current.searchParams, url.searchParams, options?.query, options?.queryHandling).toString();
     return url;
   }
@@ -1740,15 +1750,20 @@ export class Router {
     hops.push(this._pathOf(url)! + url.search);
     let next: URL;
     let nextData: unknown;
+    try {
+      next = typeof target === 'string' ? this._resolve(target, undefined, url) : this._resolve(target.path, target.options, url);
+    } catch (error) {
+      // a redirect out of the application is an error of the routes: the error page of the options, never a location
+      throw new Blamed(undefined, error, {});
+    }
+
     if (typeof target === 'string') {
-      next = this._resolve(target, undefined, url);
       nextData = isStatic ? data : undefined;
       if (isStatic) {
         next.search ||= url.search;
         next.hash ||= url.hash;
       }
     } else {
-      next = this._resolve(target.path, target.options, url);
       nextData = target.options?.data;
       run.replace ||= !!target.options?.replace;
     }

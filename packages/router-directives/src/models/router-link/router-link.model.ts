@@ -216,7 +216,10 @@ export class RouterLink {
    * @param to - The target.
    */
   private _open(to: string): void {
-    window.open(this._url(to), '_blank', 'noopener');
+    const url = this._url(to);
+    if (url !== null) {
+      window.open(url, '_blank', 'noopener');
+    }
   }
 
   /**
@@ -244,10 +247,15 @@ export class RouterLink {
    * Makes the URL of the target, with the query.
    *
    * @param to - The target.
-   * @returns The path, query and fragment of the URL.
+   * @returns The path, query and fragment of the URL, `null` for a target out of the application, which the router
+   *   refuses: the element is then no link at all, rather than a binding throwing.
    */
-  private _url(to: string): string {
-    return this._router.href(to, { query: this._inputs.query(), queryHandling: this._inputs.queryHandling() });
+  private _url(to: string): string | null {
+    try {
+      return this._router.href(to, { query: this._inputs.query(), queryHandling: this._inputs.queryHandling() });
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -271,7 +279,11 @@ export class RouterLink {
     try {
       navigation = this._router.navigate(to, options);
     } catch {
-      location.assign(this._url(to));
+      const url = this._url(to);
+      if (url !== null) {
+        location.assign(url);
+      }
+
       return;
     }
 

@@ -227,6 +227,22 @@ describe('Router errors', () => {
     expect((router.error() as Error).message).toMatch(/^The routes redirect in a loop: \/a -> \/b -> /);
   });
 
+  it('shows the error page of the options, never another site, when a route or a guard redirects out of the application', async () => {
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'out', redirectTo: 'https://evil.example/x' },
+      { path: 'host', component: UserPage, canActivate: [() => '/\\\\evil.example'] },
+      { path: 'command', component: UserPage, canActivate: [() => ({ path: '\\\\evil.example' })] }
+    ];
+    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    for (const path of ['/out', '/host', '/command']) {
+      expect(await router.navigate(path), path).toBe('error');
+      expect(router[VIEWS]()).toEqual([expect.objectContaining({ record: undefined, component: AppErrorPage })]);
+      expect(router.error()).toBeInstanceOf(TypeError);
+      await router.navigate('/');
+    }
+  });
+
   it('starts the root on the error page of the first URL', async () => {
     const error = new Error('down');
     const router = await start([{ path: '', component: HomePage, errorComponent: ErrorPage, preload: { value: async () => { throw error; } } }]);

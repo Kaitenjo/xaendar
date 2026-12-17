@@ -232,6 +232,17 @@ describe('RouterLink', () => {
     }
   });
 
+  it('is no link for a target out of the application, which the router refuses', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => undefined);
+    expect(link(element('a'), { to: 'https://evil.example/x' }).href()).toBeNull();
+    const outside = link(element('span'), { to: 'https://evil.example/x' });
+    outside.click(click({ ctrlKey: true }));
+    outside.click(click());
+    expect(open).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('loads the page when the router is not started, as without the Navigation API', () => {
     vi.spyOn(router, 'navigate').mockImplementation(() => {
       throw new TypeError('The router navigates once started');
