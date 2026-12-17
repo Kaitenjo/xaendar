@@ -114,7 +114,7 @@ export const DEFERRED = Symbol('deferred');
  * What the connection of an element whose own injector ended before it was over waits for (see `readiness`): nothing
  * that settles, since the element connects at its next connection.
  */
-const NEVER_READY = new Promise<void>(() => undefined);
+const NEVER_READY = /* @__PURE__ */ new Promise<void>(() => undefined);
 
 /**
  * The key of the function, on `globalThis`, starting the injector of a node of a DOM calling no `connectedCallback`, as
@@ -290,12 +290,12 @@ let creator: InjectionNode | null = null;
  * array per merge holding its levels, which every injection with `merge` allocated and dropped, then copied into the
  * result. The result has the exact length. Do not allocate one per merge.
  */
-const mergedLevels = new Array<unknown>();
+const mergedLevels = /* @__PURE__ */ new Array<unknown>();
 
 /**
  * The tokens whose values are being created, the outermost first, which name a circular dependency.
  */
-const creating = new Array<Token<unknown>>();
+const creating = /* @__PURE__ */ new Array<Token<unknown>>();
 
 /**
  * Injects the value of a token while a provider creates a value: in a factory, or in the constructor or a field
@@ -608,8 +608,14 @@ export function disposeProviders(node: Node): void {
   }
 }
 
-// The DOM of the server destroys no component: it disposes of the providers of each page through this function
-(globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
+/**
+ * Gives the DOM of the server, which destroys no component, the function disposing of the providers of each page.
+ * Called by what creates a value to dispose of (the providers of a class, the values of a root), never when the module
+ * is evaluated: an application importing a token alone would keep the whole injector for it.
+ */
+function installDisposal(): void {
+  (globalThis as Record<symbol, unknown>)[DISPOSED] ??= disposeProviders;
+}
 
 /**
  * Tells whether a value is one {@link disposeProviders} forgot after creating it, and has not created again since: an
@@ -1347,6 +1353,7 @@ function findInRoot(root: InjectionNode, token: Token<unknown>): unknown {
   if (!values) {
     values = new Map();
     rootValues.set(root, values);
+    installDisposal();
   }
 
   const multiple = rootMultipleOf(token);
@@ -1660,6 +1667,7 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
 
   const merged = current ? current.concat(providers) : providers;
   checkMultiple(merged);
+  installDisposal();
   const inherited = current && INITIALIZERS.get(current);
   if (inherited || initializers.length > 0) {
     INITIALIZERS.set(merged, inherited ? inherited.concat(initializers) : initializers);
