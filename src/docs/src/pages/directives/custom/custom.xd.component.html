@@ -36,11 +36,17 @@
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p1") />
 <docs-example name="directives/custom/click-outside"
   heading="{i18n.translations().pages.directives.custom.outputs.example1}">
-  <ex-dropdown-menu />
+  <!-- it reads the window in onInit: the browser renders it alone -->
+  @client {
+    <ex-dropdown-menu />
+  }
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p2") />
 <docs-example name="directives/custom/resize" heading="{i18n.translations().pages.directives.custom.outputs.example2}">
-  <ex-resizable-box />
+  <!-- it creates a ResizeObserver, which exists in the browser alone -->
+  @client {
+    <ex-resizable-box />
+  }
 </docs-example>
 <p @@htmlTranslation(key="pages.directives.custom.outputs.p3") />
 <docs-code snippet="directives/native-event-in-directive.html" />
@@ -60,7 +66,10 @@
 </h2>
 <p @@htmlTranslation(key="pages.directives.custom.svgElements.p1") />
 <docs-example name="directives/custom/svg-grow" heading="{i18n.translations().pages.directives.custom.svgElements.example1}">
-  <ex-bubbles />
+  <!-- it reads the geometry of SVG elements, which the browser alone computes -->
+  @client {
+    <ex-bubbles />
+  }
 </docs-example>
 
 <h2>
@@ -87,7 +96,10 @@
   </h2>
   <docs-example name="directives/custom/directive-timing"
     heading="{i18n.translations().pages.directives.custom.edgeCases.example1}" kind="edge">
-    <ex-directive-timing />
+    <!-- it reads the children of the element as the browser builds it -->
+    @client {
+      <ex-directive-timing />
+    }
   </docs-example>
   <p @@htmlTranslation(key="pages.directives.custom.edgeCases.p1") />
   <p @@htmlTranslation(key="pages.directives.custom.edgeCases.p2") />

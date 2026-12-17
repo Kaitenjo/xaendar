@@ -115,7 +115,10 @@
 <p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p1") />
 <docs-example name="components/lifecycle/moved-card"
   heading="{i18n.translations().pages.components.lifecycle.movedWithDomApis.example1}">
-  <ex-moved-card />
+  <!-- it reads the window in onInit: the browser renders it alone -->
+  @client {
+    <ex-moved-card />
+  }
 </docs-example>
 <p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p2") />
 <p @@htmlTranslation(key="pages.components.lifecycle.movedWithDomApis.p3") />
