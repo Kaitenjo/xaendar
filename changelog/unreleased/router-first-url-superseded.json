@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "A navigation made while the lazy class of the first URL loads is no longer overwritten by that first URL once it loads (the page of the first URL under the address of the second), nor does a router disposed meanwhile set its state; the update of a view transition shows nothing of a navigation superseded before it runs.",
+  "it": "Una navigazione fatta mentre la classe lazy del primo URL si carica non viene più sovrascritta da quel primo URL a caricamento finito (la pagina del primo URL sotto l'indirizzo del secondo), e un router distrutto nel frattempo non imposta più il suo stato; l'update di una view transition non mostra nulla di una navigazione superata prima che giri."
+}

@@ -97,6 +97,26 @@ describe('Router navigating', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('never shows the first URL once another navigation was shown while its class loaded', async () => {
+    const load = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: '', component: HomePage }, { path: 'users/:id', load: () => load.promise }], '/users/1');
+    expect(await router.navigate('/')).toBe('done');
+    load.resolve(UserPage);
+    await started;
+    await flush();
+    expect(router.path()).toBe('/');
+    expect(navigation.currentEntry.url).toBe(`${ORIGIN}/`);
+  });
+
+  it('never shows the first URL once the router is disposed while its class loaded', async () => {
+    const load = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: 'users/:id', load: () => load.promise }], '/users/1');
+    router[Symbol.dispose]();
+    load.resolve(UserPage);
+    await started;
+    expect(router.matches()).toEqual([]);
+  });
+
   it('tells a navigation while its classes load, without guards', async () => {
     const load = deferred<CustomElementConstructor>();
     const router = await start([{ path: '', component: HomePage }, { path: 'users/:id', load: () => load.promise }]);

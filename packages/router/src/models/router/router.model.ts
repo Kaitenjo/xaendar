@@ -1818,8 +1818,10 @@ export class Router {
     let failure = guarded?.failure;
     // the route declaring the error page shows it, not its element
     const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
+    const previous = this._state.get();
     const loadings = await Promise.allSettled(loaded.map(record => record.load()));
-    if (signal?.aborted) {
+    // the first URL has no signal: it is superseded once another navigation set the state, or the router is disposed
+    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation)) {
       return;
     }
 
@@ -1828,8 +1830,12 @@ export class Router {
       ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
     }
 
-    const previous = this._state.get();
-    const show = (): void => this._apply(url, path, data, match, failure, force, guarded);
+    const show = (): void => {
+      // a view transition calls it later: a navigation superseded meanwhile shows nothing
+      if (!signal?.aborted) {
+        this._apply(url, path, data, match, failure, force, guarded);
+      }
+    };
     if (!transition || previous === INITIAL_STATE || typeof document.startViewTransition !== 'function') {
       show();
       return;

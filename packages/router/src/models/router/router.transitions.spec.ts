@@ -145,4 +145,24 @@ describe('Router view transitions', () => {
     expect(router.path()).toBe('/users/2');
     expect(transitions.length).toBe(1);
   });
+
+  it('shows nothing of a navigation superseded before its transition updates the page', async () => {
+    const updates = new Array<ViewTransitionUpdateCallback>();
+    const begin = (options: StartViewTransitionOptions): ViewTransition => {
+      updates.push(options.update!);
+      const never = new Promise<void>(() => undefined);
+      return { updateCallbackDone: never, ready: never, finished: never } as unknown as ViewTransition;
+    };
+    Object.defineProperty(document, 'startViewTransition', { value: begin, configurable: true });
+    vi.stubGlobal('ViewTransition', Object.assign(function ViewTransition() {}, { prototype: { types: null } }));
+    const router = await start({ viewTransitions: true });
+    void router.navigate('/users/1');
+    await vi.waitFor(() => expect(updates).toHaveLength(1));
+    void router.navigate('/users/2');
+    await vi.waitFor(() => expect(updates).toHaveLength(2));
+    await updates[0]();
+    expect(router.path()).toBe('/');
+    await updates[1]();
+    expect(router.path()).toBe('/users/2');
+  });
 });
