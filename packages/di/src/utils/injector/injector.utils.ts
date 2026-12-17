@@ -1600,8 +1600,27 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
  * @returns The node, `null` at the top of a tree.
  */
 function parentOf(node: InjectionNode): InjectionNode | null {
-  const { parentNode, nodeType } = node;
+  const { nodeType } = node;
+  // a document has no parent, and a form named `parentNode` would be read as one
+  if (nodeType === DOCUMENT_NODE) {
+    return null;
+  }
+
+  // a control named `parentNode` shadows the parent of its form, and the lookup would turn for good between the two
+  const parentNode = node.localName === 'form' ? formParentOf(node) : node.parentNode;
   return parentNode ?? (nodeType === DOCUMENT_FRAGMENT_NODE ? node.host ?? null : null);
+}
+
+/**
+ * Reads the parent of a form through the accessor of `Node`, which no control of the form shadows; the property itself
+ * where the DOM has no such accessor, as the one of the server.
+ *
+ * @param form - The form.
+ * @returns Its parent.
+ */
+function formParentOf(form: InjectionNode): InjectionNode | null | undefined {
+  const read = typeof Node === 'function' ? Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')?.get : undefined;
+  return read ? read.call(form) as InjectionNode | null : form.parentNode;
 }
 
 /**

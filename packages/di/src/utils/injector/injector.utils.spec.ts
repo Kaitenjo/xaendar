@@ -183,6 +183,38 @@ describe('providers', () => {
     expect(inject(alone, Store)).toBe(second);
   });
 
+  it('stops at a document whose form is named parentNode, and reads the parent of a form whose control is', () => {
+    const page = connect([{ token: 'url', value: '/api' }]);
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    page.append(form);
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    Object.defineProperty(document, 'parentNode', { value: form, configurable: true });
+    try {
+      expect(inject(input, 'url')).toBe('/api');
+      expect(inject(input, 'missing', { optional: true })).toBeUndefined();
+    } finally {
+      delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('reads the parent of a form as a property where the DOM has no accessor, as the one of the server', () => {
+    const page = connect([{ token: 'url', value: '/api' }]);
+    const form = page.appendChild(document.createElement('form'));
+    const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
+    Object.defineProperty(Node.prototype, 'parentNode', { value: null, writable: true, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: page, configurable: true });
+    try {
+      expect(inject(form, 'url')).toBe('/api');
+      vi.stubGlobal('Node', undefined);
+      expect(inject(form, 'url')).toBe('/api');
+    } finally {
+      vi.unstubAllGlobals();
+      Object.defineProperty(Node.prototype, 'parentNode', descriptor);
+    }
+  });
+
   it('reads the kind of a provider by what it holds, an undefined field of another kind written by plain code passed over', () => {
     class Logger {
       public [Symbol.dispose] = vi.fn();
