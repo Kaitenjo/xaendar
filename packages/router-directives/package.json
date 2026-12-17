@@ -1,0 +1,23 @@
+{
+  "name": "@xaendar/router-directives",
+  "version": "1.5.2",
+  "type": "module",
+  "author": "Kaitenjo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/router-directives"
+  },
+  "description": "The directives of the router of Xaendar: @@routerLink, the link to a route with the base of the application, its query, its active class, aria-current and the options of a navigation",
+  "xaendar": {
+    "target": "browser",
+    "library": true
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@xaendar/core": "1.5.2",
+    "@xaendar/di": "1.5.2",
+    "@xaendar/router": "1.5.2"
+  }
+}

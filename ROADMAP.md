@@ -86,7 +86,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 2. ☑ Package `@xaendar/router` (browser, depends on `di`): matcher, `Router` provided through `@xaendar/di`, signals
    `url`, `path`, `params`, `query`, `hash`, `data`.
 3. ☑ Outlet: `<xd-router-outlet>`, nested outlets, lazy routes (`load`).
-4. ☑ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`.
+4. ☑ Links: the `navigate` event of the Navigation API, `router.isActive()` for the active class and `aria-current`;
+   `@@routerLink` of `@xaendar/router-directives` (a library of its own, peer of core and router) writing them.
 5. ☑ Guards and redirects: `canMatch`, `canActivate`, `canDeactivate` (functions, sync or async, answering
    `true`, `false` or a redirect, the services of the root through `context.inject`), `redirectTo`, the outcomes
    `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back the browser

@@ -7,7 +7,7 @@ paths:
 
 The built-in directives (`@@animation`, `@@innerHtml` with `sanitizeHtml`/`trustHtml`, `@@class`, `@@style`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`).
 
-## Build and specs (also `@xaendar/forms`)
+## Build and specs (also `@xaendar/forms` and `@xaendar/router-directives`)
 
 - A Xaendar library (`"xaendar": { "library": true }`), built after `core` with `xd build` from a temporary workspace (`dist/.xaendar-library-<folder>`). Its `tsconfig.json` leads `@xaendar/*` to the builds in `dist` (`skipLibCheck`: they declare the global `Signal` several times), so the editor needs `npm run build:projects` once; specs and `typecheck:projects` use `tsconfig.spec.json`/`tsconfig.typecheck.json` on the sources.
 - Specs run in the `directives` Vitest project, transpiled by `createBabelPlugin` as `xd test` does. `*.directive.ts` is out of the coverage (Babel's accessor setters are never called): put the behavior in `utils/`/`models/` and test it there.
