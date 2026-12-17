@@ -218,7 +218,7 @@ describe('prerenderCommand()', () => {
         if (path === '/old') return { html: '', status: 302, location: '/about' };
         if (path === '/gone') return { html: '<gone-page></gone-page>', status: 410 };
         if (path === '/broken') return { html: '', status: 503 };
-        if (['/', '/about', '/users/1', '/users/a%20b', '/old'].includes(path)) return { html: '<app-root>' + path + '</app-root>', title: path };
+        if (['/', '/about', '/users/1', '/users/a%20b', '/old'].includes(path) || path.startsWith('/users/')) return { html: '<app-root>' + path + '</app-root>', title: path };
         return { html: '<missing-page></missing-page>', status: NOT_FOUND };
       }
       const NOT_FOUND = globalThis.notFoundStatus ?? 404;
@@ -253,24 +253,41 @@ describe('prerenderCommand()', () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry('export const routes = [{ path: \'\' }, { path: \'**\' }];');
       (globalThis as { notFoundStatus?: number }).notFoundStatus = 200;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
       await prerenderCommand().parseAsync([], { from: 'user' });
 
       expect(existsSync(join(projectDir, 'dist', 'client', '404.html'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /__xd-not-found__ answers 200, not 404: another route than ** matches it, so / gets no 404.html.');
     });
 
-    it('writes the 404.html of each route holding a ** route, its parameters filled', async () => {
+    it('writes the 404.html of each route holding a ** route, its parameters filled once, each folder once', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry(`
-        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: '**' }];
-        export const prerenderParams = { '/:lang': () => [{ lang: 'it' }] };
+        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: 'users', children: [{ path: ':id' }, { path: '**' }] }, { path: '**' }];
+        export const prerenderParams = {
+          '/:lang': () => {
+            globalThis.langCalls = (globalThis.langCalls ?? 0) + 1;
+            return [{ lang: 'it' }, { lang: '..' }];
+          },
+          '/users/:id': () => [{ id: '1' }]
+        };
       `);
-      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const render = vi.fn<(url: string) => void>();
+      vi.spyOn(console, 'log').mockImplementation((message: string) => render(message));
       await prerenderCommand().parseAsync([], { from: 'user' });
 
       const client = join(projectDir, 'dist', 'client');
+      expect((globalThis as { langCalls?: number }).langCalls).toBe(1);
+      delete (globalThis as { langCalls?: number }).langCalls;
       expect(readFileSync(join(client, '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
       expect(readFileSync(join(client, 'it', '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
+      // /.. names the root, whose 404.html is written once
+      expect(render.mock.calls.filter(([message]) => message.startsWith('✔  /404 '))).toHaveLength(1);
+      // The page of /users/__xd-not-found__ is the one of :id
+      expect(existsSync(join(client, 'users', '404.html'))).toBe(false);
+      expect(warn).toHaveBeenCalledWith('⚠  /users/__xd-not-found__ answers 200, not 404: another route than ** matches it, so /users gets no 404.html.');
     });
 
     it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {

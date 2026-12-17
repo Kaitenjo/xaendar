@@ -47,15 +47,26 @@ export async function findPrerenderPaths(routes: readonly unknown[], params: Pre
   const patterns: string[][] = [];
   const notFoundPatterns: string[][] = [];
   collectPatterns(routes, [], patterns, notFoundPatterns);
+  // Each pattern is filled once: the paths holding a `**` route are the ones of their route, checked as pages
+  const filled = new Map<string, Promise<string[]>>();
+  const fillOnce = (segments: readonly string[]): Promise<string[]> => {
+    const pattern = `/${segments.join('/')}`;
+    let filling = filled.get(pattern);
+    if (!filling) {
+      filling = fillPattern(segments, params, skipped);
+      filled.set(pattern, filling);
+    }
+    return filling;
+  };
   for (const segments of patterns) {
-    for (const path of await fillPattern(segments, params, skipped)) {
+    for (const path of await fillOnce(segments)) {
       paths.add(path);
     }
   }
 
   for (const segments of notFoundPatterns) {
-    for (const path of await fillPattern(segments, params, skipped)) {
-      notFound.add(path === '/' ? '' : path);
+    for (const path of segments.length ? await fillOnce(segments) : ['']) {
+      notFound.add(path);
     }
   }
 

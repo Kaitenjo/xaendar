@@ -151,13 +151,23 @@ async function prerender(): Promise<void> {
     console.log(`✔  ${route} → ${file}`);
   }
 
-  // Each folder holds the page of its route too, checked above: inside of the build, never one of its files
+  // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
+  // files. A path the servers read as another one (`/en/..`) is rendered once, as the folder it names.
+  const folders = new Set<string>();
   for (const prefix of notFound) {
-    const file = resolve(clientDir, `.${toFilePath(prefix || '/')}`, '404.html');
-    const page = toRenderedPage(await render(`${prefix}${NOT_FOUND_PATH}`));
+    const folder = toSameOriginPath(prefix || '/').replace(/\/$/, '');
+    if (folders.has(folder)) {
+      continue;
+    }
+
+    folders.add(folder);
+    const file = resolve(clientDir, `.${toFilePath(folder || '/')}`, '404.html');
+    const page = toRenderedPage(await render(`${folder}${NOT_FOUND_PATH}`));
     if (page.status === 404) {
       await writePage(file, template, page, ssr.csp);
-      console.log(`✔  ${prefix}/404 → ${file}`);
+      console.log(`✔  ${folder}/404 → ${file}`);
+    } else {
+      console.warn(`⚠  ${folder}${NOT_FOUND_PATH} answers ${page.status ?? 200}, not 404: another route than ** matches it, so ${folder || '/'} gets no 404.html.`);
     }
   }
 }
