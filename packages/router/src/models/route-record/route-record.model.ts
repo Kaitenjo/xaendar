@@ -73,7 +73,7 @@ export class RouteRecord {
     this.route = route;
     this.parent = parent;
     this.segments = route.path.split('/').filter(Boolean);
-    this.children = route.children ? compileRoutes(route.children, this) : [];
+    this.children = route.children ? compileRoutes(route.children, this) : NONE;
     this.component = route.component;
     this.canMatch = route.canMatch ?? NONE;
     this.canActivate = route.canActivate ?? NONE;
