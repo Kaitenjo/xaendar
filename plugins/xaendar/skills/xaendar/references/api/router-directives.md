@@ -1,0 +1,30 @@
+# `@xaendar/router-directives`
+
+The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/core`, `@xaendar/di` and `@xaendar/router`: the router never depends on core). `npm install @xaendar/router-directives`.
+
+
+### RouterLinkDirective (template directive, `@@routerLink`)
+
+```html
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
+<nav>
+  <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
+  <a @@routerLink(to="/admin" activeClass="active")>Admin</a>
+  <a @@routerLink(to="/users/42" query="{ ({ tab: 'posts' }) }")>User 42</a>
+  <a @@routerLink(to="{ '/fr' + router.path() }" scroll="preserve")>Français</a>
+</nav>
+<tr @@routerLink(to="{ '/users/' + user.id }")>…</tr>
+```
+
+Angular's `routerLink` and `routerLinkActive` in one directive. Inputs:
+- `to` (`string | null`, `null` by default: no link): a path from the root of the application or `?…`/`#…`, as `router.navigate()` takes it;
+- `query`, `queryHandling`: as `router.href()`;
+- `data`, `replace`, `force`, `viewTransition`, `scroll` (`'auto' | 'preserve'`): as `router.navigate()`;
+- `activeClass` (`string | null`, none by default);
+- `exact` (`false`);
+- `ariaCurrent` (`'page'` by default, `null` for none).
+
+On `<a>`/`<area>` it writes `href` = `router.href(to, { query, queryHandling })` (base included). The router intercepts the click as for any link; modifier keys, `target` and `download` stay the browser's. Only `data`, `replace`, `force`, `viewTransition` or `scroll: 'preserve'` make a plain click call `router.navigate()` (a new tab opens the `href`, without them). On any other element: `role="link"`, `tabindex="0"`, click or `Enter` navigates, `Ctrl`/`Meta` + click opens a new window; prefer an `<a>`.
+
+`activeClass` is given while `router.isActive(to, { exact })`; `aria-current` only on the current page (always exact). A target `?…`/`#…` is never active. Everything is a `@HostAttribute` of a directive: an `href`, `class.x` or `aria-current` bound in the template wins (do not bind `href` next to `@@routerLink`). The router is injected from the element in `onInit` (`provideRoot` awaited first), so the server writes `href`, class and `aria-current`. A router not started (no Navigation API) leaves links to the browser; another element loads the page (`location.assign`). A navigation rejected (a guard throwing) goes to `reportError`.

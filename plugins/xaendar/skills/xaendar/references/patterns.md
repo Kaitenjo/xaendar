@@ -130,13 +130,16 @@ export const routes = defineRoutes([
 ```
 
 ```html
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
 <nav>
-  <a href="{router.href('/')}" aria-current="{router.isActive('/', { exact: true }) ? 'page' : null}">Home</a>
+  <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
+  <a href="{router.href('/about')}" class.active="{router.isActive('/about')}">About</a>
 </nav>
 <xd-router-outlet></xd-router-outlet>
 ```
 
-- Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
+- Links are plain `<a href>` (`router.href()` adds the base): the Navigation API intercepts them, no click listener. `@@routerLink` of `@xaendar/router-directives` writes the `href`, the active class and `aria-current` for you, and carries `data`/`replace`/`force`/`scroll="preserve"` (api/router-directives.md). Code navigates with `router.navigate(target, { data, force, replace, query, queryHandling })`.
 - The page stays while only its query, fragment, parameters or data change: read them from the router's signals, never once in `onInit`. Another route, or `force: true`, destroys it and creates a new one: state that must survive goes in a service.
 - Data that must not appear in the URL goes in `data` (structured-cloneable; kept by back, forward and reloads; absent for a link followed or an URL typed).
 - Guards are plain functions in arrays on the routes (no classes, no DI decorators): `canMatch` (`false` tries the next route: two pages on one path, feature flags), `canActivate` (login, roles), `canDeactivate(element, context)` (unsaved changes, with the page shown). They answer `true`, `false`, a target string or `{ path, options }`, at once or as a promise, and reach the services of the root with `context.inject(Token)`, after an `await` too (never `inject()` of `@xaendar/di`, never the providers of an element). A route moved: `{ path: 'people/:id', redirectTo: '/users/:id' }`.
