@@ -160,7 +160,6 @@
       "dependency-injection/initializers": "Initializers and rendering",
       "patterns/forms": "Forms",
       "patterns/async-data": "Async data",
-      "patterns/routing": "Routing",
       "patterns/router": "Router",
       "patterns/theming": "Theming",
       "patterns/lists": "Lists and CRUD",
@@ -2599,50 +2598,6 @@
           "td5": "Filter, sort, total",
           "td6": "<code>computed</code> over <code>items</code>",
           "td7": "Render"
-        }
-      },
-      "routing": {
-        "eyebrow": "Patterns",
-        "title": "Routing",
-        "lead": "Applications use the package <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>. A router is still small enough to see whole: one taking a few dozen lines has:",
-        "leadLi1": "a signal holding the path;",
-        "leadLi2": "a computed signal matching it against the routes;",
-        "leadLi3": "an <code>@switch</code> rendering the page of the route.",
-        "leadEnd": "This site is built that way.",
-        "aRouterInA": {
-          "title": "A router in a module",
-          "example1": "Pages, parameters and a back button",
-          "p1": "<code>router.ts</code> holds the state of the whole application: <code>path</code>, the history of the visited paths, and <code>route</code>, a computed signal matching the path against patterns such as <code>/users/:id</code>. Any component importing the module shares that state, with no injection: see <a href=\"/en/signals/shared-state\">Shared state</a>. The shell imports <code>path</code>, <code>route</code> and <code>canGoBack</code> in its template, and its attributes reading them are reactive.",
-          "p2": "The links keep their <code>href</code>, so they still work as links for the browser and for assistive technologies; a click listener calls <code>preventDefault()</code> and navigates instead. The active link gets <code>aria-current</code> through a <a href=\"/en/templates/conditional-bindings\">conditional binding</a>, and the stylesheet uses it.",
-          "p3": "The parameter of the user page reaches a component as an input. Going from user 1 to user 2 keeps the same component and changes the input; going to another route destroys it, along with its state."
-        },
-        "readingTheUrl": {
-          "title": "Reading the URL",
-          "p1": "The router of the example keeps the path in memory, because this site already uses the address bar. A real router reads it from the URL, so that pages can be bookmarked and the back button of the browser works. With the hash, the change is small:",
-          "p2": "The History API (<code>pushState</code> and <code>popstate</code>) works the same way, but the server must answer every path with the page of the application. <code>@xaendar/router</code> uses the Navigation API instead, with real paths: see <a href=\"/en/patterns/router\">Router</a>."
-        },
-        "edgeCases": {
-          "title": "Edge cases",
-          "callout1": {
-            "heading": "Pages loaded on demand",
-            "body": "A page component imported lazily shows nothing until its module is loaded: the inputs the template gives it meanwhile are kept by its element, and read once it is defined. See <a href=\"/en/components/registration\">Selectors and registration</a>."
-          },
-          "callout2": {
-            "heading": "State that survives navigation",
-            "body": "The <code>@switch</code> destroys the page it leaves. State that has to outlive a page, such as a filter or a draft, belongs in a module, like the router itself."
-          }
-        },
-        "summary": {
-          "title": "Summary",
-          "th1": "Piece",
-          "th2": "Tool",
-          "td1": "Current path",
-          "td2": "A module <code>signal</code>, written by <code>navigate</code> or by <code>hashchange</code>",
-          "td3": "Matching",
-          "td4": "A <code>computed</code> returning the route and its parameters",
-          "td5": "Rendering",
-          "td6": "Parameters",
-          "td7": "Inputs of the page components"
         }
       },
       "router": {

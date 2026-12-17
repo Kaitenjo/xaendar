@@ -231,7 +231,6 @@ export const NAV: readonly NavSection[] = [
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way'),
         page('patterns/async-data', 'fetch loading error abort race'),
-        page('patterns/routing', 'router hash navigation'),
         page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition'),
         page('patterns/theming', 'theme dark light css variables'),
         page('patterns/lists', 'table crud add remove')
