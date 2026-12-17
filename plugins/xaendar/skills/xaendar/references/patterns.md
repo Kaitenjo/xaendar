@@ -159,8 +159,9 @@ export const routes = defineRoutes([
 ]);
 ```
 
-- Not rendered on the server yet: a project with `ssr` renders the outlet empty there.
-- Without the package (a hash router in a few lines): a signal of `location.hash`, a `computed` matching it, an `@switch` rendering the page, as the Routing pattern of the site shows.
+- Head and scroll: `provideRouter(routes, { head })` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
+- On the server the outlet renders the page of the URL, with its status, title and head (ssr.md); `xd prerender` with `"prerender": true` writes every route, `prerenderParams` filling the `:name` segments. A guard loading data for the page (texts, a module) does not run again in the browser for the first URL, which reuses what the server decided: load what the first page reads before `provideRoot`. A page reading `window`, `document` or the layout in `onInit` goes in a `@client` block.
+- Specs: `installFakeNavigation(url)` of `@xaendar/router/testing` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes), …])` and `router.navigate(…)`.
 
 ## Rendering HTML
 
