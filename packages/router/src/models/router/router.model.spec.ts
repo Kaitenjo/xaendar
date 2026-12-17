@@ -322,6 +322,24 @@ describe('Router', () => {
     expect(router.params()).toEqual({ id: '5' });
   });
 
+  describe('href', () => {
+    it('reads the state only for a target or a query relative to the current URL', async () => {
+      const router = await start('/users/1?tab=a');
+      const runs = { path: 0, query: 0, merged: 0 };
+      // watched, as the binding of a link is: a computation nothing watches is computed again once any state changed
+      const other = new Signal.State(0);
+      const path = new Signal.Computed(() => (other.get(), runs.path++, router.href('/admin', { query: { q: 1 } })));
+      const query = new Signal.Computed(() => (runs.query++, router.href('?page=2')));
+      const merged = new Signal.Computed(() => (runs.merged++, router.href('/admin', { queryHandling: 'merge' })));
+      const kept = new Signal.Computed(() => router.href('/admin', { queryHandling: 'preserve' }));
+      new Signal.subtle.Watcher(() => undefined).watch(path, query, merged);
+      expect([path.get(), query.get(), merged.get(), kept.get()]).toEqual(['/admin?q=1', '/users/1?page=2', '/admin?tab=a', '/admin?tab=a']);
+      await router.navigate('/users/2?tab=b');
+      expect([path.get(), query.get(), merged.get(), kept.get()]).toEqual(['/admin?q=1', '/users/2?page=2', '/admin?tab=b', '/admin?tab=b']);
+      expect(runs).toEqual({ path: 1, query: 2, merged: 2 });
+    });
+  });
+
   describe('isActive', () => {
     it('tells the current path and the paths holding it, the query and the fragment ignored', async () => {
       const router = await start('/admin/users/5?tab=a');

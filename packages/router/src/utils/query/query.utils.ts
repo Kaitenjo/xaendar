@@ -4,13 +4,13 @@ import type { QueryInput } from '../../types/query-input.type';
 /**
  * Makes the query of a navigation from the current one, the target's and the `query` option (see {@link QueryHandling}).
  *
- * @param current - The current query.
+ * @param current - The current query, read only by `merge` and `preserve`.
  * @param target - The query of the target.
  * @param query - The parameters of the `query` option, winning over the target's.
  * @param handling - How the query is made, `replace` by default.
  * @returns The query of the navigation, a new object.
  */
-export function resolveQuery(current: URLSearchParams, target: URLSearchParams, query: QueryInput | undefined, handling: QueryHandling = 'replace'): URLSearchParams {
+export function resolveQuery(current: URLSearchParams | undefined, target: URLSearchParams, query: QueryInput | undefined, handling: QueryHandling = 'replace'): URLSearchParams {
   if (handling === 'preserve') {
     return new URLSearchParams(current);
   }

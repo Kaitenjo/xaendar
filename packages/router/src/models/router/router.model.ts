@@ -1082,7 +1082,10 @@ export class Router {
    * @returns The path, query and fragment of the URL (`/app/users/42?tab=posts`).
    */
   public href(target: string, options?: HrefOptions): string {
-    const { pathname, search, hash } = this._resolve(target, options, new URL(this._state.get().href));
+    // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
+    const first = target.charCodeAt(0);
+    const relative = first === 63 /* ? */ || first === 35 /* # */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
+    const { pathname, search, hash } = this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined);
     return pathname + search + hash;
   }
 
@@ -1126,12 +1129,13 @@ export class Router {
    *
    * @param target - The target, as `navigate` takes it.
    * @param options - The query added and its handling.
-   * @param current - The URL a query or a fragment is relative to, and whose query the handling starts from.
+   * @param current - The URL a query or a fragment is relative to, and whose query the handling starts from; none for a
+   *   path whose query owes nothing to it.
    * @returns The URL.
    * @throws {TypeError} For a target out of the application: an absolute URL, another origin (`//host`), a path climbing
    *   out of the base. A target an application takes from outside (a `returnTo` of the query) never leaves it.
    */
-  private _resolve(target: string, options: HrefOptions | undefined, current: URL): URL {
+  private _resolve(target: string, options: HrefOptions | undefined, current: URL | undefined): URL {
     const first = target.charCodeAt(0);
     let url: URL;
     if (first === 63 /* ? */ || first === 35 /* # */) {
@@ -1144,7 +1148,7 @@ export class Router {
       }
     }
 
-    url.search = resolveQuery(current.searchParams, url.searchParams, options?.query, options?.queryHandling).toString();
+    url.search = resolveQuery(current?.searchParams, url.searchParams, options?.query, options?.queryHandling).toString();
     return url;
   }
 
