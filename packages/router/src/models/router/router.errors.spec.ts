@@ -93,7 +93,8 @@ describe('Router errors', () => {
   it('handles the rejection of the preloads already called when a later one throws at once', async () => {
     const error = new Error('down');
     const unhandled = vi.fn();
-    process.on('unhandledRejection', unhandled);
+    const node = (globalThis as unknown as { process: { on(event: string, listener: () => void): void; off(event: string, listener: () => void): void } }).process;
+    node.on('unhandledRejection', unhandled);
     try {
       const routes: Route[] = [
         { path: '', component: HomePage },
@@ -105,7 +106,7 @@ describe('Router errors', () => {
       await new Promise(resolve => setTimeout(resolve));
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
-      process.off('unhandledRejection', unhandled);
+      node.off('unhandledRejection', unhandled);
     }
   });
 
