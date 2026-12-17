@@ -551,6 +551,10 @@ export function resetRoot(): void {
  * them again (see {@link provideInitializer}). The values a provider received (`value`) or took from another token
  * (`existing`) are not disposed of.
  *
+ * The values of a node are disposed of from the last provider of its list to the first, whatever the order they were
+ * created in: list a provider after the ones its value injects, so that it is disposed of before them. The values of
+ * the root are disposed of in the order they were created.
+ *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again.
  *
