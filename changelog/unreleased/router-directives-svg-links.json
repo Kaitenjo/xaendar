@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router-directives"],
+  "en": "`@@routerLink` on an `<a>` of SVG writes its `href` and leaves it to the browser as an `<a>` of HTML, in the browser as on the server: the server wrote an `href` the hydration then removed, turning the link into an element with `role=\"link\"`.",
+  "it": "`@@routerLink` su un `<a>` di SVG scrive il suo `href` e lo lascia al browser come un `<a>` di HTML, nel browser come sul server: il server scriveva un `href` che l'idratazione poi rimuoveva, trasformando il link in un elemento con `role=\"link\"`."
+}

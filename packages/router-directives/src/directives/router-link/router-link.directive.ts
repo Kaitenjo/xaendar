@@ -8,9 +8,9 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  * Makes the element it is applied to a link to a route of the `Router` of `@xaendar/router`, the equivalent of
  * `routerLink` and `routerLinkActive` of Angular.
  *
- * On an `<a>` (or an `<area>`) it writes the `href` of the target, base of the application included (`router.href()`),
- * with the query given: the link opens in a new tab, is copied and crawled as any other, and the router intercepts its
- * navigation in the page. The options a link cannot carry (`data`, `replace`, `force`, `viewTransition`,
+ * On an `<a>` (an `<area>`, an `<a>` of SVG) it writes the `href` of the target, base of the application included
+ * (`router.href()`), with the query given: the link opens in a new tab, is copied and crawled as any other, and the
+ * router intercepts its navigation in the page. The options a link cannot carry (`data`, `replace`, `force`, `viewTransition`,
  * `scroll: 'preserve'`) make a plain click navigate through `router.navigate()`; a click with a modifier key, a `target`
  * or a `download` stays the browser's. Any other element gets `role="link"` and `tabindex="0"`, and navigates on a click
  * or `Enter` as a link does (a new tab or window with `Ctrl`, `Meta`, `Shift` or the middle button), leaving to a

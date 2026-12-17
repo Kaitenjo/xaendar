@@ -7,10 +7,11 @@ describe('isLinkElement', () => {
     expect(isLinkElement(document.createElement('a'))).toBe(true);
     expect(isLinkElement(document.createElement('area'))).toBe(true);
     expect(isLinkElement(document.createElement('button'))).toBe(false);
-    expect(isLinkElement({ localName: 'a', namespaceURI: null } as Element)).toBe(true);
   });
 
-  it('leaves out the links of SVG, which have no href to write', () => {
-    expect(isLinkElement(document.createElementNS('http://www.w3.org/2000/svg', 'a'))).toBe(false);
+  it('tells the links of SVG, which the browser follows alike, and the elements of the server, which have no namespace', () => {
+    expect(isLinkElement(document.createElementNS('http://www.w3.org/2000/svg', 'a'))).toBe(true);
+    expect(isLinkElement(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))).toBe(false);
+    expect(isLinkElement({ localName: 'a' } as Element)).toBe(true);
   });
 });

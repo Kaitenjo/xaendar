@@ -69,7 +69,7 @@ export type RouterLinkInputs = {
  */
 export class RouterLink {
   /**
-   * Whether the element is a link of HTML, which has an `href`.
+   * Whether the element is a link, which has an `href` (`<a>`, of HTML or SVG, or `<area>`).
    */
   private readonly _link: boolean;
 
