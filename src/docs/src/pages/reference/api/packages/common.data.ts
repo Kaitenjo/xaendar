@@ -218,9 +218,20 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
     {
       name: 'scanElements',
       kind: 'function',
-      signature: 'function scanElements(html: string): ScannedElement[]',
+      signature: 'function scanElements(html: string, options?: ScanOptions): ScannedElement[]',
       members: [
-        { name: 'html', group: 'parameters', signature: 'html: string' }
+        { name: 'html', group: 'parameters', signature: 'html: string' },
+        { name: 'options', group: 'parameters', signature: 'options?: ScanOptions' }
+      ]
+    },
+    {
+      name: 'ScanOptions',
+      kind: 'type',
+      signature: `type ScanOptions = {
+  readonly scripting?: boolean;
+}`,
+      members: [
+        { name: 'scripting', group: 'options', signature: 'readonly scripting?: boolean' }
       ]
     },
     {

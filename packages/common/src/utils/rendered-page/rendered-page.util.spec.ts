@@ -110,6 +110,23 @@ describe('fillPageTemplate() head', () => {
       .toBe('<link href="/x">');
   });
 
+  it('writes into the real end of the head, never into a script, a comment or a noscript', () => {
+    const head = '<html><head><script>var s = "</head>";</script><!-- </head> --><noscript><link rel="canonical" href="/n"></noscript><title>A</title>';
+    expect(fillPageTemplate(`${head}</head><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><script>var s = "</head>";</script><!-- </head> --><noscript><link rel="canonical" href="/n"></noscript><title>B</title>'
+        + '<link rel="canonical" href="/a"></head><body></body></html>');
+    expect(fillPageTemplate(`<html><head><script>"</head>"</script></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'B' }))
+      .toBe('<html><head><script>"</head>"</script><title>B</title></head><body></body></html>');
+  });
+
+  it('writes nothing past a comment left open, and a title without end tag up to the end', () => {
+    expect(fillPageTemplate('<html><head><meta charset="utf-8"><!-- open', OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><meta charset="utf-8"><!-- open');
+    expect(fillPageTemplate('<html><head><title>A', OUTLET, { html: '', title: 'B' })).toBe('<html><head><title>B</title>');
+    expect(fillPageTemplate(`<html><head><meta name="description" content="Old"><body><meta name="description" content="Body">${OUTLET}`, OUTLET, { html: '', meta: [{ name: 'description', content: 'New' }, { name: 'author', content: 'A' }] }))
+      .toBe('<html><head><meta name="description" content="New"><body><meta name="description" content="Body">');
+  });
+
   it('writes nothing for empty links and metas', () => {
     expect(fillPageTemplate(head, OUTLET, { html: '', links: [], meta: [] })).toBe(head.replace(OUTLET, ''));
   });

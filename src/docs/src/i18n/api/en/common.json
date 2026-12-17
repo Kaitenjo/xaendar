@@ -219,7 +219,15 @@
     "summary": "Reads the elements of an HTML page as the parser does, in order, as far as their start tags go: names, attributes, indexes.",
     "description": "<p>Comments and end tags are passed over, and the doctype is kept as <code>!doctype</code>. An attribute value may hold any character, a <code>&gt;</code> or another attribute written as text, and a tag is named by its whole name: <code>&lt;style-guide&gt;</code> is no <code>&lt;style&gt;</code>. The text of a raw-text element (a <code>&lt;script&gt;</code>, a <code>&lt;style&gt;</code>, a <code>&lt;title&gt;</code>, a <code>&lt;textarea&gt;</code>…) runs up to its end tag, and a tag the page ends in is dropped. A regular expression would take what a comment or an attribute value holds for an element.</p><p><a href=\"#/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> reads the head of the template with it, and <code>xd prerender</code> the inline scripts and styles a <code>Content-Security-Policy</code> allows.</p>",
     "members": {
-      "html": "<p>The page.</p>"
+      "html": "<p>The page.</p>",
+      "options": "<p>Whether the page is read as a browser running scripts parses it.</p>"
+    }
+  },
+  "ScanOptions": {
+    "summary": "The options of <a href=\"#/en/reference/api/common/scanElements\"><code>scanElements()</code></a>.",
+    "description": "<p><code>scripting</code> reads the page as a browser running scripts parses it: the text of a <code>&lt;noscript&gt;</code> is then text, never elements. Without, the elements are the ones a browser without scripts reads too, the ones a <code>Content-Security-Policy</code> must allow.</p>",
+    "members": {
+      "scripting": "<p>Whether the text of a <code>&lt;noscript&gt;</code> is text; <code>false</code> by default.</p>"
     }
   },
   "ScannedElement": {

@@ -60,6 +60,12 @@ describe('scanElements()', () => {
     ]);
   });
 
+  it('reads the text of a noscript as text with scripting, as elements without', () => {
+    const html = '<noscript><link rel="canonical"></noscript><p>';
+    expect(scan(html)).toEqual([{ name: 'noscript', attributes: {} }, { name: 'link', attributes: { rel: 'canonical' } }, { name: 'p', attributes: {} }]);
+    expect(scanElements(html, { scripting: true }).map(({ name, text }) => [name, text])).toEqual([['noscript', '<link rel="canonical">'], ['p', undefined]]);
+  });
+
   it('drops a tag the page ends in', () => {
     expect(scan('<p><a href="x')).toEqual([{ name: 'p', attributes: {} }]);
     expect(scan('<p><a href')).toEqual([{ name: 'p', attributes: {} }]);

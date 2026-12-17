@@ -5,6 +5,22 @@
 const RAW_TEXT_ELEMENTS = new Map(['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'].map(name => [name, new RegExp(`</${name}[\\s/>]`, 'gi')]));
 
 /**
+ * The end tag of a `<noscript>`, whose text a browser running scripts reads as text.
+ */
+const NOSCRIPT_END = /<\/noscript[\s/>]/gi;
+
+/**
+ * The options of {@link scanElements}.
+ */
+export type ScanOptions = {
+  /**
+   * Whether the page is read as a browser running scripts parses it: the text of a `<noscript>` is then text, never
+   * elements. `false` by default, the elements a browser without scripts reads too.
+   */
+  readonly scripting?: boolean;
+};
+
+/**
  * The characters ending the name of a tag.
  */
 const NAME_END = /[\s/>]/g;
@@ -83,14 +99,15 @@ export type ScannedElement = {
  * (named `!doctype`): comments and end tags are passed over, an attribute value may hold any character (a `>`, another
  * attribute written as text), a tag is named by its whole name (`<style-guide>` is no `<style>`), and the text of a
  * raw-text element (a `<script>`, a `<style>`, a `<textarea>`…) runs up to its end tag, or to the end of the page
- * without one; a tag the page ends in is dropped. A regular expression matching the elements would take what a comment
+ * without one, as the one of a `<noscript>` with `scripting`; a tag the page ends in is dropped. A regular expression matching the elements would take what a comment
  * or an attribute value holds for an element, and a custom element whose name starts with `style-` or `script-` for an
  * inline one.
  *
  * @param html - The page.
+ * @param options - Whether the page is read as a browser running scripts parses it.
  * @returns Its elements, with their attributes and their indexes in the page.
  */
-export function scanElements(html: string): ScannedElement[] {
+export function scanElements(html: string, options?: ScanOptions): ScannedElement[] {
   const elements = new Array<ScannedElement>();
   let index = 0;
   while ((index = html.indexOf('<', index)) !== -1) {
@@ -128,7 +145,7 @@ export function scanElements(html: string): ScannedElement[] {
       break;
     }
 
-    const endTag = RAW_TEXT_ELEMENTS.get(name);
+    const endTag = name === 'noscript' && options?.scripting ? NOSCRIPT_END : RAW_TEXT_ELEMENTS.get(name);
     if (!endTag) {
       elements.push({ name, attributes, start, end: index });
       continue;

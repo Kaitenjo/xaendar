@@ -219,7 +219,15 @@
     "summary": "Legge gli elementi di una pagina HTML come fa il parser, in ordine, fin dove arrivano i loro tag di apertura: nomi, attributi, indici.",
     "description": "<p>Commenti e tag di chiusura vengono saltati, e il doctype viene tenuto come <code>!doctype</code>. Il valore di un attributo può contenere qualunque carattere, un <code>&gt;</code> o un altro attributo scritto come testo, e un tag è identificato dal suo nome intero: <code>&lt;style-guide&gt;</code> non è uno <code>&lt;style&gt;</code>. Il testo di un elemento di testo grezzo (uno <code>&lt;script&gt;</code>, uno <code>&lt;style&gt;</code>, un <code>&lt;title&gt;</code>, una <code>&lt;textarea&gt;</code>…) arriva fino al suo tag di chiusura, e un tag in cui la pagina finisce viene scartato. Un'espressione regolare scambierebbe per un elemento ciò che contiene un commento o il valore di un attributo.</p><p><a href=\"#/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> legge con essa l'head del template, e <code>xd prerender</code> gli script e gli stili inline che una <code>Content-Security-Policy</code> consente.</p>",
     "members": {
-      "html": "<p>La pagina.</p>"
+      "html": "<p>La pagina.</p>",
+      "options": "<p>Se la pagina viene letta come la interpreta un browser che esegue script.</p>"
+    }
+  },
+  "ScanOptions": {
+    "summary": "Le opzioni di <a href=\"#/it/reference/api/common/scanElements\"><code>scanElements()</code></a>.",
+    "description": "<p><code>scripting</code> legge la pagina come la interpreta un browser che esegue script: il testo di un <code>&lt;noscript&gt;</code> è allora testo, mai elementi. Senza, gli elementi sono quelli che legge anche un browser senza script, quelli che una <code>Content-Security-Policy</code> deve consentire.</p>",
+    "members": {
+      "scripting": "<p>Se il testo di un <code>&lt;noscript&gt;</code> è testo; <code>false</code> per impostazione predefinita.</p>"
     }
   },
   "ScannedElement": {

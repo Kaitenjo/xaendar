@@ -86,14 +86,9 @@ type Edit = {
 };
 
 /**
- * The title of a template, its first `<title>` element.
+ * The end tag of the head, at the index it is looked for: `</head` followed by whitespace, `/` or `>`.
  */
-const TITLE = /<title(?:\s[^>]*)?>[\s\S]*?<\/title\s*>/i;
-
-/**
- * The end of the head of a template, before which a title is written when the template has none.
- */
-const HEAD_END = /<\/head\s*>/i;
+const HEAD_END_TAG = /<\/head[\s/>]/iy;
 
 /**
  * Gives the page a server entry renders, from its result: a string is the HTML of a page answering 200.
@@ -131,12 +126,7 @@ export function isRedirectPage(page: RenderedPage): page is RenderedPage & { rea
 export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
   let document = template;
   if (page.title !== undefined) {
-    const title = `<title>${escapeText(page.title)}</title>`;
-    if (TITLE.test(document)) {
-      document = document.replace(TITLE, () => title);
-    } else {
-      document = document.replace(HEAD_END, end => `${title}${end}`);
-    }
+    document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
   }
 
   if (page.lang !== undefined || page.links?.length || page.meta?.length) {
@@ -157,9 +147,7 @@ export function fillPageTemplate(template: string, outlet: string, page: Rendere
  * @returns The template with the head of the page.
  */
 function writeHead(template: string, page: RenderedPage): string {
-  const elements = scanElements(template);
-  const body = elements.findIndex(element => element.name === 'body');
-  const head = body === -1 ? elements : elements.slice(0, body);
+  const { head, end: headEnd } = readHead(template);
   const edits = new Array<Edit>();
   const html = head.find(element => element.name === 'html');
   if (page.lang !== undefined && html) {
@@ -196,13 +184,91 @@ function writeHead(template: string, page: RenderedPage): string {
       : undefined);
   }
 
+  if (added.length && headEnd !== -1) {
+    edits.push({ start: headEnd, end: headEnd, text: added.join('') });
+  }
+
   let document = template;
   // From the end, so that each edit leaves the indexes of the ones before it as they are
   for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) {
     document = `${document.slice(0, start)}${text}${document.slice(end)}`;
   }
 
-  return added.length ? document.replace(HEAD_END, end => `${added.join('')}${end}`) : document;
+  return document;
+}
+
+/**
+ * Writes the title of a page into a template, in place of the `<title>` of its head, else before its `</head>`, else
+ * nowhere.
+ *
+ * @param template - The template.
+ * @param title - The `<title>` element of the page.
+ * @returns The template with the title of the page.
+ */
+function writeTitle(template: string, title: string): string {
+  const { head, end } = readHead(template);
+  const element = head.find(candidate => candidate.name === 'title');
+  if (element) {
+    // Its text runs up to its end tag, or to the end of the template without one
+    const close = template.indexOf('>', element.end + element.text!.length);
+    return `${template.slice(0, element.start)}${title}${template.slice(close === -1 ? template.length : close + 1)}`;
+  }
+
+  return end === -1 ? template : `${template.slice(0, end)}${title}${template.slice(end)}`;
+}
+
+/**
+ * Reads the head of a template as a browser running scripts parses it (a `<noscript>` holding text, see
+ * {@link scanElements}): its elements, the ones before its `</head>` (else before its `<body>`, else all), and the index
+ * of that end tag, looked for between the elements only, never in a comment or in the text of a `<script>`.
+ *
+ * @param template - The template.
+ * @returns The elements of the head and the index of its end tag, `-1` without one.
+ */
+function readHead(template: string): { readonly head: readonly ScannedElement[], readonly end: number } {
+  const elements = scanElements(template, { scripting: true });
+  for (let i = 0; i < elements.length && elements[i].name !== 'body'; i++) {
+    const { end, text } = elements[i];
+    const found = findHeadEnd(template, end + (text?.length ?? 0), elements[i + 1]?.start ?? template.length);
+    if (found !== -1) {
+      return { head: elements.slice(0, i + 1), end: found };
+    }
+  }
+
+  const body = elements.findIndex(element => element.name === 'body');
+  return { head: body === -1 ? elements : elements.slice(0, body), end: -1 };
+}
+
+/**
+ * Looks for the end tag of the head between two elements, where only text, comments and end tags lie.
+ *
+ * @param template - The template.
+ * @param from - The index after an element and its text.
+ * @param to - The index of the next element.
+ * @returns The index of `</head>`, `-1` when there is none.
+ */
+function findHeadEnd(template: string, from: number, to: number): number {
+  let index = from;
+  while ((index = template.indexOf('<', index)) !== -1 && index < to) {
+    if (template.startsWith('<!--', index)) {
+      const close = template.indexOf('-->', index + 4);
+      if (close === -1) {
+        return -1;
+      }
+
+      index = close + 3;
+      continue;
+    }
+
+    HEAD_END_TAG.lastIndex = index;
+    if (HEAD_END_TAG.test(template)) {
+      return index;
+    }
+
+    index++;
+  }
+
+  return -1;
 }
 
 /**
