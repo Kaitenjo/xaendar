@@ -14,7 +14,8 @@ The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/cor
   <a @@routerLink(to="/users/42" query="{ ({ tab: 'posts' }) }")>User 42</a>
   <a @@routerLink(to="{ '/fr' + router.path() }" scroll="preserve")>Français</a>
 </nav>
-<tr @@routerLink(to="{ '/users/' + user.id }")>…</tr>
+<a @@routerLink(to="?" query="{ ({ page: page() + 1 }) }" queryHandling="merge")>Next page</a>
+<div class="card" @@routerLink(to="{ '/users/' + user.id }")>…<button (click)="follow(user)">Follow</button></div>
 ```
 
 Angular's `routerLink` and `routerLinkActive` in one directive. Inputs:
@@ -27,4 +28,4 @@ Angular's `routerLink` and `routerLinkActive` in one directive. Inputs:
 
 On `<a>`/`<area>` it writes `href` = `router.href(to, { query, queryHandling })` (base included). The router intercepts the click as for any link; modifier keys, `target` and `download` stay the browser's. Only `data`, `replace`, `force`, `viewTransition` or `scroll: 'preserve'` make a plain click call `router.navigate()` (a new tab opens the `href`, without them). On any other element: `role="link"`, `tabindex="0"`, click or `Enter` navigates as a link does (`Ctrl`/`Meta`/`Shift` or the middle button open a new tab or window, `Alt` does nothing), events from a control inside it (button, field, link, `[tabindex]`) stay that control's; prefer an `<a>`.
 
-`activeClass` is given while `router.isActive(to, { exact })`; `aria-current` only on the current page (always exact). A target `?…`/`#…` is never active. Everything is a `@HostAttribute` of a directive: an `href`, `class.x` or `aria-current` bound in the template wins (do not bind `href` next to `@@routerLink`). The router is injected from the element in `onInit` (`provideRoot` awaited first), so the server writes `href`, class and `aria-current`. A router not started (no Navigation API) leaves links to the browser; another element loads the page (`location.assign`). A navigation rejected (a guard throwing) goes to `reportError`.
+`activeClass` is given while `router.isActive(to, { exact })`; `aria-current` only on the current page (always exact). A target `?…`/`#…` is never active, and the query is ignored: a link changing only the query (a next page) targets `?` (`to="?" query=… queryHandling="merge"`), never `router.path()`, which would mark it as the current page. On an element that is no link, prefer one with no role of its own (a `<div>` card, not a `<tr>`/`<li>`, whose table or list semantics `role="link"` would erase), or an `<a>` inside it. Everything is a `@HostAttribute` of a directive: an `href`, `class.x` or `aria-current` bound in the template wins (do not bind `href` next to `@@routerLink`). The router is injected from the element in `onInit` (`provideRoot` awaited first), so the server writes `href`, class and `aria-current`. A router not started (no Navigation API) leaves links to the browser; another element loads the page (`location.assign`). A navigation rejected (a guard throwing) goes to `reportError`.

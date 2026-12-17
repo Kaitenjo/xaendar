@@ -1,7 +1,7 @@
 @import { RouterLinkDirective } from '@xaendar/router-directives'
 
 <!-- options.xd.component.html: options a link cannot carry, applied by router.navigate() on a plain click -->
-<a @@routerLink(to="{ router.path() }" query="{ ({ page: page() + 1 }) }" queryHandling="merge" replace="{true}")>Next page</a>
+<a @@routerLink(to="?" query="{ ({ page: page() + 1 }) }" queryHandling="merge" replace="{true}")>Next page</a>
 <a @@routerLink(to="{ '/fr' + router.path() }" scroll="preserve")>Français</a>
 <a @@routerLink(to="/cart" data="{ ({ from: 'product' }) }")>Cart</a>
-<a @@routerLink(to="{ router.path() }" force="{true}")>Reload the page</a>
+<a @@routerLink(to="?" queryHandling="preserve" force="{true}")>Reload the page</a>

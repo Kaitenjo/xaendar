@@ -23,11 +23,11 @@
       },
       "options": {
         "title": "The options of a navigation",
-        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> and <code>scroll: 'preserve'</code> cannot be written into an <code>href</code>: with one of them a plain click is prevented and <code>router.navigate()</code> applies them. A click opening a new tab still opens the <code>href</code>, without them.</p>"
+        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> and <code>scroll: 'preserve'</code> cannot be written into an <code>href</code>: with one of them a plain click is prevented and <code>router.navigate()</code> applies them. A click opening a new tab still opens the <code>href</code>, without them. A link changing only the query, as a next page, targets <code>?</code> with <code>queryHandling: 'merge'</code>: the active class and <code>aria-current</code> ignore the query, so a link to <code>router.path()</code> would be marked as the current page, while a target <code>?…</code> is never active.</p>"
       },
       "elements": {
         "title": "An element that is no link",
-        "body": "<p>On any other element the directive writes no <code>href</code> but <code>role=\"link\"</code> and <code>tabindex=\"0\"</code>, and navigates on a click or <code>Enter</code> as a link does: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> or the middle button open the target in a new tab or window, and a button, a field or a link inside the element keeps its own clicks and keys. Prefer an <code>&lt;a&gt;</code> wherever one fits: a link of HTML is copied, opened and crawled by itself.</p>"
+        "body": "<p>On any other element the directive writes no <code>href</code> but <code>role=\"link\"</code> and <code>tabindex=\"0\"</code>, and navigates on a click or <code>Enter</code> as a link does: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> or the middle button open the target in a new tab or window, and a button, a field or a link inside the element keeps its own clicks and keys. Choose an element with no role of its own, as a card: <code>role=\"link\"</code> would erase the meaning of a row of a table or of an item of a list, for which an <code>&lt;a&gt;</code> inside fits better. Prefer an <code>&lt;a&gt;</code> wherever one fits: a link of HTML is copied, opened and crawled by itself.</p>"
       },
       "server": {
         "title": "On the server and without the Navigation API",

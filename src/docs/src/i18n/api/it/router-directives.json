@@ -23,11 +23,11 @@
       },
       "options": {
         "title": "Le opzioni di una navigazione",
-        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> e <code>scroll: 'preserve'</code> non si possono scrivere in un <code>href</code>: con una di esse un click semplice viene annullato e <code>router.navigate()</code> le applica. Un click che apre una nuova scheda apre comunque l’<code>href</code>, senza di esse.</p>"
+        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> e <code>scroll: 'preserve'</code> non si possono scrivere in un <code>href</code>: con una di esse un click semplice viene annullato e <code>router.navigate()</code> le applica. Un click che apre una nuova scheda apre comunque l’<code>href</code>, senza di esse. Un link che cambia solo la query, come una pagina successiva, ha come target <code>?</code> con <code>queryHandling: 'merge'</code>: la classe attiva e <code>aria-current</code> ignorano la query, quindi un link a <code>router.path()</code> verrebbe marcato come la pagina corrente, mentre un target <code>?…</code> non è mai attivo.</p>"
       },
       "elements": {
         "title": "Un elemento che non è un link",
-        "body": "<p>Su qualsiasi altro elemento la direttiva non scrive un <code>href</code> ma <code>role=\"link\"</code> e <code>tabindex=\"0\"</code>, e naviga con un click o con <code>Invio</code> come un link: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> o il tasto centrale aprono il target in una nuova scheda o finestra, e un pulsante, un campo o un link dentro l’elemento tiene i suoi click e i suoi tasti. Preferisci un <code>&lt;a&gt;</code> ovunque vada bene: un link HTML si copia, si apre e viene indicizzato da solo.</p>"
+        "body": "<p>Su qualsiasi altro elemento la direttiva non scrive un <code>href</code> ma <code>role=\"link\"</code> e <code>tabindex=\"0\"</code>, e naviga con un click o con <code>Invio</code> come un link: <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> o il tasto centrale aprono il target in una nuova scheda o finestra, e un pulsante, un campo o un link dentro l’elemento tiene i suoi click e i suoi tasti. Scegli un elemento senza un ruolo proprio, come una card: <code>role=\"link\"</code> cancellerebbe il significato di una riga di una tabella o di un elemento di una lista, per cui va meglio un <code>&lt;a&gt;</code> al suo interno. Preferisci un <code>&lt;a&gt;</code> ovunque vada bene: un link HTML si copia, si apre e viene indicizzato da solo.</p>"
       },
       "server": {
         "title": "Sul server e senza Navigation API",
