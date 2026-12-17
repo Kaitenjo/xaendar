@@ -2,9 +2,12 @@ import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Route } from '../../types/route.type';
-import type { RouterOptions } from '../../types/router-options.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withHead } from '../../features/head/head.feature';
+import { withTitle } from '../../features/title/title.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router, START, VIEWS } from './router.model';
 
@@ -65,13 +68,13 @@ const documents = new Array<ServerDocument>();
  *   options of the router.
  * @returns The document, its page and its router.
  */
-async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, providers?: readonly unknown[], router?: RouterOptions, routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
+async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, providers?: readonly unknown[], features?: readonly RouterFeature[], routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
   const served: ServerPage = { url, base: options.base ?? '/', signal: options.signal, state: {}, status: options.status };
   const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
   documents.push(document);
   // each page is its own request: the root gets the providers of its table
   resetRoot();
-  provideRoot([...provideRouter(options.routes ?? ROUTES, options.router), ...(options.providers ?? [])] as never);
+  provideRoot([...provideRouter(options.routes ?? ROUTES, withGuards(), ...(options.features ?? [])), ...(options.providers ?? [])] as never);
   await (globalThis as unknown as Record<symbol, (node: object, run: (fn: () => unknown) => unknown) => unknown>)[CONNECTED](document, fn => fn());
   return { document, page: served, router: inject(document as unknown as Node, Router) };
 }
@@ -93,7 +96,7 @@ describe('Router on the server', () => {
   it('renders the route of the request, answering 200 with its title, without a document nor a Navigation API', async () => {
     expect(typeof document).toBe('undefined');
 
-    const { page: served, router } = await render('/users/7?tab=orders', { router: { title: title => `${title} · Shop` } });
+    const { page: served, router } = await render('/users/7?tab=orders', { features: [withTitle(title => `${title} · Shop`)] });
 
     expect(router.path()).toBe('/users/7');
     expect(router.params()).toEqual({ id: '7' });
@@ -104,14 +107,14 @@ describe('Router on the server', () => {
   });
 
   it('writes the head of the page, leaving what it does not give', async () => {
-    const { page: served } = await render('/users/7', { router: { head: ({ path, params }) => ({
+    const { page: served } = await render('/users/7', { features: [withHead(({ path, params }) => ({
       lang: 'it',
       links: [{ rel: 'canonical', href: `https://shop.example${path}` }],
       meta: [{ name: 'description', content: `User ${params.id}` }]
-    }) } });
+    }))] });
     expect(served).toMatchObject({ lang: 'it', links: [{ rel: 'canonical', href: 'https://shop.example/users/7' }], meta: [{ name: 'description', content: 'User 7' }] });
 
-    const { page: partial } = await render('/', { router: { head: () => ({}) } });
+    const { page: partial } = await render('/', { features: [withHead(() => ({}))] });
     expect(partial).not.toHaveProperty('lang');
     expect(partial).not.toHaveProperty('links');
     expect(partial).not.toHaveProperty('meta');

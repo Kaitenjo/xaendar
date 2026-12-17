@@ -71,7 +71,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 **Design** (decided with the owner, 2026-12-15).
 - `@xaendar/router` depends on `@xaendar/di`, never on `core`: its state is made of the global TC39 `Signal.State` and
   `Signal.Computed` (installed by `loadSignals()`), exposed as callable getters as core's signals are.
-- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes)` spread into `provideRoot`.
+- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes, ...features)` spread into `provideRoot`; each part beyond matching and navigating is a feature bundled only when given (`withGuards()`, `withAnnouncer()`, `withErrorComponent()`, `withTitle()`, `withHead()`, `withViewTransitions()`).
 - The Navigation API only (Baseline 2026): its `navigate` event intercepts the links, back/forward and the reloads,
   scroll and focus included; no History API fallback, no hash mode (real paths only).
 - A routed component reads `router.params()`, `router.query()`, `router.data()`: a change of query or of path params
@@ -99,11 +99,11 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    its data arriving) with item 2 (`resource`); a `prefetch` loading the code and the preloads of a link ahead, on
    hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively).
    ☑ The navigation state and the page around it: `router.navigating()` while guards, preloads and lazy routes run;
-   error pages (`errorComponent` per route, the innermost winning, or `RouterOptions.errorComponent`; `router.error()`,
+   error pages (`errorComponent` per route, the innermost winning, or `withErrorComponent()`; `router.error()`,
    the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back, forward and reloads, a
    fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
    (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
-   (`viewTransitions`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
+   (`withViewTransitions()`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
    Queued, after the owner's review: typed matching and search (a `matcher` per segment or regular expressions,
    optional segments, parameters parsed and validated, typed `href()`/`navigate()` from the table, the query as a
    typed schema); loading ahead and per route (a `prefetch` of the code and preloads on hover or on visibility,
@@ -119,7 +119,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    redirect pages and `404.html`.
 7. ☑ The docs site on it: `/<lang>/<page>` URLs, every page prerendered in its language (`prerenderParams`, the
    symbols of the API reference included, `404.html`), its texts loaded by `canMatch` guards, its head from
-   `RouterOptions.head` (with `lang`, links and metas written into `RenderedPage` by `fillPageTemplate`), the switch of
+   `withHead()` (with `lang`, links and metas written into `RenderedPage` by `fillPageTemplate`), the switch of
    language keeping the scroll (`scroll: 'preserve'`), its specs on `@xaendar/router/testing`, the links of old
    (`#/…`) and `/` redirected by an inline script, Cloudflare serving the paths (`drop-trailing-slash`, `404-page`).
    The mini-router page `patterns/routing` is removed.

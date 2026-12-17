@@ -82,8 +82,8 @@ export class RouterLinkDirective extends CustomDirective<HTMLElement> {
   public accessor force!: InputSignal<boolean>;
 
   /**
-   * Whether the navigation runs in a view transition, `undefined` (the default) for what `RouterOptions.viewTransitions`
-   * says.
+   * Whether the navigation runs in a view transition, `undefined` (the default) for what `withViewTransitions()`
+   * says: the router animates only with that feature.
    */
   @Property<InputSignal<boolean | undefined>>(undefined)
   public accessor viewTransition!: InputSignal<boolean | undefined>;

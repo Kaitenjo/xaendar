@@ -4,7 +4,11 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import type { RouterOptions } from '../../types/router-options.type';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withHead } from '../../features/head/head.feature';
+import { withTitle } from '../../features/title/title.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
+import { withAnnouncer } from '../../features/announcer/announcer.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -34,10 +38,10 @@ let navigation: FakeNavigation;
  * @param options - The options of the router.
  * @returns The router.
  */
-async function start(path = '/', options?: RouterOptions): Promise<Router> {
+async function start(path = '/', ...features: readonly RouterFeature[]): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(ROUTES, options));
+  await provideRoot(provideRouter(ROUTES, withGuards(), ...features));
   return inject(document, Router);
 }
 
@@ -92,7 +96,7 @@ describe('Router titles', () => {
   });
 
   it('makes the document title with the title option, announcing it', async () => {
-    const router = await start('/', { title: title => `${title} · Shop` });
+    const router = await start('/', withTitle(title => `${title} · Shop`), withAnnouncer());
     expect(document.title).toBe('Home · Shop');
     await router.navigate('/users');
     expect(router.title()).toBe('Users');
@@ -108,7 +112,7 @@ describe('Router head', () => {
    * @returns Their HTML.
    */
   const headHtml = (): string => Array.from(document.head.children).filter(element => element.localName !== 'title').map(element => element.outerHTML).join('');
-  const head: RouterOptions['head'] = ({ path, params, query, preloaded, matches, title }) => path === '/untitled' ? undefined : {
+  const head: Parameters<typeof withHead>[0] = ({ path, params, query, preloaded, matches, title }) => path === '/untitled' ? undefined : {
     lang: query.lang ?? 'en',
     links: path === '/users' ? [] : [
       { rel: 'canonical', href: `https://shop.example${path}` },
@@ -126,7 +130,7 @@ describe('Router head', () => {
       + '<meta name="Description" content="Old"><meta name="description" content="Second">';
     const canonical = document.head.querySelector('link[rel=Canonical]');
     const description = document.head.querySelector('meta[name=Description]');
-    await start('/', { head });
+    await start('/', withHead(head));
 
     expect(document.documentElement.lang).toBe('en');
     expect(headHtml()).toBe('<meta charset="utf-8"><link rel="icon" href="/favicon.ico"><link rel="canonical" href="https://shop.example/">'
@@ -138,7 +142,7 @@ describe('Router head', () => {
 
   it('updates them at each navigation, removing the ones written for the page left and not given again', async () => {
     document.head.innerHTML = '<link rel="icon" href="/favicon.ico">';
-    const router = await start('/', { head });
+    const router = await start('/', withHead(head));
     await router.navigate('/users/7?lang=it');
 
     expect(document.documentElement.lang).toBe('it');
@@ -153,7 +157,7 @@ describe('Router head', () => {
   });
 
   it('changes nothing when the head gives undefined, nor an element holding its values', async () => {
-    const router = await start('/users/7', { head });
+    const router = await start('/users/7', withHead(head));
     const description = document.head.querySelector('meta[name=description]')!;
     const written = vi.spyOn(description, 'setAttribute');
     await router.navigate('/users/7?tab=profile');
@@ -165,7 +169,7 @@ describe('Router head', () => {
 
   it('sets the lang alone when the head gives no links nor metas, passing over a link without rel', async () => {
     document.head.innerHTML = '<link href="/x"><meta name="description" content="Kept">';
-    const router = await start('/', { head: ({ path }) => path === '/' ? { lang: 'fr' } : { links: [{ rel: 'canonical', href: path }], meta: [{ property: 'og:url', content: path }] } });
+    const router = await start('/', withHead(({ path }) => path === '/' ? { lang: 'fr' } : { links: [{ rel: 'canonical', href: path }], meta: [{ property: 'og:url', content: path }] }));
     expect(document.documentElement.lang).toBe('fr');
     expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept">');
     await router.navigate('/users');
@@ -174,7 +178,7 @@ describe('Router head', () => {
   });
 
   it('gives no title to the head while an error page is shown', async () => {
-    const router = await start('/', { head });
+    const router = await start('/', withHead(head));
     await router.navigate('/broken');
     expect(document.head.querySelector('meta[name=description]')?.getAttribute('content')).toBe('none   1');
   });

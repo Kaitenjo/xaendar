@@ -4,7 +4,9 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import type { RouterOptions } from '../../types/router-options.type';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withViewTransitions } from '../../features/view-transitions/view-transitions.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -29,13 +31,13 @@ let transitions: { types: readonly string[] | null, path: string }[];
  * @param path - The path shown.
  * @returns The router.
  */
-async function start(options?: RouterOptions, routes: readonly Route[] = [
+async function start(features: readonly RouterFeature[] = [withViewTransitions({ onDemand: true })], routes: readonly Route[] = [
   { path: '', component: HomePage },
   { path: 'users/:id', component: UserPage }
 ], path = '/'): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, options));
+  await provideRoot(provideRouter(routes, withGuards(), ...features));
   return inject(document, Router);
 }
 
@@ -79,7 +81,7 @@ describe('Router view transitions', () => {
   it('animates the navigations with the option, the first URL excepted, typed by their kind', async () => {
     transitions = [];
     stubTransitions();
-    const router = await start({ viewTransitions: true });
+    const router = await start([withViewTransitions()]);
     expect(transitions).toEqual([]);
     expect(await router.navigate('/users/1')).toBe('done');
     await router.navigate('/users/2', { replace: true });
@@ -108,7 +110,7 @@ describe('Router view transitions', () => {
     disposeProviders(document);
     resetRoot();
     transitions = [];
-    const on = await start({ viewTransitions: true });
+    const on = await start([withViewTransitions()]);
     await on.navigate('/users/1', { viewTransition: false });
     expect(transitions).toEqual([]);
   });
@@ -120,11 +122,11 @@ describe('Router view transitions', () => {
       { path: '', component: HomePage, canActivate: [async () => true] },
       { path: 'users/:id', component: UserPage, canActivate: [async () => true] }
     ];
-    const router = await start(undefined, routes);
+    const router = await start([withViewTransitions({ onDemand: true })], routes);
     expect(await router.navigate('/users/1', { viewTransition: true })).toBe('done');
     disposeProviders(document);
     resetRoot();
-    const guarded = await start({ viewTransitions: true }, routes);
+    const guarded = await start([withViewTransitions()], routes);
     await guarded.navigate('/users/1');
     await navigation.traverse(0).finished;
     expect(transitions).toEqual([
@@ -137,7 +139,7 @@ describe('Router view transitions', () => {
   it('starts a view transition without types where the browser takes none, and none where it has none', async () => {
     transitions = [];
     stubTransitions(false);
-    const router = await start({ viewTransitions: true });
+    const router = await start([withViewTransitions()]);
     await router.navigate('/users/1');
     expect(transitions).toEqual([{ types: null, path: '/users/1' }]);
     delete (document as { startViewTransition?: unknown }).startViewTransition;
@@ -155,7 +157,7 @@ describe('Router view transitions', () => {
     };
     Object.defineProperty(document, 'startViewTransition', { value: begin, configurable: true });
     vi.stubGlobal('ViewTransition', Object.assign(function ViewTransition() {}, { prototype: { types: null } }));
-    const router = await start({ viewTransitions: true });
+    const router = await start([withViewTransitions()]);
     void router.navigate('/users/1');
     await vi.waitFor(() => expect(updates).toHaveLength(1));
     void router.navigate('/users/2');

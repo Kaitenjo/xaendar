@@ -11,7 +11,7 @@ const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
 const { renderPage } = await import('@xaendar/ssr');
 const { I18nService } = await import('./core/i18n/i18n.service');
 const { RouterService } = await import('./core/router/router.service');
-const { prerenderParams, routerOptions, routes } = await import('./core/routes/docs.routes');
+const { prerenderParams, routerFeatures, routes } = await import('./core/routes/docs.routes');
 const { DocsAppComponent } = await import('./shell/docs-app/docs-app.xd.component');
 
 /*
@@ -19,7 +19,7 @@ const { DocsAppComponent } = await import('./shell/docs-app/docs-app.xd.componen
   and its own services: the texts and the modules of the pages, loaded by the guards of the routes, are shared by every
   page
 */
-await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
+await provideRoot([...provideRouter(routes, ...routerFeatures), RouterService, I18nService]);
 defineRouterOutlet();
 
 /**

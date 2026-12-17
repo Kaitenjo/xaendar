@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -25,7 +26,7 @@ let navigation: FakeNavigation;
 function begin(routes: readonly Route[], path = '/'): { router: Router; started: Promise<void> } {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  const started = provideRoot(provideRouter(routes));
+  const started = provideRoot(provideRouter(routes, withGuards()));
   return { router: inject(document, Router), started };
 }
 

@@ -38,13 +38,14 @@ export const MAIN: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
   code: `import { provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, withAnnouncer } from '@xaendar/router';
 import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
-// The root starts the router: the promise waits for the routes of the current URL, lazy ones loaded
-await provideRoot([...provideRouter(routes)]);
+// The root starts the router: the promise waits for the routes of the current URL, lazy ones loaded.
+// withAnnouncer() tells the screen readers each page shown
+await provideRoot([...provideRouter(routes, withAnnouncer())]);
 // Before an outlet connects
 defineRouterOutlet();
 
@@ -466,7 +467,7 @@ export const routes = defineRoutes([
   }
 ]);
 
-// main.ts, for the routes declaring none: provideRouter(routes, { errorComponent: AppErrorPageComponent })`
+// main.ts, for the routes declaring none: provideRouter(routes, withGuards(), withErrorComponent(AppErrorPageComponent))`
 };
 
 /**
@@ -531,7 +532,7 @@ export const routes = defineRoutes([
   }
 ]);
 
-// main.ts: provideRouter(routes, { title: title => \`\${title} · Shop\` }) writes "Ada · Shop" to document.title
+// main.ts: provideRouter(routes, withTitle(title => \`\${title} · Shop\`)) writes "Ada · Shop" to document.title
 // A breadcrumb: router.matches().map(route => route.meta?.breadcrumb)`
 };
 
@@ -542,25 +543,68 @@ export const PAGE_HEAD: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
   code: `import { provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, withAnnouncer, withHead, withTitle } from '@xaendar/router';
 import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
 const SITE = 'https://shop.example';
 
-await provideRoot(provideRouter(routes, {
-  title: title => \`\${title} · Shop\`,
+await provideRoot(provideRouter(
+  routes,
+  withAnnouncer(),
+  withTitle(title => \`\${title} · Shop\`),
   // The canonical URL and the metas of each page, written on the server too, for the search engines and the previews
-  head: ({ path, title }) => ({
+  withHead(({ path, title }) => ({
     lang: 'en',
     links: [{ rel: 'canonical', href: SITE + path }],
     meta: [
       { property: 'og:url', content: SITE + path },
       { property: 'og:title', content: title ?? 'Shop' }
     ]
-  })
-}));
+  }))
+));
+defineRouterOutlet();`
+};
+
+/**
+ * The snippet `main.ts` of a router with several features, shown by the API reference of router.
+ */
+export const FEATURES: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withAnnouncer, withErrorComponent, withGuards, withTitle } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { AppErrorPageComponent } from './app/app-error-page.xd.component';
+import { routes } from './app/app.routes';
+
+loadSignals();
+// Each feature is bundled only when given: an application without guards leaves withGuards() out
+await provideRoot(provideRouter(
+  routes,
+  withGuards(),
+  withAnnouncer(),
+  withErrorComponent(AppErrorPageComponent),
+  withTitle(title => \`\${title} · Shop\`)
+));
+defineRouterOutlet();`
+};
+
+/**
+ * The snippet `main.ts` of a router whose routes declare guards, shown by the API reference of router.
+ */
+export const GUARDED_MAIN: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withAnnouncer, withGuards } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { routes } from './app/app.routes';
+
+loadSignals();
+// The routes declare canActivate, redirectTo or preload: without withGuards() the router refuses to start
+await provideRoot(provideRouter(routes, withGuards(), withAnnouncer()));
 defineRouterOutlet();`
 };
 
@@ -571,16 +615,17 @@ export const VIEW_TRANSITIONS: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
   code: `import { provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, withAnnouncer, withViewTransitions } from '@xaendar/router';
 import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
 // Every navigation animated where the browser has view transitions, the first URL excepted
-await provideRoot([...provideRouter(routes, { viewTransitions: true })]);
+await provideRoot([...provideRouter(routes, withAnnouncer(), withViewTransitions())]);
 defineRouterOutlet();
 
-// One navigation without: router.navigate('/search?q=shoes', { viewTransition: false })`
+// One navigation without: router.navigate('/search?q=shoes', { viewTransition: false })
+// Only the ones asking for it: withViewTransitions({ onDemand: true }), then navigate(path, { viewTransition: true })`
 };
 
 /**
@@ -599,12 +644,12 @@ loadServerDom();
 
 const { renderPage } = await import('@xaendar/ssr');
 const { provideRoot } = await import('@xaendar/di');
-const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withGuards } = await import('@xaendar/router');
 const { routes } = await import('./app.routes');
 const { AppComponent } = await import('./app/app.xd.component');
 
-// The same routes and providers as main.ts: each page gets its own router, started on the URL of the request
-await provideRoot(provideRouter(routes));
+// The same routes, features and providers as main.ts: each page gets its own router, started on the URL of the request
+await provideRoot(provideRouter(routes, withGuards()));
 defineRouterOutlet();
 
 export function render(url: string): Promise<RenderedPage> {

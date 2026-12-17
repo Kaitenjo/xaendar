@@ -119,7 +119,7 @@ A field without bound value is emptied by `form.reset()`; `new FormData(form)` r
 
 ## Routing
 
-Use `@xaendar/router` (api/router.md): routes as data, `provideRouter(routes)` spread into `provideRoot`, `<xd-router-outlet>` (declared in the `customElements` of `xaendar.json`, defined with `defineRouterOutlet()`), and the routed components reading `router.params()`, `router.query()`, `router.data()` from an `@Inject(Router)` accessor.
+Use `@xaendar/router` (api/router.md): routes as data, `provideRouter(routes, ...features)` spread into `provideRoot` (`withAnnouncer()` in every application; `withGuards()` as soon as a route declares a guard, a `redirectTo` or a `preload`, or the router throws a `TypeError` when it starts), `<xd-router-outlet>` (declared in the `customElements` of `xaendar.json`, defined with `defineRouterOutlet()`), and the routed components reading `router.params()`, `router.query()`, `router.data()` from an `@Inject(Router)` accessor.
 
 ```ts
 export const routes = defineRoutes([
@@ -145,8 +145,8 @@ export const routes = defineRoutes([
 - Guards are plain functions in arrays on the routes (no classes, no DI decorators): `canMatch` (`false` tries the next route: two pages on one path, feature flags), `canActivate` (login, roles), `canDeactivate(element, context)` (unsaved changes, with the page shown). They answer `true`, `false`, a target string or `{ path, options }`, at once or as a promise, and reach the services of the root with `context.inject(Token)`, after an `await` too (never `inject()` of `@xaendar/di`, never the providers of an element). A route moved: `{ path: 'people/:id', redirectTo: '/users/:id' }`.
 - Prefer a redirect (`'/login'`, with the URL refused in the query) to `false` for a page the user may open directly: the first URL refused shows no route. A refused navigation leaves the URL and the history as they were; `navigate` then resolves `'blocked'` (or `'redirected'`), and the code of a lazy route refused is never loaded.
 - Data the page cannot show without: a `preload` on its route (`preload: { user: ({ params, inject, signal }) => … }`), read in `router.preloaded()`; the navigation waits for it, the previous page staying. Catch the failures there, or the navigation is refused (and the application does not start on that URL). Data that may arrive after the page shows: loaded by the page itself.
-- Failures: an `errorComponent` on the route (or `provideRouter(routes, { errorComponent })`) shows an error page at the URL instead of refusing the navigation; it reads `router.error()` and retries with `router.navigate(router.url(), { force: true })`; throw `notFound()` from a preload when the resource is missing.
-- Progress and titles: `router.navigating()` for a bar or `aria-busy`; `title` on the routes (`({ preloaded }) => …`) with `provideRouter(routes, { title })` instead of setting `document.title` in each page; `viewTransitions: true` and `:active-view-transition-type(xd-back)` for animations. Scroll restoration, fragments in shadow roots and the announcement of pages to screen readers are built in.
+- Failures: an `errorComponent` on the route (or `withErrorComponent(ErrorPage)`) shows an error page at the URL instead of refusing the navigation; it reads `router.error()` and retries with `router.navigate(router.url(), { force: true })`; throw `notFound()` from a preload when the resource is missing.
+- Progress and titles: `router.navigating()` for a bar or `aria-busy`; `title` on the routes (`({ preloaded }) => …`) with `withTitle(title => …)` instead of setting `document.title` in each page; `withViewTransitions()` and `:active-view-transition-type(xd-back)` for animations. Scroll restoration, fragments in shadow roots and the announcement of pages to screen readers are built in.
 - Unsaved changes: a `canDeactivate` for the navigations of the router, plus a `beforeunload` listener for leaving the document (an URL typed, another site, closing the tab), which no guard sees.
 
 ```ts
@@ -162,9 +162,9 @@ export const routes = defineRoutes([
 ]);
 ```
 
-- Head and scroll: `provideRouter(routes, { head })` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
+- Head and scroll: `withHead(context => …)` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
 - On the server the outlet renders the page of the URL, with its status, title and head (ssr.md); `xd prerender` with `"prerender": true` writes every route, `prerenderParams` filling the `:name` segments. A guard loading data for the page (texts, a module) does not run again in the browser for the first URL, which reuses what the server decided: load what the first page reads before `provideRoot`. A page reading `window`, `document` or the layout in `onInit` goes in a `@client` block.
-- Specs: `installFakeNavigation(url)` of `@xaendar/router/testing` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes), …])` and `router.navigate(…)`.
+- Specs: `installFakeNavigation(url)` of `@xaendar/router/testing` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes, withGuards()), …])` and `router.navigate(…)`.
 
 ## Rendering HTML
 

@@ -14,7 +14,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { provideRoot } = await import('@xaendar/di');
 // the outlet extends the `HTMLElement` of the server DOM: imported once it is installed, as an entry of the server does
-const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withGuards, withHead, withTitle } = await import('@xaendar/router');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { CustomElement } = core;
 const { _defineServerRender } = ssr;
@@ -69,7 +69,7 @@ beforeAll(async () => {
     ] },
     { path: 'old', redirectTo: '/admin/users' },
     { path: '**', component: MissingElement, status: 404 }
-  ], { title: title => `${title} · Shop`, head: ({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }) }));
+  ], withGuards(), withTitle(title => `${title} · Shop`), withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }))));
 });
 
 describe('renderPage with @xaendar/router', () => {

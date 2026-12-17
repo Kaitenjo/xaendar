@@ -1,30 +1,52 @@
-import { inject, provideInitializer, type InitializerProvider, type ValueProvider } from '@xaendar/di';
+import { inject, provideInitializer, type ClassProvider, type InitializerProvider, type ValueProvider } from '@xaendar/di';
 import { Router, START } from '../../models/router/router.model';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
 import type { Route } from '../../types/route.type';
+import type { RouterFeature } from '../../types/router-feature.type';
 import type { RouterOptions } from '../../types/router-options.type';
 
 /**
- * Gives the router to the root of the application: the routes, the `Router` and its start from the document of the root,
- * which the promise of `provideRoot` waits for (the routes of the current URL loaded), and `renderPage` of `@xaendar/ssr`
- * on the server (the route of the request rendered, see `Router.start`). Spread it into the providers of `provideRoot`, called
- * once.
- *
- * @param routes - The routes, as `defineRoutes` types them.
- * @param options - The options of the router: the error page of the routes declaring none.
- * @returns The providers.
- *
- * @example
- * ```ts
- * await provideRoot([...provideRouter(routes, { errorComponent: ErrorPage }), ThemeService]);
- * ```
+ * The classes of the router extended by the features, by the places of those features: one class per set of features,
+ * whatever the number of routers (one per request on the server).
  */
-export function provideRouter(routes: readonly Route[], options: RouterOptions = {}): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, typeof Router, InitializerProvider] {
+const EXTENDED = /* @__PURE__ */ new Map<string, typeof Router>();
+
+/**
+ * Gives the providers of the router of an application, for `provideRoot`: the routes, the router and its start, whose
+ * promise `provideRoot` waits for (the classes of the routes of the current URL loaded). The router does what its
+ * routes need only with the features given: `withGuards()` for guards, redirects and preloads, `withHead()`,
+ * `withTitle()`, `withErrorComponent()`, `withViewTransitions()`, `withAnnouncer()`; an application bundles the ones
+ * it gives only.
+ *
+ * @param routes - The routes of the application.
+ * @param features - The features of the router, in any order; given twice, the last one wins.
+ * @returns The providers.
+ * @example
+ * await provideRoot([...provideRouter(routes, withGuards(), withAnnouncer()), ...providers]);
+ */
+export function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, ClassProvider<Router>, InitializerProvider] {
+  const options: RouterOptions = {};
+  const extensions = new Map<number, (Base: typeof Router) => typeof Router>();
+  for (const { order, extend, options: given } of features) {
+    Object.assign(options, given);
+    if (extend) {
+      extensions.set(order, extend);
+    }
+  }
+
+  const orders = [...extensions.keys()].sort();
+  const key = orders.join();
+  let extended = EXTENDED.get(key);
+  if (!extended) {
+    extended = orders.reduce((Base, order) => extensions.get(order)!(Base), Router);
+    EXTENDED.set(key, extended);
+  }
+
   return [
     { token: ROUTES, value: routes },
     { token: ROUTER_OPTIONS, value: options },
-    Router,
+    { token: Router, class: extended },
     provideInitializer(owner => inject(Router)[START](owner))
   ];
 }

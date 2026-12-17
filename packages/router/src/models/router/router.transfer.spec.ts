@@ -4,6 +4,7 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import type { Transfer } from '../../utils/server-transfer/server-transfer.utils';
 import { Router } from './router.model';
@@ -39,7 +40,7 @@ async function start(path: string, transfer?: unknown, data?: unknown): Promise<
   (globalThis as { navigation?: unknown }).navigation = navigation;
   document.head.innerHTML = `<script type="application/json" data-xd-state>${JSON.stringify({ app: 1 })}</script>`
     + (transfer === undefined ? '' : `<script type="application/json" data-xd-state>${JSON.stringify({ 'xaendar.router': transfer })}</script>`);
-  await provideRoot(provideRouter(ROUTES));
+  await provideRoot(provideRouter(ROUTES, withGuards()));
   return inject(document, Router);
 }
 

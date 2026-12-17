@@ -9,7 +9,7 @@
       "data": "<p>Lo stato della voce di cronologia, clonabile, che <code>router.data()</code> restituisce: un link non può portarlo, quindi un click semplice naviga con <code>router.navigate()</code>.</p>",
       "replace": "<p>Se la navigazione sostituisce la voce corrente della cronologia invece di aggiungerne una. <code>false</code> di default.</p>",
       "force": "<p>Se la navigazione avviene anche verso l’URL corrente, ricreando gli elementi delle sue route. <code>false</code> di default.</p>",
-      "viewTransition": "<p>Se la navigazione avviene in una view transition: <code>undefined</code>, il predefinito, per quanto dice <code>viewTransitions</code> delle opzioni del router.</p>",
+      "viewTransition": "<p>Se la navigazione avviene in una view transition: <code>undefined</code>, il predefinito, per quanto dice <code>withViewTransitions()</code>: il router anima solo con quella funzionalità.</p>",
       "scroll": "<p><code>'preserve'</code> lascia lo scroll dov’è, come fa un cambio di lingua; <code>'auto'</code>, il predefinito, lascia che il router scorra in cima o al frammento.</p>",
       "activeClass": "<p>Le classi date all’elemento finché il suo target è attivo, separate da spazi. Nessuna di default.</p>",
       "exact": "<p>Se solo il target stesso rende attivo l’elemento, non i percorsi sotto di esso. <code>false</code> di default, così il link di una sezione resta attivo sulle sue pagine.</p>",

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ELEMENTS, Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './router-outlet.element';
 
@@ -69,7 +70,7 @@ let navigation: FakeNavigation;
 async function start(path: string): Promise<{ router: Router, outlet: RouterOutlet }> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(ROUTES));
+  await provideRoot(provideRouter(ROUTES, withGuards()));
   defineRouterOutlet();
   const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
   document.body.append(outlet);
@@ -87,7 +88,7 @@ async function start(path: string): Promise<{ router: Router, outlet: RouterOutl
 async function serve(path: string, ...nodes: Node[]): Promise<{ router: Router, outlet: RouterOutlet, kept: boolean }> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  const started = provideRoot(provideRouter(ROUTES));
+  const started = provideRoot(provideRouter(ROUTES, withGuards()));
   defineRouterOutlet();
   const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
   outlet.append(...nodes);

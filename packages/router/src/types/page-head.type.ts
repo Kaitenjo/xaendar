@@ -39,7 +39,7 @@ export type HeadMeta = {
 };
 
 /**
- * The head of a page, which `RouterOptions.head` gives for each navigation: the language of the document, and the links
+ * The head of a page, which the function of `withHead()` gives for each navigation: the language of the document, and the links
  * and metas of its head.
  */
 export type PageHead = {
@@ -58,7 +58,7 @@ export type PageHead = {
 };
 
 /**
- * What `RouterOptions.head` reads: the parameters, the query and the preloaded values of the page shown, as for its
+ * What the function of `withHead()` reads: the parameters, the query and the preloaded values of the page shown, as for its
  * title, with its path, the routes matched and the title of the routes.
  */
 export type HeadContext = TitleContext & {
@@ -71,7 +71,7 @@ export type HeadContext = TitleContext & {
    */
   readonly matches: readonly Route[];
   /**
-   * The title of the routes, as `router.title()` gives it, before `RouterOptions.title`: `undefined` without one and
+   * The title of the routes, as `router.title()` gives it, before the template of `withTitle()`: `undefined` without one and
    * while an error page is shown.
    */
   readonly title: string | undefined;

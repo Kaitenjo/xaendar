@@ -9,7 +9,7 @@
       "data": "<p>The state of the history entry, structured-cloneable, which <code>router.data()</code> gives: a link cannot carry it, so a plain click navigates through <code>router.navigate()</code>.</p>",
       "replace": "<p>Whether the navigation replaces the current entry of the history instead of adding one. <code>false</code> by default.</p>",
       "force": "<p>Whether the navigation runs even to the current URL, creating the elements of its routes again. <code>false</code> by default.</p>",
-      "viewTransition": "<p>Whether the navigation runs in a view transition: <code>undefined</code>, the default, for what <code>viewTransitions</code> of the options of the router says.</p>",
+      "viewTransition": "<p>Whether the navigation runs in a view transition: <code>undefined</code>, the default, for what <code>withViewTransitions()</code> says: the router animates only with that feature.</p>",
       "scroll": "<p><code>'preserve'</code> keeps the scroll where it is, as a switch of language does; <code>'auto'</code>, the default, lets the router scroll to the top or to the fragment.</p>",
       "activeClass": "<p>The classes given to the element while its target is active, separated by spaces. None by default.</p>",
       "exact": "<p>Whether only the target itself makes the element active, not the paths below it. <code>false</code> by default, so that the link of a section stays active on its pages.</p>",

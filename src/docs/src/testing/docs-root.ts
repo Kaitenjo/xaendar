@@ -3,7 +3,7 @@ import { provideRouter, Router } from '@xaendar/router';
 import { installFakeNavigation, type FakeNavigation } from '@xaendar/router/testing';
 import { I18nService } from '../core/i18n/i18n.service';
 import { RouterService } from '../core/router/router.service';
-import { routerOptions, routes } from '../core/routes/docs.routes';
+import { routerFeatures, routes } from '../core/routes/docs.routes';
 
 /**
  * The root of the document of a spec, started as the bootstrap starts it.
@@ -36,7 +36,7 @@ export type DocsRoot = {
  */
 export async function startDocs(path = '/en'): Promise<DocsRoot> {
   const navigation = installFakeNavigation(new URL(path, location.origin).href);
-  await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
+  await provideRoot([...provideRouter(routes, ...routerFeatures), RouterService, I18nService]);
   return { navigation, docsRouter: inject(document, Router), router: inject(document, RouterService), i18n: inject(document, I18nService) };
 }
 

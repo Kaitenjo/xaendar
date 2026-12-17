@@ -1,4 +1,4 @@
-import type { GuardContext, HeadContext, HeadMeta, PageHead, Route, RouterOptions, ViewRoute } from '@xaendar/router';
+import { withAnnouncer, withErrorComponent, withGuards, withHead, type GuardContext, type HeadContext, type HeadMeta, type PageHead, type Route, type RouterFeature, type ViewRoute } from '@xaendar/router';
 import { DocsLoadErrorComponent } from '../../shell/docs-load-error/docs-load-error.xd.component';
 import { apiTextsOf, loadApiTexts } from '../i18n/api-texts';
 import { isLang, langOf, LANGS, pagePathOf, type Lang } from '../i18n/lang.utils';
@@ -290,13 +290,10 @@ export function docsHead({ path, params, matches, title }: HeadContext): PageHea
 }
 
 /**
- * The options of the router of the site: its error page, shown when a page or its texts cannot be loaded, and the
- * head of each page.
+ * The features of the router of the site: the guards and the preloads of its routes, the announcement of each page,
+ * its error page, shown when a page or its texts cannot be loaded, and the head of each page.
  */
-export const routerOptions: RouterOptions = {
-  errorComponent: DocsLoadErrorComponent,
-  head: docsHead
-};
+export const routerFeatures: readonly RouterFeature[] = [withGuards(), withAnnouncer(), withErrorComponent(DocsLoadErrorComponent), withHead(docsHead)];
 
 /**
  * The parameters of the pages of every symbol, in every language.

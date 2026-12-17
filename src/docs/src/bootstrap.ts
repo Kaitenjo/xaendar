@@ -4,7 +4,7 @@ import { I18nService } from './core/i18n/i18n.service';
 import { LANGS } from './core/i18n/lang.utils';
 import { loadMessages, messagesOf } from './core/i18n/messages';
 import { RouterService } from './core/router/router.service';
-import { loadFirstPage, loadPageOf, routerOptions, routes } from './core/routes/docs.routes';
+import { loadFirstPage, loadPageOf, routerFeatures, routes } from './core/routes/docs.routes';
 
 /*
   The texts the first page reads are loaded first: the router takes the routes the server decided for it from the page,
@@ -33,7 +33,7 @@ try {
 
 let routed = true;
 try {
-  await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
+  await provideRoot([...provideRouter(routes, ...routerFeatures), RouterService, I18nService]);
 } catch (error) {
   routed = false;
   console.warn('The documentation runs without its router, each link loading its page:', error);

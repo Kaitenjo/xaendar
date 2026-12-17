@@ -6,6 +6,7 @@ import { FakeNavigation } from '../../testing';
 import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } from '../../types/guard.type';
 import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { ELEMENTS, RELOADS, Router, VIEWS } from './router.model';
 
@@ -30,7 +31,7 @@ let navigation: FakeNavigation;
 async function start(routes: readonly Route[], path = '/', state?: unknown): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path, state);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot([{ token: AUTH, value: { logged: false } }, ...provideRouter(routes)]);
+  await provideRoot([{ token: AUTH, value: { logged: false } }, ...provideRouter(routes, withGuards())]);
   return inject(document, Router);
 }
 
@@ -755,7 +756,7 @@ describe('Router guards', () => {
       navigation = new FakeNavigation(`${ORIGIN}/slow`);
       (globalThis as { navigation?: unknown }).navigation = navigation;
       const routes: Route[] = [{ path: 'slow', component: UserPage, canActivate: [() => answer.promise] }, { path: 'fast', component: HomePage }];
-      const started = provideRoot(provideRouter(routes));
+      const started = provideRoot(provideRouter(routes, withGuards()));
       const router = inject(document, Router);
       await router.navigate('/fast');
       answer.resolve(true);
@@ -768,7 +769,7 @@ describe('Router guards', () => {
       navigation = new FakeNavigation(`${ORIGIN}/slow`);
       (globalThis as { navigation?: unknown }).navigation = navigation;
       const routes: Route[] = [{ path: 'slow', component: UserPage, canActivate: [() => answer.promise] }, { path: 'fast', component: HomePage }];
-      const started = provideRoot(provideRouter(routes));
+      const started = provideRoot(provideRouter(routes, withGuards()));
       const router = inject(document, Router);
       await router.navigate('/fast');
       answer.reject(new Error('late'));
@@ -778,7 +779,7 @@ describe('Router guards', () => {
       navigation = new FakeNavigation(`${ORIGIN}/`);
       (globalThis as { navigation?: unknown }).navigation = navigation;
       navigation.addEventListener('navigate', event => event.preventDefault());
-      await provideRoot(provideRouter([{ path: '', redirectTo: '/home' }, { path: 'home', component: HomePage }]));
+      await provideRoot(provideRouter([{ path: '', redirectTo: '/home' }, { path: 'home', component: HomePage }], withGuards()));
       expect(inject(document, Router).path()).toBe('/');
     });
   });

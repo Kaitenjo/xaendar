@@ -4,7 +4,9 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import type { RouterOptions } from '../../types/router-options.type';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withAnnouncer } from '../../features/announcer/announcer.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -44,10 +46,10 @@ let navigation: FakeNavigation;
  * @param routes - The routes.
  * @returns The router.
  */
-async function start(path = '/', options?: RouterOptions, routes = ROUTES): Promise<Router> {
+async function start(path = '/', features: readonly RouterFeature[] = [withAnnouncer()], routes = ROUTES): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, options));
+  await provideRoot(provideRouter(routes, withGuards(), ...features));
   return inject(document, Router);
 }
 
@@ -239,12 +241,12 @@ describe('Router scroll and announcements', () => {
     expect(() => event.scroll()).toThrow(expect.objectContaining({ name: 'InvalidStateError' }));
   });
 
-  it('announces nothing for the first URL, redirected or not, nor with announce: false', async () => {
+  it('announces nothing for the first URL, redirected or not, nor without withAnnouncer()', async () => {
     await start('/old');
     expect(announcer()).toBeNull();
     disposeProviders(document);
     resetRoot();
-    const router = await start('/', { announce: false });
+    const router = await start('/', []);
     await router.navigate('/users/1');
     expect(announcer()).toBeNull();
   });

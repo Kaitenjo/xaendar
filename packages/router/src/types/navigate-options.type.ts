@@ -19,7 +19,7 @@ export type NavigateOptions = HrefOptions & {
    */
   readonly force?: boolean;
   /**
-   * Animates the navigation with a view transition, or not, whatever the `viewTransitions` option of `provideRouter`.
+   * Animates the navigation with a view transition, or not, whatever `withViewTransitions()` says: the router animates only with that feature.
    */
   readonly viewTransition?: boolean;
   /**

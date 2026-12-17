@@ -130,25 +130,26 @@ How it works on the Navigation API:
 - The first URL is guarded too (`navigationType: 'initial'`, `from` being `/`): refused, it shows no route (prefer a redirect, to a login page or `/`); redirected, it replaces the entry; a guard throwing rejects the promise of `provideRoot`.
 - Leaving the document (an URL typed, a link to another site, closing the tab) is not a navigation of the router and calls no guard: warn about unsaved changes with a `beforeunload` listener of the application, next to the `canDeactivate`.
 
-### provideRouter, RouterOptions, ROUTES
+### provideRouter, the features (with…), ROUTES
 
 ```ts
-provideRouter(routes: readonly Route[], options?: RouterOptions): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, typeof Router, InitializerProvider]
-type RouterOptions = {
-  readonly errorComponent?: CustomElementConstructor;  // the error page of the routes declaring none
-  readonly announce?: boolean;                         // live region announcing the pages, true by default
-  readonly title?: (title: string) => string;          // document.title of the routes' title: title => `${title} · Shop`
-  readonly head?: (context: HeadContext) => PageHead | undefined; // lang, links, metas of each page (below)
-  readonly viewTransitions?: boolean;                  // false by default
-};
+provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly Provider[]
+withGuards(): RouterFeature                                   // canMatch/canActivate/canDeactivate, redirectTo, preload
+withAnnouncer(): RouterFeature                                // live region announcing the pages
+withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature // the error page of the routes declaring none
+withTitle(title: (title: string) => string): RouterFeature    // document.title of the routes' title: title => `${title} · Shop`
+withHead(head: (context: HeadContext) => PageHead | undefined): RouterFeature // lang, links, metas of each page (below)
+withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature // every navigation, or only the ones asking (onDemand)
 const ROUTES: DIToken<readonly Route[]>
 ```
 
-The providers of the root: the table (`ROUTES`), the options, the `Router` class, and an initializer starting it, whose promise `provideRoot` returns (the routes of the current URL loaded). Spread into the single `provideRoot` call, awaited before importing the shell:
+Each feature is a part of the router bundled only when given (the router alone matches, navigates and scrolls; `withGuards()` is about a third of it), in any order, the last one winning when given twice. `withGuards()` is required as soon as a route declares a guard, a `redirectTo` or a `preload`: without it the router throws a `TypeError` when it starts (browser and server, production too), never ignoring a guard. Give `withAnnouncer()` in every application not announcing its pages itself. `main.ts` and the server entry give the same features. There is no options object: `provideRouter(routes, { … })` no longer exists.
+
+The providers of the root: the table (`ROUTES`), what the features give, the `Router` class (extended by the features), and an initializer starting it, whose promise `provideRoot` returns (the routes of the current URL loaded). Spread into the single `provideRoot` call, awaited before importing the shell:
 
 ```ts
 loadSignals();
-await provideRoot([...provideRouter(routes), CartService]);
+await provideRoot([...provideRouter(routes, withGuards(), withAnnouncer()), CartService]);
 defineRouterOutlet();
 await import('./shell/app-shell.xd.component');
 ```
@@ -215,7 +216,7 @@ notFound(message?: string): NotFoundError          // class NotFoundError extend
 isNotFound(error: unknown): error is NotFoundError
 ```
 
-- A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else `RouterOptions.errorComponent`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the options'), `router.preloaded()` is empty, the routes nested below show nothing.
+- A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else the one of `withErrorComponent()`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the options'), `router.preloaded()` is empty, the routes nested below show nothing.
 - The error page reads `router.error()` in its template, `isNotFound(router.error())` for a missing resource; a retry is `router.navigate(router.url(), { force: true })` (every navigation after an error page runs the guards and preloads again; each failure creates a new element).
 - Without any `errorComponent`, the failure rejects as before. The error of a `canDeactivate` (the page left) always rejects; redirects in a loop use only the options' page.
 - `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route.
@@ -228,11 +229,11 @@ const throwNotFound = (): never => { throw notFound(); };
 
 ### Scroll, focus, announcements
 
-Built in: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); `announce: false` turns it off. `navigate(target, { scroll: 'preserve' })` leaves the scroll position as it is (a switch of language, a tab, a filter in the query).
+Built in: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); only with `withAnnouncer()`. `navigate(target, { scroll: 'preserve' })` leaves the scroll position as it is (a switch of language, a tab, a filter in the query).
 
 ### Titles and meta
 
-`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through `RouterOptions.title`; none leaves `document.title` alone, as does an error page (which sets its own). `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
+`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through the template of `withTitle()`; none leaves `document.title` alone, as does an error page (which sets its own). `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
 
 ```ts
 declare module '@xaendar/router' {
@@ -241,17 +242,15 @@ declare module '@xaendar/router' {
 // router.matches().map(route => route.meta?.breadcrumb)
 ```
 
-`RouterOptions.head(context)` gives the rest of the head after each navigation, once the title is written: `HeadContext` is the `TitleContext` plus `path`, `matches` and `title` (the routes' title, before `RouterOptions.title`; `undefined` on an error page); it returns `PageHead` (`{ lang?, links?: HeadLink[] /* { rel, href, hreflang? } */, meta?: HeadMeta[] /* { name? | property?, content } */ }`) or `undefined` (nothing changes). In the browser `lang` goes on `<html>`, each link replaces the `<link>` of `document.head` with the same `rel` + `hreflang`, each meta the `<meta>` with the same `name` (else `property`), else it is appended; the ones written for the previous page and not given again are removed, the rest of the head (icon, charset) stays; a reused element keeps only the attributes given, as on the server, and one already holding them is not rewritten. On the server they go into the page (`ServerPage.lang/links/meta`), which `fillPageTemplate` writes into `index.html`: canonical URLs, `hreflang` alternates and Open Graph metas are then in the prerendered HTML.
+The function of `withHead()` gives the rest of the head after each navigation, once the title is written: `HeadContext` is the `TitleContext` plus `path`, `matches` and `title` (the routes' title, before the template of `withTitle()`; `undefined` on an error page); it returns `PageHead` (`{ lang?, links?: HeadLink[] /* { rel, href, hreflang? } */, meta?: HeadMeta[] /* { name? | property?, content } */ }`) or `undefined` (nothing changes). In the browser `lang` goes on `<html>`, each link replaces the `<link>` of `document.head` with the same `rel` + `hreflang`, each meta the `<meta>` with the same `name` (else `property`), else it is appended; the ones written for the previous page and not given again are removed, the rest of the head (icon, charset) stays; a reused element keeps only the attributes given, as on the server, and one already holding them is not rewritten. On the server they go into the page (`ServerPage.lang/links/meta`), which `fillPageTemplate` writes into `index.html`: canonical URLs, `hreflang` alternates and Open Graph metas are then in the prerendered HTML.
 
 ```ts
-provideRouter(routes, {
-  head: ({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: SITE + path }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] })
-})
+provideRouter(routes, withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: SITE + path }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] })))
 ```
 
 ### View transitions
 
-`provideRouter(routes, { viewTransitions: true })`, or `navigate(target, { viewTransition })` per call: the state is set inside `document.startViewTransition({ update, types })` where the browser has it (never for the first URL), the router scrolling once the update is done. Types: `xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`, plus `xd-back`/`xd-forward` for a move in the history:
+`provideRouter(routes, withViewTransitions())` animates every navigation, `navigate(target, { viewTransition })` deciding per call (`withViewTransitions({ onDemand: true })`: only the calls asking for it; without the feature nothing is animated): the state is set inside `document.startViewTransition({ update, types })` where the browser has it (never for the first URL), the router scrolling once the update is done. Types: `xd-push`, `xd-replace`, `xd-reload`, `xd-traverse`, plus `xd-back`/`xd-forward` for a move in the history:
 
 ```css
 html:active-view-transition-type(xd-back)::view-transition-old(root) { animation: slide-to-right 200ms; }
@@ -277,4 +276,4 @@ class FakeNavigation { entries: FakeHistoryEntry[]; index: number; intercepted; 
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
 ```
 
-The Navigation API for the specs, in happy-dom or jsdom, which have none: `installFakeNavigation` sets it as `globalThis.navigation` (the URL of the document by default) before `provideRoot(provideRouter(routes))`; disposed (`using`), it puts back what was there. Navigations dispatch `navigate` as a browser does (intercepted, prevented, superseded); `traverse` is the back/forward button (not cancelable unless asked), `traverseTo` a script, refused with `InvalidStateError` in the task preventing a traverse, as Chromium. It never changes `location` and turns no click on a link into a navigation: navigate with `router.navigate()` or `dispatch`. `scrolls` lists the URLs whose `event.scroll()` ran, `intercepted` the options of the last interception.
+The Navigation API for the specs, in happy-dom or jsdom, which have none: `installFakeNavigation` sets it as `globalThis.navigation` (the URL of the document by default) before `provideRoot(provideRouter(routes, ...features))`; disposed (`using`), it puts back what was there. Navigations dispatch `navigate` as a browser does (intercepted, prevented, superseded); `traverse` is the back/forward button (not cancelable unless asked), `traverseTo` a script, refused with `InvalidStateError` in the task preventing a traverse, as Chromium. It never changes `location` and turns no click on a link into a navigation: navigate with `router.navigate()` or `dispatch`. `scrolls` lists the URLs whose `event.scroll()` ran, `intercepted` the options of the last interception.

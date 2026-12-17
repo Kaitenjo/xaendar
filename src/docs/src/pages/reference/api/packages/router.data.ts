@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -140,7 +140,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'provideRouter',
       kind: 'function',
-      signature: 'function provideRouter(routes: readonly Route[], options?: RouterOptions): readonly [ValueProvider<readonly Route[]>, ValueProvider<RouterOptions>, typeof Router, InitializerProvider]',
+      signature: 'function provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly Provider[]',
       members: [
         {
           name: 'routes',
@@ -148,14 +148,14 @@ export const ROUTER_API: ApiPackage = {
           signature: 'routes: readonly Route[]'
         },
         {
-          name: 'options',
+          name: 'features',
           group: 'parameters',
-          signature: 'options?: RouterOptions'
+          signature: '...features: readonly RouterFeature[]'
         }
       ],
       usage: [
         { key: 'startup', snippets: [MAIN] },
-        { key: 'options', snippets: [VIEW_TRANSITIONS] },
+        { key: 'features', snippets: [FEATURES] },
         { key: 'navigationApi' }
       ],
       guides: ['patterns/router', 'dependency-injection/initializers']
@@ -655,46 +655,80 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
-      name: 'RouterOptions',
+      name: 'RouterFeature',
       kind: 'type',
-      signature: [
-        'type RouterOptions = {',
-        '  readonly errorComponent?: CustomElementConstructor;',
-        '  readonly announce?: boolean;',
-        '  readonly title?: (title: string) => string;',
-        '  readonly head?: (context: HeadContext) => PageHead | undefined;',
-        '  readonly viewTransitions?: boolean;',
-        '};'
-      ].join('\n'),
+      signature: 'type RouterFeature',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withGuards',
+      kind: 'function',
+      signature: 'function withGuards(): RouterFeature',
+      usage: [
+        { key: 'required', snippets: [GUARDED_MAIN] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withAnnouncer',
+      kind: 'function',
+      signature: 'function withAnnouncer(): RouterFeature',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withErrorComponent',
+      kind: 'function',
+      signature: 'function withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature',
       members: [
         {
           name: 'errorComponent',
-          group: 'options',
-          signature: 'readonly errorComponent?: CustomElementConstructor'
-        },
-        {
-          name: 'announce',
-          group: 'options',
-          signature: 'readonly announce?: boolean'
-        },
+          group: 'parameters',
+          signature: 'errorComponent: CustomElementConstructor'
+        }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withTitle',
+      kind: 'function',
+      signature: 'function withTitle(title: (title: string) => string): RouterFeature',
+      members: [
         {
           name: 'title',
-          group: 'options',
-          signature: 'readonly title?: (title: string) => string'
-        },
+          group: 'parameters',
+          signature: 'title: (title: string) => string'
+        }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withHead',
+      kind: 'function',
+      signature: 'function withHead(head: (context: HeadContext) => PageHead | undefined): RouterFeature',
+      members: [
         {
           name: 'head',
-          group: 'options',
-          signature: 'readonly head?: (context: HeadContext) => PageHead | undefined'
-        },
-        {
-          name: 'viewTransitions',
-          group: 'options',
-          signature: 'readonly viewTransitions?: boolean'
+          group: 'parameters',
+          signature: 'head: (context: HeadContext) => PageHead | undefined'
         }
       ],
       usage: [
-        { key: 'head', snippets: [PAGE_HEAD] },
+        { key: 'head', snippets: [PAGE_HEAD] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withViewTransitions',
+      kind: 'function',
+      signature: 'function withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature',
+      members: [
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: { readonly onDemand?: boolean }'
+        }
+      ],
+      usage: [
         { key: 'transitions', snippets: [VIEW_TRANSITIONS, 'api/router/view-transitions.css'] }
       ],
       guides: ['patterns/router']

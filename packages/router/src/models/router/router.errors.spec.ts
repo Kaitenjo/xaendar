@@ -5,8 +5,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineRouterOutlet, ROUTER_OUTLET_TAG, type RouterOutlet } from '../../elements/router-outlet/router-outlet.element';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import type { RouterOptions } from '../../types/router-options.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
+import { withGuards } from '../../features/guards/guards.feature';
+import { withErrorComponent } from '../../features/error-component/error-component.feature';
+import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { ELEMENTS, ErrorView, Router, VIEWS } from './router.model';
 
@@ -28,10 +30,10 @@ let navigation: FakeNavigation;
  * @param options - The options of the router.
  * @returns The router.
  */
-async function start(routes: readonly Route[], path = '/', options?: RouterOptions): Promise<Router> {
+async function start(routes: readonly Route[], path = '/', ...features: readonly RouterFeature[]): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, options));
+  await provideRoot(provideRouter(routes, withGuards(), ...features));
   return inject(document, Router);
 }
 
@@ -159,7 +161,7 @@ describe('Router errors', () => {
       { path: '', component: HomePage },
       { path: 'users', canMatch: [() => { throw error; }], component: UserPage }
     ];
-    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    const router = await start(routes, '/', withErrorComponent(AppErrorPage));
     expect(await router.navigate('/users')).toBe('error');
     expect(router.matches()).toEqual([]);
     expect(router[VIEWS]()).toEqual([expect.objectContaining({ record: undefined, component: AppErrorPage, error })]);
@@ -198,7 +200,7 @@ describe('Router errors', () => {
       { path: 'lazy', errorComponent: ErrorPage, load: () => Promise.reject(error) },
       { path: 'other', load: () => Promise.reject(error) }
     ];
-    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    const router = await start(routes, '/', withErrorComponent(AppErrorPage));
     expect(await router.navigate('/lazy')).toBe('error');
     expect(router[VIEWS]()).toEqual([expect.objectContaining({ component: ErrorPage, error })]);
     expect(await router.navigate('/other')).toBe('error');
@@ -230,7 +232,7 @@ describe('Router errors', () => {
       { path: '', component: HomePage, canDeactivate: [() => { throw error; }] },
       { path: 'users', component: UserPage }
     ];
-    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    const router = await start(routes, '/', withErrorComponent(AppErrorPage));
     await expect(router.navigate('/users')).rejects.toBe(error);
     expect(router.error()).toBeUndefined();
   });
@@ -241,7 +243,7 @@ describe('Router errors', () => {
       { path: 'a', redirectTo: 'b' },
       { path: 'b', component: UserPage, errorComponent: ErrorPage, canActivate: [() => '/a'] }
     ];
-    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    const router = await start(routes, '/', withErrorComponent(AppErrorPage));
     expect(await router.navigate('/a')).toBe('error');
     expect(router[VIEWS]()).toEqual([expect.objectContaining({ record: undefined, component: AppErrorPage })]);
     expect((router.error() as Error).message).toMatch(/^The routes redirect in a loop: \/a -> \/b -> /);
@@ -254,7 +256,7 @@ describe('Router errors', () => {
       { path: 'host', component: UserPage, canActivate: [() => '/\\\\evil.example'] },
       { path: 'command', component: UserPage, canActivate: [() => ({ path: '\\\\evil.example' })] }
     ];
-    const router = await start(routes, '/', { errorComponent: AppErrorPage });
+    const router = await start(routes, '/', withErrorComponent(AppErrorPage));
     for (const path of ['/out', '/host', '/command']) {
       expect(await router.navigate(path), path).toBe('error');
       expect(router[VIEWS]()).toEqual([expect.objectContaining({ record: undefined, component: AppErrorPage })]);
