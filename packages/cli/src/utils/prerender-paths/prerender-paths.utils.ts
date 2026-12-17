@@ -16,6 +16,12 @@ export type PrerenderPaths = {
    * The patterns with `:name` segments that `prerenderParams` gives no function for, whose pages are left out.
    */
   readonly skipped: readonly string[];
+  /**
+   * The paths holding a `**` route of their own (`''` for the root, `/en` for a `**` nested in `:lang`), filled as the
+   * paths are: `xd prerender` writes the page of a path none of their routes matches as the `404.html` of each, which
+   * static hosts serve for the paths below it.
+   */
+  readonly notFound: readonly string[];
 };
 
 /**
@@ -27,57 +33,79 @@ type TableRoute = { readonly path?: unknown, readonly children?: unknown };
  * Gives the paths of the pages of a route table of `@xaendar/router` to prerender: the path of every route (a route with
  * nested routes matches alone too, a redirect gives the page redirecting), the ones holding `:name` segments filled with
  * each parameters `prerenderParams` gives for their pattern (encoded), never the ones holding `**` nor the routes
- * nested in them.
+ * nested in them; and the paths of the routes holding a `**` route of their own, filled the same way.
  *
  * @param routes - The route table.
  * @param params - The functions giving the parameters of the patterns.
- * @returns The paths and the patterns left out.
+ * @returns The paths, the patterns left out and the paths holding a `**` route.
  * @throws When the parameters given for a pattern lack one of its segments.
  */
 export async function findPrerenderPaths(routes: readonly unknown[], params: PrerenderParams): Promise<PrerenderPaths> {
   const paths = new Set<string>();
   const skipped = new Set<string>();
+  const notFound = new Set<string>();
   const patterns: string[][] = [];
-  collectPatterns(routes, [], patterns);
+  const notFoundPatterns: string[][] = [];
+  collectPatterns(routes, [], patterns, notFoundPatterns);
   for (const segments of patterns) {
-    const pattern = `/${segments.join('/')}`;
-    if (!segments.some(segment => segment.startsWith(':'))) {
-      paths.add(pattern);
-    } else if (!Object.hasOwn(params, pattern)) {
-      skipped.add(pattern);
-    } else {
-      for (const values of await params[pattern]()) {
-        paths.add(`/${segments.map(segment => segment.startsWith(':') ? fill(pattern, segment.slice(1), values) : segment).join('/')}`);
-      }
+    for (const path of await fillPattern(segments, params, skipped)) {
+      paths.add(path);
     }
   }
 
-  return { paths: [...paths], skipped: [...skipped] };
+  for (const segments of notFoundPatterns) {
+    for (const path of await fillPattern(segments, params, skipped)) {
+      notFound.add(path === '/' ? '' : path);
+    }
+  }
+
+  return { paths: [...paths], skipped: [...skipped], notFound: [...notFound] };
 }
 
 /**
- * Tells whether a route table answers the paths no route matches with a page of its own: a `**` route of the first
- * level, which `xd prerender` writes as `404.html`.
+ * Fills the `:name` segments of a pattern with each parameters `prerenderParams` gives for it.
  *
- * @param routes - The route table.
- * @returns Whether it has one.
+ * @param segments - The segments of the pattern.
+ * @param params - The functions giving the parameters of the patterns.
+ * @param skipped - The patterns left out, which a pattern without function joins.
+ * @returns The paths of the pattern, encoded; none when it is left out.
  */
-export function hasNotFoundRoute(routes: readonly unknown[]): boolean {
-  return routes.some(route => typeof (route as TableRoute | null)?.path === 'string' && (route as TableRoute).path === '**');
+async function fillPattern(segments: readonly string[], params: PrerenderParams, skipped: Set<string>): Promise<string[]> {
+  const pattern = `/${segments.join('/')}`;
+  if (!segments.some(segment => segment.startsWith(':'))) {
+    return [pattern];
+  }
+
+  if (!Object.hasOwn(params, pattern)) {
+    skipped.add(pattern);
+    return [];
+  }
+
+  const paths: string[] = [];
+  for (const values of await params[pattern]()) {
+    paths.push(`/${segments.map(segment => segment.startsWith(':') ? fill(pattern, segment.slice(1), values) : segment).join('/')}`);
+  }
+  return paths;
 }
 
 /**
- * Collects the segments of the path of each route of a table, from the root, in the order of the table.
+ * Collects the segments of the path of each route of a table, from the root, in the order of the table, and the ones of
+ * the routes holding a `**` route of their own (`path: '**'`), each once.
  *
  * @param routes - The routes.
  * @param prefix - The segments of the routes holding them.
  * @param patterns - The segments collected.
+ * @param notFound - The segments of the routes holding a `**` route collected.
  */
-function collectPatterns(routes: readonly unknown[], prefix: readonly string[], patterns: string[][]): void {
+function collectPatterns(routes: readonly unknown[], prefix: readonly string[], patterns: string[][], notFound: string[][]): void {
   for (const route of routes) {
     const { path, children } = (route ?? {}) as TableRoute;
     if (typeof path !== 'string') {
       continue;
+    }
+
+    if (path === '**' && !notFound.some(other => other.join('/') === prefix.join('/'))) {
+      notFound.push([...prefix]);
     }
 
     const segments = [...prefix, ...path.split('/').filter(Boolean)];
@@ -87,7 +115,7 @@ function collectPatterns(routes: readonly unknown[], prefix: readonly string[], 
 
     patterns.push(segments);
     if (Array.isArray(children)) {
-      collectPatterns(children, segments, patterns);
+      collectPatterns(children, segments, patterns, notFound);
     }
   }
 }

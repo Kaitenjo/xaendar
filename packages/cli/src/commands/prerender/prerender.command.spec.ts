@@ -259,6 +259,20 @@ describe('prerenderCommand()', () => {
       expect(existsSync(join(projectDir, 'dist', 'client', '404.html'))).toBe(false);
     });
 
+    it('writes the 404.html of each route holding a ** route, its parameters filled', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: '**' }];
+        export const prerenderParams = { '/:lang': () => [{ lang: 'it' }] };
+      `);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      const client = join(projectDir, 'dist', 'client');
+      expect(readFileSync(join(client, '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
+      expect(readFileSync(join(client, 'it', '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
+    });
+
     it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/gone', '/broken'] } }));
       writeEntry('');

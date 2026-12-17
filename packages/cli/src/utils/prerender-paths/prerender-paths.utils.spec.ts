@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPrerenderPaths, hasNotFoundRoute } from './prerender-paths.utils';
+import { findPrerenderPaths } from './prerender-paths.utils';
 
 const ROUTES = [
   { path: '' },
@@ -26,7 +26,8 @@ describe('findPrerenderPaths()', () => {
 
     expect(result).toEqual({
       paths: ['/', '/about', '/old', '/users/1', '/users/jane%20doe', '/users/1/posts/a%2Fb', '/admin', '/admin/logs', '/more'],
-      skipped: ['/users/:id/settings', '/tags/:tag']
+      skipped: ['/users/:id/settings', '/tags/:tag'],
+      notFound: ['/admin', '']
     });
   });
 
@@ -35,9 +36,18 @@ describe('findPrerenderPaths()', () => {
   });
 });
 
-describe('hasNotFoundRoute()', () => {
-  it('tells whether the first level holds a ** route', () => {
-    expect(hasNotFoundRoute(ROUTES)).toBe(true);
-    expect(hasNotFoundRoute([{ path: 'admin', children: [{ path: '**' }] }, null, { path: 'files/**' }])).toBe(false);
+describe('the paths holding a ** route', () => {
+  it('fills the patterns holding one, each path once, the root as an empty path', async () => {
+    const routes = [
+      { path: ':lang', children: [{ path: 'a' }, { path: '**' }, { path: '**' }] },
+      { path: 'shop/:id', children: [{ path: '**' }] },
+      { path: 'files/**' },
+      { path: '**' }
+    ];
+
+    const result = await findPrerenderPaths(routes, { '/:lang': () => [{ lang: 'en' }, { lang: 'it' }] });
+    expect(result.notFound).toEqual(['/en', '/it', '']);
+    expect(result.skipped).toEqual(['/:lang/a', '/shop/:id']);
+    expect((await findPrerenderPaths([{ path: 'admin', children: [{ path: 'x' }] }], {})).notFound).toEqual([]);
   });
 });

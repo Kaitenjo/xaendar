@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
-import { findPrerenderPaths, hasNotFoundRoute, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
+import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
@@ -59,8 +59,9 @@ type ServerEntry = {
  *
  * With `"prerender": true`, the routes are the paths of the route table the entry exports as `routes`
  * (`findPrerenderPaths`), the `:name` segments filled by the functions it exports as `prerenderParams`, a pattern without
- * one left out with a warning; with a `**` route at the first level, a path no route names renders `404.html` at the root
- * of the build, when it answers 404. A page redirecting (a `RenderedPage` with a 3xx status and a `location`) is written
+ * one left out with a warning; each route holding a `**` route of its own (the table itself for one at the first level)
+ * renders a path below it that no route names into the `404.html` of its folder (`404.html` at the root of the build,
+ * `en/404.html` for a `**` nested in `:lang`), when it answers 404: static hosts serve the closest one. A page redirecting (a `RenderedPage` with a 3xx status and a `location`) is written
  * as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is written with a warning; a 5xx stops
  * the command.
  *
@@ -99,20 +100,20 @@ async function prerender(): Promise<void> {
   }
 
   let listed = ssr.prerender ?? ['/'];
-  let notFound = false;
+  let notFound: readonly string[] = [];
   if (listed === true) {
     if (!Array.isArray(entry.routes)) {
       console.error(`✖  ${ssr.entry} does not export routes, which "prerender": true reads: export the route table of the application.`);
       process.exit(1);
     }
 
-    const { paths, skipped } = await findPrerenderPaths(entry.routes, entry.prerenderParams ?? {});
+    const { paths, skipped, notFound: prefixes } = await findPrerenderPaths(entry.routes, entry.prerenderParams ?? {});
     for (const pattern of skipped) {
       console.warn(`⚠  ${pattern} has no function in the prerenderParams ${ssr.entry} exports: its pages are not prerendered.`);
     }
 
     listed = [...paths];
-    notFound = hasNotFoundRoute(entry.routes);
+    notFound = prefixes;
   }
 
   // The entry gets the path the servers give it, starting with a single slash
@@ -150,12 +151,13 @@ async function prerender(): Promise<void> {
     console.log(`✔  ${route} → ${file}`);
   }
 
-  if (notFound) {
-    const page = toRenderedPage(await render(NOT_FOUND_PATH));
+  // Each folder holds the page of its route too, checked above: inside of the build, never one of its files
+  for (const prefix of notFound) {
+    const file = resolve(clientDir, `.${toFilePath(prefix || '/')}`, '404.html');
+    const page = toRenderedPage(await render(`${prefix}${NOT_FOUND_PATH}`));
     if (page.status === 404) {
-      const file = resolve(clientDir, '404.html');
       await writePage(file, template, page, ssr.csp);
-      console.log(`✔  404 → ${file}`);
+      console.log(`✔  ${prefix}/404 → ${file}`);
     }
   }
 }
