@@ -119,8 +119,8 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
     const record = records[i];
     const found: Record<string, string> = {};
     const end = matchSegments(record.segments, segments, start, found);
-    // a redirect takes the whole path
-    if (end === -1 || (record.redirectTo !== undefined && end !== segments.length)) {
+    // a redirect and a route without nested routes take the whole path: their guards never run for a longer one
+    if (end === -1 || ((record.redirectTo !== undefined || !record.children.length) && end !== segments.length)) {
       continue;
     }
 
@@ -164,7 +164,7 @@ function enter(walk: Walk, record: RouteRecord, end: number): MaybeAsync<boolean
   }
 
   if (!record.children.length) {
-    return end === walk.segments.length;
+    return true;
   }
 
   return andThen(matchIn(walk, record.children, end, 0), matched => matched === false ? end === walk.segments.length : matched);

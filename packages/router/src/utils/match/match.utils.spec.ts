@@ -97,6 +97,16 @@ describe('matchGuarded', () => {
     expect(visited).toEqual([['a/:id', { id: '1' }]]);
   });
 
+  it('never asks the visitor of a route without nested routes for a path longer than its segments', () => {
+    const records = compileRoutes([{ path: '', canMatch: [() => true], component }, { path: ':lang', children: [{ path: 'a', component }] }]);
+    const visited: string[] = [];
+    const result = matchGuarded(records, '/it/a', record => (visited.push(record.route.path), true));
+    expect(result).toEqual({ records: [records[1], records[1].children[0]], params: { lang: 'it' } });
+    expect(visited).toEqual([]);
+    expect(matchGuarded(records, '/', record => (visited.push(record.route.path), true))).toEqual({ records: [records[0]], params: {} });
+    expect(visited).toEqual(['']);
+  });
+
   it('waits for a visitor answering later', async () => {
     const records = compileRoutes([{ path: 'a', canMatch: [() => true], children: [{ path: 'b', canMatch: [() => true] }] }]);
     const result = matchGuarded(records, '/a/b', () => Promise.resolve(true));

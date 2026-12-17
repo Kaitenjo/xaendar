@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "The `canMatch` guards of a route without nested routes run only for a path it matches whole: a guard of the route `''` no longer runs for every path, loading what it loads before the next route matches.",
+  "it": "Le guardie `canMatch` di una route senza route annidate girano solo per un path che corrisponde per intero: una guardia della route `''` non gira più per ogni path, caricando ciò che carica prima che la route successiva corrisponda."
+}
