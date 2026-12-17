@@ -5,7 +5,7 @@ import type { Route } from '../../types/route.type';
 /**
  * The guards or the preloads of a route declaring none: one array shared by every record.
  */
-const NONE: readonly never[] = Object.freeze([]);
+const NONE: readonly never[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
  * A route of the table as the router matches it: its segments split once, its nested routes, and the class of its

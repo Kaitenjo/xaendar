@@ -6,7 +6,7 @@ import { andThen } from '../maybe-async/maybe-async.utils';
 /**
  * A match of no route.
  */
-export const NO_MATCH: RouteMatch = Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
+export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
 
 /**
  * A match ending on a redirect: the `redirectTo` of a route, its parameters put in, or what a `canMatch` guard answered.

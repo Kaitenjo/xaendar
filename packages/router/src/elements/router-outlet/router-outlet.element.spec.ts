@@ -184,6 +184,30 @@ describe('RouterOutlet', () => {
     expect(inner.children.length).toBe(0);
   });
 
+  it('finds the outlet above it through a form whose control is named parentNode', async () => {
+    const { outlet } = await start('/admin/logs');
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const inner = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
+    form.append(input, inner);
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    outlet.firstElementChild!.append(form);
+    expect(inner.depth).toBe(1);
+  });
+
+  it('reads the parents as properties where the DOM has no accessor, as the one of the server', async () => {
+    const { outlet } = await start('/admin/logs');
+    const inner = (outlet.firstElementChild as LayoutPage).shadowRoot!.firstElementChild as RouterOutlet;
+    vi.stubGlobal('Node', undefined);
+    try {
+      inner.remove();
+      (outlet.firstElementChild as LayoutPage).shadowRoot!.append(inner);
+      expect(inner.depth).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps its element while removed with the DOM APIs, updating it once inserted again', async () => {
     const { router, outlet } = await start('/users/1');
     const page = outlet.firstElementChild;

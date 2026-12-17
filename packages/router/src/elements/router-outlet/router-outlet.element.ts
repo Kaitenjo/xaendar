@@ -1,4 +1,4 @@
-import { DIToken, inject, Provide } from '@xaendar/di';
+import { inject } from '@xaendar/di';
 import { ELEMENTS, ErrorView, PENDING, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
@@ -47,14 +47,30 @@ const WAITING = null;
 type RemovalsHost = { [REMOVALS]?: number };
 
 /**
- * The outlet holding an element, which a nested outlet finds itself from: each outlet provides itself.
+ * A node as the outlet walks up from it: one of the browser, or of the DOM of the server.
  */
-const OUTLET = new DIToken<RouterOutlet>('ROUTER_OUTLET');
+type TreeNode = { readonly parentNode?: TreeNode | null; readonly host?: TreeNode | null };
 
 /**
- * Whether the class of the outlet received its provider.
+ * Finds the outlet holding an outlet, through the shadow roots: the closest one above it.
+ *
+ * N.B. Deliberate: a walk up the tree rather than a value each outlet would provide, which costs the application the
+ * providers of a class (`@Provide`) for one lookup per connection. The parent is read through the accessor of `Node`
+ * where there is one: a control named `parentNode` shadows the parent of its form, and the walk would turn for good
+ * between the two.
+ *
+ * @param outlet - The outlet.
+ * @returns The outlet above it, `undefined` for the outermost.
  */
-let provided = false;
+function outletAbove(outlet: RouterOutlet): RouterOutlet | undefined {
+  const read = typeof Node === 'function' ? Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')?.get : undefined;
+  let node: TreeNode | null | undefined = outlet;
+  do {
+    node = (read ? read.call(node) as TreeNode | null : node.parentNode) ?? node.host;
+  } while (node && !(node instanceof RouterOutlet));
+
+  return node as RouterOutlet | undefined ?? undefined;
+}
 
 /**
  * Shows the element of the route of its depth: the outlet of an application shows the outermost route matched, an
@@ -102,7 +118,7 @@ export class RouterOutlet extends HTMLElement {
    */
   public connectedCallback(): void {
     const router = this._router = inject(this, Router);
-    const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
+    const parent = outletAbove(this);
     const depth = this.depth = parent ? parent.depth + 1 : 0;
     const view = this._view = new Signal.Computed(() => {
       router[RELOADS]();
@@ -128,7 +144,7 @@ export class RouterOutlet extends HTMLElement {
    *   for none.
    */
   public [SERVER_CONTENT](): CustomElementConstructor | undefined {
-    const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
+    const parent = outletAbove(this);
     this.depth = parent ? parent.depth + 1 : 0;
     return inject(this, Router)[VIEWS]()[this.depth]?.component;
   }
@@ -236,11 +252,6 @@ export class RouterOutlet extends HTMLElement {
  * @param registry - The registry defining it, the global one by default.
  */
 export function defineRouterOutlet(registry: CustomElementRegistry = customElements): void {
-  if (!provided) {
-    provided = true;
-    Provide([{ token: OUTLET, factory: owner => owner as RouterOutlet }])(RouterOutlet);
-  }
-
   if (!registry.get(ROUTER_OUTLET_TAG)) {
     registry.define(ROUTER_OUTLET_TAG, RouterOutlet);
   }

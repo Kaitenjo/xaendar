@@ -91,12 +91,12 @@ type Decided = {
 /**
  * The values preloaded by no route.
  */
-const NO_PRELOADS: Preloaded = new Map();
+const NO_PRELOADS: Preloaded = /* @__PURE__ */ new Map();
 
 /**
  * What a navigation refused shows: no route.
  */
-const NOTHING: Decided = Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
+const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
 
 /**
  * The most redirects a navigation follows: past it, the routes redirect in a loop.
@@ -293,12 +293,12 @@ class Blamed {
  * The `info` of the navigations taking the URL back to the one shown, after guards refused a move in the history they
  * could not prevent: the router shows nothing new.
  */
-const REVERT = Object.freeze({ revert: true });
+const REVERT = /* @__PURE__ */ Object.freeze({ revert: true });
 
 /**
  * Thrown by the guards of a navigation another one superseded: none is called once it is.
  */
-const ABORTED = Object.freeze({ aborted: true });
+const ABORTED = /* @__PURE__ */ Object.freeze({ aborted: true });
 
 /**
  * Calls a function of a route, blaming the route for what it throws or rejects with (a superseded guarding excepted).
@@ -477,7 +477,7 @@ function samePending(a: PendingNavigation | null, b: PendingNavigation | null): 
 /**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
  */
-const INITIAL_STATE: RouterState = Object.freeze({
+const INITIAL_STATE: RouterState = /* @__PURE__ */ Object.freeze({
   href: 'http://localhost/',
   path: '/',
   search: '',
