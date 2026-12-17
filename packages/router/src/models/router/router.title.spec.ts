@@ -122,7 +122,7 @@ describe('Router head', () => {
   };
 
   it('writes the lang, the links and the metas of the first URL, reusing the elements of the head with their keys', async () => {
-    document.head.innerHTML = '<meta charset="utf-8"><link rel="icon" href="/favicon.ico"><link rel="Canonical" href="/old">'
+    document.head.innerHTML = '<meta charset="utf-8"><link rel="icon" href="/favicon.ico"><link rel="Canonical" href="/old" media="print" hreflang="">'
       + '<meta name="Description" content="Old"><meta name="description" content="Second">';
     const canonical = document.head.querySelector('link[rel=Canonical]');
     const description = document.head.querySelector('meta[name=Description]');

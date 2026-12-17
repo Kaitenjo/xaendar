@@ -1837,8 +1837,8 @@ export class Router {
   /**
    * Writes the head of a page: into the page on the server, else into the document, each link or meta in place of the
    * element of `document.head` with its key (the first one not taken by another), else appended, the ones written for
-   * the page before and not given again removed. An element already holding the values is left as it is (the head of
-   * the server, hydrated).
+   * the page before and not given again removed. The element keeps the attributes given only, as the server writes it;
+   * one already holding them is left as it is (the head of the server, hydrated).
    *
    * @param head - The head given by `RouterOptions.head`.
    */
@@ -1871,10 +1871,15 @@ export class Router {
         document.head.append(element);
       }
 
-      for (const [name, value] of attributes) {
-        if (value === undefined) {
+      // The element holds what the page gives and nothing else, as the server writes it: no type, sizes nor media left
+      for (const { name } of Array.from(element.attributes)) {
+        if (!attributes.some(([given, value]) => given === name && value !== undefined)) {
           element.removeAttribute(name);
-        } else if (element.getAttribute(name) !== value) {
+        }
+      }
+
+      for (const [name, value] of attributes) {
+        if (value !== undefined && element.getAttribute(name) !== value) {
           element.setAttribute(name, value);
         }
       }
