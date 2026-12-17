@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { API, symbolPath } from '../../pages/reference/api/api.data';
 import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { LANGS } from '../i18n/lang.utils';
-import { pageLoader, prerenderParams, routes, SITE_ORIGIN } from './docs.routes';
+import { apiTextsOf } from '../i18n/api-texts';
+import { messagesOf } from '../i18n/messages';
+import { loadFirstPage, pageLoader, prerenderParams, routes, SITE_ORIGIN } from './docs.routes';
 import { PAGES } from './routes';
 
 /**
@@ -62,6 +64,13 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
     const symbols = API.reduce((count, apiPackage) => count + apiPackage.symbols.length, 0);
     const params = await Promise.all(Object.values(prerenderParams).map(params => params()));
     expect(params.flat().length).toBe(LANGS.length * (PAGES.length + 1 + symbols));
+  });
+
+  it('load the texts the first page reads before the router starts, which takes its routes from the server', async () => {
+    expect(messagesOf('it')).toBeUndefined();
+    await loadFirstPage('/it/reference/api/core/signals/signal');
+    expect(messagesOf('it')).toBeDefined();
+    expect(apiTextsOf('it', '@xaendar/core/signals')?.signal.summary).toBeTruthy();
   });
 
   it('give each page its title and head in its language', async () => {

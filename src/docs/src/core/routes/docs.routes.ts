@@ -2,8 +2,8 @@ import type { GuardContext, HeadContext, HeadMeta, PageHead, Route, RouterOption
 import { DocsLoadErrorComponent } from '../../shell/docs-load-error/docs-load-error.xd.component';
 import { apiTextsOf, loadApiTexts } from '../i18n/api-texts';
 import { isLang, langOf, LANGS, pagePathOf, type Lang } from '../i18n/lang.utils';
-import { loadMessages, messagesOf, type Messages } from '../i18n/messages';
-import { API_REFERENCE_PATH, pageTitle, PAGES, type DocsPage } from './routes';
+import { loadMessages, messagesOf } from '../i18n/messages';
+import { API_REFERENCE_PATH, isApiSymbolPath, pageTitle, PAGES, type DocsPage } from './routes';
 
 /**
  * The origin the site is deployed at: its canonical URLs.
@@ -59,16 +59,6 @@ export function pageLoader(folder: string): () => Promise<CustomElementConstruct
 }
 
 /**
- * Gives the texts of a language, loaded by the guards of its routes before any of its pages is shown.
- *
- * @param lang - The language.
- * @returns Its texts.
- */
-function messages(lang: Lang): Messages {
-  return messagesOf(lang)!;
-}
-
-/**
  * Loads the texts of a language for a guard.
  *
  * @param lang - The language.
@@ -100,41 +90,72 @@ function canMatchEnglish(): boolean | Promise<boolean> {
 }
 
 /**
- * The guard of the pages of the symbols: the path names a symbol of the API reference, whose texts are loaded in the
- * language of the route before the page shows, on the server too.
+ * Loads the data of the API reference, then the texts of the symbol a path names, in a language.
  *
- * @param context - The context of the navigation.
- * @returns A promise resolving to `true` once the texts are loaded, `false` for a path naming no symbol (not found).
+ * @param lang - The language.
+ * @param path - The path of the page, from the root.
+ * @returns A promise resolving to `true` once the texts are loaded, `false` for a path naming no symbol.
  */
-async function canMatchSymbol({ params, path }: GuardContext): Promise<boolean> {
+async function loadSymbol(lang: Lang, path: string): Promise<boolean> {
   apiData = await import('../../pages/reference/api/api.data');
   const entry = apiData.findApiSymbol(pagePathOf(path));
   if (!entry) {
     return false;
   }
 
-  await loadApiTexts(langOf(params), entry.apiPackage.name);
+  await loadApiTexts(lang, entry.apiPackage.name);
   return true;
+}
+
+/**
+ * The guard of the pages of the symbols: the path names a symbol of the API reference, whose texts are loaded in the
+ * language of the route before the page shows, on the server too.
+ *
+ * @param context - The context of the navigation.
+ * @returns A promise resolving to `true` once the texts are loaded, `false` for a path naming no symbol (not found).
+ */
+function canMatchSymbol({ params, path }: GuardContext): Promise<boolean> {
+  return loadSymbol(langOf(params), path);
+}
+
+/**
+ * Loads what the first page of the browser reads, before the router starts: the router takes the routes the server
+ * decided for that page from the page itself, without running their guards, which load the texts of the others.
+ *
+ * @param path - The path of the page, from the root.
+ * @returns A promise resolving once the texts of its language, and the ones of its symbol if any, are loaded.
+ */
+export async function loadFirstPage(path: string): Promise<void> {
+  const [first] = path.split('/').filter(Boolean);
+  const lang = isLang(first) ? first : 'en';
+  await loadMessages(lang);
+  if (isApiSymbolPath(pagePathOf(path))) {
+    await loadSymbol(lang, path);
+  }
 }
 
 /**
  * Makes the title of a page: its title in the language of the route, followed by the name of the site.
  *
  * @param page - The page.
- * @returns The title function of its route.
+ * @returns The title function of its route, the name of the site alone while the texts of the language are not loaded.
  */
 function titleOf(page: DocsPage): ViewRoute['title'] {
-  return ({ params }) => `${pageTitle(page, messages(langOf(params)))} — ${SITE_NAME}`;
+  return ({ params }) => {
+    const messages = messagesOf(langOf(params));
+    return messages ? `${pageTitle(page, messages)} — ${SITE_NAME}` : SITE_NAME;
+  };
 }
 
 /**
  * The title of the page not found, in the language of the route.
  *
  * @param context - The parameters of the route.
- * @returns The title.
+ * @returns The title, the name of the site alone while the texts of the language are not loaded.
  */
 function notFoundTitle({ params }: { readonly params: Readonly<Record<string, string>> }): string {
-  return `${messages(langOf(params)).pages.notFound.title} — ${SITE_NAME}`;
+  const messages = messagesOf(langOf(params));
+  return messages ? `${messages.pages.notFound.title} — ${SITE_NAME}` : SITE_NAME;
 }
 
 /**
