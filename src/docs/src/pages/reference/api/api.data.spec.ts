@@ -15,6 +15,7 @@ const ENTRY_POINTS: Readonly<Record<ApiPackageName, string>> = {
   '@xaendar/signals': 'packages/signals/src/public-api.ts',
   '@xaendar/di': 'packages/di/src/public-api.ts',
   '@xaendar/router': 'packages/router/src/public-api.ts',
+  '@xaendar/router/testing': 'packages/router/src/testing/index.ts',
   '@xaendar/build-tools': 'packages/build-tools/src/public-api.ts',
   '@xaendar/ssr': 'packages/ssr/src/public-api.ts',
   '@xaendar/ssr/dom': 'packages/ssr/src/dom/index.ts',

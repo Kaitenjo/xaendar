@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["router"],
+  "en": "`@xaendar/router/testing` publishes `FakeNavigation` and `installFakeNavigation()`: the Navigation API for the specs of a routed application in happy-dom or jsdom.",
+  "it": "`@xaendar/router/testing` pubblica `FakeNavigation` e `installFakeNavigation()`: la Navigation API per le spec di un’applicazione con router in happy-dom o jsdom."
+}

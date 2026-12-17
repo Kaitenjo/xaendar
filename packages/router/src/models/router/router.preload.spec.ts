@@ -2,7 +2,7 @@
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FakeNavigation } from '../../testing/fake-navigation';
+import { FakeNavigation } from '../../testing';
 import type { GuardContext } from '../../types/guard.type';
 import type { Preload } from '../../types/preload.type';
 import type { Route } from '../../types/route.type';

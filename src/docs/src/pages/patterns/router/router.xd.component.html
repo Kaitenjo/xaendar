@@ -4,6 +4,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
+@import { ROUTED_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { THREE_APIS } from './router.snippets.ts'
 
 <span class="eyebrow">
@@ -231,6 +232,13 @@
 <docs-code snippet="{SERVER_STATUS}" />
 <p @@htmlTranslation(key="pages.patterns.router.server.p3") />
 <p @@htmlTranslation(key="pages.patterns.router.server.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.router.testing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.router.testing.p1") />
+<docs-code snippet="{ROUTED_SPEC}" />
+<p @@htmlTranslation(key="pages.patterns.router.testing.p2") />
 
 <section class="edge-cases">
   <h2>

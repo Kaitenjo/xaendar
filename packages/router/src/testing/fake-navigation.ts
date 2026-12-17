@@ -1,16 +1,16 @@
 /**
  * A history entry of {@link FakeNavigation}.
  */
-type FakeEntry = {
+export type FakeHistoryEntry = {
   url: string;
   state: unknown;
   key: string;
 };
 
 /**
- * What a navigation of {@link FakeNavigation} is asked for with.
+ * What a navigation of {@link FakeNavigation} is asked for with, by `dispatch`.
  */
-type FakeNavigateInit = {
+export type FakeNavigateInit = {
   navigationType: NavigationType;
   state?: unknown;
   info?: unknown;
@@ -29,25 +29,28 @@ type FakeNavigateInit = {
 };
 
 /**
- * The options of an interception.
+ * The options of an interception, kept by {@link FakeNavigation} as `intercepted`.
  */
-type FakeInterceptOptions = {
+export type FakeInterceptOptions = {
   handler?: () => Promise<void>;
   focusReset?: string;
   scroll?: string;
 };
 
 /**
- * The Navigation API as the specs of the router need it, which happy-dom lacks: entries with their keys, `navigate`,
- * `reload`, `traverseTo`, and `navigate` events intercepted, prevented and aborted as the browser does. Used by the
- * specs only. As Chromium, it refuses every key to `traverseTo` (`InvalidStateError`) until the task after the one
- * preventing a `traverse`.
+ * The Navigation API the router needs, for the tests of an application running in a DOM that lacks it (happy-dom,
+ * jsdom): entries with their keys, `navigate`, `reload`, `traverseTo`, and `navigate` events intercepted, prevented and
+ * aborted as the browser does. As Chromium, it refuses every key to `traverseTo` (`InvalidStateError`) until the task
+ * after the one preventing a `traverse`.
+ *
+ * It changes neither `location` nor the address of the document, and turns no click on a link into a navigation: a
+ * test navigates with `router.navigate()`, or with `dispatch` as a link or a back button would.
  */
 export class FakeNavigation extends EventTarget {
   /**
    * The history entries.
    */
-  public entries: FakeEntry[];
+  public entries: FakeHistoryEntry[];
   /**
    * The index of the current entry.
    */

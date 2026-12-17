@@ -2,7 +2,7 @@
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { FakeNavigation } from '../../testing/fake-navigation';
+import { FakeNavigation } from '../../testing';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';

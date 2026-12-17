@@ -2780,6 +2780,11 @@
           "p3": "Nel browser, ogni outlet tiene la pagina del server finché il router non mostra la sua prima navigazione, poi la adotta se è l’elemento della stessa route, avviandone l’idratazione: nulla viene ricreato. Quando le route hanno guard o preload, il server trasferisce la sua decisione nel transfer state della pagina, e la prima navigazione del browser la riusa per lo stesso URL: nessuna guard né preload gira due volte, purché i valori precaricati siano JSON puro (una <code>Date</code> o una <code>Map</code> scrive un avviso sul server, e il browser li riesegue).",
           "p4": "Con <code>\"prerender\": true</code>, <code>xd prerender</code> renderizza ogni route della tabella che l’entry esporta come <code>routes</code>, i segmenti <code>:name</code> riempiti da <code>prerenderParams</code>: vedi <a href=\"#/it/tools/ssr/deployment\">Deployment</a>."
         },
+        "testing": {
+          "title": "Test",
+          "p1": "happy-dom e jsdom non hanno la Navigation API: <a href=\"#/it/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation()</code></a> di <code>@xaendar/router/testing</code> ne installa una finta prima di <code>provideRoot</code>, sull’URL da cui parte il router. Dichiarata con <code>using</code>, viene rimossa alla fine del test.",
+          "p2": "La spec naviga con <code>router.navigate()</code>, e torna indietro o avanti con <code>traverse</code> come i pulsanti del browser. Il fake non cambia né <code>location</code> né l’indirizzo del documento, e un click su un link non porta da nessuna parte: <a href=\"#/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> tiene anche gli scroll e le opzioni delle intercettazioni, per verificarli."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
@@ -2889,6 +2894,7 @@
           "@xaendar/signals": "Il Signal globale della proposta TC39, installato da loadSignals, su cui si basano i signal di @xaendar/core/signals.",
           "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",
           "@xaendar/router": "Il router di qualsiasi web component, sulla Navigation API: route come dati, l’URL come signal, l’elemento outlet e i link.",
+          "@xaendar/router/testing": "FakeNavigation, la Navigation API per i test di un’applicazione con @xaendar/router in un DOM che non ce l’ha, come happy-dom.",
           "@xaendar/build-tools": "Il plugin di Vite che compila template e fogli di stile, per il browser e per il server, e le sue opzioni.",
           "@xaendar/ssr": "Rendering lato server: renderPage, che renderizza un componente in HTML con shadow root dichiarative e dà lo status, il redirect e il titolo della risposta, renderToString, il suo solo HTML, e il tipo dei loro input.",
           "@xaendar/ssr/dom": "Il DOM del server, installato da loadServerDom: l’HTMLElement e i customElements di cui i moduli dei componenti hanno bisogno in Node.",

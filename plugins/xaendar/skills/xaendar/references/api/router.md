@@ -259,3 +259,13 @@ const ROUTER_OUTLET_TAG = 'xd-router-outlet'
 `<xd-router-outlet>`, a plain custom element: the outermost shows the outermost route matched, an outlet inside that element (its template) the nested one, and so on. It keeps its element while the route stays the same and creates it with `new Class()` for another route or a forced navigation; the element it replaces is destroyed (`onDestroy` runs: the outlet removes it as the framework does, through `Symbol.for('xaendar.removals')`). Removed with the DOM APIs, it keeps its element suspended and updates once inserted again. Call `defineRouterOutlet()` once, after `provideRouter`, and declare the tag in the `customElements` of `xaendar.json` (`"customElements": ["xd-router-outlet"]`) to write it in templates. Parameters reach the routed component through the router's signals, not inputs.
 
 On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xaendar/router` dynamically, like the components): `@xaendar/ssr` constructs the outlet and writes the element of its route inside it, nested outlets included. In the browser the outlet keeps that element until the router shows its first navigation, then adopts it when it is an element of the same route, starting its hydration (`Symbol.for('xaendar.hydrate')`): nothing is created again. A guarded table transfers the routes matched and their preloads (plain JSON only) in the transfer state: the first navigation of the browser reuses them for the same URL, running no guard nor preload. Never write children inside `<xd-router-outlet>` in a template: the server would not render the route there.
+
+## `@xaendar/router/testing`
+
+```ts
+installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
+class FakeNavigation { entries: FakeHistoryEntry[]; index: number; intercepted; scrolls: string[]; currentEntry;
+  navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
+```
+
+The Navigation API for the specs, in happy-dom or jsdom, which have none: `installFakeNavigation` sets it as `globalThis.navigation` (the URL of the document by default) before `provideRoot(provideRouter(routes))`; disposed (`using`), it puts back what was there. Navigations dispatch `navigate` as a browser does (intercepted, prevented, superseded); `traverse` is the back/forward button (not cancelable unless asked), `traverseTo` a script, refused with `InvalidStateError` in the task preventing a traverse, as Chromium. It never changes `location` and turns no click on a link into a navigation: navigate with `router.navigate()` or `dispatch`. `scrolls` lists the URLs whose `event.scroll()` ran, `intercepted` the options of the last interception.

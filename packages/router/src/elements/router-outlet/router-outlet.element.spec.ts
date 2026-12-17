@@ -3,7 +3,7 @@ import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ELEMENTS, Router } from '../../models/router/router.model';
-import { FakeNavigation } from '../../testing/fake-navigation';
+import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './router-outlet.element';
