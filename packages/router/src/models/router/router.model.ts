@@ -645,70 +645,102 @@ export class Router {
 
   /**
    * The records of the routes, created once.
+   *
+   * @internal
    */
   protected readonly _records: readonly RouteRecord[] = compileRoutes(inject(ROUTES));
   /**
    * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
    *
    * N.B. A table with one needs `withGuards()`, which {@link START} checks: a guard left out would let everything in.
+   *
+   * @internal
    */
   protected readonly _guarded = this._records.some(record => record.guarded);
   /**
    * Whether the router runs the guards, the redirects and the preloads of its routes: with `withGuards()`.
+   *
+   * @internal
    */
   protected readonly _guards: boolean = false;
   /**
    * What the features of `provideRouter` give the router.
+   *
+   * @internal
    */
   protected readonly _options = inject(ROUTER_OPTIONS);
   /**
    * Aborts the guarding running, if any.
+   *
+   * @internal
    */
   protected _pending: AbortController | undefined;
   /**
    * Aborts the guarding of a move in the history the router could not prevent, which the address bar shows meanwhile.
+   *
+   * @internal
    */
   protected _inPlace: AbortController | undefined;
   /**
    * Injects into the guards the values the root of the document gives.
+   *
+   * @internal
    */
   protected readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
   /**
    * The document whose root started the router, the one of the window or of a page rendered on the server: the guards
    * inject from its root.
+   *
+   * @internal
    */
   protected _document: Node | undefined;
   /**
    * The page rendered on the server, whose response the router writes, `undefined` in the browser.
+   *
+   * @internal
    */
   protected _server: ServerPage | undefined;
   /**
    * The state after the last navigation.
+   *
+   * @internal
    */
   protected readonly _state = new Signal.State<RouterState>(INITIAL_STATE);
   /**
    * The navigation in progress, a new object for each: ended only by its own end, never by the end of one it superseded.
+   *
+   * @internal
    */
   protected readonly _navigating = new Signal.State<PendingNavigation | null>(null);
   /**
    * The Navigation API of the document, once started.
+   *
+   * @internal
    */
   protected _navigation: Navigation | undefined;
   /**
    * The origin of the application, once started.
+   *
+   * @internal
    */
   protected _origin = 'http://localhost';
   /**
    * The path of the base of the application, ending with `/` (`/` for none).
+   *
+   * @internal
    */
   protected _base = '/';
   /**
    * Whether the router could not start, in a browser without the Navigation API: its state describes the URL of the
    * document, matching no route, and the outlets keep waiting, so that the page the server rendered stays.
+   *
+   * @internal
    */
   protected _unrouted = false;
   /**
    * Handles the `navigate` events of the document.
+   *
+   * @internal
    */
   protected readonly _listener = (event: NavigateEvent): void => this._onNavigate(event);
 
@@ -854,6 +886,7 @@ export class Router {
    * N.B. Always checked, in a build for production too: a guard left out lets everything in.
    *
    * @throws {TypeError} For such a table without `withGuards()`.
+   * @internal
    */
   protected _checkTable(): void {
     if (this._guarded && !this._guards) {
@@ -868,6 +901,7 @@ export class Router {
    * @param url - The first URL.
    * @param data - The data of its history entry.
    * @returns A promise fulfilled once shown.
+   * @internal
    */
   protected _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
     return this._commit(url, data, false);
@@ -879,6 +913,7 @@ export class Router {
    * @param page - The page.
    * @param url - The URL of the request.
    * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection, rendering no route.
+   * @internal
    */
   protected async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
     await this._commit(url, undefined, false);
@@ -890,6 +925,7 @@ export class Router {
    * @param url - Its destination.
    * @param navigationType - How it happens.
    * @returns The navigation in progress, which `_end` takes.
+   * @internal
    */
   protected _begin(url: URL, navigationType: NavigationType | 'initial'): PendingNavigation {
     const pending: PendingNavigation = { url: url.href, path: this._pathOf(url) ?? '/', navigationType };
@@ -901,6 +937,7 @@ export class Router {
    * Tells a navigation is over, unless another one superseded it.
    *
    * @param pending - The navigation, as `_begin` gave it.
+   * @internal
    */
   protected _end(pending: PendingNavigation): void {
     if (this._navigating.get() === pending) {
@@ -1014,6 +1051,8 @@ export class Router {
    * @returns The URL.
    * @throws {TypeError} For a target out of the application: an absolute URL, another origin (`//host`), a path climbing
    *   out of the base. A target an application takes from outside (a `returnTo` of the query) never leaves it.
+   *
+   * @internal
    */
   protected _resolve(target: string, options: HrefOptions | undefined, current: URL | undefined): URL {
     const first = target.charCodeAt(0);
@@ -1034,6 +1073,8 @@ export class Router {
 
   /**
    * Reads the origin and the base of the application from the document.
+   *
+   * @internal
    */
   protected _readBase(): void {
     // without a `<base href>`, `baseURI` is the URL of the page: the application is at the root of its origin
@@ -1047,6 +1088,7 @@ export class Router {
    *
    * @param url - The URL.
    * @returns The path, `/` included, `undefined` for an URL out of the application (another origin, out of the base).
+   * @internal
    */
   protected _pathOf(url: URL): string | undefined {
     if (url.origin !== this._origin) {
@@ -1069,6 +1111,7 @@ export class Router {
    * guarded while the address bar shows it, then taken back when refused).
    *
    * @param event - The event of the navigation.
+   * @internal
    */
   protected _onNavigate(event: NavigateEvent): void {
     // a navigation supersedes the guarding running
@@ -1108,6 +1151,7 @@ export class Router {
    * @param _event - The event of the navigation.
    * @param _url - Its destination.
    * @returns Whether it took the navigation.
+   * @internal
    */
   protected _resume(_event: NavigateEvent, _url: URL): boolean {
     return false;
@@ -1124,6 +1168,7 @@ export class Router {
    * @param ticket - The ticket of the navigation, for the ones `navigate` asked for.
    * @param pending - The navigation in progress, which it ends.
    * @param types - The types of its view transition, `undefined` for none.
+   * @internal
    */
   protected _take(event: NavigateEvent, url: URL, data: unknown, force: boolean, ticket: Ticket | undefined, pending: PendingNavigation, types: readonly string[] | undefined): void {
     this._intercept(event, url, () => this._commit(url, data, force, event.signal, undefined, types).finally(() => this._end(pending)), !!ticket?.keepScroll);
@@ -1135,6 +1180,7 @@ export class Router {
    * @param _event - The event of the navigation.
    * @param _asked - What `navigate` asked, `undefined` for what the feature says.
    * @returns The types of its view transition, `undefined` for none.
+   * @internal
    */
   protected _transition(_event: NavigateEvent, _asked: boolean | undefined): readonly string[] | undefined {
     return undefined;
@@ -1146,6 +1192,7 @@ export class Router {
    * @param url - Its destination.
    * @param commit - Shows its page.
    * @param keepScroll - Whether it keeps the scroll position of the page (`scroll: 'preserve'`).
+   * @internal
    */
   protected _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
     event.intercept({ scroll: 'manual', handler: () => this._show(event, url, commit, keepScroll) });
@@ -1165,6 +1212,7 @@ export class Router {
    * @param commit - Shows its page.
    * @param keepScroll - Whether it keeps the scroll position of the page.
    * @returns A promise fulfilled once over.
+   * @internal
    */
   protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
     const from = this._state.get();
@@ -1198,6 +1246,7 @@ export class Router {
    *
    * @param _from - The state the navigation leaves.
    * @returns Announces the page once shown, given its state; `undefined` for no announcement.
+   * @internal
    */
   protected _announcement(_from: RouterState): ((state: RouterState) => void) | undefined {
     return undefined;
@@ -1209,6 +1258,7 @@ export class Router {
    * @param blamed - What was thrown, with the route.
    * @returns The match, ending with the route declaring the error page (empty for the options'), and the error page.
    * @throws What was thrown, when no route nor the options give an `errorComponent`.
+   * @internal
    */
   protected _failure(blamed: Blamed): Decided & { readonly failure: ErrorView } {
     let boundary = blamed.record;
@@ -1242,6 +1292,7 @@ export class Router {
    *   URL, nor in a browser without view transitions.
    * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled.
    * @throws {Error} What a loading threw, when no route nor the options give an `errorComponent`.
+   * @internal
    */
   protected async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided, transition?: readonly string[]): Promise<void> {
     const path = this._pathOf(url) ?? '/';
@@ -1277,6 +1328,7 @@ export class Router {
    * @param show - Shows the page.
    * @param _transition - The types of the view transition animating it, `undefined` for none.
    * @returns A promise when the page is shown later, by a view transition.
+   * @internal
    */
   protected _reveal(show: () => void, _transition: readonly string[] | undefined): Promise<void> | void {
     show();
@@ -1291,6 +1343,7 @@ export class Router {
    * @param failure - The error page shown.
    * @param force - Whether the elements of the routes are created again.
    * @param guarded - The values its routes preloaded.
+   * @internal
    */
   protected _apply(url: URL, path: string, data: unknown, match: RouteMatch, failure: ErrorView | undefined, force: boolean, guarded: Decided | undefined): void {
     const { reloads } = this._state.get();
@@ -1326,6 +1379,7 @@ export class Router {
    *
    * @param _path - The path shown.
    * @param _title - The title its routes give, `undefined` for none.
+   * @internal
    */
   protected _writeHead(_path: string, _title: string | undefined): void {}
 }

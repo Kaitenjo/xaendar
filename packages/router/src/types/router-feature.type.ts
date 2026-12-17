@@ -15,10 +15,13 @@ export type RouterFeature = {
    *
    * @param Base - The class of the router, extended by the features before it.
    * @returns The class extended.
+   * @internal
    */
   readonly extend?: (Base: typeof Router) => typeof Router;
   /**
    * The values it gives the router.
+   *
+   * @internal
    */
   readonly options?: RouterOptions;
 };

@@ -22,6 +22,11 @@ export type ViteConfigOptions = {
    * so that the sources type-check, and the `declare global` blocks they bring are removed from the declaration files.
    */
   typeCheckFiles?: string[],
+  /**
+   * Whether the declarations tagged `@internal` are left out of the declaration files: the members of a class its own
+   * package extends in other modules, `protected` rather than `private`, which are no part of its API.
+   */
+  stripInternal?: boolean,
 }
 
 /**
@@ -57,6 +62,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         ...typeCheckFiles
       ],
       bundleTypes: true,
+      compilerOptions: options?.stripInternal ? { stripInternal: true } : undefined,
       outDirs: distDir,
       root: resolve(dirName, 'src'),
       afterDiagnostic(diagnostics) {
