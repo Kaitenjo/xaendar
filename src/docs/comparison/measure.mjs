@@ -117,13 +117,13 @@ const PAGE_HELPERS = () => {
 };
 
 /**
- * Serves the builds of the pages.
+ * Serves the builds of the pages at their path in the site (`/comparison/<name>/`), the base their page declares.
  *
  * @returns The server, listening on a free port.
  */
 function serve() {
   const server = createServer((request, response) => {
-    const path = join(BUILDS, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+    const path = join(BUILDS, decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/comparison\//, '/'));
     try {
       const body = readFileSync(path);
       // Isolated from other origins, as `performance.measureUserAgentSpecificMemory()` requires
@@ -228,7 +228,7 @@ try {
     // The runs of the pages alternate with one another's, so that a slower moment of the machine weighs on all of them
     for (let i = 0; i < runs; i++) {
       for (const framework of FRAMEWORKS) {
-        measured[framework].push(await measureRun(browser, `http://localhost:${server.address().port}/${framework}/index.html`, rate));
+        measured[framework].push(await measureRun(browser, `http://localhost:${server.address().port}/comparison/${framework}/index.html`, rate));
         console.log(framework, i)
       }
     }
