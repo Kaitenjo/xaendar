@@ -90,6 +90,25 @@ describe('Router errors', () => {
     expect(errorView(router)?.record?.route).toBe(routes[1]);
   });
 
+  it('handles the rejection of the preloads already called when a later one throws at once', async () => {
+    const error = new Error('down');
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'users', component: UserPage, errorComponent: ErrorPage, preload: { slow: () => Promise.reject(new Error('later')), user: () => { throw error; } } }
+      ];
+      const router = await start(routes);
+      expect(await router.navigate('/users')).toBe('error');
+      expect(router.error()).toBe(error);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('shows the error page once a preload or a guard rejects, telling the navigation', async () => {
     const error = new Error('down');
     const routes: Route[] = [

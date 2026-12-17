@@ -1671,39 +1671,50 @@ export class Router {
     const pending: Promise<unknown>[] = [];
     // the parameters of a route are the ones of its segments and of its parents'
     let kept = true;
-    match.records.forEach((record, index) => {
-      for (const segment of record.segments) {
-        if (segment.charCodeAt(0) === 58 /* : */) {
-          const name = segment.slice(1);
-          kept &&= match.params[name] === from.match.params[name];
+    try {
+      match.records.forEach((record, index) => {
+        for (const segment of record.segments) {
+          if (segment.charCodeAt(0) === 58 /* : */) {
+            const name = segment.slice(1);
+            kept &&= match.params[name] === from.match.params[name];
+          }
         }
-      }
 
-      if (!record.preload.length) {
-        return;
-      }
-
-      const previous = from.preloads.get(record);
-      if (previous && index < first && kept) {
-        preloads.set(record, previous);
-        return;
-      }
-
-      const values: Record<string, unknown> = {};
-      const given = context(record);
-      for (const [key, preload] of record.preload) {
-        const value = blame(record, match.params, () => preload(given));
-        if (isThenable(value)) {
-          pending.push(Promise.resolve(value).then(result => {
-            values[key] = result;
-          }));
-        } else {
-          values[key] = value;
+        if (!record.preload.length) {
+          return;
         }
+
+        const previous = from.preloads.get(record);
+        if (previous && index < first && kept) {
+          preloads.set(record, previous);
+          return;
+        }
+
+        const values: Record<string, unknown> = {};
+        const given = context(record);
+        for (const [key, preload] of record.preload) {
+          const value = blame(record, match.params, () => preload(given));
+          if (isThenable(value)) {
+            pending.push(Promise.resolve(value).then(result => {
+              values[key] = result;
+            }));
+          } else {
+            values[key] = value;
+          }
+        }
+
+        preloads.set(record, values);
+      });
+    } catch (error) {
+      // a preload throwing at once leaves the ones already called pending: handled here, their rejection is no
+      // unhandled one, which would end the process of a server
+      for (const promise of pending) {
+        promise.catch(ignore);
       }
 
-      preloads.set(record, values);
-    });
+      throw error;
+    }
+
     if (!pending.length) {
       return preloads;
     }
