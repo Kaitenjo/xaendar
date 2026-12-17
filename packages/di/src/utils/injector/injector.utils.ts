@@ -1037,7 +1037,9 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
     if (over === undefined) {
       // An injector ended before it was over: its own (its own waits again for the ones above while connected), so it
       // connects at its next connection, else one above, looked for again while the element is connected
-      return own === undefined && node.isConnected ? readiness(node, undefined) : NEVER_READY;
+      // a new promise, never the one of the module: a promise that never settles keeps for good the reactions added to
+      // it, and through them the element, its tree and what waits for it
+      return own === undefined && node.isConnected ? readiness(node, undefined) : new Promise<void>(() => undefined);
     }
 
     if (!over) {
