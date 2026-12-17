@@ -1,4 +1,4 @@
-import { computed } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
 import { Router, type NavigationOutcome } from '@xaendar/router';
 import { isLang, langOf, pagePathOf, type Lang } from '../i18n/lang.utils';
@@ -13,11 +13,11 @@ export class RouterService {
   /**
    * The language the documentation is currently read in: English for the paths of no language.
    */
-  public readonly lang = computed(() => langOf(this._router.params()));
+  public readonly lang = computed(() => this._computeLang());
   /**
    * The path of the page currently displayed, below its language: `''` for the home page.
    */
-  public readonly path = computed(() => pagePathOf(this._router.path()));
+  public readonly path = computed(() => pagePathOf(this._location() ?? this._router.path()));
   /**
    * The path of the navigation entry of the page currently displayed: the pages of the symbols of the API reference
    * highlight the reference.
@@ -32,6 +32,18 @@ export class RouterService {
    * The router of the document.
    */
   private readonly _router = inject(Router);
+  /**
+   * The path of the document, followed in place of the router's when the router cannot run (see `followLocation`).
+   */
+  private readonly _location = signal<string | undefined>(undefined);
+
+  /**
+   * Follows the path of the document in place of the router, which cannot run in a browser without the Navigation API:
+   * the shell then reads the language and the page of the path the server rendered, and each navigation loads its page.
+   */
+  public followLocation(): void {
+    this._location.set(location.pathname);
+  }
 
   /**
    * Builds the link to a page, from the base of the site.
@@ -53,6 +65,11 @@ export class RouterService {
    * @returns The outcome of the navigation.
    */
   public navigate(target: string, targetLang: Lang = this.lang(), scroll: 'auto' | 'preserve' = 'auto'): Promise<NavigationOutcome> {
+    if (this._location() !== undefined) {
+      location.assign(this.href(target, targetLang));
+      return Promise.resolve('done');
+    }
+
     return this._router.navigate(target ? `/${targetLang}/${target}` : `/${targetLang}`, { scroll });
   }
 
@@ -70,6 +87,16 @@ export class RouterService {
     }
 
     return this.navigate(this.path(), targetLang, 'preserve');
+  }
+
+  /**
+   * Computes the value of `lang`.
+   *
+   * @returns The language of the route, else of the path followed in place of the router.
+   */
+  private _computeLang(): Lang {
+    const followed = this._location();
+    return followed === undefined ? langOf(this._router.params()) : langOf({ lang: followed.split('/').find(Boolean) ?? '' });
   }
 
   /**

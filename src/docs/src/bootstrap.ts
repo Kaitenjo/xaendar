@@ -1,4 +1,4 @@
-import { provideRoot } from '@xaendar/di';
+import { inject, provideRoot } from '@xaendar/di';
 import { defineRouterOutlet, provideRouter } from '@xaendar/router';
 import { I18nService } from './core/i18n/i18n.service';
 import { LANGS } from './core/i18n/lang.utils';
@@ -19,7 +19,8 @@ import { loadFirstPage, routerOptions, routes } from './core/routes/docs.routes'
   one: the theme follows the document once the shell is hydrated.
 
   A browser without the Navigation API cannot run the router: the site stays the pages the server rendered, each link
-  loading the next one, the shell reading the texts loaded for the path. When none could be loaded, the shell and the
+  loading the next one: the shell follows the path of the document (RouterService.followLocation), reading the texts
+  loaded for it, and its navigations load their page. When none could be loaded, the shell and the
   error page read the English ones.
 */
 try {
@@ -32,6 +33,7 @@ try {
   await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
 } catch (error) {
   console.warn('The documentation runs without its router, each link loading its page:', error);
+  inject(document, RouterService).followLocation();
 }
 
 if (!LANGS.some(lang => messagesOf(lang))) {

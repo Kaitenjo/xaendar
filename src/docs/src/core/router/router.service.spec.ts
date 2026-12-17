@@ -58,4 +58,19 @@ describe('RouterService', { timeout: 30_000 }, () => {
     expect(docs.router.lang()).toBe('it');
     expect(RouterService.storedLang()).toBeUndefined();
   });
+
+  it('follows the path of the document when the router cannot run, each navigation loading its page', async () => {
+    docs = await startDocs('/en');
+    history.replaceState(null, '', '/it/reference/api/core/signals/signal');
+    docs.router.followLocation();
+    expect(docs.router.lang()).toBe('it');
+    expect(docs.router.path()).toBe('reference/api/core/signals/signal');
+    expect(docs.router.navPath()).toBe('reference/api');
+
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => undefined);
+    expect(await docs.router.switchLang('en')).toBe('done');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/en/reference/api/core/signals/signal');
+    expect(docs.navigation.currentEntry!.url).toBe(new URL('/en', location.origin).href);
+    history.replaceState(null, '', '/');
+  });
 });
