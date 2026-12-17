@@ -1,5 +1,5 @@
 import { inject, provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, Router } from '@xaendar/router';
 import { I18nService } from './core/i18n/i18n.service';
 import { LANGS } from './core/i18n/lang.utils';
 import { loadMessages, messagesOf } from './core/i18n/messages';
@@ -21,7 +21,8 @@ import { loadFirstPage, routerOptions, routes } from './core/routes/docs.routes'
   A browser without the Navigation API cannot run the router: the site stays the pages the server rendered, each link
   loading the next one: the shell follows the path of the document (RouterService.followLocation), reading the texts
   loaded for it, and its navigations load their page. When none could be loaded, the shell and the
-  error page read the English ones.
+  error page read the English ones; when even those cannot be, nothing is imported and the router stops: the site stays
+  the page the server rendered, each link loading its page.
 */
 try {
   await loadFirstPage(location.pathname);
@@ -29,16 +30,27 @@ try {
   console.error(error);
 }
 
+let routed = true;
 try {
   await provideRoot([...provideRouter(routes, routerOptions), RouterService, I18nService]);
 } catch (error) {
+  routed = false;
   console.warn('The documentation runs without its router, each link loading its page:', error);
   inject(document, RouterService).followLocation();
 }
 
 if (!LANGS.some(lang => messagesOf(lang))) {
-  await loadMessages('en');
+  try {
+    await loadMessages('en');
+  } catch (error) {
+    console.error('The documentation cannot load its texts: it stays the page the server rendered, each link loading its page.', error);
+  }
 }
 
-await import('./shell/docs-app/docs-app.xd.component');
-defineRouterOutlet();
+if (LANGS.some(lang => messagesOf(lang))) {
+  await import('./shell/docs-app/docs-app.xd.component');
+  defineRouterOutlet();
+} else if (routed) {
+  // No shell to show the next pages: the links load them
+  inject(document, Router)[Symbol.dispose]();
+}

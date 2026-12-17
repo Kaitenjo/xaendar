@@ -34,6 +34,11 @@ type SymbolView = {
    */
   readonly found: boolean;
   /**
+   * Whether the texts of the symbol found are not loaded: the guard of its route loads them, but the first page of the
+   * browser runs none, reusing what the server decided. The page then offers to reload the site.
+   */
+  readonly textsMissing: boolean;
+  /**
    * The name of the package exporting the symbol.
    */
   readonly packageName: string;
@@ -131,6 +136,7 @@ export class ReferenceApiSymbolPage extends PageElement {
     if (!entry) {
       return {
         found: false,
+        textsMissing: false,
         packageName: '',
         name: '',
         kind: 'type',
@@ -144,10 +150,12 @@ export class ReferenceApiSymbolPage extends PageElement {
       };
     }
 
-    const texts = apiTextsOf(this.router.lang(), entry.apiPackage.name)?.[entry.symbol.name];
+    const packageTexts = apiTextsOf(this.router.lang(), entry.apiPackage.name);
+    const texts = packageTexts?.[entry.symbol.name];
     const { symbol } = entry;
     return {
       found: true,
+      textsMissing: !packageTexts,
       packageName: entry.apiPackage.name,
       name: symbol.name,
       kind: symbol.kind,

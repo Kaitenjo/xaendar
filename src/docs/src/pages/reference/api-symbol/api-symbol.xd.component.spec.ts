@@ -37,6 +37,14 @@ describe('ReferenceApiSymbolPage', { timeout: 30_000 }, () => {
     expect(docs.docsRouter.error()).toBeInstanceOf(Error);
     expect(docs.docsRouter.matches()).toEqual([]);
 
+    // The page itself, as the first page of the browser shows it without running the guard: it offers to reload
+    const missing = createFixture(ReferenceApiSymbolPage);
+    await missing.whenStable();
+    const alert = missing.element.shadowRoot!.querySelector('docs-load-error')!.shadowRoot!.querySelector('[role="alert"]')!;
+    expect(alert.querySelector('p')!.textContent.trim()).toBe('This page could not be loaded: the site may have been updated, or you are offline.');
+    expect(missing.element.shadowRoot!.querySelector('h1')).toBeNull();
+    missing.destroy();
+
     texts.fail = false;
     expect(await docs.router.navigate('reference/api/core/WebComponent')).toBe('done');
     expect(docs.docsRouter.error()).toBeUndefined();

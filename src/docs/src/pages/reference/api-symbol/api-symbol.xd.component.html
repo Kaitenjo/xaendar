@@ -2,8 +2,12 @@
 @import { DocsApiKindComponent } from '../../../ui/docs-api-kind/docs-api-kind.xd.component.ts'
 @import { DocsApiMemberComponent } from '../../../ui/docs-api-member/docs-api-member.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsLoadErrorComponent } from '../../../shell/docs-load-error/docs-load-error.xd.component.ts'
 
-@if (view().found) {
+@if (view().textsMissing) {
+  <!-- the texts of the first page, which runs no guard, could not be loaded -->
+  <docs-load-error />
+} @else if (view().found) {
   <div class="symbol-meta">
     <docs-api-kind kind="{view().kind}" labelled="{true}" />
     <span class="symbol-package">{ view().packageName }</span>
