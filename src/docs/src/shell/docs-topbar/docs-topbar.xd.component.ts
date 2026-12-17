@@ -1,7 +1,6 @@
 import type { Output } from '@xaendar/core';
 import { CustomElement, Event, Property, Query, WebComponent } from '@xaendar/core';
 import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type { Lang } from '../../core/i18n/lang.utils';
@@ -53,10 +52,6 @@ export class DocsTopbarComponent extends CustomElement {
     }
     return retVal
   });
-  /**
-   * The link to the home page.
-   */
-  public readonly home = computed(() => this._computeHome());
 
   /**
    * Asks the application to open or close the navigation.
@@ -79,14 +74,5 @@ export class DocsTopbarComponent extends CustomElement {
    */
   public switchTo(target: CustomEvent<typeof this.langs[number]>): void {
     void this.router.switchLang(target.detail.value);
-  }
-
-  /**
-   * Computes the value of `home`.
-   *
-   * @returns The link to the home page.
-   */
-  private _computeHome(): string {
-    return this.router.href('', this.router.lang());
   }
 }

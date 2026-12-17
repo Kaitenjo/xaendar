@@ -21,6 +21,8 @@ describe('RouterService', { timeout: 30_000 }, () => {
     expect(docs.router.navPath()).toBe('reference/api');
     expect(docs.router.href('signals/computed')).toBe('/it/signals/computed');
     expect(docs.router.href('', 'en')).toBe('/en');
+    expect(docs.router.pathOf('signals/computed')).toBe('/it/signals/computed');
+    expect(docs.router.pathOf('', 'en')).toBe('/en');
 
     expect(await docs.router.navigate('', 'en')).toBe('done');
     expect(docs.router.lang()).toBe('en');

@@ -46,6 +46,17 @@ export class RouterService {
   }
 
   /**
+   * Builds the path of a page for the router (`to` of `@@routerLink`, `navigate`): its language, then its path.
+   *
+   * @param target - The path of the page, `''` for the home page.
+   * @param targetLang - The language of the page, the current one by default.
+   * @returns The path, from the root of the site.
+   */
+  public pathOf(target: string, targetLang: Lang = this.lang()): string {
+    return target ? `/${targetLang}/${target}` : `/${targetLang}`;
+  }
+
+  /**
    * Builds the link to a page, from the base of the site.
    *
    * @param target - The path of the page, `''` for the home page.
@@ -53,7 +64,7 @@ export class RouterService {
    * @returns The `href` of the page.
    */
   public href(target: string, targetLang: Lang = this.lang()): string {
-    return this._router.href(target ? `/${targetLang}/${target}` : `/${targetLang}`);
+    return this._router.href(this.pathOf(target, targetLang));
   }
 
   /**
@@ -70,7 +81,7 @@ export class RouterService {
       return Promise.resolve('done');
     }
 
-    return this._router.navigate(target ? `/${targetLang}/${target}` : `/${targetLang}`, { scroll });
+    return this._router.navigate(this.pathOf(target, targetLang), { scroll });
   }
 
   /**
