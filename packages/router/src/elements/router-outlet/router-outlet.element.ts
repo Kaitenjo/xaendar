@@ -92,13 +92,10 @@ export class RouterOutlet extends HTMLElement {
    */
   private _watcher: Signal.subtle.Watcher | undefined;
   /**
-   * The record of the route of its depth, or the error page shown in its place.
+   * The record of the route of its depth, or the error page shown in its place: it reads the count of the navigations
+   * creating the elements again too, so that the watcher hears both with one computation.
    */
   private _view: Signal.Computed<RouteRecord | ErrorView | typeof WAITING | undefined> | undefined;
-  /**
-   * The count of the navigations creating the elements again.
-   */
-  private _reloadCount: Signal.Computed<number> | undefined;
 
   /**
    * Finds its depth and the router, then shows the element of its route and follows it.
@@ -107,10 +104,18 @@ export class RouterOutlet extends HTMLElement {
     const router = this._router = inject(this, Router);
     const parent = inject(this, OUTLET, { skipSelf: true, optional: true });
     const depth = this.depth = parent ? parent.depth + 1 : 0;
-    const view = this._view = new Signal.Computed(() => router[PENDING]() ? WAITING : router[VIEWS]()[depth]);
-    const reloads = this._reloadCount = new Signal.Computed(() => router[RELOADS]());
+    const view = this._view = new Signal.Computed(() => {
+      router[RELOADS]();
+      return router[PENDING]() ? WAITING : router[VIEWS]()[depth];
+    });
     this._watcher ??= new Signal.subtle.Watcher(() => this._queue());
-    this._watcher.watch(view, reloads);
+    this._watcher.watch(view);
+    // inserted again with the element it kept, it shows it again: the `canDeactivate` guards of its route get it
+    const element = this.firstElementChild;
+    if (element && this._record && !(this._record instanceof ErrorView)) {
+      router[ELEMENTS].set(this._record, element as HTMLElement);
+    }
+
     this._update();
   }
 
@@ -130,10 +135,20 @@ export class RouterOutlet extends HTMLElement {
 
   /**
    * Stops following its route. Its element stays: removed with the DOM APIs, the outlet keeps it suspended and shows
-   * it again once inserted, unless the route changed meanwhile.
+   * it again once inserted, unless the route changed meanwhile. The router no longer holds that element: an outlet
+   * removed for good, as one nested in a page left, would keep its whole page alive.
    */
   public disconnectedCallback(): void {
-    this._watcher!.unwatch(this._view!, this._reloadCount!);
+    // a connection that threw (no router) left nothing to stop
+    if (!this._view) {
+      return;
+    }
+
+    this._watcher!.unwatch(this._view);
+    const record = this._record;
+    if (record && !(record instanceof ErrorView) && this._router![ELEMENTS].get(record) === this.firstElementChild) {
+      this._router![ELEMENTS].delete(record);
+    }
   }
 
   /**
@@ -154,7 +169,7 @@ export class RouterOutlet extends HTMLElement {
    */
   private _update(): void {
     const record = this._view!.get();
-    const reloads = this._reloadCount!.get();
+    const reloads = this._router![RELOADS]();
     this._watcher!.watch();
     if (record === WAITING || record === this._record && reloads === this._reloads) {
       return;

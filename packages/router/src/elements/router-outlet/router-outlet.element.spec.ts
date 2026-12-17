@@ -200,6 +200,36 @@ describe('RouterOutlet', () => {
     expect(outlet.firstElementChild).toBeInstanceOf(HomePage);
   });
 
+  it('gives the router back the element of an outlet removed, a page left never kept by its nested outlets', async () => {
+    const { router, outlet } = await start('/admin/logs');
+    expect(router[ELEMENTS].size).toBe(2);
+    await router.navigate('/');
+    await flush();
+    expect([...router[ELEMENTS].values()]).toEqual([outlet.firstElementChild]);
+    const home = outlet.firstElementChild;
+    outlet.remove();
+    expect(router[ELEMENTS].size).toBe(0);
+    document.body.append(outlet);
+    expect([...router[ELEMENTS].values()]).toEqual([home]);
+    await router.navigate('/broken');
+    await flush();
+    outlet.remove();
+    document.body.append(outlet);
+    expect(router[ELEMENTS].size).toBe(0);
+    await router.navigate('/empty');
+    await flush();
+    outlet.remove();
+    document.body.append(outlet);
+    expect(router[ELEMENTS].size).toBe(0);
+  });
+
+  it('stops nothing when removed after a connection that found no router', () => {
+    defineRouterOutlet();
+    const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
+    expect(() => outlet.connectedCallback()).toThrow();
+    expect(() => outlet.disconnectedCallback()).not.toThrow();
+  });
+
   it('queues one update for several changes, none once removed', async () => {
     const { router, outlet } = await start('/');
     const queued: VoidFunction[] = [];
