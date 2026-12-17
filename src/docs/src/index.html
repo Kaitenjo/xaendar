@@ -8,12 +8,10 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="author" content="Xaendar" />
     <meta name="theme-color" content="#0f1115" />
-    <link rel="canonical" href="https://xaendar.eu" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Xaendar" />
     <meta property="og:title" content="Xaendar — Declarative Web Components with Compile-Time Reactivity" />
     <meta property="og:description" content="Build declarative Web Components with fine-grained, compile-time reactivity. Explore the official Xaendar documentation." />
-    <meta property="og:url" content="https://xaendar.eu" />
     <meta property="og:image" content="https://xaendar.eu/og-image.png" />
     <meta property="og:image:alt" content="Xaendar — Declarative Web Components" />
     <meta property="og:locale" content="en_US" />
@@ -31,8 +29,32 @@
         "operatingSystem": "Web Browser"
       }
     </script>
-    <link rel="stylesheet" href="./styles.css" />
-    <script type="module" src="./main.ts"></script>
+    <script>
+      // Before anything loads: the links of the site of old (#/<lang>/<page>, #/<page>) go to the path of their page,
+      // and the root to the language of the reader, the one chosen last on the site, else the one of the browser
+      (() => {
+        const langs = ['en', 'it'];
+        let preferred = null;
+        try {
+          preferred = localStorage.getItem('xaendar-docs-lang');
+        } catch {
+          // no storage: the language of the browser
+        }
+        if (!langs.includes(preferred)) {
+          const browser = navigator.language.toLowerCase();
+          preferred = langs.find(lang => browser === lang || browser.startsWith(`${lang}-`)) ?? 'en';
+        }
+
+        if (location.hash.startsWith('#/')) {
+          const segments = location.hash.slice(2).split('/').filter(Boolean);
+          location.replace(`/${(langs.includes(segments[0]) ? segments : [preferred, ...segments]).join('/')}`);
+        } else if (location.pathname === '/') {
+          location.replace(`/${preferred}${location.search}`);
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/main.ts"></script>
   </head>
 
   <body>
