@@ -1,0 +1,38 @@
+{
+  "RouterLinkDirective": {
+    "summary": "<code>@@routerLink</code>: makes an element a link to a route of the <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, with its active class and <code>aria-current</code>.",
+    "description": "<p>The equivalent of <code>routerLink</code> and <code>routerLinkActive</code> of Angular, in a package of its own so that <code>@xaendar/router</code> stays independent of <code>@xaendar/core</code>: <code>npm install @xaendar/router-directives</code>, then <code>@import { RouterLinkDirective } from '@xaendar/router-directives'</code> in the template.</p><p>On an <code>&lt;a&gt;</code> (or an <code>&lt;area&gt;</code>) it writes the <code>href</code> of the target with <a href=\"/en/reference/api/router/Router\"><code>router.href()</code></a>: the base of the application and the query included. The link stays a link: it opens in a new tab, is copied and crawled, and the router intercepts its navigation in the page as for any <code>&lt;a href&gt;</code>. A click with <code>Ctrl</code>, <code>Meta</code>, <code>Shift</code> or <code>Alt</code>, a <code>target</code> or a <code>download</code> is left to the browser.</p><p>While its target is active (the paths below it too, unless <code>exact</code>) the element gets <code>activeClass</code>; while the target is the current page, <code>aria-current=\"page\"</code>. A target of the current page (<code>?…</code>, <code>#…</code>) is never active. Everything is written as the host attributes of a directive: the template rendering the element wins over them, so an <code>href</code> or an <code>aria-current</code> bound there stays.</p>",
+    "members": {
+      "to": "<p>The target, as <code>router.navigate()</code> takes it: a path from the root of the application (<code>/users/42</code>), or <code>?…</code>/<code>#…</code> resolved against the current URL. <code>null</code>, the default, makes no link: no <code>href</code>, no role, the clicks ignored.</p>",
+      "query": "<p>The query added to the target's, winning over it; <code>null</code> and <code>undefined</code> values are left out.</p>",
+      "queryHandling": "<p>How the query of the current URL is handled: <code>replace</code> (the default), <code>merge</code> or <code>preserve</code>.</p>",
+      "data": "<p>The state of the history entry, structured-cloneable, which <code>router.data()</code> gives: a link cannot carry it, so a plain click navigates through <code>router.navigate()</code>.</p>",
+      "replace": "<p>Whether the navigation replaces the current entry of the history instead of adding one. <code>false</code> by default.</p>",
+      "force": "<p>Whether the navigation runs even to the current URL, creating the elements of its routes again. <code>false</code> by default.</p>",
+      "viewTransition": "<p>Whether the navigation runs in a view transition: <code>undefined</code>, the default, for what <code>viewTransitions</code> of the options of the router says.</p>",
+      "scroll": "<p><code>'preserve'</code> keeps the scroll where it is, as a switch of language does; <code>'auto'</code>, the default, lets the router scroll to the top or to the fragment.</p>",
+      "activeClass": "<p>The classes given to the element while its target is active, separated by spaces. None by default.</p>",
+      "exact": "<p>Whether only the target itself makes the element active, not the paths below it. <code>false</code> by default, so that the link of a section stays active on its pages.</p>",
+      "ariaCurrent": "<p>The <code>aria-current</code> of the element while its target is the current page (exactly, never a path below it): <code>'page'</code> by default, another token (<code>'location'</code>, <code>'step'</code>) or <code>null</code> for none.</p>",
+      "onInit": "<p>Finds the router of the element through <code>@xaendar/di</code>, before the host attributes are written: in the browser and on the server.</p>"
+    },
+    "usage": {
+      "links": {
+        "title": "A menu",
+        "body": "<p>Each link gets its <code>href</code>, <code>active</code> while its section is shown and <code>aria-current=\"page\"</code> on its own page: the home page with <code>exact</code>, since every path is below <code>/</code>.</p>"
+      },
+      "options": {
+        "title": "The options of a navigation",
+        "body": "<p><code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code> and <code>scroll: 'preserve'</code> cannot be written into an <code>href</code>: with one of them a plain click is prevented and <code>router.navigate()</code> applies them. A click opening a new tab still opens the <code>href</code>, without them.</p>"
+      },
+      "elements": {
+        "title": "An element that is no link",
+        "body": "<p>On any other element the directive writes no <code>href</code> but <code>role=\"link\"</code> and <code>tabindex=\"0\"</code>, and navigates on a click or <code>Enter</code>; <code>Ctrl</code> or <code>Meta</code> opens the target in a new window. Prefer an <code>&lt;a&gt;</code> wherever one fits: a link of HTML is copied, opened and crawled by itself.</p>"
+      },
+      "server": {
+        "title": "On the server and without the Navigation API",
+        "body": "<p>The server writes the <code>href</code>, the active class and <code>aria-current</code> into the page: the links work before the hydration, loading their page. Where the router does not start (a browser without the Navigation API) the links are left to the browser, and an element that is no link loads the page of its target.</p>"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
+<!-- nav.xd.component.html: the href with the base, the active class and aria-current="page" -->
+<nav>
+  <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
+  <a @@routerLink(to="/admin" activeClass="active")>Admin</a>
+  <a @@routerLink(to="/users/42" query="{ ({ tab: 'posts' }) }")>User 42</a>
+</nav>
+<xd-router-outlet />

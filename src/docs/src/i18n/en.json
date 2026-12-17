@@ -2667,8 +2667,11 @@
         },
         "links": {
           "title": "Links",
-          "p1": "Links are plain <code>&lt;a href&gt;</code>: the <code>navigate</code> event intercepts their clicks, so they need no directive and keep working as links, opened in a new tab with a modifier key or read by assistive technologies. <code>router.href()</code> writes their URL with the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>href('/users')</code> gives <code>/app/users</code>, and every path of the router is written from that base.",
-          "p2": "<code>router.isActive(target)</code> tells whether the current path is the target or below it, <code>{ exact: true }</code> for the same path only: bound to <code>class.active</code> and <code>aria-current</code>, it runs again when the path changes (see the template of the shell above)."
+          "p1": "Links are plain <code>&lt;a href&gt;</code>: the <code>navigate</code> event intercepts their clicks, so a link needs no directive and keeps working as a link, opened in a new tab with a modifier key or read by assistive technologies. <code>router.href()</code> writes their URL with the base of the application, the folder of the <code>&lt;base href&gt;</code> of the page, else the root of its origin: with <code>&lt;base href=\"/app/\"&gt;</code>, <code>href('/users')</code> gives <code>/app/users</code>, and every path of the router is written from that base.",
+          "p2": "<code>router.isActive(target)</code> tells whether the current path is the target or below it, <code>{ exact: true }</code> for the same path only: bound to <code>class.active</code> and <code>aria-current</code>, it runs again when the path changes (see the template of the shell above).",
+          "p3": "<a href=\"/en/reference/api/router-directives/RouterLinkDirective\"><code>@@routerLink</code></a> of <code>@xaendar/router-directives</code>, the equivalent of <code>routerLink</code> and <code>routerLinkActive</code> of Angular, writes all that from its inputs: the <code>href</code> of <code>to</code> with the base and the <code>query</code>, <code>activeClass</code> while the target or a path below it is shown (<code>exact</code> for the target alone), <code>aria-current=\"page\"</code> on the current page. A package of its own, since the router never depends on <code>@xaendar/core</code>.",
+          "p4": "The link stays a link the router intercepts. Only the options an <code>href</code> cannot carry (<code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code>, <code>scroll=\"preserve\"</code>) make a plain click go through <code>router.navigate()</code>; a click with a modifier key still opens the <code>href</code> in a new tab.",
+          "p5": "On an element that is no link (a row of a table) the directive adds <code>role=\"link\"</code> and <code>tabindex=\"0\"</code> and navigates on a click or <code>Enter</code>. The server writes the <code>href</code>, the class and <code>aria-current</code> into the page; a browser without the Navigation API follows the links as plain links."
         },
         "navigating": {
           "title": "Navigating from code",
@@ -2775,7 +2778,7 @@
           "r3c1": "Read the URL",
           "r3c2": "<code>router.params()</code>, <code>query()</code>, <code>hash()</code>, <code>data()</code>",
           "r4c1": "Link",
-          "r4c2": "<code>&lt;a href=\"{router.href('/users')}\"&gt;</code>, <code>router.isActive()</code> for the active one",
+          "r4c2": "<code>&lt;a href=\"{router.href('/users')}\"&gt;</code>, <code>router.isActive()</code> for the active one; or <code>&lt;a @@routerLink(to=\"/users\" activeClass=\"active\")&gt;</code> of <code>@xaendar/router-directives</code>",
           "r5c1": "Navigate",
           "r5c2": "<code>router.navigate(target, { query, queryHandling, data, replace, force })</code>",
           "r6c1": "Load a page on demand",
@@ -2851,6 +2854,7 @@
           "@xaendar/di": "Dependency injection for any web component: tokens, providers declared by the elements or by the root, values injected with @Inject or inject() and looked up the tree, through the shadow roots.",
           "@xaendar/router": "The router of any web component, on the Navigation API: routes as data, the URL as signals, the outlet element and the links.",
           "@xaendar/router/testing": "FakeNavigation, the Navigation API for the tests of an application routed by @xaendar/router in a DOM without it, such as happy-dom.",
+          "@xaendar/router-directives": "@@routerLink, the link to a route of @xaendar/router: its href with the base and the query, the active class and aria-current, the options of a navigation, on any element.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",

@@ -28,7 +28,7 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  * <nav>
  *   <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
  *   <a @@routerLink(to="/users" activeClass="active")>Users</a>
- *   <a @@routerLink(to="/users" query="{ { page: page() + 1 } }" queryHandling="merge")>Next page</a>
+ *   <a @@routerLink(to="{ router.path() }" query="{ ({ page: page() + 1 }) }" queryHandling="merge")>Next page</a>
  *   <a @@routerLink(to="/fr/about" scroll="preserve")>Français</a>
  * </nav>
  * ```

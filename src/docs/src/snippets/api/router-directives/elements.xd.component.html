@@ -1,0 +1,11 @@
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
+<!-- elements.xd.component.html: a row of a table, role="link" and tabindex="0", Enter and click navigate -->
+<table>
+  @for (user of users(); track user.id) {
+    <tr @@routerLink(to="{ '/users/' + user.id }")>
+      <td>{ user.name }</td>
+      <td>{ user.email }</td>
+    </tr>
+  }
+</table>

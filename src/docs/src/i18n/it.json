@@ -2667,8 +2667,11 @@
         },
         "links": {
           "title": "Link",
-          "p1": "I link sono semplici <code>&lt;a href&gt;</code>: l’evento <code>navigate</code> intercetta i loro click, quindi non serve una direttiva e restano link, aperti in una nuova scheda con un tasto modificatore o letti dalle tecnologie assistive. <code>router.href()</code> scrive il loro URL con la base dell’applicazione, la cartella del <code>&lt;base href&gt;</code> della pagina, altrimenti la radice della sua origine: con <code>&lt;base href=\"/app/\"&gt;</code>, <code>href('/users')</code> dà <code>/app/users</code>, e ogni percorso del router si scrive da quella base.",
-          "p2": "<code>router.isActive(target)</code> dice se il percorso corrente è la destinazione o sta sotto di essa, <code>{ exact: true }</code> per il solo percorso identico: legato a <code>class.active</code> e ad <code>aria-current</code>, torna a eseguire quando il percorso cambia (vedi il template della shell sopra)."
+          "p1": "I link sono semplici <code>&lt;a href&gt;</code>: l’evento <code>navigate</code> intercetta i loro click, quindi a un link non serve una direttiva e resta un link, aperti in una nuova scheda con un tasto modificatore o letti dalle tecnologie assistive. <code>router.href()</code> scrive il loro URL con la base dell’applicazione, la cartella del <code>&lt;base href&gt;</code> della pagina, altrimenti la radice della sua origine: con <code>&lt;base href=\"/app/\"&gt;</code>, <code>href('/users')</code> dà <code>/app/users</code>, e ogni percorso del router si scrive da quella base.",
+          "p2": "<code>router.isActive(target)</code> dice se il percorso corrente è la destinazione o sta sotto di essa, <code>{ exact: true }</code> per il solo percorso identico: legato a <code>class.active</code> e ad <code>aria-current</code>, torna a eseguire quando il percorso cambia (vedi il template della shell sopra).",
+          "p3": "<a href=\"/it/reference/api/router-directives/RouterLinkDirective\"><code>@@routerLink</code></a> di <code>@xaendar/router-directives</code>, l’equivalente di <code>routerLink</code> e <code>routerLinkActive</code> di Angular, scrive tutto questo dai suoi input: l’<code>href</code> di <code>to</code> con la base e la <code>query</code>, <code>activeClass</code> finché è mostrata la destinazione o un percorso sotto di essa (<code>exact</code> per la sola destinazione), <code>aria-current=\"page\"</code> sulla pagina corrente. È un pacchetto a sé, perché il router non dipende mai da <code>@xaendar/core</code>.",
+          "p4": "Il link resta un link che il router intercetta. Solo le opzioni che un <code>href</code> non può portare (<code>data</code>, <code>replace</code>, <code>force</code>, <code>viewTransition</code>, <code>scroll=\"preserve\"</code>) fanno passare un click semplice da <code>router.navigate()</code>; un click con un tasto modificatore apre comunque l’<code>href</code> in una nuova scheda.",
+          "p5": "Su un elemento che non è un link (una riga di una tabella) la direttiva aggiunge <code>role=\"link\"</code> e <code>tabindex=\"0\"</code> e naviga con un click o con <code>Invio</code>. Il server scrive nella pagina l’<code>href</code>, la classe e <code>aria-current</code>; un browser senza Navigation API segue i link come link semplici."
         },
         "navigating": {
           "title": "Navigare dal codice",
@@ -2775,7 +2778,7 @@
           "r3c1": "Leggere l’URL",
           "r3c2": "<code>router.params()</code>, <code>query()</code>, <code>hash()</code>, <code>data()</code>",
           "r4c1": "Link",
-          "r4c2": "<code>&lt;a href=\"{router.href('/users')}\"&gt;</code>, <code>router.isActive()</code> per quello attivo",
+          "r4c2": "<code>&lt;a href=\"{router.href('/users')}\"&gt;</code>, <code>router.isActive()</code> per quello attivo; oppure <code>&lt;a @@routerLink(to=\"/users\" activeClass=\"active\")&gt;</code> di <code>@xaendar/router-directives</code>",
           "r5c1": "Navigare",
           "r5c2": "<code>router.navigate(target, { query, queryHandling, data, replace, force })</code>",
           "r6c1": "Caricare una pagina su richiesta",
@@ -2851,6 +2854,7 @@
           "@xaendar/di": "La dependency injection per qualsiasi web component: token, provider dichiarati dagli elementi o dalla radice, valori iniettati con @Inject o inject() e cercati risalendo l’albero, attraverso gli shadow root.",
           "@xaendar/router": "Il router di qualsiasi web component, sulla Navigation API: route come dati, l’URL come signal, l’elemento outlet e i link.",
           "@xaendar/router/testing": "FakeNavigation, la Navigation API per i test di un’applicazione con @xaendar/router in un DOM che non ce l’ha, come happy-dom.",
+          "@xaendar/router-directives": "@@routerLink, il link a una route di @xaendar/router: il suo href con la base e la query, la classe attiva e aria-current, le opzioni di una navigazione, su qualsiasi elemento.",
           "@xaendar/build-tools": "Il plugin di Vite che compila template e fogli di stile, per il browser e per il server, e le sue opzioni.",
           "@xaendar/ssr": "Rendering lato server: renderPage, che renderizza un componente in HTML con shadow root dichiarative e dà lo status, il redirect e il titolo della risposta, renderToString, il suo solo HTML, e il tipo dei loro input.",
           "@xaendar/ssr/dom": "Il DOM del server, installato da loadServerDom: l’HTMLElement e i customElements di cui i moduli dei componenti hanno bisogno in Node.",
