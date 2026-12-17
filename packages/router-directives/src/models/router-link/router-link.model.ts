@@ -1,3 +1,4 @@
+import { _REPLAYED_KEY } from '@xaendar/core';
 import type { NavigateOptions, QueryHandling, QueryInput, Router } from '@xaendar/router';
 import { fromInnerControl } from '../../utils/inner-control/inner-control.utils';
 import { isLinkElement } from '../../utils/link-element/link-element.utils';
@@ -183,13 +184,16 @@ export class RouterLink {
 
   /**
    * Tells whether an event on an element that is no link follows it: neither prevented by another listener nor coming
-   * from a control the element holds, and without `Alt` (which a link leaves to the browser, to download).
+   * from a control the element holds, and without `Alt` (which a link leaves to the browser, to download). An event
+   * replayed once the element is hydrated (`_REPLAYED_KEY`) comes prevented by the replay, which the element, having no
+   * default action, follows as the one recorded.
    *
    * @param event - The click or the key pressed.
    * @returns Whether it follows the link.
    */
   private _follows(event: MouseEvent | KeyboardEvent): boolean {
-    return !event.defaultPrevented && !event.altKey && !fromInnerControl(event, this._element);
+    const prevented = event.defaultPrevented && !(event as Partial<Record<typeof _REPLAYED_KEY, true>>)[_REPLAYED_KEY];
+    return !prevented && !event.altKey && !fromInnerControl(event, this._element);
   }
 
   /**

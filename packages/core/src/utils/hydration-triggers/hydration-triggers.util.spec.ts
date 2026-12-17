@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { KEY_MODIFIERS } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _REPLAYED_KEY, WAITS_FOR_HYDRATION } from '../../costants';
 import type { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
@@ -545,10 +545,12 @@ describe('replayEvents', () => {
     expect(replayed[0]).toBeInstanceOf(MouseEvent);
     expect((replayed[0] as MouseEvent).clientX).toBe(4);
     expect(replayed[0].defaultPrevented).toBe(true);
+    expect((replayed[0] as Event & { [_REPLAYED_KEY]?: true })[_REPLAYED_KEY]).toBe(true);
     expect(recorded.events).toHaveLength(0);
     button.click();
     expect(replayed).toHaveLength(2);
     expect(replayed[1].defaultPrevented).toBe(false);
+    expect(_REPLAYED_KEY in replayed[1]).toBe(false);
   });
 
   it('replays a keyboard event with its key, its code and its modifiers, which the listeners of the key events test', () => {

@@ -348,6 +348,13 @@ export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removal
  */
 export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
 /**
+ * The key marking an event replayed once the content it was recorded on is hydrated (see `replayEvents`): dispatched
+ * with its default action prevented, since the browser performed the one of the event recorded, it tells a listener
+ * that the prevention is the replay's, not another listener's. `@@routerLink` of `@xaendar/router-directives` reads it,
+ * following the element that is no link a click recorded before its hydration was meant for.
+ */
+export const _REPLAYED_KEY: unique symbol = Symbol.for('xaendar.replayed');
+/**
  * The events recorded on content rendered on the server waiting for its hydration, whether it has a listener for them or
  * not: they are what fires the `interaction` trigger, which a block without listeners needs too.
  */

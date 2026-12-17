@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { _REPLAYED_KEY } from '@xaendar/core';
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { provideRouter, Router } from '@xaendar/router';
 import { installFakeNavigation } from '@xaendar/router/testing';
@@ -171,6 +172,24 @@ describe('RouterLink', () => {
     prevented.preventDefault();
     link(element('span'), { to: '/about' }).keydown(prevented);
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the click or the Enter replayed once an element that is no link is hydrated, prevented by the replay', () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue('done');
+    const replayed = click();
+    Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
+    replayed.preventDefault();
+    link(element('span'), { to: '/about' }).click(replayed);
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    Object.defineProperty(enter, _REPLAYED_KEY, { value: true });
+    enter.preventDefault();
+    link(element('span'), { to: '/about' }).keydown(enter);
+    expect(navigate).toHaveBeenCalledTimes(2);
+    const onLink = click();
+    Object.defineProperty(onLink, _REPLAYED_KEY, { value: true });
+    onLink.preventDefault();
+    link(element('a'), { to: '/about', replace: true }).click(onLink);
+    expect(navigate).toHaveBeenCalledTimes(2);
   });
 
   it('opens the target of an element that is no link in a new tab on a click of the middle button', () => {

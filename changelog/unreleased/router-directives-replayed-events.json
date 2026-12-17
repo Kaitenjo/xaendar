@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "router-directives"],
+  "en": "A click or an `Enter` on an element with `@@routerLink` that is no link, made before the page hydrated, now navigates once it hydrates: core marks the events it replays with `Symbol.for('xaendar.replayed')` (`_REPLAYED_KEY`), dispatched with their default prevented, and the directive no longer takes that prevention for another listener's.",
+  "it": "Un click o un `Invio` su un elemento con `@@routerLink` che non è un link, fatto prima che la pagina si idratasse, ora naviga una volta idratata: core marca gli eventi che riproduce con `Symbol.for('xaendar.replayed')` (`_REPLAYED_KEY`), inviati con il default già impedito, e la direttiva non prende più quell'impedimento per quello di un altro listener."
+}

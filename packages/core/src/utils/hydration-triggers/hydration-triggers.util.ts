@@ -1,6 +1,6 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
-import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, _SUBMIT_ATTRIBUTE, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, _REPLAYED_KEY, _SUBMIT_ATTRIBUTE, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { _ContractEvent } from '../../types/event-contract.type';
 import type { HydrateTrigger } from '../../types/hydrate-trigger.type';
@@ -243,7 +243,7 @@ function isSubmitListened(node: EventTarget): boolean {
 /**
  * Stops recording events and replays the ones recorded, in order, on their targets still in the document: each one is
  * dispatched again as a new event of the same kind, its default action prevented, since the browser already performed
- * the one of the event recorded.
+ * the one of the event recorded, and marked with `_REPLAYED_KEY`.
  *
  * @param recorded - The events recorded.
  */
@@ -381,13 +381,15 @@ export function waitedForTrigger(element: Element): boolean {
 
 /**
  * Replays an event on its target, if it still exists, as a new event of the same kind, its default action prevented,
- * since the browser already performed the one of the event recorded.
+ * since the browser already performed the one of the event recorded, and marked with `_REPLAYED_KEY`, so that a
+ * listener tells this prevention from another listener's.
  *
  * @param recorded - The event and its target.
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
   if ((target as Node).isConnected) {
     const replayed = recreateEvent(event);
+    Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
     target.addEventListener(event.type, preventDefault, { capture: true, once: true });
     target.dispatchEvent(replayed);
   }
