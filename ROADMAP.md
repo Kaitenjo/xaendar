@@ -33,7 +33,7 @@ destroys).
 
 | # | Item | Peers having it | Priority | Status |
 | --- | --- | --- | --- | --- |
-| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ◐ |
+| 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☐ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
@@ -60,8 +60,7 @@ P2: quality of life and ecosystem. P3: large, optional, or better left to the ec
 
 ## 1. Router
 
-**Today.** No router: the docs page `patterns/routing` shows one in a few dozen lines (a signal of the path, a computed
-matching it, an `@switch`), and the docs site uses it.
+**Today.** `@xaendar/router` (steps below), which the docs site runs on, every page prerendered at its path.
 
 **Missing.** Nested routes and layouts, parameters typed from the path (`/users/:id`), query and hash as signals,
 lazy routes (`@import lazy` of the page module), guards and resolvers (sync and async, with redirects), link handling
@@ -117,8 +116,12 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    first navigation; the dev server, the generated `server.ts` and `xd prerender` answer the status, redirect and
    title (`RenderedPage`), and `"prerender": true` reads the `routes` the entry exports, with `prerenderParams`,
    redirect pages and `404.html`.
-7. ☐ Migrate the docs site to it (path URLs: prerender every route or a single-page fallback on Cloudflare). Done
-   already: its API reference, the guide `patterns/router`, the plugin's `api/router.md`.
+7. ☑ The docs site on it: `/<lang>/<page>` URLs, every page prerendered in its language (`prerenderParams`, the
+   symbols of the API reference included, `404.html`), its texts loaded by `canMatch` guards, its head from
+   `RouterOptions.head` (with `lang`, links and metas written into `RenderedPage` by `fillPageTemplate`), the switch of
+   language keeping the scroll (`scroll: 'preserve'`), its specs on `@xaendar/router/testing`, the links of old
+   (`#/…`) and `/` redirected by an inline script, Cloudflare serving the paths (`drop-trailing-slash`, `404-page`).
+   The mini-router page `patterns/routing` is removed.
 
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 
