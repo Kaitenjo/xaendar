@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["common", "ssr"],
+  "en": "A page rendered on the server gives its language and the links and metas of its head: `ServerPage` and `RenderedPage` get `lang`, `links` (`PageLink`: `rel`, `href`, `hreflang`) and `meta` (`PageMeta`: `name` or `property`, `content`), and `fillPageTemplate` writes them into the template (`lang` on `<html>`, each link or meta in place of the ones with the same keys, the others before `</head>`), for the dev server, `server.ts` and `xd prerender`. `scanElements` of `@xaendar/common` reads the start tags of a page as the HTML parser does.",
+  "it": "Una pagina renderizzata sul server dà la sua lingua e i link e i meta del suo head: `ServerPage` e `RenderedPage` ricevono `lang`, `links` (`PageLink`: `rel`, `href`, `hreflang`) e `meta` (`PageMeta`: `name` o `property`, `content`), e `fillPageTemplate` li scrive nel template (`lang` su `<html>`, ogni link o meta al posto di quelli con le stesse chiavi, gli altri prima di `</head>`), per il dev server, `server.ts` e `xd prerender`. `scanElements` di `@xaendar/common` legge i tag di apertura di una pagina come fa il parser HTML."
+}

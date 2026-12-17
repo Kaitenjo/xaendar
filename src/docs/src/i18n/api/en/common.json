@@ -172,8 +172,26 @@
     }
   },
   "RenderedPage": {
-    "summary": "A page a server renders: its HTML, with the status of the response, the URL it redirects to and its title.",
-    "description": "<p><code>render(url)</code> of the server entry of an application gives it, or its HTML alone as a string, which is a page answering 200. <code>renderPage</code> of <code>@xaendar/ssr</code> makes it from what the page sets while it renders, the router included:</p><ul><li><code>html</code>: written in place of the outlet of the template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: the status of the response, 200 when left out;</li><li><code>location</code>: the URL a redirection (a status from 300 to 399) goes to, sent as the <code>Location</code> header;</li><li><code>title</code>: written in place of the <code>&lt;title&gt;</code> of the template.</li></ul><p>The dev server, the <code>server.ts</code> that <code>xd new --ssr</code> writes and <code>xd prerender</code> read it.</p>"
+    "summary": "A page a server renders: its HTML, with the status of the response, the URL it redirects to, its title, its language and the links and metas of its head.",
+    "description": "<p><code>render(url)</code> of the server entry of an application gives it, or its HTML alone as a string, which is a page answering 200. <code>renderPage</code> of <code>@xaendar/ssr</code> makes it from what the page sets while it renders, the router included:</p><ul><li><code>html</code>: written in place of the outlet of the template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: the status of the response, 200 when left out;</li><li><code>location</code>: the URL a redirection (a status from 300 to 399) goes to, sent as the <code>Location</code> header;</li><li><code>title</code>: written in place of the <code>&lt;title&gt;</code> of the template;</li><li><code>lang</code>: written as the <code>lang</code> of the <code>&lt;html&gt;</code> of the template;</li><li><code>links</code>: each one, a <a href=\"#/en/reference/api/common/PageLink\"><code>PageLink</code></a>, in place of the <code>&lt;link&gt;</code> elements of the template with the same <code>rel</code> and <code>hreflang</code>;</li><li><code>meta</code>: each one, a <a href=\"#/en/reference/api/common/PageMeta\"><code>PageMeta</code></a>, in place of the <code>&lt;meta&gt;</code> elements of the template with the same <code>name</code> or <code>property</code>.</li></ul><p>The dev server, the <code>server.ts</code> that <code>xd new --ssr</code> writes and <code>xd prerender</code> read it.</p>"
+  },
+  "PageLink": {
+    "summary": "A <code>&lt;link&gt;</code> of the head of a page: it replaces the links of the template with the same <code>rel</code> and <code>hreflang</code>.",
+    "description": "<p>A canonical URL, or the same page in another language with <code>rel: 'alternate'</code> and its <code>hreflang</code>: written into the template by <a href=\"#/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, escaped.</p>",
+    "members": {
+      "rel": "<p>Its relation: <code>canonical</code>, <code>alternate</code>…</p>",
+      "href": "<p>The URL it links to.</p>",
+      "hreflang": "<p>The language of the page it links to, for an <code>alternate</code> link; <code>x-default</code> for the page of the other languages.</p>"
+    }
+  },
+  "PageMeta": {
+    "summary": "A <code>&lt;meta&gt;</code> of the head of a page, named by <code>name</code> or by <code>property</code>: it replaces the metas of the template with the same name or property.",
+    "description": "<p><code>name</code> for the metas such as <code>description</code>, <code>property</code> for the ones of Open Graph (<code>og:title</code>, <code>og:url</code>…), which the search engines and the previews of the links read without running scripts: written into the template by <a href=\"#/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>, escaped.</p>",
+    "members": {
+      "name": "<p>Its name, such as <code>description</code>.</p>",
+      "property": "<p>Its property, such as <code>og:title</code>, written when it has no <code>name</code>.</p>",
+      "content": "<p>Its value.</p>"
+    }
   },
   "toRenderedPage": {
     "summary": "Gives the page a server entry renders from its result: a string is the HTML of a page answering 200.",
@@ -184,8 +202,8 @@
     "description": "<p>A server then answers the status with the <code>Location</code> header and no body; <code>xd prerender</code> writes the document of <code>writeRedirectPage</code> instead.</p>"
   },
   "fillPageTemplate": {
-    "summary": "Writes a page into the template of the application: its title in place of the <code>&lt;title&gt;</code> of the template, then its HTML in place of the outlet.",
-    "description": "<p>The title, escaped, replaces the first <code>&lt;title&gt;</code> of the template, or is written before <code>&lt;/head&gt;</code> when the template has none. It is written before the page, so that a <code>&lt;title&gt;</code> of the page, the one of an SVG, is never taken for the one of the document. The HTML is inserted as it is, whatever <code>$</code> patterns it holds.</p>",
+    "summary": "Writes a page into the template of the application: its title in place of the <code>&lt;title&gt;</code> of the template, its language and the links and metas of its head, then its HTML in place of the outlet.",
+    "description": "<p>The title, escaped, replaces the first <code>&lt;title&gt;</code> of the template, or is written before <code>&lt;/head&gt;</code> when the template has none. The language becomes the <code>lang</code> of its <code>&lt;html&gt;</code>. Each link takes the place of the first <code>&lt;link&gt;</code> of the head with the same <code>rel</code> and <code>hreflang</code>, compared without case, each meta the place of the first <code>&lt;meta&gt;</code> with the same <code>name</code>, compared without case, or the same <code>property</code>; the other elements with that key are removed, and the links and metas matching none are written before <code>&lt;/head&gt;</code>. The head is the elements before the <code>&lt;body&gt;</code>, read as the HTML parser reads them with <a href=\"#/en/reference/api/common/scanElements\"><code>scanElements()</code></a>: never what a comment or a script holds.</p><p>The head is written before the page, so that an element of the page, the <code>&lt;title&gt;</code> of an SVG, is never taken for one of the document. The HTML is inserted as it is, whatever <code>$</code> patterns it holds.</p>",
     "usage": {
       "serving": {
         "title": "Answering the page of render",
@@ -196,5 +214,32 @@
   "writeRedirectPage": {
     "summary": "Writes the document a static host serves in place of a page redirecting.",
     "description": "<p>A static host has no response of its own for a page: the document goes to the URL at once by a <code>refresh</code> meta element, tells the search engines the page to index by a canonical link (and not to index itself), and gives a link to follow. It holds no script, so no Content Security Policy blocks it. <code>xd prerender</code> writes it for the pages redirecting.</p>"
+  },
+  "scanElements": {
+    "summary": "Reads the elements of an HTML page as the parser does, in order, as far as their start tags go: names, attributes, indexes.",
+    "description": "<p>Comments and end tags are passed over, and the doctype is kept as <code>!doctype</code>. An attribute value may hold any character, a <code>&gt;</code> or another attribute written as text, and a tag is named by its whole name: <code>&lt;style-guide&gt;</code> is no <code>&lt;style&gt;</code>. The text of a raw-text element (a <code>&lt;script&gt;</code>, a <code>&lt;style&gt;</code>, a <code>&lt;title&gt;</code>, a <code>&lt;textarea&gt;</code>…) runs up to its end tag, and a tag the page ends in is dropped. A regular expression would take what a comment or an attribute value holds for an element.</p><p><a href=\"#/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> reads the head of the template with it, and <code>xd prerender</code> the inline scripts and styles a <code>Content-Security-Policy</code> allows.</p>",
+    "members": {
+      "html": "<p>The page.</p>"
+    }
+  },
+  "ScannedElement": {
+    "summary": "An element <a href=\"#/en/reference/api/common/scanElements\"><code>scanElements()</code></a> reads, as its start tag gives it.",
+    "description": "<p>Its name in lowercase, its attributes by their names in lowercase, the first one of a name as the parser keeps it, the indexes of its start tag in the page, and the text of a raw-text element.</p>",
+    "members": {
+      "name": "<p>Its name, lowercase: <code>!doctype</code> for the doctype.</p>",
+      "attributes": "<p>Its attributes, by their names in lowercase.</p>",
+      "start": "<p>The index of its start tag, its <code>&lt;</code>.</p>",
+      "end": "<p>The index after its start tag.</p>",
+      "text": "<p>Its text, for an element whose text is never markup.</p>"
+    }
+  },
+  "ScannedAttribute": {
+    "summary": "An attribute of a <a href=\"#/en/reference/api/common/ScannedElement\"><code>ScannedElement</code></a>.",
+    "description": "<p>Its value as written between its quotes, its character references not decoded, and the indexes of the whole attribute in the page, to replace it.</p>",
+    "members": {
+      "value": "<p>Its value, <code>''</code> without one.</p>",
+      "start": "<p>The index of its name.</p>",
+      "end": "<p>The index after its value, or after its name without value.</p>"
+    }
   }
 }

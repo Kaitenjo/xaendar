@@ -52,6 +52,69 @@ describe('fillPageTemplate()', () => {
   });
 });
 
+describe('fillPageTemplate() head', () => {
+  const head = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title>'
+    + '<link rel="canonical" href="/old"><link rel="icon" href="/favicon.ico">'
+    + '<link rel="alternate" hreflang="en" href="/en/old"><link rel=Alternate hreflang=IT href="/it/old">'
+    + '<meta name="Description" content="Old"><meta property="og:title" content="Old"><meta name="description" content="Twice">'
+    + `</head><body>${OUTLET}</body></html>`;
+
+  it('sets the lang of the html element, replacing the one written', () => {
+    expect(fillPageTemplate(`<html><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'it"' }))
+      .toBe(`<html lang="it&quot;"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<HTML data-x="lang=en" LANG='en' class=a><head></head><body>${OUTLET}</body></HTML>`, OUTLET, { html: '', lang: 'it' }))
+      .toBe(`<HTML data-x="lang=en" lang="it" class=a><head></head><body></body></HTML>`);
+    expect(fillPageTemplate(`<html lang><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'en' }))
+      .toBe(`<html lang="en"><head></head><body></body></html>`);
+  });
+
+  it('leaves a template without html element as it is', () => {
+    expect(fillPageTemplate(`<p>${OUTLET}</p>`, OUTLET, { html: 'x', lang: 'it', links: [{ rel: 'canonical', href: '/a' }] })).toBe('<p>x</p>');
+  });
+
+  it('replaces the links and metas with the same keys, removes the others with them and adds the rest before the end of the head', () => {
+    const page = fillPageTemplate(head, OUTLET, {
+      html: '<link rel="canonical" href="/page"><meta name="description" content="Page">',
+      links: [
+        { rel: 'canonical', href: '/a?b=1&c="2"' },
+        { rel: 'alternate', hreflang: 'it', href: '/it/a' },
+        { rel: 'alternate', hreflang: 'x-default', href: '/a' },
+        { rel: 'canonical', href: '/twice' }
+      ],
+      meta: [
+        { name: 'description', content: 'A <b>' },
+        { property: 'og:title', content: 'A' },
+        { property: 'og:url', content: '/a' },
+        { content: 'None' }
+      ]
+    });
+    expect(page).toBe('<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title>'
+      + '<link rel="canonical" href="/a?b=1&amp;c=&quot;2&quot;"><link rel="icon" href="/favicon.ico">'
+      + '<link rel="alternate" hreflang="en" href="/en/old"><link rel="alternate" href="/it/a" hreflang="it">'
+      + '<meta name="description" content="A &lt;b&gt;"><meta property="og:title" content="A">'
+      + '<link rel="alternate" href="/a" hreflang="x-default"><link rel="canonical" href="/twice">'
+      + '<meta property="og:url" content="/a"><meta property="" content="None">'
+      + '</head><body><link rel="canonical" href="/page"><meta name="description" content="Page"></body></html>');
+  });
+
+  it('reads the head only, before the body, and never what a comment or a script holds', () => {
+    const template = `<html><head><!-- <link rel="canonical" href="/c"> --><script>"<meta name=description content=s>"</script></head>`
+      + `<body><link rel="canonical" href="/b">${OUTLET}</body></html>`;
+    expect(fillPageTemplate(template, OUTLET, { html: '', links: [{ rel: 'canonical', href: '/a' }], meta: [{ name: 'description', content: 'd' }] }))
+      .toBe(`<html><head><!-- <link rel="canonical" href="/c"> --><script>"<meta name=description content=s>"</script>`
+        + `<link rel="canonical" href="/a"><meta name="description" content="d"></head><body><link rel="canonical" href="/b"></body></html>`);
+  });
+
+  it('writes the links and metas left nowhere without a head, and ignores a link without rel', () => {
+    expect(fillPageTemplate(`<link href="/x">${OUTLET}`, OUTLET, { html: '', links: [{ rel: 'canonical', href: '/a' }], meta: [] }))
+      .toBe('<link href="/x">');
+  });
+
+  it('writes nothing for empty links and metas', () => {
+    expect(fillPageTemplate(head, OUTLET, { html: '', links: [], meta: [] })).toBe(head.replace(OUTLET, ''));
+  });
+});
+
 describe('writeRedirectPage()', () => {
   it('goes to the URL by a refresh, a canonical link and a link, escaped', () => {
     const page = writeRedirectPage('/a?b=1&c="<x>"');

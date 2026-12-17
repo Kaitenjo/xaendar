@@ -159,8 +159,39 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly status?: number;
   readonly location?: string;
   readonly title?: string;
+  readonly lang?: string;
+  readonly links?: readonly PageLink[];
+  readonly meta?: readonly PageMeta[];
 }`,
       guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'PageLink',
+      kind: 'type',
+      signature: `type PageLink = {
+  readonly rel: string;
+  readonly href: string;
+  readonly hreflang?: string;
+}`,
+      members: [
+        { name: 'rel', group: 'properties', signature: 'readonly rel: string' },
+        { name: 'href', group: 'properties', signature: 'readonly href: string' },
+        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' }
+      ]
+    },
+    {
+      name: 'PageMeta',
+      kind: 'type',
+      signature: `type PageMeta = {
+  readonly name?: string;
+  readonly property?: string;
+  readonly content: string;
+}`,
+      members: [
+        { name: 'name', group: 'properties', signature: 'readonly name?: string' },
+        { name: 'property', group: 'properties', signature: 'readonly property?: string' },
+        { name: 'content', group: 'properties', signature: 'readonly content: string' }
+      ]
     },
     {
       name: 'toRenderedPage',
@@ -183,6 +214,46 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       name: 'writeRedirectPage',
       kind: 'function',
       signature: 'function writeRedirectPage(location: string): string'
+    },
+    {
+      name: 'scanElements',
+      kind: 'function',
+      signature: 'function scanElements(html: string): ScannedElement[]',
+      members: [
+        { name: 'html', group: 'parameters', signature: 'html: string' }
+      ]
+    },
+    {
+      name: 'ScannedElement',
+      kind: 'type',
+      signature: `type ScannedElement = {
+  readonly name: string;
+  readonly attributes: ReadonlyMap<string, ScannedAttribute>;
+  readonly start: number;
+  readonly end: number;
+  readonly text?: string;
+}`,
+      members: [
+        { name: 'name', group: 'properties', signature: 'readonly name: string' },
+        { name: 'attributes', group: 'properties', signature: 'readonly attributes: ReadonlyMap<string, ScannedAttribute>' },
+        { name: 'start', group: 'properties', signature: 'readonly start: number' },
+        { name: 'end', group: 'properties', signature: 'readonly end: number' },
+        { name: 'text', group: 'properties', signature: 'readonly text?: string' }
+      ]
+    },
+    {
+      name: 'ScannedAttribute',
+      kind: 'type',
+      signature: `type ScannedAttribute = {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}`,
+      members: [
+        { name: 'value', group: 'properties', signature: 'readonly value: string' },
+        { name: 'start', group: 'properties', signature: 'readonly start: number' },
+        { name: 'end', group: 'properties', signature: 'readonly end: number' }
+      ]
     }
   ]
 };

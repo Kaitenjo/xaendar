@@ -60,7 +60,7 @@
   },
   "ServerPage": {
     "summary": "Ciò che una pagina renderizzata sul server sa della sua richiesta e dice della sua risposta, tenuto dal suo documento.",
-    "description": "<p><a href=\"#/it/reference/api/ssr/renderPage\"><code>renderPage()</code></a> la crea dalle sue opzioni e la mette sul documento della pagina sotto la chiave <code>Symbol.for('xaendar.page')</code>, una chiave del registro globale, così una libreria la legge e la scrive senza dipendere da <code>@xaendar/ssr</code>, come fa <code>@xaendar/router</code>. Gli initializer della radice ricevono quel documento; una volta scritta la pagina, <code>status</code>, <code>location</code> e <code>title</code> formano la risposta, e il suo <code>state</code> si unisce al transfer state delle opzioni: una chiave impostata da entrambi fa rigettare la promise.</p>",
+    "description": "<p><a href=\"#/it/reference/api/ssr/renderPage\"><code>renderPage()</code></a> la crea dalle sue opzioni e la mette sul documento della pagina sotto la chiave <code>Symbol.for('xaendar.page')</code>, una chiave del registro globale, così una libreria la legge e la scrive senza dipendere da <code>@xaendar/ssr</code>, come fa <code>@xaendar/router</code>. Gli initializer della radice ricevono quel documento; una volta scritta la pagina, <code>status</code>, <code>location</code>, <code>title</code>, <code>lang</code>, <code>links</code> e <code>meta</code> formano la risposta, e il suo <code>state</code> si unisce al transfer state delle opzioni: una chiave impostata da entrambi fa rigettare la promise.</p>",
     "members": {
       "url": "<p>L'URL della richiesta, un path con la sua query, <code>undefined</code> se l'entry non ne passa.</p>",
       "base": "<p>Il path da cui è servita l'applicazione, quello del suo <code>&lt;base href&gt;</code>, <code>/</code> di default.</p>",
@@ -68,6 +68,9 @@
       "status": "<p>Lo status della risposta, 200 se omesso.</p>",
       "location": "<p>L'URL verso cui va un reindirizzamento, uno status da 300 a 399.</p>",
       "title": "<p>Il titolo della pagina, scritto al posto del <code>&lt;title&gt;</code> del template.</p>",
+      "lang": "<p>La lingua della pagina, scritta come <code>lang</code> dell'<code>&lt;html&gt;</code> del template.</p>",
+      "links": "<p>I link dell'head, ognuno al posto dei link del template con lo stesso <code>rel</code> e <code>hreflang</code>.</p>",
+      "meta": "<p>I meta dell'head, ognuno al posto dei meta del template con lo stesso <code>name</code> o <code>property</code>.</p>",
       "state": "<p>Valori che il codice della pagina aggiunge al transfer state, per chiave.</p>"
     },
     "usage": {

@@ -126,6 +126,9 @@ export const SSR_API: ApiPackage = {
   status?: number;
   location?: string;
   title?: string;
+  lang?: string;
+  links?: readonly PageLink[];
+  meta?: readonly PageMeta[];
   readonly state: Record<string, unknown>;
 }`,
       members: [
@@ -135,6 +138,9 @@ export const SSR_API: ApiPackage = {
         { name: 'status', group: 'properties', signature: 'status?: number' },
         { name: 'location', group: 'properties', signature: 'location?: string' },
         { name: 'title', group: 'properties', signature: 'title?: string' },
+        { name: 'lang', group: 'properties', signature: 'lang?: string' },
+        { name: 'links', group: 'properties', signature: 'links?: readonly PageLink[]' },
+        { name: 'meta', group: 'properties', signature: 'meta?: readonly PageMeta[]' },
         { name: 'state', group: 'properties', signature: 'readonly state: Record<string, unknown>' }
       ],
       usage: [

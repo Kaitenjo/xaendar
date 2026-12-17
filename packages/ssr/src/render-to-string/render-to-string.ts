@@ -20,8 +20,8 @@ import { _getExtendedTagName, _isClientComponent, _writeComponentElement } from 
 const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
 
 /**
- * Renders a page on the server, the HTML of its root component with the status, the redirection and the title the code
- * of the page sets (see `RenderedPage` of `@xaendar/common`), which `render(url)` of a server entry gives back. The HTML
+ * Renders a page on the server, the HTML of its root component with the status, the redirection, the title, the language
+ * and the links and metas of the head the code of the page sets (see `RenderedPage` of `@xaendar/common`), which `render(url)` of a server entry gives back. The HTML
  * is the one of {@link renderToString}: its element, with the attributes `@HostAttribute` writes on it, and its
  * shadow root as a declarative shadow root (`<template shadowrootmode="open">`), holding its stylesheet and its template,
  * the components it renders rendered the same way. A browser shows it before any script runs.
@@ -62,8 +62,8 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * The document of the page holds its request and its response (see `ServerPage`) under `Symbol.for('xaendar.page')`:
  * the URL and the base of `options`, the signal, then what the code of the page sets, read once the page is written. The
  * status is 200 unless the code sets one; `@xaendar/router` sets it from the route of the URL (a redirection, a page not
- * found, an error page, the `status` of the route), with the title of the route and its transfer state, which joins the
- * one of `options`.
+ * found, an error page, the `status` of the route), with the title of the route, its head and its transfer state, which
+ * joins the one of `options`.
  *
  * With `@xaendar/di`, the page has a document of its own, whose root starts before the root component is rendered: its
  * initializers are called, the asynchronous ones awaited; each component then starts its injector before its `onInit`,
@@ -81,7 +81,8 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
  * @param options - The URL of the request and the base of the application, the transfer state of the page, the nonce of the `Content-Security-Policy` of the response, written
  *   on the script of the event contract and on the `<style>` elements, and the signal aborting the rendering.
- * @returns A promise resolving to the page: its HTML, its status, its redirection and its title.
+ * @returns A promise resolving to the page: its HTML, its status, its redirection, its title, its language, its links and
+ *   its metas.
  * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
@@ -100,7 +101,7 @@ export async function renderPage<Component extends CustomElement>(component: Con
   try {
     const written = writePage(component, inputs, state, nonce, runtime, page, signal);
     const html = await (signal ? untilAborted(written, signal) : written);
-    return { html, status: page.status ?? 200, location: page.location, title: page.title };
+    return { html, status: page.status ?? 200, location: page.location, title: page.title, lang: page.lang, links: page.links, meta: page.meta };
   } finally {
     // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
     disposeInjectors(runtime.started, runtime.parent);

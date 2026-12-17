@@ -6,10 +6,11 @@
 
 ```ts
 renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage>
-// RenderedPage of @xaendar/common: { readonly html: string, readonly status?: number, readonly location?: string, readonly title?: string }
+// RenderedPage of @xaendar/common: { readonly html: string, readonly status?: number, readonly location?: string, readonly title?: string, readonly lang?: string, readonly links?: readonly PageLink[], readonly meta?: readonly PageMeta[] }
+// PageLink: { rel, href, hreflang? }; PageMeta: { name?, property?, content }
 ```
 
-Renders a page as `renderToString` does, at `options.url` (the path of the request with its query string) and `options.base` (the path of the `<base href>`, `/` by default), and gives its response: `html`, `status` (`200` unless the page's code set another), `location` of a redirect, `title`. The document of the page holds a `ServerPage` under `Symbol.for('xaendar.page')` (`url`, `base`, `signal`, `status`, `location`, `title`, `state`), which `@xaendar/router` fills for the route of the URL; its `state` joins `options.state` in the transfer state (a key set by both throws). The entry's `render(url)` returns it; `server.ts`, the dev server and `xd prerender` answer a redirect with its `Location` (a meta-refresh page when prerendered), any other page with its status and its title in place of the `<title>` of `index.html` (`fillPageTemplate` of `@xaendar/common`).
+Renders a page as `renderToString` does, at `options.url` (the path of the request with its query string) and `options.base` (the path of the `<base href>`, `/` by default), and gives its response: `html`, `status` (`200` unless the page's code set another), `location` of a redirect, `title`, `lang`, `links`, `meta`. The document of the page holds a `ServerPage` under `Symbol.for('xaendar.page')` (`url`, `base`, `signal`, `status`, `location`, `title`, `lang`, `links`, `meta`, `state`), which `@xaendar/router` fills for the route of the URL; its `state` joins `options.state` in the transfer state (a key set by both throws). The entry's `render(url)` returns it; `server.ts`, the dev server and `xd prerender` answer a redirect with its `Location` (a meta-refresh page when prerendered), any other page with its status and its head written into `index.html` (`fillPageTemplate` of `@xaendar/common`): the title in place of its `<title>`, `lang` on its `<html>`, each link in place of the `<link>` with the same `rel` and `hreflang`, each meta in place of the `<meta>` with the same `name` or `property`, the others added before `</head>` (read with `scanElements` of `@xaendar/common`, never a regular expression).
 
 ### renderToString (function)
 

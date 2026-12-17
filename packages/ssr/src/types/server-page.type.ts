@@ -1,8 +1,10 @@
+import type { PageLink, PageMeta } from '@xaendar/common';
+
 /**
  * What a page rendered on the server knows of its request and tells of its response, held by its document under the key
  * `Symbol.for('xaendar.page')` (see `PAGE`), so that the code of the page reads and writes it without depending on
- * `@xaendar/ssr`: `@xaendar/router` reads the URL and writes the status, the redirection, the title and its transfer
- * state there. `renderPage` creates it from its options and gives its response.
+ * `@xaendar/ssr`: `@xaendar/router` reads the URL and writes the status, the redirection, the title, the language, the
+ * links and metas of the head and its transfer state there. `renderPage` creates it from its options and gives its response.
  */
 export type ServerPage = {
   /**
@@ -30,6 +32,18 @@ export type ServerPage = {
    * The title of the page.
    */
   title?: string;
+  /**
+   * The language of the page, written as the `lang` of the `<html>` of the template.
+   */
+  lang?: string;
+  /**
+   * The links of the head of the page, replacing the ones of the template with the same `rel` and `hreflang`.
+   */
+  links?: readonly PageLink[];
+  /**
+   * The metas of the head of the page, replacing the ones of the template with the same `name` or `property`.
+   */
+  meta?: readonly PageMeta[];
   /**
    * Values the code of the page adds to the transfer state, by key: written with the ones of `RenderOptions.state`.
    */

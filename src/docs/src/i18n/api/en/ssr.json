@@ -60,7 +60,7 @@
   },
   "ServerPage": {
     "summary": "What a page rendered on the server knows of its request and tells of its response, held by its document.",
-    "description": "<p><a href=\"#/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a> creates it from its options and puts it on the document of the page under the key <code>Symbol.for('xaendar.page')</code>, a key of the global registry, so that a library reads and writes it without depending on <code>@xaendar/ssr</code>, as <code>@xaendar/router</code> does. The initializers of the root receive that document; once the page is written, its <code>status</code>, <code>location</code> and <code>title</code> make the response, and its <code>state</code> joins the transfer state of the options: a key set by both rejects the promise.</p>",
+    "description": "<p><a href=\"#/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a> creates it from its options and puts it on the document of the page under the key <code>Symbol.for('xaendar.page')</code>, a key of the global registry, so that a library reads and writes it without depending on <code>@xaendar/ssr</code>, as <code>@xaendar/router</code> does. The initializers of the root receive that document; once the page is written, its <code>status</code>, <code>location</code>, <code>title</code>, <code>lang</code>, <code>links</code> and <code>meta</code> make the response, and its <code>state</code> joins the transfer state of the options: a key set by both rejects the promise.</p>",
     "members": {
       "url": "<p>The URL of the request, a path with its query, <code>undefined</code> when the entry gives none.</p>",
       "base": "<p>The path the application is served from, the one of its <code>&lt;base href&gt;</code>, <code>/</code> by default.</p>",
@@ -68,6 +68,9 @@
       "status": "<p>The status of the response, 200 when left out.</p>",
       "location": "<p>The URL a redirection, a status from 300 to 399, goes to.</p>",
       "title": "<p>The title of the page, written in place of the <code>&lt;title&gt;</code> of the template.</p>",
+      "lang": "<p>The language of the page, written as the <code>lang</code> of the <code>&lt;html&gt;</code> of the template.</p>",
+      "links": "<p>The links of the head, each one in place of the links of the template with the same <code>rel</code> and <code>hreflang</code>.</p>",
+      "meta": "<p>The metas of the head, each one in place of the metas of the template with the same <code>name</code> or <code>property</code>.</p>",
       "state": "<p>Values the code of the page adds to the transfer state, by key.</p>"
     },
     "usage": {
