@@ -20211,6 +20211,9 @@ function toKebabCase(str) {
   return str.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
 }
 
+// ../packages/common/src/utils/html/scan-elements.util.ts
+var RAW_TEXT_ELEMENTS = new Map(["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes"].map((name) => [name, new RegExp(`</${name}[\\s/>]`, "gi")]));
+
 // ../packages/common/src/utils/string/string.util.ts
 function slice(value, start, end) {
   return JSON.parse(JSON.stringify(value.slice(start, end)));
@@ -21252,7 +21255,7 @@ function describeEventExposure(declared, event, name, alias, className, directiv
 
 // ../packages/internals/src/utils/html-serialization/html-serialization.util.ts
 var VOID_ELEMENTS = /* @__PURE__ */ new Set(["area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input", "keygen", "link", "meta", "param", "source", "track", "wbr"]);
-var RAW_TEXT_ELEMENTS = /* @__PURE__ */ new Set(["iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "xmp"]);
+var RAW_TEXT_ELEMENTS2 = /* @__PURE__ */ new Set(["iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "xmp"]);
 var LEADING_NEWLINE_ELEMENTS = /* @__PURE__ */ new Set(["listing", "pre", "textarea"]);
 var ESCAPES = {
   "&": "&amp;",
@@ -21273,7 +21276,7 @@ function isVoidElement(tagName) {
   return VOID_ELEMENTS.has(tagName.toLowerCase());
 }
 function isRawTextElement(tagName) {
-  return RAW_TEXT_ELEMENTS.has(tagName.toLowerCase());
+  return RAW_TEXT_ELEMENTS2.has(tagName.toLowerCase());
 }
 function dropsLeadingNewline(tagName) {
   return LEADING_NEWLINE_ELEMENTS.has(tagName.toLowerCase());
