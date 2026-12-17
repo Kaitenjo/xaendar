@@ -6,7 +6,7 @@ import { startDocs, stopDocs, type DocsRoot } from '../../testing/docs-root';
 import { LANGS } from '../i18n/lang.utils';
 import { apiTextsOf } from '../i18n/api-texts';
 import { messagesOf } from '../i18n/messages';
-import { loadFirstPage, pageLoader, prerenderParams, routes, SITE_ORIGIN } from './docs.routes';
+import { loadFirstPage, loadPageOf, pageLoader, prerenderParams, routes, SITE_ORIGIN } from './docs.routes';
 import { PAGES } from './routes';
 
 /**
@@ -71,6 +71,20 @@ describe('the routes of the site', { timeout: 30_000 }, () => {
     await loadFirstPage('/it/reference/api/core/signals/signal');
     expect(messagesOf('it')).toBeDefined();
     expect(apiTextsOf('it', '@xaendar/core/signals')?.signal.summary).toBeTruthy();
+  });
+
+  it('load the module of the page of a path for a browser without the Navigation API, which defines its element', async () => {
+    const cases = [
+      ['/', 'page-home'],
+      ['/it/signals/computed', 'page-signals-computed'],
+      ['/en/reference/api/core/signals/signal', 'page-reference-api-symbol'],
+      ['/en/reference/api/core/Missing', 'page-not-found'],
+      ['/fr/signals', 'page-not-found']
+    ];
+    for (const [path, tag] of cases) {
+      await loadPageOf(path);
+      expect(customElements.get(tag), path).toBeDefined();
+    }
   });
 
   it('give each page its title and head in its language', async () => {

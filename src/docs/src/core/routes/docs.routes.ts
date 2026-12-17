@@ -146,6 +146,31 @@ export async function loadFirstPage(path: string): Promise<void> {
 }
 
 /**
+ * Loads the module of the page of a path, as the router would: defined, the element the server rendered for it
+ * hydrates where it is. For a browser without the Navigation API, where the router cannot run and the outlet keeps the
+ * page of the server.
+ *
+ * @param path - The path of the page, from the root.
+ * @returns A promise resolving once the module is loaded: the home page, a page of the navigation, the page of the
+ *   symbols, else the page not found.
+ */
+export async function loadPageOf(path: string): Promise<void> {
+  const [first] = path.split('/').filter(Boolean);
+  const page = pagePathOf(path);
+  let folder = 'not-found';
+  if (first === undefined || (isLang(first) && page === '')) {
+    folder = 'home';
+  } else if (isLang(first) && PAGES.some(other => other.path === page)) {
+    folder = page;
+  } else if (isLang(first) && isApiSymbolPath(page)) {
+    apiData = await import('../../pages/reference/api/api.data');
+    folder = apiData.findApiSymbol(page) ? 'reference/api-symbol' : folder;
+  }
+
+  await pageLoader(folder)();
+}
+
+/**
  * Makes the title of a page: its title in the language of the route, followed by the name of the site.
  *
  * @param page - The page.
