@@ -191,7 +191,7 @@ type PendingNavigation = { readonly url: string; readonly path: string; readonly
 - `queryHandling`: `replace` (default: only the target's query and `query`), `merge` (the current query, whose parameters the target and `query` replace; `null`/`undefined` removes one), `preserve` (the current query, the others ignored). Resolved before the same-URL check.
 - `href(target, options)`: the `href` of a link (base included, no origin), made as `navigate` makes its URL.
 - `isActive(target, { exact })`: whether the current path is the target or (without `exact`) below it; the query and the fragment of the target are ignored. A method reading `path()`: a binding calling it reruns on navigation.
-- `start()`: called by `provideRouter`; throws a `TypeError` in a browser without the Navigation API, does nothing without a document. A first URL out of the base (the folder of `<base href>`) shows no route and runs no guard nor preload, as on the server (which answers 404).
+- `start()`: called by `provideRouter`; throws a `TypeError` in a browser without the Navigation API, does nothing without a document. Without the Navigation API the router still reads the URL of the document first: no route matches and the outlets keep the server's page, but `href()`, `isActive()`, `path()`, `query()` and `hash()` describe the page (links keep their URLs, the base included). A first URL out of the base (the folder of `<base href>`) shows no route and runs no guard nor preload, as on the server (which answers 404).
 
 ```html
 <a href="{router.href('/users')}" class.active="{router.isActive('/users')}"

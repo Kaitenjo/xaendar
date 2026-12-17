@@ -688,6 +688,11 @@ export class Router {
    */
   private _base = '/';
   /**
+   * Whether the router could not start, in a browser without the Navigation API: its state describes the URL of the
+   * document, matching no route, and the outlets keep waiting, so that the page the server rendered stays.
+   */
+  private _unrouted = false;
+  /**
    * The live region announcing the pages, once created.
    */
   private _announcer: HTMLElement | undefined;
@@ -751,7 +756,7 @@ export class Router {
     this.matches = () => matches.get();
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
-    const pending = new Signal.Computed(() => state.get() === INITIAL_STATE);
+    const pending = new Signal.Computed(() => state.get() === INITIAL_STATE || this._unrouted);
     this[PENDING] = () => pending.get();
     this.preloaded = () => preloaded.get();
     const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
@@ -805,6 +810,11 @@ export class Router {
 
     if (!navigation) {
       if (typeof document !== 'undefined') {
+        // the getters and `href` still describe the page: its links, written by the server, keep their URLs
+        this._readBase();
+        const url = new URL(location.href);
+        this._unrouted = true;
+        this._state.set({ ...INITIAL_STATE, href: url.href, path: this._pathOf(url) ?? '/', search: url.search, hash: url.hash });
         throw new TypeError('@xaendar/router needs the Navigation API, missing in this browser');
       }
 
@@ -817,10 +827,7 @@ export class Router {
 
     this._document = owner;
     this._navigation = navigation;
-    // without a `<base href>`, `baseURI` is the URL of the page: the application is at the root of its origin
-    const base = new URL(document.querySelector('base[href]') ? document.baseURI : '/', location.href);
-    this._origin = base.origin;
-    this._base = base.pathname.slice(0, base.pathname.lastIndexOf('/') + 1);
+    this._readBase();
     navigation.addEventListener('navigate', this._listener);
     // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
     const entry = navigation.currentEntry!;
@@ -1118,6 +1125,16 @@ export class Router {
       : new URL(target.replace(/^\/+/, ''), this._origin + this._base);
     url.search = resolveQuery(current.searchParams, url.searchParams, options?.query, options?.queryHandling).toString();
     return url;
+  }
+
+  /**
+   * Reads the origin and the base of the application from the document.
+   */
+  private _readBase(): void {
+    // without a `<base href>`, `baseURI` is the URL of the page: the application is at the root of its origin
+    const base = new URL(document.querySelector('base[href]') ? document.baseURI : '/', location.href);
+    this._origin = base.origin;
+    this._base = base.pathname.slice(0, base.pathname.lastIndexOf('/') + 1);
   }
 
   /**

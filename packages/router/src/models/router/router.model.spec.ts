@@ -6,7 +6,7 @@ import { FakeNavigation } from '../../testing';
 import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { RELOADS, Router, VIEWS } from './router.model';
+import { PENDING, RELOADS, Router, VIEWS } from './router.model';
 
 const ORIGIN = location.origin;
 
@@ -83,12 +83,43 @@ describe('Router', () => {
       const router = inject(document, Router);
       expect(router.path()).toBe('/');
       expect(router.matches()).toEqual([]);
+      expect(router[PENDING]()).toBe(true);
       expect(() => router.navigate('/users/1')).toThrow(TypeError);
       vi.stubGlobal('document', undefined);
       try {
         expect(router.start()).toBeUndefined();
       } finally {
         vi.unstubAllGlobals();
+      }
+    });
+
+    it('describes the URL of the document in a browser without the Navigation API, matching no route', async () => {
+      const happyDOM = (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM;
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      happyDOM.setURL(`${ORIGIN}/app/users/5?tab=a#bio`);
+      try {
+        await expect(provideRoot(provideRouter(ROUTES))).rejects.toThrow(TypeError);
+        const router = inject(document, Router);
+        expect(router.url()).toBe('/users/5?tab=a#bio');
+        expect(router.path()).toBe('/users/5');
+        expect(router.query()).toEqual({ tab: 'a' });
+        expect(router.hash()).toBe('bio');
+        expect(router.matches()).toEqual([]);
+        expect(router[PENDING]()).toBe(true);
+        expect(router.href('admin')).toBe('/app/admin');
+        expect(router.href('?tab=b')).toBe('/app/users/5?tab=b');
+        expect(router.isActive('/users/5')).toBe(true);
+        expect(router.isActive('/users')).toBe(true);
+        expect(router.isActive('/users', { exact: true })).toBe(false);
+        expect(() => router.navigate('/admin')).toThrow(TypeError);
+        happyDOM.setURL(`${ORIGIN}/elsewhere`);
+        expect(() => router.start()).toThrow(TypeError);
+        expect(router.path()).toBe('/');
+        expect(router.href('admin')).toBe('/app/admin');
+      } finally {
+        happyDOM.setURL(`${ORIGIN}/`);
       }
     });
 
