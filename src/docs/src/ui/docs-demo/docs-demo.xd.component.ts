@@ -115,10 +115,10 @@ export class DocsDemoComponent extends CustomElement {
    * request for a page it does not have with the `index.html` of the documentation, and the frame would show
    * the documentation itself.
    *
-   * @returns The page of the application, relative to the documentation site.
+   * @returns The page of the application, from the root of the site: a page at any path finds it.
    */
   private _computeSrc(): string {
-    return `demos/${this.name()}/index.html`;
+    return `/demos/${this.name()}/index.html`;
   }
 
   /**

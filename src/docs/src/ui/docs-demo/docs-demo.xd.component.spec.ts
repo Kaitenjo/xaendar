@@ -46,14 +46,14 @@ describe('DocsDemoComponent', () => {
     for with the index.html of the documentation, and the frame would show the documentation itself.
   */
   it('addresses the page of the application by its file name, not by its folder', () => {
-    expect(create('react').src()).toBe('demos/react/index.html');
-    expect(create('next').src()).toBe('demos/next/index.html');
+    expect(create('react').src()).toBe('/demos/react/index.html');
+    expect(create('next').src()).toBe('/demos/next/index.html');
   });
 
   it('renders a frame on that page, loaded only when the reader reaches it', () => {
     const frame = mount('vue').shadowRoot?.querySelector('iframe');
 
-    expect(frame?.getAttribute('src')).toBe('demos/vue/index.html');
+    expect(frame?.getAttribute('src')).toBe('/demos/vue/index.html');
     expect(frame?.getAttribute('loading')).toBe('lazy');
   });
 
