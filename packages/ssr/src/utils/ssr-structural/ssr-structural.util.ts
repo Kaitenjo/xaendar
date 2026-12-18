@@ -44,7 +44,19 @@ const CLOSE = `<!--/${_SSR_MARKERS.structural}-->`;
 export function _ssrStructural(out: ServerOutput, context: _Context, config: ServerStructuralConfig): void {
   const { render } = config;
   const outcomes = new Array<boolean | Promise<boolean>>();
-  collectOutcomes(context, config.structuralDirectives, config.structuralConditionalBindings, outcomes);
+  try {
+    collectOutcomes(context, config.structuralDirectives, config.structuralConditionalBindings, outcomes);
+  } catch (error) {
+    // A directive throwing after another one answered with a promise: nothing would wait for that promise
+    for (let i = 0; i < outcomes.length; i++) {
+      const outcome = outcomes[i];
+      if (typeof outcome !== 'boolean') {
+        outcome.then(undefined, ignoreOutcome);
+      }
+    }
+
+    throw error;
+  }
 
   let rendered = true;
   const pending = new Array<Promise<boolean>>();
@@ -85,6 +97,14 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
   if (!config.last) {
     out.push(CLOSE);
   }
+}
+
+/**
+ * Ignores the rejection of the outcome of a structural directive whose element is not rendered: another directive of
+ * the element threw, which is the error of the page.
+ */
+function ignoreOutcome(): void {
+  // The element fails with the error thrown: the rejection of an outcome nothing waits for would end Node
 }
 
 /**
