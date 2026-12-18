@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "The segments a `**` matched are the parameter `**` (`router.params()['**']`, decoded and joined by `/`), and a `**` segment in a `redirectTo` takes them: `{ path: 'blog/**', redirectTo: '/news/**' }` moves a whole section.",
+  "it": "I segmenti corrisposti da un `**` sono il parametro `**` (`router.params()['**']`, decodificati e uniti da `/`), e un segmento `**` in un `redirectTo` li prende: `{ path: 'blog/**', redirectTo: '/news/**' }` sposta un'intera sezione."
+}

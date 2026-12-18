@@ -159,7 +159,7 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
     const allowed = walk.visit && record.canMatch.length ? walk.visit(record, paramsOf(walk)) : true;
     const result = andThen(allowed, answer => {
       if (answer === true) {
-        return enter(walk, record, end);
+        return enter(walk, record, start, end);
       }
 
       return answer === false ? false : new Redirection(answer, false);
@@ -186,10 +186,13 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
  * @param end - The index of the first segment it leaves.
  * @returns Whether the record matches, or the redirect the walk ends on, or a promise of either.
  */
-function enter(walk: Walk, record: RouteRecord, end: number): MaybeAsync<boolean | Redirection> {
+function enter(walk: Walk, record: RouteRecord, start: number, end: number): MaybeAsync<boolean | Redirection> {
   if (record.redirectTo !== undefined) {
     const params = paramsOf(walk);
-    const target = record.redirectTo.replace(/(^|\/):([^/?#]+)/g, (_, slash: string, name: string) => slash + encodeURIComponent(params[name] ?? ''));
+    // the rest of a `**` as the URL writes it, never decoded: an encoded slash stays one segment of the target
+    const wildcard = record.segments.indexOf('**');
+    const rest = wildcard === -1 ? '' : walk.segments.slice(start + wildcard).join('/');
+    const target = record.redirectTo.replace(/(^|\/)(?::([^/?#]+)|\*\*(?=[/?#]|$))/g, (_, slash: string, name: string | undefined) => slash + (name === undefined ? rest : encodeURIComponent(params[name] ?? '')));
     return new Redirection(target, true, record.route.status);
   }
 
@@ -214,6 +217,8 @@ function matchSegments(routeSegments: readonly string[], segments: readonly stri
   for (let i = 0; i < routeSegments.length; i++) {
     const routeSegment = routeSegments[i];
     if (routeSegment === '**') {
+      // every segment left, decoded, under the name of the segment
+      found['**'] = segments.slice(index).map(decode).join('/');
       return segments.length;
     }
 

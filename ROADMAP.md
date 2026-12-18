@@ -136,7 +136,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      task merged, defaults left out, parsing, `replace` keeping the scroll).
    - **Medium, small.** ☑ Paths of the base left to the server (`withServerPaths()`: `/logout`,
      `/auth/callback`, which show the page not found today unless the application has a `<base href>`); ☑ relative
-     targets (`./`, `../`) for a layout that does not know its prefix; the rest of a `**` as a parameter, usable in
+     targets (`./`, `../`) for a layout that does not know its prefix; ☑ the rest of a `**` as a parameter, usable in
      `redirectTo`; ☑ the status of a redirect on the server (301, 308); ☑ response headers per route; ☑ cancelling the navigation in progress
      (`router.cancel()`); a lazy chunk gone after a deployment loading the document again; the title of a route
      without one and of an error page (the previous page's stays today); the fragment of the first URL in an
