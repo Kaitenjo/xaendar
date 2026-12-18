@@ -93,6 +93,28 @@ function sendPage(response: ServerResponse, page: RenderedPage): void {
   response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
 }
 
+/**
+ * Answers a page (see {@link sendPage}), and the root component without content with a 500 when Node refuses its
+ * status or a header: a status out of range, a `Location` holding a line break. Thrown out of the handler of a
+ * request, such an error would be an unhandled rejection, ending the server for every request.
+ *
+ * @param response - The response.
+ * @param page - The page.
+ */
+function answerPage(response: ServerResponse, page: RenderedPage): void {
+  try {
+    sendPage(response, page);
+  } catch (error) {
+    console.error(error);
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
+
+    sendPage(response, { html: FALLBACK, status: 500 });
+  }
+}
+
 createServer(async (request, response) => {
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
@@ -119,5 +141,5 @@ createServer(async (request, response) => {
     page = { html: FALLBACK, status: 500 };
   }
 
-  sendPage(response, page);
+  answerPage(response, page);
 }).listen(port, () => console.log(`Listening on http://localhost:${port}`));

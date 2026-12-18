@@ -90,6 +90,32 @@ describe('serverTs()', () => {
     expect(redirect.end).toHaveBeenCalledWith();
   });
 
+  it('answers the root component with a 500 when Node refuses the status or a header of a page, never throwing', () => {
+    const source = /function answerPage[\s\S]+?\n}\n/.exec(serverTs('my-app-root'))![0];
+    const { outputText } = transpileModule(source, { compilerOptions: { target: ScriptTarget.ES2022 } });
+    const refused = new TypeError('Invalid character in header content ["Location"]');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const answer = (headersSent: boolean) => {
+      const sendPage = vi.fn().mockImplementationOnce(() => {
+        throw refused;
+      });
+      const response = { headersSent, destroy: vi.fn() };
+      const answerPage = new Function('sendPage', 'FALLBACK', `${outputText}\nreturn answerPage;`)(sendPage, '<my-app-root></my-app-root>') as (response: unknown, page: RenderedPage) => void;
+      answerPage(response, { html: '', status: 302, location: '/a\r\nb' });
+      return { sendPage, response };
+    };
+
+    const fallback = answer(false);
+    expect(fallback.sendPage).toHaveBeenLastCalledWith(fallback.response, { html: '<my-app-root></my-app-root>', status: 500 });
+    expect(fallback.response.destroy).not.toHaveBeenCalled();
+    const sent = answer(true);
+    expect(sent.sendPage).toHaveBeenCalledTimes(1);
+    expect(sent.response.destroy).toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(refused);
+    expect(serverTs('my-app-root')).toContain('\n  answerPage(response, page);\n}).listen(');
+    error.mockRestore();
+  });
+
   it('does not start when the entry built for the server does not export render, naming the file to fix', () => {
     expect(serverTs('my-app-root')).toContain([
       'if (!render) {',
