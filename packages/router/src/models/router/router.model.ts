@@ -1,6 +1,6 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
@@ -1038,7 +1038,7 @@ export class Router {
    */
   public isActive(target: string, options?: { readonly exact?: boolean }): boolean {
     const path = trimSlashes(this.path());
-    const targetPath = trimSlashes(target.split(/[?#]/, 1)[0]);
+    const targetPath = trimSlashes(encodePath(target.split(/[?#]/, 1)[0]));
     return path === targetPath || (!options?.exact && (targetPath === '' || path.startsWith(`${targetPath}/`)));
   }
 

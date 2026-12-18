@@ -27,7 +27,8 @@ export type Route = ViewRoute | RedirectRoute;
 type RouteBase = {
   /**
    * The segments matched, separated by `/`, relative to the parent route: `''` for none, `:name` for a parameter
-   * (decoded in `router.params()`), `**` for every segment left (a not-found route, last of its list).
+   * (decoded in `router.params()`), `**` for every segment left (a not-found route, last of its list). A static segment is written as it reads (`über-uns`) or as the URL holds it
+   * (`%C3%BCber-uns`): both match.
    */
   readonly path: string;
   /**

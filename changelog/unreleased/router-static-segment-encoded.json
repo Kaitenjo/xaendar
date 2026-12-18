@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A route whose path holds a character the browser encodes in an URL (`über-uns`, `prodotti/novità`, a space) now matches: its static segments were compared as written with the encoded path, so the route never matched and `isActive()` never told its links active unless the table was written percent-encoded.",
+  "it": "Una route il cui path contiene un carattere che il browser codifica in un URL (`über-uns`, `prodotti/novità`, uno spazio) ora combacia: i suoi segmenti statici erano confrontati così come scritti con il path codificato, quindi la route non combaciava mai e `isActive()` non segnava mai attivi i suoi link, a meno di scrivere la tabella già codificata."
+}

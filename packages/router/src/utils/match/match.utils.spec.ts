@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
-import { matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
+import { encodePath, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
 
 class Page extends EventTarget {}
 
@@ -37,6 +37,19 @@ describe('matchRoutes', () => {
   it('decodes the parameters, keeping an invalid encoding as it is', () => {
     const routes = [{ path: 'files/:name/:part', component }];
     expect(match(routes, '/files/a%20b/%E0%A4%A').params).toEqual({ name: 'a b', part: '%E0%A4%A' });
+  });
+
+  it('matches a static segment written with the characters the browser encodes in a path', () => {
+    const routes = [{ path: 'über-uns/:id', component }, { path: 'a b/"c"', component }, { path: 'caf%C3%A9', component }, { path: ':名', component }];
+    expect(match(routes, '/%C3%BCber-uns/7')).toEqual({ paths: ['über-uns/:id'], params: { id: '7' } });
+    expect(match(routes, '/a%20b/%22c%22').paths).toEqual(['a b/"c"']);
+    expect(match(routes, '/caf%C3%A9').paths).toEqual(['caf%C3%A9']);
+    expect(match(routes, '/x')).toEqual({ paths: [':名'], params: { 名: 'x' } });
+  });
+
+  it('keeps a path holding half a surrogate pair as it is written', () => {
+    expect(encodePath('a\uD800b')).toBe('a\uD800b');
+    expect(match([{ path: 'a\uD800', component }], '/a').paths).toEqual([]);
   });
 
   it('matches no route when segments are left or missing', () => {

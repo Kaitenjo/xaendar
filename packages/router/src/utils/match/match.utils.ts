@@ -9,6 +9,27 @@ import { andThen } from '../maybe-async/maybe-async.utils';
 export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
 
 /**
+ * What the browser percent-encodes in the path of an URL: a space, a control, a character out of ASCII, `"`, `<`, `>`,
+ * a backtick, `{` and `}`.
+ */
+const ENCODED_IN_PATH = /[^!-~]+|["<>`{}]/g;
+
+/**
+ * Writes a path, or a segment of one, as the browser does in the URL of the page: `über uns` as `%C3%BCber%20uns`, what
+ * is encoded already kept. A path holding half a surrogate pair, which no URL holds, is kept as it is.
+ *
+ * @param path - The path as an application writes it.
+ * @returns The path as `router.path()` gives it.
+ */
+export function encodePath(path: string): string {
+  try {
+    return path.replace(ENCODED_IN_PATH, encodeURI);
+  } catch {
+    return path;
+  }
+}
+
+/**
  * A match ending on a redirect: the `redirectTo` of a route, its parameters put in, or what a `canMatch` guard answered.
  */
 export class Redirection {

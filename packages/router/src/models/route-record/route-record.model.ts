@@ -1,6 +1,7 @@
 import type { CanActivate, CanDeactivate, CanMatch } from '../../types/guard.type';
 import type { Preload } from '../../types/preload.type';
 import type { Route } from '../../types/route.type';
+import { encodePath } from '../../utils/match/match.utils';
 
 /**
  * The guards or the preloads of a route declaring none: one array shared by every record.
@@ -17,7 +18,7 @@ export class RouteRecord {
    */
   public readonly route: Route;
   /**
-   * The segments of its path, none for `''`.
+   * The segments of its path, none for `''`, the static ones written as the browser encodes them in a path.
    */
   public readonly segments: readonly string[];
   /**
@@ -72,7 +73,7 @@ export class RouteRecord {
   constructor(route: Route, parent?: RouteRecord) {
     this.route = route;
     this.parent = parent;
-    this.segments = route.path.split('/').filter(Boolean);
+    this.segments = route.path.split('/').filter(Boolean).map(segment => segment.charCodeAt(0) === 58 /* : */ ? segment : encodePath(segment));
     this.children = route.children ? compileRoutes(route.children, this) : NONE;
     this.component = route.component;
     this.canMatch = route.canMatch ?? NONE;

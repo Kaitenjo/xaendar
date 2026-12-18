@@ -363,6 +363,13 @@ describe('Router', () => {
       expect(router.isActive('////')).toBe(true);
     });
 
+    it('tells a target written with the characters the browser encodes in a path', async () => {
+      const router = await start('/admin/%C3%BCber%20uns/5');
+      expect(router.isActive('/admin/über uns')).toBe(true);
+      expect(router.isActive('/admin/%C3%BCber%20uns/5', { exact: true })).toBe(true);
+      expect(router.isActive('/admin/uber uns')).toBe(false);
+    });
+
     it('takes a time growing with the length of a target full of slashes, not with its square', async () => {
       const router = await start('/admin/users/5');
       const started = performance.now();
