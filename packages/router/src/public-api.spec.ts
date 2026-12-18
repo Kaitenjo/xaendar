@@ -69,6 +69,8 @@ describe('the bundle of @xaendar/router', () => {
     expect(plain).toContain('Router = class');
     expect(found(plain, ['BATCHES', 'queueMicrotask(() => {\n      BATCHES'])).toEqual([]);
     expect(await bundle(`import { queryParam } from '@xaendar/router'; console.log(queryParam);`)).toContain('BATCHES');
+    expect(found(plain, ['navigation.back()'])).toEqual([]);
+    expect(await bundle(`import { back } from '@xaendar/router'; console.log(back);`)).toContain('navigation.back()');
     for (const [feature, name] of Object.entries(FEATURES)) {
       expect(found(await bundle(application(`${feature}(${feature === 'withHead' ? '() => undefined' : ''})`)), every)).toEqual([name]);
     }

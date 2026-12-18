@@ -39,7 +39,7 @@ async function start(routes: readonly Route[], path = '/'): Promise<Router> {
  * @returns The paths, with their query and fragment.
  */
 function entries(): string[] {
-  return navigation.entries.map(entry => entry.url.slice(ORIGIN.length));
+  return navigation.history.map(entry => entry.url.slice(ORIGIN.length));
 }
 
 /**

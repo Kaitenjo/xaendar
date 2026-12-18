@@ -48,9 +48,9 @@ export type FakeInterceptOptions = {
  */
 export class FakeNavigation extends EventTarget {
   /**
-   * The history entries.
+   * The history entries, as the fake keeps them: `entries()` gives them as the Navigation API does.
    */
-  public entries: FakeHistoryEntry[];
+  public history: FakeHistoryEntry[];
   /**
    * The index of the current entry.
    */
@@ -84,7 +84,7 @@ export class FakeNavigation extends EventTarget {
    */
   constructor(url: string, state?: unknown) {
     super();
-    this.entries = [{ url, state, key: this._key() }];
+    this.history = [{ url, state, key: this._key() }];
   }
 
   /**
@@ -93,8 +93,35 @@ export class FakeNavigation extends EventTarget {
    * @returns The entry, as the router reads it.
    */
   public get currentEntry(): NavigationHistoryEntry {
-    const { url, state, key } = this.entries[this.index];
+    const { url, state, key } = this.history[this.index];
     return { url, key, index: this.index, getState: () => state } as unknown as NavigationHistoryEntry;
+  }
+
+  /**
+   * The entries of the history, as the Navigation API gives them.
+   *
+   * @returns The entries, each with its URL, key, index and state.
+   */
+  public entries(): NavigationHistoryEntry[] {
+    return this.history.map(({ url, state, key }, index) => ({ url, key, index, getState: () => state }) as unknown as NavigationHistoryEntry);
+  }
+
+  /**
+   * Whether an entry precedes the current one.
+   *
+   * @returns Whether `back()` has an entry to go to.
+   */
+  public get canGoBack(): boolean {
+    return this.index > 0;
+  }
+
+  /**
+   * Moves to the previous entry, as a script does: the move can be prevented.
+   *
+   * @returns The promises of the navigation, rejected with an `InvalidStateError` without a previous entry.
+   */
+  public back(): NavigationResult {
+    return this.traverseTo(this.history[this.index - 1]?.key ?? '');
   }
 
   /**
@@ -105,7 +132,7 @@ export class FakeNavigation extends EventTarget {
    * @returns The promises of the navigation.
    */
   public navigate(url: string, options: NavigationNavigateOptions = {}): NavigationResult {
-    const replace = options.history === 'replace' || (options.history !== 'push' && url === this.entries[this.index].url);
+    const replace = options.history === 'replace' || (options.history !== 'push' && url === this.history[this.index].url);
     return this.dispatch(url, { navigationType: replace ? 'replace' : 'push', state: options.state, info: options.info });
   }
 
@@ -116,7 +143,7 @@ export class FakeNavigation extends EventTarget {
    * @returns The promises of the navigation.
    */
   public reload(options: NavigationReloadOptions = {}): NavigationResult {
-    const { url, state } = this.entries[this.index];
+    const { url, state } = this.history[this.index];
     return this.dispatch(url, { navigationType: 'reload', state: 'state' in options ? options.state : state, info: options.info });
   }
 
@@ -128,7 +155,7 @@ export class FakeNavigation extends EventTarget {
    * @returns The promises of the navigation.
    */
   public traverse(index: number, cancelable = false): NavigationResult {
-    const { url, state } = this.entries[index];
+    const { url, state } = this.history[index];
     return this.dispatch(url, { navigationType: 'traverse', state, index, cancelable });
   }
 
@@ -141,14 +168,14 @@ export class FakeNavigation extends EventTarget {
    *   key in the task that prevented a `traverse`.
    */
   public traverseTo(key: string, options: NavigationOptions = {}): NavigationResult {
-    const index = this._closing ? -1 : this.entries.findIndex(entry => entry.key === key);
+    const index = this._closing ? -1 : this.history.findIndex(entry => entry.key === key);
     if (index === -1) {
       const invalid = Promise.reject(new DOMException('No entry has the key', 'InvalidStateError'));
       invalid.catch(() => undefined);
       return { committed: invalid, finished: invalid };
     }
 
-    const { url, state } = this.entries[index];
+    const { url, state } = this.history[index];
     return this.dispatch(url, { navigationType: 'traverse', state, index, info: options.info, cancelable: true });
   }
 
@@ -167,7 +194,7 @@ export class FakeNavigation extends EventTarget {
     const handlers: (() => Promise<void>)[] = [];
     let over = false;
     const traverse = init.navigationType === 'traverse';
-    const destinationKey = traverse ? this.entries[init.index!].key : '';
+    const destinationKey = traverse ? this.history[init.index!].key : '';
     const event = Object.assign(new Event('navigate', { cancelable: init.cancelable ?? !traverse }), {
       canIntercept: init.canIntercept ?? true,
       downloadRequest: init.downloadRequest ?? null,
@@ -207,11 +234,11 @@ export class FakeNavigation extends EventTarget {
     }
 
     if (init.navigationType === 'push') {
-      this.entries.splice(++this.index, Infinity, { url, state: init.state, key: this._key() });
+      this.history.splice(++this.index, Infinity, { url, state: init.state, key: this._key() });
     } else if (traverse) {
       this.index = init.index!;
     } else {
-      this.entries[this.index] = { url, state: init.state, key: this.entries[this.index].key };
+      this.history[this.index] = { url, state: init.state, key: this.history[this.index].key };
     }
 
     const finished = Promise.all(handlers.map(handler => handler())).then(() => {

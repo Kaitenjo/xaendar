@@ -390,6 +390,21 @@
       }
     }
   },
+  "canGoBack": {
+    "summary": "Tells whether the history holds, right before the page shown, another page of the application.",
+    "description": "<p>Whether a “Back” button of the page has somewhere to go without leaving the application: a page opened from a link of another site, a bookmark or a new tab has no page before it, and a page out of the base of the application is none. It reads the URL of the router, so in a template or an effect it runs again at each navigation. A function of the package, bundled only when imported.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Back' : 'All orders'}&lt;/button&gt;</code></pre>",
+    "members": {
+      "router": "<p>The router of the document.</p>"
+    }
+  },
+  "back": {
+    "summary": "Goes back to the page of the application the reader came from, or navigates to a fallback when there is none.",
+    "description": "<p>With a page of the application before the current one, it moves back in the history as the back button does: the scroll position of that page is restored and the guards are asked. Without one, where the back button would leave the application, it navigates to the fallback, replacing the current history entry. It answers <code>true</code> when it moved in the history, <code>false</code> when it navigated to the fallback; what that navigation rejects with is reported, as for a link.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "fallback": "<p>Where to go without a page to go back to, as <code>router.navigate</code> takes it: <code>'/'</code> by default.</p>"
+    }
+  },
   "queryParam": {
     "summary": "Makes a parameter of the query a state: read by calling it, written with <code>set</code>.",
     "description": "<p>The filters, the page number and the sort of a list belong in the URL, so that a link, a reload and the back button give them again. <code>queryParam</code> reads one as the signals of the router are read, parsed and with a default, and writes it by navigating to the same page with that parameter changed:</p><ul><li>the writes of one task, the fields of a form of filters, make one navigation;</li><li>the rest of the query and the fragment are kept;</li><li>a parameter set to its default, <code>null</code> or <code>undefined</code> leaves the URL;</li><li>the current history entry is replaced and the scroll left as it is, unless the options say otherwise.</li></ul><p>The URL stays the only state: the value read changes once the navigation is shown, so a route whose <code>preloadOn</code> names the parameter loads its data first. A function of the package the bundle holds only when imported; it needs no feature.</p><p>The parameter, a <a href=\"/en/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",

@@ -41,7 +41,7 @@ async function start(routes: readonly Route[], path = '/', state?: unknown): Pro
  * @returns The paths, with their query and fragment.
  */
 function entries(): string[] {
-  return navigation.entries.map(entry => entry.url.slice(ORIGIN.length));
+  return navigation.history.map(entry => entry.url.slice(ORIGIN.length));
 }
 
 /**
@@ -324,7 +324,7 @@ describe('Router guards', () => {
       resetRoot();
       await start(routes, '/account');
       expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
-      expect(navigation.entries).toHaveLength(1);
+      expect(navigation.history).toHaveLength(1);
     });
 
     it('follows a redirectTo, its parameters put in, keeping the query, the fragment and the data', async () => {
@@ -596,7 +596,7 @@ describe('Router guards', () => {
       const answer = deferred<GuardResult>();
       const router = await startEditing(() => answer.promise);
       navigation.traverse(0, true);
-      navigation.entries[0].key = 'gone';
+      navigation.history[0].key = 'gone';
       const traversals = vi.spyOn(navigation, 'traverseTo');
       answer.resolve(true);
       await flush();
@@ -626,7 +626,7 @@ describe('Router guards', () => {
 
     it('takes back a refused move by replacing the entry when the entry shown is gone', async () => {
       const router = await startEditing(() => false);
-      navigation.entries[1].key = 'gone';
+      navigation.history[1].key = 'gone';
       navigation.traverse(0);
       await flush();
       expect(router.path()).toBe('/edit');
@@ -670,7 +670,7 @@ describe('Router guards', () => {
       const answer = deferred<GuardResult>();
       const routes: Route[] = [{ path: '', component: HomePage, canActivate: [() => answer.promise] }, { path: 'other', component: AdminPage }];
       const router = await start(routes, '/other');
-      navigation.entries.unshift({ url: `${ORIGIN}/`, state: undefined, key: 'home' });
+      navigation.history.unshift({ url: `${ORIGIN}/`, state: undefined, key: 'home' });
       navigation.index = 1;
       navigation.traverse(0);
       await flush();
@@ -731,7 +731,7 @@ describe('Router guards', () => {
         expect(preload).not.toHaveBeenCalled();
         expect(await router.navigate('/users/1')).toBe('done');
         expect(router.path()).toBe('/users/1');
-        expect(navigation.entries.at(-1)!.url).toBe(`${ORIGIN}/app/users/1`);
+        expect(navigation.history.at(-1)!.url).toBe(`${ORIGIN}/app/users/1`);
         expect(guard.mock.calls[0][0]).toMatchObject({ navigationType: 'push', path: '/users/1' });
       } finally {
         base.remove();
@@ -748,7 +748,7 @@ describe('Router guards', () => {
         const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }], '/elsewhere');
         expect(router.path()).toBe('/');
         expect(await router.navigate('/')).toBe('done');
-        expect(navigation.entries.at(-1)!.url).toBe(`${ORIGIN}/app/`);
+        expect(navigation.history.at(-1)!.url).toBe(`${ORIGIN}/app/`);
         expect(router.matches().map(route => (route as { component?: unknown }).component)).toEqual([HomePage]);
         expect(guard).toHaveBeenCalledOnce();
         expect(router.preloaded()).toEqual({ value: 'value' });

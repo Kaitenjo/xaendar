@@ -996,6 +996,25 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'canGoBack',
+      kind: 'function',
+      signature: 'function canGoBack(router: Router): boolean',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'back',
+      kind: 'function',
+      signature: 'function back(router: Router, fallback?: string): boolean',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' },
+        { name: 'fallback', group: 'parameters', signature: 'fallback?: string' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
       name: 'queryParam',
       kind: 'function',
       signature: [

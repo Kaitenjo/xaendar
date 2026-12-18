@@ -238,6 +238,16 @@ public get page(): QueryParam<number> { return this._page ??= queryParam(this.ro
 
 A parameter of the query the page also writes (search, page number, sort, tab): read by calling it (parsed, the default without the parameter; a binding runs again only when its value changes) and written with `set`/`update`, which navigate to the same page with that parameter changed. The writes of one task make one navigation (`search.set(value); page.set(1)`), merged into the query, the fragment kept; the default, `null` or `undefined` removes the parameter. `history: 'replace'` (default: typing is one step back) or `'push'`; `scroll: 'preserve'` (default) or `'auto'`. The URL is the only state: the value read changes once the navigation is shown (a route whose `preloadOn` names the parameter loads first); `update` in the same task starts from the value just set. Create it where the router is injected (a getter caching it), never in a field initializer. Prefer it to a signal mirrored into the URL by an effect. `parse` receives what the user typed in the URL: give the default for an invalid value.
 
+### canGoBack, back: a "Back" button
+
+```ts
+canGoBack(router: Router): boolean              // the entry before the page shown is a page of the application; reactive on the URL
+back(router: Router, fallback = '/'): boolean   // history back when canGoBack, else navigate(fallback, { replace: true }); true when it moved in the history
+// template: <button (click)="{back(router, '/orders')}">{canGoBack(router) ? 'Back' : 'All orders'}</button>
+```
+
+Functions of the package, bundled only when imported. Never `history.back()` behind a "Back" button: a page opened from another site, a bookmark or a new tab would leave the application.
+
 ### Navigation in progress
 
 `router.navigating()`: a `PendingNavigation` (`url`, `path`, `navigationType`) from the start of a navigation the router takes to its page shown (guards, preloads, lazy loading), `null` once it ends, shown, refused, failed or superseded. A navigation issued again after async guards stays the same one. For a progress bar or `aria-busy`: the previous page stays meanwhile.
@@ -309,7 +319,7 @@ On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xae
 
 ```ts
 installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
-class FakeNavigation { entries: FakeHistoryEntry[]; index: number; intercepted; scrolls: string[]; currentEntry;
+class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
 ```
 

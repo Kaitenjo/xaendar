@@ -166,7 +166,7 @@ describe('Router scroll and announcements', () => {
     expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
     expect(await router.navigate('/private')).toBe('blocked');
     // a move in the history refused is taken back, superseded
-    navigation.entries.push({ url: `${ORIGIN}/private`, state: undefined, key: 'private' });
+    navigation.history.push({ url: `${ORIGIN}/private`, state: undefined, key: 'private' });
     navigation.traverse(2).finished!.catch(() => undefined);
     await flush();
     expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);

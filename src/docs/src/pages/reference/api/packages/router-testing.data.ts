@@ -31,13 +31,16 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'FakeNavigation',
       kind: 'class',
-      signature: 'class FakeNavigation extends EventTarget {\n  entries: FakeHistoryEntry[];\n  index: number;\n  intercepted: FakeInterceptOptions | undefined;\n  scrolls: string[];\n  constructor(url: string, state?: unknown);\n  get currentEntry(): NavigationHistoryEntry;\n  navigate(url: string, options?: NavigationNavigateOptions): NavigationResult;\n  reload(options?: NavigationReloadOptions): NavigationResult;\n  traverse(index: number, cancelable?: boolean): NavigationResult;\n  traverseTo(key: string, options?: NavigationOptions): NavigationResult;\n  dispatch(url: string, init: FakeNavigateInit): NavigationResult;\n}',
+      signature: 'class FakeNavigation extends EventTarget {\n  history: FakeHistoryEntry[];\n  index: number;\n  intercepted: FakeInterceptOptions | undefined;\n  scrolls: string[];\n  constructor(url: string, state?: unknown);\n  get currentEntry(): NavigationHistoryEntry;\n  get canGoBack(): boolean;\n  entries(): NavigationHistoryEntry[];\n  back(): NavigationResult;\n  navigate(url: string, options?: NavigationNavigateOptions): NavigationResult;\n  reload(options?: NavigationReloadOptions): NavigationResult;\n  traverse(index: number, cancelable?: boolean): NavigationResult;\n  traverseTo(key: string, options?: NavigationOptions): NavigationResult;\n  dispatch(url: string, init: FakeNavigateInit): NavigationResult;\n}',
       members: [
-        { name: 'entries', group: 'properties', signature: 'entries: FakeHistoryEntry[]' },
+        { name: 'history', group: 'properties', signature: 'history: FakeHistoryEntry[]' },
         { name: 'index', group: 'properties', signature: 'index: number' },
         { name: 'intercepted', group: 'properties', signature: 'intercepted: FakeInterceptOptions | undefined' },
         { name: 'scrolls', group: 'properties', signature: 'scrolls: string[]' },
         { name: 'currentEntry', group: 'properties', signature: 'get currentEntry(): NavigationHistoryEntry' },
+        { name: 'canGoBack', group: 'properties', signature: 'get canGoBack(): boolean' },
+        { name: 'entries', group: 'methods', signature: 'entries(): NavigationHistoryEntry[]' },
+        { name: 'back', group: 'methods', signature: 'back(): NavigationResult' },
         { name: 'navigate', group: 'methods', signature: 'navigate(url: string, options?: NavigationNavigateOptions): NavigationResult' },
         { name: 'reload', group: 'methods', signature: 'reload(options?: NavigationReloadOptions): NavigationResult' },
         { name: 'traverse', group: 'methods', signature: 'traverse(index: number, cancelable?: boolean): NavigationResult' },

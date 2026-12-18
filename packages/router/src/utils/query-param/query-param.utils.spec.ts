@@ -35,7 +35,7 @@ async function start(path: string, routes: readonly Route[] = [{ path: 'list', c
  * @returns The paths, with their query and fragment.
  */
 function entries(): string[] {
-  return navigation.entries.map(entry => entry.url.slice(ORIGIN.length));
+  return navigation.history.map(entry => entry.url.slice(ORIGIN.length));
 }
 
 beforeAll(() => {

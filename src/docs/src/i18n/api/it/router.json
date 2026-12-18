@@ -390,6 +390,21 @@
       }
     }
   },
+  "canGoBack": {
+    "summary": "Dice se la cronologia contiene, subito prima della pagina mostrata, un’altra pagina dell’applicazione.",
+    "description": "<p>Se un pulsante “Indietro” della pagina ha dove andare senza lasciare l’applicazione: una pagina aperta da un link di un altro sito, da un segnalibro o in una nuova tab non ha pagine prima di sé, e una pagina fuori dalla base dell’applicazione non conta. Legge l’URL del router, quindi in un template o in un effect viene rieseguita a ogni navigazione. È una funzione del pacchetto, inclusa nel bundle solo se importata.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Indietro' : 'Tutti gli ordini'}&lt;/button&gt;</code></pre>",
+    "members": {
+      "router": "<p>Il router del documento.</p>"
+    }
+  },
+  "back": {
+    "summary": "Torna alla pagina dell’applicazione da cui si è arrivati, o naviga verso un fallback quando non ce n’è una.",
+    "description": "<p>Con una pagina dell’applicazione prima di quella corrente, si sposta indietro nella cronologia come il tasto indietro: la posizione di scroll di quella pagina viene ripristinata e le guard vengono interpellate. Senza, dove il tasto indietro lascerebbe l’applicazione, naviga verso il fallback sostituendo la voce corrente della cronologia. Risponde <code>true</code> quando si è spostata nella cronologia, <code>false</code> quando ha navigato verso il fallback; ciò con cui quella navigazione viene rifiutata è segnalato, come per un link.</p>",
+    "members": {
+      "router": "<p>Il router del documento.</p>",
+      "fallback": "<p>Dove andare senza una pagina a cui tornare, come lo accetta <code>router.navigate</code>: <code>'/'</code> di default.</p>"
+    }
+  },
   "queryParam": {
     "summary": "Rende un parametro della query uno stato: letto chiamandolo, scritto con <code>set</code>.",
     "description": "<p>I filtri, il numero di pagina e l’ordinamento di una lista stanno nell’URL, così un link, un reload e il tasto indietro li ridanno. <code>queryParam</code> ne legge uno come si leggono i signal del router, con il suo parsing e un default, e lo scrive navigando alla stessa pagina con quel parametro cambiato:</p><ul><li>le scritture di uno stesso task, i campi di un form di filtri, fanno una sola navigazione;</li><li>il resto della query e il frammento restano;</li><li>un parametro impostato al suo default, a <code>null</code> o a <code>undefined</code> esce dall’URL;</li><li>la voce corrente della cronologia viene sostituita e lo scroll lasciato com’è, salvo diversa indicazione nelle opzioni.</li></ul><p>L’URL resta l’unico stato: il valore letto cambia quando la navigazione è mostrata, così una route il cui <code>preloadOn</code> nomina il parametro carica prima i suoi dati. È una funzione del pacchetto che il bundle contiene solo se importata; non richiede alcuna feature.</p><p>Il parametro, un <a href=\"/it/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",

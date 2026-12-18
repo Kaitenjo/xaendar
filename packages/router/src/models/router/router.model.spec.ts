@@ -223,7 +223,7 @@ describe('Router', () => {
       expect(router.params()).toEqual({ id: '2' });
       expect(router.query()).toBe(query);
       expect(router.matches()).toBe(matches);
-      expect(navigation.entries.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1?tab=a`, `${ORIGIN}/users/2?tab=a`]);
+      expect(navigation.history.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1?tab=a`, `${ORIGIN}/users/2?tab=a`]);
     });
 
     it('notifies only what reads a value that changed', async () => {
@@ -253,7 +253,7 @@ describe('Router', () => {
       expect(await router.navigate('/users/1', { query: { tab: 'a' } })).toBe('same-url');
       expect(await router.navigate('/users/1', { query: { tab: 'a' }, force: true })).toBe('done');
       expect(router[RELOADS]()).toBe(1);
-      expect(navigation.entries.length).toBe(2);
+      expect(navigation.history.length).toBe(2);
     });
 
     it('refuses a link to the current URL, and follows a reload and a move in the history to it', async () => {
@@ -264,7 +264,7 @@ describe('Router', () => {
       expect(router[RELOADS]()).toBe(0);
       await navigation.reload().finished;
       expect(router[RELOADS]()).toBe(1);
-      navigation.entries[0].url = `${ORIGIN}/users/2`;
+      navigation.history[0].url = `${ORIGIN}/users/2`;
       await navigation.traverse(0).finished;
       expect(router[RELOADS]()).toBe(1);
       expect(router.params()).toEqual({ id: '2' });
@@ -283,7 +283,7 @@ describe('Router', () => {
     it('replaces the current entry when asked', async () => {
       const router = await start('/');
       await router.navigate('/users/1', { replace: true });
-      expect(navigation.entries.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1`]);
+      expect(navigation.history.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1`]);
     });
 
     it('handles the query: replace by default, merge and preserve', async () => {

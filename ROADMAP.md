@@ -142,8 +142,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      without one and of an error page (the document's own, never the previous page's); ☑ the fragment of the first URL in an
      application not rendered on the server; ☑ the active state of `@@routerLink` by query or fragment (`matchQuery`); ☑ unsaved
      changes when the tab closes (a recipe over `beforeunload` in the guide and the plugin); a richer head (☑ `dir`, ☑ the error given to `withHead()` for the `robots` of an error page; JSON-LD,
-     `rel=preload` and the other attributes of a link, absolute URLs without writing the origin: left); the history as signals
-     (`canGoBack` within the base, `back(fallback)`).
+     `rel=preload` and the other attributes of a link, absolute URLs without writing the origin: left); ☑ the history as signals
+     (`canGoBack(router)` within the base, `back(router, fallback)`).
    - **Out of the runtime.** Checking the table in development or at build time (routes no path reaches after a
      `**`, the same path twice), with the lint rules of item 16; `xd generate` for routes, pages and guards, and
      routing in `xd new`; a redirect manifest for the host and a sitemap from `xd prerender`; a testing harness over

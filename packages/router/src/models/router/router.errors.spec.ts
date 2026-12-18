@@ -125,7 +125,7 @@ describe('Router errors', () => {
     expect(router.error()).toBe(error);
     expect(await router.navigate('/guard')).toBe('error');
     expect(router.path()).toBe('/guard');
-    expect(navigation.entries.map(entry => entry.url.slice(ORIGIN.length))).toEqual(['/', '/preload', '/guard']);
+    expect(navigation.history.map(entry => entry.url.slice(ORIGIN.length))).toEqual(['/', '/preload', '/guard']);
   });
 
   it('shows the error page of the closest route holding the one failing, in place of its element', async () => {
