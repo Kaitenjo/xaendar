@@ -118,9 +118,15 @@ describe('Router titles', () => {
     expect(document.title).toBe('');
   });
 
-  it('keeps the title a page set itself, and takes the one of the document as it is at its first write', async () => {
+  it('keeps the title a page set itself, and takes the one of the document as it is when the first page is shown', async () => {
     document.title = 'Shop';
     const router = await start('/untitled');
+    expect(document.title).toBe('Shop');
+    // the first page, without title, sets its own: never taken for the one of the document
+    document.title = 'Set by the first page';
+    await router.navigate('/users');
+    expect(document.title).toBe('Users');
+    await router.navigate('/untitled');
     expect(document.title).toBe('Shop');
     await router.navigate('/users');
     document.title = 'Set by the page';
@@ -129,6 +135,14 @@ describe('Router titles', () => {
     await router.navigate('/users');
     await router.navigate('/untitled');
     expect(document.title).toBe('Shop');
+  });
+
+  it('announces the path of a route without title, not the title of the document it gets back', async () => {
+    document.title = 'Shop';
+    const router = await start('/', withAnnouncer());
+    await router.navigate('/untitled');
+    expect(document.title).toBe('Shop');
+    expect(document.body.querySelector('[aria-live]')?.textContent).toBe('/untitled');
   });
 
   it('makes the document title with the title option, announcing it', async () => {

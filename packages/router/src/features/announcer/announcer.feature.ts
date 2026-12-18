@@ -41,8 +41,9 @@ function announcing(Base: typeof Router): typeof Router {
       return state => {
         // another page: another path, or an error page shown or gone
         if (state.path !== from.path || !state.failure !== !from.failure) {
-          // the title of the page shown, when the routes give it or the page changed it; never the one of the page left
-          announcer.textContent = document.title && (this.title() !== undefined || document.title !== titled) ? document.title : state.path;
+          // the title of the page shown, when the routes give it or the page changed it; never the one of the page left,
+          // nor the one of the document a route without title got back
+          announcer.textContent = document.title && (this.title() !== undefined || (document.title !== titled && document.title !== this._untitled)) ? document.title : state.path;
         }
       };
     }

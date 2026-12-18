@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "With `withAnnouncer()`, a route without title is announced by its path, not by the title of the document it gets back; and that title is the one the document has when the first page is shown, never one a first page without title set itself.",
+  "it": "Con `withAnnouncer()`, una route senza titolo è annunciata con il suo percorso, non con il titolo del documento che riprende; e quel titolo è quello che il documento ha quando viene mostrata la prima pagina, mai uno impostato da una prima pagina senza titolo."
+}

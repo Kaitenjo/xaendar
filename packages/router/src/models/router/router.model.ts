@@ -727,7 +727,7 @@ export class Router {
    */
   protected _written: string | undefined;
   /**
-   * The title the document had before the router wrote one, shown again by a page without title.
+   * The title the document had when the router showed its first page, shown again by a page without title.
    *
    * @internal
    */
@@ -1545,21 +1545,23 @@ export class Router {
       failure
     });
     const title = this.title();
-    if (title !== undefined) {
-      const text = this._options.title ? this._options.title(title) : title;
+    const text = title !== undefined && this._options.title ? this._options.title(title) : title;
+    if (SERVER && this._server) {
       // on the server, the title of the response, written into the template
-      if (SERVER && this._server) {
+      if (text !== undefined) {
         this._server.title = text;
-      } else {
-        // the title the document had before the router wrote one: the template's, unless the server wrote this very
-        // title into it, which leaves none known
-        this._untitled ??= document.title === text ? '' : document.title;
-        this._written = document.title = text;
       }
-    } else if (this._written !== undefined && document.title === this._written) {
-      // a route without title, an error page: never the title of the page left, unless the page set its own
-      document.title = this._untitled!;
-      this._written = undefined;
+    } else if (!this._server) {
+      // the title the document has when the router shows its first page, before any element of a page sets one: the
+      // template's, unless the server wrote this very title into it, which leaves none known
+      this._untitled ??= document.title === text ? '' : document.title;
+      if (text !== undefined) {
+        this._written = document.title = text;
+      } else if (this._written !== undefined && document.title === this._written) {
+        // a route without title, an error page: never the title of the page left, unless the page set its own
+        document.title = this._untitled;
+        this._written = undefined;
+      }
     }
 
     this._writeHead(path, title);
