@@ -19,6 +19,7 @@ export { withGuards } from './features/guards/guards.feature';
 export { withHead } from './features/head/head.feature';
 export { withViewTransitions } from './features/view-transitions/view-transitions.feature';
 export { withAnnouncer } from './features/announcer/announcer.feature';
+export { withServerPaths } from './features/server-paths/server-paths.feature';
 export { withTitle } from './features/title/title.feature';
 export { withErrorComponent } from './features/error-component/error-component.feature';
 export type { RouteMeta } from './types/route-meta.type';

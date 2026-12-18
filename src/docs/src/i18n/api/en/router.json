@@ -469,6 +469,13 @@
     "summary": "Announces each page to the screen readers.",
     "description": "<p>A navigation without a page load tells a screen reader nothing. With this feature a polite live region, visually hidden, appended to <code>body</code> at the first navigation, receives the title of the page shown when the routes give one or the page changed it, else its path, when the path changes or an error page shows or goes: never for the first URL, a change of query or of fragment, and never the title of the page left. Give it unless the application announces its pages itself.</p>"
   },
+  "withServerPaths": {
+    "summary": "Leaves to the server the paths of the application it answers itself.",
+    "description": "<p>A logout, the callback of an identity provider, an export the server writes, an API: paths under the root of the application that are no page of it. Without this feature a link or <code>router.navigate</code> to one of them shows the page of the route <code>**</code>, since the router takes every path of its base; with it, the browser loads the path as a document, as it does for a link out of the application.</p><pre><code>provideRouter(routes, withServerPaths('logout', 'auth/**', 'reports/:id/export'))</code></pre><p>Bundled only when given. On the server nothing changes: a server routing such a path to the rendering of the application gets the page of its table.</p>",
+    "members": {
+      "paths": "<p>The paths, each written as the <code>path</code> of a route, from the root of the application and matched whole: static segments, <code>:name</code> for any one segment, <code>**</code> for every segment left.</p>"
+    }
+  },
   "withErrorComponent": {
     "summary": "Gives the error page of the routes declaring none.",
     "description": "<p>Shown when a guard, a preload or the loading of a route throws and neither the route nor its parents declare an <code>errorComponent</code> (see <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), and for the routes redirecting in a loop; without it, such a navigation fails.</p>",

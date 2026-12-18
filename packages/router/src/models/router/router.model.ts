@@ -1174,7 +1174,8 @@ export class Router {
     }
 
     const url = new URL(event.destination.url);
-    if (this._pathOf(url) === undefined) {
+    const path = this._pathOf(url);
+    if (path === undefined || this._leftToServer(path)) {
       return;
     }
 
@@ -1303,6 +1304,19 @@ export class Router {
   protected _announcement(_from: RouterState): ((state: RouterState) => void) | undefined {
     return undefined;
   }
+
+  /**
+   * Tells whether a path of the application is one the server answers, which the router leaves to the browser: none
+   * without `withServerPaths()`.
+   *
+   * @param _path - The path, from the root of the application.
+   * @returns Whether the browser loads it as a document.
+   * @internal
+   */
+  protected _leftToServer(_path: string): boolean {
+    return false;
+  }
+
   /**
    * Finds the error page of a failure: the `errorComponent` of the route to blame or of the closest route holding it
    * that declares one, else the one of the options.

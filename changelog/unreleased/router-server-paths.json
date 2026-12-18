@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withServerPaths('logout', 'auth/**')` leaves to the server the paths of the application it answers itself: a link or `router.navigate` to one of them loads it as a document instead of showing the page of the route `**`.",
+  "it": "`withServerPaths('logout', 'auth/**')` lascia al server i percorsi dell'applicazione a cui risponde lui: un link o `router.navigate` verso uno di essi lo carica come documento invece di mostrare la pagina della route `**`."
+}

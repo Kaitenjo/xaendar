@@ -469,6 +469,13 @@
     "summary": "Annuncia ogni pagina agli screen reader.",
     "description": "<p>Una navigazione senza caricamento di pagina non dice nulla a uno screen reader. Con questa funzionalità una regione live <code>polite</code>, nascosta alla vista, aggiunta a <code>body</code> alla prima navigazione, riceve il titolo della pagina mostrata quando lo danno le route o la pagina lo ha cambiato, altrimenti il suo path, quando il path cambia o una pagina d’errore compare o scompare: mai per il primo URL, un cambio di query o di frammento, e mai il titolo della pagina lasciata. Dalla a meno che l’applicazione annunci da sé le sue pagine.</p>"
   },
+  "withServerPaths": {
+    "summary": "Lascia al server i percorsi dell’applicazione a cui risponde lui.",
+    "description": "<p>Un logout, la callback di un identity provider, un export scritto dal server, un’API: percorsi sotto la radice dell’applicazione che non sono sue pagine. Senza questa feature un link o <code>router.navigate</code> verso uno di essi mostra la pagina della route <code>**</code>, perché il router prende ogni percorso della sua base; con essa il browser carica il percorso come un documento, come fa per un link fuori dall’applicazione.</p><pre><code>provideRouter(routes, withServerPaths('logout', 'auth/**', 'reports/:id/export'))</code></pre><p>Inclusa nel bundle solo se passata. Sul server non cambia nulla: un server che instrada uno di questi percorsi al rendering dell’applicazione ottiene la pagina della sua tabella.</p>",
+    "members": {
+      "paths": "<p>I percorsi, ognuno scritto come il <code>path</code> di una route, dalla radice dell’applicazione e confrontato per intero: segmenti statici, <code>:name</code> per un segmento qualsiasi, <code>**</code> per tutti i segmenti rimasti.</p>"
+    }
+  },
   "withErrorComponent": {
     "summary": "Dà la pagina d’errore delle route che non ne dichiarano una.",
     "description": "<p>Mostrata quando una guard, un preload o il caricamento di una route lancia un errore e né la route né le sue route madri dichiarano un <code>errorComponent</code> (vedi <a href=\"/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), e per le route che reindirizzano in ciclo; senza, una navigazione così fallisce.</p>",

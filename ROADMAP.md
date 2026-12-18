@@ -134,7 +134,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      redirect out of the application as an explicit command of a guard (SSO, OAuth: never a string, which `_resolve`
      keeps refusing, a 302 on the server); ☑ the query as a writable state (`queryParam`, a function over `navigate`: updates of one
      task merged, defaults left out, parsing, `replace` keeping the scroll).
-   - **Medium, small.** Paths of the base left to the server (a route declared external: `/logout`,
+   - **Medium, small.** ☑ Paths of the base left to the server (`withServerPaths()`: `/logout`,
      `/auth/callback`, which show the page not found today unless the application has a `<base href>`); relative
      targets (`./`, `../`) for a layout that does not know its prefix; the rest of a `**` as a parameter, usable in
      `redirectTo`; ☑ the status of a redirect on the server (301, 308); ☑ response headers per route; ☑ cancelling the navigation in progress

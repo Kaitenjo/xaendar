@@ -21,4 +21,8 @@ export type RouterOptions = {
    * asking for it only (`withViewTransitions`).
    */
   readonly viewTransitions?: boolean;
+  /**
+   * The paths the server answers, which the router leaves to the browser.
+   */
+  readonly serverPaths?: readonly string[];
 };

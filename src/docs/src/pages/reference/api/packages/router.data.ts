@@ -751,6 +751,19 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'withServerPaths',
+      kind: 'function',
+      signature: 'function withServerPaths(...paths: readonly string[]): RouterFeature',
+      members: [
+        {
+          name: 'paths',
+          group: 'parameters',
+          signature: '...paths: readonly string[]'
+        }
+      ],
+      guides: ['patterns/router']
+    },
+    {
       name: 'withErrorComponent',
       kind: 'function',
       signature: 'function withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature',
