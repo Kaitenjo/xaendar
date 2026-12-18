@@ -98,7 +98,7 @@ const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserAp
 
 - Run after every guard, on the final URL of the redirects only (a route refused or redirected preloads nothing), all at once: the keys of a route and the routes nested in it. A nested route never sees its parent's value.
 - A route entered runs its preloads; a route kept runs them again only when the parameters of its path or of its parents' change (`/users/1` → `/users/2`), with `force: true` and on a reload; never for a change of the query or the fragment alone. Values kept are not loaded again.
-- A throw or a rejection shows the `errorComponent` of the route or of the closest route holding it, else of the options (see Error pages); without any, it refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back), and on the first URL it rejects `provideRoot`, the application not starting. Throw `notFound()` for a resource that does not exist; catch in the preload what the page itself can show (`null`, an empty state).
+- A throw or a rejection shows the `errorComponent` of the route or of the closest route holding it, else the one of `withErrorComponent()` (see Error pages); without any, it refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back), and on the first URL it rejects `provideRoot`, the application not starting. Throw `notFound()` for a resource that does not exist; catch in the preload what the page itself can show (`null`, an empty state).
 - `context.signal` aborts when another navigation supersedes this one: pass it to `fetch`.
 - Not a `prefetch` (loading ahead on hover: the router has none). A page that must show at once and fill itself later loads its data itself instead.
 
@@ -216,9 +216,9 @@ notFound(message?: string): NotFoundError          // class NotFoundError extend
 isNotFound(error: unknown): error is NotFoundError
 ```
 
-- A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else the one of `withErrorComponent()`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the options'), `router.preloaded()` is empty, the routes nested below show nothing.
+- A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else the one of `withErrorComponent()`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the one of `withErrorComponent()`), `router.preloaded()` is empty, the routes nested below show nothing.
 - The error page reads `router.error()` in its template, `isNotFound(router.error())` for a missing resource; a retry is `router.navigate(router.url(), { force: true })` (every navigation after an error page runs the guards and preloads again; each failure creates a new element).
-- Without any `errorComponent`, the failure rejects as before. The error of a `canDeactivate` (the page left) always rejects; redirects in a loop use only the options' page.
+- Without any `errorComponent`, the failure rejects as before. The error of a `canDeactivate` (the page left) always rejects; redirects in a loop use only the page of `withErrorComponent()`.
 - `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route.
 
 ```ts
