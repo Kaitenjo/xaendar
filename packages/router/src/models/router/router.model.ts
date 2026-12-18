@@ -1006,6 +1006,35 @@ export class Router {
   }
 
   /**
+   * Runs the preloads of the routes shown again, keeping their elements and calling no guard: after a mutation, the
+   * page reads the new values in `preloaded()` with its form, focus and scroll as they are. `navigate` with `force`
+   * creates the elements again instead. Nothing to load without `withGuards()`.
+   *
+   * @returns A promise of `done` once the values are replaced, or of `cancelled` when a navigation began meanwhile,
+   *   rejected with what a preload throws, the page and its values kept.
+   *
+   * @example
+   * ```ts
+   * await api.save(user);
+   * await router.refresh();
+   * ```
+   */
+  public refresh(): Promise<NavigationOutcome> {
+    return Promise.resolve('done');
+  }
+
+  /**
+   * Stops the navigation whose guards or preloads are running, as a navigation superseding it does: it ends
+   * `cancelled`, the page shown staying. For a "Cancel" next to what `navigating()` shows.
+   *
+   * @returns Whether a navigation was stopped: `false` when none waits for a guard or a preload, for the first URL,
+   *   and without `withGuards()`.
+   */
+  public cancel(): boolean {
+    return false;
+  }
+
+  /**
    * Makes the `href` of a link to a target, as `navigate` makes its URL: the base of the application included, without
    * the origin.
    *

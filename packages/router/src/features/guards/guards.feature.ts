@@ -1,6 +1,7 @@
 import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, REVERT, type Allowed, type Preloaded, type Router, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
+import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
@@ -384,6 +385,99 @@ function guarded(Base: typeof Router): typeof Router {
 
 
     /**
+     * Makes what gives every guard and preload of a navigation its context: what they get alike is made once, at the
+     * first one called.
+     *
+     * @param run - The guarding.
+     * @param url - The URL guarded.
+     * @param path - Its path.
+     * @param data - The data of its entry.
+     * @returns Makes the context of a route, given the parameters matched.
+     */
+    protected _context(run: Run, url: URL, path: string, data: unknown): (route: Route, params: Readonly<Record<string, string>>) => GuardContext {
+      const { from } = run;
+      let target: string | undefined;
+      let query: Readonly<Record<string, string>>;
+      let left: GuardContext['from'];
+      return (route, params) => ({
+        url: target ??= path + url.search + url.hash,
+        path,
+        params,
+        query: query ??= firstValues(url.search),
+        data,
+        from: left ??= { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
+        navigationType: run.type,
+        route,
+        inject: this._inject,
+        signal: run.signal
+      });
+    }
+
+
+    /**
+     * Runs the preloads of the routes shown again, as a reload does, keeping their elements: no guard is called, and the
+     * values replace the ones of `preloaded()` once they are all loaded.
+     *
+     * @returns A promise of `done`, or of `cancelled` when a navigation began meanwhile, rejected with what a preload
+     *   throws, the page and its values kept.
+     */
+    public override refresh(): Promise<NavigationOutcome> {
+      const from = this._state.get();
+      if (from === INITIAL_STATE || from.failure || !this._navigation) {
+        return super.refresh();
+      }
+
+      this._pending?.abort();
+      const controller = this._pending = new AbortController();
+      const url = new URL(from.href);
+      const pending = this._begin(url, 'reload');
+      const run = this._run('reload', true, controller.signal);
+      const context = this._context(run, url, from.path, from.data);
+      const loaded = attempt(() => this._preload(run, from.match, 0, from.search, record => context(record.route, from.match.params)));
+      return new Promise<NavigationOutcome>((resolve, reject) => {
+        // a navigation, another refresh or `cancel` ends it at once, whatever its preloads still wait for
+        controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
+        Promise.resolve(loaded).then(
+          preloads => {
+            // never once aborted, by a navigation setting the state first: `_preload` then throws
+            this._apply(url, from.path, from.data, from.match, undefined, false, { match: from.match, preloads });
+            resolve('done');
+          },
+          (error: unknown) => reject(error instanceof Blamed ? error.error : error)
+        );
+      }).finally(() => {
+        this._end(pending);
+        if (this._pending === controller) {
+          this._pending = undefined;
+        }
+      });
+    }
+
+
+    /**
+     * Stops the navigation whose guards or preloads are running: it ends `cancelled`, and a move in the history the
+     * browser already made is taken back.
+     *
+     * @returns Whether one was running: never the first URL, which the application starts on.
+     */
+    public override cancel(): boolean {
+      const pending = this._pending;
+      if (!pending || this._navigating.get()?.navigationType === 'initial') {
+        return false;
+      }
+
+      const inPlace = this._inPlace === pending;
+      pending.abort();
+      this._pending = undefined;
+      if (inPlace) {
+        this._revert();
+      }
+
+      return true;
+    }
+
+
+    /**
      * Calls the guards of a navigation, as `_decide` describes, without the error pages.
      *
      * @param run - The guarding.
@@ -403,22 +497,7 @@ function guarded(Base: typeof Router): typeof Router {
         return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
       }
 
-      // what every guard and preload of the navigation gets alike is made once, at the first one called
-      let target: string | undefined;
-      let query: Readonly<Record<string, string>>;
-      let left: GuardContext['from'];
-      const context = (route: Route, params: Readonly<Record<string, string>>): GuardContext => ({
-        url: target ??= path + url.search + url.hash,
-        path,
-        params,
-        query: query ??= firstValues(url.search),
-        data,
-        from: left ??= { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
-        navigationType: run.type,
-        route,
-        inject: this._inject,
-        signal: run.signal
-      });
+      const context = this._context(run, url, path, data);
       // the same path is the same match: no route is tried again
       const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
       return andThen(matched, match => {

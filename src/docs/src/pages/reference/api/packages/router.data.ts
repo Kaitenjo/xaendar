@@ -29,6 +29,8 @@ export const ROUTER_API: ApiPackage = {
         '  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;',
         '  href(target: string, options?: HrefOptions): string;',
         '  isActive(target: string, options?: { readonly exact?: boolean }): boolean;',
+        '  refresh(): Promise<NavigationOutcome>;',
+        '  cancel(): boolean;',
         '  [Symbol.dispose](): void;',
         '}'
       ].join('\n'),
@@ -116,6 +118,16 @@ export const ROUTER_API: ApiPackage = {
           name: 'isActive',
           group: 'methods',
           signature: 'isActive(target: string, options?: { readonly exact?: boolean }): boolean'
+        },
+        {
+          name: 'refresh',
+          group: 'methods',
+          signature: 'refresh(): Promise<NavigationOutcome>'
+        },
+        {
+          name: 'cancel',
+          group: 'methods',
+          signature: 'cancel(): boolean'
         },
         {
           name: '[Symbol.dispose]',

@@ -175,6 +175,8 @@ class Router {
   navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;
   href(target: string, options?: HrefOptions): string;
   isActive(target: string, options?: { readonly exact?: boolean }): boolean;
+  refresh(): Promise<NavigationOutcome>;                           // the preloads again, the elements kept
+  cancel(): boolean;                                               // stops the navigation guarded or preloading
   [Symbol.dispose](): void;
 }
 type Getter<Value> = () => Value
@@ -193,6 +195,8 @@ type PendingNavigation = { readonly url: string; readonly path: string; readonly
 - `queryHandling`: `replace` (default: only the target's query and `query`), `merge` (the current query, whose parameters the target and `query` replace; `null`/`undefined` removes one), `preserve` (the current query, the others ignored). Resolved before the same-URL check.
 - `href(target, options)`: the `href` of a link (base included, no origin), made as `navigate` makes its URL.
 - `isActive(target, { exact })`: whether the current path is the target or (without `exact`) below it; the query and the fragment of the target are ignored, and the target is written as it reads (`/über-uns`) or encoded, while `path()` gives the path as the browser encodes it (`/%C3%BCber-uns`). A method reading `path()`: a binding calling it reruns on navigation.
+- `refresh()`: runs the preloads of the routes shown again (as a `reload` for their context and `navigating()`), no guard called and the elements kept, then replaces `preloaded()`: call it after a mutation instead of `navigate(url, { force: true })`, which creates the page again. `'cancelled'` when a navigation began meanwhile; rejects with what a preload throws, the page kept. `'done'` at once without `withGuards()` or on an error page.
+- `cancel()`: stops the navigation waiting for a guard or a preload (`'cancelled'`, the page staying, a back already made taken back); `false` when there is none, for the first URL and without `withGuards()`.
 - `start()`: called by `provideRouter`; throws a `TypeError` in a browser without the Navigation API, does nothing without a document. Without the Navigation API the router still reads the URL of the document first: no route matches and the outlets keep the server's page, but `href()`, `isActive()`, `path()`, `query()` and `hash()` describe the page (links keep their URLs, the base included). A first URL out of the base (the folder of `<base href>`) shows no route and runs no guard nor preload, as on the server (which answers 404).
 
 ```html

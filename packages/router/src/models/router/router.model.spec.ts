@@ -348,6 +348,14 @@ describe('Router', () => {
     });
   });
 
+  describe('refresh and cancel', () => {
+    it('have nothing to load nor to stop without guards', async () => {
+      const router = await start('/admin');
+      expect(await router.refresh()).toBe('done');
+      expect(router.cancel()).toBe(false);
+    });
+  });
+
   describe('isActive', () => {
     it('tells the current path and the paths holding it, the query and the fragment ignored', async () => {
       const router = await start('/admin/users/5?tab=a');

@@ -397,4 +397,140 @@ describe('Router preload', () => {
       expect(router.preloaded()).toEqual({ page: 'first again' });
     });
   });
+
+  describe('refresh', () => {
+    it('runs the preloads of the routes shown again, their elements kept and no guard called', async () => {
+      const calls: string[] = [];
+      let count = 0;
+      const routes: Route[] = [{
+        path: 'users/:id',
+        component: UserPage,
+        title: ({ preloaded }) => `User ${String(preloaded.count)}`,
+        canActivate: [() => (calls.push('activate'), true)],
+        canDeactivate: [() => (calls.push('deactivate'), true)],
+        preload: { count: ({ navigationType, params }) => (calls.push(`${navigationType} ${params.id}`), ++count) }
+      }];
+      const router = await start(routes, '/users/1?tab=a');
+      const { reloads } = router as unknown as { reloads?: number };
+      expect(await router.refresh()).toBe('done');
+      expect(calls).toEqual(['activate', 'initial 1', 'reload 1']);
+      expect(router.preloaded()).toEqual({ count: 2 });
+      expect(router.url()).toBe('/users/1?tab=a');
+      expect(document.title).toBe('User 2');
+      expect(reloads).toBeUndefined();
+      expect(entries()).toEqual(['/users/1?tab=a']);
+    });
+
+    it('waits for the values, telling the navigation in progress, and keeps the page when one throws', async () => {
+      const loading = [deferred<string>(), deferred<string>(), deferred<string>()];
+      let index = 0;
+      const starting = start([{ path: '', component: HomePage, preload: { value: () => loading[index++].promise } }]);
+      await flush();
+      loading[0].resolve('first');
+      const router = await starting;
+      const refreshed = router.refresh();
+      expect(router.navigating()?.navigationType).toBe('reload');
+      loading[1].resolve('second');
+      expect(await refreshed).toBe('done');
+      expect(router.navigating()).toBeNull();
+      expect(router.preloaded()).toEqual({ value: 'second' });
+      const failing = router.refresh();
+      const error = new Error('down');
+      loading[2].reject(error);
+      await expect(failing).rejects.toBe(error);
+      expect(router.preloaded()).toEqual({ value: 'second' });
+      expect(router.navigating()).toBeNull();
+    });
+
+    it('is cancelled by a navigation, by another refresh and by cancel', async () => {
+      const late = deferred<string>();
+      const never = late.promise;
+      let wait = false;
+      const routes: Route[] = [{ path: '', component: HomePage, preload: { value: () => wait ? never : 'now' } }, { path: 'other', component: UserPage }];
+      const router = await start(routes);
+      wait = true;
+      const first = router.refresh();
+      const second = router.refresh();
+      expect(await first).toBe('cancelled');
+      expect(router.cancel()).toBe(true);
+      expect(await second).toBe('cancelled');
+      expect(router.cancel()).toBe(false);
+      const third = router.refresh();
+      expect(await router.navigate('/other')).toBe('done');
+      expect(await third).toBe('cancelled');
+      expect(router.path()).toBe('/other');
+      late.resolve('late');
+      await flush();
+      expect(router.preloaded()).toEqual({});
+    });
+
+    it('rejects with what a preload throws at once, and loads nothing before the router starts or on an error page', async () => {
+      const error = new Error('now');
+      let fail = false;
+      const router = await start([{ path: '', component: HomePage, preload: { value: () => {
+        if (fail) {
+          throw error;
+        }
+
+        return 1;
+      } } }]);
+      fail = true;
+      await expect(router.refresh()).rejects.toBe(error);
+      disposeProviders(document);
+      expect(await router.refresh()).toBe('done');
+    });
+
+    it('loads nothing while an error page is shown', async () => {
+      const value = vi.fn(() => {
+        throw new Error('down');
+      });
+      const router = await start([{ path: '', component: HomePage, errorComponent: UserPage, preload: { value } }]);
+      expect(router.error()).toBeInstanceOf(Error);
+      expect(await router.refresh()).toBe('done');
+      expect(value).toHaveBeenCalledOnce();
+      expect(router.error()).toBeInstanceOf(Error);
+    });
+  });
+
+  describe('cancel', () => {
+    it('stops the navigation whose preloads run, the page shown staying', async () => {
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'slow', component: UserPage, preload: { value: () => new Promise(() => {}) } }];
+      const router = await start(routes);
+      expect(router.cancel()).toBe(false);
+      const outcome = router.navigate('/slow');
+      await flush();
+      expect(router.navigating()?.path).toBe('/slow');
+      expect(router.cancel()).toBe(true);
+      expect(await outcome).toBe('cancelled');
+      expect(router.navigating()).toBeNull();
+      expect(router.path()).toBe('/');
+      expect(entries()).toEqual(['/']);
+    });
+
+    it('takes back a move in the history the browser made already', async () => {
+      let wait = false;
+      const routes: Route[] = [{ path: '', component: HomePage, preload: { value: () => wait ? new Promise(() => {}) : 1 } }, { path: 'other', component: UserPage }];
+      const router = await start(routes);
+      await router.navigate('/other');
+      wait = true;
+      navigation.traverse(0);
+      await flush();
+      expect(navigation.currentEntry.url).toBe(`${ORIGIN}/`);
+      expect(router.cancel()).toBe(true);
+      await flush();
+      expect(navigation.currentEntry.url).toBe(`${ORIGIN}/other`);
+      expect(router.path()).toBe('/other');
+    });
+
+    it('never stops the first URL', async () => {
+      const value = deferred<number>();
+      const starting = start([{ path: '', component: HomePage, preload: { value: () => value.promise } }]);
+      await flush();
+      const router = inject(document, Router);
+      expect(router.cancel()).toBe(false);
+      value.resolve(1);
+      await starting;
+      expect(router.preloaded()).toEqual({ value: 1 });
+    });
+  });
 });

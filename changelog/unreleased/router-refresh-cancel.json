@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`router.refresh()` runs the preloads of the routes shown again and replaces `preloaded()`, keeping the elements of the page and calling no guard: after a mutation the page shows the new values with its form, focus and scroll as they are. `router.cancel()` stops the navigation whose guards or preloads are running, which ends `cancelled`.",
+  "it": "`router.refresh()` esegue di nuovo i preload delle route mostrate e sostituisce `preloaded()`, tenendo gli elementi della pagina e senza chiamare alcuna guard: dopo una modifica la pagina mostra i nuovi valori con il suo form, il suo focus e il suo scroll come sono. `router.cancel()` ferma la navigazione le cui guard o i cui preload sono in corso, che finisce `cancelled`."
+}

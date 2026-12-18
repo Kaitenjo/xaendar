@@ -127,8 +127,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 8. ☐ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
    or a field read only by the feature it belongs to, nothing added to the base class unless stated:
    - **High.** ☑ Preloads depending on the query (`preloadOn` of a route: the keys its preloads read, or `true`, run
-     again when they change, its element kept and no guard called). Running the
-     preloads again in place after a mutation, the elements kept (`withGuards()`); the request on the server (cookies
+     again when they change, its element kept and no guard called). ☑ Running the
+     preloads again in place after a mutation, the elements kept (`router.refresh()`). The request on the server (cookies
      and headers reaching the guards and preloads through `renderPage` and the `GuardContext`, with the generated
      `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); a
      redirect out of the application as an explicit command of a guard (SSO, OAuth: never a string, which `_resolve`
@@ -137,8 +137,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    - **Medium, small.** Paths of the base left to the server (a route declared external: `/logout`,
      `/auth/callback`, which show the page not found today unless the application has a `<base href>`); relative
      targets (`./`, `../`) for a layout that does not know its prefix; the rest of a `**` as a parameter, usable in
-     `redirectTo`; the status of a redirect on the server (301, 308); response headers per route; cancelling the
-     navigation in progress; a lazy chunk gone after a deployment loading the document again; the title of a route
+     `redirectTo`; the status of a redirect on the server (301, 308); response headers per route; ☑ cancelling the navigation in progress
+     (`router.cancel()`); a lazy chunk gone after a deployment loading the document again; the title of a route
      without one and of an error page (the previous page's stays today); the fragment of the first URL in an
      application not rendered on the server; the active state of `@@routerLink` by query or fragment; unsaved
      changes when the tab closes (a helper or a recipe over `beforeunload`); a richer head (JSON-LD, `dir`,
