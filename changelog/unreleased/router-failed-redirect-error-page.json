@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "On the server, a guard's redirect that fails (a target out of the application, a `{ url }` that is not an absolute `http:` or `https:` URL) answers the error page of `withErrorComponent()` with `500`, instead of a redirect to the URL asked for itself, which looped.",
+  "it": "Sul server, il redirect di una guard che fallisce (un target fuori dall'applicazione, un `{ url }` che non è un URL assoluto `http:` o `https:`) risponde con la pagina d'errore di `withErrorComponent()` e `500`, invece di un redirect verso lo stesso URL richiesto, che andava in loop."
+}

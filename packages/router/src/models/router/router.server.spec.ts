@@ -5,6 +5,7 @@ import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { withHead } from '../../features/head/head.feature';
 import { withTitle } from '../../features/title/title.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
@@ -233,6 +234,14 @@ describe('Router on the server', () => {
     expect((await render('/shop/legacy', { routes, base: '/shop/' })).page).toMatchObject({ status: 302, location: 'http://localhost/elsewhere' });
     await expect(render('/script', { routes })).rejects.toThrow('a guard redirects out of the application to an absolute http: or https: URL, not "javascript:alert(1)"');
     await expect(render('/relative', { routes })).rejects.toThrow(TypeError);
+
+    // with an error page for them, the URL asked for answers it: never a redirect to itself
+    for (const url of ['/script', '/relative', '/out']) {
+      const failed = await render(url, { routes: [...routes, { path: 'out', component: User, canActivate: [() => ({ path: 'https://evil.example/x', status: 301 })] }], features: [withErrorComponent(Failed)] });
+      expect(failed.page).toMatchObject({ status: 500 });
+      expect(failed.page.location).toBeUndefined();
+      expect(failed.router[VIEWS]().map(view => view.component)).toEqual([Failed]);
+    }
   });
 
   it('gives the guards and the preloads the request of the page', async () => {
@@ -261,8 +270,11 @@ describe('Router on the server', () => {
       ] },
       { path: '', component: Home }
     ];
-    expect((await render('/docs/draft', { routes })).page.headers).toEqual({ 'Cache-Control': 'no-store', Vary: 'Cookie', 'X-Robots-Tag': 'noindex' });
-    expect((await render('/docs/plain', { routes, status: 203, headers: { Vary: 'Accept' } })).page).toMatchObject({ status: 203, headers: { 'Cache-Control': 'max-age=60', Vary: 'Accept' } });
+    expect((await render('/docs/draft', { routes })).page.headers).toEqual({ 'cache-control': 'no-store', vary: 'Cookie', 'x-robots-tag': 'noindex' });
+    expect((await render('/docs/plain', { routes, status: 203, headers: { Vary: 'Accept' } })).page).toMatchObject({ status: 203, headers: { 'cache-control': 'max-age=60', Vary: 'Accept' } });
+    // a name is one whatever its case: the innermost route's, the entry's as it wrote it
+    const cased: Route[] = [{ path: '', headers: { 'Cache-Control': 'public', VARY: 'Cookie' }, children: [{ path: '', component: User, headers: { 'cache-control': 'no-store' } }] }];
+    expect((await render('/', { routes: cased, headers: { Vary: 'Accept' } })).page.headers).toEqual({ 'cache-control': 'no-store', Vary: 'Accept' });
     expect((await render('/', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/broken', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();

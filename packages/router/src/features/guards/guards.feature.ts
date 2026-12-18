@@ -397,7 +397,10 @@ function guarded(Base: typeof Router): typeof Router {
         }
 
         const { match, failure } = this._failure(error);
-        return { url, data, match, preloads: NO_PRELOADS, failure, force: run.force, redirected: run.hops.length > 0, replace: run.replace };
+        // a redirect failing (a target out of the application, a loop) leaves the URL asked for, where the error page
+        // is shown: no redirect to itself, which a server would answer in a loop
+        const redirected = run.hops.length > 0 && this._pathOf(url)! + url.search !== run.hops[0];
+        return { url, data, match, preloads: NO_PRELOADS, failure, force: run.force, redirected, replace: run.replace };
       });
     }
 
