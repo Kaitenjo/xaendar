@@ -109,12 +109,6 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
 }
 
 /**
- * Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.
- *
- * @param page - The page.
- * @returns `true` when the response is a redirection to `page.location`.
- */
-/**
  * Makes the `Request` of the Fetch API a server gives `renderPage` (its `request` option) from the request of Node it
  * answers: the URL rendered on the host the client names (`localhost` without a valid one) and its headers, a
  * repeated one with each of its values. The guards and the preloads of `@xaendar/router` then read its cookies and
@@ -147,6 +141,12 @@ export function toPageRequest(url: string, headers: Readonly<Record<string, stri
   return new Request(new URL(url, origin), { headers: list });
 }
 
+/**
+ * Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.
+ *
+ * @param page - The page.
+ * @returns `true` when the response is a redirection to `page.location`.
+ */
 export function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string } {
   return page.location !== undefined && page.status !== undefined && page.status >= 300 && page.status < 400;
 }
