@@ -40,9 +40,13 @@ describe('Route', () => {
       // @ts-expect-error a redirect has no title
       { path: 'bad', redirectTo: '/new', title: 'Bad' },
       { path: '**', component: EditPage, status: 404 },
-      // @ts-expect-error a redirect has no status of its own
-      { path: 'bad', redirectTo: '/new', status: 301 }
+      { path: 'moved', redirectTo: '/new', status: 301 },
+      // @ts-expect-error the status of a redirect is one redirecting
+      { path: 'bad', redirectTo: '/new', status: 404 },
+      // @ts-expect-error a redirect answers no page, so no header of one
+      { path: 'bad', redirectTo: '/new', headers: { 'Cache-Control': 'no-store' } },
+      { path: 'cached', component: EditPage, headers: { 'Cache-Control': 'max-age=60' } }
     ];
-    expect(routes).toHaveLength(13);
+    expect(routes).toHaveLength(16);
   });
 });

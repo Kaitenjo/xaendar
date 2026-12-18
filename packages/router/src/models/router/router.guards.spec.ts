@@ -300,6 +300,33 @@ describe('Router guards', () => {
   });
 
   describe('redirects', () => {
+    it('leaves the application for the URL a guard gives, by a link, a move in the history and the first URL', async () => {
+      let open = false;
+      const sso: CanActivate = ({ request }) => open || request !== undefined || { url: 'https://id.example.com/login' };
+      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'account', component: UserPage, canActivate: [sso] }];
+      const router = await start(routes);
+      expect(await router.navigate('/account')).toBe('redirected');
+      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      expect(router.path()).toBe('/');
+
+      disposeProviders(document);
+      resetRoot();
+      open = true;
+      const again = await start(routes, '/account');
+      await again.navigate('/');
+      open = false;
+      navigation.traverse(0);
+      await flush();
+      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      expect(again.path()).toBe('/');
+
+      disposeProviders(document);
+      resetRoot();
+      await start(routes, '/account');
+      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      expect(navigation.entries).toHaveLength(1);
+    });
+
     it('follows a redirectTo, its parameters put in, keeping the query, the fragment and the data', async () => {
       const routes: Route[] = [
         { path: '', component: HomePage },

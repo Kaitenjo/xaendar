@@ -23,7 +23,7 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * @returns The formatted TypeScript source string.
  */
 export function serverTs(componentName: string): string {
-  return `import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+  return `import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
@@ -69,7 +69,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 const templateFile = await readFile(INDEX);
 const template = templateFile.toString('utf-8');
-const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await import(SERVER_ENTRY)).render;
+const render: ((url: string, request?: Request) => Promise<string | RenderedPage>) | undefined = (await import(SERVER_ENTRY)).render;
 if (!render) {
   throw new Error('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
 }
@@ -101,7 +101,7 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
 }
 
 /**
- * Answers a page: a redirect with its status and its \`Location\`, any other page with its status, 200 by default, its
+ * Answers a page, with the headers its routes give: a redirect with its status and its \`Location\`, any other page with its status, 200 by default, its
  * HTML in place of \`${SSR_OUTLET}\` and its title in place of the one of the template.
  *
  * @param response - The response.
@@ -109,11 +109,11 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
  */
 function sendPage(response: ServerResponse, page: RenderedPage): void {
   if (isRedirectPage(page)) {
-    response.writeHead(page.status!, { Location: page.location }).end();
+    response.writeHead(page.status!, { ...page.headers, Location: page.location }).end();
     return;
   }
 
-  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  response.writeHead(page.status ?? 200, { ...page.headers, 'Content-Type': 'text/html; charset=utf-8' });
   response.end(fillPageTemplate(template, '${SSR_OUTLET}', page));
 }
 
@@ -160,7 +160,7 @@ createServer(async (request, response) => {
 
   let page: RenderedPage;
   try {
-    page = toRenderedPage(await render(url));
+    page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));
   } catch (error) {
     console.error(error);
     page = { html: FALLBACK, status: 500 };

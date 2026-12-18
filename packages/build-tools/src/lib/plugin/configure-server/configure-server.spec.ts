@@ -238,6 +238,18 @@ describe('createConfigureServerHook()', () => {
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script><title>Not found · Shop</title></head><body><missing-page></missing-page></body></html>');
     });
 
+    it('gives the entry the request and answers the headers of the page', async () => {
+      const render = vi.fn(async (_url: string, _request?: Request) => ({ html: '', headers: { 'Cache-Control': 'no-store' } }));
+      const { request } = configure(render);
+
+      const { response } = await request('GET', 'text/html', '/account?tab=a');
+
+      const given = render.mock.calls[0][1]!;
+      expect(given.url).toBe('http://localhost/account?tab=a');
+      expect(given.headers.get('accept')).toBe('text/html');
+      expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    });
+
     it('answers 200 for a page without status, and a redirect with its location and no body', async () => {
       const { request } = configure(async url => url === '/old' ? { html: '', status: 302, location: '/new?from=old' } : { html: '<app-root></app-root>' });
 

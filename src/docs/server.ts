@@ -85,11 +85,11 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
  */
 function sendPage(response: ServerResponse, page: RenderedPage): void {
   if (isRedirectPage(page)) {
-    response.writeHead(page.status!, { Location: page.location }).end();
+    response.writeHead(page.status!, { ...page.headers, Location: page.location }).end();
     return;
   }
 
-  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  response.writeHead(page.status ?? 200, { ...page.headers, 'Content-Type': 'text/html; charset=utf-8' });
   response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
 }
 

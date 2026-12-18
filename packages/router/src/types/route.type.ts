@@ -1,4 +1,4 @@
-import type { CanActivate, CanDeactivate, CanMatch } from './guard.type';
+import type { CanActivate, CanDeactivate, CanMatch, RedirectStatus } from './guard.type';
 import type { Preloads } from './preload.type';
 import type { RouteMeta } from './route-meta.type';
 import type { TitleContext } from './title-context.type';
@@ -101,6 +101,12 @@ export type ViewRoute = RouteBase & {
    */
   readonly status?: number;
   /**
+   * Headers of the response of the page rendered on the server (`Cache-Control`, `X-Robots-Tag`): the ones of every
+   * route matched, the innermost winning for a name, unless the entry set that name itself. The browser never reads
+   * them, and a prerendered page has none.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
+  /**
    * The data the route carries for the application, which the router never reads: typed by completing `RouteMeta`.
    */
   readonly meta?: RouteMeta;
@@ -128,6 +134,11 @@ export type RedirectRoute = RouteBase & {
   readonly preloadOn?: never;
   readonly errorComponent?: never;
   readonly title?: never;
-  readonly status?: never;
+  /**
+   * The status of the response redirecting, on the server: `302` by default, `301` or `308` for a page moved for good.
+   * A redirect followed by another one of a different status answers `302`.
+   */
+  readonly status?: RedirectStatus;
+  readonly headers?: never;
   readonly meta?: never;
 };

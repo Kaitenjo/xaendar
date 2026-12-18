@@ -20,7 +20,42 @@ export type RedirectCommand = {
    * The query added and its handling, the data of the navigation, whether it replaces the current history entry.
    */
   readonly options?: Pick<NavigateOptions, 'query' | 'queryHandling' | 'data' | 'replace'>;
+  /**
+   * The status of the response redirecting, on the server: 302 by default.
+   */
+  readonly status?: RedirectStatus;
+  readonly url?: never;
+} | ExternalRedirect;
+
+/**
+ * A redirect out of the application, which only a guard writing it asks for: the page of an identity provider, a login
+ * on another origin, a path of the same origin the server answers. Never a string, which stays a path of the
+ * application whatever it holds: a target taken from the URL (`returnTo`) is no open redirect. On the server the
+ * response redirects there; in the browser the document navigates there, the navigation ending `redirected`.
+ *
+ * @example
+ * ```ts
+ * const signedIn: CanActivate = ({ inject, url }) => inject(Session).user() ? true : { url: `https://id.example.com/login?return=${encodeURIComponent(url)}` };
+ * ```
+ */
+export type ExternalRedirect = {
+  /**
+   * The absolute URL, `http:` or `https:`.
+   */
+  readonly url: string;
+  /**
+   * The status of the response redirecting, on the server: 302 by default.
+   */
+  readonly status?: RedirectStatus;
+  readonly path?: never;
+  readonly options?: never;
 };
+
+/**
+ * The status of a response redirecting: `301` and `308` for a page moved for good, which browsers and crawlers
+ * remember, `302`, `303` and `307` for now.
+ */
+export type RedirectStatus = 301 | 302 | 303 | 307 | 308;
 
 /**
  * What a guard answers: `true` lets the navigation go on, `false` refuses it, a target (as `router.navigate` takes it)
@@ -97,6 +132,17 @@ export type GuardContext = {
    * Aborted when another navigation starts before the guard answers: the router then ignores its answer.
    */
   readonly signal: AbortSignal;
+  /**
+   * The request of the page rendered on the server, as the entry gives it to `renderPage` (`request`): its headers and
+   * cookies. `undefined` in the browser, and on the server when the entry gives none (`xd prerender`).
+   *
+   * @example
+   * ```ts
+   * const signedIn: CanActivate = ({ request, inject }) =>
+   *   request ? /(^|; )session=/.test(request.headers.get('cookie') ?? '') || '/login' : inject(Session).signedIn() || '/login';
+   * ```
+   */
+  readonly request: Request | undefined;
 };
 
 /**

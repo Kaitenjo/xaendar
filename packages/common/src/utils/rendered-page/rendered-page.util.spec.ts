@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillPageTemplate, isRedirectPage, toRenderedPage, writeRedirectPage } from './rendered-page.util';
+import { fillPageTemplate, isRedirectPage, toPageRequest, toRenderedPage, writeRedirectPage } from './rendered-page.util';
 
 const OUTLET = '<!--xd-ssr-->';
 
@@ -11,6 +11,23 @@ describe('toRenderedPage()', () => {
   it('keeps a page as it is', () => {
     const page = { html: '', status: 302, location: '/login' };
     expect(toRenderedPage(page)).toBe(page);
+  });
+});
+
+describe('toPageRequest()', () => {
+  it('makes the request of an URL on the host the client names, with its headers and each value of a repeated one', () => {
+    const request = toPageRequest('/account?tab=a', { host: 'shop.example.com:8080', cookie: 'session=1', 'x-forwarded-for': ['a', 'b'], ':path': '/account', missing: undefined });
+    expect(request.url).toBe('http://shop.example.com:8080/account?tab=a');
+    expect(request.method).toBe('GET');
+    expect(request.headers.get('cookie')).toBe('session=1');
+    expect(request.headers.get('x-forwarded-for')).toBe('a, b');
+    expect([...request.headers.keys()]).toEqual(['cookie', 'host', 'x-forwarded-for']);
+  });
+
+  it('reads a host as a host only, localhost for none or one that is none', () => {
+    expect(toPageRequest('/a', {}).url).toBe('http://localhost/a');
+    expect(toPageRequest('/a', { host: 'evil.example/path?x' }).url).toBe('http://evil.example/a');
+    expect(toPageRequest('/a', { host: 'not a host' }).url).toBe('http://localhost/a');
   });
 });
 

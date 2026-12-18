@@ -16,9 +16,9 @@ loadServerDom();
 const { renderPage } = await import('@xaendar/ssr');
 const { AppRoot } = await import('./app-root/app-root.xd.component');
 
-export function render(url: string): Promise<RenderedPage> {
+export function render(url: string, request?: Request): Promise<RenderedPage> {
   // The router renders the route of url, and sets the status, the redirection and the title of the page
-  return renderPage(AppRoot, undefined, { url, signal: AbortSignal.timeout(10_000) });
+  return renderPage(AppRoot, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
 }`
 };
 

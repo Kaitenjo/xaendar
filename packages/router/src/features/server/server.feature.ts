@@ -70,17 +70,32 @@ export function served(Base: typeof Router): typeof Router {
     /**
      * Writes the status of the response of a page rendered on the server, unless its entry did: 404 for an error page of
      * `notFound()`, 500 for another one, 403 for an URL a guard refused, 404 for an URL no route matches, else the `status`
-     * of the innermost route matched declaring one, 200 by default.
+     * of the innermost route matched declaring one, 200 by default. The `headers` of the routes shown are added to the
+     * ones of the page, the innermost winning, whatever the status: none for an error page nor an URL refused.
      *
      * @param page - The page.
      * @param blocked - Whether a guard refused the URL.
      */
     private _respond(page: ServerPage, blocked: boolean): void {
+      const { failure, match } = this._state.get();
+      if (!failure && !blocked) {
+        let headers: Record<string, string> | undefined;
+        for (const { route } of match.records) {
+          if (route.headers) {
+            headers = { ...headers, ...route.headers };
+          }
+        }
+
+        if (headers) {
+          // what the entry set for a name stays
+          page.headers = { ...headers, ...page.headers };
+        }
+      }
+
       if (page.status !== undefined) {
         return;
       }
 
-      const { failure, match } = this._state.get();
       if (failure) {
         page.status = isNotFound(failure.error) ? 404 : 500;
       } else if (blocked) {

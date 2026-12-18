@@ -139,7 +139,8 @@
       "errorComponent": "<p>The class of the element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or loadings throws: the navigation goes on to its URL and the element reads <code>router.error()</code>. The innermost route declaring one wins, from the route failing outwards; else the one of <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>; else the navigation fails. A route without <code>component</code> shows it in the outlet its nested routes use.</p>",
       "title": "<p>The title of the page, written to <code>document.title</code> once shown: a string, or a function of the <a href=\"/en/reference/api/router/TitleContext\"><code>TitleContext</code></a> (the parameters, the query, the values preloaded). The innermost route declaring one wins.</p>",
       "status": "<p>The status of the response of the page rendered on the server: <code>404</code> for a <code>**</code> route showing a page not found, <code>410</code> for a page removed. The innermost route matched declaring one wins; <code>200</code> by default. A redirect answers <code>302</code>, a guard refusing <code>403</code>, an error page <code>404</code> for <a href=\"/en/reference/api/router/notFound\"><code>notFound()</code></a> and <code>500</code> for another error. The browser never reads it.</p>",
-      "meta": "<p>Data the route carries for the application, never read by the router: a breadcrumb, roles, a layout. Typed by completing <a href=\"/en/reference/api/router/RouteMeta\"><code>RouteMeta</code></a>, read from <code>router.matches()</code>.</p>"
+      "meta": "<p>Data the route carries for the application, never read by the router: a breadcrumb, roles, a layout. Typed by completing <a href=\"/en/reference/api/router/RouteMeta\"><code>RouteMeta</code></a>, read from <code>router.matches()</code>.</p>",
+      "headers": "<p>The headers of the response of the page rendered on the server, such as <code>Cache-Control</code> or <code>X-Robots-Tag</code>: the ones of every route shown, the innermost winning for a name declared twice; the ones the server entry sets itself win over them. None for an error page, a redirect or a navigation refused. The browser never reads them.</p>"
     },
     "usage": {
       "table": {
@@ -166,7 +167,8 @@
     "members": {
       "path": "<p>The segments matched, as for a <a href=\"/en/reference/api/router/ViewRoute\"><code>ViewRoute</code></a>, all of the path left: <code>:name</code> for a parameter, given to <code>redirectTo</code>.</p>",
       "canMatch": "<p>Called in order before the redirect: <code>false</code> makes the router try the routes after this one.</p>",
-      "redirectTo": "<p>The path navigated to instead, from the root of the application: its <code>:name</code> segments take the parameters matched, encoded (<code>'/users/:id'</code>). It keeps the query, the fragment and the data of the navigation, unless it has its own query or fragment.</p>"
+      "redirectTo": "<p>The path navigated to instead, from the root of the application: its <code>:name</code> segments take the parameters matched, encoded (<code>'/users/:id'</code>). It keeps the query, the fragment and the data of the navigation, unless it has its own query or fragment.</p>",
+      "status": "<p>The status of the response redirecting, on the server (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>): <code>301</code> or <code>308</code> for a path moved for good, <code>302</code> by default. Through several redirects in a row the response keeps a status only when all of them ask for the same. The browser never reads it.</p>"
     },
     "usage": {
       "examples": {
@@ -218,7 +220,8 @@
       "navigationType": "<p>The type of the navigation, as the Navigation API tells it (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), and <code>'initial'</code> for the URL the page opens on.</p>",
       "route": "<p>The route the guard is declared on, as written in the table.</p>",
       "inject": "<p>Injects a value the root of the document gives (<code>provideRoot</code>), at any time, after an <code>await</code> too (see <a href=\"/en/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Never the providers of an element: a guard is called by the router, not by an element. Never call <code>inject(token)</code> of <code>@xaendar/di</code> in a guard: it works only while a provider creates a value, and throws there.</p>",
-      "signal": "<p>Aborted when a newer navigation supersedes this one before the guard answers: the router then ignores its answer. Give it to a <code>fetch</code> to stop it.</p>"
+      "signal": "<p>Aborted when a newer navigation supersedes this one before the guard answers: the router then ignores its answer. Give it to a <code>fetch</code> to stop it.</p>",
+      "request": "<p>On the server, the request being rendered, as the entry gives it to <code>renderPage</code> (<code>options.request</code>): its cookies and its headers, to decide for the user asking. <code>undefined</code> in the browser, and on the server when the entry gives none. A value depending on the request is read from here, never from a provider of the root: on a server the root is created once per process.</p>"
     },
     "usage": {
       "injecting": {
@@ -237,10 +240,11 @@
   },
   "RedirectCommand": {
     "summary": "A redirect a guard asks for, with the options of the navigation.",
-    "description": "<p>The target and the options <code>query</code>, <code>queryHandling</code>, <code>data</code> and <code>replace</code> of <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. A string answer drops the data of the navigation; <code>options.data</code> sets the data of the redirect. The redirect replaces the history entry when <code>replace</code> asks for it, or when the navigation guarded did.</p>",
+    "description": "<p>The target and the options <code>query</code>, <code>queryHandling</code>, <code>data</code> and <code>replace</code> of <a href=\"/en/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. A string answer drops the data of the navigation; <code>options.data</code> sets the data of the redirect. The redirect replaces the history entry when <code>replace</code> asks for it, or when the navigation guarded did. A command with <code>url</code> in place of <code>path</code> is an <a href=\"/en/reference/api/router/ExternalRedirect\"><code>ExternalRedirect</code></a>, out of the application.</p>",
     "members": {
       "path": "<p>The target: a path from the root of the application, or a query (<code>?…</code>) or a fragment (<code>#…</code>) of the URL guarded.</p>",
-      "options": "<p>The query added and its handling, the data of the redirect, and whether it replaces the current history entry.</p>"
+      "options": "<p>The query added and its handling, the data of the redirect, and whether it replaces the current history entry.</p>",
+      "status": "<p>The status of the response redirecting, on the server: <code>302</code> by default (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
     },
     "usage": {
       "login": {
@@ -248,6 +252,24 @@
         "body": "<p>The URL guarded travels in the query of the login page, which navigates back to it once signed in.</p>"
       }
     }
+  },
+  "ExternalRedirect": {
+    "summary": "A redirect out of the application a guard asks for: the page of an identity provider, a path the server answers.",
+    "description": "<p>Only a command a guard writes leaves the application: a string answer and the <code>path</code> of a <code>RedirectCommand</code> stay paths of the application whatever they hold, so a target taken from the URL (<code>returnTo</code>) is never an open redirect. On the server the response redirects there, with its <code>Location</code>; in the browser the document navigates there and <code>router.navigate</code> resolves <code>'redirected'</code>. Nothing else of the navigation runs: no other guard, no preload. A URL that is not absolute, or neither <code>http:</code> nor <code>https:</code>, fails the navigation with a <code>TypeError</code>, as a guard throwing does.</p>",
+    "members": {
+      "url": "<p>The absolute URL, <code>http:</code> or <code>https:</code>: another origin, or a path of this one the server answers, written with its origin.</p>",
+      "status": "<p>The status of the response redirecting, on the server: <code>302</code> by default (see <a href=\"/en/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
+    },
+    "usage": {
+      "provider": {
+        "title": "Signing in elsewhere",
+        "body": "<p>The guard reads the session from the request on the server, from the document in the browser, and sends who has none to the identity provider.</p>"
+      }
+    }
+  },
+  "RedirectStatus": {
+    "summary": "The status of a response redirecting, on the server.",
+    "description": "<p><code>301</code> and <code>308</code> for a page moved for good, which browsers and crawlers remember; <code>302</code>, the default, <code>303</code> and <code>307</code> for now. <code>307</code> and <code>308</code> keep the method of the request. Read on the server only: in the browser a redirect is a navigation.</p>"
   },
   "Preload": {
     "summary": "Loads a value a route needs before its page shows: the navigation waits for it.",

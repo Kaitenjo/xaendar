@@ -88,6 +88,10 @@ describe('serverTs()', () => {
     const redirect = answer({ html: '', status: 301, location: '/new' });
     expect(redirect.writeHead).toHaveBeenCalledWith(301, { Location: '/new' });
     expect(redirect.end).toHaveBeenCalledWith();
+    const cached = answer({ html: '', headers: { 'Cache-Control': 'max-age=60', 'Content-Type': 'text/plain' } });
+    expect(cached.writeHead).toHaveBeenCalledWith(200, { 'Cache-Control': 'max-age=60', 'Content-Type': 'text/html; charset=utf-8' });
+    const moved = answer({ html: '', status: 308, location: '/new', headers: { Vary: 'Cookie' } });
+    expect(moved.writeHead).toHaveBeenCalledWith(308, { Vary: 'Cookie', Location: '/new' });
   });
 
   it('answers the root component with a 500 when Node refuses the status or a header of a page, never throwing', () => {
@@ -130,12 +134,12 @@ describe('serverTs()', () => {
   it('renders the path of the request with its query string, on the origin of any base it is resolved against', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
+    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
     expect(content).toContain([
       '  const url = toSameOriginPath(request.url ?? \'/\');',
       '  const { pathname } = new URL(url, \'http://localhost\');'
     ].join('\n'));
-    expect(content).toContain('page = toRenderedPage(await render(url));');
+    expect(content).toContain('page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));');
   });
 
   it('falls back to the root component without content, which the browser renders, with a 500', () => {

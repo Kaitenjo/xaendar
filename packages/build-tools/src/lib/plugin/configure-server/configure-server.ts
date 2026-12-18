@@ -1,4 +1,4 @@
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { clearComponentMembersCache } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
@@ -88,12 +88,16 @@ async function renderPage(server: ViteDevServer, entry: string, request: Connect
     (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
     const template = await server.transformIndexHtml(url, await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8'));
-    const render: ((url: string) => Promise<string | RenderedPage>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;
+    const render: ((url: string, request?: Request) => Promise<string | RenderedPage>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;
     if (!render) {
       throw new Error(`${entry} does not export render(url): export the function rendering a page on the server`);
     }
 
-    const page = toRenderedPage(await render(url));
+    const page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));
+    for (const [name, value] of Object.entries(page.headers ?? {})) {
+      response.setHeader(name, value);
+    }
+
     if (isRedirectPage(page)) {
       response.statusCode = page.status!;
       response.setHeader('Location', page.location);

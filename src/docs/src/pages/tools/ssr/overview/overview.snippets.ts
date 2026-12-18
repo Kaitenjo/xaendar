@@ -31,8 +31,8 @@ const RENDER_TIMEOUT = 10_000;
  * @param url - The path of the page, with its query string (\`/products/42?ref=mail\`), which the router renders.
  * @returns The page: its HTML, its status, its redirect and its title.
  */
-export function render(url: string): Promise<RenderedPage> {
-  return renderPage(MyAppRootComponent, undefined, { url, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+export function render(url: string, request?: Request): Promise<RenderedPage> {
+  return renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }`
 };
 

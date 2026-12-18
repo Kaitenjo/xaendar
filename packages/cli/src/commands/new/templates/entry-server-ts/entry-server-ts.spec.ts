@@ -15,7 +15,7 @@ describe('entryServerTs()', () => {
     expect(content).toContain('import type { RenderedPage } from \'@xaendar/common\';');
     expect(content).toContain('const { renderPage } = await import(\'@xaendar/ssr\');');
     expect(content).toContain('const { MyAppRootComponent } = await import(\'./my-app-root/my-app-root.xd.component\');');
-    expect(content).toContain('export function render(url: string): Promise<RenderedPage> {\n  return renderPage(MyAppRootComponent, undefined, { url, signal: AbortSignal.timeout(RENDER_TIMEOUT) });\n}');
+    expect(content).toContain('export function render(url: string, request?: Request): Promise<RenderedPage> {\n  return renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });\n}');
   });
 
   it('gives up on a page after a timeout, so that a request never answered holds nothing', () => {

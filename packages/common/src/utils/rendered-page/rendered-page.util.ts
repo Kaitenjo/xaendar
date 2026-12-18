@@ -57,6 +57,10 @@ export type RenderedPage = {
    */
   readonly location?: string;
   /**
+   * Headers of the response, by name: the server answering the page sends them, a prerendered page has none.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
+  /**
    * The title of the page, written in place of the `<title>` of the template.
    */
   readonly title?: string;
@@ -106,6 +110,39 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
  * @param page - The page.
  * @returns `true` when the response is a redirection to `page.location`.
  */
+/**
+ * Makes the `Request` of the Fetch API a server gives `renderPage` (its `request` option) from the request of Node it
+ * answers: the URL rendered on the host the client names (`localhost` without a valid one) and its headers, a
+ * repeated one with each of its values. The guards and the preloads of `@xaendar/router` then read its cookies and
+ * its headers. It has no body: a page is rendered for a `GET`.
+ *
+ * @param url - The path of the page with its query, as `toSameOriginPath` gives it.
+ * @param headers - The headers of the request, as `IncomingMessage.headers` of Node holds them.
+ * @returns The request.
+ *
+ * @example
+ * ```ts
+ * const url = toSameOriginPath(request.url ?? '/');
+ * const page = await render(url, toPageRequest(url, request.headers));
+ * ```
+ */
+export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>): Request {
+  const list = new Headers();
+  for (const name of Object.keys(headers)) {
+    const value = headers[name];
+    // The pseudo-headers of HTTP/2 (`:path`) are no header of a request
+    if (value !== undefined && !name.startsWith(':')) {
+      for (const one of typeof value === 'string' ? [value] : value) {
+        list.append(name, one);
+      }
+    }
+  }
+
+  // The host is the one the client names, read as a host only: never what gives the URL another path
+  const origin = URL.parse(`http://${list.get('host') ?? ''}`)?.origin ?? 'http://localhost';
+  return new Request(new URL(url, origin), { headers: list });
+}
+
 export function isRedirectPage(page: RenderedPage): page is RenderedPage & { readonly location: string } {
   return page.location !== undefined && page.status !== undefined && page.status >= 300 && page.status < 400;
 }

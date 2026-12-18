@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -217,6 +217,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | ((context: TitleContext) => string);',
         '  readonly status?: number;',
+        '  readonly headers?: Readonly<Record<string, string>>;',
         '  readonly meta?: RouteMeta;',
         '  readonly redirectTo?: never;',
         '};'
@@ -283,6 +284,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly status?: number'
         },
         {
+          name: 'headers',
+          group: 'properties',
+          signature: 'readonly headers?: Readonly<Record<string, string>>'
+        },
+        {
           name: 'meta',
           group: 'properties',
           signature: 'readonly meta?: RouteMeta'
@@ -312,8 +318,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: never;',
         '  readonly preloadOn?: never;',
         '  readonly errorComponent?: never;',
+        '  readonly status?: RedirectStatus;',
         '  readonly title?: never;',
-        '  readonly status?: never;',
+        '  readonly headers?: never;',
         '  readonly meta?: never;',
         '};'
       ].join('\n'),
@@ -332,6 +339,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'redirectTo',
           group: 'properties',
           signature: 'readonly redirectTo: string'
+        },
+        {
+          name: 'status',
+          group: 'properties',
+          signature: 'readonly status?: RedirectStatus'
         }
       ],
       usage: [
@@ -385,6 +397,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly route: Route;',
         '  readonly inject: GuardInject;',
         '  readonly signal: AbortSignal;',
+        '  readonly request: Request | undefined;',
         '};'
       ].join('\n'),
       members: [
@@ -437,6 +450,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'signal',
           group: 'properties',
           signature: 'readonly signal: AbortSignal'
+        },
+        {
+          name: 'request',
+          group: 'properties',
+          signature: 'readonly request: Request | undefined'
         }
       ],
       usage: [
@@ -469,7 +487,8 @@ export const ROUTER_API: ApiPackage = {
         'type RedirectCommand = {',
         '  readonly path: string;',
         '  readonly options?: Pick<NavigateOptions, \'query\' | \'queryHandling\' | \'data\' | \'replace\'>;',
-        '};'
+        '  readonly status?: RedirectStatus;',
+        '} | ExternalRedirect;'
       ].join('\n'),
       members: [
         {
@@ -481,11 +500,48 @@ export const ROUTER_API: ApiPackage = {
           name: 'options',
           group: 'properties',
           signature: 'readonly options?: Pick<NavigateOptions, \'query\' | \'queryHandling\' | \'data\' | \'replace\'>'
+        },
+        {
+          name: 'status',
+          group: 'properties',
+          signature: 'readonly status?: RedirectStatus'
         }
       ],
       usage: [
         { key: 'login', snippets: [AUTH_GUARD] }
       ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'ExternalRedirect',
+      kind: 'type',
+      signature: [
+        'type ExternalRedirect = {',
+        '  readonly url: string;',
+        '  readonly status?: RedirectStatus;',
+        '};'
+      ].join('\n'),
+      members: [
+        {
+          name: 'url',
+          group: 'properties',
+          signature: 'readonly url: string'
+        },
+        {
+          name: 'status',
+          group: 'properties',
+          signature: 'readonly status?: RedirectStatus'
+        }
+      ],
+      usage: [
+        { key: 'provider', snippets: [EXTERNAL_REDIRECT] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RedirectStatus',
+      kind: 'type',
+      signature: 'type RedirectStatus = 301 | 302 | 303 | 307 | 308;',
       guides: ['patterns/router']
     },
     {

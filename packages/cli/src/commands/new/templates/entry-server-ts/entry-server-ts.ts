@@ -37,10 +37,12 @@ const RENDER_TIMEOUT = 10_000;
  * the \`base\` option, which the router reads the paths from.
  *
  * @param url - The path of the page, with its query string (\`/products/42?ref=mail\`), which the router renders.
+ * @param request - The request answered, which the guards and the preloads of the routes read (cookies, headers):
+ *   none when \`xd prerender\` renders the page.
  * @returns The page: its HTML, its status, its redirect and its title.
  */
-export function render(url: string): Promise<RenderedPage> {
-  return renderPage(${componentClassName}, undefined, { url, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+export function render(url: string, request?: Request): Promise<RenderedPage> {
+  return renderPage(${componentClassName}, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
 
 /*

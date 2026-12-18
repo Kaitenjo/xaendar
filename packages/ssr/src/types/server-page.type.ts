@@ -21,6 +21,15 @@ export type ServerPage = {
    */
   readonly signal: AbortSignal | undefined;
   /**
+   * The request the page answers, when the entry gives it (`RenderOptions.request`).
+   */
+  readonly request?: Request;
+  /**
+   * Headers of the response, by name (`Cache-Control`, `X-Robots-Tag`): `@xaendar/router` adds the ones of the routes
+   * shown, and the server answering the page sends them.
+   */
+  headers?: Record<string, string>;
+  /**
    * The status of the response, 200 when left `undefined`.
    */
   status?: number;

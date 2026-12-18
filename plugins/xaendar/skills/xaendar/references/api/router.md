@@ -21,6 +21,7 @@ type ViewRoute = {
   readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
   readonly title?: string | ((context: TitleContext) => string); // TitleContext: { params, query, preloaded }
   readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
+  readonly headers?: Readonly<Record<string, string>>;     // response headers on the server ('Cache-Control'), the innermost route winning
   readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
 };
 type RedirectRoute = {
@@ -56,7 +57,10 @@ type GuardResult = boolean | string | RedirectCommand
 type RedirectCommand = {
   readonly path: string;
   readonly options?: Pick<NavigateOptions, 'query' | 'queryHandling' | 'data' | 'replace'>;
-}
+  readonly status?: RedirectStatus;                        // of the response on the server, 302 by default
+} | ExternalRedirect
+type ExternalRedirect = { readonly url: string; readonly status?: RedirectStatus }  // out of the application: absolute http(s) URL
+type RedirectStatus = 301 | 302 | 303 | 307 | 308
 type GuardContext = {
   readonly url: string;                                    // '/admin/logs?x=1#top', from the root of the application
   readonly path: string;                                   // '/admin/logs'
@@ -68,6 +72,7 @@ type GuardContext = {
   readonly route: Route;                                   // the route the guard is declared on
   readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers
   readonly signal: AbortSignal;                            // aborted when a newer navigation supersedes this one
+  readonly request: Request | undefined;                   // on the server, the request rendered (renderPage's options.request); undefined in the browser
 }
 ```
 
@@ -79,6 +84,9 @@ Guards are plain functions in arrays on the routes: no classes, no DI decorators
 - Order: `canMatch` during the match, then `canDeactivate` of the routes left, then `canActivate` of the routes entered. A change of the query or the fragment alone calls no guard; `force: true` and reloads call every guard again (the routes left and entered being all of them).
 - A redirect is guarded again as a navigation of its own, up to 10 redirects: then `navigate` rejects with an `Error` naming the chain. A guard's target string drops the `data` of the navigation; `RedirectCommand.options.data` sets it. The redirect replaces the history entry when `options.replace` asks for it, or the navigation guarded did.
 - `context.inject(Token, { optional?, merge? })` injects the values of the root (`provideRoot`) only, at any time, after an `await` too. Never call `inject(token)` of `@xaendar/di` in a guard (it throws: it works only while a provider creates a value), and never expect the providers of an element (`@Provide`): the router, not an element, calls the guard.
+- On the server `context.request` is the Fetch `Request` being rendered (cookies, headers), when the entry gives it to `renderPage` (`{ url, request, signal }`, as the generated `entry-server.ts` does); `undefined` in the browser. Read what depends on the request from it, never from a root provider: on a server `provideRoot` runs once per process, so a root value is shared by every request.
+- A redirect out of the application is the command `{ url }` (`ExternalRedirect`: an absolute `http:`/`https:` URL, an identity provider, a path the server answers written with its origin), never a string nor a `path`, which stay paths of the application whatever they hold (a `returnTo` taken from the query is no open redirect). The server answers the redirection; the browser navigates the document there and `navigate` resolves `'redirected'`; another URL fails the navigation with a `TypeError`. `status` (of a command, of a `redirectTo` route: `{ path: 'old', redirectTo: '/new', status: 301 }`) is the status of the server's response, 302 by default; several redirects in a row keep one only when they all ask for the same.
+- `headers` of a route are sent with its page by the server (`{ 'Cache-Control': 'private, no-store' }`): every route shown, the innermost winning; none for an error page, a redirect or a navigation refused.
 - `context.signal` aborts when another navigation starts before the guard answers: the router ignores its answer; pass it to `fetch` to cancel the request.
 - What a guard throws (or its promise rejects with) rejects the `navigate`; for a link, it is reported with `reportError`.
 

@@ -242,6 +242,27 @@ customElements.define('ex-home-link', HomeLink);`
 /**
  * The snippet `auth.guard.ts`, shown by the API reference of router.
  */
+export const EXTERNAL_REDIRECT: SourceFile = {
+  name: 'session.guard.ts',
+  lang: 'ts',
+  code: `import type { CanActivate } from '@xaendar/router';
+
+/**
+ * Lets in the requests carrying a session, else sends the document to the identity provider.
+ * In the routes: { path: 'account', component: AccountPageComponent, canActivate: [hasSession], headers: { 'Cache-Control': 'private, no-store' } }
+ */
+export const hasSession: CanActivate = ({ request, url }) => {
+  // On the server, the request being rendered: its cookies and headers. undefined in the browser, which sends the cookie itself
+  const cookie = request ? request.headers.get('cookie') ?? '' : document.cookie;
+  if (/(^|; )session=/.test(cookie)) {
+    return true;
+  }
+  // Out of the application: only a command a guard writes, never a string, which stays a path of the application
+  return { url: \`https://id.example.com/login?return=\${encodeURIComponent(url)}\` };
+};
+`
+};
+
 export const AUTH_GUARD: SourceFile = {
   name: 'auth.guard.ts',
   lang: 'ts',
@@ -652,9 +673,9 @@ const { AppComponent } = await import('./app/app.xd.component');
 await provideRoot(provideRouter(routes, withGuards()));
 defineRouterOutlet();
 
-export function render(url: string): Promise<RenderedPage> {
+export function render(url: string, request?: Request): Promise<RenderedPage> {
   // html, status (302, 403, 404, 500 or the status of the route), location of a redirect, title of the route
-  return renderPage(AppComponent, undefined, { url, signal: AbortSignal.timeout(10_000) });
+  return renderPage(AppComponent, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
 }
 
 // Read by xd prerender with "prerender": true

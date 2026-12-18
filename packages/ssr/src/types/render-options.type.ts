@@ -15,6 +15,11 @@ export type RenderOptions = {
    */
   readonly base?: string;
   /**
+   * The request the page answers, as a `Request` of the Fetch API: the guards and the preloads of `@xaendar/router`
+   * receive it (`request` of their context), for its cookies and its headers. The page keeps it for its rendering only.
+   */
+  readonly request?: Request;
+  /**
    * The transfer state of the page: values the server gives the browser, by key, such as the data the entry fetched to
    * render the page, so that the browser starts from them without fetching them again. The components read them with
    * `getTransferState(key)` on both sides. They are written into the page as JSON, which carries `undefined`, `NaN`,

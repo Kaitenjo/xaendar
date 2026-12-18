@@ -97,12 +97,12 @@ export async function renderPage<Component extends CustomElement>(component: Con
   const signal = options?.signal;
   // An aborted request runs no code of the components
   signal?.throwIfAborted();
-  const page: ServerPage = { url: options?.url, base: options?.base ?? '/', signal, state: {} };
+  const page: ServerPage = { url: options?.url, base: options?.base ?? '/', signal, request: options?.request, state: {} };
   const runtime = _createServerRuntime(state, nonce, page);
   try {
     const written = writePage(component, inputs, state, nonce, runtime, page, signal);
     const html = await (signal ? untilAborted(written, signal) : written);
-    return { html, status: page.status ?? 200, location: page.location, title: page.title, lang: page.lang, links: page.links, meta: page.meta };
+    return { html, status: page.status ?? 200, location: page.location, headers: page.headers, title: page.title, lang: page.lang, links: page.links, meta: page.meta };
   } finally {
     // The parts still waiting (the page failed, or its signal aborted) render nothing from now on: nothing would dispose of what they create
     runtime.ended = true;

@@ -79,8 +79,8 @@ const documents = new Array<ServerDocument>();
  *   options of the router.
  * @returns The document, its page and its router.
  */
-async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, providers?: readonly unknown[], features?: readonly RouterFeature[], routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
-  const served: ServerPage = { url, base: options.base ?? '/', signal: options.signal, state: {}, status: options.status };
+async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, request?: Request, headers?: Record<string, string>, providers?: readonly unknown[], features?: readonly RouterFeature[], routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
+  const served: ServerPage = { url, base: options.base ?? '/', signal: options.signal, request: options.request, state: {}, status: options.status, headers: options.headers };
   const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
   documents.push(document);
   // each page is its own request: the root gets the providers of its table
@@ -200,6 +200,70 @@ describe('Router on the server', () => {
 
   it('rejects with the error of a route without error page', async () => {
     await expect(render('/crash')).rejects.toThrow('crash');
+  });
+
+  it('answers the status a redirect route or a guard gives, the default one for redirects that differ', async () => {
+    const routes: Route[] = [
+      { path: 'moved', redirectTo: '/new', status: 301 },
+      { path: 'twice', redirectTo: '/moved', status: 301 },
+      { path: 'mixed', redirectTo: '/moved', status: 308 },
+      { path: 'guarded', component: User, canActivate: [() => ({ path: '/new', status: 307 })] },
+      { path: 'plain', component: User, canActivate: [() => '/moved'] },
+      { path: 'new', component: Home }
+    ];
+    expect((await render('/moved', { routes })).page).toMatchObject({ status: 301, location: '/new' });
+    expect((await render('/twice', { routes })).page).toMatchObject({ status: 301, location: '/new' });
+    expect((await render('/mixed', { routes })).page).toMatchObject({ status: 302, location: '/new' });
+    expect((await render('/guarded', { routes })).page).toMatchObject({ status: 307, location: '/new' });
+    expect((await render('/plain', { routes })).page).toMatchObject({ status: 302, location: '/new' });
+  });
+
+  it('answers a redirect out of the application a guard asks for, with its origin', async () => {
+    const routes: Route[] = [
+      { path: 'sso', component: User, canActivate: [({ url }) => ({ url: `https://id.example.com/login?return=${encodeURIComponent(url)}`, status: 303 })] },
+      { path: 'legacy', component: User, canActivate: [() => ({ url: 'http://localhost/elsewhere' })] },
+      { path: 'script', component: User, errorComponent: Failed, canActivate: [() => ({ url: 'javascript:alert(1)' })] },
+      { path: 'relative', component: User, canActivate: [() => ({ url: '/login' })] }
+    ];
+    const sso = await render('/shop/sso?x=1', { routes, base: '/shop/' });
+    expect(sso.page).toMatchObject({ status: 303, location: 'https://id.example.com/login?return=%2Fsso%3Fx%3D1' });
+    expect(sso.router[VIEWS]()).toEqual([]);
+    expect((await render('/shop/legacy', { routes, base: '/shop/' })).page).toMatchObject({ status: 302, location: 'http://localhost/elsewhere' });
+    await expect(render('/script', { routes })).rejects.toThrow('a guard redirects out of the application to an absolute http: or https: URL, not "javascript:alert(1)"');
+    await expect(render('/relative', { routes })).rejects.toThrow(TypeError);
+  });
+
+  it('gives the guards and the preloads the request of the page', async () => {
+    const seen = new Array<Request | undefined>();
+    const routes: Route[] = [{
+      path: 'account',
+      component: User,
+      canActivate: [({ request }) => (seen.push(request), /(^|; )session=/.test(request?.headers.get('cookie') ?? '') || '/login')],
+      preload: { user: ({ request }) => (seen.push(request), 'Ada') }
+    }, { path: 'login', component: Home }];
+    const request = new Request('http://localhost/account', { headers: { cookie: 'theme=dark; session=1' } });
+    expect((await render('/account', { routes, request })).page.status).toBe(200);
+    expect(seen).toEqual([request, request]);
+    expect((await render('/account', { routes })).page).toMatchObject({ status: 302, location: '/login' });
+  });
+
+  it('adds the headers of the routes shown to the ones of the page, the innermost winning and the entry keeping its own', async () => {
+    const routes: Route[] = [
+      { path: 'docs', headers: { 'Cache-Control': 'max-age=60', Vary: 'Cookie' }, children: [
+        { path: 'draft', component: User, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } },
+        { path: 'plain', component: User },
+        { path: 'broken', component: User, errorComponent: Failed, headers: { 'Cache-Control': 'max-age=60' }, preload: { value: () => {
+          throw new Error('down');
+        } } },
+        { path: 'closed', component: User, canActivate: [() => false] }
+      ] },
+      { path: '', component: Home }
+    ];
+    expect((await render('/docs/draft', { routes })).page.headers).toEqual({ 'Cache-Control': 'no-store', Vary: 'Cookie', 'X-Robots-Tag': 'noindex' });
+    expect((await render('/docs/plain', { routes, status: 203, headers: { Vary: 'Accept' } })).page).toMatchObject({ status: 203, headers: { 'Cache-Control': 'max-age=60', Vary: 'Accept' } });
+    expect((await render('/', { routes })).page.headers).toBeUndefined();
+    expect((await render('/docs/broken', { routes })).page.headers).toBeUndefined();
+    expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
   });
 
   it('keeps the status and the location the entry set', async () => {

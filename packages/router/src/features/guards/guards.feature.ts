@@ -9,7 +9,7 @@ import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { matchGuarded, Redirection } from '../../utils/match/match.utils';
+import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 
@@ -85,10 +85,12 @@ function guarded(Base: typeof Router): typeof Router {
         return super._serve(page, url);
       }
 
-      const result = await attempt(() => this._decide(this._run('initial', false, page.signal ?? new AbortController().signal), url, undefined));
+      const run = this._run('initial', false, page.signal ?? new AbortController().signal);
+      const result = await attempt(() => this._decide(run, url, undefined));
       if (result !== BLOCKED && result.redirected) {
-        page.status ??= 302;
-        page.location ??= `${result.url.pathname}${result.url.search}${result.url.hash}`;
+        page.status ??= run.status ?? 302;
+        // a redirect out of the application, which only a guard asks for, keeps its origin
+        page.location ??= this._pathOf(result.url) === undefined ? result.url.href : `${result.url.pathname}${result.url.search}${result.url.hash}`;
         return undefined;
       }
 
@@ -409,7 +411,8 @@ function guarded(Base: typeof Router): typeof Router {
         navigationType: run.type,
         route,
         inject: this._inject,
-        signal: run.signal
+        signal: run.signal,
+        request: this._server?.request
       });
     }
 
@@ -502,7 +505,7 @@ function guarded(Base: typeof Router): typeof Router {
       const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
       return andThen(matched, match => {
         if (match instanceof Redirection) {
-          return this._redirect(run, url, data, match.target, match.static);
+          return this._redirect(run, url, data, match.target, match.static, match.status);
         }
 
         const { records, params } = match;
@@ -670,12 +673,20 @@ function guarded(Base: typeof Router): typeof Router {
      * @param data - Its data, kept by a `redirectTo`.
      * @param target - The target: a `redirectTo` with its parameters, or what a guard answered.
      * @param isStatic - Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data.
-     * @returns What the guards of the target answer.
+     * @param status - The status of the response redirecting, the one of a `redirectTo` route.
+     * @returns What the guards of the target answer, or the redirect out of the application a guard asked for.
      * @throws {Error} After too many redirects.
      */
-    protected _redirect(run: Run, url: URL, data: unknown, target: string | RedirectCommand, isStatic: boolean): MaybeAsync<Allowed | typeof BLOCKED> {
+    protected _redirect(run: Run, url: URL, data: unknown, target: string | RedirectCommand, isStatic: boolean, status?: number): MaybeAsync<Allowed | typeof BLOCKED> {
       const { hops } = run;
       hops.push(this._pathOf(url)! + url.search);
+      // redirects of different statuses answer the default one: only what every hop says of the page holds for the last
+      status ??= typeof target === 'string' ? undefined : target.status;
+      run.status = hops.length === 1 || run.status === status ? status : undefined;
+      if (typeof target !== 'string' && target.url !== undefined) {
+        return this._leave(run, target.url);
+      }
+
       let next: URL;
       let nextData: unknown;
       try {
@@ -702,6 +713,25 @@ function guarded(Base: typeof Router): typeof Router {
       }
 
       return this._decide(run, next, nextData);
+    }
+
+
+    /**
+     * Makes the answer of a guard redirecting out of the application: a navigation redirected to that URL, showing no
+     * route, which the browser loads and the server answers.
+     *
+     * @param run - The guarding.
+     * @param target - The URL the guard gave.
+     * @returns The answer.
+     * @throws {TypeError} For an URL that is not an absolute `http:` or `https:` one, as the error of the routes.
+     */
+    protected _leave(run: Run, target: string): Allowed {
+      const url = URL.parse(target);
+      if (!url || !/^https?:$/.test(url.protocol)) {
+        throw new Blamed(undefined, new TypeError(`@xaendar/router: a guard redirects out of the application to an absolute http: or https: URL, not ${JSON.stringify(target)}`), {});
+      }
+
+      return { url, data: undefined, match: NO_MATCH, preloads: NO_PRELOADS, force: false, redirected: true, replace: run.replace };
     }
 
   };

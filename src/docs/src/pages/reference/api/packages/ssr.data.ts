@@ -82,7 +82,7 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n};',
+      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
       members: [
         {
           name: 'url',
@@ -112,6 +112,11 @@ export const SSR_API: ApiPackage = {
           group: 'properties',
           signature: 'readonly signal?: AbortSignal',
           snippets: [ENTRY_SERVER]
+        },
+        {
+          name: 'request',
+          group: 'properties',
+          signature: 'readonly request?: Request'
         }
       ],
       guides: ['tools/ssr/transfer-state', 'tools/ssr/hydration']
@@ -123,8 +128,10 @@ export const SSR_API: ApiPackage = {
   readonly url: string | undefined;
   readonly base: string;
   readonly signal: AbortSignal | undefined;
+  readonly request?: Request;
   status?: number;
   location?: string;
+  headers?: Record<string, string>;
   title?: string;
   lang?: string;
   links?: readonly PageLink[];
@@ -135,8 +142,10 @@ export const SSR_API: ApiPackage = {
         { name: 'url', group: 'properties', signature: 'readonly url: string | undefined' },
         { name: 'base', group: 'properties', signature: 'readonly base: string' },
         { name: 'signal', group: 'properties', signature: 'readonly signal: AbortSignal | undefined' },
+        { name: 'request', group: 'properties', signature: 'readonly request?: Request' },
         { name: 'status', group: 'properties', signature: 'status?: number' },
         { name: 'location', group: 'properties', signature: 'location?: string' },
+        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string>' },
         { name: 'title', group: 'properties', signature: 'title?: string' },
         { name: 'lang', group: 'properties', signature: 'lang?: string' },
         { name: 'links', group: 'properties', signature: 'links?: readonly PageLink[]' },

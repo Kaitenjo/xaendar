@@ -128,16 +128,16 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    or a field read only by the feature it belongs to, nothing added to the base class unless stated:
    - **High.** ☑ Preloads depending on the query (`preloadOn` of a route: the keys its preloads read, or `true`, run
      again when they change, its element kept and no guard called). ☑ Running the
-     preloads again in place after a mutation, the elements kept (`router.refresh()`). The request on the server (cookies
+     preloads again in place after a mutation, the elements kept (`router.refresh()`). ☑ The request on the server (cookies
      and headers reaching the guards and preloads through `renderPage` and the `GuardContext`, with the generated
-     `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); a
+     `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); ☑ a
      redirect out of the application as an explicit command of a guard (SSO, OAuth: never a string, which `_resolve`
      keeps refusing, a 302 on the server); the query as a writable state (a function over `navigate`: updates of one
      task merged, defaults left out, parsing, `replace` keeping the scroll).
    - **Medium, small.** Paths of the base left to the server (a route declared external: `/logout`,
      `/auth/callback`, which show the page not found today unless the application has a `<base href>`); relative
      targets (`./`, `../`) for a layout that does not know its prefix; the rest of a `**` as a parameter, usable in
-     `redirectTo`; the status of a redirect on the server (301, 308); response headers per route; ☑ cancelling the navigation in progress
+     `redirectTo`; ☑ the status of a redirect on the server (301, 308); ☑ response headers per route; ☑ cancelling the navigation in progress
      (`router.cancel()`); a lazy chunk gone after a deployment loading the document again; the title of a route
      without one and of an error page (the previous page's stays today); the fragment of the first URL in an
      application not rendered on the server; the active state of `@@routerLink` by query or fragment; unsaved

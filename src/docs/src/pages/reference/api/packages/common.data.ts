@@ -158,6 +158,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly html: string;
   readonly status?: number;
   readonly location?: string;
+  readonly headers?: Readonly<Record<string, string>>;
   readonly title?: string;
   readonly lang?: string;
   readonly links?: readonly PageLink[];
@@ -197,6 +198,12 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       name: 'toRenderedPage',
       kind: 'function',
       signature: 'function toRenderedPage(value: string | RenderedPage): RenderedPage'
+    },
+    {
+      name: 'toPageRequest',
+      kind: 'function',
+      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>): Request',
+      guides: ['tools/ssr/deployment']
     },
     {
       name: 'isRedirectPage',

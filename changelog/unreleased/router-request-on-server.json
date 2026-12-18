@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "ssr",
+    "common",
+    "cli",
+    "build-tools"
+  ],
+  "en": "On the server the guards and the preloads read the request being rendered (`context.request`: its cookies and headers), which `renderPage` takes as `options.request`; `toPageRequest(url, headers)` of `@xaendar/common` makes it from the headers of Node, as the dev server and the `server.ts` of `xd new --ssr` now do. In a project created before, add the `request` parameter to `render` in `src/entry-server.ts` and pass it from `server.ts`.",
+  "it": "Sul server le guard e i preload leggono la richiesta che viene renderizzata (`context.request`: i suoi cookie e header), che `renderPage` riceve come `options.request`; `toPageRequest(url, headers)` di `@xaendar/common` la crea dagli header di Node, come fanno ora il dev server e il `server.ts` di `xd new --ssr`. In un progetto creato prima, aggiungi il parametro `request` a `render` in `src/entry-server.ts` e passalo da `server.ts`."
+}

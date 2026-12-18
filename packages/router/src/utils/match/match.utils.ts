@@ -43,16 +43,22 @@ export class Redirection {
    * Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data of the navigation.
    */
   public readonly static: boolean;
+  /**
+   * The status of the response redirecting, on the server: the one of the route or of the command, `undefined` for 302.
+   */
+  public readonly status: number | undefined;
 
   /**
    * Creates a redirect.
    *
    * @param target - The target.
    * @param isStatic - Whether it comes from a `redirectTo`.
+   * @param status - The status of the response redirecting.
    */
-  constructor(target: string | RedirectCommand, isStatic: boolean) {
+  constructor(target: string | RedirectCommand, isStatic: boolean, status?: number) {
     this.target = target;
     this.static = isStatic;
+    this.status = status;
   }
 }
 
@@ -184,7 +190,7 @@ function enter(walk: Walk, record: RouteRecord, end: number): MaybeAsync<boolean
   if (record.redirectTo !== undefined) {
     const params = paramsOf(walk);
     const target = record.redirectTo.replace(/(^|\/):([^/?#]+)/g, (_, slash: string, name: string) => slash + encodeURIComponent(params[name] ?? ''));
-    return new Redirection(target, true);
+    return new Redirection(target, true, record.route.status);
   }
 
   if (!record.children.length) {

@@ -19,9 +19,17 @@ export type ServerPage = {
    */
   readonly signal: AbortSignal | undefined;
   /**
+   * The request the page answers, when the entry of the server gives it.
+   */
+  readonly request?: Request;
+  /**
    * The status of the response.
    */
   status?: number;
+  /**
+   * Headers of the response, by name.
+   */
+  headers?: Record<string, string>;
   /**
    * The URL a redirection goes to.
    */

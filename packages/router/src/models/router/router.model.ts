@@ -376,6 +376,10 @@ export type Run = {
    * Whether the navigation, once redirected, replaces the current history entry.
    */
   replace: boolean;
+  /**
+   * The status of the response redirecting, on the server: the one its redirects all give, `undefined` for 302.
+   */
+  status?: number;
 };
 
 /**

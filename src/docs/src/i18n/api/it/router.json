@@ -139,7 +139,8 @@
       "errorComponent": "<p>La classe dell’elemento mostrato al posto della route, e delle route annidate, quando una loro guard, un preload o un caricamento lancia un errore: la navigazione arriva al suo URL e l’elemento legge <code>router.error()</code>. Vince la route più interna che ne dichiara uno, dalla route che fallisce verso l’esterno; altrimenti quello di <a href=\"/it/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>; altrimenti la navigazione fallisce. Una route senza <code>component</code> lo mostra nell’outlet usato dalle sue route annidate.</p>",
       "title": "<p>Il titolo della pagina, scritto in <code>document.title</code> una volta mostrata: una stringa, o una funzione del <a href=\"/it/reference/api/router/TitleContext\"><code>TitleContext</code></a> (i parametri, la query, i valori precaricati). Vince la route più interna che ne dichiara uno.</p>",
       "status": "<p>Lo status della risposta della pagina renderizzata sul server: <code>404</code> per una route <code>**</code> che mostra una pagina non trovata, <code>410</code> per una pagina rimossa. Vince la route più interna che ne dichiara uno; <code>200</code> di default. Un redirect risponde <code>302</code>, una guard che rifiuta <code>403</code>, una pagina d’errore <code>404</code> per <a href=\"/it/reference/api/router/notFound\"><code>notFound()</code></a> e <code>500</code> per un altro errore. Il browser non lo legge mai.</p>",
-      "meta": "<p>Dati che la route porta per l’applicazione, mai letti dal router: un breadcrumb, dei ruoli, un layout. Tipizzati estendendo <a href=\"/it/reference/api/router/RouteMeta\"><code>RouteMeta</code></a>, letti da <code>router.matches()</code>.</p>"
+      "meta": "<p>Dati che la route porta per l’applicazione, mai letti dal router: un breadcrumb, dei ruoli, un layout. Tipizzati estendendo <a href=\"/it/reference/api/router/RouteMeta\"><code>RouteMeta</code></a>, letti da <code>router.matches()</code>.</p>",
+      "headers": "<p>Gli header della risposta della pagina renderizzata sul server, come <code>Cache-Control</code> o <code>X-Robots-Tag</code>: quelli di ogni route mostrata, la più interna vince per un nome dichiarato due volte; quelli che imposta l’entry server vincono su di essi. Nessuno per una pagina d’errore, un redirect o una navigazione rifiutata. Il browser non li legge mai.</p>"
     },
     "usage": {
       "table": {
@@ -166,7 +167,8 @@
     "members": {
       "path": "<p>I segmenti riconosciuti, come per una <a href=\"/it/reference/api/router/ViewRoute\"><code>ViewRoute</code></a>, tutto il percorso rimasto: <code>:name</code> per un parametro, dato a <code>redirectTo</code>.</p>",
       "canMatch": "<p>Chiamate in ordine prima del redirect: <code>false</code> fa provare al router le route successive.</p>",
-      "redirectTo": "<p>Il percorso verso cui navigare invece, dalla radice dell’applicazione: i suoi segmenti <code>:name</code> prendono i parametri riconosciuti, codificati (<code>'/users/:id'</code>). Mantiene la query, il frammento e i dati della navigazione, a meno che abbia una query o un frammento propri.</p>"
+      "redirectTo": "<p>Il percorso verso cui navigare invece, dalla radice dell’applicazione: i suoi segmenti <code>:name</code> prendono i parametri riconosciuti, codificati (<code>'/users/:id'</code>). Mantiene la query, il frammento e i dati della navigazione, a meno che abbia una query o un frammento propri.</p>",
+      "status": "<p>Lo status della risposta che reindirizza, sul server (vedi <a href=\"/it/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>): <code>301</code> o <code>308</code> per un percorso spostato per sempre, <code>302</code> di default. Con più redirect di fila la risposta tiene uno status solo quando tutti chiedono lo stesso. Il browser non lo legge mai.</p>"
     },
     "usage": {
       "examples": {
@@ -218,7 +220,8 @@
       "navigationType": "<p>Il tipo della navigazione, come lo dice la Navigation API (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), e <code>'initial'</code> per l’URL su cui si apre la pagina.</p>",
       "route": "<p>La route su cui la guard è dichiarata, come scritta nella tabella.</p>",
       "inject": "<p>Inietta un valore dato dalla radice del documento (<code>provideRoot</code>), in qualsiasi momento, anche dopo un <code>await</code> (vedi <a href=\"/it/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Mai i provider di un elemento: una guard è chiamata dal router, non da un elemento. Non chiamare mai <code>inject(token)</code> di <code>@xaendar/di</code> in una guard: funziona solo mentre un provider crea un valore, e lì lancia un errore.</p>",
-      "signal": "<p>Annullato quando una navigazione più recente sostituisce questa prima che la guard risponda: il router ignora allora la sua risposta. Passalo a una <code>fetch</code> per fermarla.</p>"
+      "signal": "<p>Annullato quando una navigazione più recente sostituisce questa prima che la guard risponda: il router ignora allora la sua risposta. Passalo a una <code>fetch</code> per fermarla.</p>",
+      "request": "<p>Sul server, la richiesta che viene renderizzata, come l’entry la passa a <code>renderPage</code> (<code>options.request</code>): i suoi cookie e i suoi header, per decidere per l’utente che chiede. <code>undefined</code> nel browser, e sul server quando l’entry non ne passa. Un valore che dipende dalla richiesta si legge da qui, mai da un provider della root: su un server la root è creata una volta per processo.</p>"
     },
     "usage": {
       "injecting": {
@@ -237,10 +240,11 @@
   },
   "RedirectCommand": {
     "summary": "Un redirect chiesto da una guard, con le opzioni della navigazione.",
-    "description": "<p>La destinazione e le opzioni <code>query</code>, <code>queryHandling</code>, <code>data</code> e <code>replace</code> di <a href=\"/it/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. Una risposta stringa lascia cadere i dati della navigazione; <code>options.data</code> imposta i dati del redirect. Il redirect sostituisce la voce della cronologia quando <code>replace</code> lo chiede, o quando lo faceva la navigazione protetta.</p>",
+    "description": "<p>La destinazione e le opzioni <code>query</code>, <code>queryHandling</code>, <code>data</code> e <code>replace</code> di <a href=\"/it/reference/api/router/NavigateOptions\"><code>NavigateOptions</code></a>. Una risposta stringa lascia cadere i dati della navigazione; <code>options.data</code> imposta i dati del redirect. Il redirect sostituisce la voce della cronologia quando <code>replace</code> lo chiede, o quando lo faceva la navigazione protetta. Un comando con <code>url</code> al posto di <code>path</code> è un <a href=\"/it/reference/api/router/ExternalRedirect\"><code>ExternalRedirect</code></a>, fuori dall’applicazione.</p>",
     "members": {
       "path": "<p>La destinazione: un percorso dalla radice dell’applicazione, oppure una query (<code>?…</code>) o un frammento (<code>#…</code>) dell’URL protetto.</p>",
-      "options": "<p>La query aggiunta e la sua gestione, i dati del redirect, e se sostituisce la voce corrente della cronologia.</p>"
+      "options": "<p>La query aggiunta e la sua gestione, i dati del redirect, e se sostituisce la voce corrente della cronologia.</p>",
+      "status": "<p>Lo status della risposta che reindirizza, sul server: <code>302</code> di default (vedi <a href=\"/it/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
     },
     "usage": {
       "login": {
@@ -248,6 +252,24 @@
         "body": "<p>L’URL protetto viaggia nella query della pagina di login, che vi torna una volta autenticati.</p>"
       }
     }
+  },
+  "ExternalRedirect": {
+    "summary": "Un redirect fuori dall’applicazione chiesto da una guard: la pagina di un identity provider, un percorso a cui risponde il server.",
+    "description": "<p>Solo un comando scritto da una guard esce dall’applicazione: una risposta stringa e il <code>path</code> di un <code>RedirectCommand</code> restano percorsi dell’applicazione qualunque cosa contengano, così una destinazione presa dall’URL (<code>returnTo</code>) non è mai un open redirect. Sul server la risposta reindirizza lì, con il suo <code>Location</code>; nel browser il documento naviga lì e <code>router.navigate</code> si risolve con <code>'redirected'</code>. Nient’altro della navigazione viene eseguito: nessun’altra guard, nessun preload. Un URL non assoluto, o né <code>http:</code> né <code>https:</code>, fa fallire la navigazione con un <code>TypeError</code>, come una guard che lancia.</p>",
+    "members": {
+      "url": "<p>L’URL assoluto, <code>http:</code> o <code>https:</code>: un’altra origine, o un percorso di questa a cui risponde il server, scritto con la sua origine.</p>",
+      "status": "<p>Lo status della risposta che reindirizza, sul server: <code>302</code> di default (vedi <a href=\"/it/reference/api/router/RedirectStatus\"><code>RedirectStatus</code></a>).</p>"
+    },
+    "usage": {
+      "provider": {
+        "title": "Autenticarsi altrove",
+        "body": "<p>La guard legge la sessione dalla richiesta sul server, dal documento nel browser, e manda chi non ne ha all’identity provider.</p>"
+      }
+    }
+  },
+  "RedirectStatus": {
+    "summary": "Lo status di una risposta che reindirizza, sul server.",
+    "description": "<p><code>301</code> e <code>308</code> per una pagina spostata per sempre, che browser e crawler ricordano; <code>302</code>, il default, <code>303</code> e <code>307</code> per ora. <code>307</code> e <code>308</code> mantengono il metodo della richiesta. Letto solo sul server: nel browser un redirect è una navigazione.</p>"
   },
   "Preload": {
     "summary": "Carica un valore che serve a una route prima che la sua pagina sia mostrata: la navigazione lo attende.",

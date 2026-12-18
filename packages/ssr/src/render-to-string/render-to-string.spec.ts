@@ -836,7 +836,7 @@ describe('renderToString', () => {
     it('gives the page answering 200, without redirection nor title, when its code sets none', async () => {
       const page = await ssr.renderPage(GreetingElement);
 
-      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, title: undefined, lang: undefined, links: undefined, meta: undefined });
+      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, headers: undefined, title: undefined, lang: undefined, links: undefined, meta: undefined });
     });
 
     it('gives the initializers of the root the request on the document of the page, and answers what they set, joining their transfer state to the one of the options', async () => {
@@ -845,7 +845,8 @@ describe('renderToString', () => {
       const signal = new AbortController().signal;
       provideRoot([provideInitializer(owner => {
         const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
-        pages.push({ url: page.url, base: page.base, signal: page.signal });
+        pages.push({ url: page.url, base: page.base, signal: page.signal, request: page.request });
+        page.headers = { 'Cache-Control': 'no-store' };
         page.status = 302;
         page.location = '/shop/login';
         page.title = 'Login';
@@ -856,8 +857,10 @@ describe('renderToString', () => {
       })]);
 
       try {
-        const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', signal, state: { greeting: 'Hi' } });
-        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal }]);
+        const request = new Request('https://shop.example/shop/cart?step=2', { headers: { cookie: 'session=1' } });
+        const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', request, signal, state: { greeting: 'Hi' } });
+        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal, request }]);
+        expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
         expect(page.status).toBe(302);
         expect(page.location).toBe('/shop/login');
         expect(page.title).toBe('Login');

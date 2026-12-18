@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "ssr",
+    "common",
+    "cli",
+    "build-tools"
+  ],
+  "en": "A `redirectTo` route and a redirect command take the `status` of the server's response (`301`, `302`, `303`, `307`, `308`; `302` by default), and a route declares the `headers` of the response of its page (`Cache-Control`, `X-Robots-Tag`), which `renderPage` gives as the `headers` of the page and the servers send.",
+  "it": "Una route `redirectTo` e un comando di redirect accettano lo `status` della risposta del server (`301`, `302`, `303`, `307`, `308`; `302` di default), e una route dichiara gli `headers` della risposta della sua pagina (`Cache-Control`, `X-Robots-Tag`), che `renderPage` restituisce come `headers` della pagina e che i server inviano."
+}
