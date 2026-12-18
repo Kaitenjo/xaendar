@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
+@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, TITLES, UNSAVED_CHANGES, UNSAVED_CHANGES_PAGE, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
 @import { ROUTED_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { THREE_APIS } from './router.snippets.ts'
 
@@ -172,6 +172,8 @@
 <docs-code snippet="{AUTH_GUARD}" />
 <p @@htmlTranslation(key="pages.patterns.router.guards.p4") />
 <docs-code snippet="{UNSAVED_CHANGES}" />
+<p @@htmlTranslation(key="pages.patterns.router.guards.unload") />
+<docs-code snippet="{UNSAVED_CHANGES_PAGE}" />
 <p @@htmlTranslation(key="pages.patterns.router.guards.p5") />
 <docs-code snippet="{DASHBOARDS}" />
 <p @@htmlTranslation(key="pages.patterns.router.guards.p6") />

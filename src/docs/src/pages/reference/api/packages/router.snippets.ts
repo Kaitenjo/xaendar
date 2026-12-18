@@ -364,6 +364,52 @@ export const unsavedChanges: CanDeactivate<EditorPageComponent> = async (editor,
 };
 
 /**
+ * The snippet of an editor page warning before the document unloads, shown by the guide of the router.
+ */
+export const UNSAVED_CHANGES_PAGE: SourceFile = {
+  name: 'editor-page.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, signal, WebComponent } from '@xaendar/core';
+
+@WebComponent({
+  selector: 'ex-editor-page',
+  templateUrl: './editor-page.xd.component.html'
+})
+export class EditorPageComponent extends CustomElement {
+  /**
+   * Whether the editor holds changes not saved yet: read by the canDeactivate guard too.
+   */
+  public readonly dirty = signal(false);
+
+  /**
+   * Asks the browser for its own confirmation: its text cannot be chosen, and nothing else can be shown or awaited here.
+   */
+  private readonly _warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+
+  /**
+   * Closing the tab, a reload, an URL typed or a link out of the application unload the document: no navigation of
+   * the router, so no guard. Listening only while there are changes keeps the page in the back/forward cache.
+   */
+  public onInit(): void {
+    this.effect(() => {
+      if (this.dirty()) {
+        addEventListener('beforeunload', this._warn);
+      } else {
+        removeEventListener('beforeunload', this._warn);
+      }
+    });
+  }
+
+  /**
+   * Left through the router, the guard answered: the document no longer warns.
+   */
+  public onDestroy(): void {
+    removeEventListener('beforeunload', this._warn);
+  }
+}`
+};
+
+/**
  * The snippet `app.routes.ts` with `canMatch`, shown by the API reference of router.
  */
 export const DASHBOARDS: SourceFile = {

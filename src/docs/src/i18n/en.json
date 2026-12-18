@@ -2698,7 +2698,8 @@
             "p1": "When every guard lets the navigation go at once, without redirect, it takes one <code>navigate</code> event, as without guards; a refusal or a redirect at once prevents it, the redirect then issued as a navigation of its own. When a guard answers with a promise, the router prevents the navigation, so the URL and the history never change while the guards run and no entry is added for a navigation refused, then issues it again once allowed: that one is a navigation by script, so its <code>sourceElement</code> and <code>userInitiated</code> are lost. A lazy route is loaded after the guards: a refused route never downloads its code.",
             "p2": "A back or forward the browser does not let prevent (without a user activation) shows its target in the address bar while the guards run; refused, the router takes it back to the entry shown; redirected, it replaces the entry with the target of the redirect.",
             "p3": "The first URL is guarded too, as <code>'initial'</code>: refused, it shows no route, so prefer a redirect (to a login page, say); redirected, it replaces the history entry; what a guard throws rejects <code>provideRoot</code>. Leaving the document, an URL typed or a link to another site, is not guarded: <code>beforeunload</code> is the application's."
-          }
+          },
+          "unload": "The guard covers the navigations of the router. Closing the tab, a reload, an URL typed or a link out of the application unload the document instead, where no guard runs: the page warns through <code>beforeunload</code>, listening only while it has changes, and the browser shows its own confirmation."
         },
         "preload": {
           "title": "Preloading the data",

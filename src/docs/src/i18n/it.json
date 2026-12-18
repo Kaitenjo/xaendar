@@ -2698,7 +2698,8 @@
             "p1": "Quando tutte le guard lasciano passare subito la navigazione, senza redirect, questa richiede un solo evento <code>navigate</code>, come senza guard; un rifiuto o un redirect immediato la impedisce, e il redirect parte come una navigazione a sé. Quando una guard risponde con una promise, il router impedisce la navigazione, così l’URL e la cronologia non cambiano mai mentre le guard sono in esecuzione e nessuna voce è aggiunta per una navigazione rifiutata, poi la emette di nuovo una volta permessa: quella è una navigazione da script, quindi il suo <code>sourceElement</code> e il suo <code>userInitiated</code> vanno persi. Una route lazy è caricata dopo le guard: una route rifiutata non scarica mai il suo codice.",
             "p2": "Un indietro o un avanti che il browser non permette di impedire (senza un’attivazione dell’utente) mostra la sua destinazione nella barra degli indirizzi mentre le guard sono in esecuzione; rifiutato, il router lo riporta alla voce mostrata; reindirizzato, sostituisce la voce con la destinazione del redirect.",
             "p3": "Anche il primo URL è protetto, come <code>'initial'</code>: rifiutato, non mostra nessuna route, quindi è meglio un redirect (verso una pagina di login, per esempio); reindirizzato, sostituisce la voce della cronologia; ciò che una guard lancia rifiuta <code>provideRoot</code>. Lasciare il documento, un URL digitato o un link verso un altro sito, non è protetto: <code>beforeunload</code> spetta all’applicazione."
-          }
+          },
+          "unload": "La guard copre le navigazioni del router. Chiudere la tab, un reload, un URL digitato o un link fuori dall’applicazione scaricano invece il documento, dove nessuna guard viene eseguita: la pagina avvisa tramite <code>beforeunload</code>, restando in ascolto solo finché ha modifiche, e il browser mostra la propria conferma."
         },
         "preload": {
           "title": "Precaricare i dati",

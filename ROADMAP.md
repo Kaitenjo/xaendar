@@ -140,8 +140,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `redirectTo`; ☑ the status of a redirect on the server (301, 308); ☑ response headers per route; ☑ cancelling the navigation in progress
      (`router.cancel()`); ☑ a lazy chunk gone after a deployment loading the document again (`withChunkReload()`); ☑ the title of a route
      without one and of an error page (the document's own, never the previous page's); ☑ the fragment of the first URL in an
-     application not rendered on the server; ☑ the active state of `@@routerLink` by query or fragment (`matchQuery`); unsaved
-     changes when the tab closes (a helper or a recipe over `beforeunload`); a richer head (JSON-LD, `dir`,
+     application not rendered on the server; ☑ the active state of `@@routerLink` by query or fragment (`matchQuery`); ☑ unsaved
+     changes when the tab closes (a recipe over `beforeunload` in the guide and the plugin); a richer head (JSON-LD, `dir`,
      `rel=preload`, `robots` of an error page, absolute URLs without writing the origin); the history as signals
      (`canGoBack` within the base, `back(fallback)`).
    - **Out of the runtime.** Checking the table in development or at build time (routes no path reaches after a

@@ -137,7 +137,15 @@ How it works on the Navigation API:
 - A guard answering with a promise: the router prevents the navigation, so the URL and the history never change while the guards run and no entry is added when they refuse; once allowed it issues the navigation again (same URL, `replace`, `data`, or the redirect). The navigation issued again is one of the script: its `sourceElement` and `userInitiated` are lost.
 - A back or forward the browser does not let prevent (no user activation): the address bar shows the target while the guards run; refused, the router takes it back (traverses to the entry shown, or replaces the entry when that one is gone); redirected, it replaces the entry with the redirect target.
 - The first URL is guarded too (`navigationType: 'initial'`, `from` being `/`): refused, it shows no route (prefer a redirect, to a login page or `/`); redirected, it replaces the entry; a guard throwing rejects the promise of `provideRoot`.
-- Leaving the document (an URL typed, a link to another site, closing the tab) is not a navigation of the router and calls no guard: warn about unsaved changes with a `beforeunload` listener of the application, next to the `canDeactivate`.
+- Leaving the document (an URL typed, a link to another site, closing the tab) is not a navigation of the router and calls no guard: warn about unsaved changes with a `beforeunload` listener of the page, next to the `canDeactivate`: added only while there are changes (a permanent one keeps the page out of the back/forward cache) and removed in `onDestroy`, its handler calling `event.preventDefault()` and nothing else (the browser shows its own text):
+
+```ts
+private readonly _warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+public onInit(): void {
+  this.effect(() => this.dirty() ? addEventListener('beforeunload', this._warn) : removeEventListener('beforeunload', this._warn));
+}
+public onDestroy(): void { removeEventListener('beforeunload', this._warn); }
+```
 
 ### provideRouter, the features (with…), ROUTES
 
