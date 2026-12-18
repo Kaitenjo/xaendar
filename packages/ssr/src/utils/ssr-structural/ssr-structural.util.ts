@@ -68,6 +68,11 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
     const runtime = _getComponentRuntime();
     const { styles, parent } = runtime as Partial<ServerRuntime>;
     out.push(Promise.all(pending).then(values => {
+      // A page over (failed, aborted) writes nothing: its components are not created after their providers were disposed of
+      if ((runtime as Partial<ServerRuntime>).ended) {
+        return [];
+      }
+
       if (!values.every(value => value)) {
         return [NOT_RENDERED];
       }

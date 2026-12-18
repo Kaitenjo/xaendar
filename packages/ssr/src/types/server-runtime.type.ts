@@ -37,4 +37,10 @@ export type ServerRuntime = _ComponentRuntime & {
    * destroys no component.
    */
   readonly started: object[];
+  /**
+   * Whether the page is over: written, failed or aborted. Its parts still waiting then render nothing once what they
+   * wait for settles: no page would write them, and what their components and providers create after
+   * `disposeInjectors` ran would never be disposed of.
+   */
+  ended: boolean;
 };

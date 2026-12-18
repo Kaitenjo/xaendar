@@ -375,6 +375,68 @@ describe('renderToString', () => {
     });
   });
 
+  describe('a page over', () => {
+    /**
+     * A structural directive rendering its element after 20 ms.
+     */
+    class SlowDirective extends StructuralDirective {
+      public shouldRender(): Promise<boolean> {
+        return new Promise(resolve => setTimeout(resolve, 20, true));
+      }
+    }
+    _defineDirective('slow', SlowDirective);
+
+    it('renders nothing of the elements still waiting once its signal aborted', async () => {
+      const initialized = vi.fn();
+      class CountedElement extends CustomElement {
+        public override onInit(): void {
+          initialized();
+        }
+      }
+      customElements.define('counted-child', CountedElement);
+      _defineServerRender(CountedElement, await compile('<i>a</i>'));
+      class AbortedLaterElement extends CustomElement { }
+      customElements.define('aborted-later-page', AbortedLaterElement);
+      _defineServerRender(AbortedLaterElement, await compile('<counted-child></counted-child><div *slow><counted-child></counted-child></div>', [], [], [imported('component', 'counted-child', {}), imported('directive', 'slow', {})]));
+
+      await expect(renderToString(AbortedLaterElement, undefined, { signal: AbortSignal.timeout(5) })).rejects.toThrow();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(initialized).toHaveBeenCalledTimes(1);
+      // A page written renders them all
+      expect(await renderToString(AbortedLaterElement)).toContain('<div><counted-child>');
+      expect(initialized).toHaveBeenCalledTimes(3);
+    });
+
+    it('connects no component still waiting for its injector once it failed', async () => {
+      const initialized = vi.fn();
+      class LateElement extends CustomElement {
+        public override onInit(): void {
+          initialized();
+        }
+      }
+      customElements.define('late-child', LateElement);
+      _defineServerRender(LateElement, await compile('<i>a</i>'));
+      class FailedPageElement extends CustomElement {
+        public boom(): never {
+          throw new Error('failed');
+        }
+      }
+      customElements.define('failed-waiting-page', FailedPageElement);
+      _defineServerRender(FailedPageElement, await compile('<late-child></late-child><b>{ boom() }</b>', [], [], [imported('component', 'late-child', {})]));
+      // What @xaendar/di installs once initializers are given to it, the element waiting for its injector
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => node.nodeType === 1 ? new Promise<void>(resolve => setTimeout(resolve, 10)) : undefined;
+      try {
+        await expect(renderToString(FailedPageElement)).rejects.toThrow('failed');
+        await new Promise(resolve => setTimeout(resolve, 30));
+        expect(initialized).not.toHaveBeenCalled();
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
   describe('signal', () => {
     it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
       const constructed = vi.fn();

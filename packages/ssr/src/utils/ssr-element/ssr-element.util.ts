@@ -451,7 +451,8 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
 
   // Waiting for its injectors, it is rendered once they are over, out of the synchronous segment running with the runtime of the page
   const { styles, parent } = runtime as Partial<ServerRuntime>;
-  out.push(Promise.resolve(waiting).then(() => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
+  // A page over (failed, aborted) writes nothing: the component is not connected after its providers were disposed of
+  out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
   return element;
 }
 

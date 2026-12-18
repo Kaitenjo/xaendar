@@ -88,7 +88,8 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  *   the component nor one its host directives expose, when an input or a value of the
  *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when an initializer of the root of the page
  *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
- *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind.
+ *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind, and the parts
+ *   waiting for it render nothing once it settles, as the ones of a page that failed.
  */
 export async function renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage> {
   const state = options?.state;
@@ -103,6 +104,8 @@ export async function renderPage<Component extends CustomElement>(component: Con
     const html = await (signal ? untilAborted(written, signal) : written);
     return { html, status: page.status ?? 200, location: page.location, title: page.title, lang: page.lang, links: page.links, meta: page.meta };
   } finally {
+    // The parts still waiting (the page failed, or its signal aborted) render nothing from now on: nothing would dispose of what they create
+    runtime.ended = true;
     // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
     disposeInjectors(runtime.started, runtime.parent);
   }

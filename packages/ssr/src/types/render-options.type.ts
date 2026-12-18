@@ -31,7 +31,8 @@ export type RenderOptions = {
    * The signal aborting the rendering, such as `AbortSignal.timeout(ms)` or the one of the request: once it aborts, the
    * promise of `renderPage` or `renderToString` rejects with its reason, so that a part of the page never settling (a request without a
    * timeout) holds neither the response nor the page. Aborted before the call, no code of the components runs. What the
-   * page awaits is not cancelled: give the same signal to the requests the entry and the components make.
+   * page awaits is not cancelled: give the same signal to the requests the entry and the components make. Once they
+   * settle, the parts of the page that waited for them render nothing: no code of their components runs.
    */
   readonly signal?: AbortSignal;
 };
