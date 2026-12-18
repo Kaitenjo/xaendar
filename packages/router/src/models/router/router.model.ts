@@ -934,6 +934,21 @@ export class Router {
   }
 
   /**
+   * Tells whether a navigation other than the first URL is in progress: the first URL, still loading its classes, is
+   * then never shown under the URL of that navigation.
+   *
+   * N.B. A navigation over without showing anything (refused by a guard, left to the browser) is not in progress: the
+   * first URL is still shown.
+   *
+   * @returns Whether one is.
+   * @internal
+   */
+  protected _overtaken(): boolean {
+    const pending = this._navigating.get();
+    return pending !== null && pending.navigationType !== 'initial';
+  }
+
+  /**
    * Tells a navigation is over, unless another one superseded it.
    *
    * @param pending - The navigation, as `_begin` gave it.
@@ -1302,8 +1317,9 @@ export class Router {
     const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
     const previous = this._state.get();
     const loadings = await Promise.allSettled(loaded.map(record => record.load()));
-    // the first URL has no signal: it is superseded once another navigation set the state, or the router is disposed
-    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation)) {
+    // the first URL has no signal: it is superseded once another navigation set the state or is in progress (its own
+    // classes still loading), or the router is disposed
+    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation) || this._overtaken()) {
       return;
     }
 

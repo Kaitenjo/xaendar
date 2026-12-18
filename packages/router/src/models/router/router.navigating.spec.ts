@@ -109,6 +109,21 @@ describe('Router navigating', () => {
     expect(navigation.currentEntry.url).toBe(`${ORIGIN}/`);
   });
 
+  it('never shows the first URL while another navigation still loads its class', async () => {
+    const first = deferred<CustomElementConstructor>();
+    const second = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: '', load: () => second.promise }, { path: 'users/:id', load: () => first.promise }], '/users/1');
+    const done = router.navigate('/');
+    first.resolve(UserPage);
+    await started;
+    await flush();
+    expect(router.matches()).toEqual([]);
+    expect(router.navigating()).toEqual(pending('/', 'push'));
+    second.resolve(HomePage);
+    expect(await done).toBe('done');
+    expect(router.path()).toBe('/');
+  });
+
   it('never shows the first URL once the router is disposed while its class loaded', async () => {
     const load = deferred<CustomElementConstructor>();
     const { router, started } = begin([{ path: 'users/:id', load: () => load.promise }], '/users/1');
