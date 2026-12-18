@@ -435,7 +435,7 @@
       "parse": "<p>Legge il valore dal parametro come lo contiene l’URL, decodificato: <code>Number</code>, una funzione che lo confronta con un elenco. Ciò che contiene l’URL lo scrive l’utente: restituisci il default per un valore che non è valido. Di default la stringa stessa.</p>",
       "serialize": "<p>Scrive il valore nell’URL: <code>String</code> di default.</p>",
       "default": "<p>Il valore letto finché l’URL non ha quel parametro; impostarlo rimuove il parametro, così l’URL della pagina appena aperta resta pulito. <code>undefined</code> di default.</p>",
-      "history": "<p><code>'replace'</code>, il default, scrive sopra la voce corrente della cronologia, così una ricerca digitata lettera per lettera è un solo passo del tasto indietro; <code>'push'</code> aggiunge una voce per ogni cambio, per un numero di pagina. Un parametro che chiede <code>'push'</code> decide per le scritture del suo task.</p>",
+      "history": "<p><code>'replace'</code>, il default, scrive sopra la voce corrente della cronologia, così una ricerca digitata lettera per lettera è un solo passo del tasto indietro; <code>'push'</code> aggiunge una voce per ogni cambio, per un numero di pagina. Un parametro che chiede <code>'push'</code> decide per le scritture del suo task, quando il suo valore cambia: una prima pagina reimpostata a ogni ricerca non aggiunge voci.</p>",
       "scroll": "<p><code>'preserve'</code>, il default, lascia lo scroll com’è; <code>'auto'</code> scorre in cima come una navigazione.</p>"
     }
   },

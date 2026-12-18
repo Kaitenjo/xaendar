@@ -95,9 +95,13 @@ export class ProductListComponent extends CustomElement {
     this.search.set(value);
     this.page.set(1);
   }
+
+  public nextPage(): void {
+    this.page.update(page => page + 1);
+  }
 }
-// template: <input value="{search()}" (input)="{onSearch($event.target.value)}">
-//           <button (click)="{page.update(page => page + 1)}">Page {page() + 1}</button>
+// template: <input #field value="{search()}" (input)="onSearch(field.value)" />
+//           <button (click)="nextPage()">Page {page() + 1}</button>
 `
 };
 

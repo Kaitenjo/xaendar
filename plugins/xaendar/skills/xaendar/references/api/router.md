@@ -228,22 +228,25 @@ type PendingNavigation = { readonly url: string; readonly path: string; readonly
 
 ```ts
 queryParam(router: Router, name: string): QueryParam<string | undefined>
-queryParam<Value>(router: Router, name: string, options: QueryParamOptions<Value>): QueryParam<Value>
+queryParam<Value>(router: Router, name: string, options: QueryParamOptions<Value>): QueryParam<Value>   // with parse and default (or a string default alone); QueryParam<Value | undefined> with parse alone
 type QueryParam<Value> = { (): Value; set(value: Value | null | undefined): Promise<NavigationOutcome>; update(change: (value: Value) => Value | null | undefined): Promise<NavigationOutcome> }
 type QueryParamOptions<Value> = { parse?: (value: string) => Value; serialize?: (value: Value) => string; default?: Value; history?: 'replace' | 'push'; scroll?: 'auto' | 'preserve' }
 
 public get page(): QueryParam<number> { return this._page ??= queryParam(this.router, 'page', { parse: Number, default: 1, history: 'push' }); }
-// template: {page()} <button (click)="{page.update(page => page + 1)}">Next</button>
+public nextPage(): void { this.page.update(page => page + 1); }
+// template: {page()} <button (click)="nextPage()">Next</button>
 ```
 
-A parameter of the query the page also writes (search, page number, sort, tab): read by calling it (parsed, the default without the parameter; a binding runs again only when its value changes) and written with `set`/`update`, which navigate to the same page with that parameter changed. The writes of one task make one navigation (`search.set(value); page.set(1)`), merged into the query, the fragment kept; the default, `null` or `undefined` removes the parameter. `history: 'replace'` (default: typing is one step back) or `'push'`; `scroll: 'preserve'` (default) or `'auto'`. The URL is the only state: the value read changes once the navigation is shown (a route whose `preloadOn` names the parameter loads first); `update` in the same task starts from the value just set. Create it where the router is injected (a getter caching it), never in a field initializer. Prefer it to a signal mirrored into the URL by an effect. `parse` receives what the user typed in the URL: give the default for an invalid value.
+A parameter of the query the page also writes (search, page number, sort, tab): read by calling it (parsed, the default without the parameter; a binding runs again only when its value changes) and written with `set`/`update`, which navigate to the same page with that parameter changed. The writes of one task make one navigation (`search.set(value); page.set(1)`), merged into the query, the fragment kept; the default, `null` or `undefined` removes the parameter. `history: 'replace'` (default: typing is one step back) or `'push'`; `scroll: 'preserve'` (default) or `'auto'`: both count only for the parameters whose value changes (a `page.set(1)` on the first page already never pushes), and a default that is not a string needs `parse`. A `set` while the page is being left (a navigation to another path in progress) answers `cancelled`. The URL is the only state: the value read changes once the navigation is shown (a route whose `preloadOn` names the parameter loads first); `update` in the same task starts from the value just set. Create it where the router is injected (a getter caching it), never in a field initializer. Prefer it to a signal mirrored into the URL by an effect. `parse` receives what the user typed in the URL: give the default for an invalid value.
 
 ### canGoBack, back: a "Back" button
 
 ```ts
 canGoBack(router: Router): boolean              // the entry before the page shown is a page of the application; reactive on the URL
 back(router: Router, fallback = '/'): boolean   // history back when canGoBack, else navigate(fallback, { replace: true }); true when it moved in the history
-// template: <button (click)="{back(router, '/orders')}">{canGoBack(router) ? 'Back' : 'All orders'}</button>
+public get canGoBack(): boolean { return canGoBack(this.router); }
+public goBack(): void { back(this.router, '/orders'); }
+// template: <button (click)="goBack()">{canGoBack ? 'Back' : 'All orders'}</button>
 ```
 
 Functions of the package, bundled only when imported. Never `history.back()` behind a "Back" button: a page opened from another site, a bookmark or a new tab would leave the application.

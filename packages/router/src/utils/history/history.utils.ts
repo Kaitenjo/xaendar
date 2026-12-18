@@ -32,7 +32,8 @@ function previous(router: Router): Navigation | undefined {
  *
  * @example
  * ```ts
- * // template: <button (click)="{back(router, '/orders')}">{canGoBack(router) ? 'Back' : 'All orders'}</button>
+ * // template: <button (click)="goBack()">{canGoBack ? 'Back' : 'All orders'}</button>
+ * // get canGoBack() { return canGoBack(this.router); }   goBack() { back(this.router, '/orders'); }
  * ```
  */
 export function canGoBack(router: Router): boolean {

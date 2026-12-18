@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
 import { Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
+import type { QueryParam } from '../../types/query-param.type';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../provide-router/provide-router.utils';
 import { queryParam } from './query-param.utils';
@@ -162,5 +163,52 @@ describe('queryParam()', () => {
 
     await page.set(2);
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for an entry or the scroll only for a parameter whose value changes', async () => {
+    const router = await start('/list?page=2');
+    const search = queryParam(router, 'q', { default: '' });
+    const page = queryParam(router, 'page', { parse: Number, default: 1, history: 'push', scroll: 'auto' });
+
+    // the page changes with the search: an entry
+    search.set('t');
+    await page.set(1);
+    expect(entries()).toEqual(['/list?page=2', '/list?q=t']);
+
+    // on the first page already: the typing replaces
+    search.set('te');
+    await page.set(1);
+    expect(entries()).toEqual(['/list?page=2', '/list?q=te']);
+    expect(navigation.intercepted).toMatchObject({ scroll: 'manual' });
+    expect(navigation.scrolls).toHaveLength(1);
+  });
+
+  it('never takes the reader back to a page being left, and tells a router that cannot navigate', async () => {
+    class OtherPage extends HTMLElement {}
+    customElements.define('query-param-other-page', OtherPage);
+    const router = await start('/list', [{ path: 'list', component: ListPage }, { path: 'other', load: () => new Promise(resolve => setTimeout(resolve, 5, OtherPage)) }]);
+    const search = queryParam(router, 'q');
+
+    // a link clicked while a field still writes
+    const leaving = router.navigate('/other');
+    expect(await search.set('tea')).toBe('cancelled');
+    expect(await leaving).toBe('done');
+    expect(router.url()).toBe('/other');
+    expect(entries()).toEqual(['/list', '/other']);
+
+    router[Symbol.dispose]();
+    await expect(search.set('tea')).rejects.toThrow(TypeError);
+  });
+
+  it('types the value after the options that read it', async () => {
+    const router = await start('/list');
+
+    expectTypeOf(queryParam(router, 'q')).toEqualTypeOf<QueryParam<string | undefined>>();
+    expectTypeOf(queryParam(router, 'q', { history: 'push' })).toEqualTypeOf<QueryParam<string | undefined>>();
+    expectTypeOf(queryParam(router, 'q', { default: '' })).toEqualTypeOf<QueryParam<string>>();
+    expectTypeOf(queryParam(router, 'page', { parse: Number })).toEqualTypeOf<QueryParam<number | undefined>>();
+    expectTypeOf(queryParam(router, 'page', { parse: Number, default: 1 })).toEqualTypeOf<QueryParam<number>>();
+    // @ts-expect-error a default that is no string is never read back without `parse`
+    queryParam(router, 'page', { default: 1 });
   });
 });

@@ -435,7 +435,7 @@
       "parse": "<p>Reads the value from the parameter as the URL holds it, decoded: <code>Number</code>, a function checking it against a list. What the URL holds is typed by the user: give back the default for a value that is none. By default the string itself.</p>",
       "serialize": "<p>Writes the value into the URL: <code>String</code> by default.</p>",
       "default": "<p>The value read while the URL has no such parameter; setting it removes the parameter, so the URL of the page as it opens stays bare. <code>undefined</code> by default.</p>",
-      "history": "<p><code>'replace'</code>, the default, writes over the current history entry, so that a search typed letter by letter is one step of the back button; <code>'push'</code> adds an entry per change, for a page number. One parameter asking for <code>'push'</code> decides for the writes of its task.</p>",
+      "history": "<p><code>'replace'</code>, the default, writes over the current history entry, so that a search typed letter by letter is one step of the back button; <code>'push'</code> adds an entry per change, for a page number. One parameter asking for <code>'push'</code> decides for the writes of its task, when its own value changes: a first page set again by each search adds no entry.</p>",
       "scroll": "<p><code>'preserve'</code>, the default, leaves the scroll position as it is; <code>'auto'</code> scrolls to the top as a navigation does.</p>"
     }
   },
