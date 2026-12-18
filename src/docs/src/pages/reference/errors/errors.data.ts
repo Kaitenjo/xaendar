@@ -1385,6 +1385,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The route /users/..%2F holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.',
     page: 'tools/ssr/overview'
   }

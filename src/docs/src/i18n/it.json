@@ -6009,6 +6009,14 @@
       "cause": "Una route di ssr.prerender il cui percorso decodificato porta fuori dalla cartella della build del browser. Nessuna pagina viene scritta.",
       "fix": "Scrivi il percorso di una pagina dell’applicazione."
     },
+    "✖  The route /users/..%2F holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.": {
+      "cause": "Una route di ssr.prerender, o un valore che prerenderParams dà a un parametro (codificato: ../ diventa ..%2F), con un segmento che una volta decodificato viene letto come altre cartelle: la sua pagina sostituirebbe quella di un’altra route, home compresa. Nessuna pagina viene scritta.",
+      "fix": "Escludi i valori che contengono una barra, una barra rovesciata o un segmento di punti da ciò che prerenderParams restituisce (un id preso dai dati), oppure elenca il percorso della pagina stessa."
+    },
+    "✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.": {
+      "cause": "Due route da prerenderizzare la cui pagina finisce nello stesso index.html: lo stesso percorso con due query string, oppure con e senza la barra finale. La seconda sostituirebbe la prima. Nessuna pagina viene scritta.",
+      "fix": "Elencane una sola: un server statico legge un file per percorso, qualunque sia la query string."
+    },
     "✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.": {
       "cause": "Una route di ssr.prerender che nomina un file della build del browser (/index.html, /favicon.ico), o una cartella che contiene una cartella di nome index.html: la sua pagina non si può scrivere. Nessuna pagina viene scritta.",
       "fix": "Scrivi il percorso di una pagina dell’applicazione, o togli la route."

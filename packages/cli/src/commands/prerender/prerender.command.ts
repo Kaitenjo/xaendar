@@ -125,6 +125,24 @@ async function prerender(): Promise<void> {
     process.exit(1);
   }
 
+  // A parameter taken from data (`../`, encoded by `prerenderParams` as `..%2F`) would write its page over another one
+  const misleading = routes.find(route => !namesItsFolder(route));
+  if (misleading) {
+    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    process.exit(1);
+  }
+
+  const written = new Map<string, string>();
+  for (let i = 0; i < routes.length; i++) {
+    const other = written.get(files[i]);
+    if (other !== undefined) {
+      console.error(`✖  The routes ${other} and ${routes[i]} are written into the same file, ${files[i]}: list one of them.`);
+      process.exit(1);
+    }
+
+    written.set(files[i], routes[i]);
+  }
+
   for (let i = 0; i < routes.length; i++) {
     const taken = findTakenPath(clientDir, files[i]);
     if (taken) {
@@ -202,6 +220,29 @@ function toFilePath(route: string): string {
   } catch {
     return pathname;
   }
+}
+
+/**
+ * Tells whether each segment of the path of a route names a folder of its own once decoded, as {@link toFilePath}
+ * decodes it: a segment holding an encoded slash or backslash, a dot segment or a NUL is read as other folders, or
+ * as the parent one, so the page would be written in place of the one of another route.
+ *
+ * @param route - The route, as {@link toSameOriginPath} gives it.
+ * @returns `false` when a segment leads to another folder.
+ */
+function namesItsFolder(route: string): boolean {
+  const { pathname } = new URL(route, 'http://localhost');
+  return pathname.split('/').every(segment => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      // Not decoded by `toFilePath` either: the segment stays as it is written
+      return true;
+    }
+
+    return decoded !== '.' && decoded !== '..' && !/[/\\\0]/.test(decoded);
+  });
 }
 
 /**

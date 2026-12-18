@@ -119,6 +119,43 @@ describe('prerenderCommand()', () => {
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
 
+  it.each([
+    ['an encoded slash', '/users/..%2F'],
+    ['an encoded slash after a name', '/users/a%2F..%2F..%2Fabout'],
+    ['an encoded backslash', '/users/a%5Cb'],
+    ['an encoded NUL', '/users/a%00']
+  ])('exits on a route whose segment holds %s, which would write its page into the folder of another route', async (_description, route) => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', route] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+  });
+
+  it('writes a route whose segment cannot be decoded or holds an encoded dot, as it is written', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/a%2Eb'] } }));
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(existsSync(join(projectDir, 'dist', 'client', 'a.b', 'index.html'))).toBe(true);
+  });
+
+  it('exits on two routes written into the same file, writing no page', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/search?q=tea', '/search?q=mate'] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The routes /search?q=tea and /search?q=mate are written into the same file, ${join(projectDir, 'dist', 'client', 'search', 'index.html')}: list one of them.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'search'))).toBe(false);
+  });
+
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', csp: 'default-src \'self\'' } }));
     writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head></head><body><!--xd-ssr--></body>');

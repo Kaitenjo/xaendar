@@ -321,6 +321,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A route of ssr.prerender whose decoded path leads outside of the folder of the build of the browser. No page is written.
 - **Fix:** Write the path of a page of the application.
 
+### `✖  The route /users/..%2F holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`
+
+- **Cause:** A route of ssr.prerender, or a value prerenderParams gives a parameter (encoded: ../ becomes ..%2F), whose segment is read as other folders once decoded: its page would replace the one of another route, the home page included. No page is written.
+- **Fix:** Leave the values holding a slash, a backslash or a dot segment out of what prerenderParams returns (an id taken from data), or list the path of the page itself.
+
+### `✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.`
+
+- **Cause:** Two routes to prerender whose page goes into the same index.html: the same path with two query strings, or with and without its last slash. The second one would replace the first. No page is written.
+- **Fix:** List one of them: a static server reads one file per path, whatever the query string.
+
 ### `✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.`
 
 - **Cause:** A route of ssr.prerender naming a file of the build of the browser (/index.html, /favicon.ico), or a folder holding a folder named index.html: its page cannot be written. No page is written.
