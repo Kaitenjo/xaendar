@@ -302,8 +302,9 @@ export const EXTERNAL_REDIRECT: SourceFile = {
  * In the routes: { path: 'account', component: AccountPageComponent, canActivate: [hasSession], headers: { 'Cache-Control': 'private, no-store' } }
  */
 export const hasSession: CanActivate = ({ request, url }) => {
-  // On the server, the request being rendered: its cookies and headers. undefined in the browser, which sends the cookie itself
-  const cookie = request ? request.headers.get('cookie') ?? '' : document.cookie;
+  // On the server, the request being rendered: its cookies and headers. undefined in the browser, which reads its own
+  // cookies, and on a server whose entry gives no request
+  const cookie = request ? request.headers.get('cookie') ?? '' : typeof document === 'undefined' ? '' : document.cookie;
   if (/(^|; )session=/.test(cookie)) {
     return true;
   }
