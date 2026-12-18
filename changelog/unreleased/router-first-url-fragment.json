@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A document opened on a URL with a fragment (`/about#team`) scrolls to its element once the router shows its page, in an application not rendered on the server too, where the browser looked for it before anything was rendered.",
+  "it": "Un documento aperto su un URL con un frammento (`/about#team`) scorre fino al suo elemento una volta che il router mostra la sua pagina, anche in un'applicazione non renderizzata sul server, dove il browser lo cercava prima che venisse renderizzato qualcosa."
+}

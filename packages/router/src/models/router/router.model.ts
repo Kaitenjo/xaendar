@@ -453,6 +453,12 @@ export const ELEMENTS: unique symbol = Symbol('elements');
 export const PENDING: unique symbol = Symbol('pending');
 
 /**
+ * The key of the method scrolling to the element of the fragment of the first URL once it exists: called by
+ * `<xd-router-outlet>` only, each time it shows an element.
+ */
+export const ANCHOR: unique symbol = Symbol('anchor');
+
+/**
  * The key of the method starting the router from the document whose root starts it, which `provideRouter` calls: out of
  * the public API, `start()` starting it from the document of the window.
  */
@@ -697,6 +703,12 @@ export class Router {
    */
   protected readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
   /**
+   * The fragment of the first URL, decoded, until its element is found or another navigation starts.
+   *
+   * @internal
+   */
+  protected _anchor: string | undefined;
+  /**
    * The title the router wrote to the document last, `undefined` once a page without title took it back.
    *
    * @internal
@@ -891,6 +903,13 @@ export class Router {
     const data = entry.getState();
     const pending = this._begin(url, 'initial');
     const end = (): void => this._end(pending);
+    // the browser looked for the element of the fragment before the outlets showed its page; a reload and a move in
+    // the history restore their scroll position instead
+    const activation = navigation.activation?.navigationType;
+    if (url.hash.length > 1 && activation !== 'reload' && activation !== 'traverse') {
+      this._anchor = decodeFragment(url.hash.slice(1));
+    }
+
     // a page out of the base shows no route, as on the server: its links into the base are navigations as any
     if (this._pathOf(url) === undefined) {
       return this._commit(url, data, false, undefined, NOTHING).finally(end);
@@ -899,6 +918,28 @@ export class Router {
     return this._first(navigation, url, data).finally(end);
   }
 
+
+  /**
+   * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
+   * looked for it when the document loaded, before the application rendered anything. A page the server rendered is
+   * adopted by its outlets, which never call this: the browser found its element. A reader who scrolled meanwhile stays
+   * where they are.
+   */
+  public [ANCHOR](): void {
+    const id = this._anchor;
+    if (id !== undefined) {
+      // once the element shown rendered what it holds
+      queueMicrotask(() => {
+        const target = this._anchor === id ? findById(document, id) : null;
+        if (target) {
+          this._anchor = undefined;
+          if (!scrollY) {
+            target.scrollIntoView();
+          }
+        }
+      });
+    }
+  }
 
   /**
    * Checks that the router runs what its routes declare: a table with a guard, a redirect or a preload needs
@@ -950,6 +991,11 @@ export class Router {
    */
   protected _begin(url: URL, navigationType: NavigationType | 'initial'): PendingNavigation {
     const pending: PendingNavigation = { url: url.href, path: this._pathOf(url) ?? '/', navigationType };
+    if (navigationType !== 'initial') {
+      // a navigation scrolls for itself
+      this._anchor = undefined;
+    }
+
     this._navigating.set(pending);
     return pending;
   }

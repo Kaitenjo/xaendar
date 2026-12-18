@@ -38,6 +38,15 @@ class LayoutPage extends Page {
 }
 class LogsPage extends Page {}
 /**
+ * A page holding an element with an `id` in its shadow root, where the browser never looks for a fragment.
+ */
+class AnchoredPage extends Page {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = '<h2 id="our team">Team</h2>';
+  }
+}
+/**
  * A page the server rendered, waiting for the element holding it to start its hydration, as a component of core does.
  */
 class ServerUserPage extends UserPage {
@@ -48,13 +57,15 @@ customElements.define('home-page', HomePage);
 customElements.define('user-page', UserPage);
 customElements.define('layout-page', LayoutPage);
 customElements.define('logs-page', LogsPage);
+customElements.define('anchored-page', AnchoredPage);
 customElements.define('server-user-page', ServerUserPage);
 
 const ROUTES: readonly Route[] = [
   { path: '', component: HomePage },
   { path: 'users/:id', component: UserPage },
   { path: 'lazy', load: () => Promise.resolve(UserPage) },
-  { path: 'admin', component: LayoutPage, children: [{ path: 'logs', component: LogsPage }] },
+  { path: 'admin', component: LayoutPage, children: [{ path: 'logs', component: LogsPage }, { path: 'about', component: AnchoredPage }] },
+  { path: 'about', component: AnchoredPage },
   { path: 'empty' },
   { path: 'broken', component: UserPage, errorComponent: HomePage, preload: { user: () => Promise.reject(new Error('down')) } }
 ];
@@ -113,9 +124,66 @@ afterEach(() => {
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
   removals.length = 0;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('RouterOutlet', () => {
+  describe('the fragment of the first URL', () => {
+    it('scrolls to its element once an outlet shows the page holding it, at any depth, once', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      const { router, outlet } = await start('/admin/about#our%20team');
+      await flush();
+
+      const nested = outlet.firstElementChild!.shadowRoot!.firstElementChild!;
+      expect(scrollIntoView.mock.contexts).toEqual([nested.firstElementChild!.shadowRoot!.getElementById('our team')]);
+
+      await router.navigate('/about', { force: true, scroll: 'preserve' });
+      await flush();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a reader who scrolled where they are', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      vi.stubGlobal('scrollY', 120);
+      await start('/about#our%20team');
+      await flush();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('looks for it no longer once another navigation starts', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      const { router } = await start('/#our%20team');
+      await flush();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      await router.navigate('/about', { scroll: 'preserve' });
+      await flush();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('leaves the scroll to the browser for a reload, a move in the history and a page the server rendered', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      for (const navigationType of ['reload', 'traverse']) {
+        navigation = new FakeNavigation(`${ORIGIN}/about#our%20team`);
+        (navigation as unknown as { activation: unknown }).activation = { navigationType };
+        (globalThis as { navigation?: unknown }).navigation = navigation;
+        await provideRoot(provideRouter(ROUTES, withGuards()));
+        defineRouterOutlet();
+        document.body.append(document.createElement(ROUTER_OUTLET_TAG));
+        await flush();
+        expect(document.body.querySelector('anchored-page')).not.toBeNull();
+        document.body.replaceChildren();
+        disposeProviders(document);
+        resetRoot();
+      }
+
+      await serve('/about#our%20team', new AnchoredPage());
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
+
   it('defines the outlet once per registry', () => {
     defineRouterOutlet();
     defineRouterOutlet();

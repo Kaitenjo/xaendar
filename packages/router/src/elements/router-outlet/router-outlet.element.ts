@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { ELEMENTS, ErrorView, PENDING, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -226,6 +226,7 @@ export class RouterOutlet extends HTMLElement {
       }
 
       this.append(element);
+      this._router![ANCHOR]();
     }
   }
 
