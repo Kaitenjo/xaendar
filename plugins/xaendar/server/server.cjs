@@ -25092,9 +25092,15 @@ var ParserCursor = class extends Cursor {
   /**
    * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
    * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
-   * `<malignmark>`. Set by that element parsing its children, for their time.
+   * `<malignmark>`, the last two kept below a `<select>` nested in them. Set by that element parsing its children, for
+   * their time.
    */
   markupAncestor;
+  /**
+   * Whether what is being parsed is the content of a `<template>` declared by name, which a `@render` writes wherever
+   * it stands: set by the template parsing its children, for their time.
+   */
+  inDeclaredTemplate = false;
   /**
    * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
    * module would declare twice.
@@ -27275,11 +27281,14 @@ function parseElement(cursor, parseNode, token) {
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
-  const { parentTag, markupAncestor } = cursor;
+  const { parentTag, markupAncestor, inDeclaredTemplate } = cursor;
   cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
   cursor.parentTag = tagName;
-  if (readsRawTextAsMarkup(tagName, namespace)) {
+  if (readsRawTextAsMarkup(tagName, namespace) && (markupAncestor === void 0 || markupAncestor === "select")) {
     cursor.markupAncestor = tagName;
+  }
+  if (node.type === 17 /* Template */) {
+    cursor.inDeclaredTemplate = true;
   }
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
@@ -27290,8 +27299,12 @@ function parseElement(cursor, parseNode, token) {
   cursor.namespace = parentNamespace;
   cursor.parentTag = parentTag;
   cursor.markupAncestor = markupAncestor;
+  cursor.inDeclaredTemplate = inDeclaredTemplate;
   if (namespace === "html" && readsContentAsText(tagName)) {
     assertTextContent(tagName, children);
+    if (inDeclaredTemplate && isRawTextElement(tagName) && children.some((child) => child.type === 4 /* Interpolation */)) {
+      throw new Error(`<${tagName}> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`, { cause: nameSpan });
+    }
   }
   cursor.advance();
   const closing = cursor.getCurrentToken().value;
@@ -27326,6 +27339,9 @@ function assertParsedAsWritten(tagName, cursor, nameSpan) {
   }
   if (namespace === "mathml" && name === "svg" && parentTag !== "annotation-xml") {
     throw new Error(`<${tagName}> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`, { cause: nameSpan });
+  }
+  if ((namespace !== "html" || markupAncestor !== void 0 && markupAncestor !== "select") && isValidCustomElementName(name, false)) {
+    throw new Error(`<${tagName}> cannot be written inside ${namespace === "html" ? `<${markupAncestor}>` : namespace === "svg" ? "SVG content" : "MathML content"}: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`, { cause: nameSpan });
   }
   if (markupAncestor !== void 0 && namespace === "html" && isRawTextElement(name)) {
     throw new Error(`<${tagName}> cannot be written inside <${markupAncestor}>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <${markupAncestor}>`, { cause: nameSpan });
@@ -27783,6 +27799,10 @@ var import_typescript15 = __toESM(require_typescript(), 1);
 var NAME = new RegExp(`^${IDENTIFIER_PART}+$`, "u");
 function parseRender(cursor, _parseNode, token) {
   cursor.advance();
+  const { markupAncestor } = cursor;
+  if (markupAncestor !== void 0 && markupAncestor !== "select") {
+    throw new Error(`@render cannot be written inside <${markupAncestor}>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <${markupAncestor}>`, { cause: token.span });
+  }
   const callToken = cursor.peek();
   if (callToken.type !== 29 /* RENDER_CALL */) {
     throw "@render calls a template by its name, followed by its arguments in parentheses, e.g. @render row(item), or an expression whose value is a template, e.g. @render row()(item)";

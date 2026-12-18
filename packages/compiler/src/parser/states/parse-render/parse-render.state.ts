@@ -31,6 +31,11 @@ const NAME = new RegExp(`^${IDENTIFIER_PART}+$`, 'u');
 export function parseRender(cursor: ParserCursor, _parseNode: NoArgsFunction<ASTNode | undefined>, token: RenderToken): MaybeASTNodeWithSpan<RenderNode> {
   // consume RENDER
   cursor.advance();
+  const { markupAncestor } = cursor;
+  // The template may hold a component or a raw text element, which the browser reads as markup there
+  if (markupAncestor !== undefined && markupAncestor !== 'select') {
+    throw new Error(`@render cannot be written inside <${markupAncestor}>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <${markupAncestor}>`, { cause: token.span });
+  }
 
   const callToken = cursor.peek();
   if (callToken.type !== TokenType.RENDER_CALL) {

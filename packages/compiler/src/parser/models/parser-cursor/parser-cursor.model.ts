@@ -44,9 +44,15 @@ export class ParserCursor extends Cursor {
   /**
    * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
    * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
-   * `<malignmark>`. Set by that element parsing its children, for their time.
+   * `<malignmark>`, the last two kept below a `<select>` nested in them. Set by that element parsing its children, for
+   * their time.
    */
   public markupAncestor: string | undefined;
+  /**
+   * Whether what is being parsed is the content of a `<template>` declared by name, which a `@render` writes wherever
+   * it stands: set by the template parsing its children, for their time.
+   */
+  public inDeclaredTemplate = false;
   /**
    * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
    * module would declare twice.

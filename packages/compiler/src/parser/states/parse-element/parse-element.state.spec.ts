@@ -37,7 +37,13 @@ describe('parseElement', () => {
     ['an <iframe> below an <malignmark>', '<math><mi><malignmark><b><iframe></iframe></b></malignmark></mi></math>', '<iframe> cannot be written inside <malignmark>'],
     ['an <xmp> in a <select>', '<select><xmp>{ v }</xmp></select>', '<xmp> cannot be written inside <select>'],
     ['a <noembed> below an <option> of a <select>', '<select><option>@if (a) {<noembed>{ v }</noembed>}</option></select>', '<noembed> cannot be written inside <select>'],
-    ['a <noframes> in a <select>', '<select><noframes></noframes></select>', '<noframes> cannot be written inside <select>']
+    ['a <noframes> in a <select>', '<select><noframes></noframes></select>', '<noframes> cannot be written inside <select>'],
+    ['a component in an <svg>', '<svg><x-inner></x-inner></svg>', '<x-inner> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>'],
+    ['a component in a <math>', '<math><mrow><x-inner /></mrow></math>', '<x-inner> cannot be written inside MathML content'],
+    ['a component in an <mglyph>', '<math><mtext><mglyph><x-inner></x-inner></mglyph></mtext></math>', '<x-inner> cannot be written inside <mglyph>'],
+    ['a component in a <select> of an <malignmark>', '<math><mi><malignmark><select><x-inner></x-inner></select></malignmark></mi></math>', '<x-inner> cannot be written inside <malignmark>'],
+    ['a @render in an <mglyph>', '<template t()><p>a</p></template><math><mtext><mglyph>@render t()</mglyph></mtext></math>', '@render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>'],
+    ['an <xmp> holding an interpolation in a <template>', '<template t()><div><xmp>a { v }</xmp></div></template><select>@render t()</select>', '<xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown']
   ])('throws for %s, which the parser of the browser reads otherwise', (_description, template, message) => {
     expect(() => parse(template)).toThrow(message);
   });
@@ -49,7 +55,13 @@ describe('parseElement', () => {
     ['a <math> in a <foreignObject>', '<svg><foreignObject><math><mi>x</mi></math></foreignObject></svg>'],
     ['an <xmp> after a <select>', '<div><select><option>a</option></select><xmp>{ v }</xmp></div>'],
     ['an <xmp> after an <mglyph>', '<math><mtext><mglyph></mglyph><xmp>{ v }</xmp></mtext></math>'],
-    ['an <xmp> below a <select> of SVG', '<svg><select><foreignObject><xmp>{ v }</xmp></foreignObject></select></svg>']
+    ['an <xmp> below a <select> of SVG', '<svg><select><foreignObject><xmp>{ v }</xmp></foreignObject></select></svg>'],
+    ['a component in a <foreignObject>', '<svg><foreignObject><x-inner></x-inner></foreignObject></svg>'],
+    ['a component in a <select>', '<select><x-inner></x-inner></select>'],
+    ['a @render in a <select>', '<template t()><option>a</option></template><select>@render t()</select>'],
+    ['a static <xmp> in a <template>', '<template t()><xmp>a</xmp></template>@render t()'],
+    ['an <xmp> holding an interpolation after a <template>', '<template t()><p>a</p></template><xmp>{ v }</xmp>'],
+    ['a <font-face> in an <svg>', '<svg><font-face></font-face></svg>']
   ])('parses %s, which the parser of the browser reads as written', (_description, template) => {
     expect(() => parse(template)).not.toThrow();
   });

@@ -274,11 +274,16 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
-  const { parentTag, markupAncestor } = cursor;
+  const { parentTag, markupAncestor, inDeclaredTemplate } = cursor;
   cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
   cursor.parentTag = tagName;
-  if (readsRawTextAsMarkup(tagName, namespace)) {
+  // An <mglyph> stays the ancestor below a <select> written in it: nothing below it is read as HTML
+  if (readsRawTextAsMarkup(tagName, namespace) && (markupAncestor === undefined || markupAncestor === 'select')) {
     cursor.markupAncestor = tagName;
+  }
+
+  if (node.type === ASTNodeType.Template) {
+    cursor.inDeclaredTemplate = true;
   }
 
   while (!isTagClose(cursor, tagName, written)) {
@@ -291,8 +296,13 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   cursor.namespace = parentNamespace;
   cursor.parentTag = parentTag;
   cursor.markupAncestor = markupAncestor;
+  cursor.inDeclaredTemplate = inDeclaredTemplate;
   if (namespace === 'html' && readsContentAsText(tagName)) {
     assertTextContent(tagName, children);
+    if (inDeclaredTemplate && isRawTextElement(tagName) && children.some(child => child.type === ASTNodeType.Interpolation)) {
+      // Where a @render writes the template is not known here: below a <select>, the browser reads this text as markup
+      throw new Error(`<${tagName}> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`, { cause: nameSpan });
+    }
   }
 
   // Consume closing tag </div>
@@ -374,8 +384,9 @@ function readsRawTextAsMarkup(tagName: string, namespace: ElementNamespace): boo
  * @param tagName - The name of the tag.
  * @param cursor - The cursor, holding the namespace and the elements the element is written in.
  * @param nameSpan - The span of the tag name.
- * @throws If the element is a `<math>` in SVG content, an `<svg>` in MathML content out of an `<annotation-xml>`, or a
- *   raw text element below a `<select>`, an `<mglyph>` or an `<malignmark>`.
+ * @throws If the element is a `<math>` in SVG content, an `<svg>` in MathML content out of an `<annotation-xml>`, a
+ *   custom element in SVG or MathML content or below an `<mglyph>` or an `<malignmark>`, or a raw text element below
+ *   a `<select>`, an `<mglyph>` or an `<malignmark>`.
  */
 function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: Span): void {
   const { namespace, parentTag, markupAncestor } = cursor;
@@ -386,6 +397,12 @@ function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: 
 
   if (namespace === 'mathml' && name === 'svg' && parentTag !== 'annotation-xml') {
     throw new Error(`<${tagName}> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`, { cause: nameSpan });
+  }
+
+  // The server writes the shadow root of a component where its tag stands: there the browser reads it, and the raw
+  // text elements of its template, as elements of SVG or MathML, whose text is markup
+  if ((namespace !== 'html' || (markupAncestor !== undefined && markupAncestor !== 'select')) && isValidCustomElementName(name, false)) {
+    throw new Error(`<${tagName}> cannot be written inside ${namespace === 'html' ? `<${markupAncestor}>` : namespace === 'svg' ? 'SVG content' : 'MathML content'}: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`, { cause: nameSpan });
   }
 
   if (markupAncestor !== undefined && namespace === 'html' && isRawTextElement(name)) {

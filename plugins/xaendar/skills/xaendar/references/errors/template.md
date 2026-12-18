@@ -181,6 +181,21 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) below a <select>, an <mglyph> or an <malignmark>: the server writes its text as it is, and the parser of the browser reads it there as markup, so a value of the application would become elements of the page.
 - **Fix:** Move the element out of the <select> (or of the <mglyph>, the <malignmark>); show a text there with an element whose text escapes, such as <option> or <span>.
 
+### `[Parser] <x-chart> cannot be written inside SVG content: the parser of the browser creates no custom element there, and reads what the server writes for it as markup. Write it inside an element whose content is HTML, as a <foreignObject>`
+
+- **Cause:** A component, or any custom element, written in SVG or MathML content, or below an <mglyph> or an <malignmark>: the browser creates an element of SVG or MathML there, never the custom element, and reads the shadow root the server writes for it as elements of that namespace, the text of a raw text element of its template included.
+- **Fix:** Write the component inside an element whose content is HTML: a <foreignObject> of the <svg>, an <mtext> or an <annotation-xml encoding="text/html"> of the <math>.
+
+### `[Parser] @render cannot be written inside <mglyph>: the parser of the browser reads what it writes there as MathML, not as HTML. Write it out of the <mglyph>`
+
+- **Cause:** A @render below an <mglyph> or an <malignmark>: the template it writes is HTML for the compiler, MathML for the parser of the browser, which reads a component or a raw text element of that template as markup.
+- **Fix:** Write the @render out of the <mglyph> (or of the <malignmark>).
+
+### `[Parser] <xmp> cannot hold an interpolation inside a <template>: a @render may write it where the parser of the browser reads its content as markup, as below a <select>, so its value would be elements of the page. Write the element where it is shown`
+
+- **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) holding an interpolation inside a <template> declared by name: the compiler does not know where a @render writes it, and below a <select> the browser reads its text as markup, so a value of the application would become elements of the page.
+- **Fix:** Write the element where it is shown, out of the <template>, or show the value with an element whose text escapes, such as <pre>.
+
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
 - **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512, or an @if followed by more than 512 @else if, each branch being nested in the one before it.
