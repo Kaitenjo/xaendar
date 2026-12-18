@@ -135,6 +135,8 @@ function answerPage(response: ServerResponse, page: RenderedPage): void {
       return;
     }
 
+    // The status refused left its reason phrase on the response, which the 500 would be sent with
+    response.statusMessage = '';
     sendPage(response, { html: FALLBACK, status: 500 });
   }
 }

@@ -99,7 +99,7 @@ describe('serverTs()', () => {
       const sendPage = vi.fn().mockImplementationOnce(() => {
         throw refused;
       });
-      const response = { headersSent, destroy: vi.fn() };
+      const response = { headersSent, statusMessage: 'Found', destroy: vi.fn() };
       const answerPage = new Function('sendPage', 'FALLBACK', `${outputText}\nreturn answerPage;`)(sendPage, '<my-app-root></my-app-root>') as (response: unknown, page: RenderedPage) => void;
       answerPage(response, { html: '', status: 302, location: '/a\r\nb' });
       return { sendPage, response };
@@ -108,6 +108,7 @@ describe('serverTs()', () => {
     const fallback = answer(false);
     expect(fallback.sendPage).toHaveBeenLastCalledWith(fallback.response, { html: '<my-app-root></my-app-root>', status: 500 });
     expect(fallback.response.destroy).not.toHaveBeenCalled();
+    expect(fallback.response).toHaveProperty('statusMessage', '');
     const sent = answer(true);
     expect(sent.sendPage).toHaveBeenCalledTimes(1);
     expect(sent.response.destroy).toHaveBeenCalled();
