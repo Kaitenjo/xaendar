@@ -19,7 +19,7 @@ The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/cor
 ```
 
 Angular's `routerLink` and `routerLinkActive` in one directive. Inputs:
-- `to` (`string | null`, `null` by default: no link): a path from the root of the application or `?…`/`#…`, as `router.navigate()` takes it;
+- `to` (`string | null`, `null` by default: no link): a path from the root of the application, one starting with `./` or `../` (from the current path, as an `href`) or `?…`/`#…`, as `router.navigate()` takes it;
 - `query`, `queryHandling`: as `router.href()`;
 - `data`, `replace`, `force`, `viewTransition`, `scroll` (`'auto' | 'preserve'`): as `router.navigate()`;
 - `activeClass` (`string | null`, none by default);

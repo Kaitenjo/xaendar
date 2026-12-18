@@ -143,27 +143,33 @@ describe('Router', () => {
       expect(router.path()).toBe('/users:42');
     });
 
-    it('resolves a target starting with ./ or ../ from the path shown, read as a folder, and refuses one climbing out of the application', async () => {
+    it('resolves a target starting with ./ or ../ from the path shown, as the href of a link does, and refuses one climbing out of the application', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;
       document.head.append(base);
       const router = await start('/app/users/5?tab=a#bio');
-      expect(router.href('./edit')).toBe('/app/users/5/edit');
-      expect(router.href('../6')).toBe('/app/users/6');
-      expect(router.href('..')).toBe('/app/users/');
-      expect(router.href('.')).toBe('/app/users/5/');
-      expect(router.href('../../admin?x=1#top')).toBe('/app/admin?x=1#top');
-      expect(router.href('./edit', { queryHandling: 'preserve' })).toBe('/app/users/5/edit?tab=a');
+      expect(router.href('./6')).toBe('/app/users/6');
+      expect(router.href('../admin')).toBe('/app/admin');
+      expect(router.href('..')).toBe('/app/');
+      expect(router.href('.')).toBe('/app/users/');
+      expect(router.href('../admin/logs?x=1#top')).toBe('/app/admin/logs?x=1#top');
+      expect(router.href('./6', { queryHandling: 'preserve' })).toBe('/app/users/6?tab=a');
+      expect(router.isActive('./5')).toBe(true);
+      expect(router.isActive('./6')).toBe(false);
+      expect(router.isActive('.')).toBe(true);
+      expect(router.isActive('.', { exact: true })).toBe(false);
+      expect(router.isActive('../users')).toBe(true);
       expect(router.href('.hidden')).toBe('/app/.hidden');
       expect(router.href('..more/x')).toBe('/app/..more/x');
-      expect(() => router.href('../../../other')).toThrow(TypeError);
-      expect(() => router.navigate('../../../other')).toThrow(TypeError);
+      expect(() => router.href('../../other')).toThrow(TypeError);
+      expect(() => router.navigate('../../other')).toThrow(TypeError);
 
-      expect(await router.navigate('../6')).toBe('done');
+      expect(await router.navigate('./6')).toBe('done');
       expect(router.path()).toBe('/users/6');
-      expect(router.href('./edit')).toBe('/app/users/6/edit');
-      expect(await router.navigate('./edit')).toBe('done');
+      expect(router.isActive('./6')).toBe(true);
+      expect(await router.navigate('./6/edit')).toBe('done');
       expect(router.path()).toBe('/users/6/edit');
+      expect(router.href('./posts')).toBe('/app/users/6/posts');
     });
 
     it('refuses a target whose path would be read as a host, at the root of the origin', async () => {

@@ -1075,8 +1075,10 @@ export class Router {
    * ```
    */
   public isActive(target: string, options?: { readonly exact?: boolean }): boolean {
-    const path = trimSlashes(this.path());
-    const targetPath = trimSlashes(encodePath(target.split(/[?#]/, 1)[0]));
+    const current = this.path();
+    const path = trimSlashes(current);
+    // a target starting with a dot segment is resolved from the path shown, as `href` resolves it
+    const targetPath = trimSlashes(DOT_SEGMENT.test(target) ? new URL(target, `http://x${current}`).pathname : encodePath(target.split(/[?#]/, 1)[0]));
     return path === targetPath || (!options?.exact && (targetPath === '' || path.startsWith(`${targetPath}/`)));
   }
 
@@ -1116,11 +1118,9 @@ export class Router {
       // a path from the root is made relative to the base: `./` so that its first segment is never read as a scheme
       // (`/users:42`), which a target without the slash still is (`https:…`, `javascript:…`); the backslashes an URL
       // reads as slashes go with them
-      // `./` and `../` start from the path shown, read as a folder: `./edit` below it, `../43` next to it
-      const folder = first === 46 /* . */ && current && DOT_SEGMENT.test(target)
-        ? current.origin + current.pathname + (current.pathname.endsWith('/') ? '' : '/')
-        : this._origin + this._base;
-      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, folder);
+      // `./` and `../` start from the path shown, as the `href` of a link written in its page does: `./edit` next to it
+      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) ? current.origin + current.pathname : this._origin + this._base;
+      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, from);
       // a path starting with `//` would be read as a host by whatever resolves it again
       if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
         throw new TypeError(`@xaendar/router: the target ${JSON.stringify(target)} is out of the application`);
