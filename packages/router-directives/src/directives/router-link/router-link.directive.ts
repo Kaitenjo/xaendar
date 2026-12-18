@@ -17,7 +17,8 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  * button, a field or a link it holds their own clicks and keys: prefer an `<a>`.
  *
  * While its target is active (the paths below it too, unless `exact`) the element gets `activeClass`; while it is the
- * current page, `aria-current="page"`. A target of the current page (`?…`, `#…`) is never active. Everything is written
+ * current page, `aria-current="page"`. A target of the current page (`?…`, `#…`) is never active, unless `matchQuery`
+ * makes the query and the fragment of the link part of what is compared. Everything is written
  * as `@HostAttribute` of a directive: the template rendering the element wins over it (an `href` or an `aria-current`
  * bound there stays), and the server writes it into the page. A router that is not started (a browser without the
  * Navigation API) leaves the links to the browser, an element that is no link loading the page.
@@ -30,6 +31,7 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  *   <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
  *   <a @@routerLink(to="/users" activeClass="active")>Users</a>
  *   <a @@routerLink(to="?" query="{ ({ page: page() + 1 }) }" queryHandling="merge")>Next page</a>
+ *   <a @@routerLink(to="?tab=posts" matchQuery="{true}" activeClass="active")>Posts</a>
  *   <a @@routerLink(to="/fr/about" scroll="preserve")>Français</a>
  * </nav>
  * ```
@@ -105,6 +107,14 @@ export class RouterLinkDirective extends CustomDirective<HTMLElement> {
    */
   @Property<InputSignal<boolean>>(false)
   public accessor exact!: InputSignal<boolean>;
+
+  /**
+   * Whether the target is active only while the URL shown also holds the query of the link, each parameter with its
+   * values, and its fragment when it has one: for the tabs, the filters and the pages a query tells apart, a target of
+   * the current page (`?tab=posts`) included. `false` by default: the path alone decides.
+   */
+  @Property<InputSignal<boolean>>(false)
+  public accessor matchQuery!: InputSignal<boolean>;
 
   /**
    * The `aria-current` of the element while its target is the current page, `'page'` by default, `null` for none.

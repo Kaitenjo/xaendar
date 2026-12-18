@@ -9,7 +9,7 @@ export const ROUTER_DIRECTIVES_API: ApiPackage = {
     {
       name: 'RouterLinkDirective',
       kind: 'class',
-      signature: '@Directive({ selector: \'routerLink\' })\nclass RouterLinkDirective extends CustomDirective<HTMLElement> {\n  accessor to: InputSignal<string | null>;\n  accessor query: InputSignal<QueryInput | undefined>;\n  accessor queryHandling: InputSignal<QueryHandling | undefined>;\n  accessor data: InputSignal<unknown>;\n  accessor replace: InputSignal<boolean>;\n  accessor force: InputSignal<boolean>;\n  accessor viewTransition: InputSignal<boolean | undefined>;\n  accessor scroll: InputSignal<\'auto\' | \'preserve\'>;\n  accessor activeClass: InputSignal<string | null>;\n  accessor exact: InputSignal<boolean>;\n  accessor ariaCurrent: InputSignal<string | null>;\n  onInit(): void;\n}',
+      signature: '@Directive({ selector: \'routerLink\' })\nclass RouterLinkDirective extends CustomDirective<HTMLElement> {\n  accessor to: InputSignal<string | null>;\n  accessor query: InputSignal<QueryInput | undefined>;\n  accessor queryHandling: InputSignal<QueryHandling | undefined>;\n  accessor data: InputSignal<unknown>;\n  accessor replace: InputSignal<boolean>;\n  accessor force: InputSignal<boolean>;\n  accessor viewTransition: InputSignal<boolean | undefined>;\n  accessor scroll: InputSignal<\'auto\' | \'preserve\'>;\n  accessor activeClass: InputSignal<string | null>;\n  accessor exact: InputSignal<boolean>;\n  accessor matchQuery: InputSignal<boolean>;\n  accessor ariaCurrent: InputSignal<string | null>;\n  onInit(): void;\n}',
       members: [
         { name: 'to', group: 'properties', signature: '@Property(null) accessor to: InputSignal<string | null>' },
         { name: 'query', group: 'properties', signature: '@Property(undefined) accessor query: InputSignal<QueryInput | undefined>' },
@@ -21,6 +21,7 @@ export const ROUTER_DIRECTIVES_API: ApiPackage = {
         { name: 'scroll', group: 'properties', signature: '@Property(\'auto\') accessor scroll: InputSignal<\'auto\' | \'preserve\'>' },
         { name: 'activeClass', group: 'properties', signature: '@Property(null) accessor activeClass: InputSignal<string | null>' },
         { name: 'exact', group: 'properties', signature: '@Property(false) accessor exact: InputSignal<boolean>' },
+        { name: 'matchQuery', group: 'properties', signature: '@Property(false) accessor matchQuery: InputSignal<boolean>' },
         { name: 'ariaCurrent', group: 'properties', signature: '@Property(\'page\') accessor ariaCurrent: InputSignal<string | null>' },
         { name: 'onInit', group: 'methods', signature: 'onInit(): void' }
       ],

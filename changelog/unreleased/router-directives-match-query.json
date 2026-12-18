@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router-directives"
+  ],
+  "en": "`@@routerLink` takes `matchQuery`: the link is active only while the URL shown also holds its query and its fragment, so the tabs and the filters a query tells apart (`to=\"?tab=posts\"`) get their active class and `aria-current`.",
+  "it": "`@@routerLink` accetta `matchQuery`: il link è attivo solo mentre l'URL mostrato contiene anche la sua query e il suo frammento, così le tab e i filtri distinti da una query (`to=\"?tab=posts\"`) ricevono la classe attiva e `aria-current`."
+}

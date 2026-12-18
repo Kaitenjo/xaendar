@@ -13,6 +13,7 @@
       "scroll": "<p><code>'preserve'</code> lascia lo scroll dov’è, come fa un cambio di lingua; <code>'auto'</code>, il predefinito, lascia che il router scorra in cima o al frammento.</p>",
       "activeClass": "<p>Le classi date all’elemento finché il suo target è attivo, separate da spazi. Nessuna di default.</p>",
       "exact": "<p>Se solo il target stesso rende attivo l’elemento, non i percorsi sotto di esso. <code>false</code> di default, così il link di una sezione resta attivo sulle sue pagine.</p>",
+      "matchQuery": "<p>Se l’elemento è attivo solo mentre l’URL mostrato contiene anche la query del link, ogni parametro con tutti i suoi valori, e il suo frammento quando ne ha uno; l’URL può contenere altro. Per ciò che una query distingue: tab (<code>to=\"?tab=posts\"</code>, una destinazione della pagina corrente è allora attiva), filtri, le pagine di una lista. <code>false</code> di default: decide il solo percorso, e una destinazione <code>?…</code> o <code>#…</code> non è mai attiva.</p>",
       "ariaCurrent": "<p>L’<code>aria-current</code> dell’elemento finché il suo target è la pagina corrente (esattamente, mai un percorso sotto di esso): <code>'page'</code> di default, un altro valore (<code>'location'</code>, <code>'step'</code>) o <code>null</code> per nessuno.</p>",
       "onInit": "<p>Trova il router dell’elemento con <code>@xaendar/di</code>, prima che vengano scritti gli attributi host: nel browser e sul server.</p>"
     },

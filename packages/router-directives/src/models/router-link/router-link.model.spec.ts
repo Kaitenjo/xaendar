@@ -24,7 +24,7 @@ let router: Router;
  * Creates the link of an element, its inputs the defaults but the ones given.
  */
 function link(element: Element, inputs: Partial<{ [K in keyof RouterLinkInputs]: ReturnType<RouterLinkInputs[K]> }>): RouterLink {
-  const values = { to: null, query: undefined, queryHandling: undefined, data: undefined, replace: false, force: false, viewTransition: undefined, scroll: 'auto', activeClass: null, exact: false, ariaCurrent: 'page', ...inputs };
+  const values = { to: null, query: undefined, queryHandling: undefined, data: undefined, replace: false, force: false, viewTransition: undefined, scroll: 'auto', activeClass: null, exact: false, matchQuery: false, ariaCurrent: 'page', ...inputs };
   const getters = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, () => value]));
   return new RouterLink(getters as unknown as RouterLinkInputs, router, element);
 }
@@ -90,6 +90,31 @@ describe('RouterLink', () => {
     expect(link(element('a'), { to: '/users/42', ariaCurrent: 'location' }).ariaCurrent()).toBe('location');
     expect(link(element('a'), { to: '/users' }).ariaCurrent()).toBeNull();
     expect(link(element('a'), { to: '/users/42', ariaCurrent: null }).ariaCurrent()).toBeNull();
+  });
+
+  it('compares the query and the fragment of the link too with matchQuery, the URL shown holding more', async () => {
+    const active = (inputs: Parameters<typeof link>[1]): string | null => link(element('a'), { activeClass: 'active', matchQuery: true, ...inputs }).activeClasses();
+    await router.navigate('/users/42?tab=posts&tag=a&tag=b&utm=x#top');
+
+    expect(active({ to: '?tab=posts' })).toBe('active');
+    expect(active({ to: '?tab=likes' })).toBeNull();
+    expect(active({ to: '/users/42', query: { tab: 'posts' } })).toBe('active');
+    expect(active({ to: '/users', query: { tab: 'posts' } })).toBe('active');
+    expect(active({ to: '/users', query: { tab: 'posts' }, exact: true })).toBeNull();
+    expect(active({ to: '/about', query: { tab: 'posts' } })).toBeNull();
+    expect(active({ to: '/users/42' })).toBe('active');
+    expect(active({ to: '?', query: { tag: ['a', 'b'] } })).toBe('active');
+    expect(active({ to: '?', query: { tag: ['b', 'a'] } })).toBeNull();
+    expect(active({ to: '?', query: { tag: 'a' } })).toBeNull();
+    expect(active({ to: '?', query: { missing: '1' } })).toBeNull();
+    expect(active({ to: '?page=2', queryHandling: 'merge' })).toBeNull();
+    expect(active({ to: '#top' })).toBe('active');
+    expect(active({ to: '#bottom' })).toBeNull();
+    expect(active({ to: '?tab=posts#top' })).toBe('active');
+    expect(active({ to: 'https://elsewhere.example/', query: { tab: 'posts' } })).toBeNull();
+    expect(active({})).toBeNull();
+    expect(link(element('a'), { to: '?tab=posts', matchQuery: true }).ariaCurrent()).toBe('page');
+    expect(link(element('a'), { to: '/users', query: { tab: 'posts' }, matchQuery: true }).ariaCurrent()).toBeNull();
   });
 
   it('never makes active a target of the current page, nor no target', () => {

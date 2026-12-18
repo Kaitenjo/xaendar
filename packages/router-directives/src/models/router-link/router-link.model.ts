@@ -50,6 +50,10 @@ export type RouterLinkInputs = {
    */
   readonly exact: () => boolean;
   /**
+   * Whether the active state also needs the query and the fragment of the link.
+   */
+  readonly matchQuery: () => boolean;
+  /**
    * The `aria-current` of the element while its target is the current page, `null` for none.
    */
   readonly ariaCurrent: () => string | null;
@@ -230,7 +234,32 @@ export class RouterLink {
    */
   private _isActive(exact: boolean): boolean {
     const to = this._inputs.to();
-    return to !== null && !/^[?#]/.test(to) && this._router.isActive(to, { exact });
+    if (to === null) {
+      return false;
+    }
+
+    const ofPage = /^[?#]/.test(to);
+    if (!this._inputs.matchQuery()) {
+      return !ofPage && this._router.isActive(to, { exact });
+    }
+
+    const href = ofPage || this._router.isActive(to, { exact }) ? this._url(to) : null;
+    if (href === null) {
+      return false;
+    }
+
+    // every parameter the link writes, with all its values, and its fragment when it has one: the URL shown may hold more
+    const { searchParams, hash } = new URL(href, 'http://x');
+    const shown = this._router.queryAll();
+    for (const name of new Set(searchParams.keys())) {
+      const values = searchParams.getAll(name);
+      const current = shown[name];
+      if (current?.length !== values.length || values.some((value, i) => value !== current[i])) {
+        return false;
+      }
+    }
+
+    return hash === '' || hash.slice(1) === this._router.hash();
   }
 
   /**
