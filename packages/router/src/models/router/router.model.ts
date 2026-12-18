@@ -1148,7 +1148,7 @@ export class Router {
     const current = this.path();
     const path = trimSlashes(current);
     // a target starting with a dot segment is resolved from the path shown, as `href` resolves it
-    const targetPath = trimSlashes(DOT_SEGMENT.test(target) ? new URL(target, `http://x${current}`).pathname : encodePath(target.split(/[?#]/, 1)[0]));
+    const targetPath = trimSlashes(encodePath(DOT_SEGMENT.test(target) ? new URL(target, `http://x${current}`).pathname : target.split(/[?#]/, 1)[0]));
     return path === targetPath || (!options?.exact && (targetPath === '' || path.startsWith(`${targetPath}/`)));
   }
 
@@ -1189,7 +1189,8 @@ export class Router {
       // (`/users:42`), which a target without the slash still is (`https:…`, `javascript:…`); the backslashes an URL
       // reads as slashes go with them
       // `./` and `../` start from the path shown, as the `href` of a link written in its page does: `./edit` next to it
-      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) ? current.origin + current.pathname : this._origin + this._base;
+      // (the base shown without its last slash, `/app` for `/app/`, is the base: `./x` never leaves the application)
+      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) && `${current.pathname}/` !== this._base ? current.origin + current.pathname : this._origin + this._base;
       url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, from);
       // a path starting with `//` would be read as a host by whatever resolves it again
       if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {

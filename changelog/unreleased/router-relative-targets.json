@@ -3,6 +3,6 @@
   "packages": [
     "router"
   ],
-  "en": "`router.navigate`, `router.href`, `router.isActive`, `@@routerLink` and the redirects of the guards take a target starting with `./` or `../`, resolved from the current path as the `href` of a link is: at `/users/42/profile`, `./posts` is `/users/42/posts` and `../43` is `/users/43`. Such a target used to be read from the root of the application.",
-  "it": "`router.navigate`, `router.href`, `router.isActive`, `@@routerLink` e i redirect delle guard accettano una destinazione che inizia con `./` o `../`, risolta dal percorso corrente come l'`href` di un link: su `/users/42/profile`, `./posts` è `/users/42/posts` e `../43` è `/users/43`. Prima una destinazione simile veniva letta dalla radice dell'applicazione."
+  "en": "`router.navigate`, `router.href`, `router.isActive`, `@@routerLink` the redirects of the guards and the `redirectTo` of a route take a target starting with `./` or `../`, resolved from the current path as the `href` of a link is: at `/users/42/profile`, `./posts` is `/users/42/posts` and `../43` is `/users/43`. Such a target used to be read from the root of the application.",
+  "it": "`router.navigate`, `router.href`, `router.isActive`, `@@routerLink` i redirect delle guard e il `redirectTo` di una route accettano una destinazione che inizia con `./` o `../`, risolta dal percorso corrente come l'`href` di un link: su `/users/42/profile`, `./posts` è `/users/42/posts` e `../43` è `/users/43`. Prima una destinazione simile veniva letta dalla radice dell'applicazione."
 }

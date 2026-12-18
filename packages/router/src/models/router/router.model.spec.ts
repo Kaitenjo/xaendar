@@ -172,6 +172,23 @@ describe('Router', () => {
       expect(router.href('./posts')).toBe('/app/users/6/posts');
     });
 
+    it('resolves a dot target from the base when the URL shown is the base without its slash, and compares it as the path is written', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/app/`;
+      document.head.append(base);
+      const router = await start('/app');
+
+      expect(router.href('./users')).toBe('/app/users');
+      expect(router.href('.')).toBe('/app/');
+      expect(() => router.href('../other')).toThrow(TypeError);
+
+      // `|` and `^`, which a browser encodes in the path where Node leaves them
+      expect(await router.navigate('/a|b/c^d')).toBe('done');
+      expect(router.path()).toBe('/a%7Cb/c%5Ed');
+      expect(router.isActive('./c^d')).toBe(true);
+      expect(router.isActive('../a|b')).toBe(true);
+    });
+
     it('refuses a target whose path would be read as a host, at the root of the origin', async () => {
       const router = await start('/');
       for (const target of ['.//evil.example', 'a/..//evil.example']) {

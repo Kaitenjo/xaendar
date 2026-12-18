@@ -121,8 +121,9 @@ export type ViewRoute = RouteBase & {
  */
 export type RedirectRoute = RouteBase & {
   /**
-   * The path navigated to instead, from the root of the application: its `:name` segments take the parameters matched
-   * (`'/users/:id'`), and it keeps the query and the fragment of the navigation unless it has its own.
+   * The path navigated to instead, from the root of the application (one starting with `./` or `../` is resolved from
+   * the path redirected, as the `href` of a link): its `:name` segments take the parameters matched (`'/users/:id'`),
+   * and it keeps the query and the fragment of the navigation unless it has its own.
    */
   readonly redirectTo: string;
   readonly component?: never;

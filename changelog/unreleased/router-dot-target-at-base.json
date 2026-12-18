@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A target starting with `./` or `../` is resolved from the base when the URL shown is the base without its last slash (`/app` for `<base href=\"/app/\">`), where `href` and `navigate` threw, and `isActive` compares it as the path is written (`|`, `^`).",
+  "it": "Una destinazione che inizia con `./` o `../` è risolta dalla base quando l'URL mostrato è la base senza l'ultimo slash (`/app` per `<base href=\"/app/\">`), dove `href` e `navigate` lanciavano un errore, e `isActive` la confronta come è scritto il percorso (`|`, `^`)."
+}
