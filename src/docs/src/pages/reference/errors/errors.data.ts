@@ -1385,7 +1385,12 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  The route /users/..%2F holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.',
+    message: '✖  The route /users/..%2F holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The route /users/.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.',
     page: 'tools/ssr/overview'
   },
   {

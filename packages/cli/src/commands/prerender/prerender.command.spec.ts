@@ -132,7 +132,19 @@ describe('prerenderCommand()', () => {
     });
 
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
+  });
+
+  it.each(['/users/..', '/users/%2e%2e', '/users/.%2E/about?x=1', '/users/.', 'users\\..\\about'])('exits on the route %s, whose dot segment would make its page the one of another route', async route => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: [route] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
 
@@ -301,11 +313,11 @@ describe('prerenderCommand()', () => {
     it('writes the 404.html of each route holding a ** route, its parameters filled once, each folder once', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry(`
-        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: 'users', children: [{ path: ':id' }, { path: '**' }] }, { path: '**' }];
+        export const routes = [{ path: ':lang', children: [{ path: '**' }] }, { path: 'it', children: [{ path: '**' }] }, { path: 'users', children: [{ path: ':id' }, { path: '**' }] }, { path: '**' }];
         export const prerenderParams = {
           '/:lang': () => {
             globalThis.langCalls = (globalThis.langCalls ?? 0) + 1;
-            return [{ lang: 'it' }, { lang: '..' }];
+            return [{ lang: 'it' }];
           },
           '/users/:id': () => [{ id: '1' }]
         };
@@ -320,11 +332,26 @@ describe('prerenderCommand()', () => {
       delete (globalThis as { langCalls?: number }).langCalls;
       expect(readFileSync(join(client, '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
       expect(readFileSync(join(client, 'it', '404.html'), 'utf-8')).toBe('<body><missing-page></missing-page></body>');
-      // /.. names the root, whose 404.html is written once
-      expect(render.mock.calls.filter(([message]) => message.startsWith('✔  /404 '))).toHaveLength(1);
+      // The route it and the pattern :lang filled name the same folder, whose 404.html is written once
+      expect(render.mock.calls.filter(([message]) => message.startsWith('✔  /it/404 '))).toHaveLength(1);
       // The page of /users/__xd-not-found__ is the one of :id
       expect(existsSync(join(client, 'users', '404.html'))).toBe(false);
       expect(warn).toHaveBeenCalledWith('⚠  /users/__xd-not-found__ answers 200, not 404: another route than ** matches it, so /users gets no 404.html.');
+    });
+
+    it('exits on a parameter that is a dot segment, in the folder of a 404.html too', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      writeEntry(`
+        export const routes = [{ path: ':lang/home' }, { path: ':lang', children: [{ path: '**' }] }];
+        export const prerenderParams = { '/:lang/home': () => [], '/:lang': () => [{ lang: '..' }] };
+      `);
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+      expect(consoleErrorSpy).toHaveBeenCalledWith('✖  The route /.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.');
     });
 
     it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {

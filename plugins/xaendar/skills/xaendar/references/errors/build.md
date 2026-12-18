@@ -321,10 +321,15 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A route of ssr.prerender whose decoded path leads outside of the folder of the build of the browser. No page is written.
 - **Fix:** Write the path of a page of the application.
 
-### `✖  The route /users/..%2F holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`
+### `✖  The route /users/..%2F holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`
 
 - **Cause:** A route of ssr.prerender, or a value prerenderParams gives a parameter (encoded: ../ becomes ..%2F), whose segment is read as other folders once decoded: its page would replace the one of another route, the home page included. No page is written.
-- **Fix:** Leave the values holding a slash, a backslash or a dot segment out of what prerenderParams returns (an id taken from data), or list the path of the page itself.
+- **Fix:** Leave the values holding a slash or a backslash out of what prerenderParams returns (an id taken from data), or list the path of the page itself.
+
+### `✖  The route /users/.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`
+
+- **Cause:** A route of ssr.prerender, or a value prerenderParams gives a parameter, that is a dot segment, written or encoded (.., %2e%2e): the URL resolves it, so /users/.. would be rendered and written as the page of /. No page is written.
+- **Fix:** Leave the values . and .. out of what prerenderParams returns (an id taken from data).
 
 ### `✖  The routes /search?q=tea and /search?q=mate are written into the same file, <path>: list one of them.`
 

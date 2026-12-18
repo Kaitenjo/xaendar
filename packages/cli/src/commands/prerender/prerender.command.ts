@@ -116,6 +116,13 @@ async function prerender(): Promise<void> {
     notFound = prefixes;
   }
 
+  // A dot segment (a parameter `..` taken from data) is resolved by the URL below: its page would be the one of another route
+  const climbing = [...listed, ...notFound].find(path => holdsDotSegment(path));
+  if (climbing !== undefined) {
+    console.error(`✖  The route ${climbing} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
+    process.exit(1);
+  }
+
   // The entry gets the path the servers give it, starting with a single slash
   const routes = listed.map(route => toSameOriginPath(route));
   const files = routes.map(route => resolve(clientDir, `.${toFilePath(route)}`, 'index.html'));
@@ -128,7 +135,7 @@ async function prerender(): Promise<void> {
   // A parameter taken from data (`../`, encoded by `prerenderParams` as `..%2F`) would write its page over another one
   const misleading = routes.find(route => !namesItsFolder(route));
   if (misleading) {
-    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash, dot segment or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
     process.exit(1);
   }
 
@@ -170,15 +177,9 @@ async function prerender(): Promise<void> {
   }
 
   // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
-  // files. A path the servers read as another one (`/en/..`) is rendered once, as the folder it names.
-  const folders = new Set<string>();
+  // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
   for (const prefix of notFound) {
     const folder = toSameOriginPath(prefix || '/').replace(/\/$/, '');
-    if (folders.has(folder)) {
-      continue;
-    }
-
-    folders.add(folder);
     const file = resolve(clientDir, `.${toFilePath(folder || '/')}`, '404.html');
     const page = toRenderedPage(await render(`${folder}${NOT_FOUND_PATH}`));
     if (page.status === 404) {
@@ -223,9 +224,20 @@ function toFilePath(route: string): string {
 }
 
 /**
+ * Tells whether the path of a route listed holds a dot segment, written or encoded (`..`, `%2e%2e`, `.%2E`): the URL
+ * the route is read as resolves it, so `/users/..` would be rendered and written as `/`.
+ *
+ * @param path - The path, as it is listed or as `prerenderParams` filled it.
+ * @returns `true` when a segment of its path is `.` or `..`.
+ */
+function holdsDotSegment(path: string): boolean {
+  const end = path.search(/[?#]/);
+  return (end === -1 ? path : path.slice(0, end)).split(/[/\\]/).some(segment => /^(?:\.|%2e){1,2}$/i.test(segment));
+}
+
+/**
  * Tells whether each segment of the path of a route names a folder of its own once decoded, as {@link toFilePath}
- * decodes it: a segment holding an encoded slash or backslash, a dot segment or a NUL is read as other folders, or
- * as the parent one, so the page would be written in place of the one of another route.
+ * decodes it: a segment holding an encoded slash or backslash, or a NUL, is read as other folders, so the page would be written in place of the one of another route.
  *
  * @param route - The route, as {@link toSameOriginPath} gives it.
  * @returns `false` when a segment leads to another folder.
@@ -241,7 +253,7 @@ function namesItsFolder(route: string): boolean {
       return true;
     }
 
-    return decoded !== '.' && decoded !== '..' && !/[/\\\0]/.test(decoded);
+    return !/[/\\\0]/.test(decoded);
   });
 }
 
