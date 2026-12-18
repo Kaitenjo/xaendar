@@ -734,7 +734,7 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
   }
 
   // The root of a document is the level of the document: nothing is above it
-  if (node.nodeType === DOCUMENT_NODE && flags & (SELF | SKIP_SELF)) {
+  if (flags & (SELF | SKIP_SELF) && isDocument(node)) {
     const value = flags & SKIP_SELF ? NOT_FOUND : findInRoot(node, token);
     return value === NOT_FOUND ? notFound(node, token, flags) : value;
   }
@@ -981,7 +981,7 @@ function checkHeldCallbacks(element: object, holding: object): void {
  * @throws What an initializer called at once throws.
  */
 function connected(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
-  if (node.nodeType === DOCUMENT_NODE) {
+  if (isDocument(node)) {
     return startRoot(node, run);
   }
 
@@ -1289,7 +1289,7 @@ function callInitializer(owner: InjectionNode, provider: InitializerProvider): u
 function lookupMerged(node: InjectionNode, token: Token<unknown>, flags: number): unknown[] {
   const base = mergedLevels.length;
   // The root of a document is the level of the document: nothing is above it
-  const root = node.nodeType === DOCUMENT_NODE;
+  const root = isDocument(node);
   let length = 0;
   let top = node;
 
@@ -1616,27 +1616,55 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
  * @returns The node, `null` at the top of a tree.
  */
 function parentOf(node: InjectionNode): InjectionNode | null {
-  const { nodeType } = node;
-  // a document has no parent, and a form named `parentNode` would be read as one
+  const { nodeType, localName } = node;
+  // a document has no parent
   if (nodeType === DOCUMENT_NODE) {
     return null;
   }
 
-  // a control named `parentNode` shadows the parent of its form, and the lookup would turn for good between the two
-  const parentNode = node.localName === 'form' ? formParentOf(node) : node.parentNode;
-  return parentNode ?? (nodeType === DOCUMENT_FRAGMENT_NODE ? node.host ?? null : null);
+  if (localName !== 'form' && !isNamed(localName) && !isNamed(nodeType)) {
+    return node.parentNode ?? (nodeType === DOCUMENT_FRAGMENT_NODE ? node.host ?? null : null);
+  }
+
+  // a form or a document, the nodes whose named elements shadow their properties: a control named `parentNode` is
+  // read as the parent of its form (and one named `localName` hides that it is a form), an element named `nodeType`
+  // hides that a document is one, and the lookup would turn for good between the two
+  return unshadowed(node, 'nodeType') === DOCUMENT_NODE ? null : unshadowed(node, 'parentNode') as InjectionNode | null ?? null;
 }
 
 /**
- * Reads the parent of a form through the accessor of `Node`, which no control of the form shadows; the property itself
- * where the DOM has no such accessor, as the one of the server.
+ * Tells whether what a property of a node gave is an element named after it, shadowing the property: a form and a
+ * document give their elements by name before their own properties.
  *
- * @param form - The form.
- * @returns Its parent.
+ * @param value - What the property gave.
+ * @returns Whether it is an element rather than the value of the property.
  */
-function formParentOf(form: InjectionNode): InjectionNode | null | undefined {
-  const read = typeof Node === 'function' ? Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')?.get : undefined;
-  return read ? read.call(form) as InjectionNode | null : form.parentNode;
+function isNamed(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Reads a property of a node through the accessor of `Node`, which no element named after it shadows; the property
+ * itself where the DOM has no such accessor, as the one of the server, and for what is no node of it.
+ *
+ * @param node - The node.
+ * @param name - The property.
+ * @returns Its value.
+ */
+function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode'): unknown {
+  const read = typeof Node === 'function' && node instanceof Node ? Object.getOwnPropertyDescriptor(Node.prototype, name)?.get : undefined;
+  return read ? read.call(node) : node[name];
+}
+
+/**
+ * Tells whether a node is a document, an element of it named `nodeType` notwithstanding.
+ *
+ * @param node - The node.
+ * @returns Whether it is one.
+ */
+function isDocument(node: InjectionNode): boolean {
+  const { nodeType } = node;
+  return nodeType === DOCUMENT_NODE || (isNamed(nodeType) && unshadowed(node, 'nodeType') === DOCUMENT_NODE);
 }
 
 /**
@@ -1647,7 +1675,7 @@ function formParentOf(form: InjectionNode): InjectionNode | null | undefined {
  * @returns The root.
  */
 function rootOf(top: InjectionNode): InjectionNode {
-  return top.nodeType === DOCUMENT_NODE ? top : top.ownerDocument ?? DETACHED_ROOT;
+  return isDocument(top) ? top : top.ownerDocument ?? DETACHED_ROOT;
 }
 
 /**

@@ -207,6 +207,41 @@ describe('providers', () => {
     }
   });
 
+  it('reads what a form and a document are when their elements are named localName and nodeType', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const MISSING = new DIToken<string>('missing');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    const image = document.createElement('img');
+    form.append(input);
+    page.append(form, image);
+    Object.defineProperty(form, 'localName', { value: input, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    Object.defineProperty(document, 'nodeType', { value: image, configurable: true });
+    Object.defineProperty(document, 'parentNode', { value: form, configurable: true });
+    try {
+      expect(inject(input, URL_TOKEN)).toBe('/api');
+      expect(inject(input, MISSING, { optional: true })).toBeUndefined();
+      expect(inject(document, MISSING, { optional: true, self: true })).toBeUndefined();
+      Object.defineProperty(form, 'nodeType', { value: input, configurable: true });
+      delete (form as { localName?: unknown }).localName;
+      delete (form as { parentNode?: unknown }).parentNode;
+      Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+      expect(inject(input, URL_TOKEN)).toBe('/api');
+    } finally {
+      delete (document as { nodeType?: unknown }).nodeType;
+      delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('reads the parent of a form that is no node of the DOM as a property', () => {
+    const URL_TOKEN = new DIToken<string>('url');
+    const page = connect([{ token: URL_TOKEN, value: '/api' }]);
+    expect(inject({ localName: 'form', parentNode: page } as unknown as Node, URL_TOKEN)).toBe('/api');
+    expect(inject({ localName: 'form' } as unknown as Node, URL_TOKEN, { optional: true })).toBeUndefined();
+  });
+
   it('reads the parent of a form as a property where the DOM has no accessor, as the one of the server', () => {
     const URL_TOKEN = new DIToken<string>('url');
     const page = connect([{ token: URL_TOKEN, value: '/api' }]);
