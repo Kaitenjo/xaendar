@@ -1,0 +1,77 @@
+// @vitest-environment happy-dom
+import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Router } from '../../models/router/router.model';
+import { FakeNavigation } from '../../testing';
+import type { Route } from '../../types/route.type';
+import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { withErrorComponent } from '../error-component/error-component.feature';
+import { withChunkReload } from './chunk-reload.feature';
+
+const ORIGIN = location.origin;
+
+class HomePage extends HTMLElement {}
+class ReportsPage extends HTMLElement {}
+class ErrorPage extends HTMLElement {}
+
+/**
+ * Starts a router on a fake Navigation API showing an URL.
+ *
+ * @param routes - The routes.
+ * @param path - The path shown.
+ * @returns The router.
+ */
+async function start(routes: readonly Route[], path = '/'): Promise<Router> {
+  (globalThis as { navigation?: unknown }).navigation = new FakeNavigation(ORIGIN + path);
+  await provideRoot(provideRouter(routes, withErrorComponent(ErrorPage), withChunkReload()));
+  return inject(document, Router);
+}
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('chunk-reload-home-page', HomePage);
+  customElements.define('chunk-reload-reports-page', ReportsPage);
+  customElements.define('chunk-reload-error-page', ErrorPage);
+});
+
+afterEach(() => {
+  disposeProviders(document);
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  vi.restoreAllMocks();
+});
+
+describe('withChunkReload()', () => {
+  it('loads the document at the destination when a lazy route fails to load, showing nothing', async () => {
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
+    const load = vi.fn<() => Promise<CustomElementConstructor>>().mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module')).mockResolvedValue(ReportsPage);
+    const router = await start([{ path: '', component: HomePage }, { path: 'reports', load }]);
+
+    await router.navigate('/reports?year=2026#q3');
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/reports?year=2026#q3`);
+    expect(router.path()).toBe('/');
+    expect(router.error()).toBeUndefined();
+
+    // the next navigation tries again
+    await router.navigate('/reports');
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(router.matches()[0].load).toBe(load);
+    expect(router.path()).toBe('/reports');
+  });
+
+  it('shows the error page instead for the first URL and offline', async () => {
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
+    const error = new TypeError('Failed to fetch dynamically imported module');
+    const router = await start([{ path: '', component: HomePage }, { path: 'reports', load: () => Promise.reject(error) }], '/reports');
+
+    expect(router.error()).toBe(error);
+
+    await router.navigate('/');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await router.navigate('/reports')).toBe('error');
+    expect(router.error()).toBe(error);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});

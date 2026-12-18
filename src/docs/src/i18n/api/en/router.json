@@ -476,6 +476,10 @@
       "paths": "<p>The paths, each written as the <code>path</code> of a route, from the root of the application and matched whole: static segments, <code>:name</code> for any one segment, <code>**</code> for every segment left.</p>"
     }
   },
+  "withChunkReload": {
+    "summary": "Loads the document again when a lazy route fails to load, as after a deployment.",
+    "description": "<p>After a deployment the pages left open still name the files of the previous build, which the server no longer has: the first navigation to a lazy route (<code>load</code>) fails, and keeps failing. With this feature the browser then loads the destination as a document, which brings the new build, instead of showing the error page or rejecting <code>router.navigate</code>.</p><p>Never for the first URL of a document, whose file missing right after a load would reload in a loop, nor offline (<code>navigator.onLine</code>), where the document would not load either: those fail as without the feature. What the page holds in memory is lost with the document: a form guarded by <code>canDeactivate</code> has let the navigation go before the route loads.</p>"
+  },
   "withErrorComponent": {
     "summary": "Gives the error page of the routes declaring none.",
     "description": "<p>Shown when a guard, a preload or the loading of a route throws and neither the route nor its parents declare an <code>errorComponent</code> (see <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), and for the routes redirecting in a loop; without it, such a navigation fails.</p>",

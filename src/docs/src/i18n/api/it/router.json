@@ -476,6 +476,10 @@
       "paths": "<p>I percorsi, ognuno scritto come il <code>path</code> di una route, dalla radice dell’applicazione e confrontato per intero: segmenti statici, <code>:name</code> per un segmento qualsiasi, <code>**</code> per tutti i segmenti rimasti.</p>"
     }
   },
+  "withChunkReload": {
+    "summary": "Ricarica il documento quando una route lazy non riesce a caricarsi, come dopo un deploy.",
+    "description": "<p>Dopo un deploy le pagine rimaste aperte nominano ancora i file della build precedente, che il server non ha più: la prima navigazione verso una route lazy (<code>load</code>) fallisce, e continua a fallire. Con questa feature il browser carica allora la destinazione come documento, che porta la nuova build, invece di mostrare la pagina d’errore o rifiutare <code>router.navigate</code>.</p><p>Mai per il primo URL di un documento, il cui file mancante subito dopo un caricamento ricaricherebbe in loop, né offline (<code>navigator.onLine</code>), dove nemmeno il documento si caricherebbe: questi casi falliscono come senza la feature. Ciò che la pagina tiene in memoria si perde con il documento: un form protetto da <code>canDeactivate</code> ha già lasciato passare la navigazione prima che la route si carichi.</p>"
+  },
   "withErrorComponent": {
     "summary": "Dà la pagina d’errore delle route che non ne dichiarano una.",
     "description": "<p>Mostrata quando una guard, un preload o il caricamento di una route lancia un errore e né la route né le sue route madri dichiarano un <code>errorComponent</code> (vedi <a href=\"/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), e per le route che reindirizzano in ciclo; senza, una navigazione così fallisce.</p>",

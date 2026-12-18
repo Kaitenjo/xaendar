@@ -764,6 +764,12 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'withChunkReload',
+      kind: 'function',
+      signature: 'function withChunkReload(): RouterFeature',
+      guides: ['patterns/router']
+    },
+    {
       name: 'withErrorComponent',
       kind: 'function',
       signature: 'function withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature',

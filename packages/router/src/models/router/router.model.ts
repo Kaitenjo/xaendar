@@ -1327,6 +1327,18 @@ export class Router {
   }
 
   /**
+   * Loads the document again at the URL of a navigation whose lazy route failed to load: never without
+   * `withChunkReload()`.
+   *
+   * @param _url - The destination of the navigation.
+   * @returns Whether the document is loading it, the navigation showing nothing.
+   * @internal
+   */
+  protected _reloadFor(_url: URL): boolean {
+    return false;
+  }
+
+  /**
    * Finds the error page of a failure: the `errorComponent` of the route to blame or of the closest route holding it
    * that declares one, else the one of the options.
    *
@@ -1385,6 +1397,10 @@ export class Router {
 
     const failed = loadings.findIndex(loading => loading.status === 'rejected');
     if (failed !== -1) {
+      if (this._reloadFor(url)) {
+        return;
+      }
+
       ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
     }
 

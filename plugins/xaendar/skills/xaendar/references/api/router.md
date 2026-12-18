@@ -149,6 +149,7 @@ withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature // t
 withTitle(title: (title: string) => string): RouterFeature    // document.title of the routes' title: title => `${title} · Shop`
 withHead(head: (context: HeadContext) => PageHead | undefined): RouterFeature // lang, links, metas of each page (below)
 withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature // every navigation, or only the ones asking (onDemand)
+withChunkReload(): RouterFeature                              // a lazy route failing to load (a deployment removed its file) loads the document at the destination; not for the first URL nor offline
 withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed
 const ROUTES: DIToken<readonly Route[]>
 ```
