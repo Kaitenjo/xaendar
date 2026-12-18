@@ -5345,6 +5345,18 @@
       "cause": "Un <plaintext> in un template: il parser del browser non lo chiude mai, quindi tutto ciò che segue il suo tag di apertura nell’HTML del server, compreso il resto del componente e della pagina, diventerebbe il suo testo.",
       "fix": "Mostra un testo preformattato con <pre>, il cui testo { value } esegue l’escape."
     },
+    "[Parser] <math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>": {
+      "cause": "Un <math> scritto direttamente in contenuto SVG: il parser del browser crea un elemento SVG chiamato math, quindi nulla sotto di esso è MathML, né HTML dove il template se lo aspetta.",
+      "fix": "Scrivi il <math> dentro un <foreignObject>, il cui contenuto è HTML."
+    },
+    "[Parser] <svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>": {
+      "cause": "Un <svg> scritto in contenuto MathML fuori da un <annotation-xml>: il parser del browser crea un elemento MathML chiamato svg, quindi nulla sotto di esso è SVG, né HTML dove il template se lo aspetta.",
+      "fix": "Scrivi l’<svg> direttamente dentro un <annotation-xml>, o dentro un elemento il cui contenuto è HTML, come <mtext>."
+    },
+    "[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>": {
+      "cause": "Un elemento di testo grezzo (<xmp>, <iframe>, <noembed>, <noframes>) sotto un <select>, un <mglyph> o un <malignmark>: il server scrive il suo testo così com’è, e lì il parser del browser lo legge come markup, quindi un valore dell’applicazione diventerebbe elementi della pagina.",
+      "fix": "Sposta l’elemento fuori dal <select> (o dall’<mglyph>, dal <malignmark>); mostra lì un testo con un elemento il cui testo viene sottoposto a escape, come <option> o <span>."
+    },
     "[TypeChecker] Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set \"security\": { \"rejectUnsafeBindings\": false } in xaendar.json to allow it.": {
       "cause": "Un valore collegato a un attributo che il browser esegue, o che toglie una restrizione: un attributo event handler (on…), srcdoc, sandbox, allow… di un <iframe>, l’attributeName di un’animazione SVG o i valori di una che anima un href, l’http-equiv di un <meta> o il content del suo refresh.",
       "fix": "Ascolta con (evento)=\"…\", carica una pagina con src, o scrivi l’attributo nel template; imposta \"security\": { \"rejectUnsafeBindings\": false } in xaendar.json solo per un valore controllato dall’applicazione."

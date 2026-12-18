@@ -1,4 +1,4 @@
-import { describeInvalidScopeName, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
+import { describeInvalidScopeName, isRawTextElement, isValidCustomElementName, isVoidElement } from '@xaendar/internals';
 import type { Function, NoArgsFunction } from '@xaendar/types';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import type { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
@@ -84,6 +84,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const nameSpan = scope === undefined ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
   const scopeSpan = scope === undefined ? undefined : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  assertParsedAsWritten(tagName, cursor, nameSpan);
   assertTemplateCase(tagName, cursor.namespace, nameSpan);
   assertTagCase(tagName, cursor.namespace, nameSpan);
   if (scope !== undefined) {
@@ -273,7 +274,13 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
+  const { parentTag, markupAncestor } = cursor;
   cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
+  cursor.parentTag = tagName;
+  if (readsRawTextAsMarkup(tagName, namespace)) {
+    cursor.markupAncestor = tagName;
+  }
+
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
@@ -282,6 +289,8 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   }
 
   cursor.namespace = parentNamespace;
+  cursor.parentTag = parentTag;
+  cursor.markupAncestor = markupAncestor;
   if (namespace === 'html' && readsContentAsText(tagName)) {
     assertTextContent(tagName, children);
   }
@@ -335,6 +344,52 @@ function assertAllowedTag(tagName: string, nameSpan: Span): void {
 
     case 'plaintext':
       throw new Error(`<${tagName}> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`, { cause: nameSpan });
+  }
+}
+
+/**
+ * Tells whether the parser of the browser reads the raw text elements below an element as markup: inside a `<select>`
+ * it ignores their start tag, and below an `<mglyph>` or an `<malignmark>`, which it keeps in MathML where the compiler
+ * creates HTML, they are elements as any other.
+ *
+ * @param tagName - The tag name of the element.
+ * @param namespace - The namespace of the element.
+ * @returns `true` for such an element.
+ */
+function readsRawTextAsMarkup(tagName: string, namespace: ElementNamespace): boolean {
+  const name = tagName.toLowerCase();
+  return name === 'mglyph' || name === 'malignmark' || (name === 'select' && namespace === 'html');
+}
+
+/**
+ * Ensures the parser of the browser reads an element where it is written as the compiler does: the server writes the
+ * text of a raw text element (`<xmp>`, `<iframe>`, `<noembed>`, `<noframes>`) as it is, only its end tag neutralized,
+ * which is safe only where the browser reads that text as text.
+ *
+ * N.B. Deliberate: these are refused rather than rendered. An `<svg>` inside MathML and a `<math>` inside SVG are
+ * elements of the namespace around them for the browser, so the elements the compiler takes for their HTML integration
+ * points hold no HTML, and a raw text element below them, a `<select>`, an `<mglyph>` or an `<malignmark>` is parsed as
+ * markup: a value interpolated in it would be elements of the page. Do not accept them.
+ *
+ * @param tagName - The name of the tag.
+ * @param cursor - The cursor, holding the namespace and the elements the element is written in.
+ * @param nameSpan - The span of the tag name.
+ * @throws If the element is a `<math>` in SVG content, an `<svg>` in MathML content out of an `<annotation-xml>`, or a
+ *   raw text element below a `<select>`, an `<mglyph>` or an `<malignmark>`.
+ */
+function assertParsedAsWritten(tagName: string, cursor: ParserCursor, nameSpan: Span): void {
+  const { namespace, parentTag, markupAncestor } = cursor;
+  const name = tagName.toLowerCase();
+  if (namespace === 'svg' && name === 'math') {
+    throw new Error(`<${tagName}> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`, { cause: nameSpan });
+  }
+
+  if (namespace === 'mathml' && name === 'svg' && parentTag !== 'annotation-xml') {
+    throw new Error(`<${tagName}> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`, { cause: nameSpan });
+  }
+
+  if (markupAncestor !== undefined && namespace === 'html' && isRawTextElement(name)) {
+    throw new Error(`<${tagName}> cannot be written inside <${markupAncestor}>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <${markupAncestor}>`, { cause: nameSpan });
   }
 }
 

@@ -25085,6 +25085,17 @@ var ParserCursor = class extends Cursor {
    */
   namespace = "html";
   /**
+   * The tag name of the element whose children are being parsed, `undefined` at the top level: set by the element
+   * parsing its children, for their time.
+   */
+  parentTag;
+  /**
+   * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
+   * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
+   * `<malignmark>`. Set by that element parsing its children, for their time.
+   */
+  markupAncestor;
+  /**
    * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
    * module would declare twice.
    */
@@ -27111,6 +27122,7 @@ function parseElement(cursor, parseNode, token) {
   const nameSpan = scope === void 0 ? writtenSpan : { start: writtenSpan.start + scope.length + 1, end: writtenSpan.end };
   const scopeSpan = scope === void 0 ? void 0 : { start: writtenSpan.start, end: writtenSpan.start + scope.length };
   assertAllowedTag(tagName, nameSpan);
+  assertParsedAsWritten(tagName, cursor, nameSpan);
   assertTemplateCase(tagName, cursor.namespace, nameSpan);
   assertTagCase(tagName, cursor.namespace, nameSpan);
   if (scope !== void 0) {
@@ -27263,7 +27275,12 @@ function parseElement(cursor, parseNode, token) {
   const { children } = node;
   const parentNamespace = cursor.namespace;
   const namespace = getElementNamespace(tagName, parentNamespace);
+  const { parentTag, markupAncestor } = cursor;
   cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
+  cursor.parentTag = tagName;
+  if (readsRawTextAsMarkup(tagName, namespace)) {
+    cursor.markupAncestor = tagName;
+  }
   while (!isTagClose(cursor, tagName, written)) {
     const child = parseNode();
     if (child) {
@@ -27271,6 +27288,8 @@ function parseElement(cursor, parseNode, token) {
     }
   }
   cursor.namespace = parentNamespace;
+  cursor.parentTag = parentTag;
+  cursor.markupAncestor = markupAncestor;
   if (namespace === "html" && readsContentAsText(tagName)) {
     assertTextContent(tagName, children);
   }
@@ -27293,6 +27312,23 @@ function assertAllowedTag(tagName, nameSpan) {
       throw new Error(`<${tagName}> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)`, { cause: nameSpan });
     case "plaintext":
       throw new Error(`<${tagName}> cannot be written in a template: the parser of the browser never closes it, reading as its text whatever follows it, the rest of the page included. Show a preformatted text with <pre>`, { cause: nameSpan });
+  }
+}
+function readsRawTextAsMarkup(tagName, namespace) {
+  const name = tagName.toLowerCase();
+  return name === "mglyph" || name === "malignmark" || name === "select" && namespace === "html";
+}
+function assertParsedAsWritten(tagName, cursor, nameSpan) {
+  const { namespace, parentTag, markupAncestor } = cursor;
+  const name = tagName.toLowerCase();
+  if (namespace === "svg" && name === "math") {
+    throw new Error(`<${tagName}> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`, { cause: nameSpan });
+  }
+  if (namespace === "mathml" && name === "svg" && parentTag !== "annotation-xml") {
+    throw new Error(`<${tagName}> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`, { cause: nameSpan });
+  }
+  if (markupAncestor !== void 0 && namespace === "html" && isRawTextElement(name)) {
+    throw new Error(`<${tagName}> cannot be written inside <${markupAncestor}>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <${markupAncestor}>`, { cause: nameSpan });
   }
 }
 function assertTemplateCase(tagName, parentNamespace, nameSpan) {

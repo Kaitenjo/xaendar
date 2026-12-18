@@ -166,6 +166,21 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 - **Cause:** A <plaintext> in a template: the parser of the browser never closes it, so whatever follows its start tag in the HTML of the server, the rest of the component and of the page included, would be its text.
 - **Fix:** Show a preformatted text with <pre>, whose text { value } escapes.
 
+### `[Parser] <math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>`
+
+- **Cause:** A <math> written directly in SVG content: the parser of the browser creates an SVG element named math, so nothing below it is MathML, nor HTML where the template expects it.
+- **Fix:** Write the <math> inside a <foreignObject>, whose content is HTML.
+
+### `[Parser] <svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>`
+
+- **Cause:** An <svg> written in MathML content out of an <annotation-xml>: the parser of the browser creates a MathML element named svg, so nothing below it is SVG, nor HTML where the template expects it.
+- **Fix:** Write the <svg> directly inside an <annotation-xml>, or inside an element whose content is HTML, such as <mtext>.
+
+### `[Parser] <xmp> cannot be written inside <select>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <select>`
+
+- **Cause:** A raw text element (<xmp>, <iframe>, <noembed>, <noframes>) below a <select>, an <mglyph> or an <malignmark>: the server writes its text as it is, and the parser of the browser reads it there as markup, so a value of the application would become elements of the page.
+- **Fix:** Move the element out of the <select> (or of the <mglyph>, the <malignmark>); show a text there with an element whose text escapes, such as <option> or <span>.
+
 ### `[Parser] The template nests more than 512 elements, blocks and bindings into one another: move part of it into a component or a template`
 
 - **Cause:** A template nesting more than 512 levels of elements, blocks and conditional bindings, as the HTML parser stops nesting elements at 512, or an @if followed by more than 512 @else if, each branch being nested in the one before it.

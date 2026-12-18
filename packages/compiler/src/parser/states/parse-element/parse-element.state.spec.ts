@@ -30,6 +30,31 @@ describe('parseElement', () => {
   });
 
   it.each([
+    ['a <math> in an <svg>', '<svg><math><mtext><xmp>{ v }</xmp></mtext></math></svg>', '<math> cannot be written inside SVG content: the parser of the browser reads it as an SVG element, not as MathML. Write it inside a <foreignObject>'],
+    ['an <svg> in a <math>', '<math><svg><foreignObject><xmp>{ v }</xmp></foreignObject></svg></math>', '<svg> cannot be written inside MathML content: the parser of the browser reads it as a MathML element, not as SVG. Write it inside an <annotation-xml>'],
+    ['an <svg> below an element of a <math>', '<math><mrow><svg></svg></mrow></math>', '<svg> cannot be written inside MathML content'],
+    ['an <xmp> in an <mglyph>', '<math><mtext><mglyph><xmp>{ v }</xmp></mglyph></mtext></math>', '<xmp> cannot be written inside <mglyph>: the parser of the browser reads its content as markup there, not as text, so a value interpolated in it would be elements of the page. Write it out of the <mglyph>'],
+    ['an <iframe> below an <malignmark>', '<math><mi><malignmark><b><iframe></iframe></b></malignmark></mi></math>', '<iframe> cannot be written inside <malignmark>'],
+    ['an <xmp> in a <select>', '<select><xmp>{ v }</xmp></select>', '<xmp> cannot be written inside <select>'],
+    ['a <noembed> below an <option> of a <select>', '<select><option>@if (a) {<noembed>{ v }</noembed>}</option></select>', '<noembed> cannot be written inside <select>'],
+    ['a <noframes> in a <select>', '<select><noframes></noframes></select>', '<noframes> cannot be written inside <select>']
+  ])('throws for %s, which the parser of the browser reads otherwise', (_description, template, message) => {
+    expect(() => parse(template)).toThrow(message);
+  });
+
+  it.each([
+    ['an <iframe> in a <foreignObject>', '<svg><foreignObject><iframe>{ v }</iframe></foreignObject></svg>'],
+    ['an <svg> in an <annotation-xml>', '<math><annotation-xml encoding="image/svg+xml"><svg><circle /></svg></annotation-xml></math>'],
+    ['an <svg> in an <mtext>', '<math><mtext><svg></svg></mtext></math>'],
+    ['a <math> in a <foreignObject>', '<svg><foreignObject><math><mi>x</mi></math></foreignObject></svg>'],
+    ['an <xmp> after a <select>', '<div><select><option>a</option></select><xmp>{ v }</xmp></div>'],
+    ['an <xmp> after an <mglyph>', '<math><mtext><mglyph></mglyph><xmp>{ v }</xmp></mtext></math>'],
+    ['an <xmp> below a <select> of SVG', '<svg><select><foreignObject><xmp>{ v }</xmp></foreignObject></select></svg>']
+  ])('parses %s, which the parser of the browser reads as written', (_description, template) => {
+    expect(() => parse(template)).not.toThrow();
+  });
+
+  it.each([
     ['a stylesheet holding an at-rule', '<style>@media (max-width: 1px) { a { color: red } }</style>', 'style', 1],
     ['a stylesheet holding a rule', '<p>x</p><style>a { color: red; } b > c { }</style>', 'style', 9],
     ['a script holding a comparison and a block', '<script>if (a < b) { run(`${a}`) } // @x</script>', 'script', 1],

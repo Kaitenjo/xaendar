@@ -37,6 +37,17 @@ export class ParserCursor extends Cursor {
    */
   public namespace: ElementNamespace = 'html';
   /**
+   * The tag name of the element whose children are being parsed, `undefined` at the top level: set by the element
+   * parsing its children, for their time.
+   */
+  public parentTag: string | undefined;
+  /**
+   * The tag name of the closest element above what is being parsed under which the parser of the browser reads a raw
+   * text element (`<xmp>`, `<iframe>`…) as markup, `undefined` without one: a `<select>`, an `<mglyph>` or an
+   * `<malignmark>`. Set by that element parsing its children, for their time.
+   */
+  public markupAncestor: string | undefined;
+  /**
    * The local names the `@import` statements parsed so far declare: two imports cannot share one, which the generated
    * module would declare twice.
    */
