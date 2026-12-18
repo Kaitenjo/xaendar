@@ -61,6 +61,23 @@ describe('withChunkReload()', () => {
     expect(router.path()).toBe('/reports');
   });
 
+  it('loads again the URL the address bar shows already, leaving the navigation the browser tells about', async () => {
+    const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
+    // as a browser, which tells the Navigation API about the document it loads again
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => void navigation.reload());
+    const load = vi.fn<() => Promise<CustomElementConstructor>>().mockRejectedValue(new TypeError('Failed to fetch dynamically imported module'));
+    const router = await start([{ path: '', component: HomePage }, { path: 'reports', load }]);
+    // the intercepted navigation committed its URL: assigned, an URL with a fragment would only scroll
+    vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/reports#q3`);
+
+    await router.navigate('/reports#q3');
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(assign).not.toHaveBeenCalled();
+    // the reload was left to the browser: the route was not loaded a second time
+    expect(load).toHaveBeenCalledOnce();
+  });
+
   it('shows the error page instead for the first URL and offline', async () => {
     const assign = vi.spyOn(location, 'assign').mockImplementation(() => {});
     const error = new TypeError('Failed to fetch dynamically imported module');
