@@ -55,6 +55,12 @@ function guarded(Base: typeof Router): typeof Router {
             return this._commit(url, data, false, undefined, result === BLOCKED ? NOTHING : result);
           }
 
+          if (result.external) {
+            // the document is leaving: nothing is shown meanwhile
+            this._load(result.url.href, true);
+            return undefined;
+          }
+
           const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }));
           return finished.then(ignore, (error: unknown) => {
             if (!isCancellation(error)) {
@@ -90,7 +96,7 @@ function guarded(Base: typeof Router): typeof Router {
       if (result !== BLOCKED && result.redirected) {
         page.status ??= run.status ?? 302;
         // a redirect out of the application, which only a guard asks for, keeps its origin
-        page.location ??= this._pathOf(result.url) === undefined ? result.url.href : `${result.url.pathname}${result.url.search}${result.url.hash}`;
+        page.location ??= result.external ? result.url.href : `${result.url.pathname}${result.url.search}${result.url.hash}`;
         return undefined;
       }
 
@@ -205,6 +211,14 @@ function guarded(Base: typeof Router): typeof Router {
             return;
           }
 
+          if (result.external) {
+            // out of the application, were the URL a path of its base: the document loads it, the router never routes it
+            this._load(result.url.href, result.replace);
+            ticket?.settle('redirected');
+            end();
+            return;
+          }
+
           const navigation = this._navigation!;
           const info = new Passed(result, ticket?.viewTransition, ticket?.keepScroll);
           let finished: Promise<NavigationHistoryEntry>;
@@ -305,6 +319,8 @@ function guarded(Base: typeof Router): typeof Router {
         this._pending = undefined;
         if (result === BLOCKED) {
           this._revert();
+        } else if (result.external) {
+          this._load(result.url.href, true);
         } else if (result.redirected) {
           finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch(ignore);
         } else {
@@ -731,7 +747,7 @@ function guarded(Base: typeof Router): typeof Router {
         throw new Blamed(undefined, new TypeError(`@xaendar/router: a guard redirects out of the application to an absolute http: or https: URL, not ${JSON.stringify(target)}`), {});
       }
 
-      return { url, data: undefined, match: NO_MATCH, preloads: NO_PRELOADS, force: false, redirected: true, replace: run.replace };
+      return { url, data: undefined, match: NO_MATCH, preloads: NO_PRELOADS, force: false, redirected: true, replace: run.replace, external: true };
     }
 
   };

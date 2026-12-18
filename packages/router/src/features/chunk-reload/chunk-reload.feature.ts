@@ -16,7 +16,7 @@ function reloading(Base: typeof Router): typeof Router {
         return false;
       }
 
-      location.assign(url.href);
+      this._load(url.href, false);
       return true;
     }
   };

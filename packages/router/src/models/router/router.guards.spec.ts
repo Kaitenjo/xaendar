@@ -302,12 +302,26 @@ describe('Router guards', () => {
   describe('redirects', () => {
     it('leaves the application for the URL a guard gives, by a link, a move in the history and the first URL', async () => {
       let open = false;
+      // as a browser, which tells the Navigation API about the document it is asked for
+      const assign = vi.spyOn(location, 'assign').mockImplementation(url => void navigation.navigate(String(url)));
+      const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
       const sso: CanActivate = ({ request }) => open || request !== undefined || { url: 'https://id.example.com/login' };
-      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'account', component: UserPage, canActivate: [sso] }];
+      const routes: Route[] = [
+        { path: '', component: HomePage },
+        { path: 'account', component: UserPage, canActivate: [sso] },
+        // a path the server answers, of this origin and under the base: left all the same
+        { path: 'export', component: UserPage, canActivate: [() => ({ url: `${ORIGIN}/api/export` })] },
+        { path: '**', component: HomePage }
+      ];
       const router = await start(routes);
       expect(await router.navigate('/account')).toBe('redirected');
-      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      expect(assign).toHaveBeenCalledExactlyOnceWith('https://id.example.com/login');
+      expect(await router.navigate('/export', { replace: true })).toBe('redirected');
+      expect(replace).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/api/export`);
       expect(router.path()).toBe('/');
+      // the entry of the document asked for, which the router left alone
+      expect(navigation.history.map(entry => entry.url)).toEqual([`${ORIGIN}/`, 'https://id.example.com/login']);
+      expect(router.navigating()).toBeNull();
 
       disposeProviders(document);
       resetRoot();
@@ -317,13 +331,15 @@ describe('Router guards', () => {
       open = false;
       navigation.traverse(0);
       await flush();
-      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      expect(replace).toHaveBeenLastCalledWith('https://id.example.com/login');
+      expect(replace).toHaveBeenCalledTimes(2);
       expect(again.path()).toBe('/');
 
       disposeProviders(document);
       resetRoot();
-      await start(routes, '/account');
-      expect(navigation.currentEntry.url).toBe('https://id.example.com/login');
+      const first = await start(routes, '/account');
+      expect(replace).toHaveBeenCalledTimes(3);
+      expect(first.matches()).toEqual([]);
       expect(navigation.history).toHaveLength(1);
     });
 

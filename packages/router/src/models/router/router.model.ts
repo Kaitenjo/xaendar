@@ -342,6 +342,11 @@ export type Allowed = Decided & {
    * Whether the navigation redirected replaces the current history entry.
    */
   readonly replace: boolean;
+  /**
+   * Whether a guard redirects out of the application (`ExternalRedirect`): the document is loaded at the URL, which
+   * the router never routes, were it a path of its base.
+   */
+  readonly external?: boolean;
 };
 
 /**
@@ -690,6 +695,13 @@ export class Router {
    * @internal
    */
   protected _pending: AbortController | undefined;
+  /**
+   * Whether the router is asking the browser for a document (`_load`): the `navigate` event of that navigation is
+   * left alone.
+   *
+   * @internal
+   */
+  protected _loading = false;
   /**
    * Aborts the guarding of a move in the history the router could not prevent, which the address bar shows meanwhile.
    *
@@ -1236,7 +1248,7 @@ export class Router {
     // a navigation supersedes the guarding running
     this._pending?.abort();
     this._pending = undefined;
-    if (!event.canIntercept || event.downloadRequest !== null || event.formData) {
+    if (this._loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
       return;
     }
 
@@ -1382,6 +1394,23 @@ export class Router {
    */
   protected _leftToServer(_path: string): boolean {
     return false;
+  }
+
+  /**
+   * Loads a document, at an URL of the application too: `location.assign` and `location.replace` fire a `navigate`
+   * event the router would intercept, or refuse for the URL shown.
+   *
+   * @param href - The URL of the document.
+   * @param replace - Whether it replaces the current entry of the history.
+   * @internal
+   */
+  protected _load(href: string, replace: boolean): void {
+    this._loading = true;
+    try {
+      location[replace ? 'replace' : 'assign'](href);
+    } finally {
+      this._loading = false;
+    }
   }
 
   /**
