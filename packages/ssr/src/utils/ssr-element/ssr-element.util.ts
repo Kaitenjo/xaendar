@@ -17,6 +17,7 @@ import type { ServerStyles } from '../../types/server-styles.type';
 import { writeNonceAttribute } from '../escape/escape.util';
 import { startInjector } from '../injector-start/injector-start.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
+import { renderLater } from '../abandon-output/abandon-output.util';
 import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
 import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
 
@@ -450,11 +451,7 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
 
   // Waiting for its injectors, it is rendered once they are over, out of the synchronous segment running with the runtime of the page
   const { styles, parent } = runtime as Partial<ServerRuntime>;
-  out.push(Promise.resolve(waiting).then(() => {
-    const output: ServerOutput = [];
-    _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined)));
-    return output;
-  }));
+  out.push(Promise.resolve(waiting).then(() => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
   return element;
 }
 

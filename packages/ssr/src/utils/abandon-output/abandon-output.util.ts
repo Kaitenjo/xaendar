@@ -18,6 +18,29 @@ export function abandonOutput(output: ServerOutput): void {
 }
 
 /**
+ * Renders a part of a page later, once what it waited for settled, into an output of its own: when its rendering
+ * throws, the parts it already started are left (see {@link abandonOutput}) before the page fails with that error.
+ *
+ * N.B. The output is local to the callback of a promise: thrown out of it, nothing else would ever wait for the parts
+ * it holds.
+ *
+ * @param output - The output of the part.
+ * @param render - Renders the part into it.
+ * @returns The output.
+ * @throws What the rendering throws.
+ */
+export function renderLater(output: ServerOutput, render: (output: ServerOutput) => void): ServerOutput {
+  try {
+    render(output);
+  } catch (error) {
+    abandonOutput(output);
+    throw error;
+  }
+
+  return output;
+}
+
+/**
  * Ignores the failure of a part of an output left (see {@link abandonOutput}).
  */
 function ignoreFailure(): void {

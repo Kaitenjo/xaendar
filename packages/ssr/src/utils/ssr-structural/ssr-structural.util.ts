@@ -3,6 +3,7 @@ import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStructuralConfig } from '../../types/server-structural-config.type';
+import { renderLater } from '../abandon-output/abandon-output.util';
 import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
 
 /**
@@ -71,9 +72,7 @@ export function _ssrStructural(out: ServerOutput, context: _Context, config: Ser
         return [NOT_RENDERED];
       }
 
-      const output: ServerOutput = [RENDERED];
-      _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => render.call(context[_COMPONENT], output, context)));
-      return output;
+      return renderLater([RENDERED], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => render.call(context[_COMPONENT], output, context))));
     }));
   }
 

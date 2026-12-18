@@ -312,6 +312,69 @@ describe('renderToString', () => {
     await new Promise(resolve => setTimeout(resolve, 10));
   });
 
+  describe('a part rendered later that throws', () => {
+    /**
+     * Collects the rejections nothing handled while a function runs and a task passes after it.
+     */
+    async function unhandledDuring(run: () => Promise<void>): Promise<unknown[]> {
+      const unhandled: unknown[] = [];
+      const collect = (reason: unknown): void => void unhandled.push(reason);
+      process.on('unhandledRejection', collect);
+      try {
+        await run();
+        await new Promise(resolve => setTimeout(resolve, 10));
+      } finally {
+        process.off('unhandledRejection', collect);
+      }
+
+      return unhandled;
+    }
+
+    /**
+     * A component whose template holds a part rendered later, failing, before a binding failing at once.
+     */
+    class FailingElement extends CustomElement {
+      public name(): never {
+        throw new Error('nested');
+      }
+
+      public email(): never {
+        throw new Error('first');
+      }
+    }
+    const template = '<p *delay(allow="{ true }")>{ name() }</p><b>{ email() }</b>';
+
+    it('leaves the parts an element rendered later started, the page failing with its error', async () => {
+      class LaterElement extends FailingElement { }
+      customElements.define('later-failing-page', LaterElement);
+      _defineServerRender(LaterElement, await compile(`<section *delay(allow="{ true }")>${template}</section>`, [], [], [imported('directive', 'delay', { allow: 'allow' })]));
+
+      expect(await unhandledDuring(async () => {
+        await expect(renderToString(LaterElement)).rejects.toThrow('first');
+      })).toEqual([]);
+    });
+
+    it('leaves the parts a component waiting for its injector started, the page failing with its error', async () => {
+      class WaitingElement extends FailingElement { }
+      customElements.define('waiting-failing-child', WaitingElement);
+      _defineServerRender(WaitingElement, await compile(template, [], [], [imported('directive', 'delay', { allow: 'allow' })]));
+      class WaitingPageElement extends CustomElement { }
+      customElements.define('waiting-failing-page', WaitingPageElement);
+      _defineServerRender(WaitingPageElement, await compile('<waiting-failing-child></waiting-failing-child>', [], [], [imported('component', 'waiting-failing-child', {})]));
+      // What @xaendar/di installs once initializers are given to it, the element waiting for its injector
+      const key = Symbol.for('xaendar.connected');
+      const hooks = globalThis as Record<symbol, unknown>;
+      hooks[key] = (node: { nodeType: number }) => node.nodeType === 1 ? Promise.resolve() : undefined;
+      try {
+        expect(await unhandledDuring(async () => {
+          await expect(renderToString(WaitingPageElement)).rejects.toThrow('first');
+        })).toEqual([]);
+      } finally {
+        delete hooks[key];
+      }
+    });
+  });
+
   describe('signal', () => {
     it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
       const constructed = vi.fn();
