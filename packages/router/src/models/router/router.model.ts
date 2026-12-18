@@ -477,6 +477,11 @@ function samePending(a: PendingNavigation | null, b: PendingNavigation | null): 
 }
 
 /**
+ * A target starting with a dot segment, `./` or `../`: relative to the path shown.
+ */
+const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
+
+/**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
  */
 export const INITIAL_STATE: RouterState = /* @__PURE__ */ Object.freeze({
@@ -1049,7 +1054,7 @@ export class Router {
   public href(target: string, options?: HrefOptions): string {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
     const first = target.charCodeAt(0);
-    const relative = first === 63 /* ? */ || first === 35 /* # */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
+    const relative = first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
     const { pathname, search, hash } = this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined);
     return pathname + search + hash;
   }
@@ -1094,7 +1099,7 @@ export class Router {
    *
    * @param target - The target, as `navigate` takes it.
    * @param options - The query added and its handling.
-   * @param current - The URL a query or a fragment is relative to, and whose query the handling starts from; none for a
+   * @param current - The URL a query, a fragment or a path starting with a dot segment is relative to, and whose query the handling starts from; none for a
    *   path whose query owes nothing to it.
    * @returns The URL.
    * @throws {TypeError} For a target out of the application: an absolute URL, another origin (`//host`), a path climbing
@@ -1111,7 +1116,11 @@ export class Router {
       // a path from the root is made relative to the base: `./` so that its first segment is never read as a scheme
       // (`/users:42`), which a target without the slash still is (`https:…`, `javascript:…`); the backslashes an URL
       // reads as slashes go with them
-      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, this._origin + this._base);
+      // `./` and `../` start from the path shown, read as a folder: `./edit` below it, `../43` next to it
+      const folder = first === 46 /* . */ && current && DOT_SEGMENT.test(target)
+        ? current.origin + current.pathname + (current.pathname.endsWith('/') ? '' : '/')
+        : this._origin + this._base;
+      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, folder);
       // a path starting with `//` would be read as a host by whatever resolves it again
       if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
         throw new TypeError(`@xaendar/router: the target ${JSON.stringify(target)} is out of the application`);
