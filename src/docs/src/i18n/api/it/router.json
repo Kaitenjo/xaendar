@@ -390,6 +390,40 @@
       }
     }
   },
+  "queryParam": {
+    "summary": "Rende un parametro della query uno stato: letto chiamandolo, scritto con <code>set</code>.",
+    "description": "<p>I filtri, il numero di pagina e l’ordinamento di una lista stanno nell’URL, così un link, un reload e il tasto indietro li ridanno. <code>queryParam</code> ne legge uno come si leggono i signal del router, con il suo parsing e un default, e lo scrive navigando alla stessa pagina con quel parametro cambiato:</p><ul><li>le scritture di uno stesso task, i campi di un form di filtri, fanno una sola navigazione;</li><li>il resto della query e il frammento restano;</li><li>un parametro impostato al suo default, a <code>null</code> o a <code>undefined</code> esce dall’URL;</li><li>la voce corrente della cronologia viene sostituita e lo scroll lasciato com’è, salvo diversa indicazione nelle opzioni.</li></ul><p>L’URL resta l’unico stato: il valore letto cambia quando la navigazione è mostrata, così una route il cui <code>preloadOn</code> nomina il parametro carica prima i suoi dati. È una funzione del pacchetto che il bundle contiene solo se importata; non richiede alcuna feature.</p><p>Il parametro, un <a href=\"/it/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",
+    "members": {
+      "router": "<p>Il router del documento.</p>",
+      "name": "<p>Il nome del parametro nella query.</p>",
+      "options": "<p>Come il valore viene letto e scritto, il suo default, la voce della cronologia e lo scroll (vedi <a href=\"/it/reference/api/router/QueryParamOptions\"><code>QueryParamOptions</code></a>).</p>"
+    },
+    "usage": {
+      "filters": {
+        "title": "I filtri di una lista",
+        "body": "<p>La ricerca e il numero di pagina vivono nell’URL; una nuova ricerca torna alla prima pagina nella stessa navigazione.</p>"
+      }
+    }
+  },
+  "QueryParam": {
+    "summary": "Un parametro della query letto come un signal e scritto come uno stato.",
+    "description": "<p>Ciò che restituisce <a href=\"/it/reference/api/router/queryParam\"><code>queryParam()</code></a>. Chiamarlo legge il valore dell’URL mostrato: in un template o in un effect, viene rieseguito solo quando quel valore cambia, qualunque altra cosa contenga la query.</p>",
+    "members": {
+      "set": "<p>Scrive il valore nell’URL, in una sola navigazione con gli altri parametri impostati nello stesso task; il default, <code>null</code> o <code>undefined</code> rimuove il parametro. Risponde con l’esito di quella navigazione, come <code>router.navigate</code>: <code>'same-url'</code> quando nulla è cambiato.</p>",
+      "update": "<p>Scrive il valore calcolato da quello corrente: quello impostato prima nello stesso task, altrimenti quello dell’URL.</p>"
+    }
+  },
+  "QueryParamOptions": {
+    "summary": "Le opzioni di <code>queryParam</code>: come il valore viene letto e scritto, il suo default, la voce della cronologia e lo scroll.",
+    "description": "<p>Ogni opzione ha un default: senza nessuna, il parametro è la stringa dell’URL, <code>undefined</code> se manca.</p>",
+    "members": {
+      "parse": "<p>Legge il valore dal parametro come lo contiene l’URL, decodificato: <code>Number</code>, una funzione che lo confronta con un elenco. Ciò che contiene l’URL lo scrive l’utente: restituisci il default per un valore che non è valido. Di default la stringa stessa.</p>",
+      "serialize": "<p>Scrive il valore nell’URL: <code>String</code> di default.</p>",
+      "default": "<p>Il valore letto finché l’URL non ha quel parametro; impostarlo rimuove il parametro, così l’URL della pagina appena aperta resta pulito. <code>undefined</code> di default.</p>",
+      "history": "<p><code>'replace'</code>, il default, scrive sopra la voce corrente della cronologia, così una ricerca digitata lettera per lettera è un solo passo del tasto indietro; <code>'push'</code> aggiunge una voce per ogni cambio, per un numero di pagina. Un parametro che chiede <code>'push'</code> decide per le scritture del suo task.</p>",
+      "scroll": "<p><code>'preserve'</code>, il default, lascia lo scroll com’è; <code>'auto'</code> scorre in cima come una navigazione.</p>"
+    }
+  },
   "QueryInput": {
     "summary": "Parametri della query come li prendono navigate e href.",
     "description": "<p>Un valore per nome, scritto con <code>String</code>; una lista per un parametro ripetuto, con i suoi valori in ordine; <code>null</code> o <code>undefined</code> per rimuovere il parametro, dalla destinazione e, con <code>'merge'</code>, dalla query corrente.</p>"

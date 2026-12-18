@@ -214,6 +214,20 @@ type PendingNavigation = { readonly url: string; readonly path: string; readonly
 <button (click)="router.navigate('?tab=likes', { queryHandling: 'merge' })">Likes</button>
 ```
 
+### queryParam: the query as a state
+
+```ts
+queryParam(router: Router, name: string): QueryParam<string | undefined>
+queryParam<Value>(router: Router, name: string, options: QueryParamOptions<Value>): QueryParam<Value>
+type QueryParam<Value> = { (): Value; set(value: Value | null | undefined): Promise<NavigationOutcome>; update(change: (value: Value) => Value | null | undefined): Promise<NavigationOutcome> }
+type QueryParamOptions<Value> = { parse?: (value: string) => Value; serialize?: (value: Value) => string; default?: Value; history?: 'replace' | 'push'; scroll?: 'auto' | 'preserve' }
+
+public get page(): QueryParam<number> { return this._page ??= queryParam(this.router, 'page', { parse: Number, default: 1, history: 'push' }); }
+// template: {page()} <button (click)="{page.update(page => page + 1)}">Next</button>
+```
+
+A parameter of the query the page also writes (search, page number, sort, tab): read by calling it (parsed, the default without the parameter; a binding runs again only when its value changes) and written with `set`/`update`, which navigate to the same page with that parameter changed. The writes of one task make one navigation (`search.set(value); page.set(1)`), merged into the query, the fragment kept; the default, `null` or `undefined` removes the parameter. `history: 'replace'` (default: typing is one step back) or `'push'`; `scroll: 'preserve'` (default) or `'auto'`. The URL is the only state: the value read changes once the navigation is shown (a route whose `preloadOn` names the parameter loads first); `update` in the same task starts from the value just set. Create it where the router is injected (a getter caching it), never in a field initializer. Prefer it to a signal mirrored into the URL by an effect. `parse` receives what the user typed in the URL: give the default for an invalid value.
+
 ### Navigation in progress
 
 `router.navigating()`: a `PendingNavigation` (`url`, `path`, `navigationType`) from the start of a navigation the router takes to its page shown (guards, preloads, lazy loading), `null` once it ends, shown, refused, failed or superseded. A navigation issued again after async guards stays the same one. For a progress bar or `aria-busy`: the previous page stays meanwhile.

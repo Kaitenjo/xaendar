@@ -1,0 +1,54 @@
+import type { NavigationOutcome } from './navigation-outcome.type';
+
+/**
+ * The options of `queryParam`.
+ */
+export type QueryParamOptions<Value> = {
+  /**
+   * Reads the value from the parameter as the URL holds it, decoded: `Number`, a function checking it against a list.
+   * By default the string itself.
+   */
+  readonly parse?: (value: string) => Value;
+  /**
+   * Writes the value into the URL: `String` by default.
+   */
+  readonly serialize?: (value: Value) => string;
+  /**
+   * The value read while the URL has no such parameter; setting it removes the parameter, so the URL of the page
+   * as it opens stays bare. `undefined` by default.
+   */
+  readonly default?: Value;
+  /**
+   * `'replace'` (by default) writes over the current history entry, so that a filter typed letter by letter is one
+   * step of the back button; `'push'` adds an entry per change, for a page number.
+   */
+  readonly history?: 'replace' | 'push';
+  /**
+   * `'preserve'` (by default) leaves the scroll position as it is; `'auto'` scrolls to the top as a navigation does.
+   */
+  readonly scroll?: 'auto' | 'preserve';
+};
+
+/**
+ * A parameter of the query read as a signal and written as a state: see `queryParam`.
+ */
+export type QueryParam<Value> = {
+  /**
+   * Reads the value from the URL shown: in a template or an effect, it runs again when the value changes.
+   */
+  (): Value;
+  /**
+   * Writes the value into the URL, in one navigation with the other parameters set in the same task.
+   *
+   * @param value - The value; the default, `null` or `undefined` removes the parameter.
+   * @returns The outcome of that navigation, as `router.navigate` gives it.
+   */
+  set(value: Value | null | undefined): Promise<NavigationOutcome>;
+  /**
+   * Writes the value computed from the current one: the one set earlier in the same task, else the one of the URL.
+   *
+   * @param change - Gives the next value from the current one.
+   * @returns The outcome of that navigation.
+   */
+  update(change: (value: Value) => Value | null | undefined): Promise<NavigationOutcome>;
+};

@@ -3,7 +3,7 @@
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
+@import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
 @import { ROUTED_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { THREE_APIS } from './router.snippets.ts'
 
@@ -133,6 +133,8 @@
   <li @@htmlTranslation(key="pages.patterns.router.reading.li1") />
   <li @@htmlTranslation(key="pages.patterns.router.reading.li2") />
 </ul>
+<p @@htmlTranslation(key="pages.patterns.router.reading.p3") />
+<docs-code snippet="{QUERY_PARAM}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.router.links.title') }
@@ -240,6 +242,8 @@
 <docs-code snippet="{SERVER_STATUS}" />
 <p @@htmlTranslation(key="pages.patterns.router.server.p3") />
 <p @@htmlTranslation(key="pages.patterns.router.server.p4") />
+<p @@htmlTranslation(key="pages.patterns.router.server.p5") />
+<docs-code snippet="{EXTERNAL_REDIRECT}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.router.testing.title') }

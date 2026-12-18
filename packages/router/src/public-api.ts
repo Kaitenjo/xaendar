@@ -11,6 +11,8 @@ export type { NavigationOutcome } from './types/navigation-outcome.type';
 export type { PendingNavigation } from './types/pending-navigation.type';
 export type { QueryHandling } from './types/query-handling.type';
 export type { QueryInput, QueryValue } from './types/query-input.type';
+export { queryParam } from './utils/query-param/query-param.utils';
+export type { QueryParam, QueryParamOptions } from './types/query-param.type';
 export { provideRouter } from './utils/provide-router/provide-router.utils';
 export type { RouterFeature } from './types/router-feature.type';
 export { withGuards } from './features/guards/guards.feature';

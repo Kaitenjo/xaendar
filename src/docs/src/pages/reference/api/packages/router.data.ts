@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -969,6 +969,60 @@ export const ROUTER_API: ApiPackage = {
       signature: 'type QueryHandling = \'replace\' | \'merge\' | \'preserve\';',
       usage: [
         { key: 'examples', snippets: [QUERY_HANDLING] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'queryParam',
+      kind: 'function',
+      signature: [
+        'function queryParam(router: Router, name: string): QueryParam<string | undefined>',
+        'function queryParam<Value>(router: Router, name: string, options: QueryParamOptions<Value>): QueryParam<Value>'
+      ].join('\n'),
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' },
+        { name: 'name', group: 'parameters', signature: 'name: string' },
+        { name: 'options', group: 'parameters', signature: 'options?: QueryParamOptions<Value>' }
+      ],
+      usage: [
+        { key: 'filters', snippets: [QUERY_PARAM] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'QueryParam',
+      kind: 'type',
+      signature: [
+        'type QueryParam<Value> = {',
+        '  (): Value;',
+        '  set(value: Value | null | undefined): Promise<NavigationOutcome>;',
+        '  update(change: (value: Value) => Value | null | undefined): Promise<NavigationOutcome>;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'set', group: 'methods', signature: 'set(value: Value | null | undefined): Promise<NavigationOutcome>' },
+        { name: 'update', group: 'methods', signature: 'update(change: (value: Value) => Value | null | undefined): Promise<NavigationOutcome>' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'QueryParamOptions',
+      kind: 'type',
+      signature: [
+        'type QueryParamOptions<Value> = {',
+        '  readonly parse?: (value: string) => Value;',
+        '  readonly serialize?: (value: Value) => string;',
+        '  readonly default?: Value;',
+        '  readonly history?: \'replace\' | \'push\';',
+        '  readonly scroll?: \'auto\' | \'preserve\';',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'parse', group: 'properties', signature: 'readonly parse?: (value: string) => Value' },
+        { name: 'serialize', group: 'properties', signature: 'readonly serialize?: (value: Value) => string' },
+        { name: 'default', group: 'properties', signature: 'readonly default?: Value' },
+        { name: 'history', group: 'properties', signature: 'readonly history?: \'replace\' | \'push\'' },
+        { name: 'scroll', group: 'properties', signature: 'readonly scroll?: \'auto\' | \'preserve\'' }
       ],
       guides: ['patterns/router']
     },

@@ -55,6 +55,52 @@ await import('./app/app.xd.component');`
 /**
  * The snippet `user-page.xd.component.ts`, shown by the API reference of router.
  */
+export const QUERY_PARAM: SourceFile = {
+  name: 'product-list.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { queryParam, Router, type QueryParam } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'ex-product-list',
+  templateUrl: './product-list.xd.component.html'
+})
+export class ProductListComponent extends CustomElement {
+  @Inject(Router)
+  public accessor router!: Router;
+
+  /**
+   * ?q=…: read as '' without it, written over the current history entry (one step back for the whole typing).
+   * Created at the first read, since the router is injected then: never in a field initializer.
+   */
+  public get search(): QueryParam<string> {
+    return this._search ??= queryParam(this.router, 'q', { default: '' });
+  }
+
+  /**
+   * ?page=…: a number, 1 without it and never written when 1; each page a history entry.
+   */
+  public get page(): QueryParam<number> {
+    return this._page ??= queryParam(this.router, 'page', { parse: Number, default: 1, history: 'push' });
+  }
+
+  private _search?: QueryParam<string>;
+  private _page?: QueryParam<number>;
+
+  /**
+   * A new search starts from the first page: both written in one navigation.
+   */
+  public onSearch(value: string): void {
+    this.search.set(value);
+    this.page.set(1);
+  }
+}
+// template: <input value="{search()}" (input)="{onSearch($event.target.value)}">
+//           <button (click)="{page.update(page => page + 1)}">Page {page() + 1}</button>
+`
+};
+
 export const USER_PAGE: SourceFile = {
   name: 'user-page.xd.component.ts',
   lang: 'ts',

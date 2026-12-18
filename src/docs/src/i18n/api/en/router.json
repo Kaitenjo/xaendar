@@ -390,6 +390,40 @@
       }
     }
   },
+  "queryParam": {
+    "summary": "Makes a parameter of the query a state: read by calling it, written with <code>set</code>.",
+    "description": "<p>The filters, the page number and the sort of a list belong in the URL, so that a link, a reload and the back button give them again. <code>queryParam</code> reads one as the signals of the router are read, parsed and with a default, and writes it by navigating to the same page with that parameter changed:</p><ul><li>the writes of one task, the fields of a form of filters, make one navigation;</li><li>the rest of the query and the fragment are kept;</li><li>a parameter set to its default, <code>null</code> or <code>undefined</code> leaves the URL;</li><li>the current history entry is replaced and the scroll left as it is, unless the options say otherwise.</li></ul><p>The URL stays the only state: the value read changes once the navigation is shown, so a route whose <code>preloadOn</code> names the parameter loads its data first. A function of the package the bundle holds only when imported; it needs no feature.</p><p>The parameter, a <a href=\"/en/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "name": "<p>The name of the parameter in the query.</p>",
+      "options": "<p>How the value is read and written, its default, the history entry and the scroll (see <a href=\"/en/reference/api/router/QueryParamOptions\"><code>QueryParamOptions</code></a>).</p>"
+    },
+    "usage": {
+      "filters": {
+        "title": "The filters of a list",
+        "body": "<p>The search and the page number live in the URL; a new search goes back to the first page in the same navigation.</p>"
+      }
+    }
+  },
+  "QueryParam": {
+    "summary": "A parameter of the query read as a signal and written as a state.",
+    "description": "<p>What <a href=\"/en/reference/api/router/queryParam\"><code>queryParam()</code></a> gives. Calling it reads the value of the URL shown: in a template or an effect, it runs again only when that value changes, whatever else the query holds.</p>",
+    "members": {
+      "set": "<p>Writes the value into the URL, in one navigation with the other parameters set in the same task; the default, <code>null</code> or <code>undefined</code> removes the parameter. It answers the outcome of that navigation, as <code>router.navigate</code> does: <code>'same-url'</code> when nothing changed.</p>",
+      "update": "<p>Writes the value computed from the current one: the one set earlier in the same task, else the one of the URL.</p>"
+    }
+  },
+  "QueryParamOptions": {
+    "summary": "The options of <code>queryParam</code>: how the value is read and written, its default, the history entry and the scroll.",
+    "description": "<p>Every option has a default: without any, the parameter is the string of the URL, <code>undefined</code> without it.</p>",
+    "members": {
+      "parse": "<p>Reads the value from the parameter as the URL holds it, decoded: <code>Number</code>, a function checking it against a list. What the URL holds is typed by the user: give back the default for a value that is none. By default the string itself.</p>",
+      "serialize": "<p>Writes the value into the URL: <code>String</code> by default.</p>",
+      "default": "<p>The value read while the URL has no such parameter; setting it removes the parameter, so the URL of the page as it opens stays bare. <code>undefined</code> by default.</p>",
+      "history": "<p><code>'replace'</code>, the default, writes over the current history entry, so that a search typed letter by letter is one step of the back button; <code>'push'</code> adds an entry per change, for a page number. One parameter asking for <code>'push'</code> decides for the writes of its task.</p>",
+      "scroll": "<p><code>'preserve'</code>, the default, leaves the scroll position as it is; <code>'auto'</code> scrolls to the top as a navigation does.</p>"
+    }
+  },
   "QueryInput": {
     "summary": "Query parameters as navigate and href take them.",
     "description": "<p>A value per name, written with <code>String</code>; a list for a repeated parameter, its values in order; <code>null</code> or <code>undefined</code> to remove the parameter, from the target and, with <code>'merge'</code>, from the current query.</p>"
