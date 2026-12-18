@@ -83,6 +83,10 @@ describe('fillPageTemplate() head', () => {
       .toBe(`<HTML data-x="lang=en" lang="it" class=a><head></head><body></body></HTML>`);
     expect(fillPageTemplate(`<html lang><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'en' }))
       .toBe(`<html lang="en"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<html lang="en" dir=ltr><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', lang: 'ar', dir: 'rtl' }))
+      .toBe(`<html lang="ar" dir="rtl"><head></head><body></body></html>`);
+    expect(fillPageTemplate(`<html class="a"><head></head><body>${OUTLET}</body></html>`, OUTLET, { html: '', dir: 'rtl' }))
+      .toBe(`<html dir="rtl" class="a"><head></head><body></body></html>`);
   });
 
   it('leaves a template without html element as it is', () => {

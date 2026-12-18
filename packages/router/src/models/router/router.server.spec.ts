@@ -121,13 +121,15 @@ describe('Router on the server', () => {
   it('writes the head of the page, leaving what it does not give', async () => {
     const { page: served } = await render('/users/7', { features: [withHead(({ path, params }) => ({
       lang: 'it',
+      dir: 'rtl',
       links: [{ rel: 'canonical', href: `https://shop.example${path}` }],
       meta: [{ name: 'description', content: `User ${params.id}` }]
     }))] });
-    expect(served).toMatchObject({ lang: 'it', links: [{ rel: 'canonical', href: 'https://shop.example/users/7' }], meta: [{ name: 'description', content: 'User 7' }] });
+    expect(served).toMatchObject({ lang: 'it', dir: 'rtl', links: [{ rel: 'canonical', href: 'https://shop.example/users/7' }], meta: [{ name: 'description', content: 'User 7' }] });
 
     const { page: partial } = await render('/', { features: [withHead(() => ({}))] });
     expect(partial).not.toHaveProperty('lang');
+    expect(partial).not.toHaveProperty('dir');
     expect(partial).not.toHaveProperty('links');
     expect(partial).not.toHaveProperty('meta');
   });

@@ -551,7 +551,8 @@
     "members": {
       "path": "<p>The path shown, from the root of the application.</p>",
       "matches": "<p>The routes matched, the outermost first.</p>",
-      "title": "<p>The title of the routes, <code>undefined</code> without one and while an error page is shown.</p>"
+      "title": "<p>The title of the routes, <code>undefined</code> without one and while an error page is shown.</p>",
+      "error": "<p>The error of the error page shown, as <code>router.error()</code> gives it; <code>undefined</code> for any other page. To keep an error page out of the search engines (<code>{ name: 'robots', content: 'noindex' }</code>) or to leave its canonical link out.</p>"
     }
   },
   "PageHead": {
@@ -560,7 +561,8 @@
     "members": {
       "lang": "<p>The <code>lang</code> of the <code>&lt;html&gt;</code> of the document.</p>",
       "links": "<p>The links of the head.</p>",
-      "meta": "<p>The metas of the head.</p>"
+      "meta": "<p>The metas of the head.</p>",
+      "dir": "<p>The <code>dir</code> of the <code>&lt;html&gt;</code> of the document, the direction of its text: <code>'rtl'</code> for a page in Arabic or Hebrew, next to its <code>lang</code>. Left as it is when not given.</p>"
     },
     "usage": {
       "head": {

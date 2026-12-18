@@ -46,6 +46,10 @@ export type ServerPage = {
    */
   lang?: string;
   /**
+   * The direction of the text of the page, written as the `dir` of the `<html>` of the template.
+   */
+  dir?: string;
+  /**
    * The links of the head of the page, replacing the ones of the template with the same `rel` and `hreflang`.
    */
   links?: readonly PageLink[];

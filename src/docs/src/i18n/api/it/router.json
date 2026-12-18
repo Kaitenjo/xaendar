@@ -551,7 +551,8 @@
     "members": {
       "path": "<p>Il percorso mostrato, dalla radice dell’applicazione.</p>",
       "matches": "<p>Le route corrispondenti, la più esterna per prima.</p>",
-      "title": "<p>Il titolo delle route, <code>undefined</code> se non ce n’è uno e mentre è mostrata una pagina d’errore.</p>"
+      "title": "<p>Il titolo delle route, <code>undefined</code> se non ce n’è uno e mentre è mostrata una pagina d’errore.</p>",
+      "error": "<p>L’errore della pagina d’errore mostrata, come lo dà <code>router.error()</code>; <code>undefined</code> per ogni altra pagina. Per tenere una pagina d’errore fuori dai motori di ricerca (<code>{ name: 'robots', content: 'noindex' }</code>) o per ometterne il link canonico.</p>"
     }
   },
   "PageHead": {
@@ -560,7 +561,8 @@
     "members": {
       "lang": "<p>Il <code>lang</code> dell’<code>&lt;html&gt;</code> del documento.</p>",
       "links": "<p>I link dell’head.</p>",
-      "meta": "<p>I meta dell’head.</p>"
+      "meta": "<p>I meta dell’head.</p>",
+      "dir": "<p>Il <code>dir</code> dell’<code>&lt;html&gt;</code> del documento, la direzione del suo testo: <code>'rtl'</code> per una pagina in arabo o ebraico, accanto al suo <code>lang</code>. Lasciato com’è se non indicato.</p>"
     },
     "usage": {
       "head": {

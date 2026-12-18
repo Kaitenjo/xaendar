@@ -836,7 +836,7 @@ describe('renderToString', () => {
     it('gives the page answering 200, without redirection nor title, when its code sets none', async () => {
       const page = await ssr.renderPage(GreetingElement);
 
-      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, headers: undefined, title: undefined, lang: undefined, links: undefined, meta: undefined });
+      expect(page).toEqual({ html: expect.stringContaining('<greeting-card><template shadowrootmode="open"><p><!----></p></template></greeting-card>'), status: 200, location: undefined, headers: undefined, title: undefined, lang: undefined, dir: undefined, links: undefined, meta: undefined });
     });
 
     it('gives the initializers of the root the request on the document of the page, and answers what they set, joining their transfer state to the one of the options', async () => {
@@ -851,6 +851,7 @@ describe('renderToString', () => {
         page.location = '/shop/login';
         page.title = 'Login';
         page.lang = 'it';
+        page.dir = 'rtl';
         page.links = [{ rel: 'canonical', href: 'https://shop.example/login' }];
         page.meta = [{ name: 'description', content: 'Sign in' }];
         page.state['xaendar.router'] = '{"v":1}';
@@ -865,6 +866,7 @@ describe('renderToString', () => {
         expect(page.location).toBe('/shop/login');
         expect(page.title).toBe('Login');
         expect(page.lang).toBe('it');
+        expect(page.dir).toBe('rtl');
         expect(page.links).toEqual([{ rel: 'canonical', href: 'https://shop.example/login' }]);
         expect(page.meta).toEqual([{ name: 'description', content: 'Sign in' }]);
         expect(page.html).toContain('<script type="application/json" data-xd-state>{"greeting":"Hi","xaendar.router":"{\\"v\\":1}"}</script>');

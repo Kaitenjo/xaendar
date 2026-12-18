@@ -69,6 +69,10 @@ export type RenderedPage = {
    */
   readonly lang?: string;
   /**
+   * The direction of the text of the page, written as the `dir` of the `<html>` of the template.
+   */
+  readonly dir?: string;
+  /**
    * The links of the head of the page, each one in place of the links of the template with the same `rel` and
    * `hreflang`, else before the end of its head.
    */
@@ -166,7 +170,7 @@ export function fillPageTemplate(template: string, outlet: string, page: Rendere
     document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
   }
 
-  if (page.lang !== undefined || page.links?.length || page.meta?.length) {
+  if (page.lang !== undefined || page.dir !== undefined || page.links?.length || page.meta?.length) {
     document = writeHead(document, page);
   }
 
@@ -187,10 +191,13 @@ function writeHead(template: string, page: RenderedPage): string {
   const { head, end: headEnd } = readHead(template);
   const edits = new Array<Edit>();
   const html = head.find(element => element.name === 'html');
-  if (page.lang !== undefined && html) {
-    const lang = `lang="${escapeAttribute(page.lang)}"`;
-    const current = html.attributes.get('lang');
-    edits.push(current ? { start: current.start, end: current.end, text: lang } : { start: html.start + '<html'.length, end: html.start + '<html'.length, text: ` ${lang}` });
+  for (const name of ['lang', 'dir'] as const) {
+    const value = page[name];
+    if (value !== undefined && html) {
+      const attribute = `${name}="${escapeAttribute(value)}"`;
+      const current = html.attributes.get(name);
+      edits.push(current ? { start: current.start, end: current.end, text: attribute } : { start: html.start + '<html'.length, end: html.start + '<html'.length, text: ` ${attribute}` });
+    }
   }
 
   const added = new Array<string>();

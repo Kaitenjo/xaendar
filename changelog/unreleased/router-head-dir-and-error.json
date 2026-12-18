@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "ssr",
+    "common"
+  ],
+  "en": "The function of `withHead()` gives the `dir` of the document next to its `lang` (`'rtl'`), written on the `<html>` in the browser and by the server, and reads `error`, the error of the error page shown, to give it a `robots` meta or leave its canonical link out.",
+  "it": "La funzione di `withHead()` dà il `dir` del documento accanto al suo `lang` (`'rtl'`), scritto sull'`<html>` nel browser e dal server, e legge `error`, l'errore della pagina d'errore mostrata, per darle un meta `robots` o ometterne il link canonico."
+}

@@ -27,15 +27,19 @@ function headed(Base: typeof Router): typeof Router {
      * @param title - The title its routes give, `undefined` for none.
      */
     protected override _writeHead(path: string, title: string | undefined): void {
-      const head = this._options.head!({ path, params: this.params(), query: this.query(), preloaded: this.preloaded(), matches: this.matches(), title });
+      const head = this._options.head!({ path, params: this.params(), query: this.query(), preloaded: this.preloaded(), matches: this.matches(), title, error: this.error() });
       if (!head) {
         return;
       }
 
-      const { lang, links, meta } = head;
+      const { lang, dir, links, meta } = head;
       if (SERVER && this._server) {
         if (lang !== undefined) {
           this._server.lang = lang;
+        }
+
+        if (dir !== undefined) {
+          this._server.dir = dir;
         }
 
         if (links) {
@@ -51,6 +55,10 @@ function headed(Base: typeof Router): typeof Router {
 
       if (lang !== undefined && document.documentElement.lang !== lang) {
         document.documentElement.lang = lang;
+      }
+
+      if (dir !== undefined && document.documentElement.dir !== dir) {
+        document.documentElement.dir = dir;
       }
 
       const written = new Set<Element>();

@@ -66,6 +66,7 @@ afterEach(() => {
   document.title = '';
   document.head.replaceChildren();
   document.documentElement.removeAttribute('lang');
+  document.documentElement.removeAttribute('dir');
   disposeProviders(document);
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
@@ -215,11 +216,13 @@ describe('Router head', () => {
 
   it('sets the lang alone when the head gives no links nor metas, passing over a link without rel', async () => {
     document.head.innerHTML = '<link href="/x"><meta name="description" content="Kept">';
-    const router = await start('/', withHead(({ path }) => path === '/' ? { lang: 'fr' } : { links: [{ rel: 'canonical', href: path }], meta: [{ property: 'og:url', content: path }] }));
+    const router = await start('/', withHead(({ path }) => path === '/' ? { lang: 'fr', dir: 'rtl' } : { links: [{ rel: 'canonical', href: path }], meta: [{ property: 'og:url', content: path }] }));
     expect(document.documentElement.lang).toBe('fr');
+    expect(document.documentElement.dir).toBe('rtl');
     expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept">');
     await router.navigate('/users');
     expect(document.documentElement.lang).toBe('fr');
+    expect(document.documentElement.dir).toBe('rtl');
     expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept"><link rel="canonical" href="/users"><meta property="og:url" content="/users">');
   });
 
@@ -227,5 +230,12 @@ describe('Router head', () => {
     const router = await start('/', withHead(head));
     await router.navigate('/broken');
     expect(document.head.querySelector('meta[name=description]')?.getAttribute('content')).toBe('none   1');
+  });
+
+  it('gives the head the error of the error page shown, none for another page', async () => {
+    const router = await start('/', withHead(({ error }) => ({ meta: [{ name: 'robots', content: error ? `noindex ${(error as Error).message}` : 'index' }] })));
+    expect(document.head.querySelector('meta[name=robots]')?.getAttribute('content')).toBe('index');
+    await router.navigate('/broken');
+    expect(document.head.querySelector('meta[name=robots]')?.getAttribute('content')).toBe('noindex down');
   });
 });

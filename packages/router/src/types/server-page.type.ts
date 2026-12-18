@@ -43,6 +43,10 @@ export type ServerPage = {
    */
   lang?: string;
   /**
+   * The direction of the text of the page.
+   */
+  dir?: string;
+  /**
    * The links of the head of the page.
    */
   links?: readonly HeadLink[];

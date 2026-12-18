@@ -134,6 +134,7 @@ export const SSR_API: ApiPackage = {
   headers?: Record<string, string>;
   title?: string;
   lang?: string;
+  dir?: string;
   links?: readonly PageLink[];
   meta?: readonly PageMeta[];
   readonly state: Record<string, unknown>;
@@ -148,6 +149,7 @@ export const SSR_API: ApiPackage = {
         { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string>' },
         { name: 'title', group: 'properties', signature: 'title?: string' },
         { name: 'lang', group: 'properties', signature: 'lang?: string' },
+        { name: 'dir', group: 'properties', signature: 'dir?: string' },
         { name: 'links', group: 'properties', signature: 'links?: readonly PageLink[]' },
         { name: 'meta', group: 'properties', signature: 'meta?: readonly PageMeta[]' },
         { name: 'state', group: 'properties', signature: 'readonly state: Record<string, unknown>' }

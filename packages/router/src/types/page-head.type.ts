@@ -48,6 +48,10 @@ export type PageHead = {
    */
   readonly lang?: string;
   /**
+   * The `dir` of the `<html>` of the document, the direction of its text: `'rtl'` for Arabic or Hebrew.
+   */
+  readonly dir?: 'ltr' | 'rtl' | 'auto';
+  /**
    * The links of the head.
    */
   readonly links?: readonly HeadLink[];
@@ -75,4 +79,9 @@ export type HeadContext = TitleContext & {
    * while an error page is shown.
    */
   readonly title: string | undefined;
+  /**
+   * The error of the error page shown, as `router.error()` gives it, `undefined` for any other page: to keep an error
+   * page out of the search engines (`robots`), or to leave its canonical link out.
+   */
+  readonly error: unknown;
 };

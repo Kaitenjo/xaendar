@@ -70,6 +70,7 @@
       "location": "<p>The URL a redirection, a status from 300 to 399, goes to.</p>",
       "title": "<p>The title of the page, written in place of the <code>&lt;title&gt;</code> of the template.</p>",
       "lang": "<p>The language of the page, written as the <code>lang</code> of the <code>&lt;html&gt;</code> of the template.</p>",
+      "dir": "<p>The direction of the text of the page, written as the <code>dir</code> of the <code>&lt;html&gt;</code> of the template.</p>",
       "links": "<p>The links of the head, each one in place of the links of the template with the same <code>rel</code> and <code>hreflang</code>.</p>",
       "meta": "<p>The metas of the head, each one in place of the metas of the template with the same <code>name</code> or <code>property</code>.</p>",
       "state": "<p>Values the code of the page adds to the transfer state, by key.</p>",

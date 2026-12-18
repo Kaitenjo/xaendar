@@ -161,6 +161,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly headers?: Readonly<Record<string, string>>;
   readonly title?: string;
   readonly lang?: string;
+  readonly dir?: string;
   readonly links?: readonly PageLink[];
   readonly meta?: readonly PageMeta[];
 }`,

@@ -876,12 +876,14 @@ export const ROUTER_API: ApiPackage = {
         '  readonly path: string;',
         '  readonly matches: readonly Route[];',
         '  readonly title: string | undefined;',
+        '  readonly error: unknown;',
         '};'
       ].join('\n'),
       members: [
         { name: 'path', group: 'properties', signature: 'readonly path: string' },
         { name: 'matches', group: 'properties', signature: 'readonly matches: readonly Route[]' },
-        { name: 'title', group: 'properties', signature: 'readonly title: string | undefined' }
+        { name: 'title', group: 'properties', signature: 'readonly title: string | undefined' },
+        { name: 'error', group: 'properties', signature: 'readonly error: unknown' }
       ],
       guides: ['patterns/router']
     },
@@ -891,12 +893,14 @@ export const ROUTER_API: ApiPackage = {
       signature: [
         'type PageHead = {',
         '  readonly lang?: string;',
+        '  readonly dir?: \'ltr\' | \'rtl\' | \'auto\';',
         '  readonly links?: readonly HeadLink[];',
         '  readonly meta?: readonly HeadMeta[];',
         '};'
       ].join('\n'),
       members: [
         { name: 'lang', group: 'properties', signature: 'readonly lang?: string' },
+        { name: 'dir', group: 'properties', signature: 'readonly dir?: \'ltr\' | \'rtl\' | \'auto\'' },
         { name: 'links', group: 'properties', signature: 'readonly links?: readonly HeadLink[]' },
         { name: 'meta', group: 'properties', signature: 'readonly meta?: readonly HeadMeta[]' }
       ],
