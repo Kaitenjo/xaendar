@@ -46,6 +46,10 @@ export class RouteRecord {
    */
   public readonly preload: readonly (readonly [string, Preload])[];
   /**
+   * What of the query its preloads depend on, `undefined` when none does or it declares no preload.
+   */
+  public readonly preloadOn: readonly string[] | true | undefined;
+  /**
    * The path it redirects to, `undefined` for a route showing an element.
    */
   public readonly redirectTo: string | undefined;
@@ -80,6 +84,7 @@ export class RouteRecord {
     this.canActivate = route.canActivate ?? NONE;
     this.canDeactivate = route.canDeactivate ?? NONE;
     this.preload = route.preload ? Object.entries(route.preload) : NONE;
+    this.preloadOn = this.preload.length ? route.preloadOn : undefined;
     this.redirectTo = route.redirectTo;
     this.guarded = this.redirectTo !== undefined
       || !!(this.canMatch.length || this.canActivate.length || this.canDeactivate.length || this.preload.length)

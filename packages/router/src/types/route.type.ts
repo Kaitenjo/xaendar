@@ -68,10 +68,21 @@ export type ViewRoute = RouteBase & {
   /**
    * The values loaded before the route is shown, by key, read with `router.preloaded()`: the navigation waits for them,
    * after its guards, the previous page shown meanwhile. Called again when the parameters of the path change, with
-   * `force` and on a reload, never for a change of the query or the fragment alone. All the preloads of a navigation
-   * run at once: a nested route does not see the values of its parent.
+   * `force` and on a reload, never for a change of the fragment alone, nor of the query unless `preloadOn` names it.
+   * All the preloads of a navigation run at once: a nested route does not see the values of its parent.
    */
   readonly preload?: Preloads;
+  /**
+   * What of the query the preloads of the route depend on: the keys whose values, all of them in their order, make them
+   * run again when they change (`['page', 'sort']`), or `true` for any change of the query. Only the preloads of this
+   * route run again: its element is kept, no guard is called, and the other routes keep their values.
+   *
+   * @example
+   * ```ts
+   * { path: 'products', component: ProductsPage, preload: { products }, preloadOn: ['page', 'sort'] }
+   * ```
+   */
+  readonly preloadOn?: readonly string[] | true;
   /**
    * The element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or
    * loadings throws: the navigation then goes on to its URL, and the element reads the error with `router.error()`.
@@ -114,6 +125,7 @@ export type RedirectRoute = RouteBase & {
   readonly canActivate?: never;
   readonly canDeactivate?: never;
   readonly preload?: never;
+  readonly preloadOn?: never;
   readonly errorComponent?: never;
   readonly title?: never;
   readonly status?: never;

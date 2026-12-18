@@ -269,4 +269,132 @@ describe('Router preload', () => {
     const router = await start([{ path: 'users/:id', component: UserPage, preload: { user: ({ inject: given, params }) => given(API).user(params.id) } }], '/users/3');
     expect(router.preloaded()).toEqual({ user: 'user 3' });
   });
+
+  describe('preloadOn', () => {
+    it('runs the preloads of a route again when a key of the query it names changes, its guards never called again', async () => {
+      const calls: string[] = [];
+      const routes: Route[] = [{
+        path: 'products',
+        component: UserPage,
+        canMatch: [() => (calls.push('match'), true)],
+        canActivate: [() => (calls.push('activate'), true)],
+        canDeactivate: [() => (calls.push('deactivate'), true)],
+        preload: { page: ({ query }) => (calls.push('preload'), query.page ?? '1') },
+        preloadOn: ['page', 'tag']
+      }];
+      const router = await start(routes, '/products');
+      expect(calls).toEqual(['match', 'activate', 'preload']);
+      const dispatch = vi.spyOn(navigation, 'dispatch');
+      expect(await router.navigate('/products?page=2')).toBe('done');
+      expect(dispatch).toHaveBeenCalledOnce();
+      expect(router.preloaded()).toEqual({ page: '2' });
+      expect(await router.navigate('/products?page=2&sort=price')).toBe('done');
+      expect(await router.navigate('/products?page=2&sort=price#top')).toBe('done');
+      expect(await router.navigate('/products?sort=price&page=2')).toBe('done');
+      expect(calls).toEqual(['match', 'activate', 'preload', 'preload']);
+      for (const search of ['?page=2&tag=a', '?page=2&tag=a&tag=b', '?page=2&tag=b&tag=a', '?page=2&tag=', '?page=2', '?page=']) {
+        await router.navigate(`/products${search}`);
+      }
+
+      expect(calls).toEqual(['match', 'activate', ...Array<string>(8).fill('preload')]);
+      expect(router.preloaded()).toEqual({ page: '' });
+    });
+
+    it('runs them again for any change of the query with true, never for the fragment', async () => {
+      const load = vi.fn(({ url }: GuardContext) => url);
+      const router = await start([{ path: 'search', component: UserPage, preload: { url: load }, preloadOn: true }], '/search');
+      await router.navigate('/search?q=a');
+      await router.navigate('/search?q=a#results');
+      await router.navigate('/search?q=a&x=1');
+      expect(load).toHaveBeenCalledTimes(3);
+      expect(router.preloaded()).toEqual({ url: '/search?q=a&x=1' });
+    });
+
+    it('keeps the values of the other routes, and names nothing for a route without preload', async () => {
+      const team = vi.fn(() => ({}));
+      const list = vi.fn(({ query }: GuardContext) => query.page);
+      const routes: Route[] = [{
+        path: 'teams/:id',
+        component: HomePage,
+        preload: { team },
+        children: [
+          { path: 'members', component: UserPage, preload: { list }, preloadOn: ['page'] },
+          { path: 'about', component: UserPage, preloadOn: true }
+        ]
+      }];
+      const router = await start(routes, '/teams/1/members');
+      const kept = router.preloaded().team;
+      await router.navigate('/teams/1/members?page=2');
+      expect(router.preloaded()).toEqual({ team: kept, list: '2' });
+      expect(router.preloaded().team).toBe(kept);
+      expect(team).toHaveBeenCalledOnce();
+      await router.navigate('/teams/1/about?page=2');
+      await router.navigate('/teams/1/about?page=3');
+      expect(team).toHaveBeenCalledOnce();
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs the preloads of a route kept when the path changes below it with the query it names', async () => {
+      const team = vi.fn(({ query }: GuardContext) => query.year);
+      const routes: Route[] = [{
+        path: 'teams',
+        component: HomePage,
+        preload: { team },
+        preloadOn: ['year'],
+        children: [{ path: 'a', component: UserPage }, { path: 'b', component: UserPage }]
+      }];
+      const router = await start(routes, '/teams/a?year=1');
+      await router.navigate('/teams/b?year=1');
+      expect(team).toHaveBeenCalledOnce();
+      await router.navigate('/teams/a?year=2');
+      expect(team).toHaveBeenCalledTimes(2);
+      expect(router.preloaded()).toEqual({ team: '2' });
+    });
+
+    it('refuses the navigation when one of them throws, the page and its values kept', async () => {
+      const error = new Error('down');
+      const page: Preload<string> = ({ query }) => {
+        if (query.page === '2') {
+          throw error;
+        }
+
+        return 'first';
+      };
+      const router = await start([{ path: 'products', component: UserPage, preload: { page }, preloadOn: ['page'] }], '/products');
+      await expect(router.navigate('/products?page=2')).rejects.toBe(error);
+      expect(router.query()).toEqual({});
+      expect(router.preloaded()).toEqual({ page: 'first' });
+    });
+
+    it('holds the navigation while they load, a later one superseding it, and loads again going back', async () => {
+      const pages = new Map<string, ReturnType<typeof deferred<string>>>();
+      const page: Preload<string> = ({ query }) => {
+        const loading = deferred<string>();
+        pages.set(query.page ?? '1', loading);
+        return loading.promise;
+      };
+      const starting = start([{ path: 'products', component: UserPage, preload: { page }, preloadOn: ['page'] }], '/products');
+      await flush();
+      pages.get('1')!.resolve('first');
+      const router = await starting;
+      const second = router.navigate('/products?page=2');
+      await flush();
+      expect(router.navigating()?.path).toBe('/products');
+      expect(router.navigating()?.url).toContain('?page=2');
+      expect(router.query()).toEqual({});
+      const third = router.navigate('/products?page=3');
+      expect(await second).toBe('cancelled');
+      await flush();
+      pages.get('3')!.resolve('third');
+      expect(await third).toBe('done');
+      expect(router.preloaded()).toEqual({ page: 'third' });
+      expect(entries()).toEqual(['/products', '/products?page=3']);
+      navigation.traverse(0);
+      await flush();
+      pages.get('1')!.resolve('first again');
+      await flush();
+      expect(router.query()).toEqual({});
+      expect(router.preloaded()).toEqual({ page: 'first again' });
+    });
+  });
 });

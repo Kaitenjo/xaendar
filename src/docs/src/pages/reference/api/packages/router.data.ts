@@ -201,6 +201,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canActivate?: readonly CanActivate[];',
         '  readonly canDeactivate?: readonly CanDeactivate[];',
         '  readonly preload?: Preloads;',
+        '  readonly preloadOn?: readonly string[] | true;',
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | ((context: TitleContext) => string);',
         '  readonly status?: number;',
@@ -250,6 +251,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly preload?: Preloads'
         },
         {
+          name: 'preloadOn',
+          group: 'properties',
+          signature: 'readonly preloadOn?: readonly string[] | true'
+        },
+        {
           name: 'errorComponent',
           group: 'properties',
           signature: 'readonly errorComponent?: CustomElementConstructor'
@@ -292,6 +298,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canActivate?: never;',
         '  readonly canDeactivate?: never;',
         '  readonly preload?: never;',
+        '  readonly preloadOn?: never;',
         '  readonly errorComponent?: never;',
         '  readonly title?: never;',
         '  readonly status?: never;',

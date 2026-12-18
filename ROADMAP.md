@@ -126,8 +126,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 
 8. ☐ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
    or a field read only by the feature it belongs to, nothing added to the base class unless stated:
-   - **High.** Preloads depending on the query (the keys a `preload` reads declared next to it, run again when they
-     change: a list at `?page=2&sort=price` loads in the page today, or recreates it with `force`); running the
+   - **High.** ☑ Preloads depending on the query (`preloadOn` of a route: the keys its preloads read, or `true`, run
+     again when they change, its element kept and no guard called). Running the
      preloads again in place after a mutation, the elements kept (`withGuards()`); the request on the server (cookies
      and headers reaching the guards and preloads through `renderPage` and the `GuardContext`, with the generated
      `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); a

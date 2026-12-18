@@ -360,7 +360,8 @@ function guarded(Base: typeof Router): typeof Router {
     /**
      * Calls the guards of a navigation to an URL: the `canMatch` ones of the routes its path reaches, the `canDeactivate`
      * ones of the routes it leaves (the innermost first), then the `canActivate` ones of the routes it enters (the
-     * outermost first), following the redirects. None for a change of the query or the fragment alone.
+     * outermost first), following the redirects. None for a change of the query or the fragment alone, which runs only the preloads of the
+     * routes whose `preloadOn` names what changed.
      *
      * @param run - The guarding.
      * @param url - The URL.
@@ -396,7 +397,9 @@ function guarded(Base: typeof Router): typeof Router {
       const { from } = run;
       // nothing is shown before the first navigation, whatever the path of the initial state, nor for a first URL out of
       // the base, whose path `/` is no path of the application; an error page shown is tried again, whatever changed
-      if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined) {
+      const same = !run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined;
+      // but the preloads of the routes shown that depend on what changed of the query, which run again, alone
+      if (same && !from.match.records.some(record => queryChanged(record, from.search, url.search))) {
         return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
       }
 
@@ -416,7 +419,8 @@ function guarded(Base: typeof Router): typeof Router {
         inject: this._inject,
         signal: run.signal
       });
-      const matched = matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
+      // the same path is the same match: no route is tried again
+      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
       return andThen(matched, match => {
         if (match instanceof Redirection) {
           return this._redirect(run, url, data, match.target, match.static);
@@ -462,7 +466,7 @@ function guarded(Base: typeof Router): typeof Router {
 
         return andThen(this._sequence(checks, run.signal), answer => {
           if (answer === true) {
-            return andThen(this._preload(run, match, first, (record: RouteRecord) => context(record.route, params)), (preloads): Allowed => (
+            return andThen(this._preload(run, match, first, url.search, (record: RouteRecord) => context(record.route, params)), (preloads): Allowed => (
               { url, data, match, preloads, force: run.force, redirected: run.hops.length > 0, replace: run.replace }
             ));
           }
@@ -475,16 +479,18 @@ function guarded(Base: typeof Router): typeof Router {
 
     /**
      * Loads the values the routes of a match preload, all at once: the routes entered, and the routes kept whose
-     * parameters (of their segments and of their parents') changed, or all with `force` and reloads; the other routes keep
+     * parameters (of their segments and of their parents') changed or whose `preloadOn` names what changed of the query, or
+     * all with `force` and reloads; the other routes keep
      * the values they preloaded.
      *
      * @param run - The guarding.
      * @param match - The match.
      * @param first - The index of the first record entered.
+     * @param search - The query of the destination.
      * @param context - Makes the context of the preloads of a record.
      * @returns The values preloaded by record: at once when none runs or all answer at once, else a promise.
      */
-    protected _preload(run: Run, match: RouteMatch, first: number, context: (record: RouteRecord) => GuardContext): MaybeAsync<Preloaded> {
+    protected _preload(run: Run, match: RouteMatch, first: number, search: string, context: (record: RouteRecord) => GuardContext): MaybeAsync<Preloaded> {
       const { from } = run;
       const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
       const pending: Promise<unknown>[] = [];
@@ -504,7 +510,7 @@ function guarded(Base: typeof Router): typeof Router {
           }
 
           const previous = from.preloads.get(record);
-          if (previous && index < first && kept) {
+          if (previous && index < first && kept && !queryChanged(record, from.search, search)) {
             preloads.set(record, previous);
             return;
           }
@@ -625,6 +631,30 @@ function guarded(Base: typeof Router): typeof Router {
 /**
  * The feature of {@link withGuards}, one for every router.
  */
+/**
+ * Tells whether the preloads of a route depend on what changed between two queries: its `preloadOn` is `true` and they
+ * differ, or names a key whose values, all of them in their order, do.
+ *
+ * @param record - The record of the route.
+ * @param from - The query left, as the URL holds it.
+ * @param to - The query of the destination.
+ * @returns Whether its preloads run again.
+ */
+function queryChanged(record: RouteRecord, from: string, to: string): boolean {
+  const on = record.preloadOn;
+  if (!on || from === to) {
+    return false;
+  }
+
+  if (on === true) {
+    return true;
+  }
+
+  const left = new URLSearchParams(from);
+  const reached = new URLSearchParams(to);
+  return on.some(key => left.getAll(key).join('\0') !== reached.getAll(key).join('\0') || left.has(key) !== reached.has(key));
+}
+
 const GUARDS: RouterFeature = { order: 0, extend: guarded };
 
 /**
