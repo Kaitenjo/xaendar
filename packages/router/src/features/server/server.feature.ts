@@ -79,15 +79,20 @@ export function served(Base: typeof Router): typeof Router {
     private _respond(page: ServerPage, blocked: boolean): void {
       const { failure, match } = this._state.get();
       if (!failure && !blocked) {
+        // by name without case, as a response reads them: `cache-control` of a route and `Cache-Control` of another are one
         let headers: Record<string, string> | undefined;
         for (const { route } of match.records) {
-          if (route.headers) {
-            headers = { ...headers, ...route.headers };
+          for (const name in route.headers) {
+            (headers ??= {})[name.toLowerCase()] = route.headers[name];
           }
         }
 
         if (headers) {
-          // what the entry set for a name stays
+          // what the entry set for a name stays, as it wrote it
+          for (const name in page.headers) {
+            delete headers[name.toLowerCase()];
+          }
+
           page.headers = { ...headers, ...page.headers };
         }
       }

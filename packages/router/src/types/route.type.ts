@@ -102,8 +102,8 @@ export type ViewRoute = RouteBase & {
   readonly status?: number;
   /**
    * Headers of the response of the page rendered on the server (`Cache-Control`, `X-Robots-Tag`): the ones of every
-   * route matched, the innermost winning for a name, unless the entry set that name itself. The browser never reads
-   * them, and a prerendered page has none.
+   * route matched, the innermost winning for a name (whatever its case: the names are given in lowercase), unless the
+   * entry set that name itself. The browser never reads them, and a prerendered page has none.
    */
   readonly headers?: Readonly<Record<string, string>>;
   /**

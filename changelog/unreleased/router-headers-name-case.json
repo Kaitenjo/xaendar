@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "The `headers` of the routes are merged by name whatever its case (`cache-control` of a nested route replaces `Cache-Control` of its parent, and a name the server entry set stays alone): they are given in lowercase, where the response held the same header twice.",
+  "it": "Gli `headers` delle route sono uniti per nome senza distinzione tra maiuscole e minuscole (`cache-control` di una route annidata sostituisce `Cache-Control` del genitore, e un nome impostato dall'entry del server resta solo): sono dati in minuscolo, dove la risposta conteneva lo stesso header due volte."
+}
