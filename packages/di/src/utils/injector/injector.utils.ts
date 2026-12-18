@@ -554,7 +554,8 @@ export function resetRoot(): void {
  *
  * The values of a node are disposed of from the last provider of its list to the first, whatever the order they were
  * created in: list a provider after the ones its value injects, so that it is disposed of before them. The values of
- * the root are disposed of in the order they were created.
+ * the root are disposed of in the order their creation started: a value before the ones it injected while being
+ * created.
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again.
