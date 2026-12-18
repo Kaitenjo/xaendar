@@ -1075,7 +1075,10 @@ export class Router {
     if (first === 63 /* ? */ || first === 35 /* # */) {
       url = new URL(target, current);
     } else {
-      url = new URL(target.replace(/^\/+/, ''), this._origin + this._base);
+      // a path from the root is made relative to the base: `./` so that its first segment is never read as a scheme
+      // (`/users:42`), which a target without the slash still is (`https:…`, `javascript:…`); the backslashes an URL
+      // reads as slashes go with them
+      url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, this._origin + this._base);
       // a path starting with `//` would be read as a host by whatever resolves it again
       if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
         throw new TypeError(`@xaendar/router: the target ${JSON.stringify(target)} is out of the application`);

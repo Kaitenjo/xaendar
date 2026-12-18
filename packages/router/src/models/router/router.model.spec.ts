@@ -128,13 +128,19 @@ describe('Router', () => {
       base.href = `${ORIGIN}/app/`;
       document.head.append(base);
       const router = await start('/app/');
-      for (const target of ['https://evil.example/x', '/\\evil.example', '\\\\evil.example', 'javascript:alert(1)', '../other']) {
+      for (const target of ['https://evil.example/x', '\\\\evil.example', 'javascript:alert(1)', '../other']) {
         expect(() => router.href(target), target).toThrow(TypeError);
         expect(() => router.navigate(target), target).toThrow(TypeError);
       }
       expect(router.href('/users/1')).toBe('/app/users/1');
       expect(router.href('//evil.example')).toBe('/app/evil.example');
+      expect(router.href('/\\evil.example')).toBe('/app/evil.example');
+      expect(router.href('/users:42')).toBe('/app/users:42');
+      expect(router.href('/a:b/c?d=1')).toBe('/app/a:b/c?d=1');
+      expect(() => router.href('/..//evil.example')).toThrow(TypeError);
       expect(router.href('#top')).toBe('/app/#top');
+      expect(await router.navigate('/users:42')).toBe('done');
+      expect(router.path()).toBe('/users:42');
     });
 
     it('refuses a target whose path would be read as a host, at the root of the origin', async () => {

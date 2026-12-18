@@ -253,7 +253,7 @@ describe('Router errors', () => {
     const routes: Route[] = [
       { path: '', component: HomePage },
       { path: 'out', redirectTo: 'https://evil.example/x' },
-      { path: 'host', component: UserPage, canActivate: [() => '/\\\\evil.example'] },
+      { path: 'host', component: UserPage, canActivate: [() => '/..//evil.example'] },
       { path: 'command', component: UserPage, canActivate: [() => ({ path: '\\\\evil.example' })] }
     ];
     const router = await start(routes, '/', withErrorComponent(AppErrorPage));
