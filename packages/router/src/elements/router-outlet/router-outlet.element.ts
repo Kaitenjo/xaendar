@@ -42,6 +42,11 @@ type Hydratable = Element & { [HYDRATE]?: () => void };
 const WAITING = null;
 
 /**
+ * The `nodeType` of a document fragment, a shadow root included.
+ */
+const SHADOW_ROOT = 11;
+
+/**
  * `globalThis` as the outlet counts its removals on it.
  */
 type RemovalsHost = { [REMOVALS]?: number };
@@ -49,7 +54,7 @@ type RemovalsHost = { [REMOVALS]?: number };
 /**
  * A node as the outlet walks up from it: one of the browser, or of the DOM of the server.
  */
-type TreeNode = { readonly parentNode?: TreeNode | null; readonly host?: TreeNode | null };
+type TreeNode = { readonly nodeType?: number; readonly parentNode?: TreeNode | null; readonly host?: TreeNode | null };
 
 /**
  * Finds the outlet holding an outlet, through the shadow roots: the closest one above it.
@@ -57,7 +62,8 @@ type TreeNode = { readonly parentNode?: TreeNode | null; readonly host?: TreeNod
  * N.B. Deliberate: a walk up the tree rather than a value each outlet would provide, which costs the application the
  * providers of a class (`@Provide`) for one lookup per connection. The parent is read through the accessor of `Node`
  * where there is one: a control named `parentNode` shadows the parent of its form, and the walk would turn for good
- * between the two.
+ * between the two. The host is read on a shadow root only: a document gives the element of the page named `host`
+ * (`<img name="host">`), from which the walk would come back to it for good.
  *
  * @param outlet - The outlet.
  * @returns The outlet above it, `undefined` for the outermost.
@@ -66,7 +72,8 @@ function outletAbove(outlet: RouterOutlet): RouterOutlet | undefined {
   const read = typeof Node === 'function' ? Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')?.get : undefined;
   let node: TreeNode | null | undefined = outlet;
   do {
-    node = (read ? read.call(node) as TreeNode | null : node.parentNode) ?? node.host;
+    // the host of a shadow root only: a document has none, and would give the element of the page named `host`
+    node = (read ? read.call(node) as TreeNode | null : node.parentNode) ?? (node.nodeType === SHADOW_ROOT ? node.host : null);
   } while (node && !(node instanceof RouterOutlet));
 
   return node as RouterOutlet | undefined ?? undefined;

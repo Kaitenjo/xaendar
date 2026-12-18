@@ -196,6 +196,18 @@ describe('RouterOutlet', () => {
     expect(inner.depth).toBe(1);
   });
 
+  it('stops at a document whose element is named host', async () => {
+    const image = document.body.appendChild(document.createElement('img'));
+    Object.defineProperty(document, 'host', { value: image, configurable: true });
+    try {
+      const { outlet } = await start('/admin/logs');
+      expect(outlet.depth).toBe(0);
+    } finally {
+      delete (document as { host?: unknown }).host;
+      image.remove();
+    }
+  });
+
   it('reads the parents as properties where the DOM has no accessor, as the one of the server', async () => {
     const { outlet } = await start('/admin/logs');
     const inner = (outlet.firstElementChild as LayoutPage).shadowRoot!.firstElementChild as RouterOutlet;
