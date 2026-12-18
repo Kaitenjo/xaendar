@@ -9,7 +9,7 @@ Router for any web component, on `@xaendar/di` and independent of `@xaendar/core
 ```ts
 type Route = ViewRoute | RedirectRoute;
 type ViewRoute = {
-  readonly path: string;                                   // 'users/:id', '' (none), '**' (every segment left)
+  readonly path: string;                                   // 'users/:id', '' (none), '**' (every segment left); a static segment as it reads ('über-uns') or encoded
   readonly component?: CustomElementConstructor;
   readonly load?: () => Promise<CustomElementConstructor>;
   readonly children?: readonly Route[];
@@ -192,7 +192,7 @@ type PendingNavigation = { readonly url: string; readonly path: string; readonly
 - `data`: hidden data out of the URL, kept in the state of the history entry: back, forward and reloads give it again, a link or an URL typed gives `undefined`. Structured-cloneable only (no functions, no class instances).
 - `queryHandling`: `replace` (default: only the target's query and `query`), `merge` (the current query, whose parameters the target and `query` replace; `null`/`undefined` removes one), `preserve` (the current query, the others ignored). Resolved before the same-URL check.
 - `href(target, options)`: the `href` of a link (base included, no origin), made as `navigate` makes its URL.
-- `isActive(target, { exact })`: whether the current path is the target or (without `exact`) below it; the query and the fragment of the target are ignored. A method reading `path()`: a binding calling it reruns on navigation.
+- `isActive(target, { exact })`: whether the current path is the target or (without `exact`) below it; the query and the fragment of the target are ignored, and the target is written as it reads (`/über-uns`) or encoded, while `path()` gives the path as the browser encodes it (`/%C3%BCber-uns`). A method reading `path()`: a binding calling it reruns on navigation.
 - `start()`: called by `provideRouter`; throws a `TypeError` in a browser without the Navigation API, does nothing without a document. Without the Navigation API the router still reads the URL of the document first: no route matches and the outlets keep the server's page, but `href()`, `isActive()`, `path()`, `query()` and `hash()` describe the page (links keep their URLs, the base included). A first URL out of the base (the folder of `<base href>`) shows no route and runs no guard nor preload, as on the server (which answers 404).
 
 ```html

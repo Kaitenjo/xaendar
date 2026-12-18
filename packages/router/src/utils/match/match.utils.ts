@@ -10,13 +10,15 @@ export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Obj
 
 /**
  * What the browser percent-encodes in the path of an URL: a space, a control, a character out of ASCII, `"`, `<`, `>`,
- * a backtick, `{` and `}`.
+ * a backtick, `{`, `}`, and `^` and `|`, which a browser encodes and Node does not.
  */
-const ENCODED_IN_PATH = /[^!-~]+|["<>`{}]/g;
+const ENCODED_IN_PATH = /[^!-~]+|["<>`{}^|]/g;
 
 /**
  * Writes a path, or a segment of one, as the browser does in the URL of the page: `über uns` as `%C3%BCber%20uns`, what
- * is encoded already kept. A path holding half a surrogate pair, which no URL holds, is kept as it is.
+ * is encoded already kept. The path of an URL goes through it too: Node leaves `^` and `|` as written where a browser
+ * encodes them, and the server and the browser match the same routes. A path holding half a surrogate pair, which no
+ * URL holds, is kept as it is.
  *
  * @param path - The path as an application writes it.
  * @returns The path as `router.path()` gives it.

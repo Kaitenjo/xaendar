@@ -43,6 +43,7 @@ describe('matchRoutes', () => {
     const routes = [{ path: 'über-uns/:id', component }, { path: 'a b/"c"', component }, { path: 'caf%C3%A9', component }, { path: ':名', component }];
     expect(match(routes, '/%C3%BCber-uns/7')).toEqual({ paths: ['über-uns/:id'], params: { id: '7' } });
     expect(match(routes, '/a%20b/%22c%22').paths).toEqual(['a b/"c"']);
+    expect(match([{ path: 'a^b|c', component }], '/a%5Eb%7Cc').paths).toEqual(['a^b|c']);
     expect(match(routes, '/caf%C3%A9').paths).toEqual(['caf%C3%A9']);
     expect(match(routes, '/x')).toEqual({ paths: [':名'], params: { 名: 'x' } });
   });

@@ -370,6 +370,12 @@ describe('Router', () => {
       expect(router.isActive('/admin/uber uns')).toBe(false);
     });
 
+    it('reads the path as a browser writes it where Node leaves a character as it is', async () => {
+      const router = await start('/admin/a^b|c');
+      expect(router.path()).toBe('/admin/a%5Eb%7Cc');
+      expect(router.isActive('/admin/a^b|c', { exact: true })).toBe(true);
+    });
+
     it('takes a time growing with the length of a target full of slashes, not with its square', async () => {
       const router = await start('/admin/users/5');
       const started = performance.now();

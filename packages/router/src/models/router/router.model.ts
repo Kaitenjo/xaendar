@@ -1115,7 +1115,8 @@ export class Router {
 
     const { pathname } = url;
     if (pathname.startsWith(this._base)) {
-      return `/${pathname.slice(this._base.length)}`;
+      // as every browser writes it: Node leaves `^` and `|` as they are
+      return `/${encodePath(pathname.slice(this._base.length))}`;
     }
 
     // the base without its last slash, `/app` for `/app/`
