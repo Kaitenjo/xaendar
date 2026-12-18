@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A route without `title` and an error page no longer keep the title of the page left: the document gets back the title it had before the router wrote one, unless the page set its own.",
+  "it": "Una route senza `title` e una pagina d'errore non tengono più il titolo della pagina lasciata: il documento riprende il titolo che aveva prima che il router ne scrivesse uno, a meno che la pagina non abbia impostato il proprio."
+}

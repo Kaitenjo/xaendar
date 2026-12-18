@@ -262,7 +262,7 @@ Built in: once the page shows (the outlets updated), back, forward and reloads r
 
 ### Titles and meta
 
-`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through the template of `withTitle()`; none leaves `document.title` alone, as does an error page (which sets its own). `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
+`title` of the innermost route matched declaring one, a string or `({ params, query, preloaded }) => string`, written to `document.title` after the page's state is set, through the template of `withTitle()`; a route without one, and an error page, get back the title the document had before the router wrote any (`index.html`'s; empty, the browser showing the URL, when the server wrote the first page's title into it), never the title of the page left, unless the page set `document.title` itself. Give every route a title, an error page setting its own. `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
 
 ```ts
 declare module '@xaendar/router' {

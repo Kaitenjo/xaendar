@@ -93,15 +93,41 @@ describe('Router titles', () => {
     expect(document.title).toBe('User 42 (42) posts');
   });
 
-  it('leaves the document title as it is without a title, or while an error page is shown', async () => {
+  it('gives back the title of the document, never the one of the page left, for a route without title and for an error page', async () => {
+    document.title = 'Shop';
     const router = await start();
+    expect(document.title).toBe('Home');
     await router.navigate('/untitled');
     expect(router.title()).toBeUndefined();
-    expect(document.title).toBe('Home');
+    expect(document.title).toBe('Shop');
+    await router.navigate('/users');
+    expect(document.title).toBe('Users');
     await router.navigate('/broken');
     expect(router.error()).toBeInstanceOf(Error);
     expect(router.title()).toBeUndefined();
-    expect(document.title).toBe('Home');
+    expect(document.title).toBe('Shop');
+    await router.navigate('/untitled');
+    expect(document.title).toBe('Shop');
+  });
+
+  it('leaves no title, the browser then showing the URL, when the server wrote the title of the first page into the document', async () => {
+    document.title = 'Home';
+    const router = await start();
+    await router.navigate('/untitled');
+    expect(document.title).toBe('');
+  });
+
+  it('keeps the title a page set itself, and takes the one of the document as it is at its first write', async () => {
+    document.title = 'Shop';
+    const router = await start('/untitled');
+    expect(document.title).toBe('Shop');
+    await router.navigate('/users');
+    document.title = 'Set by the page';
+    await router.navigate('/untitled');
+    expect(document.title).toBe('Set by the page');
+    await router.navigate('/users');
+    await router.navigate('/untitled');
+    expect(document.title).toBe('Shop');
   });
 
   it('makes the document title with the title option, announcing it', async () => {

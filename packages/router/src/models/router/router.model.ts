@@ -697,6 +697,18 @@ export class Router {
    */
   protected readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
   /**
+   * The title the router wrote to the document last, `undefined` once a page without title took it back.
+   *
+   * @internal
+   */
+  protected _written: string | undefined;
+  /**
+   * The title the document had before the router wrote one, shown again by a page without title.
+   *
+   * @internal
+   */
+  protected _untitled: string | undefined;
+  /**
    * The document whose root started the router, the one of the window or of a page rendered on the server: the guards
    * inject from its root.
    *
@@ -1458,8 +1470,15 @@ export class Router {
       if (SERVER && this._server) {
         this._server.title = text;
       } else {
-        document.title = text;
+        // the title the document had before the router wrote one: the template's, unless the server wrote this very
+        // title into it, which leaves none known
+        this._untitled ??= document.title === text ? '' : document.title;
+        this._written = document.title = text;
       }
+    } else if (this._written !== undefined && document.title === this._written) {
+      // a route without title, an error page: never the title of the page left, unless the page set its own
+      document.title = this._untitled!;
+      this._written = undefined;
     }
 
     this._writeHead(path, title);
