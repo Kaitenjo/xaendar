@@ -124,6 +124,39 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    (`#/…`) and `/` redirected by an inline script, Cloudflare serving the paths (`drop-trailing-slash`, `404-page`).
    The mini-router page `patterns/routing` is removed.
 
+8. ☐ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
+   or a field read only by the feature it belongs to, nothing added to the base class unless stated:
+   - **High.** Preloads depending on the query (the keys a `preload` reads declared next to it, run again when they
+     change: a list at `?page=2&sort=price` loads in the page today, or recreates it with `force`); running the
+     preloads again in place after a mutation, the elements kept (`withGuards()`); the request on the server (cookies
+     and headers reaching the guards and preloads through `renderPage` and the `GuardContext`, with the generated
+     `entry-server.ts` and `server.ts`: `provideRoot` runs once per process, so no provider is per request); a
+     redirect out of the application as an explicit command of a guard (SSO, OAuth: never a string, which `_resolve`
+     keeps refusing, a 302 on the server); the query as a writable state (a function over `navigate`: updates of one
+     task merged, defaults left out, parsing, `replace` keeping the scroll).
+   - **Medium, small.** Paths of the base left to the server (a route declared external: `/logout`,
+     `/auth/callback`, which show the page not found today unless the application has a `<base href>`); relative
+     targets (`./`, `../`) for a layout that does not know its prefix; the rest of a `**` as a parameter, usable in
+     `redirectTo`; the status of a redirect on the server (301, 308); response headers per route; cancelling the
+     navigation in progress; a lazy chunk gone after a deployment loading the document again; the title of a route
+     without one and of an error page (the previous page's stays today); the fragment of the first URL in an
+     application not rendered on the server; the active state of `@@routerLink` by query or fragment; unsaved
+     changes when the tab closes (a helper or a recipe over `beforeunload`); a richer head (JSON-LD, `dir`,
+     `rel=preload`, `robots` of an error page, absolute URLs without writing the origin); the history as signals
+     (`canGoBack` within the base, `back(fallback)`).
+   - **Out of the runtime.** Checking the table in development or at build time (routes no path reaches after a
+     `**`, the same path twice), with the lint rules of item 16; `xd generate` for routes, pages and guards, and
+     routing in `xd new`; a redirect manifest for the host and a sitemap from `xd prerender`; a testing harness over
+     `FakeNavigation` (a route mounted with its providers, navigating and waiting, a `GuardContext` for the spec of a
+     guard); a recipe or helpers for the language prefix (the docs site wrote its own: `core/routes`); a trace of
+     what the guards decide.
+   - **Left out**, with what an application writes instead: named, auxiliary, parallel and intercepted outlets (a
+     query parameter and an `@if`); lazy nested tables (the table is small data, a guard or a preload imports its
+     code, and the prerender and the transfer state read the whole table); navigation events and global guards (an
+     effect on `router.url()`, `navigating()`, `error()`, the events of the Navigation API, a guard on the root
+     route); ranking by specificity, case-insensitive matching, a trailing slash policy (the host, or a canonical
+     link), several routers per document, the scroll of inner containers.
+
 **Done when.** The docs site runs on it, SSR included, and an unused router costs nothing to `core`.
 
 ## 2. Async data: `resource` and HTTP
