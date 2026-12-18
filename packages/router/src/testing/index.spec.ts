@@ -33,4 +33,17 @@ describe('installFakeNavigation', () => {
     navigation[Symbol.dispose]();
     expect((globalThis as { navigation?: unknown }).navigation).toBe(later);
   });
+
+  it('gives its entries and moves back as the Navigation API does', async () => {
+    using navigation = installFakeNavigation('https://example.com/', 'first');
+    expect(navigation.canGoBack).toBe(false);
+    await expect(navigation.back().finished).rejects.toThrow(DOMException);
+
+    await navigation.navigate('https://example.com/next').finished;
+    expect(navigation.canGoBack).toBe(true);
+    expect(navigation.entries().map(entry => [entry.url, entry.index, entry.getState()])).toEqual([['https://example.com/', 0, 'first'], ['https://example.com/next', 1, undefined]]);
+
+    await navigation.back().finished;
+    expect(navigation.currentEntry.index).toBe(0);
+  });
 });
