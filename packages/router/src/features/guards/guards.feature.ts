@@ -652,7 +652,11 @@ function queryChanged(record: RouteRecord, from: string, to: string): boolean {
 
   const left = new URLSearchParams(from);
   const reached = new URLSearchParams(to);
-  return on.some(key => left.getAll(key).join('\0') !== reached.getAll(key).join('\0') || left.has(key) !== reached.has(key));
+  return on.some(key => {
+    const values = left.getAll(key);
+    const others = reached.getAll(key);
+    return values.length !== others.length || values.some((value, index) => value !== others[index]);
+  });
 }
 
 const GUARDS: RouterFeature = { order: 0, extend: guarded };

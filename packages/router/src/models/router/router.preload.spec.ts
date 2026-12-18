@@ -292,11 +292,11 @@ describe('Router preload', () => {
       expect(await router.navigate('/products?page=2&sort=price#top')).toBe('done');
       expect(await router.navigate('/products?sort=price&page=2')).toBe('done');
       expect(calls).toEqual(['match', 'activate', 'preload', 'preload']);
-      for (const search of ['?page=2&tag=a', '?page=2&tag=a&tag=b', '?page=2&tag=b&tag=a', '?page=2&tag=', '?page=2', '?page=']) {
+      for (const search of ['?page=2&tag=a', '?page=2&tag=a&tag=b', '?page=2&tag=b&tag=a', '?page=2&tag=b%00a', '?page=2&tag=', '?page=2', '?page=']) {
         await router.navigate(`/products${search}`);
       }
 
-      expect(calls).toEqual(['match', 'activate', ...Array<string>(8).fill('preload')]);
+      expect(calls).toEqual(['match', 'activate', ...Array<string>(9).fill('preload')]);
       expect(router.preloaded()).toEqual({ page: '' });
     });
 
