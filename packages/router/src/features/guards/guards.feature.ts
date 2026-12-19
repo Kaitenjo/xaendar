@@ -520,8 +520,9 @@ function guarded(Base: typeof Router): typeof Router {
       }
 
       const context = this._context(run, url, path, data);
+      const shown = path + url.search + url.hash;
       // the same path is the same match: no route is tried again
-      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => guard(context(record.route, params))), run.signal)));
+      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record.route, params)))), run.signal)));
       return andThen(matched, match => {
         if (match instanceof Redirection) {
           return this._redirect(run, url, data, match.target, match.static, match.status);
@@ -542,7 +543,7 @@ function guarded(Base: typeof Router): typeof Router {
           if (record.canDeactivate.length && !run.deactivated.has(record)) {
             for (const guard of record.canDeactivate) {
               // a guard redirecting lets the route go: the redirect leaves it too
-              checks.push(() => andThen(guard(this[ELEMENTS].get(record), context(record.route, params)), answer => {
+              checks.push(() => andThen(this._call('canDeactivate', record, shown, () => guard(this[ELEMENTS].get(record), context(record.route, params))), answer => {
                 if (typeof answer !== 'boolean') {
                   run.deactivated.add(record);
                 }
@@ -561,7 +562,7 @@ function guarded(Base: typeof Router): typeof Router {
         for (let i = first; i < records.length; i++) {
           const record = records[i];
           for (const guard of record.canActivate) {
-            checks.push(() => blame(record, params, () => guard(context(record.route, params))));
+            checks.push(() => blame(record, params, () => this._call('canActivate', record, shown, () => guard(context(record.route, params)))));
           }
         }
 
@@ -619,7 +620,7 @@ function guarded(Base: typeof Router): typeof Router {
           const values: Record<string, unknown> = {};
           const given = context(record);
           for (const [key, preload] of record.preload) {
-            const value = blame(record, match.params, () => preload(given));
+            const value = blame(record, match.params, () => this._call('preload', record, given.url, () => preload(given), key));
             if (isThenable(value)) {
               pending.push(Promise.resolve(value).then(result => {
                 values[key] = result;

@@ -536,6 +536,33 @@
       }
     }
   },
+  "withGuardTrace": {
+    "summary": "Riporta cosa risponde ogni guard e ogni preload, mentre le navigazioni vengono eseguite.",
+    "description": "<p>Il motivo per cui una pagina non si apre è la risposta di una guard tra tante: quale ha rifiutato, quale ha reindirizzato e dove, in che ordine sono state eseguite, quanto ha impiegato un preload. Con questa feature, accanto a <code>withGuards()</code>, ogni chiamata di una guard <code>canMatch</code>, <code>canActivate</code> o <code>canDeactivate</code> e di un preload è riportata con la sua route, l’URL controllato, cosa ha risposto o lanciato e la sua durata. Senza una funzione il trace è una riga della console per chiamata (<code>console.debug</code>, visibile con il livello verbose); con una funzione, ogni <a href=\"/it/reference/api/router/GuardTrace\"><code>GuardTrace</code></a> le viene passato, per raccoglierli in una spec o per inviare i preload lenti a un monitoraggio. Le guard e la navigazione si comportano come senza. Serve in sviluppo: indicata solo lì, la build di produzione non la include.</p>",
+    "members": {
+      "report": "<p>Riceve ogni risposta; la console per default.</p>"
+    },
+    "usage": {
+      "trace": {
+        "title": "Trace in sviluppo",
+        "body": "<p>La feature è indicata sotto <code>import.meta.env.DEV</code>, che la build di produzione sostituisce con <code>false</code>: nel bundle non ne resta nulla.</p>"
+      }
+    }
+  },
+  "GuardTrace": {
+    "summary": "Cosa ha risposto una guard o un preload di una route durante una navigazione, riportato da <code>withGuardTrace()</code>.",
+    "description": "<p>Uno per chiamata, nell’ordine di esecuzione: le guard <code>canMatch</code> mentre vengono cercate le route, le <code>canDeactivate</code> della pagina lasciata, le <code>canActivate</code> delle route in cui si entra, poi i preload. Dopo un redirect, le guard della sua destinazione sono riportate con il proprio <code>url</code>.</p>",
+    "members": {
+      "kind": "<p>Cosa è stato chiamato: una guard della route, o uno dei suoi preload.</p>",
+      "route": "<p>La route che lo dichiara.</p>",
+      "path": "<p>Il percorso di quella route dalla radice della tabella, con i percorsi delle route in cui è annidata.</p>",
+      "name": "<p>La chiave del preload, <code>undefined</code> per una guard.</p>",
+      "url": "<p>L’URL controllato, dalla radice dell’applicazione: percorso, query e frammento.</p>",
+      "result": "<p>Cosa ha risposto: <code>true</code>, <code>false</code> o un redirect per una guard, il valore caricato per un preload; <code>undefined</code> se ha lanciato un errore.</p>",
+      "error": "<p>Cosa ha lanciato o con cosa è stata rifiutata, <code>undefined</code> se ha risposto.</p>",
+      "duration": "<p>Quanto ha impiegato a rispondere, in millisecondi: <code>0</code> per una risposta data subito.</p>"
+    }
+  },
   "RouteMeta": {
     "summary": "I dati che una route porta per l’applicazione (meta): vuota, estesa con il declaration merging.",
     "description": "<p>Il router non la legge mai: tipizza il <code>meta</code> di ogni route, che l’applicazione legge da <code>router.matches()</code> (breadcrumb, ruoli, layout). Estendila in un blocco <code>declare module '@xaendar/router'</code>; una chiave che non dichiara è un errore nella tabella.</p>",

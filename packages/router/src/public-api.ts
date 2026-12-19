@@ -21,6 +21,8 @@ export { withHead } from './features/head/head.feature';
 export { withViewTransitions } from './features/view-transitions/view-transitions.feature';
 export { withAnnouncer } from './features/announcer/announcer.feature';
 export { withChunkReload } from './features/chunk-reload/chunk-reload.feature';
+export { withGuardTrace } from './features/guard-trace/guard-trace.feature';
+export type { GuardTrace } from './types/guard-trace.type';
 export { withServerPaths } from './features/server-paths/server-paths.feature';
 export { withTitle } from './features/title/title.feature';
 export { withErrorComponent } from './features/error-component/error-component.feature';

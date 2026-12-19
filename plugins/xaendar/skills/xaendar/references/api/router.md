@@ -155,6 +155,7 @@ withGuards(): RouterFeature                                   // canMatch/canAct
 withAnnouncer(): RouterFeature                                // live region announcing the pages
 withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature // the error page of the routes declaring none
 withTitle(title: (title: string) => string): RouterFeature    // document.title of the routes' title: title => `${title} · Shop`
+withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature // development: what each guard and preload answers ({ kind, route, path, name, url, result, error, duration }), console.debug by default; give it under import.meta.env.DEV
 withHead(head: (context: HeadContext) => PageHead | undefined, options?: { origin?: string }): RouterFeature // lang, links, metas, JSON-LD of each page (below)
 withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature // every navigation, or only the ones asking (onDemand)
 withChunkReload(): RouterFeature                              // a lazy route failing to load (a deployment removed its file) loads the document at the destination; not for the first URL nor offline

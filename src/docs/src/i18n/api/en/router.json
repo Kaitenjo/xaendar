@@ -536,6 +536,33 @@
       }
     }
   },
+  "withGuardTrace": {
+    "summary": "Reports what each guard and each preload answers, as the navigations run.",
+    "description": "<p>Why a page does not open is the answer of one guard among several: which one refused, which one redirected and where, in which order they ran, how long a preload took. With this feature, next to <code>withGuards()</code>, each call of a <code>canMatch</code>, <code>canActivate</code> or <code>canDeactivate</code> guard and of a preload is reported with its route, the URL guarded, what it answered or threw, and its duration. Without a function the trace is one line of the console per call (<code>console.debug</code>, shown with the verbose level); with one, each <a href=\"/en/reference/api/router/GuardTrace\"><code>GuardTrace</code></a> is given to it, to collect them in a spec or to send the slow preloads to a monitoring. The guards and the navigation behave as without it. It is for developing: given only there, the production build does not bundle it.</p>",
+    "members": {
+      "report": "<p>Receives each answer; the console by default.</p>"
+    },
+    "usage": {
+      "trace": {
+        "title": "Tracing while developing",
+        "body": "<p>The feature is given under <code>import.meta.env.DEV</code>, which the production build replaces with <code>false</code>: nothing of it is left in the bundle.</p>"
+      }
+    }
+  },
+  "GuardTrace": {
+    "summary": "What a guard or a preload of a route answered during a navigation, which <code>withGuardTrace()</code> reports.",
+    "description": "<p>One per call, in the order they run: the <code>canMatch</code> guards while the routes are matched, the <code>canDeactivate</code> ones of the page left, the <code>canActivate</code> ones of the routes entered, then the preloads. After a redirect the guards of its target are reported with their own <code>url</code>.</p>",
+    "members": {
+      "kind": "<p>What was called: a guard of the route, or one of its preloads.</p>",
+      "route": "<p>The route declaring it.</p>",
+      "path": "<p>The path of that route from the root of the table, with the paths of the routes it is nested in.</p>",
+      "name": "<p>The key of the preload, <code>undefined</code> for a guard.</p>",
+      "url": "<p>The URL guarded, from the root of the application: path, query and fragment.</p>",
+      "result": "<p>What it answered: <code>true</code>, <code>false</code> or a redirect for a guard, the value loaded for a preload; <code>undefined</code> when it threw.</p>",
+      "error": "<p>What it threw or rejected with, <code>undefined</code> when it answered.</p>",
+      "duration": "<p>How long it took to answer, in milliseconds: <code>0</code> for an answer given at once.</p>"
+    }
+  },
   "RouteMeta": {
     "summary": "The data a route carries for the application (meta): empty, completed by declaration merging.",
     "description": "<p>The router never reads it: it types the <code>meta</code> of every route, which the application reads from <code>router.matches()</code> (breadcrumbs, roles, layouts). Complete it in a <code>declare module '@xaendar/router'</code> block; a key it does not declare is an error in the table.</p>",

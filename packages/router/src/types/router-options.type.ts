@@ -1,4 +1,5 @@
 import type { HeadContext, PageHead } from './page-head.type';
+import type { GuardTrace } from './guard-trace.type';
 
 /**
  * What the features of `provideRouter` give the router, merged: each field is the value of one of them.
@@ -25,6 +26,10 @@ export type RouterOptions = {
    * asking for it only (`withViewTransitions`).
    */
   readonly viewTransitions?: boolean;
+  /**
+   * Receives what each guard and preload answers (`withGuardTrace`).
+   */
+  readonly guardTrace?: (trace: GuardTrace) => void;
   /**
    * The paths the server answers, which the router leaves to the browser.
    */

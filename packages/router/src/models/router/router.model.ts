@@ -8,6 +8,7 @@ import { ROUTES } from '../../tokens/routes.token';
 import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
 import type { GuardInject, MaybeAsync } from '../../types/guard.type';
+import type { GuardTrace } from '../../types/guard-trace.type';
 import type { HrefOptions } from '../../types/href-options.type';
 import type { NavigateOptions } from '../../types/navigate-options.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
@@ -1417,6 +1418,22 @@ export class Router {
     } finally {
       this._loading = false;
     }
+  }
+
+  /**
+   * Calls a guard or a preload of a route: `withGuards()` calls each of them through it, so that
+   * `withGuardTrace()` tells what it answers.
+   *
+   * @param _kind - Which one: a guard of the route, or `preload`.
+   * @param _record - The record of the route.
+   * @param _url - The URL guarded, from the root of the application.
+   * @param call - Calls it.
+   * @param _name - The key of a preload.
+   * @returns What it answers.
+   * @internal
+   */
+  protected _call<Value>(_kind: GuardTrace['kind'], _record: RouteRecord, _url: string, call: () => MaybeAsync<Value>, _name?: string): MaybeAsync<Value> {
+    return call();
   }
 
   /**

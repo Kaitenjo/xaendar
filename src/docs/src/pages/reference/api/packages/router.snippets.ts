@@ -823,3 +823,25 @@ function throwNotFound(): never {
 }`
 };
 
+
+/**
+ * The snippet `main.ts` tracing the guards while developing, shown by the API reference of router.
+ */
+export const GUARD_TRACE: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withGuards, withGuardTrace } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { routes } from './app/app.routes';
+
+loadSignals();
+// Only while developing: the production build leaves the feature out
+await provideRoot(provideRouter(routes, withGuards(), ...(import.meta.env.DEV ? [withGuardTrace()] : [])));
+defineRouterOutlet();
+
+// The console, for a link to /admin/users the guard of /admin sends to the login:
+// [router] /admin/users: canMatch of "/admin" → true
+// [router] /admin/users: canActivate of "/admin" → redirect "/login" (12 ms)
+// [router] /login: preload "providers" of "/login" → loaded (48 ms)`
+};

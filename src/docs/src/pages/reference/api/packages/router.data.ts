@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -831,6 +831,44 @@ export const ROUTER_API: ApiPackage = {
         { key: 'transitions', snippets: [VIEW_TRANSITIONS, 'api/router/view-transitions.css'] }
       ],
       guides: ['patterns/router']
+    },
+    {
+      name: 'withGuardTrace',
+      kind: 'function',
+      signature: 'function withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature',
+      members: [
+        { name: 'report', group: 'parameters', signature: 'report: (trace: GuardTrace) => void = console.debug' }
+      ],
+      usage: [
+        { key: 'trace', snippets: [GUARD_TRACE] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'GuardTrace',
+      kind: 'type',
+      signature: [
+        'type GuardTrace = {',
+        '  readonly kind: \'canMatch\' | \'canActivate\' | \'canDeactivate\' | \'preload\';',
+        '  readonly route: Route;',
+        '  readonly path: string;',
+        '  readonly name: string | undefined;',
+        '  readonly url: string;',
+        '  readonly result: unknown;',
+        '  readonly error: unknown;',
+        '  readonly duration: number;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'kind', group: 'properties', signature: 'readonly kind: \'canMatch\' | \'canActivate\' | \'canDeactivate\' | \'preload\'' },
+        { name: 'route', group: 'properties', signature: 'readonly route: Route' },
+        { name: 'path', group: 'properties', signature: 'readonly path: string' },
+        { name: 'name', group: 'properties', signature: 'readonly name: string | undefined' },
+        { name: 'url', group: 'properties', signature: 'readonly url: string' },
+        { name: 'result', group: 'properties', signature: 'readonly result: unknown' },
+        { name: 'error', group: 'properties', signature: 'readonly error: unknown' },
+        { name: 'duration', group: 'properties', signature: 'readonly duration: number' }
+      ]
     },
     {
       name: 'RouteMeta',

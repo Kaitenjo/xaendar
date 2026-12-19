@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withGuardTrace()` reports what each guard and each preload answers as the navigations run (the route, the URL guarded, the answer or the error, the duration): one line of the console per call, or a function receiving each `GuardTrace`. For developing: `...(import.meta.env.DEV ? [withGuardTrace()] : [])`.",
+  "it": "`withGuardTrace()` riporta cosa risponde ogni guard e ogni preload mentre le navigazioni vengono eseguite (la route, l'URL controllato, la risposta o l'errore, la durata): una riga della console per chiamata, oppure una funzione che riceve ogni `GuardTrace`. Per lo sviluppo: `...(import.meta.env.DEV ? [withGuardTrace()] : [])`."
+}
