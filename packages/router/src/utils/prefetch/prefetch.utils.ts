@@ -39,7 +39,8 @@ export type PrefetchOptions = {
  */
 export function prefetch(router: Router, target: string | URL, options?: PrefetchOptions): Promise<void> {
   // a target out of the application throws: a prefetch tells nothing, the navigation will
-  return new Promise<unknown>(resolve => resolve(router[PREFETCH](target, !!options?.preloads))).then(nothing, nothing);
+  // nor does it make what calls it (an effect) depend on what the router and the preloads read
+  return new Promise<unknown>(resolve => resolve(Signal.subtle.untrack(() => router[PREFETCH](target, !!options?.preloads)))).then(nothing, nothing);
 }
 
 /**

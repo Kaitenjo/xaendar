@@ -26,10 +26,6 @@ const PREFETCH_LIFE = 30_000;
  */
 type Prefetched = {
   /**
-   * The page shown when they were asked for: which routes preload again depends on it.
-   */
-  readonly state: RouterState;
-  /**
    * When they were asked for, as `performance.now()` tells it.
    */
   readonly time: number;
@@ -95,8 +91,12 @@ function guarded(Base: typeof Router): typeof Router {
 
     public override [PREFETCH](target: string | URL, preloads: boolean): Promise<unknown> | undefined {
       const loading = super[PREFETCH](target, preloads);
+      if (!loading || !preloads) {
+        return loading;
+      }
+
       const from = this._state.get();
-      if (!loading || !preloads || from === INITIAL_STATE) {
+      if (from === INITIAL_STATE) {
         return loading;
       }
 
@@ -104,9 +104,9 @@ function guarded(Base: typeof Router): typeof Router {
       const path = this._pathOf(url)!;
       const key = path + url.search;
       const prefetched = this._prefetched;
-      // what was preloaded from another page, or too long ago, is never taken
-      for (const [other, { state, time }] of prefetched) {
-        if (state !== from || performance.now() - time > PREFETCH_LIFE) {
+      // what was preloaded too long ago is never taken (`_apply` drops what was preloaded from another page)
+      for (const [other, { time }] of prefetched) {
+        if (performance.now() - time > PREFETCH_LIFE) {
           prefetched.delete(other);
         }
       }
@@ -117,13 +117,39 @@ function guarded(Base: typeof Router): typeof Router {
         const context = this._context(run, url, path, undefined);
         const match = matchGuarded(this._records, path) as RouteMatch;
         const first = sharedRecords(match, from);
-        const values = Promise.resolve(attempt(() => this._preload(run, match, first, url.search, record => context(record, match.params, match.records))));
+        let values: MaybeAsync<Preloaded>;
+        try {
+          values = this._preload(run, match, first, url.search, record => context(record, match.params, match.records));
+        } catch {
+          // the navigation calls the preloads itself, and shows what they throw
+          return loading;
+        }
+
+        // values there at once are not kept: the navigation gets them as fast, and stays synchronous
+        if (!isThenable(values)) {
+          return loading;
+        }
+
         // a navigation taking them calls the preloads itself when they failed
-        values.catch(ignore);
-        prefetched.set(key, entry = { state: from, time: performance.now(), match, values });
+        const pending = Promise.resolve(values);
+        pending.catch(ignore);
+        prefetched.set(key, entry = { time: performance.now(), match, values: pending });
       }
 
       return Promise.all([loading, entry.values]);
+    }
+
+    /**
+     * Drops what `prefetch()` preloaded from the page left: which routes preload again depends on the page shown.
+     */
+    protected override _apply(...shown: Parameters<Router['_apply']>): void {
+      this._prefetched.clear();
+      super._apply(...shown);
+    }
+
+    public override [Symbol.dispose](): void {
+      this._prefetched.clear();
+      super[Symbol.dispose]();
     }
 
     /**
@@ -688,7 +714,7 @@ function guarded(Base: typeof Router): typeof Router {
             const key = path + url.search;
             const ready = this._prefetched.get(key);
             let loaded: MaybeAsync<Preloaded>;
-            if (ready && !run.force && data === undefined && ready.state === from && performance.now() - ready.time <= PREFETCH_LIFE && sameList(ready.match.records, records) && sameRecord(ready.match.params, params)) {
+            if (ready && !run.force && data === undefined && performance.now() - ready.time <= PREFETCH_LIFE && sameList(ready.match.records, records) && sameRecord(ready.match.params, params)) {
               this._prefetched.delete(key);
               loaded = ready.values.then(
                 values => {
@@ -698,7 +724,13 @@ function guarded(Base: typeof Router): typeof Router {
 
                   return values;
                 },
-                preload
+                () => {
+                  if (run.signal.aborted) {
+                    throw ABORTED;
+                  }
+
+                  return preload();
+                }
               );
             } else {
               loaded = preload();

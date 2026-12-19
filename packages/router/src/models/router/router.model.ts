@@ -1180,10 +1180,6 @@ export class Router {
   }
 
   /**
-   * Stops following the navigations of the document: `disposeProviders(document)` calls it. A guarding running is
-   * abandoned.
-   */
-  /**
    * Loads the classes of the lazy routes an URL matches, before a navigation asks for them: no guard is called, a
    * route with `canMatch` matches as if it had none and a route redirecting loads nothing. `withGuards()` adds the
    * values the routes preload.
@@ -1205,6 +1201,10 @@ export class Router {
     return records && Promise.all(records.map(record => record.load()));
   }
 
+  /**
+   * Stops following the navigations of the document: `disposeProviders(document)` calls it. A guarding running is
+   * abandoned.
+   */
   public [Symbol.dispose](): void {
     this._pending?.abort();
     this._pending = undefined;

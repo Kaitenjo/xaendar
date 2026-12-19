@@ -229,5 +229,58 @@ describe('prefetch', () => {
       expect(await second).toBe('done');
       expect(app.router.path()).toBe('/target');
     });
+
+    it('keeps no value there at once, and makes nothing depend on what it reads', async () => {
+      const flag = new Signal.State(1);
+      const now = vi.fn(() => `now ${flag.get()}`);
+      const later = vi.fn(() => Promise.resolve('later'));
+      using app = await startRouter([
+        { path: '', component: Page },
+        { path: 'now', component: Page, preload: { now } },
+        { path: 'later', component: Page, preload: { later } }
+      ], { features: [withGuards()] });
+      const kept = (app.router as unknown as { _prefetched: Map<string, unknown> })._prefetched;
+
+      const reader = new Signal.Computed(() => {
+        void prefetch(app.router, '/now', { preloads: true });
+        void prefetch(app.router, '/later', { preloads: true });
+        return true;
+      });
+      expect(reader.get()).toBe(true);
+      expect(Signal.subtle.introspectSources(reader)).toEqual([]);
+      expect(now).toHaveBeenCalledTimes(1);
+      expect([...kept.keys()]).toEqual(['/later']);
+
+      // the page shown changes: what was preloaded from the one left is dropped
+      expect(await app.navigate('/now')).toBe('done');
+      expect(now).toHaveBeenCalledTimes(2);
+      expect(kept.size).toBe(0);
+
+      await prefetch(app.router, '/later', { preloads: true });
+      expect(kept.size).toBe(1);
+      app.router[Symbol.dispose]();
+      expect(kept.size).toBe(0);
+    });
+
+    it('calls no preload again for a navigation superseded while the values prefetched failed', async () => {
+      let fail!: (error: Error) => void;
+      const slow = vi.fn(() => new Promise<string>((_, reject) => {
+        fail = reject;
+      }));
+      using app = await startRouter([
+        { path: '', component: Page },
+        { path: 'slow', component: Page, preload: { slow } },
+        { path: 'other', component: Page }
+      ], { features: [withGuards()] });
+
+      const prefetched = prefetch(app.router, '/slow', { preloads: true });
+      const first = app.router.navigate('/slow');
+      const second = app.navigate('/other');
+      fail(new Error('down'));
+      await prefetched;
+      expect(await first).toBe('cancelled');
+      expect(await second).toBe('done');
+      expect(slow).toHaveBeenCalledTimes(1);
+    });
   });
 });
