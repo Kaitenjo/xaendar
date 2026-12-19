@@ -45,6 +45,18 @@ type RouteBase = {
 };
 
 /**
+ * The names of the headers a server writes itself for a page it renders, in the cases they are usually written in:
+ * the page is always HTML, and its `Location` is the one of a redirect.
+ */
+type ServerHeader = 'Content-Type' | 'content-type' | 'Content-type' | 'CONTENT-TYPE' | 'Location' | 'location' | 'LOCATION';
+
+/**
+ * The headers a route gives the response of its page: any but the ones the server writes itself, `Content-Type` and
+ * `Location`, refused by the type in their usual cases and left out of the response in any other.
+ */
+export type RouteHeaders = Readonly<Record<string, string>> & { readonly [Name in ServerHeader]?: never };
+
+/**
  * A route showing an element, or holding routes nested in it.
  */
 export type ViewRoute = RouteBase & {
@@ -109,9 +121,10 @@ export type ViewRoute = RouteBase & {
   /**
    * Headers of the response of the page rendered on the server (`Cache-Control`, `X-Robots-Tag`): the ones of every
    * route matched, the innermost winning for a name (whatever its case: the names are given in lowercase), unless the
-   * entry set that name itself. The browser never reads them, and a prerendered page has none.
+   * entry set that name itself. The browser never reads them, and a prerendered page has none. Never `Content-Type`
+   * nor `Location`, which the server writes itself (see {@link RouteHeaders}).
    */
-  readonly headers?: Readonly<Record<string, string>>;
+  readonly headers?: RouteHeaders;
   /**
    * The data the route carries for the application, which the router never reads: typed by completing `RouteMeta`.
    */

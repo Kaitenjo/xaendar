@@ -91,7 +91,11 @@ export function served(Base: typeof Router): typeof Router {
         let headers: Record<string, string> | undefined;
         for (const { route } of match.records) {
           for (const name in route.headers) {
-            (headers ??= {})[name.toLowerCase()] = route.headers[name];
+            const lowered = name.toLowerCase();
+            // the type refuses them in their usual cases: none is sent in any other
+            if (!ownedByServer(lowered)) {
+              (headers ??= {})[lowered] = (route.headers as Readonly<Record<string, string>>)[name];
+            }
           }
         }
 
@@ -133,6 +137,17 @@ export function served(Base: typeof Router): typeof Router {
 }
 
 /**
+ * Tells whether a header is one the server writes itself for a page it renders, which no route nor guard gives: the
+ * page is always HTML, and its `Location` is the one of a redirect.
+ *
+ * @param name - The name of the header, lowercased.
+ * @returns Whether the server writes it.
+ */
+function ownedByServer(name: string): boolean {
+  return name === 'content-type' || name === 'location';
+}
+
+/**
  * Writes the headers the guards and the preloads gave the response into the page, over the ones of its routes: by
  * name without case, the ones the entry set kept as it wrote them, each `Set-Cookie` a value of its own.
  *
@@ -144,7 +159,7 @@ function writeHeaders(page: ServerPage, given: Headers, taken: ReadonlySet<strin
   let headers: Record<string, string | string[]> | undefined;
   // as a response iterates them: lowercased, one entry per cookie
   for (const [name, value] of given) {
-    if (taken.has(name)) {
+    if (taken.has(name) || ownedByServer(name)) {
       continue;
     }
 

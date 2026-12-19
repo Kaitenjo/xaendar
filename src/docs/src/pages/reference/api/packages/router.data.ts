@@ -218,7 +218,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | ((context: TitleContext) => string);',
         '  readonly status?: number;',
-        '  readonly headers?: Readonly<Record<string, string>>;',
+        '  readonly headers?: RouteHeaders;',
         '  readonly meta?: RouteMeta;',
         '  readonly redirectTo?: never;',
         '};'
@@ -292,7 +292,7 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'headers',
           group: 'properties',
-          signature: 'readonly headers?: Readonly<Record<string, string>>'
+          signature: 'readonly headers?: RouteHeaders'
         },
         {
           name: 'meta',
@@ -922,6 +922,12 @@ export const ROUTER_API: ApiPackage = {
         { name: 'error', group: 'properties', signature: 'readonly error: unknown' },
         { name: 'duration', group: 'properties', signature: 'readonly duration: number' }
       ]
+    },
+    {
+      name: 'RouteHeaders',
+      kind: 'type',
+      signature: 'type RouteHeaders = Readonly<Record<string, string>> & { readonly [Name in \'Content-Type\' | \'content-type\' | \'Location\' | \'location\' | …]?: never }',
+      guides: ['patterns/router']
     },
     {
       name: 'RouteMeta',

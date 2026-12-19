@@ -289,6 +289,36 @@ describe('Router on the server', () => {
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
   });
 
+  it('never sends the headers the server writes itself, from a route nor from a guard', async () => {
+    // @ts-expect-error: the type of the headers of a route refuses them as usually written
+    const refused: Route = { path: 'typed', component: User, headers: { 'Content-Type': 'text/plain' } };
+    // @ts-expect-error: as it refuses the one of a redirect
+    const located: Route = { path: 'located', component: User, headers: { location: '/elsewhere' } };
+    // a record built elsewhere, or a case the type does not list: left out all the same
+    const loose: Record<string, string> = { 'cOnTeNt-TyPe': 'text/plain', 'LoCaTiOn': '/elsewhere', 'Cache-Control': 'no-store' };
+    const routes: Route[] = [
+      refused,
+      located,
+      { path: 'loose', component: User, headers: loose },
+      { path: 'guarded', component: User, canActivate: [({ response }) => {
+        response!.headers.set('Content-Type', 'text/plain');
+        response!.headers.set('Location', '/elsewhere');
+        response!.headers.set('Vary', 'Cookie');
+        return true;
+      }] },
+      { path: 'only', component: User, canActivate: [({ response }) => {
+        response!.headers.set('content-type', 'text/plain');
+        return true;
+      }] }
+    ];
+
+    expect((await render('/typed', { routes })).page.headers).toBeUndefined();
+    expect((await render('/located', { routes })).page.headers).toBeUndefined();
+    expect((await render('/loose', { routes })).page.headers).toEqual({ 'cache-control': 'no-store' });
+    expect((await render('/guarded', { routes })).page.headers).toEqual({ vary: 'Cookie' });
+    expect((await render('/only', { routes })).page.headers).toBeUndefined();
+  });
+
   it('gives the guards and the preloads the response of the page: its headers over the routes\', each cookie apart, and its status', async () => {
     const routes: Route[] = [
       { path: 'account', component: User, headers: { 'Cache-Control': 'max-age=60', Vary: 'Accept' }, canActivate: [({ response }) => {
