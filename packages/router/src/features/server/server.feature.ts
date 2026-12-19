@@ -64,7 +64,7 @@ export function served(Base: typeof Router): typeof Router {
             this._respond(page, blocked);
           }
         } finally {
-          // whatever the URL answers, a redirect and what a guard rejects the start with included
+          // whatever the URL answers, a redirect included (a start rejected leaves them on the page, which nothing sends)
           writeHeaders(page, response.headers, own);
         }
       } finally {

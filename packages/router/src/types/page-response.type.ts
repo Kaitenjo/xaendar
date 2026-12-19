@@ -5,8 +5,9 @@
 export type PageResponse = {
   /**
    * The status of the response, in place of the one the router gives the page (200, the `status` of its route, 403
-   * for an URL refused, 404, 500 for an error page): `410` or `503` before throwing, `401` before answering `false`.
-   * Never the one of a redirect, which its command gives, nor over the one the entry set.
+   * for an URL refused, 404, 500 for an error page): `410` or `503` before throwing to an error page, `401` before
+   * answering `false`. Never the one of a redirect, which its command or its route gives, nor over the one the entry
+   * set; an error no error page shows rejects the rendering, which the server answers by itself.
    */
   status: number | undefined;
   /**
