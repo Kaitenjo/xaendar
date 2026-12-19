@@ -384,4 +384,84 @@ describe('prerenderCommand()', () => {
       expect(error).toHaveBeenCalledWith('✖  src/entry-server does not export routes, which "prerender": true reads: export the route table of the application.');
     });
   });
+
+  describe('with a sitemap or the redirects of the host', () => {
+    /**
+     * An entry answering `/old` and `/shop` with a redirect, `/gone` with a 404 and any other path with its page.
+     */
+    const ENTRY = `export function render(url) {
+      if (url === '/old') return { html: '', status: 301, location: '/about' };
+      if (url.startsWith('/shop')) return { html: '', status: 302, location: 'https://shop.example.com/' };
+      if (url === '/gone') return { html: '<app-root>gone</app-root>', status: 404 };
+      if (url === '/broken') return { html: '', status: 302, location: '/a b' };
+      return \`<app-root>\${url}</app-root>\`;
+    }`;
+
+    beforeEach(() => {
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), ENTRY);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    it('writes sitemap.xml with the pages written, but the redirects and the ones answering an error', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about', '/old', '/gone'], sitemap: 'https://example.com/' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'sitemap.xml'), 'utf-8')).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/</loc></url>
+  <url><loc>https://example.com/about</loc></url>
+</urlset>
+`);
+      // Without the redirects of the host, a redirect stays a page sending there
+      expect(readFileSync(join(projectDir, 'dist', 'client', 'old', 'index.html'), 'utf-8')).toContain('/about');
+      expect(existsSync(join(projectDir, 'dist', 'client', '_redirects'))).toBe(false);
+    });
+
+    it('writes the redirects into _redirects, after the rules the build holds, and no page for them', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/old', '/shop?ref=home'], redirects: '_redirects' } }));
+      writeFileSync(join(projectDir, 'dist', 'client', '_redirects'), '/legacy /about 301');
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(readFileSync(join(projectDir, 'dist', 'client', '_redirects'), 'utf-8')).toBe('/legacy /about 301\n/old /about 301\n/shop https://shop.example.com/ 302\n');
+      expect(existsSync(join(projectDir, 'dist', 'client', 'old'))).toBe(false);
+      expect(existsSync(join(projectDir, 'dist', 'client', 'shop'))).toBe(false);
+      expect(existsSync(join(projectDir, 'dist', 'client', 'sitemap.xml'))).toBe(false);
+    });
+
+    it('writes the redirects into redirects.json', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/old'], redirects: 'json' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(JSON.parse(readFileSync(join(projectDir, 'dist', 'client', 'redirects.json'), 'utf-8'))).toEqual([{ from: '/old', to: '/about', status: 301 }]);
+    });
+
+    it('writes no file of redirects when no route redirects', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/'], redirects: 'json' } }));
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(existsSync(join(projectDir, 'dist', 'client', 'redirects.json'))).toBe(false);
+    });
+
+    it('exits on a redirect a line of _redirects cannot hold, which redirects.json takes as it is', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/broken'], redirects: '_redirects' } }));
+
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(error).toHaveBeenCalledWith('✖  The route /broken redirects to "/a b", which holds a space or a line break: a line of _redirects cannot hold it. Encode the URL it redirects to.');
+      expect(existsSync(join(projectDir, 'dist', 'client', '_redirects'))).toBe(false);
+
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/broken'], redirects: 'json' } }));
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(JSON.parse(readFileSync(join(projectDir, 'dist', 'client', 'redirects.json'), 'utf-8'))).toEqual([{ from: '/broken', to: '/a b', status: 302 }]);
+    });
+  });
 });

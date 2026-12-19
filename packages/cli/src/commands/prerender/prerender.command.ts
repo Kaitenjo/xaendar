@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { resolveConfig } from 'vite';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
+import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
 import { enterProject, readXaendarConfig, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
@@ -65,9 +66,14 @@ type ServerEntry = {
  * as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is written with a warning; a 5xx stops
  * the command.
  *
+ * With `redirects` in the `ssr` of `xaendar.json`, the redirects are written for the host instead, in `_redirects` (after
+ * the rules the build holds already) or `redirects.json` (`writeRedirects`), and their pages are not; with `sitemap`,
+ * the URL of the site, `sitemap.xml` lists the pages written but the redirects and the ones answering an error.
+ *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx.
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, or a redirect
+ * written into `_redirects` holds a space or a line break.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -158,6 +164,8 @@ async function prerender(): Promise<void> {
     }
   }
 
+  const listedPages = new Array<string>();
+  const redirects = new Array<PrerenderedRedirect>();
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i];
     const file = files[i];
@@ -172,8 +180,37 @@ async function prerender(): Promise<void> {
       console.warn(`⚠  The route ${route} answers ${status}: its page is written all the same.`);
     }
 
+    if (isRedirectPage(page)) {
+      if (ssr.redirects) {
+        // The host answers it: no page sending there is written
+        const redirect = { from: new URL(route, 'http://localhost').pathname, to: page.location, status };
+        if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
+          console.error(`✖  The route ${route} redirects to ${JSON.stringify(page.location)}, which holds a space or a line break: a line of _redirects cannot hold it. Encode the URL it redirects to.`);
+          process.exit(1);
+        }
+
+        redirects.push(redirect);
+        console.log(`✔  ${route} → ${page.location} (${status})`);
+        continue;
+      }
+    } else if (status < 400) {
+      listedPages.push(route);
+    }
+
     await writePage(file, template, page, ssr.csp);
     console.log(`✔  ${route} → ${file}`);
+  }
+
+  if (redirects.length) {
+    const file = resolve(clientDir, REDIRECT_FILES[ssr.redirects!]);
+    await writeFile(file, writeRedirects(ssr.redirects!, redirects, await readFile(file, 'utf-8').catch(() => '')));
+    console.log(`✔  ${redirects.length} redirect(s) → ${file}`);
+  }
+
+  if (ssr.sitemap) {
+    const file = resolve(clientDir, 'sitemap.xml');
+    await writeFile(file, writeSitemap(ssr.sitemap, listedPages));
+    console.log(`✔  ${listedPages.length} page(s) → ${file}`);
   }
 
   // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its

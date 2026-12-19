@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd prerender` writes `sitemap.xml` with the pages it wrote when the `ssr` of `xaendar.json` gives the URL of the site (`\"sitemap\": \"https://example.com\"`), and, with `\"redirects\": \"_redirects\"` (Netlify, Cloudflare Pages) or `\"json\"` (`redirects.json`), the redirects of the routes in a file for the host, which then answers them with their status instead of a page sending there.",
+  "it": "`xd prerender` scrive `sitemap.xml` con le pagine che ha scritto quando lo `ssr` di `xaendar.json` indica l'URL del sito (`\"sitemap\": \"https://example.com\"`) e, con `\"redirects\": \"_redirects\"` (Netlify, Cloudflare Pages) o `\"json\"` (`redirects.json`), i redirect delle route in un file per l'host, che li risponde così con il loro status invece di una pagina che rimanda lì."
+}

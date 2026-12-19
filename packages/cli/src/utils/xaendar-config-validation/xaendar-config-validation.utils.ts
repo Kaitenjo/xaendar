@@ -1,4 +1,5 @@
 import type { XaendarConfig } from '../../types/xaendar-config.type';
+import { isRedirectFormat, isSiteUrl, REDIRECT_FILES } from '../prerender-manifests/prerender-manifests.utils';
 import { isStyle, STYLES } from '../style/style';
 
 /**
@@ -45,6 +46,14 @@ const PRERENDER: ConfigRule = {
   expected: 'an array of strings, or true for every route of the table the entry exports',
   test: value => value === true || isStrings(value)
 };
+// The URL of the site the sitemap of the prerendered pages is written for
+const SITEMAP: ConfigRule = { kind: 'value', expected: 'the URL of the site, as "https://example.com"', test: isSiteUrl };
+// The format of the redirects of the prerendered routes, written for the host
+const REDIRECTS: ConfigRule = {
+  kind: 'value',
+  expected: `one of ${Object.keys(REDIRECT_FILES).map(format => `"${format}"`).join(', ')}`,
+  test: isRedirectFormat
+};
 const STYLE: ConfigRule = {
   kind: 'value',
   expected: `one of ${STYLES.map(style => `"${style}"`).join(', ')}`,
@@ -71,7 +80,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     styles: STRINGS,
     ssr: {
       kind: 'object',
-      fields: { entry: SSR_ENTRY, prerender: PRERENDER, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
+      fields: { entry: SSR_ENTRY, prerender: PRERENDER, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
     },
     libs: {
       kind: 'record',
