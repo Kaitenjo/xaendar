@@ -3,6 +3,7 @@ import { FakeNavigation } from './fake-navigation';
 export type { FakeHistoryEntry, FakeInterceptOptions, FakeNavigateInit } from './fake-navigation';
 export { FakeNavigation };
 export { checkRoutes, type RouteProblem } from './check-routes';
+export { guardContext, startRouter, type RouterHarness, type RouterHarnessOptions } from './router-harness';
 
 /**
  * Installs a {@link FakeNavigation} as the `navigation` of the global object, which `provideRouter` starts the router

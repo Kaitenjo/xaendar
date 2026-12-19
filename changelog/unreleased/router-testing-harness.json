@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`@xaendar/router/testing` gains `startRouter(routes, { url, features, providers })`, the whole set-up of a spec of routes in one call (the fake Navigation API, the root of the document, an outlet showing the page; `navigate`, `back`, `page()` and `settled()` on the harness it resolves to, disposable with `using`), and `guardContext({ url, params, inject })`, the context to call one guard or preload alone.",
+  "it": "`@xaendar/router/testing` aggiunge `startRouter(routes, { url, features, providers })`, l'intera preparazione di una spec di route in una chiamata (la Navigation API finta, la root del documento, un outlet che mostra la pagina; `navigate`, `back`, `page()` e `settled()` sull'harness restituito, rilasciabile con `using`), e `guardContext({ url, params, inject })`, il contesto per chiamare una singola guard o un singolo preload."
+}

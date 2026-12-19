@@ -325,8 +325,13 @@ On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xae
 installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
 class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
+startRouter(routes, options?: { url?, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
+// RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?), back(), settled()
+guardContext(context?: Partial<GuardContext>): GuardContext   // the context of a guard or preload called alone; path and query read from its url
 checkRoutes(routes: readonly Route[]): RouteProblem[]   // { kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect', path, route, by?, message }
 ```
+
+`startRouter` is the whole set-up of a spec of routes in one call: the fake Navigation API on `url`, `provideRoot([...provideRouter(routes, ...features), ...providers])` and an `<xd-router-outlet>` in `body`; it resolves once the first URL is shown (guards, preloads, lazy routes, redirects), and `using app = await startRouter(...)` removes the outlet, stops the root and puts back `navigation`. `app.navigate()` and `app.back()` wait for the outlets after the navigation, `app.settled()` after one the spec started itself; `app.page()` is the page element. Prefer it to wiring `installFakeNavigation` + `provideRoot` by hand. `guardContext({ url, params, inject, ... })` builds the `GuardContext` to call one guard or preload as a plain function: `inject` reads the document root unless given.
 
 `checkRoutes` finds the mistakes of a table the router cannot tell, since each is a table that works: a route hidden by one before it (the same path; `users/:id` before `users/new`; anything after a `**`), a `**` followed by segments, a `redirectTo` reading a `:name` or `**` its path does not give. A route with `canMatch` never hides the next ones. Add `expect(checkRoutes(routes).map(problem => problem.message)).toEqual([])` to the spec of the routes of an application.
 

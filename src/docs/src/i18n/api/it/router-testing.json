@@ -32,6 +32,56 @@
       "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"
     }
   },
+  "startRouter": {
+    "summary": "Avvia il router di una spec su una tabella di route, come fa un’applicazione, con un outlet che mostra la pagina.",
+    "description": "<p>Ciò che ogni spec di route scrive per prima cosa, in una sola chiamata: una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> che mostra l’URL (happy-dom e jsdom non hanno la Navigation API), la root del documento con <code>provideRouter(routes, ...features)</code> e i provider indicati, e un <code>&lt;xd-router-outlet&gt;</code> nel <code>body</code>. La promise si risolve quando il primo URL è mostrato: le sue guard, i suoi preload e le sue route lazy sono conclusi, redirect compresi. Una tabella che dichiara una guard, un redirect o un preload richiede <code>withGuards()</code> tra le feature, come nell’applicazione. Dichiarato con <code>using</code>, o rilasciato dopo il test, il <a href=\"/it/reference/api/router/testing/RouterHarness\"><code>RouterHarness</code></a> rimuove il suo outlet, ferma la root (<code>disposeProviders</code>, <code>resetRoot</code>) e rimette la <code>navigation</code> che c’era; anche un router che non riesce ad avviarsi non lascia nulla dietro di sé.</p>",
+    "members": {
+      "routes": "<p>La tabella dell’applicazione, o le route sotto test.</p>",
+      "options": "<p>L’URL mostrato per primo, lo stato della sua voce, le feature del router e gli altri provider della root (vedi <a href=\"/it/reference/api/router/testing/RouterHarnessOptions\"><code>RouterHarnessOptions</code></a>).</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "Una spec di route protette",
+        "body": "<p>Il router parte su una pagina protetta da una guard, con un sostituto del servizio che la guard inietta; la spec poi naviga e torna indietro come farebbe un utente, leggendo la pagina mostrata dall’outlet.</p>"
+      }
+    }
+  },
+  "RouterHarnessOptions": {
+    "summary": "Come <code>startRouter</code> avvia il router di una spec.",
+    "description": "<p>Tutte opzionali: una tabella senza guard parte su <code>/</code> senza altro.</p>",
+    "members": {
+      "url": "<p>L’URL mostrato per primo, dalla radice dell’applicazione: <code>/</code> per default.</p>",
+      "state": "<p>Lo stato della prima voce della cronologia, che dà <code>router.data()</code>.</p>",
+      "features": "<p>Le feature del router, come l’applicazione le dà a <code>provideRouter</code>: <code>withGuards()</code> non appena una route dichiara una guard, un redirect o un preload.</p>",
+      "providers": "<p>Gli altri provider della root: i servizi che le pagine e le guard iniettano, o i loro sostituti di test.</p>"
+    }
+  },
+  "RouterHarness": {
+    "summary": "Il router di una spec, avviato da <code>startRouter</code>: il router, la sua Navigation API, il suo outlet e ciò che una spec ne fa.",
+    "description": "<p>Rilasciabile: <code>using app = await startRouter(routes)</code> lo ferma alla fine del test.</p>",
+    "members": {
+      "router": "<p>Il router.</p>",
+      "navigation": "<p>La Navigation API che segue, per leggere la cronologia o per emettere una navigazione come fa un browser.</p>",
+      "outlet": "<p>L’outlet che mostra le route, nel <code>body</code> del documento.</p>",
+      "page": "<p>L’elemento della pagina mostrata dall’outlet, <code>undefined</code> finché non ne mostra nessuna (nessuna route corrispondente, una navigazione rifiutata al primo URL).</p>",
+      "navigate": "<p>Naviga come <code>router.navigate</code>, poi attende che gli outlet mostrino la pagina: l’esito si risolve prima che si aggiornino.</p>",
+      "back": "<p>Torna indietro come il pulsante del browser, poi attende gli outlet.</p>",
+      "settled": "<p>Attende che gli outlet mostrino ciò che il router ha deciso, dopo una navigazione avviata dalla spec stessa (<code>navigation.navigate</code>, <code>router.refresh()</code>).</p>"
+    }
+  },
+  "guardContext": {
+    "summary": "Crea il contesto con cui viene chiamata una guard o un preload, per la spec di uno solo di essi.",
+    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha dieci campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, un signal mai interrotto, nessuna request. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
+    "members": {
+      "context": "<p>Ciò che la guard legge, ogni campo opzionale.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "La spec di una guard",
+        "body": "<p>La guard è chiamata come la chiama il router, con l’URL e una sessione di test.</p>"
+      }
+    }
+  },
   "checkRoutes": {
     "summary": "Controlla una tabella di route alla ricerca degli errori che il router non può segnalare: una route che nessun percorso raggiunge, un <code>**</code> seguito da segmenti, un <code>redirectTo</code> che legge un parametro che il suo percorso non dà.",
     "description": "<p>Le route sono provate nell’ordine della tabella, e ciascuno di questi errori è una tabella che funziona, con una pagina che nessuno raggiunge:</p><ul><li><code>duplicate</code>: il percorso di una route che la precede, quali che siano i nomi dei parametri;</li><li><code>unreachable</code>: una route precedente corrisponde a ogni percorso a cui corrisponderebbe, un <code>:name</code> dove essa ha un segmento statico (<code>users/:id</code> prima di <code>users/new</code>) o un <code>**</code>;</li><li><code>wildcard</code>: un <code>**</code> seguito da segmenti, che prende anch’essi;</li><li><code>redirect</code>: un <code>redirectTo</code> che legge un <code>:name</code>, o un <code>**</code>, che né il suo percorso né le route in cui è annidata danno.</li></ul><p>Una route con una guard <code>canMatch</code> può rifiutare un percorso, quindi non nasconde mai le successive; le route annidate in una route irraggiungibile sono segnalate una volta sola, da essa. Serve per una spec della tabella, o per un avviso in sviluppo: importata da <code>@xaendar/router/testing</code>, non finisce nel bundle dell’applicazione.</p>",

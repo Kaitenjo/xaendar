@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CHECKED_ROUTES_SPEC, ROUTED_SPEC } from './router-testing.snippets';
+import { CHECKED_ROUTES_SPEC, GUARD_SPEC, HARNESS_SPEC, ROUTED_SPEC } from './router-testing.snippets';
 
 /**
  * The symbols of `@xaendar/router/testing`.
@@ -46,6 +46,56 @@ export const ROUTER_TESTING_API: ApiPackage = {
         { name: 'traverse', group: 'methods', signature: 'traverse(index: number, cancelable?: boolean): NavigationResult' },
         { name: 'traverseTo', group: 'methods', signature: 'traverseTo(key: string, options?: NavigationOptions): NavigationResult' },
         { name: 'dispatch', group: 'methods', signature: 'dispatch(url: string, init: FakeNavigateInit): NavigationResult' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'startRouter',
+      kind: 'function',
+      signature: 'function startRouter(routes: readonly Route[], options?: RouterHarnessOptions): Promise<RouterHarness>',
+      members: [
+        { name: 'routes', group: 'parameters', signature: 'routes: readonly Route[]' },
+        { name: 'options', group: 'parameters', signature: 'options: RouterHarnessOptions = {}' }
+      ],
+      usage: [
+        { key: 'spec', snippets: [HARNESS_SPEC] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'RouterHarnessOptions',
+      kind: 'type',
+      signature: 'type RouterHarnessOptions = {\n  readonly url?: string;\n  readonly state?: unknown;\n  readonly features?: readonly RouterFeature[];\n  readonly providers?: readonly unknown[];\n};',
+      members: [
+        { name: 'url', group: 'properties', signature: 'readonly url?: string' },
+        { name: 'state', group: 'properties', signature: 'readonly state?: unknown' },
+        { name: 'features', group: 'properties', signature: 'readonly features?: readonly RouterFeature[]' },
+        { name: 'providers', group: 'properties', signature: 'readonly providers?: readonly unknown[]' }
+      ]
+    },
+    {
+      name: 'RouterHarness',
+      kind: 'type',
+      signature: 'type RouterHarness = Disposable & {\n  readonly router: Router;\n  readonly navigation: FakeNavigation;\n  readonly outlet: RouterOutlet;\n  page<Page extends Element = HTMLElement>(): Page | undefined;\n  navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>;\n  back(): Promise<void>;\n  settled(): Promise<void>;\n};',
+      members: [
+        { name: 'router', group: 'properties', signature: 'readonly router: Router' },
+        { name: 'navigation', group: 'properties', signature: 'readonly navigation: FakeNavigation' },
+        { name: 'outlet', group: 'properties', signature: 'readonly outlet: RouterOutlet' },
+        { name: 'page', group: 'methods', signature: 'page<Page extends Element = HTMLElement>(): Page | undefined' },
+        { name: 'navigate', group: 'methods', signature: 'navigate(target: string, options?: NavigateOptions): Promise<NavigationOutcome>' },
+        { name: 'back', group: 'methods', signature: 'back(): Promise<void>' },
+        { name: 'settled', group: 'methods', signature: 'settled(): Promise<void>' }
+      ]
+    },
+    {
+      name: 'guardContext',
+      kind: 'function',
+      signature: 'function guardContext(context?: Partial<GuardContext>): GuardContext',
+      members: [
+        { name: 'context', group: 'parameters', signature: 'context: Partial<GuardContext> = {}' }
+      ],
+      usage: [
+        { key: 'spec', snippets: [GUARD_SPEC] }
       ],
       guides: ['patterns/router']
     },

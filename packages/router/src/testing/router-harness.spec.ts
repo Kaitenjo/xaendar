@@ -1,0 +1,131 @@
+// @vitest-environment happy-dom
+import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { RouterOutlet } from '../elements/router-outlet/router-outlet.element';
+import { withGuards } from '../features/guards/guards.feature';
+import { Router } from '../models/router/router.model';
+import type { CanActivate } from '../types/guard.type';
+import type { Route } from '../types/route.type';
+import { guardContext, startRouter } from './index';
+
+const ORIGIN = location.origin;
+const SESSION = new DIToken<{ user: string | null }>('session');
+
+class HomePage extends HTMLElement {}
+class AccountPage extends HTMLElement {}
+class LoginPage extends HTMLElement {}
+
+const signedIn: CanActivate = ({ inject: read, url }) => read(SESSION).user !== null || `/login?from=${encodeURIComponent(url)}`;
+const routes: readonly Route[] = [
+  { path: '', component: HomePage },
+  { path: 'account', component: AccountPage, canActivate: [signedIn] },
+  { path: 'login', load: () => Promise.resolve(LoginPage) }
+];
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('harness-home-page', HomePage);
+  customElements.define('harness-account-page', AccountPage);
+  customElements.define('harness-login-page', LoginPage);
+});
+
+afterEach(() => {
+  resetRoot();
+  delete (globalThis as { navigation?: unknown }).navigation;
+  document.body.replaceChildren();
+});
+
+describe('startRouter()', () => {
+  it('starts the router on the URL with the features and the providers given, and shows the page in an outlet', async () => {
+    using app = await startRouter(routes, { url: '/account?tab=a', state: { step: 1 }, features: [withGuards()], providers: [{ token: SESSION, value: { user: 'ada' } }] });
+
+    expect(app.router).toBe(inject(document, Router));
+    expect(app.router.url()).toBe('/account?tab=a');
+    expect(app.router.data()).toEqual({ step: 1 });
+    expect(app.navigation.currentEntry.url).toBe(`${ORIGIN}/account?tab=a`);
+    expect(app.outlet).toBeInstanceOf(RouterOutlet);
+    expect(app.outlet.parentNode).toBe(document.body);
+    expect(app.page()).toBeInstanceOf(AccountPage);
+  });
+
+  it('navigates and goes back, the page shown once each resolves', async () => {
+    using app = await startRouter(routes, { features: [withGuards()] });
+    expect(app.page()).toBeInstanceOf(HomePage);
+
+    expect(await app.navigate('/login', { data: 1 })).toBe('done');
+    expect(app.page<LoginPage>()).toBeInstanceOf(LoginPage);
+    expect(app.router.data()).toBe(1);
+
+    await app.back();
+    expect(app.router.path()).toBe('/');
+    expect(app.page()).toBeInstanceOf(HomePage);
+
+    // a navigation the spec starts itself
+    await app.navigation.navigate(`${ORIGIN}/login`).finished;
+    await app.settled();
+    expect(app.page()).toBeInstanceOf(LoginPage);
+
+    // no route, no page
+    await app.navigate('/nowhere');
+    expect(app.page()).toBeUndefined();
+  });
+
+  it('runs the guards of the first URL before resolving', async () => {
+    using app = await startRouter(routes, { url: '/account', features: [withGuards()], providers: [{ token: SESSION, value: { user: null } }] });
+
+    expect(app.router.url()).toBe('/login?from=%2Faccount');
+    expect(app.page()).toBeInstanceOf(LoginPage);
+  });
+
+  it('removes its outlet, stops the root and puts back the navigation there was once disposed of', async () => {
+    const before = {};
+    (globalThis as { navigation?: unknown }).navigation = before;
+    const app = await startRouter(routes, { features: [withGuards()] });
+    const { outlet } = app;
+    app[Symbol.dispose]();
+
+    expect(outlet.isConnected).toBe(false);
+    expect((globalThis as { navigation?: unknown }).navigation).toBe(before);
+    delete (globalThis as { navigation?: unknown }).navigation;
+    // the root is free for the next test
+    {
+      using next = await startRouter(routes, { url: '/login', features: [withGuards()] });
+      expect(next.page()).toBeInstanceOf(LoginPage);
+    }
+    expect('navigation' in globalThis).toBe(false);
+    expect(document.body.childNodes.length).toBe(0);
+  });
+
+  it('leaves nothing behind when the router fails to start', async () => {
+    // a guard without withGuards()
+    await expect(startRouter(routes, { url: '/account' })).rejects.toThrow(TypeError);
+    expect('navigation' in globalThis).toBe(false);
+    using app = await startRouter(routes, { features: [withGuards()] });
+    expect(app.page()).toBeInstanceOf(HomePage);
+  });
+});
+
+describe('guardContext()', () => {
+  it('makes the context of a guard from its URL, with defaults for the rest', async () => {
+    const context = guardContext({ url: '/account/7?tab=a&tab=b#bio' });
+
+    expect(context).toMatchObject({ url: '/account/7?tab=a&tab=b#bio', path: '/account/7', params: {}, query: { tab: 'a' }, data: undefined, from: { url: '/', path: '/', params: {} }, navigationType: 'push', route: { path: 'account/7' }, request: undefined });
+    expect(context.signal.aborted).toBe(false);
+    expect(guardContext()).toMatchObject({ url: '/', path: '/', query: {}, route: { path: '' } });
+
+    // the root of the document by default
+    await provideRoot([{ token: SESSION, value: { user: 'ada' } }]);
+    expect(signedIn(guardContext({ url: '/account' }))).toBe(true);
+  });
+
+  it('takes what the spec gives instead', () => {
+    const route: Route = { path: 'account', component: AccountPage };
+    const request = new Request('http://localhost/account');
+    const read = (() => ({ user: null })) as never;
+    const context = guardContext({ url: 'account', params: { id: '7' }, data: 1, navigationType: 'initial', route, request, inject: read });
+
+    expect(context).toMatchObject({ url: '/account', params: { id: '7' }, data: 1, navigationType: 'initial', route, request });
+    expect(signedIn(context)).toBe('/login?from=%2Faccount');
+  });
+});
