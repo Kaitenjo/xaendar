@@ -85,12 +85,24 @@ async function readBuildFile(pathname: string): Promise<Buffer | undefined> {
  */
 function sendPage(response: ServerResponse, page: RenderedPage): void {
   if (isRedirectPage(page)) {
-    response.writeHead(page.status!, { ...page.headers, Location: page.location }).end();
+    response.writeHead(page.status!, { ...headersBut(page, 'location'), Location: page.location }).end();
     return;
   }
 
-  response.writeHead(page.status ?? 200, { ...page.headers, 'Content-Type': 'text/html; charset=utf-8' });
+  response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), 'Content-Type': 'text/html; charset=utf-8' });
   response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
+}
+
+/**
+ * Gives the headers of a page without the one the server writes itself, whatever its case: a route or a guard naming
+ * it too (`content-type`, `location`) would have Node send it twice.
+ *
+ * @param page - The page.
+ * @param own - The name of the header the server writes, in lower case.
+ * @returns The other headers.
+ */
+function headersBut(page: RenderedPage, own: string): Record<string, string | string[]> {
+  return Object.fromEntries(Object.entries(page.headers ?? {}).filter(([name]) => name.toLowerCase() !== own));
 }
 
 /**

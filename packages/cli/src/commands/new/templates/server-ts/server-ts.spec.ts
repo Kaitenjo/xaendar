@@ -67,7 +67,8 @@ describe('serverTs()', () => {
   });
 
   it('answers a page with its status, its HTML and its title, a redirect with its location and no body', () => {
-    const source = /function sendPage[\s\S]+?\n}\n/.exec(serverTs('my-app-root'))![0];
+    const content = serverTs('my-app-root');
+    const source = /function sendPage[\s\S]+?\n}\n/.exec(content)![0] + /function headersBut[\s\S]+?\n}\n/.exec(content)![0];
     const { outputText } = transpileModule(source, { compilerOptions: { target: ScriptTarget.ES2022 } });
     const sendPage = new Function('template', 'fillPageTemplate', 'isRedirectPage', `${outputText}\nreturn sendPage;`)(
       '<head><title>App</title></head><body><!--xd-ssr--></body>', fillPageTemplate, isRedirectPage
@@ -92,6 +93,11 @@ describe('serverTs()', () => {
     expect(cached.writeHead).toHaveBeenCalledWith(200, { 'Cache-Control': 'max-age=60', 'Content-Type': 'text/html; charset=utf-8' });
     const moved = answer({ html: '', status: 308, location: '/new', headers: { Vary: 'Cookie' } });
     expect(moved.writeHead).toHaveBeenCalledWith(308, { Vary: 'Cookie', Location: '/new' });
+    // the names a guard writes are in lower case: the ones the server writes itself are sent once
+    const typed = answer({ html: '', headers: { 'content-type': 'text/plain', 'set-cookie': ['a=1', 'b=2'], 'location': '/x' } });
+    expect(typed.writeHead).toHaveBeenCalledWith(200, { 'set-cookie': ['a=1', 'b=2'], 'location': '/x', 'Content-Type': 'text/html; charset=utf-8' });
+    const sent = answer({ html: '', status: 302, location: '/new', headers: { location: '/other', 'content-type': 'text/plain' } });
+    expect(sent.writeHead).toHaveBeenCalledWith(302, { 'content-type': 'text/plain', 'Location': '/new' });
   });
 
   it('answers the root component with a 500 when Node refuses the status or a header of a page, never throwing', () => {
