@@ -1,5 +1,5 @@
 import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { untracked, type InputSignal } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
 import { Router } from '@xaendar/router';
 import { PrefetchLink, type PrefetchTrigger } from '../../models/prefetch-link/prefetch-link.model';
@@ -50,7 +50,8 @@ export class PrefetchDirective extends CustomDirective<HTMLElement> {
   }
 
   public onConnect(): void {
-    this._link?.connect();
+    // what inserts the element again (an effect) never depends on the trigger
+    untracked(() => this._link?.connect());
   }
 
   public onDisconnect(): void {
@@ -71,12 +72,18 @@ export class PrefetchDirective extends CustomDirective<HTMLElement> {
     this._link?.leave();
   }
 
+  @HostListener('click')
+  private _onClick(): void {
+    // the link followed before the delay: the navigation loads its page, nothing is loaded twice
+    this._link?.leave();
+  }
+
   @HostListener('focusin')
   private _onFocusIn(): void {
     this._link?.reach();
   }
 
-  @HostListener('touchstart')
+  @HostListener('touchstart', { passive: true })
   private _onTouchStart(): void {
     this._link?.reach();
   }

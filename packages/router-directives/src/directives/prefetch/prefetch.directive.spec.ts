@@ -24,7 +24,7 @@ customElements.define('prefetch-directive-page', Page);
 /**
  * The handlers and the hooks of the directive, called as the runtime calls them.
  */
-type Handlers = { _onPointerEnter(): void, _onPointerLeave(): void, _onFocusIn(): void, _onTouchStart(): void, onConnect(): void, onDisconnect(): void, onDestroy(): void };
+type Handlers = { _onPointerEnter(): void, _onPointerLeave(): void, _onFocusIn(): void, _onTouchStart(): void, _onClick(): void, onConnect(): void, onDisconnect(): void, onDestroy(): void };
 
 let navigation: Disposable;
 const load = vi.fn(() => Promise.resolve(Page));
@@ -87,6 +87,14 @@ describe('PrefetchDirective', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('loads nothing for a link followed before the delay', () => {
+    const followed = apply('/lazy');
+    followed._onPointerEnter();
+    followed._onClick();
+    vi.advanceTimersByTime(HOVER_DELAY);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('watches its link with the visible trigger while it is connected', () => {
     const observe = vi.fn();
     const disconnect = vi.fn();
@@ -110,6 +118,7 @@ describe('PrefetchDirective', () => {
     idle._onPointerLeave();
     idle._onFocusIn();
     idle._onTouchStart();
+    idle._onClick();
     idle.onConnect();
     idle.onDisconnect();
     idle.onDestroy();
