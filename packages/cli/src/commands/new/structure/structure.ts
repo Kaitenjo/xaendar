@@ -77,7 +77,9 @@ function findCliPackageJsonPath(): string {
  * which parameters each file needs.
  *
  * The rendering of the project is handed to the templates depending on it, and adds its own files: a project rendering
- * its pages on the server also gets its server, `server.ts`, and the module rendering a page, `src/entry-server.ts`.
+ * its pages on the server also gets its server, `server.ts`, and the module rendering a page, `src/entry-server.ts`; a
+ * project with a router its table, `src/app.routes.ts`, its home page, and the `bootstrap.ts` and the root template
+ * of its rendering.
  *
  * The project of a new workspace (`xd generate library`) also gets its library, in `libraries/<folder>`: `xaendar.json`
  * declares it in its `libs`, `tsconfig.json` leads the name of its package to its sources, and the root component
@@ -136,7 +138,7 @@ export function buildStructure(context: ProjectContext): Entry[] {
     {
       type: 'file',
       name: 'bootstrap.ts',
-      content: bootstrapTs(componentName),
+      content: (rendering.bootstrap ?? bootstrapTs)(componentName),
     },
     {
       type: 'generateComponent',
@@ -161,6 +163,11 @@ export function buildStructure(context: ProjectContext): Entry[] {
     for (let i = 0; i < sourceFiles.length; i++) {
       sources.push(sourceFiles[i]);
     }
+  }
+
+  if (rendering.rootTemplate) {
+    // Written after the root component is generated, in place of its template
+    sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.html`, content: rendering.rootTemplate(componentName) });
   }
 
   entries.push({ type: 'directory', name: 'src', children: sources });

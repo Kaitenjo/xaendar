@@ -1,6 +1,11 @@
 import { SSR_OUTLET } from '../../../utils/xaendar-config/xaendar-config.utils';
+import { appRoutesTs, HOME_PAGE, PAGES_FOLDER } from '../templates/app-routes-ts/app-routes-ts';
 import { entryServerTs } from '../templates/entry-server-ts/entry-server-ts';
+import { routedBootstrapTs } from '../templates/routed-bootstrap-ts/routed-bootstrap-ts';
+import { routedEntryServerTs } from '../templates/routed-entry-server-ts/routed-entry-server-ts';
+import { routedRootHtml } from '../templates/routed-root-html/routed-root-html';
 import { serverTs } from '../templates/server-ts/server-ts';
+import type { Entry } from '../../../types/entry.type';
 import type { ProjectRendering } from '../types/project-rendering.type';
 
 /**
@@ -35,4 +40,55 @@ export const SERVER_RENDERING: ProjectRendering = {
   include: ['server.ts'],
   rootFiles: componentName => [{ type: 'file', name: 'server.ts', content: serverTs(componentName) }],
   sourceFiles: componentName => [{ type: 'file', name: 'entry-server.ts', content: entryServerTs(componentName) }]
+};
+
+/**
+ * The packages of a project with a router, besides the ones of its rendering.
+ */
+const ROUTER_PACKAGES: readonly string[] = ['@xaendar/di', '@xaendar/router'];
+
+/**
+ * The outlet of the router, a plain custom element the templates render without importing it.
+ */
+const ROUTER_ELEMENTS: readonly string[] = ['xd-router-outlet'];
+
+/**
+ * Generates the files of `src` a router adds: the table of the routes, and the page it shows at the root, in the
+ * folder of the pages.
+ *
+ * @returns The files.
+ */
+function routeFiles(): Entry[] {
+  return [
+    { type: 'file', name: 'app.routes.ts', content: appRoutesTs() },
+    { type: 'directory', name: PAGES_FOLDER, children: [{ type: 'generateComponent', name: HOME_PAGE }] }
+  ];
+}
+
+/**
+ * A project rendering in the browser only, with a router (`xd new --routing`): it gets `@xaendar/router` and
+ * `@xaendar/di`, `src/app.routes.ts` and its home page, `bootstrap.ts` starts the router and the root component holds
+ * the outlet, which `xaendar.json` declares among its `customElements`.
+ */
+export const ROUTED_CLIENT_RENDERING: ProjectRendering = {
+  ...CLIENT_RENDERING,
+  packages: ROUTER_PACKAGES,
+  customElements: ROUTER_ELEMENTS,
+  bootstrap: routedBootstrapTs,
+  rootTemplate: routedRootHtml,
+  sourceFiles: routeFiles
+};
+
+/**
+ * A project rendering on the server too, with a router (`xd new --ssr --routing`): as {@link ROUTED_CLIENT_RENDERING},
+ * and its entry starts the router of each page and exports the routes, every one of which `xd prerender` renders.
+ */
+export const ROUTED_SERVER_RENDERING: ProjectRendering = {
+  ...SERVER_RENDERING,
+  packages: [...SERVER_RENDERING.packages!, ...ROUTER_PACKAGES],
+  customElements: ROUTER_ELEMENTS,
+  ssr: { ...SERVER_RENDERING.ssr!, prerender: true },
+  bootstrap: routedBootstrapTs,
+  rootTemplate: routedRootHtml,
+  sourceFiles: componentName => [{ type: 'file', name: 'entry-server.ts', content: routedEntryServerTs(componentName) }, ...routeFiles()]
 };

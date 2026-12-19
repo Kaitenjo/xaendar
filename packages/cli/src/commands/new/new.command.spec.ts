@@ -30,7 +30,7 @@ vi.mock('./prompt-style/prompt-style', () => ({
 import { generateComponent } from '../generate/component/component.command';
 import { newCommand } from './new.command';
 import { promptStyle } from './prompt-style/prompt-style';
-import { CLIENT_RENDERING, SERVER_RENDERING } from './rendering/rendering';
+import { CLIENT_RENDERING, ROUTED_CLIENT_RENDERING, ROUTED_SERVER_RENDERING, SERVER_RENDERING } from './rendering/rendering';
 import { buildStructure } from './structure/structure';
 
 const folder = { isDirectory: () => true } as ReturnType<typeof statSync>;
@@ -231,6 +231,17 @@ describe('newCommand()', () => {
     await command.parseAsync(['my-app', '--ssr'], { from: 'user' });
 
     expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering: SERVER_RENDERING });
+  });
+
+  it.each([
+    [['--routing'], ROUTED_CLIENT_RENDERING],
+    [['--ssr', '--routing'], ROUTED_SERVER_RENDERING]
+  ])('scaffolds a project with a router with %j', async (flags, rendering) => {
+    const command = newCommand();
+
+    await command.parseAsync(['my-app', ...flags], { from: 'user' });
+
+    expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering });
   });
 
   it('writes file entries returned by buildStructure to disk', async () => {

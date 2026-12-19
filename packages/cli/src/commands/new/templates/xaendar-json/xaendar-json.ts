@@ -12,10 +12,11 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
  * @param rendering - Where the project renders its pages.
  * @returns The formatted JSON string.
  */
-export function xaendarJson(name: string, style: Style, rendering: Pick<ProjectRendering, 'ssr'>): string {
-  // A project rendering in the browser only has no `ssr`, which JSON.stringify leaves out
+export function xaendarJson(name: string, style: Style, rendering: Pick<ProjectRendering, 'ssr' | 'customElements'>): string {
+  // A project rendering in the browser only has no `ssr`, one without router no `customElements`: JSON.stringify leaves them out
   return JSON.stringify({ 
     name,
+    customElements: rendering.customElements,
     generate: { 
       components: { 
         style 
