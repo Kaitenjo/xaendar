@@ -106,6 +106,24 @@
       "message": "<p>The problem, in a sentence naming the route.</p>"
     }
   },
+  "checkLinks": {
+    "summary": "Checks that the targets of the links of an application lead to a page of its table of routes.",
+    "description": "<p>A path mistyped, or the link to a page since removed, is a link that works: to nothing, or to the page not found. Give it the table and the targets the application links to (the entries of a menu, of a sitemap, the links of its texts), as <code>navigate</code>, <code>href</code> and <code>@@routerLink</code> take them: it answers the ones leading to no page, in their order, an empty array when every link has its page.</p><p>The table is read as the router matches it, without calling a guard (a route with <code>canMatch</code> matches), and its <code>redirectTo</code> are followed. The query and the fragment of a target are ignored; a target relative to the page shown (<code>?…</code>, <code>#…</code>, <code>./…</code>, <code>../…</code>) and an URL of another site name no page of their own and are skipped. For a spec: <code>expect(checkLinks(routes, MENU.map(item =&gt; item.to))).toEqual([])</code>. Imported from <code>@xaendar/router/testing</code>, nothing of it is in the bundle of the application.</p>",
+    "members": {
+      "routes": "<p>The table, as given to <code>provideRouter</code>.</p>",
+      "targets": "<p>The targets of the links, from the root of the application.</p>"
+    }
+  },
+  "DeadLink": {
+    "summary": "A link <code>checkLinks</code> found leading to no page.",
+    "description": "<p>Each one holds the target as given and the path it leads to, so that a spec filters by <code>kind</code> or prints the <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>What is wrong: <code>unmatched</code>, no route matches the path; <code>not-found</code>, only the <code>**</code> route of the root of the table does, the page not found (a <code>**</code> nested in a route is a page as any other); <code>redirect</code>, its redirects never end.</p>",
+      "target": "<p>The target, as given.</p>",
+      "path": "<p>The path looked for, from the root of the application: the one the redirects of the table lead to.</p>",
+      "message": "<p>The problem, in a sentence naming the target.</p>"
+    }
+  },
   "FakeHistoryEntry": {
     "summary": "An entry of the history of a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p>"

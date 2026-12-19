@@ -124,6 +124,27 @@ export const ROUTER_TESTING_API: ApiPackage = {
       ]
     },
     {
+      name: 'checkLinks',
+      kind: 'function',
+      signature: 'function checkLinks(routes: readonly Route[], targets: readonly string[]): DeadLink[]',
+      members: [
+        { name: 'routes', group: 'parameters', signature: 'routes: readonly Route[]' },
+        { name: 'targets', group: 'parameters', signature: 'targets: readonly string[]' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'DeadLink',
+      kind: 'type',
+      signature: 'type DeadLink = {\n  readonly kind: \'unmatched\' | \'not-found\' | \'redirect\';\n  readonly target: string;\n  readonly path: string;\n  readonly message: string;\n};',
+      members: [
+        { name: 'kind', group: 'properties', signature: 'readonly kind: \'unmatched\' | \'not-found\' | \'redirect\'' },
+        { name: 'target', group: 'properties', signature: 'readonly target: string' },
+        { name: 'path', group: 'properties', signature: 'readonly path: string' },
+        { name: 'message', group: 'properties', signature: 'readonly message: string' }
+      ]
+    },
+    {
       name: 'FakeHistoryEntry',
       kind: 'type',
       signature: 'type FakeHistoryEntry = {\n  url: string;\n  state: unknown;\n  key: string;\n};'

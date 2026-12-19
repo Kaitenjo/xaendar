@@ -2,6 +2,7 @@ import { FakeNavigation } from './fake-navigation';
 
 export type { FakeHistoryEntry, FakeInterceptOptions, FakeNavigateInit } from './fake-navigation';
 export { FakeNavigation };
+export { checkLinks, type DeadLink } from './check-links';
 export { checkRoutes, type RouteProblem } from './check-routes';
 export { guardContext, startRouter, type RouterHarness, type RouterHarnessOptions } from './router-harness';
 
