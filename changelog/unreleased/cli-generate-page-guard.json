@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd generate page <name>` (`xd g p`) creates the component of a page in `src/pages` and adds its route, loading it when first shown, to `src/app.routes.ts` (`--route` for its path, `--routes` for another table, `--path` for another folder); `xd generate guard <name>` (`xd g gd`) creates `<name>.guard.ts` and a spec calling it alone with `guardContext`.",
+  "it": "`xd generate page <nome>` (`xd g p`) crea il componente di una pagina in `src/pages` e aggiunge la sua route, che lo carica alla prima visita, a `src/app.routes.ts` (`--route` per il suo path, `--routes` per un'altra tabella, `--path` per un'altra cartella); `xd generate guard <nome>` (`xd g gd`) crea `<nome>.guard.ts` e una spec che la chiama da sola con `guardContext`."
+}

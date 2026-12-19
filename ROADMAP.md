@@ -145,8 +145,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
      (`canGoBack(router)` within the base, `back(router, fallback)`).
    - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
-     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); `xd generate` for routes, pages and guards, and
-     ☑ routing in `xd new` (`--routing`); a redirect manifest for the host and a sitemap from `xd prerender`; ☑ a testing harness over
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
+     routing in `xd new` (`--routing`); a redirect manifest for the host and a sitemap from `xd prerender`; ☑ a testing harness over
      `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
      guard); a recipe or helpers for the language prefix (the docs site wrote its own: `core/routes`); ☑ a trace of
      what the guards decide (`withGuardTrace()`).

@@ -4896,7 +4896,20 @@
           "td6": "Creates a component folder, with a stylesheet in the format of <code>xaendar.json</code>.",
           "td7": "Version and help.",
           "td8": "Runs the specs with the Xaendar plugins.",
-          "td9": "Builds the project and renders its routes into HTML files."
+          "td9": "Builds the project and renders its routes into HTML files.",
+          "td10": "<code>xd generate page &lt;name&gt;</code>, <code>xd g p</code>",
+          "td11": "Creates the component of a page and adds its route to the table of the routes.",
+          "td12": "<code>xd generate guard &lt;name&gt;</code>, <code>xd g gd</code>",
+          "td13": "Creates a guard of the router and its spec."
+        },
+        "xdPage": {
+          "title": "xd generate page",
+          "p1": "A page is a component with a route. The command generates the component as <code>xd generate component</code> does, in the <code>pages</code> folder beside the table of the routes (or in <code>--path</code>), and adds its route to <code>src/app.routes.ts</code> of the project, or to the file <code>--routes</code> names. The path of the route is the name without its <code>-page</code> ending, or the one <code>--route</code> gives; the module of the page is loaded when the route is first shown.",
+          "p2": "The route is written first in the array given to <code>defineRoutes</code>, where no route written before it can hide it: move it where it reads best. A table that does not exist is created with the route, and the command tells how to start the router; a table written another way is left as it is, and the command prints the route to add. See <a href=\"/en/reference/api/router/provideRouter\"><code>provideRouter</code></a>."
+        },
+        "xdGuard": {
+          "title": "xd generate guard",
+          "p1": "The command writes <code>&lt;name&gt;.guard.ts</code>, a <code>CanActivate</code> function named after it in camelCase (<code>hasRoleGuard</code>) and letting every navigation go, and <code>&lt;name&gt;.guard.spec.ts</code>, which calls it alone with <a href=\"/en/reference/api/router/testing/guardContext\"><code>guardContext</code></a> of <code>@xaendar/router/testing</code>. The name is made of lowercase words separated by hyphens. Declare the guard in the <code>canActivate</code> of a route, with <code>withGuards()</code> among the features of the router."
         }
       },
       "integrations": {

@@ -5,7 +5,9 @@ import { addLibraryExport, findProjectLibrary } from '../../utils/library/librar
 import { STYLES } from '../../utils/style/style';
 import { readProject } from '../../utils/xaendar-config/xaendar-config.utils';
 import { generateComponent } from './component/component.command';
+import { generateGuard } from './guard/guard.command';
 import { generateLibrary } from './library/library.command';
+import { generatePage, type GeneratePageOptions } from './page/page.command';
 
 /**
  * Creates and returns the `generate` command (alias `g`) with all its
@@ -27,6 +29,26 @@ export function generateCommand(): Command {
         .option('-l, --library <library>', 'Library of the workspace the component belongs to, by the name of its package or of its folder: its entry exports it (default: the library holding the path)')
         .description('Generate a new component (creates <name>/ folder with .ts, .html, .spec.ts and the stylesheet in the format set in xaendar.json)')
         .action((name: string, options: { path?: string, force?: boolean, library?: string }) => generateWorkspaceComponent(name, options))
+    )
+    .addCommand(
+      new Command('page')
+        .alias('p')
+        .argument('<name>', 'Name of the component of the page, used as its selector (users-page)')
+        .option('-p, --path <path>', 'Custom path for the generated page (default: the pages folder beside the table of the routes, else the current directory)')
+        .option('-f, --force', 'Force generation deleting current page if already exists')
+        .option('-r, --route <route>', 'Path of the route (default: the name without its -page ending)')
+        .option('--routes <file>', 'File of the table the route is added to (default: src/app.routes.ts of the project)')
+        .description('Generate a page: a component, and its route in the table of the routes, loading it when first shown')
+        .action((name: string, options: GeneratePageOptions) => generatePage(name, options))
+    )
+    .addCommand(
+      new Command('guard')
+        .alias('gd')
+        .argument('<name>', 'Name of the guard (auth, has-role)')
+        .option('-p, --path <path>', 'Custom path for the generated guard (default: current directory)')
+        .option('-f, --force', 'Force generation replacing current guard if already exists')
+        .description('Generate a guard of the router (creates <name>.guard.ts and its spec)')
+        .action((name: string, options: { path?: string, force?: boolean }) => generateGuard(name, options.path ? resolve(options.path) : process.cwd(), !!options.force))
     )
     .addCommand(
       new Command('library')
