@@ -2,7 +2,8 @@
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
-import { PREFETCH } from '../../models/router/router.model';
+import { PREFETCH, Router } from '../../models/router/router.model';
+import type { GuardContext } from '../../types/guard.type';
 import { startRouter } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { prefetch } from './prefetch.utils';
@@ -123,7 +124,7 @@ describe('prefetch', () => {
     });
 
     it('calls the preloads again for a navigation with data, forced, to another query, from another page, matching other routes or too late', async () => {
-      const value = vi.fn(() => 'value');
+      const value = vi.fn(() => Promise.resolve('value'));
       let admin = false;
       const routes: Route[] = [
         { path: '', component: Page },
@@ -204,7 +205,7 @@ describe('prefetch', () => {
       expect(thrown).toHaveBeenCalledTimes(3);
     });
 
-    it('gives up the values prefetched of a navigation superseded, and preloads nothing for a redirect nor before the first page', async () => {
+    it('gives up the values prefetched of a navigation superseded, and preloads nothing for a redirect', async () => {
       let give!: (value: string) => void;
       const slow = vi.fn(() => new Promise<string>(resolve => {
         give = resolve;
@@ -228,6 +229,19 @@ describe('prefetch', () => {
       expect(await first).toBe('cancelled');
       expect(await second).toBe('done');
       expect(app.router.path()).toBe('/target');
+    });
+
+    it('preloads nothing before the first page is shown', async () => {
+      const target = vi.fn(() => Promise.resolve('target'));
+      // the first URL still guarded: no page is shown yet
+      const asked = vi.fn(({ inject }: GuardContext) => {
+        void prefetch(inject(Router), '/target', { preloads: true });
+        return true;
+      });
+      using early = await startRouter([{ path: '', component: Page, canActivate: [asked] }, { path: 'target', component: Page, preload: { target } }], { features: [withGuards()] });
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(early.router.path()).toBe('/');
+      expect(target).not.toHaveBeenCalled();
     });
 
     it('keeps no value there at once, and makes nothing depend on what it reads', async () => {

@@ -91,6 +91,18 @@ describe('withFocus()', () => {
       expect(app.navigation.intercepted!.focusReset).toBe('manual');
       expect(document.activeElement).toBe(document.body);
 
+      // the link followed, in the shadow root of an element that stays, loses it
+      const shell = document.createElement('div');
+      const link = shell.attachShadow({ mode: 'open' }).appendChild(document.createElement('button'));
+      document.body.append(shell);
+      link.focus();
+      expect(shell.shadowRoot!.activeElement).toBe(link);
+      await app.navigate('/users/2');
+      link.focus();
+      await app.navigate('/bare');
+      expect(shell.shadowRoot!.activeElement).toBeNull();
+      shell.remove();
+
       // the first element with `autofocus`, as the browser's own reset
       const field = document.createElement('input');
       field.setAttribute('autofocus', '');
