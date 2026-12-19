@@ -25,6 +25,7 @@ const ADMIN: Route = {
     { path: 'closed', component: AdminPage, canActivate: [() => false] },
     { path: 'moved', component: AdminPage, canActivate: [() => '/admin', () => true] },
     { path: 'sso', component: AdminPage, canActivate: [() => ({ path: '/admin', options: { replace: true } })] },
+    { path: 'away', component: AdminPage, canActivate: [() => ({ url: 'https://sso.example.com/' })] },
     { path: 'broken', component: AdminPage, canActivate: [() => {
       throw new Error('down');
     }] },
@@ -56,6 +57,7 @@ afterEach(() => {
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('withGuardTrace()', () => {
@@ -102,6 +104,19 @@ describe('withGuardTrace()', () => {
     ]);
   });
 
+  it('reports the error of a function that throws, the guard answering as without the trace', async () => {
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    const failure = new Error('report');
+    const router = await start(withGuardTrace(() => {
+      throw failure;
+    }));
+
+    expect(await router.navigate('/admin/users/7')).toBe('done');
+    expect(await router.navigate('/admin/closed')).toBe('blocked');
+    expect(reported).toHaveBeenCalledWith(failure);
+  });
+
   it('writes each answer to the console without a function', async () => {
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     let now = 0;
@@ -113,6 +128,8 @@ describe('withGuardTrace()', () => {
     await router.navigate('/admin/closed');
     await router.navigate('/admin/moved');
     await router.navigate('/admin/sso');
+    vi.spyOn(location, 'assign').mockImplementation(() => {});
+    await router.navigate('/admin/away');
     await router.navigate('/admin/broken').catch(() => undefined);
 
     expect(debug.mock.calls.map(([line]) => line as string).filter(line => !/canMatch|canDeactivate/.test(line))).toEqual([
@@ -120,7 +137,8 @@ describe('withGuardTrace()', () => {
       '[router] /admin/users/7: preload "user" of "/admin/users/:id" → loaded',
       '[router] /admin/closed: canActivate of "/admin/closed" → false',
       '[router] /admin/moved: canActivate of "/admin/moved" → redirect "/admin"',
-      '[router] /admin/sso: canActivate of "/admin/sso" → redirect {"path":"/admin","options":{"replace":true}}',
+      '[router] /admin/sso: canActivate of "/admin/sso" → redirect "/admin"',
+      '[router] /admin/away: canActivate of "/admin/away" → redirect "https://sso.example.com/"',
       '[router] /admin/broken: canActivate of "/admin/broken" → threw Error: down'
     ]);
     expect(debug.mock.calls[0][0]).toBe('[router] /admin/users/7: canMatch of "/admin" → true');

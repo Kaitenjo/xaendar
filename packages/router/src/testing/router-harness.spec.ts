@@ -61,6 +61,10 @@ describe('startRouter()', () => {
     expect(app.router.path()).toBe('/');
     expect(app.page()).toBeInstanceOf(HomePage);
 
+    // nothing before the first entry
+    await app.back();
+    expect(app.page()).toBeInstanceOf(HomePage);
+
     // a navigation the spec starts itself
     await app.navigation.navigate(`${ORIGIN}/login`).finished;
     await app.settled();
@@ -95,6 +99,27 @@ describe('startRouter()', () => {
     }
     expect('navigation' in globalThis).toBe(false);
     expect(document.body.childNodes.length).toBe(0);
+  });
+
+  it('goes back without rejecting when a guard refuses the move, the page shown telling', async () => {
+    using app = await startRouter([...routes, { path: 'kept', component: AccountPage, canDeactivate: [() => false] }], { features: [withGuards()] });
+    await app.navigation.navigate(`${ORIGIN}/kept`).finished;
+    await app.settled();
+
+    await app.back();
+
+    expect(app.router.path()).toBe('/kept');
+    expect(app.page()).toBeInstanceOf(AccountPage);
+  });
+
+  it('leaves the root of another start as it is when it refuses a second one', async () => {
+    using app = await startRouter(routes, { features: [withGuards()] });
+
+    await expect(startRouter(routes)).rejects.toThrow('provideRoot()');
+
+    expect(globalThis.navigation).toBe(app.navigation);
+    expect(await app.navigate('/login')).toBe('done');
+    expect(app.page()).toBeInstanceOf(LoginPage);
   });
 
   it('leaves nothing behind when the router fails to start', async () => {

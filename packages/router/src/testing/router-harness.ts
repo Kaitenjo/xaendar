@@ -108,18 +108,30 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
   const previous = global.navigation;
   const navigation = new FakeNavigation(new URL(options.url ?? '/', document.baseURI).href, options.state);
   global.navigation = navigation;
-  const stop = (): void => {
-    disposeProviders(document);
-    resetRoot();
+  const restore = (): void => {
     if (had) {
       global.navigation = previous;
     } else {
       delete global.navigation;
     }
   };
+  const stop = (): void => {
+    disposeProviders(document);
+    resetRoot();
+    restore();
+  };
+
+  let started: Promise<void>;
+  try {
+    started = provideRoot([...provideRouter(routes, ...options.features ?? []), ...options.providers ?? []] as never);
+  } catch (error) {
+    // Refused before it was set: the root there is the one of another start, left as it is
+    restore();
+    throw error;
+  }
 
   try {
-    await provideRoot([...provideRouter(routes, ...options.features ?? []), ...options.providers ?? []] as never);
+    await started;
   } catch (error) {
     stop();
     throw error;
@@ -140,7 +152,11 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
       return outcome;
     },
     async back() {
-      await navigation.traverse(navigation.index - 1).finished;
+      if (navigation.index > 0) {
+        // A guard refusing the move rejects it: the page shown then tells, as after a back button
+        await navigation.traverse(navigation.index - 1).finished!.catch(() => undefined);
+      }
+
       await settled();
     },
     settled,

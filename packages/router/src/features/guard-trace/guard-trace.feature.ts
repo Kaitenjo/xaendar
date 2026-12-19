@@ -22,7 +22,12 @@ function traced(Base: typeof Router): typeof Router {
           path = at.segments.length ? `/${at.segments.join('/')}${path}` : path;
         }
 
-        this._options.guardTrace!({ kind, route: record.route, path: path || '/', name, url, result, error, duration: asynchronous ? performance.now() - started : 0 });
+        try {
+          this._options.guardTrace!({ kind, route: record.route, path: path || '/', name, url, result, error, duration: asynchronous ? performance.now() - started : 0 });
+        } catch (failure) {
+          // A report that throws never becomes the answer of the guard
+          reportError(failure);
+        }
       };
 
       let answer: MaybeAsync<Value>;
@@ -62,10 +67,21 @@ function log({ kind, path, name, url, result, error, duration }: GuardTrace): vo
   } else if (kind === 'preload') {
     answer = 'loaded';
   } else {
-    answer = typeof result === 'object' ? `redirect ${JSON.stringify(result)}` : typeof result === 'string' ? `redirect "${result}"` : String(result);
+    answer = typeof result === 'string' ? `redirect "${result}"` : typeof result === 'object' ? `redirect ${describe(result)}` : String(result);
   }
 
   console.debug(`[router] ${url}: ${kind}${name === undefined ? '' : ` "${name}"`} of "${path}" → ${answer}${duration ? ` (${Math.round(duration)} ms)` : ''}`);
+}
+
+/**
+ * Describes the redirect command of a guard: its target, never its `data`, which may be anything.
+ *
+ * @param command - The command, a `RedirectCommand` or an `ExternalRedirect`.
+ * @returns Its path or its URL, between quotes.
+ */
+function describe(command: unknown): string {
+  const { path, url } = command as { path?: unknown, url?: unknown };
+  return `"${String(path ?? url)}"`;
 }
 
 /**
