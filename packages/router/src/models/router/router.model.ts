@@ -503,7 +503,7 @@ function samePending(a: PendingNavigation | null, b: PendingNavigation | null): 
 /**
  * A target starting with a dot segment, `./` or `../`: relative to the path shown.
  */
-const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
+export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
 
 /**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.

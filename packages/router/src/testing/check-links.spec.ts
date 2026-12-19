@@ -27,6 +27,19 @@ describe('checkLinks()', () => {
     expect(checkLinks([{ path: '', component }], ['?page=2', '#top', './edit', '../up', 'https://example.com/x', 'mailto:someone@example.com'])).toEqual([]);
   });
 
+  it('resolves a redirect as the router does: from the root, from its own path with a dot segment', () => {
+    const table: Route[] = [
+      { path: 'old/page', redirectTo: 'login' },
+      { path: 'old/other', redirectTo: './page' },
+      { path: 'old/gone', redirectTo: '../nowhere' },
+      { path: 'login', component },
+      { path: '.well-known/security', component }
+    ];
+    expect(checkLinks(table, ['/old/page', '/old/other', '.well-known/security'])).toEqual([]);
+    // a first segment starting with a dot is a path as any
+    expect(checkLinks(table, ['/old/gone', '.wel-known/security']).map(({ kind, path }) => [kind, path])).toEqual([['unmatched', '/nowhere'], ['unmatched', '/.wel-known/security']]);
+  });
+
   it('tells the links only the page not found takes, through the redirects too', () => {
     expect(checkLinks(routes, ['/abuot', '/users/1/2', '/moved/7'])).toEqual([
       { kind: 'not-found', target: '/abuot', path: '/abuot', message: '"/abuot": only the "**" route matches "/abuot", the page not found' },

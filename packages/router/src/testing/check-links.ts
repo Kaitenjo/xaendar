@@ -1,4 +1,5 @@
 import { compileRoutes, type RouteRecord } from '../models/route-record/route-record.model';
+import { DOT_SEGMENT } from '../models/router/router.model';
 import type { Route } from '../types/route.type';
 import type { RouteMatch } from '../types/route-match.type';
 import { matchGuarded, Redirection } from '../utils/match/match.utils';
@@ -57,7 +58,8 @@ export function checkLinks(routes: readonly Route[], targets: readonly string[])
   const dead = new Array<DeadLink>();
   for (const target of targets) {
     const first = target.charCodeAt(0);
-    if (first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || /^[a-z][a-z\d+.-]*:/i.test(target)) {
+    // of the page shown, as the router reads them: `./…` and `../…`, never a path whose first segment starts with a dot
+    if (first === 63 /* ? */ || first === 35 /* # */ || DOT_SEGMENT.test(target) || /^[a-z][a-z\d+.-]*:/i.test(target)) {
       continue;
     }
 
@@ -113,7 +115,9 @@ function follow(records: readonly RouteRecord[], path: string): { readonly path:
     }
 
     // a `redirectTo`: the only redirect a walk without guards ends on
-    path = pathOf(match.target as string, path);
+    // from the root of the application, but for a target starting with a dot segment: as the router resolves it
+    const target = match.target as string;
+    path = pathOf(target, DOT_SEGMENT.test(target) ? path : '/');
   }
 
   return { path, kind: 'redirect' };
