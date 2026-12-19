@@ -279,6 +279,26 @@ describe('Router head', () => {
     expect(document.head.querySelectorAll('script').length).toBe(1);
   });
 
+  it('leaves out the structured data JSON cannot write, and connects a new element once its attributes are written', async () => {
+    document.head.innerHTML = '';
+    const connected = new Array<string>();
+    const append = vi.spyOn(document.head, 'append').mockImplementation(function (this: HTMLHeadElement, ...nodes) {
+      // read when it is connected: what a browser starts loading a link with
+      connected.push(...nodes.map(node => (node as Element).outerHTML));
+      this.appendChild(nodes[0] as Element);
+    });
+    await start('/', withHead(() => ({
+      links: [{ rel: 'preload', href: '/inter.woff2', as: 'font', crossorigin: 'anonymous' }],
+      jsonLd: [undefined, { id: 1 }, () => 1]
+    })));
+    append.mockRestore();
+
+    expect(connected).toEqual([
+      '<link rel="preload" href="/inter.woff2" as="font" crossorigin="anonymous">',
+      '<script type="application/ld+json">{"id":1}</script>'
+    ]);
+  });
+
   it('gives the head the origin and the whole URL of the page, the origin given winning over the document\'s', async () => {
     const seen = new Array<string>();
     const router = await start('/', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined)));

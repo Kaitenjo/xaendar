@@ -135,6 +135,8 @@ describe('fillPageTemplate() head', () => {
     // none given leaves the ones of the template, an empty list removes them, one never ended runs to the end
     expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', lang: 'it' })).toContain('{"old":1}');
     expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title></head>');
+    // what JSON cannot write is left out
+    expect(fillPageTemplate('<head></head>', OUTLET, { html: '', jsonLd: [undefined, { id: 1 }, () => 1] })).toBe('<head><script type="application/ld+json">{"id":1}</script></head>');
     expect(fillPageTemplate(template, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>');
   });
 

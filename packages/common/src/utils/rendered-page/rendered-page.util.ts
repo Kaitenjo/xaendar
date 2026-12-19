@@ -303,8 +303,11 @@ function writeHead(template: string, page: RenderedPage): string {
     }
 
     for (const data of page.jsonLd) {
-      // `<` written as an escape of JSON: no `</script>` nor `<!--` ends or hides the element
-      added.push(`<script type="${JSON_LD}">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`);
+      // What JSON cannot write (undefined, a function) is left out; `<` written as an escape of JSON: no `</script>` nor `<!--` ends or hides the element
+      const json: string | undefined = JSON.stringify(data);
+      if (json !== undefined) {
+        added.push(`<script type="${JSON_LD}">${json.replaceAll('<', '\\u003c')}</script>`);
+      }
     }
   }
 

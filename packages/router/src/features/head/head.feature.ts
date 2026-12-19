@@ -71,10 +71,8 @@ function headed(Base: typeof Router): typeof Router {
       const written = new Set<Element>();
       const claim = (tag: 'link' | 'meta' | 'script', key: string, keyOf: (element: Element) => string | undefined, attributes: readonly (readonly [string, string | undefined])[], text?: string): void => {
         let element = Array.from(document.head.getElementsByTagName(tag)).find(candidate => !written.has(candidate) && keyOf(candidate) === key);
-        if (!element) {
-          element = document.createElement(tag);
-          document.head.append(element);
-        }
+        const created = !element;
+        element ??= document.createElement(tag);
 
         // The element holds what the page gives and nothing else, as the server writes it: no type, sizes nor media left
         for (const { name } of Array.from(element.attributes)) {
@@ -93,6 +91,11 @@ function headed(Base: typeof Router): typeof Router {
           element.textContent = text;
         }
 
+        // Connected once whole: a link starts loading as soon as it is in the document, without the crossorigin or integrity written after
+        if (created) {
+          document.head.append(element);
+        }
+
         written.add(element);
       };
 
@@ -108,8 +111,11 @@ function headed(Base: typeof Router): typeof Router {
 
       if (jsonLd) {
         for (const data of jsonLd) {
-          // as the server writes it: `<` escaped, so that the script it wrote is left as it is
-          claim('script', JSON_LD, jsonLdKeyOf, [['type', JSON_LD]], JSON.stringify(data).replaceAll('<', '\\u003c'));
+          // What JSON cannot write (undefined, a function) is left out; `<` escaped as the server writes it, so that its script is left as it is
+          const json: string | undefined = JSON.stringify(data);
+          if (json !== undefined) {
+            claim('script', JSON_LD, jsonLdKeyOf, [['type', JSON_LD]], json.replaceAll('<', '\\u003c'));
+          }
         }
 
         // the structured data of the document is the one of another page, the server's included
