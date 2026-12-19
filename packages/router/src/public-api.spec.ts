@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * What each feature of `provideRouter` adds to the bundle: the class extending the router with it.
  */
-const FEATURES = { withGuards: 'GuardedRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter' };
+const FEATURES = { withGuards: 'GuardedRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter', withFocus: 'FocusingRouter' };
 
 /**
  * What the router keeps only to render the page of a request on the server.
@@ -75,7 +75,7 @@ describe('the bundle of @xaendar/router', () => {
       expect(found(await bundle(application(`${feature}(${feature === 'withHead' ? '() => undefined' : ''})`)), every)).toEqual([name]);
     }
 
-    expect(found(await bundle(application('withGuards()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
+    expect(found(await bundle(application('withGuards()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withFocus()', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
   });
 
   it('leaves the rendering of a request out of the bundle of the browser', async () => {

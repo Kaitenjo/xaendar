@@ -156,6 +156,7 @@ public onDestroy(): void { removeEventListener('beforeunload', this._warn); }
 provideRouter(routes: readonly Route[], ...features: readonly RouterFeature[]): readonly Provider[]
 withGuards(): RouterFeature                                   // canMatch/canActivate/canDeactivate, redirectTo, preload
 withAnnouncer(): RouterFeature                                // live region announcing the pages
+withFocus(target?: string | (() => Element | null | undefined)): RouterFeature   // the focus to an element of the page shown ('h1' by default) instead of the body
 withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature // the error page of the routes declaring none
 withTitle(title: (title: string) => string): RouterFeature    // document.title of the routes' title: title => `${title} · Shop`
 withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature // development: what each guard and preload answers ({ kind, route, path, name, url, result, error, duration }), console.debug by default; give it under import.meta.env.DEV
@@ -303,6 +304,8 @@ const throwNotFound = (): never => { throw notFound(); };
 ### Scroll, focus, announcements
 
 Built in: once the page shows (the outlets updated), back, forward and reloads restore the scroll; a fragment scrolls to the element of its `id`, searched in the open shadow roots too (the browser does not look there); anything else goes to the top. The fragment of the first URL is scrolled to once an outlet shows the page holding its element (not after a reload or a move in the history, nor once the reader scrolled; a server-rendered page is the browser's job). The focus is reset by the browser (document, or the first `autofocus`). A polite, visually hidden live region in `body` receives the title of the page (the routes' `title`, or the `document.title` the page set during the navigation; else the path, never the title of the page left) after each navigation changing the path or showing/leaving an error page (not the first URL, a query or a fragment); only with `withAnnouncer()`. `navigate(target, { scroll: 'preserve' })` leaves the scroll position as it is (a switch of language, a tab, a filter in the query).
+
+Focus: by default the browser's (the `body` after a navigation). `withFocus()` gives it, once the page shows and without scrolling, to the first `h1` (a selector searched in the open shadow roots too, or a function; `tabindex="-1"` added when needed), only for a link or `navigate` to another page: never for the history, a reload, a fragment, the first URL nor the query alone. Use it with `withAnnouncer()`.
 
 ### Titles and meta
 

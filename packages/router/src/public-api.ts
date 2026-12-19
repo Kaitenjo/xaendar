@@ -22,6 +22,7 @@ export { withGuards } from './features/guards/guards.feature';
 export { withHead } from './features/head/head.feature';
 export { withViewTransitions } from './features/view-transitions/view-transitions.feature';
 export { withAnnouncer } from './features/announcer/announcer.feature';
+export { withFocus } from './features/focus/focus.feature';
 export { withChunkReload } from './features/chunk-reload/chunk-reload.feature';
 export { withGuardTrace } from './features/guard-trace/guard-trace.feature';
 export type { GuardTrace } from './types/guard-trace.type';

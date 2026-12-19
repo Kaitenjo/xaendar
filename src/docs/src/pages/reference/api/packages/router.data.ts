@@ -783,6 +783,15 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'withFocus',
+      kind: 'function',
+      signature: 'function withFocus(target?: string | (() => Element | null | undefined)): RouterFeature',
+      members: [
+        { name: 'target', group: 'parameters', signature: 'target?: string | (() => Element | null | undefined)' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
       name: 'withServerPaths',
       kind: 'function',
       signature: 'function withServerPaths(...paths: readonly string[]): RouterFeature',

@@ -1,0 +1,131 @@
+// @vitest-environment happy-dom
+import { loadSignals } from '@xaendar/signals';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { startRouter } from '../../testing';
+import type { Route } from '../../types/route.type';
+import { withErrorComponent } from '../error-component/error-component.feature';
+import { withGuards } from '../guards/guards.feature';
+import { withFocus } from './focus.feature';
+
+/**
+ * A page rendering a heading, a main region and a link in its shadow root.
+ */
+class Page extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = '<section><h1>Title</h1><main tabindex="0">Content</main><a href="/">Home</a></section>';
+  }
+}
+
+/**
+ * A page without heading.
+ */
+class Bare extends HTMLElement {}
+
+let fail = true;
+const ROUTES: readonly Route[] = [
+  { path: '', component: Bare },
+  { path: 'users/:id', component: Page },
+  { path: 'bare', component: Bare },
+  { path: 'blocked', component: Page, canActivate: [() => false] },
+  { path: 'flaky', component: Page, preload: { value: () => {
+    if (fail) {
+      throw new Error('down');
+    }
+
+    return 1;
+  } } }
+];
+
+/**
+ * The element holding the focus, in the shadow root of the page shown or in the document.
+ */
+function focused(page: Element | undefined): Element | null {
+  return page?.shadowRoot?.activeElement ?? document.activeElement;
+}
+
+beforeAll(() => {
+  loadSignals();
+  customElements.define('focus-page', Page);
+  customElements.define('focus-bare-page', Bare);
+});
+
+describe('withFocus()', () => {
+  it('gives the focus to the heading of the page a navigation shows, found in its shadow root', async () => {
+    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus()] });
+    // the first URL is the document's: nothing moved
+    expect(document.activeElement).toBe(document.body);
+
+    expect(await app.navigate('/users/1')).toBe('done');
+    expect(app.navigation.intercepted).toMatchObject({ scroll: 'manual', focusReset: 'manual' });
+    const heading = app.page()!.shadowRoot!.querySelector('h1')!;
+    expect(focused(app.page())).toBe(heading);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('leaves the focus to the browser for the query, a fragment, the history and a reload', async () => {
+    using app = await startRouter(ROUTES, { url: '/users/1', features: [withGuards(), withFocus()] });
+    const { navigation } = app;
+
+    await app.navigate('/users/1?tab=posts');
+    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    await app.navigate('/users/2#bio');
+    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    await app.back();
+    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    await navigation.reload().finished;
+    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    expect(focused(app.page())).toBe(document.body);
+  });
+
+  it('takes a selector or a function, keeps the tabindex of an element that has one and leaves a page without the element', async () => {
+    {
+      using app = await startRouter(ROUTES, { features: [withGuards(), withFocus('main')] });
+      await app.navigate('/users/1');
+      const main = app.page()!.shadowRoot!.querySelector('main')!;
+      expect(focused(app.page())).toBe(main);
+      expect(main.getAttribute('tabindex')).toBe('0');
+
+      await app.navigate('/bare');
+      expect(app.navigation.intercepted!.focusReset).toBe('manual');
+      expect(document.activeElement).toBe(document.body);
+    }
+
+    let target: Element | null | undefined;
+    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(() => target)] });
+    await app.navigate('/bare');
+    expect(document.activeElement).toBe(document.body);
+
+    const button = document.createElement('button');
+    document.body.append(button);
+    target = button;
+    await app.navigate('/users/1');
+    expect(document.activeElement).toBe(button);
+    expect(button.hasAttribute('tabindex')).toBe(false);
+    // an SVG element is no element to focus
+    target = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    await app.navigate('/bare');
+    expect(document.activeElement).toBe(button);
+    button.remove();
+  });
+
+  it('moves nothing for a navigation showing nothing new, and focuses the page after an error page', async () => {
+    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(), withErrorComponent(Bare)] });
+    expect(await app.navigate('/blocked')).toBe('blocked');
+    expect(document.activeElement).toBe(document.body);
+
+    const first = app.router.navigate('/users/1');
+    const second = app.navigate('/bare');
+    expect(await first).toBe('cancelled');
+    expect(await second).toBe('done');
+    expect(document.activeElement).toBe(document.body);
+
+    fail = true;
+    expect(await app.navigate('/flaky')).toBe('error');
+    fail = false;
+    // the same path, shown at last
+    expect(await app.navigate('/flaky', { force: true })).toBe('done');
+    expect(app.navigation.intercepted!.focusReset).toBe('manual');
+    expect(focused(app.page())).toBe(app.page()!.shadowRoot!.querySelector('h1'));
+  });
+});

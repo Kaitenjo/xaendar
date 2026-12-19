@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`withFocus()` gives the focus to the heading of the page a navigation shows (`withFocus('main')` or a function for another element, found in the open shadow roots too) instead of leaving it on the `body`: the keyboard and a screen reader go on from the new page. Only for a link or `navigate` to another page, never for the history, a reload, a fragment nor the query alone.",
+  "it": "`withFocus()` dà il focus al titolo della pagina mostrata da una navigazione (`withFocus('main')` o una funzione per un altro elemento, trovato anche negli shadow root aperti) invece di lasciarlo sul `body`: la tastiera e uno screen reader proseguono dalla nuova pagina. Solo per un link o un `navigate` verso un'altra pagina, mai per la cronologia, un ricaricamento, un frammento né la sola query."
+}

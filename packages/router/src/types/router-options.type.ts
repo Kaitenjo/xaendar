@@ -31,6 +31,11 @@ export type RouterOptions = {
    */
   readonly guardTrace?: (trace: GuardTrace) => void;
   /**
+   * The element taking the focus once a navigation shows another page, a selector or a function answering it: only
+   * with `withFocus()`.
+   */
+  readonly focus?: string | (() => Element | null | undefined);
+  /**
    * The paths the server answers, which the router leaves to the browser.
    */
   readonly serverPaths?: readonly string[];
