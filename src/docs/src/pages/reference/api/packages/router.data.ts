@@ -798,12 +798,17 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'withHead',
       kind: 'function',
-      signature: 'function withHead(head: (context: HeadContext) => PageHead | undefined): RouterFeature',
+      signature: 'function withHead(head: (context: HeadContext) => PageHead | undefined, options?: { readonly origin?: string }): RouterFeature',
       members: [
         {
           name: 'head',
           group: 'parameters',
           signature: 'head: (context: HeadContext) => PageHead | undefined'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: { readonly origin?: string }'
         }
       ],
       usage: [
@@ -877,13 +882,17 @@ export const ROUTER_API: ApiPackage = {
         '  readonly matches: readonly Route[];',
         '  readonly title: string | undefined;',
         '  readonly error: unknown;',
+        '  readonly origin: string;',
+        '  readonly url: string;',
         '};'
       ].join('\n'),
       members: [
         { name: 'path', group: 'properties', signature: 'readonly path: string' },
         { name: 'matches', group: 'properties', signature: 'readonly matches: readonly Route[]' },
         { name: 'title', group: 'properties', signature: 'readonly title: string | undefined' },
-        { name: 'error', group: 'properties', signature: 'readonly error: unknown' }
+        { name: 'error', group: 'properties', signature: 'readonly error: unknown' },
+        { name: 'origin', group: 'properties', signature: 'readonly origin: string' },
+        { name: 'url', group: 'properties', signature: 'readonly url: string' }
       ],
       guides: ['patterns/router']
     },
@@ -896,13 +905,15 @@ export const ROUTER_API: ApiPackage = {
         '  readonly dir?: \'ltr\' | \'rtl\' | \'auto\';',
         '  readonly links?: readonly HeadLink[];',
         '  readonly meta?: readonly HeadMeta[];',
+        '  readonly jsonLd?: readonly unknown[];',
         '};'
       ].join('\n'),
       members: [
         { name: 'lang', group: 'properties', signature: 'readonly lang?: string' },
         { name: 'dir', group: 'properties', signature: 'readonly dir?: \'ltr\' | \'rtl\' | \'auto\'' },
         { name: 'links', group: 'properties', signature: 'readonly links?: readonly HeadLink[]' },
-        { name: 'meta', group: 'properties', signature: 'readonly meta?: readonly HeadMeta[]' }
+        { name: 'meta', group: 'properties', signature: 'readonly meta?: readonly HeadMeta[]' },
+        { name: 'jsonLd', group: 'properties', signature: 'readonly jsonLd?: readonly unknown[]' }
       ],
       usage: [
         { key: 'head', snippets: [PAGE_HEAD] }
@@ -917,12 +928,34 @@ export const ROUTER_API: ApiPackage = {
         '  readonly rel: string;',
         '  readonly href: string;',
         '  readonly hreflang?: string;',
+        '  readonly as?: string;',
+        '  readonly type?: string;',
+        '  readonly media?: string;',
+        '  readonly sizes?: string;',
+        '  readonly crossorigin?: string;',
+        '  readonly fetchpriority?: string;',
+        '  readonly imagesrcset?: string;',
+        '  readonly imagesizes?: string;',
+        '  readonly integrity?: string;',
+        '  readonly referrerpolicy?: string;',
+        '  readonly title?: string;',
         '};'
       ].join('\n'),
       members: [
         { name: 'rel', group: 'properties', signature: 'readonly rel: string' },
         { name: 'href', group: 'properties', signature: 'readonly href: string' },
-        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' }
+        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' },
+        { name: 'as', group: 'properties', signature: 'readonly as?: string' },
+        { name: 'type', group: 'properties', signature: 'readonly type?: string' },
+        { name: 'media', group: 'properties', signature: 'readonly media?: string' },
+        { name: 'sizes', group: 'properties', signature: 'readonly sizes?: string' },
+        { name: 'crossorigin', group: 'properties', signature: 'readonly crossorigin?: string' },
+        { name: 'fetchpriority', group: 'properties', signature: 'readonly fetchpriority?: string' },
+        { name: 'imagesrcset', group: 'properties', signature: 'readonly imagesrcset?: string' },
+        { name: 'imagesizes', group: 'properties', signature: 'readonly imagesizes?: string' },
+        { name: 'integrity', group: 'properties', signature: 'readonly integrity?: string' },
+        { name: 'referrerpolicy', group: 'properties', signature: 'readonly referrerpolicy?: string' },
+        { name: 'title', group: 'properties', signature: 'readonly title?: string' }
       ]
     },
     {

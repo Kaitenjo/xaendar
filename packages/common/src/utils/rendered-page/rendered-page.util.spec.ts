@@ -118,6 +118,26 @@ describe('fillPageTemplate() head', () => {
       + '</head><body><link rel="canonical" href="/page"><meta name="description" content="Page"></body></html>');
   });
 
+  it('writes every attribute of a link, several links of a relation told apart by their URL', () => {
+    const template = `<html><head><link rel="Preload" href="/a.woff2" as="font"><link rel="preload" href="/c.png" as="image"></head><body>${OUTLET}</body></html>`;
+    expect(fillPageTemplate(template, OUTLET, { html: '', links: [
+      { rel: 'preload', href: '/b.woff2', as: 'font', type: 'font/woff2', crossorigin: 'anonymous' },
+      { rel: 'preload', href: '/a.woff2', as: 'font', fetchpriority: 'high', media: '(min-width: 600px)', sizes: 'any', imagesrcset: 'a 1x', imagesizes: '100vw', integrity: 'sha384-x', referrerpolicy: 'no-referrer', title: 'T "x"' }
+    ] })).toBe('<html><head><link rel="preload" href="/a.woff2" as="font" media="(min-width: 600px)" sizes="any" fetchpriority="high" imagesrcset="a 1x" imagesizes="100vw" integrity="sha384-x" referrerpolicy="no-referrer" title="T &quot;x&quot;">'
+      + '<link rel="preload" href="/c.png" as="image"><link rel="preload" href="/b.woff2" as="font" type="font/woff2" crossorigin="anonymous"></head><body></body></html>');
+  });
+
+  it('writes the structured data as JSON-LD scripts in place of the ones of the head, never ended by what they hold', () => {
+    const template = `<html><head><script type="module" src="/app.js"></script><script type=" Application/LD+JSON ">{"old":1}</script><title>T</title><script type="application/ld+json">{"open":`;
+    expect(fillPageTemplate(`${template}2}</script></head><body><script type="application/ld+json">{"body":1}</script>${OUTLET}</body></html>`, OUTLET, { html: '', jsonLd: [{ name: '</script><!--' }, 7] }))
+      .toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>'
+        + '<script type="application/ld+json">{"name":"\\u003c/script>\\u003c!--"}</script><script type="application/ld+json">7</script></head><body><script type="application/ld+json">{"body":1}</script></body></html>');
+    // none given leaves the ones of the template, an empty list removes them, one never ended runs to the end
+    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', lang: 'it' })).toContain('{"old":1}');
+    expect(fillPageTemplate(`${template}2}</script></head>`, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title></head>');
+    expect(fillPageTemplate(template, OUTLET, { html: '', jsonLd: [] })).toBe('<html><head><script type="module" src="/app.js"></script><title>T</title>');
+  });
+
   it('reads the head only, before the body, and never what a comment or a script holds', () => {
     const template = `<html><head><!-- <link rel="canonical" href="/c"> --><script>"<meta name=description content=s>"</script></head>`
       + `<body><link rel="canonical" href="/b">${OUTLET}</body></html>`;

@@ -240,6 +240,58 @@ describe('Router head', () => {
     expect(headHtml()).toBe('<link href="/x"><meta name="description" content="Kept"><link rel="canonical" href="/users"><meta property="og:url" content="/users">');
   });
 
+  it('writes every attribute given to a link, several links of a relation told apart by their URL', async () => {
+    document.head.innerHTML = '<link rel="preload" href="/a.woff2" as="font"><link rel="icon" href="/favicon.ico" sizes="any">';
+    const font = document.head.querySelector('link[rel=preload]');
+    const router = await start('/', withHead(({ path }) => ({ links: [
+      { rel: 'preload', href: '/b.woff2', as: 'font', type: 'font/woff2', crossorigin: 'anonymous' },
+      { rel: 'preload', href: '/a.woff2', as: 'font', fetchpriority: 'high' },
+      { rel: 'icon', href: `/icons${path === '/' ? '/home' : path}.svg`, type: 'image/svg+xml' }
+    ] })));
+
+    expect(headHtml()).toBe('<link rel="preload" href="/a.woff2" as="font" fetchpriority="high"><link rel="icon" href="/icons/home.svg" type="image/svg+xml">'
+      + '<link rel="preload" href="/b.woff2" as="font" type="font/woff2" crossorigin="anonymous">');
+    expect(document.head.querySelector('link[href="/a.woff2"]')).toBe(font);
+    await router.navigate('/users');
+    expect(document.head.querySelector('link[rel=icon]')?.getAttribute('href')).toBe('/icons/users.svg');
+    expect(document.head.querySelectorAll('link').length).toBe(3);
+  });
+
+  it('writes the structured data as JSON-LD scripts, in place of the ones of the document, the server\'s left as they are', async () => {
+    const article = { '@context': 'https://schema.org', '@type': 'Article', headline: '</script><b>' };
+    document.head.innerHTML = `<script type="text/plain">kept</script><script type="Application/LD+JSON">${JSON.stringify(article).replaceAll('<', '\\u003c')}</script><script type="application/ld+json">{"old":true}</script>`;
+    const [, served] = Array.from(document.head.querySelectorAll('script'));
+    const text = served.firstChild;
+    const router = await start('/', withHead(({ path }) => path === '/users' ? {} : { jsonLd: path === '/' ? [article] : [{ id: 7 }, { id: 8 }] }));
+
+    let scripts = Array.from(document.head.querySelectorAll('script'));
+    expect(scripts.map(script => script.getAttribute('type'))).toEqual(['text/plain', 'application/ld+json']);
+    expect(scripts[1]).toBe(served);
+    expect(served.firstChild).toBe(text);
+    expect(JSON.parse(served.textContent)).toEqual(article);
+    expect(served.textContent).not.toContain('<');
+
+    await router.navigate('/users/7');
+    scripts = Array.from(document.head.querySelectorAll('script'));
+    expect(scripts.slice(1).map(script => script.textContent)).toEqual(['{"id":7}', '{"id":8}']);
+    // the ones written for the page left go with it, as its links and metas
+    await router.navigate('/users');
+    expect(document.head.querySelectorAll('script').length).toBe(1);
+  });
+
+  it('gives the head the origin and the whole URL of the page, the origin given winning over the document\'s', async () => {
+    const seen = new Array<string>();
+    const router = await start('/', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined)));
+    await router.navigate('/users/7?tab=a#bio');
+    expect(seen).toEqual([`${ORIGIN} ${ORIGIN}/`, `${ORIGIN} ${ORIGIN}/users/7`]);
+
+    disposeProviders(document);
+    resetRoot();
+    seen.length = 0;
+    await start('/users', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined), { origin: 'https://shop.example/' }));
+    expect(seen).toEqual(['https://shop.example https://shop.example/users']);
+  });
+
   it('gives no title to the head while an error page is shown', async () => {
     const router = await start('/', withHead(head));
     await router.navigate('/broken');

@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "ssr",
+    "common"
+  ],
+  "en": "`withHead()` writes structured data (`jsonLd`: one `<script type=\"application/ld+json\">` per value, on the server too), every attribute of a link (`as`, `type`, `media`, `sizes`, `crossorigin`, `fetchpriority`, `imagesrcset`, `imagesizes`, `integrity`, `referrerpolicy`, `title`; several `preload`, `modulepreload`, `prefetch`, `preconnect`, `dns-prefetch` and `stylesheet` links are told apart by their `href`), and gives its function the `origin` of the application and the whole `url` of the page, made with the `origin` option (`withHead(head, { origin: 'https://example.com' })`). `RenderedPage` and `PageLink` of `@xaendar/common` hold the same.",
+  "it": "`withHead()` scrive i dati strutturati (`jsonLd`: uno `<script type=\"application/ld+json\">` per valore, anche sul server), ogni attributo di un link (`as`, `type`, `media`, `sizes`, `crossorigin`, `fetchpriority`, `imagesrcset`, `imagesizes`, `integrity`, `referrerpolicy`, `title`; più link `preload`, `modulepreload`, `prefetch`, `preconnect`, `dns-prefetch` e `stylesheet` sono distinti dal loro `href`) e dà alla sua funzione l'`origin` dell'applicazione e l'`url` intero della pagina, costruiti con l'opzione `origin` (`withHead(head, { origin: 'https://example.com' })`). `RenderedPage` e `PageLink` di `@xaendar/common` contengono lo stesso."
+}

@@ -27,12 +27,15 @@ function headed(Base: typeof Router): typeof Router {
      * @param title - The title its routes give, `undefined` for none.
      */
     protected override _writeHead(path: string, title: string | undefined): void {
-      const head = this._options.head!({ path, params: this.params(), query: this.query(), preloaded: this.preloaded(), matches: this.matches(), title, error: this.error() });
+      // the origin given, else the one of the request on the server, of the document in the browser
+      const request = SERVER ? this._server?.request : undefined;
+      const origin = this._options.headOrigin ?? (request ? new URL(request.url).origin : this._origin);
+      const head = this._options.head!({ path, params: this.params(), query: this.query(), preloaded: this.preloaded(), matches: this.matches(), title, error: this.error(), origin, url: origin + this.href(path) });
       if (!head) {
         return;
       }
 
-      const { lang, dir, links, meta } = head;
+      const { lang, dir, links, meta, jsonLd } = head;
       if (SERVER && this._server) {
         if (lang !== undefined) {
           this._server.lang = lang;
@@ -50,6 +53,10 @@ function headed(Base: typeof Router): typeof Router {
           this._server.meta = meta;
         }
 
+        if (jsonLd) {
+          this._server.jsonLd = jsonLd;
+        }
+
         return;
       }
 
@@ -62,7 +69,7 @@ function headed(Base: typeof Router): typeof Router {
       }
 
       const written = new Set<Element>();
-      const claim = (tag: 'link' | 'meta', key: string, keyOf: (element: Element) => string | undefined, attributes: readonly (readonly [string, string | undefined])[]): void => {
+      const claim = (tag: 'link' | 'meta' | 'script', key: string, keyOf: (element: Element) => string | undefined, attributes: readonly (readonly [string, string | undefined])[], text?: string): void => {
         let element = Array.from(document.head.getElementsByTagName(tag)).find(candidate => !written.has(candidate) && keyOf(candidate) === key);
         if (!element) {
           element = document.createElement(tag);
@@ -82,17 +89,35 @@ function headed(Base: typeof Router): typeof Router {
           }
         }
 
+        if (text !== undefined && element.textContent !== text) {
+          element.textContent = text;
+        }
+
         written.add(element);
       };
 
-      for (const { rel, href, hreflang } of links ?? []) {
-        claim('link', linkKey(rel, hreflang ?? null), linkKeyOf, [['rel', rel], ['href', href], ['hreflang', hreflang]]);
+      for (const link of links ?? []) {
+        claim('link', linkKey(link.rel, link.hreflang ?? null, link.href), linkKeyOf, LINK_ATTRIBUTES.map(name => [name, link[name]]));
       }
 
       for (const { name, property, content } of meta ?? []) {
         const attributes: [string, string | undefined][] = name === undefined ? [['property', property ?? '']] : [['name', name]];
         // A meta of the page has a name or a property, `''` when it gives neither
         claim('meta', metaKey(name ?? null, property ?? '')!, metaKeyOf, [...attributes, ['content', content]]);
+      }
+
+      if (jsonLd) {
+        for (const data of jsonLd) {
+          // as the server writes it: `<` escaped, so that the script it wrote is left as it is
+          claim('script', JSON_LD, jsonLdKeyOf, [['type', JSON_LD]], JSON.stringify(data).replaceAll('<', '\\u003c'));
+        }
+
+        // the structured data of the document is the one of another page, the server's included
+        for (const element of Array.from(document.head.getElementsByTagName('script'))) {
+          if (!written.has(element) && jsonLdKeyOf(element)) {
+            element.remove();
+          }
+        }
       }
 
       for (const element of this._head) {
@@ -107,14 +132,42 @@ function headed(Base: typeof Router): typeof Router {
 }
 
 /**
- * The key of a link: its relation and its language, compared without case as the browser does.
+ * The attributes of a link, in the order they are written.
+ */
+const LINK_ATTRIBUTES = ['rel', 'href', 'hreflang', 'as', 'type', 'media', 'sizes', 'crossorigin', 'fetchpriority', 'imagesrcset', 'imagesizes', 'integrity', 'referrerpolicy', 'title'] as const;
+
+/**
+ * The relations a head holds several links of, told apart by their `href`.
+ */
+const REPEATED_RELS = /^(?:preload|modulepreload|prefetch|preconnect|dns-prefetch|stylesheet)$/;
+
+/**
+ * The type of a script holding JSON-LD.
+ */
+const JSON_LD = 'application/ld+json';
+
+/**
+ * The key of a link: its relation and its language, compared without case as the browser does, and its URL for a
+ * relation a head holds several links of (a `preload` per resource).
  *
  * @param rel - Its `rel`.
  * @param hreflang - Its `hreflang`, `null` without.
+ * @param href - Its `href`, `null` without.
  * @returns The key.
  */
-function linkKey(rel: string, hreflang: string | null): string {
-  return `${rel.trim().toLowerCase()} ${hreflang?.trim().toLowerCase() ?? ''}`;
+function linkKey(rel: string, hreflang: string | null, href: string | null): string {
+  const relation = rel.trim().toLowerCase();
+  return `${relation} ${hreflang?.trim().toLowerCase() ?? ''}${REPEATED_RELS.test(relation) ? ` ${href}` : ''}`;
+}
+
+/**
+ * The key of a `<script>` of the document holding JSON-LD.
+ *
+ * @param element - The element.
+ * @returns Its key, `undefined` for any other script.
+ */
+function jsonLdKeyOf(element: Element): string | undefined {
+  return element.getAttribute('type')?.trim().toLowerCase() === JSON_LD ? JSON_LD : undefined;
 }
 
 /**
@@ -125,7 +178,7 @@ function linkKey(rel: string, hreflang: string | null): string {
  */
 function linkKeyOf(element: Element): string | undefined {
   const rel = element.getAttribute('rel');
-  return rel === null ? undefined : linkKey(rel, element.getAttribute('hreflang'));
+  return rel === null ? undefined : linkKey(rel, element.getAttribute('hreflang'), element.getAttribute('href'));
 }
 
 /**
@@ -154,14 +207,17 @@ function metaKeyOf(element: Element): string | undefined {
 }
 
 /**
- * Gives the head of each page: its language, its links (canonical, alternates) and its metas, written into
- * `document.head` after each navigation, and into the page on the server.
+ * Gives the head of each page: its language, its links (canonical, alternates, preloads), its metas and its
+ * structured data, written into `document.head` after each navigation, and into the page on the server.
  *
  * @param head - Gives the head of the page shown, `undefined` to leave it as it is.
+ * @param options - The `origin` of the application (`https://example.com`), which the context gives back with the
+ *   whole URL of the page. Without it they come from the document in the browser and from the request on the
+ *   server, whose `Host` header the client writes: give it wherever the pages are cached or indexed.
  * @returns The feature, for `provideRouter`.
  * @example
- * provideRouter(routes, withHead(({ path }) => ({ links: [{ rel: 'canonical', href: `https://example.com${path}` }] })));
+ * provideRouter(routes, withHead(({ url }) => ({ links: [{ rel: 'canonical', href: url }] }), { origin: 'https://example.com' }));
  */
-export function withHead(head: (context: HeadContext) => PageHead | undefined): RouterFeature {
-  return { order: 1, extend: headed, options: { head } };
+export function withHead(head: (context: HeadContext) => PageHead | undefined, options?: { readonly origin?: string }): RouterFeature {
+  return { order: 1, extend: headed, options: options?.origin === undefined ? { head } : { head, headOrigin: options.origin.replace(/\/+$/, '') } };
 }

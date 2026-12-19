@@ -17,6 +17,10 @@ export type RouterOptions = {
    */
   readonly head?: (context: HeadContext) => PageHead | undefined;
   /**
+   * The origin the head writes its URLs with, the one of the document or of the request without it (`withHead`).
+   */
+  readonly headOrigin?: string;
+  /**
    * Whether the navigations are animated with a view transition unless `navigate` says otherwise, `false` for the ones
    * asking for it only (`withViewTransitions`).
    */

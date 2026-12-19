@@ -128,11 +128,20 @@ describe('Router on the server', () => {
     }))] });
     expect(served).toMatchObject({ lang: 'it', dir: 'rtl', links: [{ rel: 'canonical', href: 'https://shop.example/users/7' }], meta: [{ name: 'description', content: 'User 7' }] });
 
+    // the structured data, and the origin: the one given, else the request's, else none known
+    const seen = new Array<string>();
+    const head = ({ origin, url }: { origin: string, url: string }): { jsonLd: unknown[] } => (seen.push(`${origin} ${url}`), { jsonLd: [{ '@type': 'Person' }] });
+    expect((await render('/shop/users/7?x=1', { base: '/shop/', features: [withHead(head, { origin: 'https://shop.example' })] })).page.jsonLd).toEqual([{ '@type': 'Person' }]);
+    await render('/users/7', { features: [withHead(head)], request: new Request('https://www.shop.example/users/7') });
+    await render('/users/7', { features: [withHead(head)] });
+    expect(seen).toEqual(['https://shop.example https://shop.example/shop/users/7', 'https://www.shop.example https://www.shop.example/users/7', 'http://localhost http://localhost/users/7']);
+
     const { page: partial } = await render('/', { features: [withHead(() => ({}))] });
     expect(partial).not.toHaveProperty('lang');
     expect(partial).not.toHaveProperty('dir');
     expect(partial).not.toHaveProperty('links');
     expect(partial).not.toHaveProperty('meta');
+    expect(partial).not.toHaveProperty('jsonLd');
   });
 
   it('reads the paths from the base of the page, as the folder of its <base href>', async () => {

@@ -510,10 +510,11 @@
     }
   },
   "withHead": {
-    "summary": "Gives the head of each page: its language, its links and its metas.",
+    "summary": "Gives the head of each page: its language, its links, its metas and its structured data.",
     "description": "<p>Called after each navigation with a <a href=\"/en/reference/api/router/HeadContext\"><code>HeadContext</code></a>, it gives a <a href=\"/en/reference/api/router/PageHead\"><code>PageHead</code></a>, or <code>undefined</code> to leave the head as it is: the <code>lang</code> of the document, its links and its metas, written into <code>document.head</code> in the browser and into the page on the server.</p>",
     "members": {
-      "head": "<p>Gives the head of the page shown.</p>"
+      "head": "<p>Gives the head of the page shown.</p>",
+      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes: give it wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
     },
     "usage": {
       "head": {
@@ -567,17 +568,20 @@
       "path": "<p>The path shown, from the root of the application.</p>",
       "matches": "<p>The routes matched, the outermost first.</p>",
       "title": "<p>The title of the routes, <code>undefined</code> without one and while an error page is shown.</p>",
-      "error": "<p>The error of the error page shown, as <code>router.error()</code> gives it; <code>undefined</code> for any other page. To keep an error page out of the search engines (<code>{ name: 'robots', content: 'noindex' }</code>) or to leave its canonical link out.</p>"
+      "error": "<p>The error of the error page shown, as <code>router.error()</code> gives it; <code>undefined</code> for any other page. To keep an error page out of the search engines (<code>{ name: 'robots', content: 'noindex' }</code>) or to leave its canonical link out.</p>",
+      "origin": "<p>The origin of the application, for the URLs a head writes whole (<code>og:image</code>, an alternate): the <code>origin</code> given to <code>withHead()</code>, else the one of the document in the browser and of the request on the server (<code>http://localhost</code> without a request).</p>",
+      "url": "<p>The URL of the page shown, whole: the origin, the base of the application and the path, without query nor fragment. What a canonical link and <code>og:url</code> hold.</p>"
     }
   },
   "PageHead": {
-    "summary": "The head of a page, which the function of <code>withHead()</code> gives: the language of the document, the links and the metas of its head.",
+    "summary": "The head of a page, which the function of <code>withHead()</code> gives: the language of the document, the links, the metas and the structured data of its head.",
     "description": "<p>In the browser, <code>lang</code> becomes the <code>lang</code> of <code>&lt;html&gt;</code>; each link takes the place of the <code>&lt;link&gt;</code> of <code>document.head</code> with the same <code>rel</code> and <code>hreflang</code>, each meta the place of the <code>&lt;meta&gt;</code> with the same <code>name</code> or <code>property</code>, else is appended, and the ones written for the page left and not given again are removed: the others of the head, the icon, the charset, stay. An element already holding the values is not written, so the head of the server stays as it is. On the server they go into the page, which <a href=\"/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> writes into the template.</p>",
     "members": {
       "lang": "<p>The <code>lang</code> of the <code>&lt;html&gt;</code> of the document.</p>",
       "links": "<p>The links of the head.</p>",
       "meta": "<p>The metas of the head.</p>",
-      "dir": "<p>The <code>dir</code> of the <code>&lt;html&gt;</code> of the document, the direction of its text: <code>'rtl'</code> for a page in Arabic or Hebrew, next to its <code>lang</code>. Left as it is when not given.</p>"
+      "dir": "<p>The <code>dir</code> of the <code>&lt;html&gt;</code> of the document, the direction of its text: <code>'rtl'</code> for a page in Arabic or Hebrew, next to its <code>lang</code>. Left as it is when not given.</p>",
+      "jsonLd": "<p>The structured data of the page (JSON-LD: what the search engines read of a product, an article, a breadcrumb). Each value is written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> of the head, its <code>&lt;</code> escaped so that nothing it holds ends the script, in place of the ones the document holds; the ones written for a page go with it, as its links and its metas. On the server they are in the HTML of the page.</p>"
     },
     "usage": {
       "head": {
@@ -588,11 +592,22 @@
   },
   "HeadLink": {
     "summary": "A <code>&lt;link&gt;</code> of the head of a page, in place of the one with the same <code>rel</code> and <code>hreflang</code>.",
-    "description": "<p>A canonical URL, or the same page in another language with <code>rel: 'alternate'</code> and its <code>hreflang</code>. The same shape as <a href=\"/en/reference/api/common/PageLink\"><code>PageLink</code></a> of <code>@xaendar/common</code>.</p>",
+    "description": "<p>A canonical URL, or the same page in another language with <code>rel: 'alternate'</code> and its <code>hreflang</code>. The same shape as <a href=\"/en/reference/api/common/PageLink\"><code>PageLink</code></a> of <code>@xaendar/common</code>. For the relations a head holds several links of (<code>preload</code>, <code>modulepreload</code>, <code>prefetch</code>, <code>preconnect</code>, <code>dns-prefetch</code>, <code>stylesheet</code>) the <code>href</code> tells them apart too: a preload per resource. The element holds the attributes given and no other.</p>",
     "members": {
       "rel": "<p>Its relation: <code>canonical</code>, <code>alternate</code>…</p>",
       "href": "<p>The URL it links to.</p>",
-      "hreflang": "<p>The language of the page it links to, for an <code>alternate</code> link.</p>"
+      "hreflang": "<p>The language of the page it links to, for an <code>alternate</code> link.</p>",
+      "as": "<p>What a <code>preload</code> loads: <code>font</code>, <code>image</code>, <code>style</code>, <code>script</code>, <code>fetch</code>…</p>",
+      "type": "<p>The MIME type of what it links to: <code>font/woff2</code>, <code>image/svg+xml</code>, <code>application/rss+xml</code>.</p>",
+      "media": "<p>The media query it applies to.</p>",
+      "sizes": "<p>The sizes of an icon: <code>32x32</code>, <code>any</code>.</p>",
+      "crossorigin": "<p>How the request is made across origins: <code>anonymous</code> (a font is always loaded so), <code>use-credentials</code>.</p>",
+      "fetchpriority": "<p>The priority of the request: <code>high</code>, <code>low</code>, <code>auto</code>.</p>",
+      "imagesrcset": "<p>The sources of an image preloaded, as the <code>srcset</code> of its <code>&lt;img&gt;</code>.</p>",
+      "imagesizes": "<p>The sizes of an image preloaded, as the <code>sizes</code> of its <code>&lt;img&gt;</code>.</p>",
+      "integrity": "<p>The hash the resource must have.</p>",
+      "referrerpolicy": "<p>The referrer sent with the request.</p>",
+      "title": "<p>The title of an alternate: a feed, a style sheet.</p>"
     }
   },
   "HeadMeta": {

@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/ssr
 
-Runtime of the server rendering: `renderPage` (`RenderedPage` of `@xaendar/common`: the HTML, `status`, `location`, `title`, `lang`, `links`, `meta`), `renderToString` (its HTML alone) and the helpers `ssr-compiler` code calls (`_ssr*`, `_escape*`, `_defineServerRender`). `@xaendar/core` and `@xaendar/internals` are exact peers (one copy of their module state); it uses core's `_` internals (`core.md`, Contract with `@xaendar/ssr`). Built with Vite, run by Node.
+Runtime of the server rendering: `renderPage` (`RenderedPage` of `@xaendar/common`: the HTML, `status`, `location`, `title`, `lang`, `links`, `meta`, `jsonLd`), `renderToString` (its HTML alone) and the helpers `ssr-compiler` code calls (`_ssr*`, `_escape*`, `_defineServerRender`). `@xaendar/core` and `@xaendar/internals` are exact peers (one copy of their module state); it uses core's `_` internals (`core.md`, Contract with `@xaendar/ssr`). Built with Vite, run by Node.
 
 ## Server DOM
 

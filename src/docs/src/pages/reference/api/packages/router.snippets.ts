@@ -666,21 +666,26 @@ import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
-const SITE = 'https://shop.example';
 
 await provideRoot(provideRouter(
   routes,
   withAnnouncer(),
   withTitle(title => \`\${title} · Shop\`),
-  // The canonical URL and the metas of each page, written on the server too, for the search engines and the previews
-  withHead(({ path, title }) => ({
+  // The canonical URL, the metas and the structured data of each page, written on the server too, for the search
+  // engines and the previews. url is the whole URL of the page, made with the origin given
+  withHead(({ url, origin, title, error }) => error ? { meta: [{ name: 'robots', content: 'noindex' }] } : {
     lang: 'en',
-    links: [{ rel: 'canonical', href: SITE + path }],
+    links: [
+      { rel: 'canonical', href: url },
+      { rel: 'preload', href: '/fonts/inter.woff2', as: 'font', type: 'font/woff2', crossorigin: 'anonymous' }
+    ],
     meta: [
-      { property: 'og:url', content: SITE + path },
-      { property: 'og:title', content: title ?? 'Shop' }
-    ]
-  }))
+      { property: 'og:url', content: url },
+      { property: 'og:title', content: title ?? 'Shop' },
+      { property: 'og:image', content: \`\${origin}/images/cover.png\` }
+    ],
+    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: title ?? 'Shop', url }]
+  }, { origin: 'https://shop.example' })
 ));
 defineRouterOutlet();`
 };

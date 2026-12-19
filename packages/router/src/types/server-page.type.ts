@@ -55,6 +55,10 @@ export type ServerPage = {
    */
   meta?: readonly HeadMeta[];
   /**
+   * The structured data of the page (JSON-LD), one script of the head each.
+   */
+  jsonLd?: readonly unknown[];
+  /**
    * Values added to the transfer state of the page, by key.
    */
   readonly state: Record<string, unknown>;

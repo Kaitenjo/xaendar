@@ -164,6 +164,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly dir?: string;
   readonly links?: readonly PageLink[];
   readonly meta?: readonly PageMeta[];
+  readonly jsonLd?: readonly unknown[];
 }`,
       guides: ['tools/ssr/deployment']
     },
@@ -174,11 +175,33 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly rel: string;
   readonly href: string;
   readonly hreflang?: string;
+  readonly as?: string;
+  readonly type?: string;
+  readonly media?: string;
+  readonly sizes?: string;
+  readonly crossorigin?: string;
+  readonly fetchpriority?: string;
+  readonly imagesrcset?: string;
+  readonly imagesizes?: string;
+  readonly integrity?: string;
+  readonly referrerpolicy?: string;
+  readonly title?: string;
 }`,
       members: [
         { name: 'rel', group: 'properties', signature: 'readonly rel: string' },
         { name: 'href', group: 'properties', signature: 'readonly href: string' },
-        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' }
+        { name: 'hreflang', group: 'properties', signature: 'readonly hreflang?: string' },
+        { name: 'as', group: 'properties', signature: 'readonly as?: string' },
+        { name: 'type', group: 'properties', signature: 'readonly type?: string' },
+        { name: 'media', group: 'properties', signature: 'readonly media?: string' },
+        { name: 'sizes', group: 'properties', signature: 'readonly sizes?: string' },
+        { name: 'crossorigin', group: 'properties', signature: 'readonly crossorigin?: string' },
+        { name: 'fetchpriority', group: 'properties', signature: 'readonly fetchpriority?: string' },
+        { name: 'imagesrcset', group: 'properties', signature: 'readonly imagesrcset?: string' },
+        { name: 'imagesizes', group: 'properties', signature: 'readonly imagesizes?: string' },
+        { name: 'integrity', group: 'properties', signature: 'readonly integrity?: string' },
+        { name: 'referrerpolicy', group: 'properties', signature: 'readonly referrerpolicy?: string' },
+        { name: 'title', group: 'properties', signature: 'readonly title?: string' }
       ]
     },
     {

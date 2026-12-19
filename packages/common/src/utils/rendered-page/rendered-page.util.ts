@@ -2,7 +2,8 @@ import { scanElements, type ScannedElement } from '../html/scan-elements.util';
 
 /**
  * A `<link>` of the head of a page (see {@link RenderedPage}): it replaces the links of the template with the same
- * `rel` and `hreflang`.
+ * `rel` and `hreflang`, and the same `href` too for the relations a head holds several of (`preload`, `modulepreload`,
+ * `prefetch`, `preconnect`, `dns-prefetch`, `stylesheet`).
  */
 export type PageLink = {
   /**
@@ -17,7 +18,61 @@ export type PageLink = {
    * The language of the page it links to, for an `alternate` link.
    */
   readonly hreflang?: string;
+  /**
+   * What a `preload` loads: `font`, `image`, `style`, `script`, `fetch`…
+   */
+  readonly as?: string;
+  /**
+   * The MIME type of what it links to (`font/woff2`, `image/svg+xml`, `application/rss+xml`).
+   */
+  readonly type?: string;
+  /**
+   * The media query it applies to.
+   */
+  readonly media?: string;
+  /**
+   * The sizes of an icon (`32x32`, `any`).
+   */
+  readonly sizes?: string;
+  /**
+   * How the request is made across origins: `anonymous` (a font is always loaded so), `use-credentials`.
+   */
+  readonly crossorigin?: string;
+  /**
+   * The priority of the request: `high`, `low`, `auto`.
+   */
+  readonly fetchpriority?: string;
+  /**
+   * The sources of an image preloaded, as the `srcset` of its `<img>`.
+   */
+  readonly imagesrcset?: string;
+  /**
+   * The sizes of an image preloaded, as the `sizes` of its `<img>`.
+   */
+  readonly imagesizes?: string;
+  /**
+   * The hash the resource must have.
+   */
+  readonly integrity?: string;
+  /**
+   * The referrer sent with the request.
+   */
+  readonly referrerpolicy?: string;
+  /**
+   * The title of an alternate (a feed, a style sheet).
+   */
+  readonly title?: string;
 };
+
+/**
+ * The attributes of a {@link PageLink}, in the order they are written.
+ */
+const LINK_ATTRIBUTES = ['rel', 'href', 'hreflang', 'as', 'type', 'media', 'sizes', 'crossorigin', 'fetchpriority', 'imagesrcset', 'imagesizes', 'integrity', 'referrerpolicy', 'title'] as const;
+
+/**
+ * The relations a head holds several links of, told apart by their `href`.
+ */
+const REPEATED_RELS = new Set(['preload', 'modulepreload', 'prefetch', 'preconnect', 'dns-prefetch', 'stylesheet']);
 
 /**
  * A `<meta>` of the head of a page (see {@link RenderedPage}), named by `name` (`description`) or by `property` (the
@@ -82,7 +137,17 @@ export type RenderedPage = {
    * `property`, else before the end of its head.
    */
   readonly meta?: readonly PageMeta[];
+  /**
+   * The structured data of the page (JSON-LD): each value is written as a `<script type="application/ld+json">`, in
+   * place of the ones of the head of the template, else before the end of its head.
+   */
+  readonly jsonLd?: readonly unknown[];
 };
+
+/**
+ * The type of a script holding JSON-LD.
+ */
+const JSON_LD = 'application/ld+json';
 
 /**
  * A change of the template: the text from `start` to `end` replaced by `text`.
@@ -170,7 +235,7 @@ export function fillPageTemplate(template: string, outlet: string, page: Rendere
     document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
   }
 
-  if (page.lang !== undefined || page.dir !== undefined || page.links?.length || page.meta?.length) {
+  if (page.lang !== undefined || page.dir !== undefined || page.links?.length || page.meta?.length || page.jsonLd) {
     document = writeHead(document, page);
   }
 
@@ -214,9 +279,9 @@ function writeHead(template: string, page: RenderedPage): string {
   };
 
   for (const link of page.links ?? []) {
-    const tag = `<link rel="${escapeAttribute(link.rel)}" href="${escapeAttribute(link.href)}"${link.hreflang === undefined ? '' : ` hreflang="${escapeAttribute(link.hreflang)}"`}>`;
-    write(`link ${linkKey(link.rel, link.hreflang)}`, tag, element => element.name === 'link' && element.attributes.has('rel')
-      ? `link ${linkKey(element.attributes.get('rel')!.value, element.attributes.get('hreflang')?.value)}`
+    const tag = `<link${LINK_ATTRIBUTES.map(name => link[name] === undefined ? '' : ` ${name}="${escapeAttribute(link[name])}"`).join('')}>`;
+    write(`link ${linkKey(link.rel, link.hreflang, link.href)}`, tag, element => element.name === 'link' && element.attributes.has('rel')
+      ? `link ${linkKey(element.attributes.get('rel')!.value, element.attributes.get('hreflang')?.value, element.attributes.get('href')?.value)}`
       : undefined);
   }
 
@@ -226,6 +291,21 @@ function writeHead(template: string, page: RenderedPage): string {
     write(metaKey(meta.name, meta.property ?? '')!, `<meta ${named} content="${escapeAttribute(meta.content)}">`, element => element.name === 'meta'
       ? metaKey(element.attributes.get('name')?.value, element.attributes.get('property')?.value)
       : undefined);
+  }
+
+  if (page.jsonLd) {
+    // the structured data of the template is the one of another page: all of it goes, its end tags included
+    for (const element of head) {
+      if (element.name === 'script' && element.attributes.get('type')?.value.trim().toLowerCase() === JSON_LD) {
+        const close = template.indexOf('>', element.end + element.text!.length);
+        edits.push({ start: element.start, end: close === -1 ? template.length : close + 1, text: '' });
+      }
+    }
+
+    for (const data of page.jsonLd) {
+      // `<` written as an escape of JSON: no `</script>` nor `<!--` ends or hides the element
+      added.push(`<script type="${JSON_LD}">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`);
+    }
   }
 
   if (added.length && headEnd !== -1) {
@@ -316,14 +396,17 @@ function findHeadEnd(template: string, from: number, to: number): number {
 }
 
 /**
- * The key of a link: its relation and its language, compared without case as the browser does.
+ * The key of a link: its relation and its language, compared without case as the browser does, and its URL for a
+ * relation a head holds several links of (a `preload` per resource).
  *
  * @param rel - Its `rel`.
  * @param hreflang - Its `hreflang`, if any.
+ * @param href - Its `href`, if any.
  * @returns The key.
  */
-function linkKey(rel: string, hreflang: string | undefined): string {
-  return `${rel.trim().toLowerCase()} ${hreflang?.trim().toLowerCase() ?? ''}`;
+function linkKey(rel: string, hreflang: string | undefined, href: string | undefined): string {
+  const relation = rel.trim().toLowerCase();
+  return `${relation} ${hreflang?.trim().toLowerCase() ?? ''}${REPEATED_RELS.has(relation) ? ` ${href}` : ''}`;
 }
 
 /**
