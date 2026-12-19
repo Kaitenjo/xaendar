@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "On the server, `Vary` and `Set-Cookie` now add up instead of replacing each other: the fields of `Vary` given by the entry, by every route shown and by the guards (`response.headers.append('Vary', 'Cookie')`) are united, and every cookie is sent. A guard appending `Vary: Cookie` dropped the `Vary: Accept-Language` of its route, so a shared cache could serve a page in the wrong language; a `Set-Cookie` of the entry hid every cookie of the guards.",
+  "it": "Sul server `Vary` e `Set-Cookie` ora si sommano invece di sostituirsi: i campi di `Vary` dati dall’entry, da ogni route mostrata e dalle guard (`response.headers.append('Vary', 'Cookie')`) vengono uniti, e ogni cookie viene inviato. Una guard che aggiungeva `Vary: Cookie` cancellava il `Vary: Accept-Language` della sua route, e una cache condivisa poteva servire la pagina nella lingua sbagliata; un `Set-Cookie` dell’entry nascondeva tutti i cookie delle guard."
+}

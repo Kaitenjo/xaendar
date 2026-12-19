@@ -46,7 +46,7 @@ export function served(Base: typeof Router): typeof Router {
       this._server = page;
       const response = this._response = { status: undefined, headers: new Headers() };
       // what the entry set stays as it wrote it, read before the routes add theirs
-      const own = new Set(Object.keys(page.headers ?? {}).map(name => name.toLowerCase()));
+      const own = namesOf(page);
       const base = new URL(page.base, this._origin).pathname;
       this._base = base.slice(0, base.lastIndexOf('/') + 1);
       const url = new URL(target, this._origin);
@@ -79,7 +79,8 @@ export function served(Base: typeof Router): typeof Router {
      * preload gave its `response`, else 404 for an error page of
      * `notFound()`, 500 for another one, 403 for an URL a guard refused, 404 for an URL no route matches, else the `status`
      * of the innermost route matched declaring one, 200 by default. The `headers` of the routes shown are added to the
-     * ones of the page, the innermost winning, whatever the status: none for an error page nor an URL refused.
+     * ones of the page, the innermost winning but for `Vary` and `Set-Cookie`, which add up (see `addHeader`), whatever
+     * the status: none for an error page nor an URL refused.
      *
      * @param page - The page.
      * @param blocked - Whether a guard refused the URL.
@@ -87,26 +88,20 @@ export function served(Base: typeof Router): typeof Router {
     private _respond(page: ServerPage, blocked: boolean): void {
       const { failure, match } = this._state.get();
       if (!failure && !blocked) {
-        // by name without case, as a response reads them: `cache-control` of a route and `Cache-Control` of another are one
-        let headers: Record<string, string> | undefined;
+        // by name without case, as a response reads them: `cache-control` of a route and `Cache-Control` of another are
+        // one. What the entry set for a name stays, as it wrote it
+        const own = namesOf(page);
+        let headers: Record<string, string | string[]> | undefined;
         for (const { route } of match.records) {
           for (const name in route.headers) {
             const lowered = name.toLowerCase();
-            // the type refuses them in their usual cases: none is sent in any other
-            if (!ownedByServer(lowered)) {
-              (headers ??= {})[lowered] = (route.headers as Readonly<Record<string, string>>)[name];
+            if (sendable(lowered, own)) {
+              addHeader(headers ??= { ...page.headers }, lowered, (route.headers as Readonly<Record<string, string>>)[name], own);
             }
           }
         }
 
-        if (headers) {
-          // what the entry set for a name stays, as it wrote it
-          for (const name in page.headers) {
-            delete headers[name.toLowerCase()];
-          }
-
-          page.headers = { ...headers, ...page.headers };
-        }
+        page.headers = headers ?? page.headers;
       }
 
       if (page.status !== undefined) {
@@ -148,8 +143,64 @@ function ownedByServer(name: string): boolean {
 }
 
 /**
+ * Reads the names of the headers a page holds, lowercased: the ones its entry set, read before the router adds any.
+ *
+ * @param page - The page.
+ * @returns The names.
+ */
+function namesOf(page: ServerPage): ReadonlySet<string> {
+  return new Set(Object.keys(page.headers ?? {}).map(name => name.toLowerCase()));
+}
+
+/**
+ * Tells whether a header a route or a guard gives is sent: never one the server writes itself (the type of the
+ * headers of a route refuses them in their usual cases only), nor one the entry set, but the ones holding a list,
+ * which are added to its own.
+ *
+ * @param name - The name of the header, lowercased.
+ * @param own - The names of the headers the entry set, lowercased.
+ * @returns Whether it is sent.
+ */
+function sendable(name: string, own: ReadonlySet<string>): boolean {
+  return !ownedByServer(name) && (name === 'vary' || name === 'set-cookie' || !own.has(name));
+}
+
+/**
+ * Adds a header to the ones of a page, over the one of that name given before (a route above, then the guards): the
+ * last value wins, but for the two headers that hold a list. `Vary` names what the page varies with, each source
+ * adding its own: the fields are united, once each whatever their case, `*` alone when one gives it. Each
+ * `Set-Cookie` is a cookie of its own: all are kept, in an array. Both are added to what the entry set too, under the
+ * name as it wrote it.
+ *
+ * @param headers - The headers of the page, changed.
+ * @param name - The name of the header, lowercased, {@link sendable}.
+ * @param value - Its value.
+ * @param own - The names of the headers the entry set, lowercased.
+ */
+function addHeader(headers: Record<string, string | string[]>, name: string, value: string, own: ReadonlySet<string>): void {
+  const key = own.has(name) ? Object.keys(headers).find(held => held.toLowerCase() === name)! : name;
+  const held = headers[key] ?? [];
+  if (name === 'set-cookie') {
+    headers[key] = [held, value].flat();
+  } else if (name === 'vary') {
+    const fields = new Map<string, string>();
+    for (const field of [held, value].flat().join(',').split(',')) {
+      const trimmed = field.trim();
+      if (trimmed && !fields.has(trimmed.toLowerCase())) {
+        fields.set(trimmed.toLowerCase(), trimmed);
+      }
+    }
+
+    headers[key] = fields.has('*') ? '*' : [...fields.values()].join(', ');
+  } else {
+    headers[key] = value;
+  }
+}
+
+/**
  * Writes the headers the guards and the preloads gave the response into the page, over the ones of its routes: by
- * name without case, the ones the entry set kept as it wrote them, each `Set-Cookie` a value of its own.
+ * name without case, the ones the entry set kept as it wrote them, `Vary` and `Set-Cookie` added to the ones of the
+ * routes and of the entry (see {@link addHeader}).
  *
  * @param page - The page.
  * @param given - The headers of `GuardContext.response`.
@@ -159,19 +210,10 @@ function writeHeaders(page: ServerPage, given: Headers, taken: ReadonlySet<strin
   let headers: Record<string, string | string[]> | undefined;
   // as a response iterates them: lowercased, one entry per cookie
   for (const [name, value] of given) {
-    if (taken.has(name) || ownedByServer(name)) {
-      continue;
-    }
-
-    headers ??= {};
-    if (name === 'set-cookie') {
-      ((headers[name] ??= []) as string[]).push(value);
-    } else {
-      headers[name] = value;
+    if (sendable(name, taken)) {
+      addHeader(headers ??= { ...page.headers }, name, value, taken);
     }
   }
 
-  if (headers) {
-    page.headers = { ...page.headers, ...headers };
-  }
+  page.headers = headers ?? page.headers;
 }

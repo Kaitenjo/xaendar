@@ -80,7 +80,7 @@ const documents = new Array<ServerDocument>();
  *   options of the router.
  * @returns The document, its page and its router.
  */
-async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, request?: Request, headers?: Record<string, string>, providers?: readonly unknown[], features?: readonly RouterFeature[], routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
+async function render(url: string | undefined, options: { base?: string, signal?: AbortSignal, status?: number, request?: Request, headers?: Record<string, string | string[]>, providers?: readonly unknown[], features?: readonly RouterFeature[], routes?: readonly Route[] } = {}): Promise<{ document: ServerDocument, page: ServerPage, router: Router }> {
   const served: ServerPage = { url, base: options.base ?? '/', signal: options.signal, request: options.request, state: {}, status: options.status, headers: options.headers };
   const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
   documents.push(document);
@@ -280,10 +280,10 @@ describe('Router on the server', () => {
       { path: '', component: Home }
     ];
     expect((await render('/docs/draft', { routes })).page.headers).toEqual({ 'cache-control': 'no-store', vary: 'Cookie', 'x-robots-tag': 'noindex' });
-    expect((await render('/docs/plain', { routes, status: 203, headers: { Vary: 'Accept' } })).page).toMatchObject({ status: 203, headers: { 'cache-control': 'max-age=60', Vary: 'Accept' } });
-    // a name is one whatever its case: the innermost route's, the entry's as it wrote it
+    expect((await render('/docs/plain', { routes, status: 203, headers: { Vary: 'Accept' } })).page).toMatchObject({ status: 203, headers: { 'cache-control': 'max-age=60', Vary: 'Accept, Cookie' } });
+    // a name is one whatever its case: the innermost route's, the entry's as it wrote it, what the page varies with added to it
     const cased: Route[] = [{ path: '', headers: { 'Cache-Control': 'public', VARY: 'Cookie' }, children: [{ path: '', component: User, headers: { 'cache-control': 'no-store' } }] }];
-    expect((await render('/', { routes: cased, headers: { Vary: 'Accept' } })).page.headers).toEqual({ 'cache-control': 'no-store', Vary: 'Accept' });
+    expect((await render('/', { routes: cased, headers: { Vary: 'Accept' } })).page.headers).toEqual({ 'cache-control': 'no-store', Vary: 'Accept, Cookie' });
     expect((await render('/', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/broken', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
@@ -361,6 +361,35 @@ describe('Router on the server', () => {
     expect(served.headers).toEqual({ 'retry-after': '120' });
     // no response in the pages of a table whose guards give none
     expect((await render('/login', { routes })).page.headers).toBeUndefined();
+  });
+
+  it('adds up what the page varies with and its cookies: the entry\'s, the routes\' and the guards\'', async () => {
+    const routes: Route[] = [
+      { path: 'shop', headers: { Vary: 'Accept-Language', 'Set-Cookie': 'shop=1' }, children: [
+        { path: 'account', component: User, headers: { vary: 'accept-language, Accept-Encoding', 'set-cookie': 'account=1' }, canActivate: [({ response }) => {
+          response!.headers.append('Vary', 'Cookie');
+          response!.headers.append('Vary', 'ACCEPT-ENCODING');
+          response!.headers.append('Set-Cookie', 'session=1');
+          return true;
+        }] },
+        { path: 'any', component: User, headers: { Vary: '*' } },
+        { path: 'plain', component: User }
+      ] },
+      { path: 'guarded', component: User, canActivate: [({ response }) => (response!.headers.append('Vary', 'Cookie'), response!.headers.append('Set-Cookie', 'seen=1'), true)] }
+    ];
+
+    expect((await render('/shop/account', { routes })).page.headers).toEqual({
+      'vary': 'Accept-Language, Accept-Encoding, Cookie',
+      'set-cookie': ['shop=1', 'account=1', 'session=1']
+    });
+    // under the name the entry wrote, after its own
+    expect((await render('/shop/account', { routes, headers: { 'Vary': ['Origin', 'cookie'], 'Set-Cookie': 'entry=1' } })).page.headers).toEqual({
+      'Vary': 'Origin, cookie, Accept-Language, Accept-Encoding',
+      'Set-Cookie': ['entry=1', 'shop=1', 'account=1', 'session=1']
+    });
+    expect((await render('/shop/any', { routes })).page.headers).toEqual({ 'vary': '*', 'set-cookie': ['shop=1'] });
+    expect((await render('/shop/plain', { routes, headers: { VARY: 'Origin' } })).page.headers).toEqual({ 'VARY': 'Origin, Accept-Language', 'set-cookie': ['shop=1'] });
+    expect((await render('/guarded', { routes, headers: { 'set-cookie': ['entry=1', 'entry=2'] } })).page.headers).toEqual({ 'vary': 'Cookie', 'set-cookie': ['entry=1', 'entry=2', 'seen=1'] });
   });
 
   it('keeps the status and the location the entry set', async () => {

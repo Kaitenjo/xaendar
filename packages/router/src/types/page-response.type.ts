@@ -12,7 +12,8 @@ export type PageResponse = {
   status: number | undefined;
   /**
    * The headers of the response, over the ones of the routes shown: `set('cache-control', 'private')`,
-   * `append('set-cookie', …)` once per cookie, `append('vary', 'Cookie')`. The ones the entry set stay, and
+   * `append('set-cookie', …)` once per cookie, `append('vary', 'Cookie')`: those two add to the ones of the routes and
+   * of the entry, the fields of `Vary` united and each cookie kept. The other ones the entry set stay, and
    * `content-type` and `location`, which the server writes itself, are never sent from here.
    */
   readonly headers: Headers;
