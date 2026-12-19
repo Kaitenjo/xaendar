@@ -71,7 +71,7 @@
   },
   "guardContext": {
     "summary": "Crea il contesto con cui viene chiamata una guard o un preload, per la spec di uno solo di essi.",
-    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha tredici campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, un signal mai interrotto, nessuna request. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
+    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha tredici campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, sola tra le route corrispondenti, un signal mai interrotto, nessuna request né response. Un preload chiamato da solo riceve <a href=\"/it/reference/api/router-testing/preloadParent\"><code>preloadParent()</code></a> come secondo argomento. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
     "members": {
       "context": "<p>Ciò che la guard legge, ogni campo opzionale.</p>"
     },
@@ -80,6 +80,13 @@
         "title": "La spec di una guard",
         "body": "<p>La guard è chiamata come la chiama il router, con l’URL e una sessione di test.</p>"
       }
+    }
+  },
+  "preloadParent": {
+    "summary": "Crea il secondo argomento con cui viene chiamato un preload, per la spec di uno solo.",
+    "description": "<p>Un preload viene chiamato con il suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a> e con una funzione che restituisce ciò che hanno precaricato le route superiori. La sua spec lo chiama come fa il router: <code>await posts(guardContext({ url: '/users/42/posts' }), preloadParent({ user }))</code>. Senza argomento le route superiori non hanno precaricato nulla.</p>",
+    "members": {
+      "values": "<p>I valori delle route superiori, per chiave: nessuno per default.</p>"
     }
   },
   "checkRoutes": {

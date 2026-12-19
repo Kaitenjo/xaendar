@@ -355,6 +355,7 @@ class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index:
 startRouter(routes, options?: { url?, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
 // RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?), back(), settled()
 guardContext(context?: Partial<GuardContext>): GuardContext   // the context of a guard or preload called alone; path and query read from its url
+preloadParent(values?: Record<string, unknown>): () => Promise<Readonly<Record<string, unknown>>>   // the second argument of a preload called alone: preload(guardContext(...), preloadParent({ user }))
 checkRoutes(routes: readonly Route[]): RouteProblem[]   // { kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect', path, route, by?, message }
 checkLinks(routes: readonly Route[], targets: readonly string[]): DeadLink[]   // { kind: 'unmatched' | 'not-found' | 'redirect', target, path, message }: expect(checkLinks(routes, MENU.map(item => item.to))).toEqual([])
 ```

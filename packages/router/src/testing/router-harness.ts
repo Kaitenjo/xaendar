@@ -168,8 +168,27 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
 }
 
 /**
+ * Makes the second argument a preload is called with, for the spec of one alone: the function answering what the
+ * routes above it preloaded.
+ *
+ * @param values - The values of the routes above, by key: none by default.
+ * @returns The function, for `preload(guardContext(…), preloadParent(…))`.
+ *
+ * @example
+ * ```ts
+ * it('loads the posts of the user its parent preloaded', async () => {
+ *   expect(await posts(guardContext({ url: '/users/42/posts' }), preloadParent({ user: { id: 42 } }))).toHaveLength(3);
+ * });
+ * ```
+ */
+export function preloadParent(values: Readonly<Record<string, unknown>> = {}): () => Promise<Readonly<Record<string, unknown>>> {
+  return () => Promise.resolve(values);
+}
+
+/**
  * Makes the context a guard or a preload is called with, for the spec of one of them alone, without a router: what
- * is given replaces its defaults, and the path and the query are read from the `url` given.
+ * is given replaces its defaults, and the path and the query are read from the `url` given. A preload takes
+ * {@link preloadParent} as its second argument.
  *
  * @param context - What the guard reads: its `url` from the root of the application (`/` by default), the `params`,
  *   the `data`, the page left (`from`), the `navigationType` (`push` by default), its `route`, the `request` of the
@@ -186,6 +205,9 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
  */
 export function guardContext(context: Partial<GuardContext> = {}): GuardContext {
   const url = new URL(context.url ?? '/', 'http://localhost');
+  // the route given, or the default one, the very object `matches` holds: a spec of a guard reading the routes above
+  // gives them
+  const route = context.route ?? { path: url.pathname.slice(1) };
   return {
     path: url.pathname,
     params: {},
@@ -193,9 +215,8 @@ export function guardContext(context: Partial<GuardContext> = {}): GuardContext 
     data: undefined,
     from: { url: '/', path: '/', params: {} },
     navigationType: 'push',
-    route: { path: url.pathname.slice(1) },
-    // the route given, or the default one: a spec of a guard reading the routes above gives them
-    matches: [context.route ?? { path: url.pathname.slice(1) }],
+    route,
+    matches: [route],
     inject: ((token: never, injectOptions?: never) => inject(document, token, injectOptions)) as GuardInject,
     signal: new AbortController().signal,
     request: undefined,

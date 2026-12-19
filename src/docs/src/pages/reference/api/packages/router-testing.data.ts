@@ -100,6 +100,15 @@ export const ROUTER_TESTING_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'preloadParent',
+      kind: 'function',
+      signature: 'function preloadParent(values?: Readonly<Record<string, unknown>>): () => Promise<Readonly<Record<string, unknown>>>',
+      members: [
+        { name: 'values', group: 'parameters', signature: 'values: Readonly<Record<string, unknown>> = {}' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
       name: 'checkRoutes',
       kind: 'function',
       signature: 'function checkRoutes(routes: readonly Route[]): RouteProblem[]',

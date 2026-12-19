@@ -71,7 +71,7 @@
   },
   "guardContext": {
     "summary": "Makes the context a guard or a preload is called with, for the spec of one of them alone.",
-    "description": "<p>A guard is a plain function of its <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>: its spec needs no router, only that context, which has thirteen fields. What is given replaces the defaults, and the <code>path</code> and the <code>query</code> are read from the <code>url</code> given: <code>/</code> as URL, no parameter, no data, <code>/</code> as the page left, <code>push</code> as navigation type, a route of that path, alone among the routes matched, a signal never aborted, no request nor response. <code>inject</code> reads the root of the document by default (<code>provideRoot</code> in the spec); give a function answering the doubles to do without a root.</p>",
+    "description": "<p>A guard is a plain function of its <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>: its spec needs no router, only that context, which has thirteen fields. What is given replaces the defaults, and the <code>path</code> and the <code>query</code> are read from the <code>url</code> given: <code>/</code> as URL, no parameter, no data, <code>/</code> as the page left, <code>push</code> as navigation type, a route of that path, alone among the routes matched, a signal never aborted, no request nor response. A preload called alone takes <a href=\"/en/reference/api/router-testing/preloadParent\"><code>preloadParent()</code></a> as its second argument. <code>inject</code> reads the root of the document by default (<code>provideRoot</code> in the spec); give a function answering the doubles to do without a root.</p>",
     "members": {
       "context": "<p>What the guard reads, each field optional.</p>"
     },
@@ -80,6 +80,13 @@
         "title": "The spec of a guard",
         "body": "<p>The guard is called as the router calls it, with the URL and a session of the test.</p>"
       }
+    }
+  },
+  "preloadParent": {
+    "summary": "Makes the second argument a preload is called with, for the spec of one alone.",
+    "description": "<p>A preload is called with its <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> and a function answering what the routes above it preloaded. Its spec calls it as the router does: <code>await posts(guardContext({ url: '/users/42/posts' }), preloadParent({ user }))</code>. Without argument the routes above preloaded nothing.</p>",
+    "members": {
+      "values": "<p>The values of the routes above, by key: none by default.</p>"
     }
   },
   "checkRoutes": {

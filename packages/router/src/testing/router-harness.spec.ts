@@ -7,7 +7,7 @@ import { withGuards } from '../features/guards/guards.feature';
 import { Router } from '../models/router/router.model';
 import type { CanActivate } from '../types/guard.type';
 import type { Route } from '../types/route.type';
-import { guardContext, startRouter } from './index';
+import { guardContext, preloadParent, startRouter } from './index';
 
 const ORIGIN = location.origin;
 const SESSION = new DIToken<{ user: string | null }>('session');
@@ -138,10 +138,19 @@ describe('guardContext()', () => {
     expect(context).toMatchObject({ url: '/account/7?tab=a&tab=b#bio', path: '/account/7', params: {}, query: { tab: 'a' }, data: undefined, from: { url: '/', path: '/', params: {} }, navigationType: 'push', route: { path: 'account/7' }, request: undefined });
     expect(context.signal.aborted).toBe(false);
     expect(guardContext()).toMatchObject({ url: '/', path: '/', query: {}, route: { path: '' } });
+    // the route guarded is the very one of the routes matched
+    expect(context.matches).toEqual([context.route]);
+    expect(context.matches[0]).toBe(context.route);
+    expect(guardContext({ route: { path: 'x' }, matches: [] }).matches).toEqual([]);
 
     // the root of the document by default
     await provideRoot([{ token: SESSION, value: { user: 'ada' } }]);
     expect(signedIn(guardContext({ url: '/account' }))).toBe(true);
+  });
+
+  it('makes what a preload reads of the routes above it', async () => {
+    expect(await preloadParent()()).toEqual({});
+    expect(await preloadParent({ user: 'ada' })()).toEqual({ user: 'ada' });
   });
 
   it('takes what the spec gives instead', () => {
