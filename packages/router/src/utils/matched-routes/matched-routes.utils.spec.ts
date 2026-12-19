@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { withGuards } from '../../features/guards/guards.feature';
 import { startRouter } from '../../testing';
@@ -55,5 +55,30 @@ describe('matchedRoutes', () => {
 
     expect(await app.navigate('/broken/page')).toBe('error');
     expect(matchedRoutes(app.router).map(level => level.path)).toEqual(['/broken']);
+  });
+
+  it('gives a level the parameter of its own segments when a level below names one alike', async () => {
+    const table: Route[] = [{ path: 'users/:id', component: Page, title: ({ params }) => `User ${params['id']}`, children: [{ path: 'posts/:id', component: Page, title: ({ params }) => `Post ${params['id']}` }] }];
+    using app = await startRouter(table, { url: '/users/1/posts/2' });
+
+    expect(matchedRoutes(app.router).map(({ path, params, title }) => ({ path, params, title }))).toEqual([
+      { path: '/users/1', params: { id: '1' }, title: 'User 1' },
+      { path: '/users/1/posts/2', params: { id: '2' }, title: 'Post 2' }
+    ]);
+  });
+
+  it('calls no title function while an error page is shown: the values it reads were not preloaded', async () => {
+    const title = vi.fn(({ preloaded }: { preloaded: Readonly<Record<string, unknown>> }) => (preloaded['user'] as { name: string }).name);
+    const table: Route[] = [
+      { path: '', component: Page },
+      { path: 'users/:id', component: Page, title, preload: { user: () => ({ name: 'Ada' }) }, children: [
+        { path: 'edit', component: Page, title: 'Edit', errorComponent: ErrorPage, preload: { form: () => { throw new Error('down'); } } }
+      ] }
+    ];
+    using app = await startRouter(table, { features: [withGuards()] });
+
+    expect(await app.navigate('/users/1/edit')).toBe('error');
+    expect(matchedRoutes(app.router).map(level => level.title)).toEqual([undefined, 'Edit']);
+    expect(title).not.toHaveBeenCalled();
   });
 });

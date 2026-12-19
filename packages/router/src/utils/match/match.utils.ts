@@ -243,7 +243,7 @@ function matchSegments(routeSegments: readonly string[], segments: readonly stri
  * @param segment - The segment.
  * @returns The decoded segment.
  */
-function decode(segment: string): string {
+export function decode(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {

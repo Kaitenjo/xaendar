@@ -450,9 +450,9 @@
     "members": {
       "route": "<p>La route, come scritta nella tabella: il suo <code>meta</code> si legge da lì.</p>",
       "path": "<p>Il path fino alla route, dalla root dell’applicazione, come lo scrive l’URL (<code>/teams/a%20b</code>): ciò che accetta un link a quel livello, <code>router.href(path)</code> o il <code>to</code> di <code>@@routerLink</code>. Una route senza segmento ha il path del genitore.</p>",
-      "params": "<p>I parametri della route e delle route superiori, decodificati; mai quelli delle route sottostanti.</p>",
+      "params": "<p>I parametri della route e delle route superiori, decodificati; mai quelli delle route sottostanti: quando una route sottostante dà lo stesso nome a un parametro, il livello tiene il valore del proprio segmento, mentre <code>router.params()</code> contiene quello più interno.</p>",
       "preloaded": "<p>I valori precaricati dalla route stessa, per chiave: un record vuoto senza <code>preload</code>.</p>",
-      "title": "<p>Il titolo dichiarato dalla route; una funzione viene chiamata con i parametri del livello, la query e i valori precaricati fino a esso. <code>undefined</code> per una route senza <code>title</code>, e mai passato per il template di <code>withTitle()</code>.</p>"
+      "title": "<p>Il titolo dichiarato dalla route; una funzione viene chiamata con i parametri del livello, la query e i valori precaricati fino a esso. <code>undefined</code> per una route senza <code>title</code> e, mentre è mostrata una pagina d’errore, per un titolo che è una funzione (i valori che legge non sono stati precaricati), come <code>router.title()</code>; mai passato per il template di <code>withTitle()</code>.</p>"
     }
   },
   "prefetch": {

@@ -450,9 +450,9 @@
     "members": {
       "route": "<p>The route, as written in the table: its <code>meta</code> is read from it.</p>",
       "path": "<p>The path down to the route, from the root of the application, as the URL writes it (<code>/teams/a%20b</code>): what a link to that level takes, <code>router.href(path)</code> or the <code>to</code> of <code>@@routerLink</code>. A route without segment has the path of its parent.</p>",
-      "params": "<p>The parameters of the route and of the routes above it, decoded; never the ones of the routes below.</p>",
+      "params": "<p>The parameters of the route and of the routes above it, decoded; never the ones of the routes below: when a route below names a parameter alike, the level keeps the value of its own segment, where <code>router.params()</code> holds the innermost one.</p>",
       "preloaded": "<p>The values the route itself preloaded, by key: an empty record without <code>preload</code>.</p>",
-      "title": "<p>The title the route declares; a function is called with the parameters of the level, the query, and the values preloaded down to it. <code>undefined</code> for a route without <code>title</code>, and never passed through the template of <code>withTitle()</code>.</p>"
+      "title": "<p>The title the route declares; a function is called with the parameters of the level, the query, and the values preloaded down to it. <code>undefined</code> for a route without <code>title</code> and, while an error page is shown, for a title that is a function (the values it reads were not preloaded), as <code>router.title()</code>; never passed through the template of <code>withTitle()</code>.</p>"
     }
   },
   "prefetch": {

@@ -263,6 +263,7 @@ Functions of the package, bundled only when imported. Never `history.back()` beh
 matchedRoutes(router: Router): readonly MatchedRoute[]   // outermost first; reactive on the navigations, a new list each time
 type MatchedRoute = { route: Route; path: string; params: Readonly<Record<string, string>>; preloaded: Readonly<Record<string, unknown>>; title: string | undefined }
 protected get crumbs() { return matchedRoutes(this.router).filter(level => level.title !== undefined); }
+// params: of the level's own segments (a name repeated below keeps its value here); a function title is undefined while an error page is shown
 // template: @for (crumb of crumbs; track crumb.path) { <a @@routerLink(to="{crumb.path}" exact="{true}")>{crumb.title}</a> }
 ```
 

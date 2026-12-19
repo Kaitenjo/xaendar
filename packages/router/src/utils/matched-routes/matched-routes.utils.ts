@@ -1,5 +1,6 @@
 import { SHOWN, type Router } from '../../models/router/router.model';
 import type { Route } from '../../types/route.type';
+import { decode } from '../match/match.utils';
 
 /**
  * A route of the page shown, with what its level of the URL gives: see {@link matchedRoutes}.
@@ -15,7 +16,8 @@ export type MatchedRoute = {
    */
   readonly path: string;
   /**
-   * The parameters of the route and of the routes above it, decoded.
+   * The parameters of the route and of the routes above it, decoded: for a name several levels give, the value of the
+   * closest one down to the route (`router.params()` holds the innermost one).
    */
   readonly params: Readonly<Record<string, string>>;
   /**
@@ -24,7 +26,8 @@ export type MatchedRoute = {
   readonly preloaded: Readonly<Record<string, unknown>>;
   /**
    * The title the route declares, the one a function gives from the parameters and the values down to it:
-   * `undefined` for a route without `title`.
+   * `undefined` for a route without `title` and, while an error page is shown, for a title that is a function (the
+   * values it reads were not preloaded), as `router.title()`.
    */
   readonly title: string | undefined;
 };
@@ -53,27 +56,29 @@ const NONE: Readonly<Record<string, unknown>> = /* @__PURE__ */ Object.freeze({}
  * ```
  */
 export function matchedRoutes(router: Router): readonly MatchedRoute[] {
-  const { path, match, preloads } = router[SHOWN]();
+  const { path, match, preloads, failure } = router[SHOWN]();
   const segments = path.split('/').filter(Boolean);
   let taken = 0;
-  let names: string[] = [];
+  // no prototype, as `router.params()`: a parameter named as a member of `Object.prototype` is a value
+  let params = Object.create(null) as Record<string, string>;
   let merged = NONE;
   return match.records.map(record => {
     const { route } = record;
+    // one record per level, the parameters of the levels above copied: read from its own segments of the path, since
+    // the parameters of the match hold, for a name given twice, the innermost value only
+    params = Object.assign(Object.create(null), params) as Record<string, string>;
     for (const segment of record.segments) {
-      // the rest of the path for `**`
-      taken = segment === '**' ? segments.length : taken + 1;
-      if (segment.charCodeAt(0) === 58 /* : */) {
-        names = [...names, segment.slice(1)];
-      } else if (segment === '**') {
-        names = [...names, segment];
-      }
-    }
+      if (segment === '**') {
+        // the rest of the path
+        params[segment] = segments.slice(taken).map(decode).join('/');
+        taken = segments.length;
+      } else {
+        if (segment.charCodeAt(0) === 58 /* : */) {
+          params[segment.slice(1)] = decode(segments[taken]);
+        }
 
-    // no prototype, as `router.params()`: a parameter named as a member of `Object.prototype` is a value
-    const params = Object.create(null) as Record<string, string>;
-    for (const name of names) {
-      params[name] = match.params[name];
+        taken++;
+      }
     }
 
     const preloaded = preloads.get(record) ?? NONE;
@@ -87,7 +92,7 @@ export function matchedRoutes(router: Router): readonly MatchedRoute[] {
       path: `/${segments.slice(0, taken).join('/')}`,
       params,
       preloaded,
-      title: typeof title === 'function' ? title({ params, query: router.query(), preloaded: merged }) : title
+      title: typeof title !== 'function' ? title : failure ? undefined : title({ params, query: router.query(), preloaded: merged })
     };
   });
 }
