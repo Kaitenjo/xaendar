@@ -28,11 +28,11 @@ export class UserCardComponent extends CustomElement {
 export const GENERATED_ROUTE: SourceFile = {
   name: 'generated-route.ts',
   lang: 'ts',
-  code: `// src/app.routes.ts, after xd g p user-page --route users/:id
+  code: `// src/app.routes.ts, after xd g p user-list --route admin/users
 import { defineRoutes } from '@xaendar/router';
 
 export const routes = defineRoutes([
-  { path: 'users/:id', load: async () => (await import('./pages/user-page/user-page.xd.component')).UserPageComponent },
+  { path: 'admin/users', load: async () => (await import('./pages/user-list/user-list.xd.component')).UserListComponent },
   { path: '', load: async () => (await import('./pages/home-page/home-page.xd.component')).HomePageComponent }
 ]);`
 };

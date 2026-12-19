@@ -57,11 +57,60 @@ export const routes = defineRoutes([
   it('takes the path of the route given, without its leading slashes, and a name without the -page ending as it is', () => {
     const table = createProject();
 
-    generatePage('user-detail', { route: '/users/:id' });
+    generatePage('user-list', { route: '/admin/users' });
     generatePage('about-us', {});
 
-    expect(readFileSync(table, 'utf8')).toContain('{ path: \'users/:id\', load: async () => (await import(\'./pages/user-detail/user-detail.xd.component\')).UserDetailComponent },');
+    expect(readFileSync(table, 'utf8')).toContain('{ path: \'admin/users\', load: async () => (await import(\'./pages/user-list/user-list.xd.component\')).UserListComponent },');
     expect(readFileSync(table, 'utf8')).toContain('{ path: \'about-us\', load:');
+  });
+
+  it.each([['users/:id'], ['**'], ['docs/**']])('prints the route "%s", which written first would hide the routes after it', route => {
+    const table = createProject();
+    const content = readFileSync(table, 'utf8');
+
+    generatePage('user-page', { route });
+
+    expect(readFileSync(table, 'utf8')).toBe(content);
+    expect(existsSync(join(dir, 'src', 'pages', 'user-page'))).toBe(true);
+    expect(log).toContain(`Written first, "${route}" would hide the routes after it: add it to ${join('src', 'app.routes.ts')} yourself, after the routes it must not take,`);
+    expect(log).toContain(`{ path: '${route}', load: async () => (await import('./pages/user-page/user-page.xd.component')).UserPageComponent }`);
+  });
+
+  it('writes the route in the table exported as routes, among several', () => {
+    const table = createProject('const admin = defineRoutes([{ path: \'roles\' }]);\n\nexport const routes: readonly Route[] = defineRoutes([\n  { path: \'admin\', children: admin }\n]);\n');
+
+    generatePage('users-page', {});
+
+    expect(readFileSync(table, 'utf8')).toBe('const admin = defineRoutes([{ path: \'roles\' }]);\n\nexport const routes: readonly Route[] = defineRoutes([\n'
+      + '  { path: \'users\', load: async () => (await import(\'./pages/users-page/users-page.xd.component\')).UsersPageComponent },\n  { path: \'admin\', children: admin }\n]);\n');
+  });
+
+  it('prints the route when the file holds several tables and none exported as routes', () => {
+    const content = 'const admin = defineRoutes([]);\nexport const table = defineRoutes([]);\n';
+    const table = createProject(content);
+
+    generatePage('users-page', {});
+
+    expect(readFileSync(table, 'utf8')).toBe(content);
+    expect(log).toContain('holds no defineRoutes([...]), or several: add the route to its table yourself,');
+  });
+
+  it('finds the page a table declares with other quotes', () => {
+    const content = 'export const routes = defineRoutes([{ path: "users", load: () => import("./pages/users-page/users-page.xd.component") }]);';
+    const table = createProject(content);
+
+    generatePage('users-page', {});
+
+    expect(readFileSync(table, 'utf8')).toBe(content);
+    expect(log).toContain('declares the page already: left as it is');
+  });
+
+  it('imports a page of a folder whose name starts with a dot as a relative module', () => {
+    const table = createProject();
+
+    generatePage('draft-page', { path: join(dir, 'src', '.drafts') });
+
+    expect(readFileSync(table, 'utf8')).toContain('import(\'./.drafts/draft-page/draft-page.xd.component\')');
   });
 
   it('writes the only route of an empty table without a comma', () => {
@@ -126,7 +175,7 @@ export const routes = defineRoutes([
     generatePage('users-page', {});
 
     expect(readFileSync(table, 'utf8')).toBe(content);
-    expect(log).toContain('holds no defineRoutes([...]): add the route to its table yourself,');
+    expect(log).toContain('holds no defineRoutes([...]), or several: add the route to its table yourself,');
     expect(log).toContain('{ path: \'users\', load: async () => (await import(\'./pages/users-page/users-page.xd.component\')).UsersPageComponent }');
   });
 
