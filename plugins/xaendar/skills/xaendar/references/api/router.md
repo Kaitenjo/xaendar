@@ -293,7 +293,7 @@ isNotFound(error: unknown): error is NotFoundError
 - A guard (`canMatch`, `canActivate`), a preload or a `load` throwing shows the `errorComponent` of that route, else of the closest route holding it declaring one, else the one of `withErrorComponent()`: in place of the route's element (a route without `component` shows it in its children's outlet), at the URL of the navigation, which resolves `'error'`. `router.matches()` ends with the route declaring it (empty for the one of `withErrorComponent()`), `router.preloaded()` is empty, the routes nested below show nothing.
 - The error page reads `router.error()` in its template, `isNotFound(router.error())` for a missing resource; a retry is `router.navigate(router.url(), { force: true })` (every navigation after an error page runs the guards and preloads again; each failure creates a new element).
 - Without any `errorComponent`, the failure rejects as before. The error of a `canDeactivate` (the page left) always rejects; redirects in a loop use only the page of `withErrorComponent()`.
-- `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route.
+- `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route: without one the outlets show nothing there, and the dev server warns in the console (`no route matches "/abuot"`).
 
 ```ts
 { path: 'users/:id', component: UserPage, errorComponent: UserErrorPage,

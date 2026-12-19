@@ -86,6 +86,10 @@ describe('the bundle of @xaendar/router', () => {
     expect(found(await bundle(application(), true, true), SERVER_CODE)).toEqual(['ServedRouter', '_startOnServer', '_respond']);
   });
 
+  it('leaves the warnings of the development out of a build for production', async () => {
+    expect(found(await bundle(application('withGuards()')), ['no route matches', 'warnUnmatched'])).toEqual([]);
+  });
+
   it('leaves the reading of what the server decided out of an application not rendered on the server', async () => {
     const guarded = application('withGuards()');
     expect(found(await bundle(guarded, false, false), HYDRATION_CODE)).toEqual([]);

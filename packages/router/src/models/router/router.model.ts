@@ -18,6 +18,7 @@ import type { RouteMatch } from '../../types/route-match.type';
 import type { PageResponse } from '../../types/page-response.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 
 /**
  * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
@@ -1542,6 +1543,11 @@ export class Router {
     const path = this._pathOf(url) ?? '/';
     let match = guarded?.match ?? matchRoutes(this._records, path);
     let failure = guarded?.failure;
+    // a table without guards: the one with guards tells it when it matches
+    if (DEV && !guarded && !match.records.length && !this._server && this._pathOf(url) !== undefined) {
+      warnUnmatched(path);
+    }
+
     // the route declaring the error page shows it, not its element
     const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
     const previous = this._state.get();

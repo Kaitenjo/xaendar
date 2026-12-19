@@ -2656,7 +2656,8 @@
           "li2": "the paths of nested routes are relative to their parent; a route with nested routes also matches alone, its outlet then empty, unless a nested route has the path <code>''</code>;",
           "li3": "a route with <code>load</code> imports its page the first time it matches: the navigation ends once the module is there, and the outlet shows the previous page until then;",
           "li4": "a route with neither <code>component</code> nor <code>load</code> only groups its nested routes under a prefix: they are shown by the outlet of its depth.",
-          "p2": "The element of a route with nested routes holds an outlet of its own: it stays while the path stays below its route, and only its outlet changes."
+          "p2": "The element of a route with nested routes holds an outlet of its own: it stays while the path stays below its route, and only its outlet changes.",
+          "p3": "A path no route matches shows nothing: the dev server warns about it in the console, and a last route <code>{ path: '**', component: NotFoundPage }</code> shows a page there."
         },
         "reading": {
           "title": "Reading the URL",

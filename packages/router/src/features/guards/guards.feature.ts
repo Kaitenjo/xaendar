@@ -8,6 +8,7 @@ import type { RouteMatch } from '../../types/route-match.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
+import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
@@ -640,6 +641,10 @@ function guarded(Base: typeof Router): typeof Router {
       return andThen(matched, match => {
         if (match instanceof Redirection) {
           return this._redirect(run, url, data, match.target, match.static, match.status);
+        }
+
+        if (DEV && match === NO_MATCH && !this._server) {
+          warnUnmatched(path);
         }
 
         const { records, params } = match;

@@ -2656,7 +2656,8 @@
           "li2": "i percorsi delle route annidate sono relativi al loro genitore; una route con route annidate corrisponde anche da sola, con il suo outlet allora vuoto, a meno che una route annidata abbia il percorso <code>''</code>;",
           "li3": "una route con <code>load</code> importa la sua pagina la prima volta che corrisponde: la navigazione termina quando il modulo è arrivato, e l’outlet mostra la pagina precedente fino ad allora;",
           "li4": "una route senza <code>component</code> né <code>load</code> raggruppa soltanto le sue route annidate sotto un prefisso: sono mostrate dall’outlet della sua profondità.",
-          "p2": "L’elemento di una route con route annidate contiene un outlet proprio: resta finché il percorso rimane sotto la sua route, e cambia solo il suo outlet."
+          "p2": "L’elemento di una route con route annidate contiene un outlet proprio: resta finché il percorso rimane sotto la sua route, e cambia solo il suo outlet.",
+          "p3": "Un path a cui nessuna route corrisponde non mostra nulla: il dev server lo segnala in console, e un’ultima route <code>{ path: '**', component: NotFoundPage }</code> mostra lì una pagina."
         },
         "reading": {
           "title": "Leggere l’URL",
