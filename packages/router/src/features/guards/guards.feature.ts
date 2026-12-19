@@ -43,6 +43,21 @@ type Prefetched = {
 };
 
 /**
+ * Lists the routes leading to a record, from the root of the table to its own.
+ *
+ * @param record - The record.
+ * @returns The routes, the outermost first.
+ */
+function routesTo(record: RouteRecord): readonly Route[] {
+  const routes: Route[] = [];
+  for (let current: RouteRecord | undefined = record; current; current = current.parent) {
+    routes.unshift(current.route);
+  }
+
+  return routes;
+}
+
+/**
  * Counts the routes a match shares with the page shown, from the root: the ones whose elements stay.
  *
  * @param match - The match.
@@ -101,7 +116,7 @@ function guarded(Base: typeof Router): typeof Router {
         const context = this._context(run, url, path, undefined);
         const match = matchGuarded(this._records, path) as RouteMatch;
         const first = sharedRecords(match, from);
-        const values = Promise.resolve(attempt(() => this._preload(run, match, first, url.search, record => context(record.route, match.params))));
+        const values = Promise.resolve(attempt(() => this._preload(run, match, first, url.search, record => context(record, match.params, match.records))));
         // a navigation taking them calls the preloads itself when they failed
         values.catch(ignore);
         prefetched.set(key, entry = { state: from, time: performance.now(), match, values });
@@ -502,12 +517,14 @@ function guarded(Base: typeof Router): typeof Router {
      * @param data - The data of its entry.
      * @returns Makes the context of a route, given the parameters matched.
      */
-    protected _context(run: Run, url: URL, path: string, data: unknown): (route: Route, params: Readonly<Record<string, string>>) => GuardContext {
+    protected _context(run: Run, url: URL, path: string, data: unknown): (record: RouteRecord, params: Readonly<Record<string, string>>, matched?: readonly RouteRecord[]) => GuardContext {
       const { from } = run;
       let target: string | undefined;
       let query: Readonly<Record<string, string>>;
       let left: GuardContext['from'];
-      return (route, params) => ({
+      let routes: readonly Route[] | undefined;
+      let routed: readonly RouteRecord[] | RouteRecord | undefined;
+      return (record, params, matched) => ({
         url: target ??= path + url.search + url.hash,
         path,
         params,
@@ -515,7 +532,16 @@ function guarded(Base: typeof Router): typeof Router {
         data,
         from: left ??= { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
         navigationType: run.type,
-        route,
+        route: record.route,
+        // read by few guards: made when asked for, once for the guards of a match
+        get matches(): readonly Route[] {
+          if (routed !== (matched ?? record)) {
+            routed = matched ?? record;
+            routes = matched ? matched.map(one => one.route) : routesTo(record);
+          }
+
+          return routes!;
+        },
         inject: this._inject,
         signal: run.signal,
         request: this._server?.request,
@@ -543,7 +569,7 @@ function guarded(Base: typeof Router): typeof Router {
       const pending = this._begin(url, 'reload');
       const run = this._run('reload', true, controller.signal);
       const context = this._context(run, url, from.path, from.data);
-      const loaded = attempt(() => this._preload(run, from.match, 0, from.search, record => context(record.route, from.match.params)));
+      const loaded = attempt(() => this._preload(run, from.match, 0, from.search, record => context(record, from.match.params, from.match.records)));
       return new Promise<NavigationOutcome>((resolve, reject) => {
         // a navigation, another refresh or `cancel` ends it at once, whatever its preloads still wait for
         controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
@@ -610,7 +636,7 @@ function guarded(Base: typeof Router): typeof Router {
       const context = this._context(run, url, path, data);
       const shown = path + url.search + url.hash;
       // the same path is the same match: no route is tried again
-      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record.route, params)))), run.signal)));
+      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal)));
       return andThen(matched, match => {
         if (match instanceof Redirection) {
           return this._redirect(run, url, data, match.target, match.static, match.status);
@@ -626,7 +652,7 @@ function guarded(Base: typeof Router): typeof Router {
           if (record.canDeactivate.length && !run.deactivated.has(record)) {
             for (const guard of record.canDeactivate) {
               // a guard redirecting lets the route go: the redirect leaves it too
-              checks.push(() => andThen(this._call('canDeactivate', record, shown, () => guard(this[ELEMENTS].get(record), context(record.route, params))), answer => {
+              checks.push(() => andThen(this._call('canDeactivate', record, shown, () => guard(this[ELEMENTS].get(record), context(record, params, records))), answer => {
                 if (typeof answer !== 'boolean') {
                   run.deactivated.add(record);
                 }
@@ -645,13 +671,13 @@ function guarded(Base: typeof Router): typeof Router {
         for (let i = first; i < records.length; i++) {
           const record = records[i];
           for (const guard of record.canActivate) {
-            checks.push(() => blame(record, params, () => this._call('canActivate', record, shown, () => guard(context(record.route, params)))));
+            checks.push(() => blame(record, params, () => this._call('canActivate', record, shown, () => guard(context(record, params, records)))));
           }
         }
 
         return andThen(this._sequence(checks, run.signal), answer => {
           if (answer === true) {
-            const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, first, url.search, (record: RouteRecord) => context(record.route, params));
+            const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, first, url.search, (record: RouteRecord) => context(record, params, records));
             // what `prefetch()` preloaded for this URL from this page, unless the navigation carries what the preloads
             // would read (its data) or asks for them again (`force`, a reload)
             const key = path + url.search;

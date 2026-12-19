@@ -72,6 +72,7 @@ type GuardContext = {
   readonly route: Route;                                   // the route the guard is declared on
   readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers
   readonly signal: AbortSignal;                            // aborted when a newer navigation supersedes this one
+  readonly matches: readonly Route[];                      // the routes the destination matches, outermost first (a canMatch: down to its route): a layout's guard reads the meta of the pages below
   readonly request: Request | undefined;                   // on the server, the request rendered (renderPage's options.request); undefined in the browser
   readonly response: PageResponse | undefined;             // on the server, the response of the page: { status: number | undefined, readonly headers: Headers }; undefined in the browser
 }

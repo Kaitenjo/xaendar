@@ -395,6 +395,7 @@ export const ROUTER_API: ApiPackage = {
         '  };',
         '  readonly navigationType: NavigationType | \'initial\';',
         '  readonly route: Route;',
+        '  readonly matches: readonly Route[];',
         '  readonly inject: GuardInject;',
         '  readonly signal: AbortSignal;',
         '  readonly request: Request | undefined;',
@@ -441,6 +442,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'route',
           group: 'properties',
           signature: 'readonly route: Route'
+        },
+        {
+          name: 'matches',
+          group: 'properties',
+          signature: 'readonly matches: readonly Route[]'
         },
         {
           name: 'inject',

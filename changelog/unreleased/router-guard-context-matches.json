@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "A `GuardContext` holds `matches`, the routes the destination matches, outermost first: one guard on the route of a layout checks what the pages below it ask for in their `meta` (`matches.every(route => !route.meta?.role || session.has(route.meta.role))`), instead of one guard per page.",
+  "it": "Un `GuardContext` contiene `matches`, le route a cui corrisponde la destinazione, dalla più esterna: una sola guard sulla route di un layout verifica ciò che le pagine sottostanti chiedono nel loro `meta` (`matches.every(route => !route.meta?.role || session.has(route.meta.role))`), invece di una guard per pagina."
+}

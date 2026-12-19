@@ -125,6 +125,19 @@ export type GuardContext = {
    */
   readonly route: Route;
   /**
+   * The routes the destination matches, the outermost first, as `router.matches()` will give them: one guard of a
+   * layout reads there what its nested routes ask for (their `meta`). In a `canMatch`, whose routes below are not
+   * matched yet, the routes down to the guarded one.
+   *
+   * @example
+   * ```ts
+   * // on the route of the layout: every page below it tells the role it needs in its meta
+   * const allowed: CanActivate = ({ matches, inject }) =>
+   *   matches.every(route => !route.meta?.role || inject(Session).has(route.meta.role)) || '/forbidden';
+   * ```
+   */
+  readonly matches: readonly Route[];
+  /**
    * Injects a value the root of the document gives, at any time, after an `await` too: `inject(token)` from
    * `@xaendar/di` works only while a provider creates a value.
    */

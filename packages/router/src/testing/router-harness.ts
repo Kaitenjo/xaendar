@@ -194,6 +194,8 @@ export function guardContext(context: Partial<GuardContext> = {}): GuardContext 
     from: { url: '/', path: '/', params: {} },
     navigationType: 'push',
     route: { path: url.pathname.slice(1) },
+    // the route given, or the default one: a spec of a guard reading the routes above gives them
+    matches: [context.route ?? { path: url.pathname.slice(1) }],
     inject: ((token: never, injectOptions?: never) => inject(document, token, injectOptions)) as GuardInject,
     signal: new AbortController().signal,
     request: undefined,
