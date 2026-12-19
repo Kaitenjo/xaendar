@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The plugin knows how to route a site with the language first in the path (`/en/about`): a `:lang` route, the redirect of the URL without prefix, the head of each language and its prerender.",
+  "it": "Il plugin sa come instradare un sito con la lingua per prima nel path (`/en/about`): una route `:lang`, il redirect dell'URL senza prefisso, l'head di ogni lingua e il suo prerender."
+}

@@ -124,7 +124,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    (`#/…`) and `/` redirected by an inline script, Cloudflare serving the paths (`drop-trailing-slash`, `404-page`).
    The mini-router page `patterns/routing` is removed.
 
-8. ☐ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
+8. ☑ What a comparison with the routers of the other frameworks left (2026-12-18), by priority; each one a feature
    or a field read only by the feature it belongs to, nothing added to the base class unless stated:
    - **High.** ☑ Preloads depending on the query (`preloadOn` of a route: the keys its preloads read, or `true`, run
      again when they change, its element kept and no guard called). ☑ Running the
@@ -148,7 +148,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
      routing in `xd new` (`--routing`); ☑ a redirect manifest for the host (`ssr.redirects`) and a sitemap (`ssr.sitemap`) from `xd prerender`; ☑ a testing harness over
      `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
-     guard); a recipe or helpers for the language prefix (the docs site wrote its own: `core/routes`); ☑ a trace of
+     guard); ☑ a recipe for the language prefix (the Router guide of the site, the Routing patterns of the plugin: no helper, a
+     `:lang` route, a guard and `withHead` are enough); ☑ a trace of
      what the guards decide (`withGuardTrace()`).
    - **Left out**, with what an application writes instead: named, auxiliary, parallel and intercepted outlets (a
      query parameter and an `@if`); lazy nested tables (the table is small data, a guard or a preload imports its

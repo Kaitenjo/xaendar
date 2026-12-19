@@ -162,6 +162,24 @@ export const routes = defineRoutes([
 ]);
 ```
 
+- A language in the path (`/en/about`, `/it/about`): one `:lang` route holding the pages written once, its `canMatch` refusing what is no language (and loading its texts); the URL without prefix redirects from a `canActivate` reading `context.request?.headers.get('accept-language')` on the server, `navigator.languages` in the browser; `withHead` gives `lang`, the canonical and one `alternate` per language; links read `router.params().lang`; `prerenderParams` fills every `/:lang/...` pattern once per language, and the `**` nested in `:lang` gives each its `404.html`:
+
+```ts
+const LANGS = ['en', 'it'] as const;
+const isLang = (value: string | undefined): value is typeof LANGS[number] => LANGS.includes(value as never);
+const preferred = ({ request }: GuardContext) =>
+  (request?.headers.get('accept-language')?.split(',') ?? (import.meta.env.SSR ? [] : navigator.languages))
+    .map(tag => tag.trim().slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
+
+export const routes = defineRoutes([
+  { path: '', canActivate: [context => `/${preferred(context)}`] },
+  { path: ':lang', canMatch: [({ params }) => isLang(params.lang)], children: pages }, // pages ends with its own '**'
+  { path: '**', component: NotFoundPage, status: 404 }
+]);
+const langs = () => LANGS.map(lang => ({ lang }));
+export const prerenderParams = { '/:lang': langs, '/:lang/about': langs };
+```
+
 - Head and scroll: `withHead(context => …)` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
 - On the server the outlet renders the page of the URL, with its status, title and head (ssr.md); `xd prerender` with `"prerender": true` writes every route, `prerenderParams` filling the `:name` segments. A guard loading data for the page (texts, a module) does not run again in the browser for the first URL, which reuses what the server decided: load what the first page reads before `provideRoot`. A page reading `window`, `document` or the layout in `onInit` goes in a `@client` block.
 - Specs: `installFakeNavigation(url)` of `@xaendar/router/testing` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes, withGuards()), …])` and `router.navigate(…)`.
