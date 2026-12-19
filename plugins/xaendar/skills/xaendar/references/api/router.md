@@ -23,6 +23,7 @@ type ViewRoute = {
   readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
   readonly headers?: Readonly<Record<string, string>>;     // response headers on the server ('Cache-Control'), the innermost route winning
   readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
+  readonly prerender?: boolean;                            // false: xd prerender ("prerender": true) leaves the route and its nested routes out; on a redirect route too
 };
 type RedirectRoute = {
   readonly path: string;

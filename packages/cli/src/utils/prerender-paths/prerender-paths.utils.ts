@@ -27,7 +27,7 @@ export type PrerenderPaths = {
 /**
  * A route of the table, as `@xaendar/router` declares it: read structurally, since the CLI never imports the router.
  */
-type TableRoute = { readonly path?: unknown, readonly children?: unknown };
+type TableRoute = { readonly path?: unknown, readonly children?: unknown, readonly prerender?: unknown };
 
 /**
  * Gives the paths of the pages of a route table of `@xaendar/router` to prerender: the path of every route (a route with
@@ -110,8 +110,9 @@ async function fillPattern(segments: readonly string[], params: PrerenderParams,
  */
 function collectPatterns(routes: readonly unknown[], prefix: readonly string[], patterns: string[][], notFound: string[][]): void {
   for (const route of routes) {
-    const { path, children } = (route ?? {}) as TableRoute;
-    if (typeof path !== 'string') {
+    const { path, children, prerender } = (route ?? {}) as TableRoute;
+    // A route asking to be left out goes with the routes nested in it
+    if (typeof path !== 'string' || prerender === false) {
       continue;
     }
 

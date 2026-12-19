@@ -36,6 +36,19 @@ describe('findPrerenderPaths()', () => {
   });
 });
 
+describe('the routes asking to be left out', () => {
+  it('leaves out a route with prerender false, the routes nested in it and its ** route', async () => {
+    const routes = [
+      { path: '', prerender: true },
+      { path: 'account', prerender: false, children: [{ path: 'orders' }, { path: '**' }] },
+      { path: 'legacy', redirectTo: '/', prerender: false },
+      { path: 'shop', children: [{ path: 'cart', prerender: false }, { path: 'list' }] },
+      { path: '**', prerender: false }
+    ];
+    expect(await findPrerenderPaths(routes, {})).toEqual({ paths: ['/', '/shop', '/shop/list'], skipped: [], notFound: [] });
+  });
+});
+
 describe('the paths holding a ** route', () => {
   it('fills the patterns holding one, each path once, the root as an empty path', async () => {
     const routes = [

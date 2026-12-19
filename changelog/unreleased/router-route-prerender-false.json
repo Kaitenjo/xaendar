@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "cli"
+  ],
+  "en": "A route with `prerender: false` is left out, with the routes nested in it, of the pages `xd prerender` writes when it reads the table (`\"prerender\": true`): the pages of a signed-in user stay rendered on request.",
+  "it": "Una route con `prerender: false` viene lasciata fuori, con le route annidate, dalle pagine che `xd prerender` scrive quando legge la tabella (`\"prerender\": true`): le pagine di un utente autenticato restano renderizzate su richiesta."
+}

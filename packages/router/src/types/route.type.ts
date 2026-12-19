@@ -36,6 +36,12 @@ type RouteBase = {
    * making the router try the routes after this one.
    */
   readonly canMatch?: readonly CanMatch[];
+  /**
+   * `false` leaves the route, and the routes nested in it, out of the pages `xd prerender` writes when it reads the
+   * table (`"prerender": true` in `xaendar.json`): a page of the signed-in user, a redirect the host should not
+   * answer. The router never reads it.
+   */
+  readonly prerender?: boolean;
 };
 
 /**

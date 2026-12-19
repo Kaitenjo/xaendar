@@ -207,6 +207,7 @@ export const ROUTER_API: ApiPackage = {
         'type ViewRoute = {',
         '  readonly path: string;',
         '  readonly canMatch?: readonly CanMatch[];',
+        '  readonly prerender?: boolean;',
         '  readonly component?: CustomElementConstructor;',
         '  readonly load?: () => Promise<CustomElementConstructor>;',
         '  readonly children?: readonly Route[];',
@@ -232,6 +233,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'canMatch',
           group: 'properties',
           signature: 'readonly canMatch?: readonly CanMatch[]'
+        },
+        {
+          name: 'prerender',
+          group: 'properties',
+          signature: 'readonly prerender?: boolean'
         },
         {
           name: 'component',
@@ -310,6 +316,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly path: string;',
         '  readonly canMatch?: readonly CanMatch[];',
         '  readonly redirectTo: string;',
+        '  readonly prerender?: boolean;',
         '  readonly component?: never;',
         '  readonly load?: never;',
         '  readonly children?: never;',
@@ -334,6 +341,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'canMatch',
           group: 'properties',
           signature: 'readonly canMatch?: readonly CanMatch[]'
+        },
+        {
+          name: 'prerender',
+          group: 'properties',
+          signature: 'readonly prerender?: boolean'
         },
         {
           name: 'redirectTo',
