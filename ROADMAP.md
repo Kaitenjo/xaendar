@@ -144,8 +144,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      changes when the tab closes (a recipe over `beforeunload` in the guide and the plugin); a richer head (☑ `dir`, ☑ the error given to `withHead()` for the `robots` of an error page, ☑ JSON-LD,
      ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
      (`canGoBack(router)` within the base, `back(router, fallback)`).
-   - **Out of the runtime.** Checking the table in development or at build time (routes no path reaches after a
-     `**`, the same path twice), with the lint rules of item 16; `xd generate` for routes, pages and guards, and
+   - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); `xd generate` for routes, pages and guards, and
      routing in `xd new`; a redirect manifest for the host and a sitemap from `xd prerender`; a testing harness over
      `FakeNavigation` (a route mounted with its providers, navigating and waiting, a `GuardContext` for the spec of a
      guard); a recipe or helpers for the language prefix (the docs site wrote its own: `core/routes`); a trace of

@@ -32,6 +32,30 @@
       "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"
     }
   },
+  "checkRoutes": {
+    "summary": "Controlla una tabella di route alla ricerca degli errori che il router non può segnalare: una route che nessun percorso raggiunge, un <code>**</code> seguito da segmenti, un <code>redirectTo</code> che legge un parametro che il suo percorso non dà.",
+    "description": "<p>Le route sono provate nell’ordine della tabella, e ciascuno di questi errori è una tabella che funziona, con una pagina che nessuno raggiunge:</p><ul><li><code>duplicate</code>: il percorso di una route che la precede, quali che siano i nomi dei parametri;</li><li><code>unreachable</code>: una route precedente corrisponde a ogni percorso a cui corrisponderebbe, un <code>:name</code> dove essa ha un segmento statico (<code>users/:id</code> prima di <code>users/new</code>) o un <code>**</code>;</li><li><code>wildcard</code>: un <code>**</code> seguito da segmenti, che prende anch’essi;</li><li><code>redirect</code>: un <code>redirectTo</code> che legge un <code>:name</code>, o un <code>**</code>, che né il suo percorso né le route in cui è annidata danno.</li></ul><p>Una route con una guard <code>canMatch</code> può rifiutare un percorso, quindi non nasconde mai le successive; le route annidate in una route irraggiungibile sono segnalate una volta sola, da essa. Serve per una spec della tabella, o per un avviso in sviluppo: importata da <code>@xaendar/router/testing</code>, non finisce nel bundle dell’applicazione.</p>",
+    "members": {
+      "routes": "<p>La tabella, come data a <code>provideRouter</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "Una spec della tabella",
+        "body": "<p>Un solo test tiene la tabella libera da route irraggiungibili mentre cresce; i messaggi nominano la route e quella che la nasconde.</p>"
+      }
+    }
+  },
+  "RouteProblem": {
+    "summary": "Un errore di una tabella di route trovato da <code>checkRoutes</code>.",
+    "description": "<p>Ogni problema nomina la route con il suo percorso intero e contiene la route stessa, così una spec può filtrare per <code>kind</code> o stampare il <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>Cosa non va: <code>duplicate</code>, <code>unreachable</code>, <code>wildcard</code> o <code>redirect</code> (vedi <a href=\"/it/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>).</p>",
+      "path": "<p>Il percorso della route dalla radice della tabella, con i percorsi delle route in cui è annidata.</p>",
+      "route": "<p>La route.</p>",
+      "by": "<p>La route precedente che prende i suoi percorsi, per <code>duplicate</code> e <code>unreachable</code>.</p>",
+      "message": "<p>Il problema, in una frase che nomina la route (in inglese).</p>"
+    }
+  },
   "FakeHistoryEntry": {
     "summary": "Una voce della cronologia di una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Il suo <code>url</code> assoluto, il suo <code>state</code> e la sua <code>key</code>, unica nella cronologia. Un test può cambiarli, per simulare una voce rimossa dal browser per esempio.</p>"

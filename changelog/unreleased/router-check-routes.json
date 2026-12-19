@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "router"
+  ],
+  "en": "`checkRoutes(routes)` of `@xaendar/router/testing` finds the mistakes of a table of routes the router cannot tell: a route hidden by one before it (the same path, `users/:id` before `users/new`, anything after a `**`), a `**` followed by segments, a `redirectTo` reading a parameter its path does not give. For a spec of the table: `expect(checkRoutes(routes)).toEqual([])`.",
+  "it": "`checkRoutes(routes)` di `@xaendar/router/testing` trova gli errori di una tabella di route che il router non può segnalare: una route nascosta da una precedente (lo stesso percorso, `users/:id` prima di `users/new`, qualsiasi cosa dopo un `**`), un `**` seguito da segmenti, un `redirectTo` che legge un parametro che il suo percorso non dà. Per una spec della tabella: `expect(checkRoutes(routes)).toEqual([])`."
+}

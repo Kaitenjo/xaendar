@@ -39,3 +39,20 @@ describe('the routes of the users', () => {
   });
 });`
 };
+
+/**
+ * The snippet `app.routes.spec.ts` checking a table of routes, shown by the API reference of router/testing.
+ */
+export const CHECKED_ROUTES_SPEC: SourceFile = {
+  name: 'app.routes.spec.ts',
+  lang: 'ts',
+  code: `import { checkRoutes } from '@xaendar/router/testing';
+import { expect, it } from 'vitest';
+import { routes } from './app.routes';
+
+// { path: 'users/:id' } before { path: 'users/new' }, a route after '**', the same path twice:
+// each is a table that works, with a page nobody reaches
+it('has no route out of reach', () => {
+  expect(checkRoutes(routes).map(problem => problem.message)).toEqual([]);
+});`
+};

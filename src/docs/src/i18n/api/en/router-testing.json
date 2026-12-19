@@ -32,6 +32,30 @@
       "dispatch": "<p>Dispatches the <code>navigate</code> event of a navigation described by <a href=\"/en/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> and runs it: what a link, a form or a download would start, for the cases <code>navigate</code> does not make.</p>"
     }
   },
+  "checkRoutes": {
+    "summary": "Checks a table of routes for the mistakes the router cannot tell: a route no path reaches, a <code>**</code> followed by segments, a <code>redirectTo</code> reading a parameter its path does not give.",
+    "description": "<p>The routes are tried in the order of the table, and each of these mistakes is a table that works, with a page nobody reaches:</p><ul><li><code>duplicate</code>: the path of a route before it, parameters whatever their names;</li><li><code>unreachable</code>: a route before it matches every path it would, a <code>:name</code> where it has a static segment (<code>users/:id</code> before <code>users/new</code>) or a <code>**</code>;</li><li><code>wildcard</code>: a <code>**</code> followed by segments, which it takes too;</li><li><code>redirect</code>: a <code>redirectTo</code> reading a <code>:name</code>, or a <code>**</code>, that neither its path nor the routes it is nested in give.</li></ul><p>A route with a <code>canMatch</code> guard may refuse a path, so it never hides the next ones; the routes nested in a route out of reach are told once, by it. It is for a spec of the table, or a warning while developing: imported from <code>@xaendar/router/testing</code>, nothing of it is in the bundle of the application.</p>",
+    "members": {
+      "routes": "<p>The table, as given to <code>provideRouter</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "A spec of the table",
+        "body": "<p>One test keeps the table free of routes out of reach as it grows; the messages name the route and the one hiding it.</p>"
+      }
+    }
+  },
+  "RouteProblem": {
+    "summary": "A mistake of a table of routes that <code>checkRoutes</code> finds.",
+    "description": "<p>Each problem names the route by its whole path and holds the route itself, so that a spec filters by <code>kind</code> or prints the <code>message</code>.</p>",
+    "members": {
+      "kind": "<p>What is wrong: <code>duplicate</code>, <code>unreachable</code>, <code>wildcard</code> or <code>redirect</code> (see <a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>).</p>",
+      "path": "<p>The path of the route from the root of the table, with the paths of the routes it is nested in.</p>",
+      "route": "<p>The route.</p>",
+      "by": "<p>The route before it that takes its paths, for <code>duplicate</code> and <code>unreachable</code>.</p>",
+      "message": "<p>The problem, in a sentence naming the route.</p>"
+    }
+  },
   "FakeHistoryEntry": {
     "summary": "An entry of the history of a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
     "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p>"

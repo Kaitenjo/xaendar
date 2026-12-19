@@ -324,6 +324,9 @@ On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xae
 installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
 class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
+checkRoutes(routes: readonly Route[]): RouteProblem[]   // { kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect', path, route, by?, message }
 ```
+
+`checkRoutes` finds the mistakes of a table the router cannot tell, since each is a table that works: a route hidden by one before it (the same path; `users/:id` before `users/new`; anything after a `**`), a `**` followed by segments, a `redirectTo` reading a `:name` or `**` its path does not give. A route with `canMatch` never hides the next ones. Add `expect(checkRoutes(routes).map(problem => problem.message)).toEqual([])` to the spec of the routes of an application.
 
 The Navigation API for the specs, in happy-dom or jsdom, which have none: `installFakeNavigation` sets it as `globalThis.navigation` (the URL of the document by default) before `provideRoot(provideRouter(routes, ...features))`; disposed (`using`), it puts back what was there. Navigations dispatch `navigate` as a browser does (intercepted, prevented, superseded); `traverse` is the back/forward button (not cancelable unless asked), `traverseTo` a script, refused with `InvalidStateError` in the task preventing a traverse, as Chromium. It never changes `location` and turns no click on a link into a navigation: navigate with `router.navigate()` or `dispatch`. `scrolls` lists the URLs whose `event.scroll()` ran, `intercepted` the options of the last interception.
