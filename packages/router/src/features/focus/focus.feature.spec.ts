@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { startRouter } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withErrorComponent } from '../error-component/error-component.feature';
@@ -78,7 +78,7 @@ describe('withFocus()', () => {
     expect(focused(app.page())).toBe(document.body);
   });
 
-  it('takes a selector or a function, keeps the tabindex of an element that has one and leaves a page without the element', async () => {
+  it('takes a selector or a function, keeps the tabindex of an element that has one and gives a page without the element its autofocus or the document', async () => {
     {
       using app = await startRouter(ROUTES, { features: [withGuards(), withFocus('main')] });
       await app.navigate('/users/1');
@@ -86,9 +86,18 @@ describe('withFocus()', () => {
       expect(focused(app.page())).toBe(main);
       expect(main.getAttribute('tabindex')).toBe('0');
 
+      // no such element: the focus never stays on the page left
       await app.navigate('/bare');
       expect(app.navigation.intercepted!.focusReset).toBe('manual');
       expect(document.activeElement).toBe(document.body);
+
+      // the first element with `autofocus`, as the browser's own reset
+      const field = document.createElement('input');
+      field.setAttribute('autofocus', '');
+      document.body.append(field);
+      await app.navigate('/');
+      expect(document.activeElement).toBe(field);
+      field.remove();
     }
 
     let target: Element | null | undefined;
@@ -105,8 +114,22 @@ describe('withFocus()', () => {
     // an SVG element is no element to focus
     target = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     await app.navigate('/bare');
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement).toBe(document.body);
     button.remove();
+  });
+
+  it('reports a selector or a function throwing, the page shown', async () => {
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    const error = new Error('no shell');
+    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(() => {
+      throw error;
+    })] });
+
+    expect(await app.navigate('/users/1')).toBe('done');
+    expect(app.router.path()).toBe('/users/1');
+    expect(reported).toHaveBeenCalledWith(error);
+    vi.unstubAllGlobals();
   });
 
   it('moves nothing for a navigation showing nothing new, and focuses the page after an error page', async () => {
