@@ -219,7 +219,8 @@ function metaKeyOf(element: Element): string | undefined {
  * @param head - Gives the head of the page shown, `undefined` to leave it as it is.
  * @param options - The `origin` of the application (`https://example.com`), which the context gives back with the
  *   whole URL of the page. Without it they come from the document in the browser and from the request on the
- *   server, whose `Host` header the client writes: give it wherever the pages are cached or indexed.
+ *   server, whose `Host` header the client writes and whose scheme is `http:` in the request the generated
+ *   servers make, whatever the one of the site: give it wherever the pages are cached or indexed.
  * @returns The feature, for `provideRouter`.
  * @example
  * provideRouter(routes, withHead(({ url }) => ({ links: [{ rel: 'canonical', href: url }] }), { origin: 'https://example.com' }));

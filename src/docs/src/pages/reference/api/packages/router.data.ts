@@ -837,7 +837,7 @@ export const ROUTER_API: ApiPackage = {
       kind: 'function',
       signature: 'function withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature',
       members: [
-        { name: 'report', group: 'parameters', signature: 'report: (trace: GuardTrace) => void = console.debug' }
+        { name: 'report', group: 'parameters', signature: 'report?: (trace: GuardTrace) => void' }
       ],
       usage: [
         { key: 'trace', snippets: [GUARD_TRACE] }

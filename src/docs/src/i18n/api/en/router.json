@@ -514,7 +514,7 @@
     "description": "<p>Called after each navigation with a <a href=\"/en/reference/api/router/HeadContext\"><code>HeadContext</code></a>, it gives a <a href=\"/en/reference/api/router/PageHead\"><code>PageHead</code></a>, or <code>undefined</code> to leave the head as it is: the <code>lang</code> of the document, its links and its metas, written into <code>document.head</code> in the browser and into the page on the server.</p>",
     "members": {
       "head": "<p>Gives the head of the page shown.</p>",
-      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes: give it wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
+      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes and whose scheme is <code>http:</code> in the request the generated servers make, whatever the one of the site: give it wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
     },
     "usage": {
       "head": {

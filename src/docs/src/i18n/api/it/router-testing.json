@@ -71,7 +71,7 @@
   },
   "guardContext": {
     "summary": "Crea il contesto con cui viene chiamata una guard o un preload, per la spec di uno solo di essi.",
-    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha dieci campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, un signal mai interrotto, nessuna request. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
+    "description": "<p>Una guard è una semplice funzione del suo <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>: la sua spec non ha bisogno di un router, solo di quel contesto, che ha undici campi. Ciò che viene indicato sostituisce i default, e <code>path</code> e <code>query</code> sono letti dall’<code>url</code> indicato: <code>/</code> come URL, nessun parametro, nessun dato, <code>/</code> come pagina lasciata, <code>push</code> come tipo di navigazione, una route con quel percorso, un signal mai interrotto, nessuna request. <code>inject</code> legge per default la root del documento (<code>provideRoot</code> nella spec); per farne a meno basta una funzione che restituisca i sostituti.</p>",
     "members": {
       "context": "<p>Ciò che la guard legge, ogni campo opzionale.</p>"
     },

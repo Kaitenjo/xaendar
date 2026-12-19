@@ -514,7 +514,7 @@
     "description": "<p>Chiamata dopo ogni navigazione con un <a href=\"/it/reference/api/router/HeadContext\"><code>HeadContext</code></a>, dà un <a href=\"/it/reference/api/router/PageHead\"><code>PageHead</code></a>, o <code>undefined</code> per lasciare l’head com’è: il <code>lang</code> del documento, i suoi link e i suoi meta, scritti in <code>document.head</code> nel browser e nella pagina sul server.</p>",
     "members": {
       "head": "<p>Dà l’head della pagina mostrata.</p>",
-      "options": "<p><code>origin</code>: l’origine dell’applicazione (<code>https://example.com</code>), che il contesto restituisce come <code>origin</code> e in <code>url</code>. Senza, arrivano dal documento nel browser e dalla richiesta sul server, il cui header <code>Host</code> è scritto dal client: va indicata ovunque le pagine siano messe in cache o indicizzate, e una pagina prerenderizzata non ne ha altre.</p>"
+      "options": "<p><code>origin</code>: l’origine dell’applicazione (<code>https://example.com</code>), che il contesto restituisce come <code>origin</code> e in <code>url</code>. Senza, arrivano dal documento nel browser e dalla richiesta sul server, il cui header <code>Host</code> è scritto dal client e il cui schema è <code>http:</code> nella richiesta creata dai server generati, qualunque sia quello del sito: va indicata ovunque le pagine siano messe in cache o indicizzate, e una pagina prerenderizzata non ne ha altre.</p>"
     },
     "usage": {
       "head": {
