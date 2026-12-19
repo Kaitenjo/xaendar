@@ -16,6 +16,8 @@ describe('isSiteUrl()', () => {
     ['ftp://example.com', false],
     ['https://example.com?page=1', false],
     ['https://example.com#top', false],
+    ['https://user:secret@example.com', false],
+    ['https://user@example.com', false],
     ['', false],
     [true, false]
   ])('reads %j as %s', (value, expected) => {
@@ -67,7 +69,13 @@ describe('findUnwritableRedirect()', () => {
     expect(findUnwritableRedirect([{ from: '/fine', to: '/about', status: 301 }, redirect])).toBe(redirect);
   });
 
+  it.each([['/files/*'], ['/users/:id'], ['/*']])('finds the redirect whose path %j reads as a pattern', from => {
+    const redirect = { from, to: '/about', status: 302 };
+
+    expect(findUnwritableRedirect([redirect])).toBe(redirect);
+  });
+
   it('finds none among redirects written as URLs', () => {
-    expect(findUnwritableRedirect([{ from: '/old', to: '/about%20us?x=1#top', status: 301 }])).toBeUndefined();
+    expect(findUnwritableRedirect([{ from: '/old:1', to: '/about%20us?x=1#top', status: 301 }])).toBeUndefined();
   });
 });

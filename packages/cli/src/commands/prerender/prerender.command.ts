@@ -72,8 +72,8 @@ type ServerEntry = {
  *
  * Exits the process with code `1`, writing no page, when the project does not render on the server, its `index.html`
  * holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files (`/index.html`,
- * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, or a redirect
- * written into `_redirects` holds a space or a line break.
+ * `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), or a page answers 5xx, a redirect
+ * `_redirects` cannot hold is met, or a route names a file the command writes.
  *
  * @returns A promise resolving once every route is written.
  */
@@ -164,6 +164,14 @@ async function prerender(): Promise<void> {
     }
   }
 
+  // What the command writes besides the pages: no route is a folder named after one of them
+  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
+  const naming = routes.find((_route, index) => manifests.some(manifest => files[index].startsWith(manifest + sep)));
+  if (naming) {
+    console.error(`✖  The route ${naming} names a file xd prerender writes (sitemap.xml, or the redirects of the host): write the path of a page of the application.`);
+    process.exit(1);
+  }
+
   const listedPages = new Array<string>();
   const redirects = new Array<PrerenderedRedirect>();
   for (let i = 0; i < routes.length; i++) {
@@ -185,13 +193,16 @@ async function prerender(): Promise<void> {
         // The host answers it: no page sending there is written
         const redirect = { from: new URL(route, 'http://localhost').pathname, to: page.location, status };
         if (ssr.redirects === '_redirects' && findUnwritableRedirect([redirect])) {
-          console.error(`✖  The route ${route} redirects to ${JSON.stringify(page.location)}, which holds a space or a line break: a line of _redirects cannot hold it. Encode the URL it redirects to.`);
+          console.error(`✖  The redirect of the route ${route} to ${JSON.stringify(page.location)} cannot be a line of _redirects: it holds a space or a line break, or its path reads there as a pattern (*, :name). Encode the URL it redirects to, or leave the route out.`);
           process.exit(1);
         }
 
         redirects.push(redirect);
         console.log(`✔  ${route} → ${page.location} (${status})`);
-        continue;
+        // The index.html of the build is there already, holding the outlet: its page is written all the same
+        if (file !== templatePath) {
+          continue;
+        }
       }
     } else if (status < 400) {
       listedPages.push(route);

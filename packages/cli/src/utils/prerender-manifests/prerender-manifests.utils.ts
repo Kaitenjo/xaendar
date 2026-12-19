@@ -34,15 +34,15 @@ export function isRedirectFormat(value: unknown): value is keyof typeof REDIRECT
 }
 
 /**
- * Tells whether a value is the URL a sitemap is written for: an absolute `http:` or `https:` URL, without query nor
- * fragment.
+ * Tells whether a value is the URL a sitemap is written for: an absolute `http:` or `https:` URL, without query,
+ * fragment nor credentials, which every URL of the sitemap would publish.
  *
  * @param value - The value of `ssr.sitemap`.
  * @returns `true` for the URL of a site.
  */
 export function isSiteUrl(value: unknown): value is string {
   const url = typeof value === 'string' ? URL.parse(value) : null;
-  return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && !url.search && !url.hash;
+  return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && !url.search && !url.hash && !url.username && !url.password;
 }
 
 /**
@@ -78,14 +78,16 @@ export function writeRedirects(format: keyof typeof REDIRECT_FILES, redirects: r
 
 /**
  * Finds a redirect a line of `_redirects` cannot hold: a space or a line break, in a `location` written from data,
- * would end its field or begin a rule of its own.
+ * would end its field or begin a rule of its own, and a `*` or a segment starting with `:` in the path of its route
+ * (a parameter taken from data) is read there as a pattern taking other paths.
  *
  * @param redirects - The redirects.
- * @returns The first one holding a space or a control character, `undefined` without any.
+ * @returns The first one holding a space or a control character, or whose path reads as a pattern, `undefined`
+ *   without any.
  */
 export function findUnwritableRedirect(redirects: readonly PrerenderedRedirect[]): PrerenderedRedirect | undefined {
   // eslint-disable-next-line no-control-regex
-  return redirects.find(({ from, to }) => /[\s\0-\x1f]/.test(from + to));
+  return redirects.find(({ from, to }) => /[\s\0-\x1f]/.test(from + to) || /\*|\/:/.test(from));
 }
 
 /**
