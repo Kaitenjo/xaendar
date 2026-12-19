@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd preview` serves the build of the browser as a static host does, to try it before deploying: the prerendered page of each route and the `404.html` in a project rendered on the server, the root page for every path in any other. `--port` picks the port.",
+  "it": "`xd preview` serve la build del browser come fa un host statico, per provarla prima del deploy: la pagina prerenderizzata di ogni route e il `404.html` in un progetto renderizzato sul server, la pagina radice per qualsiasi path in ogni altro. `--port` sceglie la porta."
+}

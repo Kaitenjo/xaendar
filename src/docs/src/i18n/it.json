@@ -4872,7 +4872,8 @@
         },
         "xdPrerender": {
           "title": "xd prerender",
-          "p1": "<code>xd prerender</code> (o <code>xd p</code>) esegue <code>xd build</code>, poi renderizza ogni route della lista <code>prerender</code> dello <code>ssr</code> di <code>xaendar.json</code>, <code>/</code> per default, nell’<code>index.html</code> della sua cartella nella build del browser. In un progetto senza <code>ssr</code>, il comando si ferma. Vedi <a href=\"/it/tools/ssr/deployment\">Rendering lato server</a>."
+          "p1": "<code>xd prerender</code> (o <code>xd p</code>) esegue <code>xd build</code>, poi renderizza ogni route della lista <code>prerender</code> dello <code>ssr</code> di <code>xaendar.json</code>, <code>/</code> per default, nell’<code>index.html</code> della sua cartella nella build del browser. In un progetto senza <code>ssr</code>, il comando si ferma. Vedi <a href=\"/it/tools/ssr/deployment\">Rendering lato server</a>.",
+          "p2": "<code>xd preview</code> serve poi la build del browser sulla porta 4173 (<code>--port</code> per un’altra), come fa un host statico, per provarla prima del deploy: in un progetto con <code>ssr</code>, la pagina di ogni route prerenderizzata e il suo <code>404.html</code> per il resto; in ogni altro, la pagina radice per qualsiasi path, che il router poi mostra. Non costruisce nulla: va eseguito prima <code>xd build</code> o <code>xd prerender</code>. Un progetto che renderizza ogni richiesta avvia invece il suo server, <code>npm run serve</code>."
         },
         "xdTest": {
           "title": "xd test",
@@ -4912,7 +4913,8 @@
           "td10": "<code>xd generate page &lt;nome&gt;</code>, <code>xd g p</code>",
           "td11": "Crea il componente di una pagina e aggiunge la sua route alla tabella delle route.",
           "td12": "<code>xd generate guard &lt;nome&gt;</code>, <code>xd g gd</code>",
-          "td13": "Crea una guard del router e la sua spec."
+          "td13": "Crea una guard del router e la sua spec.",
+          "td14": "Serve la build del browser come fa un host statico."
         },
         "xdPage": {
           "title": "xd generate page",

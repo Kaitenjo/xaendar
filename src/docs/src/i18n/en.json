@@ -4872,7 +4872,8 @@
         },
         "xdPrerender": {
           "title": "xd prerender",
-          "p1": "<code>xd prerender</code> (or <code>xd p</code>) runs <code>xd build</code>, then renders each route of the <code>prerender</code> list of the <code>ssr</code> of <code>xaendar.json</code>, <code>/</code> by default, into the <code>index.html</code> of its folder in the build of the browser. In a project without <code>ssr</code>, the command stops. See <a href=\"/en/tools/ssr/deployment\">Server-side rendering</a>."
+          "p1": "<code>xd prerender</code> (or <code>xd p</code>) runs <code>xd build</code>, then renders each route of the <code>prerender</code> list of the <code>ssr</code> of <code>xaendar.json</code>, <code>/</code> by default, into the <code>index.html</code> of its folder in the build of the browser. In a project without <code>ssr</code>, the command stops. See <a href=\"/en/tools/ssr/deployment\">Server-side rendering</a>.",
+          "p2": "<code>xd preview</code> then serves the build of the browser on port 4173 (<code>--port</code> for another), as a static host does, to try it before deploying: in a project with <code>ssr</code>, the page of each route prerendered and its <code>404.html</code> for the rest; in any other, the root page for every path, which the router then shows. It builds nothing: run <code>xd build</code> or <code>xd prerender</code> first. A project rendering each request runs its server instead, <code>npm run serve</code>."
         },
         "xdTest": {
           "title": "xd test",
@@ -4912,7 +4913,8 @@
           "td10": "<code>xd generate page &lt;name&gt;</code>, <code>xd g p</code>",
           "td11": "Creates the component of a page and adds its route to the table of the routes.",
           "td12": "<code>xd generate guard &lt;name&gt;</code>, <code>xd g gd</code>",
-          "td13": "Creates a guard of the router and its spec."
+          "td13": "Creates a guard of the router and its spec.",
+          "td14": "Serves the build of the browser as a static host does."
         },
         "xdPage": {
           "title": "xd generate page",
