@@ -424,6 +424,28 @@
       "fallback": "<p>Dove andare senza una pagina a cui tornare, come lo accetta <code>router.navigate</code>: <code>'/'</code> di default.</p>"
     }
   },
+  "prefetch": {
+    "summary": "Carica in anticipo ciò che una navigazione verso un URL chiederà: il codice delle sue route lazy e, se richiesto, i valori che precaricano.",
+    "description": "<p>Va chiamata quando una navigazione diventa probabile: un link su cui si passa o che entra nella vista (<a href=\"/it/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> di <code>@xaendar/router-directives</code> fa entrambe le cose), un passo di un form completato. Le classi delle route lazy a cui l’URL corrisponde vengono caricate (il loro <code>load</code>), una volta; con <code>preloads</code> e <code>withGuards()</code> vengono chiamate anche le loro funzioni <code>preload</code>, come le chiamerebbe una navigazione <code>push</code> dalla pagina mostrata, e le route mostrate tengono i loro valori.</p><p>Nessuna guard viene chiamata: una route con <code>canMatch</code> è considerata corrispondente, e una route che reindirizza non carica nulla. I valori aspettano trenta secondi una navigazione verso lo stesso path e la stessa query dalla stessa pagina, che li prende, ancora in caricamento o no, a meno che porti <code>data</code>, sia forzata o corrisponda ad altre route; un preload fallito viene richiamato dalla navigazione, che ne mostra l’errore. La promise non viene mai rifiutata: un target fuori dall’applicazione, una route che non si carica o nessuna route non caricano nulla. Nulla viene caricato su un server né prima che il router parta.</p>",
+    "members": {
+      "router": "<p>Il router del documento.</p>",
+      "target": "<p>Dove andrebbe la navigazione: un target come lo accetta <code>router.navigate</code>, oppure un <code>URL</code>, quello di un link con la base dell’applicazione (<code>new URL(anchor.href)</code>).</p>",
+      "options": "<p>Cos’altro caricare: vedi <a href=\"/it/reference/api/router/PrefetchOptions\"><code>PrefetchOptions</code></a>.</p>"
+    },
+    "usage": {
+      "likely": {
+        "title": "Quando una navigazione diventa probabile",
+        "body": "<p>Il codice del passo successivo appena è raggiungibile, i suoi valori quando il lettore sta per andarci.</p>"
+      }
+    }
+  },
+  "PrefetchOptions": {
+    "summary": "Ciò che <code>prefetch()</code> carica oltre al codice delle route.",
+    "description": "<p>Le opzioni di <a href=\"/it/reference/api/router/prefetch\"><code>prefetch()</code></a>.</p>",
+    "members": {
+      "preloads": "<p>Se le route precaricano anche i loro valori (il loro <code>preload</code>), che la navigazione verso l’URL prende poi invece di richiamarli: solo con <code>withGuards()</code>, <code>false</code> per default. Nessuna guard viene chiamata prima: mai chiedere i valori di una route il cui preload conta su una guard per aver lasciato entrare l’utente.</p>"
+    }
+  },
   "queryParam": {
     "summary": "Rende un parametro della query uno stato: letto chiamandolo, scritto con <code>set</code>.",
     "description": "<p>I filtri, il numero di pagina e l’ordinamento di una lista stanno nell’URL, così un link, un reload e il tasto indietro li ridanno. <code>queryParam</code> ne legge uno come si leggono i signal del router, con il suo parsing e un default, e lo scrive navigando alla stessa pagina con quel parametro cambiato:</p><ul><li>le scritture di uno stesso task, i campi di un form di filtri, fanno una sola navigazione;</li><li>il resto della query e il frammento restano;</li><li>un parametro impostato al suo default, a <code>null</code> o a <code>undefined</code> esce dall’URL;</li><li>la voce corrente della cronologia viene sostituita e lo scroll lasciato com’è, salvo diversa indicazione nelle opzioni.</li></ul><p>L’URL resta l’unico stato: il valore letto cambia quando la navigazione è mostrata, così una route il cui <code>preloadOn</code> nomina il parametro carica prima i suoi dati. È una funzione del pacchetto che il bundle contiene solo se importata; non richiede alcuna feature.</p><p>Il parametro, un <a href=\"/it/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",

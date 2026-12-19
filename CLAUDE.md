@@ -62,7 +62,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `router` | browser | di | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>` |
 | `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
 | `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
-| `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`), apart so that neither `router` nor `directives` depends on the other's packages |
+| `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
 | `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |
 | `compiler` | node | common, types; peer internals | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |

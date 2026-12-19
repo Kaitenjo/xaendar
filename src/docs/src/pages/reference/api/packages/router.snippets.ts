@@ -314,6 +314,33 @@ export const hasSession: CanActivate = ({ request, url }) => {
 `
 };
 
+export const PREFETCH: SourceFile = {
+  name: 'cart.component.ts',
+  lang: 'ts',
+  code: `import { effect } from '@xaendar/core';
+import { inject } from '@xaendar/di';
+import { prefetch, Router } from '@xaendar/router';
+
+export class CartComponent extends BaseWebComponent {
+  private readonly _router = inject(this, Router);
+
+  constructor() {
+    super();
+    // The code of the checkout as soon as the cart holds something
+    effect(() => {
+      if (this.items().length) {
+        prefetch(this._router, '/checkout');
+      }
+    });
+  }
+
+  /** (pointerenter) of the button: its values too, which the navigation takes instead of preloading again. */
+  protected warm(): void {
+    prefetch(this._router, '/checkout', { preloads: true });
+  }
+}`
+};
+
 export const PAGE_RESPONSE: SourceFile = {
   name: 'session.guard.ts',
   lang: 'ts',

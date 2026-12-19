@@ -32,6 +32,26 @@ export const ROUTER_DIRECTIVES_API: ApiPackage = {
         { key: 'server' }
       ],
       guides: ['patterns/router']
+    },
+    {
+      name: 'PrefetchDirective',
+      kind: 'class',
+      signature: '@Directive({ selector: \'prefetch\' })\nclass PrefetchDirective extends CustomDirective<HTMLElement> {\n  accessor on: InputSignal<PrefetchTrigger>;\n  accessor to: InputSignal<string | null>;\n  accessor preloads: InputSignal<boolean>;\n}',
+      members: [
+        { name: 'on', group: 'properties', signature: '@Property(\'hover\') accessor on: InputSignal<PrefetchTrigger>' },
+        { name: 'to', group: 'properties', signature: '@Property(null) accessor to: InputSignal<string | null>' },
+        { name: 'preloads', group: 'properties', signature: '@Property(false) accessor preloads: InputSignal<boolean>' }
+      ],
+      usage: [
+        { key: 'links', snippets: ['api/router-directives/prefetch.xd.component.html'] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'PrefetchTrigger',
+      kind: 'type',
+      signature: 'type PrefetchTrigger = \'hover\' | \'visible\';',
+      guides: ['patterns/router']
     }
   ]
 };

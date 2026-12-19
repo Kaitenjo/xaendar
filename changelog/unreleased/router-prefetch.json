@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "router",
+    "router-directives"
+  ],
+  "en": "`prefetch(router, target, { preloads })` of `@xaendar/router` loads ahead what a navigation will ask for: the classes of the lazy routes the URL matches and, with `preloads` and `withGuards()`, the values they preload, which a navigation to that URL within thirty seconds takes instead of calling the preloads again. `@@prefetch` of `@xaendar/router-directives` does it for a link, when the pointer stays on it, it takes the focus or is touched, or with `on=\"visible\"` when it comes into view: `<a @@routerLink(to=\"/products\") @@prefetch>`.",
+  "it": "`prefetch(router, target, { preloads })` di `@xaendar/router` carica in anticipo ciò che una navigazione chiederà: le classi delle route lazy a cui l'URL corrisponde e, con `preloads` e `withGuards()`, i valori che precaricano, che una navigazione verso quell'URL entro trenta secondi prende invece di richiamare i preload. `@@prefetch` di `@xaendar/router-directives` lo fa per un link, quando il puntatore ci resta sopra, prende il focus o viene toccato, oppure con `on=\"visible\"` quando entra nella vista: `<a @@routerLink(to=\"/products\") @@prefetch>`."
+}

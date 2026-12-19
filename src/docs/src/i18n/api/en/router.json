@@ -424,6 +424,28 @@
       "fallback": "<p>Where to go without a page to go back to, as <code>router.navigate</code> takes it: <code>'/'</code> by default.</p>"
     }
   },
+  "prefetch": {
+    "summary": "Loads ahead what a navigation to an URL will ask for: the code of its lazy routes and, when asked, the values they preload.",
+    "description": "<p>Call it when a navigation becomes likely: a link hovered or coming into view (<a href=\"/en/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> of <code>@xaendar/router-directives</code> does both), a step of a form completed. The classes of the lazy routes the URL matches are loaded (their <code>load</code>), once; with <code>preloads</code> and <code>withGuards()</code>, their <code>preload</code> functions are called too, as a <code>push</code> navigation from the page shown would call them, the routes shown keeping their values.</p><p>No guard is called: a route with <code>canMatch</code> is taken as matching, and a route redirecting loads nothing. The values wait thirty seconds for a navigation to the same path and query from the same page, which takes them, still loading or not, unless it carries <code>data</code>, is forced or matches other routes; a preload that failed is called again by the navigation, which shows its error. The promise never rejects: a target out of the application, a route failing to load or no route at all load nothing. Nothing is loaded on a server nor before the router starts.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>",
+      "target": "<p>Where the navigation would go: a target as <code>router.navigate</code> takes it, or an <code>URL</code>, the one of a link with the base of the application (<code>new URL(anchor.href)</code>).</p>",
+      "options": "<p>What else to load: see <a href=\"/en/reference/api/router/PrefetchOptions\"><code>PrefetchOptions</code></a>.</p>"
+    },
+    "usage": {
+      "likely": {
+        "title": "When a navigation becomes likely",
+        "body": "<p>The code of the next step as soon as it can be reached, its values when the reader is about to go there.</p>"
+      }
+    }
+  },
+  "PrefetchOptions": {
+    "summary": "What <code>prefetch()</code> loads beyond the code of the routes.",
+    "description": "<p>The options of <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a>.</p>",
+    "members": {
+      "preloads": "<p>Whether the routes also preload their values (their <code>preload</code>), which the navigation to the URL then takes instead of calling them again: only with <code>withGuards()</code>, <code>false</code> by default. No guard is called first: never ask for the values of a route whose preload relies on a guard to have let the user in.</p>"
+    }
+  },
   "queryParam": {
     "summary": "Makes a parameter of the query a state: read by calling it, written with <code>set</code>.",
     "description": "<p>The filters, the page number and the sort of a list belong in the URL, so that a link, a reload and the back button give them again. <code>queryParam</code> reads one as the signals of the router are read, parsed and with a default, and writes it by navigating to the same page with that parameter changed:</p><ul><li>the writes of one task, the fields of a form of filters, make one navigation;</li><li>the rest of the query and the fragment are kept;</li><li>a parameter set to its default, <code>null</code> or <code>undefined</code> leaves the URL;</li><li>the current history entry is replaced and the scroll left as it is, unless the options say otherwise.</li></ul><p>The URL stays the only state: the value read changes once the navigation is shown, so a route whose <code>preloadOn</code> names the parameter loads its data first. A function of the package the bundle holds only when imported; it needs no feature.</p><p>The parameter, a <a href=\"/en/reference/api/router/QueryParam\"><code>QueryParam</code></a>.</p>",

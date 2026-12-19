@@ -472,6 +472,11 @@ export const ANCHOR: unique symbol = Symbol('anchor');
 export const START: unique symbol = Symbol('start');
 
 /**
+ * The key of the method loading ahead what an URL shows: called by `prefetch()` only.
+ */
+export const PREFETCH: unique symbol = Symbol('prefetch');
+
+/**
  * The key of the page (see `ServerPage`) on the document of a page `@xaendar/ssr` renders.
  *
  * N.B. A key of the global symbol registry, the one of `@xaendar/ssr`, read without depending on it: never change it.
@@ -1165,6 +1170,28 @@ export class Router {
    * Stops following the navigations of the document: `disposeProviders(document)` calls it. A guarding running is
    * abandoned.
    */
+  /**
+   * Loads the classes of the lazy routes an URL matches, before a navigation asks for them: no guard is called, a
+   * route with `canMatch` matches as if it had none and a route redirecting loads nothing. `withGuards()` adds the
+   * values the routes preload.
+   *
+   * @param target - The URL: a target as `navigate` takes it, or the URL itself (the one of a link).
+   * @param _values - Whether the routes also preload their values, which only `withGuards()` does.
+   * @returns What is loading, nothing for an URL out of the application, before the router starts and on a server.
+   * @throws {TypeError} When the target is a string out of the application.
+   * @internal
+   */
+  public [PREFETCH](target: string | URL, _values: boolean): Promise<unknown> | undefined {
+    if (!this._navigation) {
+      return undefined;
+    }
+
+    const path = this._pathOf(typeof target === 'string' ? new URL(this.href(target), this._origin) : target);
+    // a redirect, which a table only holds with `withGuards()`, is no match
+    const records = path === undefined ? undefined : (matchRoutes(this._records, path) as Partial<RouteMatch>).records;
+    return records && Promise.all(records.map(record => record.load()));
+  }
+
   public [Symbol.dispose](): void {
     this._pending?.abort();
     this._pending = undefined;

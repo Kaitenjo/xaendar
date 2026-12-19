@@ -35,5 +35,24 @@
         "body": "<p>The server writes the <code>href</code>, the active class and <code>aria-current</code> into the page: the links work before the hydration, loading their page. Where the router does not start (a browser without the Navigation API) the links are left to the browser, and an element that is no link loads the page of its target.</p>"
       }
     }
+  },
+  "PrefetchDirective": {
+    "summary": "<code>@@prefetch</code>: loads the page of a link before it is followed, when the pointer stays on it or when it comes into view.",
+    "description": "<p>It calls <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a> of <code>@xaendar/router</code> for the URL of its element: the code of the lazy routes it matches and, with <code>preloads</code>, the values they preload, so that the click shows the page at once. <code>@import { PrefetchDirective } from '@xaendar/router-directives'</code> in the template, next to <code>@@routerLink</code> or on a plain <code>&lt;a href&gt;</code>: it reads the <code>href</code> of the element when it loads, base of the application included.</p><p>Nothing is loaded for a reader asking to save data (<code>navigator.connection.saveData</code>), for an URL out of the application, nor on the server. No guard is called, and nothing it loads fails the page: see <code>prefetch()</code>.</p>",
+    "members": {
+      "on": "<p>When to load. <code>hover</code>, the default: once the pointer stayed 80 ms on the element, and at once when it takes the focus or a finger touches it. <code>visible</code>: as soon as the element comes into view (an <code>IntersectionObserver</code>), once per connection; keep it for the few links most readers follow.</p>",
+      "to": "<p>The target, as <code>router.navigate()</code> takes it, for an element without <code>href</code> (a card with <code>@@routerLink</code>). <code>null</code>, the default, reads the <code>href</code> of the element.</p>",
+      "preloads": "<p>Whether the routes also preload their values (<code>withGuards()</code>), which the navigation then takes: <code>false</code> by default. Their preloads run before any guard: leave it off for a route whose preload relies on its guards.</p>"
+    },
+    "usage": {
+      "links": {
+        "title": "Links loaded ahead",
+        "body": "<p>On a link of <code>@@routerLink</code>, on a plain link with the values of its route, on a link loaded as soon as it is seen, and on an element that is no link.</p>"
+      }
+    }
+  },
+  "PrefetchTrigger": {
+    "summary": "When <code>@@prefetch</code> loads what its link shows.",
+    "description": "<p><code>hover</code>: the pointer staying on the link, the focus or a touch. <code>visible</code>: the link coming into view. The <code>on</code> input of <a href=\"/en/reference/api/router-directives/PrefetchDirective\"><code>PrefetchDirective</code></a>.</p>"
   }
 }

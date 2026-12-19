@@ -1,0 +1,10 @@
+@import { PrefetchDirective, RouterLinkDirective } from '@xaendar/router-directives'
+
+<!-- prefetch.xd.component.html: the page of a link loaded before the click -->
+<a @@routerLink(to="/products" activeClass="active") @@prefetch>Products</a>
+<!-- the values its route preloads too: the page shows at the click -->
+<a href="{ router.href('/users/' + user.id) }" @@prefetch(preloads="{true}")>{ user.name }</a>
+<!-- as soon as the link is in view, for the few links every reader follows -->
+<a @@routerLink(to="/pricing") @@prefetch(on="visible")>Pricing</a>
+<!-- an element that is no link has no href to read: the target is given -->
+<div class="card" @@routerLink(to="{ '/users/' + user.id }") @@prefetch(to="{ '/users/' + user.id }")>…</div>

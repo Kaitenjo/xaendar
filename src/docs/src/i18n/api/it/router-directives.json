@@ -35,5 +35,24 @@
         "body": "<p>Il server scrive nella pagina l’<code>href</code>, la classe attiva e <code>aria-current</code>: i link funzionano prima dell’idratazione, caricando la loro pagina. Dove il router non parte (un browser senza Navigation API) i link restano al browser, e un elemento che non è un link carica la pagina del suo target.</p>"
       }
     }
+  },
+  "PrefetchDirective": {
+    "summary": "<code>@@prefetch</code>: carica la pagina di un link prima che venga seguito, quando il puntatore ci resta sopra o quando entra nella vista.",
+    "description": "<p>Chiama <a href=\"/it/reference/api/router/prefetch\"><code>prefetch()</code></a> di <code>@xaendar/router</code> per l’URL del suo elemento: il codice delle route lazy a cui corrisponde e, con <code>preloads</code>, i valori che precaricano, così che il clic mostri subito la pagina. <code>@import { PrefetchDirective } from '@xaendar/router-directives'</code> nel template, accanto a <code>@@routerLink</code> o su un semplice <code>&lt;a href&gt;</code>: legge l’<code>href</code> dell’elemento quando carica, base dell’applicazione compresa.</p><p>Nulla viene caricato per un lettore che chiede di risparmiare dati (<code>navigator.connection.saveData</code>), per un URL fuori dall’applicazione, né sul server. Nessuna guard viene chiamata, e nulla di ciò che carica fa fallire la pagina: vedi <code>prefetch()</code>.</p>",
+    "members": {
+      "on": "<p>Quando caricare. <code>hover</code>, il default: dopo che il puntatore è rimasto 80 ms sull’elemento, e subito quando prende il focus o un dito lo tocca. <code>visible</code>: appena l’elemento entra nella vista (un <code>IntersectionObserver</code>), una volta per connessione; da riservare ai pochi link che quasi tutti i lettori seguono.</p>",
+      "to": "<p>Il target, come lo accetta <code>router.navigate()</code>, per un elemento senza <code>href</code> (una card con <code>@@routerLink</code>). <code>null</code>, il default, legge l’<code>href</code> dell’elemento.</p>",
+      "preloads": "<p>Se le route precaricano anche i loro valori (<code>withGuards()</code>), che la navigazione poi prende: <code>false</code> per default. I loro preload girano prima di qualsiasi guard: da lasciare spento per una route il cui preload conta sulle sue guard.</p>"
+    },
+    "usage": {
+      "links": {
+        "title": "Link caricati in anticipo",
+        "body": "<p>Su un link di <code>@@routerLink</code>, su un link semplice con i valori della sua route, su un link caricato appena viene visto, e su un elemento che non è un link.</p>"
+      }
+    }
+  },
+  "PrefetchTrigger": {
+    "summary": "Quando <code>@@prefetch</code> carica ciò che il suo link mostra.",
+    "description": "<p><code>hover</code>: il puntatore che resta sul link, il focus o un tocco. <code>visible</code>: il link che entra nella vista. L’input <code>on</code> di <a href=\"/it/reference/api/router-directives/PrefetchDirective\"><code>PrefetchDirective</code></a>.</p>"
   }
 }

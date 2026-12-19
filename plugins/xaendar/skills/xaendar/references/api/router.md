@@ -254,6 +254,14 @@ public goBack(): void { back(this.router, '/orders'); }
 
 Functions of the package, bundled only when imported. Never `history.back()` behind a "Back" button: a page opened from another site, a bookmark or a new tab would leave the application.
 
+### prefetch: loading a page before its navigation
+
+```ts
+prefetch(router: Router, target: string | URL, options?: { readonly preloads?: boolean }): Promise<void>   // never rejects
+```
+
+Loads the classes of the lazy routes the URL matches (`load`, once) and, with `preloads: true` and `withGuards()`, calls their `preload` functions as a `push` navigation from the page shown would (the routes shown keep their values). `target`: as `navigate` takes it, or a `URL` (a link's, base included). No guard is called (a `canMatch` route counts as matching, a redirect loads nothing): never `preloads` for a route whose preload relies on its guards. The values wait 30 s for a navigation to the same path and query from the same page, which takes them (still loading or not) unless it has `data`, `force` or matches other routes; a preload that failed is called again by the navigation. Nothing on the server nor before the router starts. On a link use `@@prefetch` of `@xaendar/router-directives` ([router-directives.md](router-directives.md)).
+
 ### Navigation in progress
 
 `router.navigating()`: a `PendingNavigation` (`url`, `path`, `navigationType`) from the start of a navigation the router takes to its page shown (guards, preloads, lazy loading), `null` once it ends, shown, refused, failed or superseded. A navigation issued again after async guards stays the same one. For a progress bar or `aria-busy`: the previous page stays meanwhile.

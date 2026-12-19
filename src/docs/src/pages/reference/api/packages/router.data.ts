@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { PAGE_RESPONSE, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -1107,6 +1107,33 @@ export const ROUTER_API: ApiPackage = {
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
         { name: 'fallback', group: 'parameters', signature: 'fallback?: string' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'prefetch',
+      kind: 'function',
+      signature: 'function prefetch(router: Router, target: string | URL, options?: PrefetchOptions): Promise<void>',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' },
+        { name: 'target', group: 'parameters', signature: 'target: string | URL' },
+        { name: 'options', group: 'parameters', signature: 'options?: PrefetchOptions' }
+      ],
+      usage: [
+        { key: 'likely', snippets: [PREFETCH] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'PrefetchOptions',
+      kind: 'type',
+      signature: [
+        'type PrefetchOptions = {',
+        '  readonly preloads?: boolean;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'preloads', group: 'properties', signature: 'readonly preloads?: boolean' }
       ],
       guides: ['patterns/router']
     },
