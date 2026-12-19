@@ -2,6 +2,7 @@ import type { Router } from '../../models/router/router.model';
 import type { HeadContext, PageHead } from '../../types/page-head.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import { SITE_ORIGIN } from '../../utils/site-origin/site-origin.utils';
 
 /**
  * Extends the router with the head of its pages.
@@ -27,9 +28,10 @@ function headed(Base: typeof Router): typeof Router {
      * @param title - The title its routes give, `undefined` for none.
      */
     protected override _writeHead(path: string, title: string | undefined): void {
-      // the origin given, else the one of the request on the server, of the document in the browser
+      // the origin given, else the one the project declares, else the one of the request on the server, of the
+      // document in the browser
       const request = SERVER ? this._server?.request : undefined;
-      const origin = this._options.headOrigin ?? (request ? new URL(request.url).origin : this._origin);
+      const origin = this._options.headOrigin ?? SITE_ORIGIN ?? (request ? new URL(request.url).origin : this._origin);
       const head = this._options.head!({ path, params: this.params(), query: this.query(), preloaded: this.preloaded(), matches: this.matches(), title, error: this.error(), origin, url: origin + this.href(path) });
       if (!head) {
         return;

@@ -103,6 +103,13 @@ describe('createPlugins()', () => {
     expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: undefined, ssr: { entry: resolve(projectDir, 'src/entry-server'), staticComponents: false } });
   });
 
+  it('passes the public origin of the site the xaendar.json declares', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', ssr: { entry: 'src/entry-server', origin: 'https://example.com' } }));
+    createPlugins();
+
+    expect(xaendarPlugin).toHaveBeenCalledWith({ customElements: undefined, ssr: { entry: resolve(projectDir, 'src/entry-server'), staticComponents: false, origin: 'https://example.com' } });
+  });
+
   it('tells the xaendar plugin to search the static components only when the xaendar.json asks for it', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', ssr: { entry: 'src/entry-server', staticComponents: true } }));
     createPlugins();

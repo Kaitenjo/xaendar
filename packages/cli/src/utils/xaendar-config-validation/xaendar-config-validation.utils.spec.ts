@@ -28,7 +28,7 @@ describe('validateXaendarConfig()', () => {
       strictEvents: false,
       security: { urls: 'off', resourceUrls: 'warn', trustedOrigins: ['https://cdn.example.com'], rejectUnsafeBindings: true, future: 1 },
       styles: ['src/theme.css'],
-      ssr: { entry: 'src/entry-server', prerender: [], sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
+      ssr: { entry: 'src/entry-server', prerender: [], origin: 'https://example.com', sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
       libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true } },
       generate: { components: { style: 'scss' } }
     };
@@ -44,6 +44,11 @@ describe('validateXaendarConfig()', () => {
     [{ ssr: { entry: 'src/entry-server', prerender: false } }, 'Invalid ssr.prerender', 'an array of strings, or true for every route of the table the entry exports'],
     [{ ssr: { entry: 'src/entry-server', sitemap: 'example.com' } }, 'Invalid ssr.sitemap', 'the URL of the site, as "https://example.com"'],
     [{ ssr: { entry: 'src/entry-server', sitemap: true } }, 'Invalid ssr.sitemap', 'the URL of the site, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', origin: 'example.com' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', origin: 'https://example.com/' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', origin: 'https://example.com/shop' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', origin: 'ftp://example.com' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', origin: 1 } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
     [{ ssr: { entry: 'src/entry-server', redirects: true } }, 'Invalid ssr.redirects', 'one of "_redirects", "json"'],
     [{ ssr: { entry: 'src/entry-server', redirects: 'netlify' } }, 'Invalid ssr.redirects', 'one of "_redirects", "json"'],
     [{ styles: 'src/theme.css' }, 'Invalid styles', 'an array of strings'],

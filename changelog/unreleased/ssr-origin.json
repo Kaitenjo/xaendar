@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "build-tools",
+    "router"
+  ],
+  "en": "`\"origin\": \"https://example.com\"` in the `ssr` of `xaendar.json` declares the public origin of the site once: `withHead()` of the router gives it to the head of every page (`origin`, `url`), on the server and in the browser. A generated server behind a proxy gave `http://` and the address the proxy calls it with, so a canonical link or an `og:image` was wrong unless `withHead()` was given its `origin`, which still wins.",
+  "it": "`\"origin\": \"https://example.com\"` nell’`ssr` di `xaendar.json` dichiara una volta l’origine pubblica del sito: `withHead()` del router la dà all’head di ogni pagina (`origin`, `url`), sul server e nel browser. Un server generato dietro un proxy dava `http://` e l’indirizzo con cui il proxy lo chiama, quindi un link canonico o un `og:image` erano sbagliati a meno di passare `origin` a `withHead()`, che continua a vincere."
+}

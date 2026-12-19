@@ -14,6 +14,14 @@ import { Router } from './router.model';
 
 // The flag of the server read through a getter, so that a spec checks what the bundle of a browser leaves out
 const flags = vi.hoisted(() => ({ server: true }));
+const site = vi.hoisted(() => ({ origin: undefined as string | undefined }));
+
+vi.mock('../../utils/site-origin/site-origin.utils', () => ({
+  get SITE_ORIGIN() {
+    return site.origin;
+  }
+}));
+
 vi.mock('../../utils/build-flags/build-flags.utils', () => ({
   HYDRATION: true,
   get SERVER() {
@@ -310,6 +318,21 @@ describe('Router head', () => {
     seen.length = 0;
     await start('/users', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined), { origin: 'https://shop.example/' }));
     expect(seen).toEqual(['https://shop.example https://shop.example/users']);
+
+    // the origin the project declares: over the document's, under the one given to the feature
+    site.origin = 'https://site.example';
+    try {
+      disposeProviders(document);
+      resetRoot();
+      seen.length = 0;
+      await start('/users', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined)));
+      disposeProviders(document);
+      resetRoot();
+      await start('/users', withHead(({ origin, url }) => (seen.push(`${origin} ${url}`), undefined), { origin: 'https://shop.example' }));
+      expect(seen).toEqual(['https://site.example https://site.example/users', 'https://shop.example https://shop.example/users']);
+    } finally {
+      site.origin = undefined;
+    }
   });
 
   it('gives no title to the head while an error page is shown', async () => {

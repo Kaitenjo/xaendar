@@ -49,6 +49,13 @@ export type XaendarPluginOptions = {
      * creates the pages in the browser. Defaults to `false`.
      */
     readonly staticComponents?: boolean;
+    /**
+     * The public origin of the site (`https://example.com`), defined as `__XAENDAR_ORIGIN__` for the server and the
+     * browser: the origin `withHead()` of `@xaendar/router` gives the head of a page (canonical link, Open Graph), in
+     * place of the one of the request, which behind a proxy is the address the proxy calls the server with. None by
+     * default.
+     */
+    readonly origin?: string;
   };
   /**
    * Whether the build tells what keeps each interactive component in the bundle of the browser, besides listing the

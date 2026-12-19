@@ -593,7 +593,7 @@
     "description": "<p>Called after each navigation with a <a href=\"/en/reference/api/router/HeadContext\"><code>HeadContext</code></a>, it gives a <a href=\"/en/reference/api/router/PageHead\"><code>PageHead</code></a>, or <code>undefined</code> to leave the head as it is: the <code>lang</code> of the document, its links and its metas, written into <code>document.head</code> in the browser and into the page on the server.</p>",
     "members": {
       "head": "<p>Gives the head of the page shown.</p>",
-      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes and whose scheme is <code>http:</code> in the request the generated servers make, whatever the one of the site: give it wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
+      "options": "<p><code>origin</code>: the origin of the application (<code>https://example.com</code>), which the context gives back as <code>origin</code> and in <code>url</code>. Without it they are the <code>ssr.origin</code> of <code>xaendar.json</code>, the place to declare it once for the whole project; without either they come from the document in the browser and from the request on the server, whose <code>Host</code> header the client writes and whose scheme is <code>http:</code> in the request the generated servers make, whatever the one of the site: declare one wherever the pages are cached or indexed, and a prerendered page has no other.</p>"
     },
     "usage": {
       "head": {
@@ -679,7 +679,7 @@
       "matches": "<p>The routes matched, the outermost first.</p>",
       "title": "<p>The title of the routes, <code>undefined</code> without one and while an error page is shown.</p>",
       "error": "<p>The error of the error page shown, as <code>router.error()</code> gives it; <code>undefined</code> for any other page. To keep an error page out of the search engines (<code>{ name: 'robots', content: 'noindex' }</code>) or to leave its canonical link out.</p>",
-      "origin": "<p>The origin of the application, for the URLs a head writes whole (<code>og:image</code>, an alternate): the <code>origin</code> given to <code>withHead()</code>, else the one of the document in the browser and of the request on the server (<code>http://localhost</code> without a request).</p>",
+      "origin": "<p>The origin of the application, for the URLs a head writes whole (<code>og:image</code>, an alternate): the <code>origin</code> given to <code>withHead()</code>, else the <code>ssr.origin</code> of <code>xaendar.json</code>, else the one of the document in the browser and of the request on the server (<code>http://localhost</code> without a request).</p>",
       "url": "<p>The URL of the page shown, whole: the origin, the base of the application and the path, without query nor fragment. What a canonical link and <code>og:url</code> hold.</p>"
     }
   },

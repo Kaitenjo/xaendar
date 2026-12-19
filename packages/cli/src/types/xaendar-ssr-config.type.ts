@@ -20,6 +20,13 @@ export type XaendarSsrConfig = {
    */
   sitemap?: string;
   /**
+   * The public origin of the site (`https://example.com`: scheme and host, no path): the origin `withHead()` of
+   * `@xaendar/router` gives the head of every page (canonical link, Open Graph), on the server and in the browser, in
+   * place of the one of the request. A server behind a proxy only sees the address the proxy calls it with (`http://`,
+   * often another host), and `xd prerender` has no request at all. Without it, the origin of the request.
+   */
+  origin?: string;
+  /**
    * The format `xd prerender` writes the redirects of the prerendered routes in, for the host to answer them with
    * their status instead of a page sending there: `_redirects` (one `from to status` per line, after the rules the
    * build holds already, as Netlify and Cloudflare Pages read it) or `json` (`redirects.json`, an array of

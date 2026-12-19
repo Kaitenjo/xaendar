@@ -19,7 +19,8 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * always defines `__XAENDAR_HYDRATION__`, the flag of the hydration of `@xaendar/core` (`HYDRATION`), as whether it renders
  * on the server: without, the bundle leaves out the code adopting the nodes of the server and replaying the events. It
  * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in the mode `production`, so that a build for production
- * leaves out the checks of development, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
+ * leaves out the checks of development, `__XAENDAR_ORIGIN__` (the public origin of the site, read by `@xaendar/router`
+ * for the head of a page) when the rendering on the server declares one, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
  * the trusted origins of its libraries (see `toRuntimeSecurity`), which the runtime applies to the `@HostAttribute`. When
  * the project belongs to a workspace, its libraries are imported from their sources: their names lead to their
  * entries (see `getLibraryAliases`). The compiled libraries the project depends on, found from the directory Vite is
@@ -36,6 +37,10 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
   return function config(_config, { mode }) {
     state.packageLibraries = state.library ? findLibraryBuildLibraries(state.library) : findPackageLibraries(process.cwd());
     const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
+    if (state.ssr?.origin) {
+      config.define!.__XAENDAR_ORIGIN__ = JSON.stringify(state.ssr.origin);
+    }
+
     if (state.ssr) {
       config.appType = 'custom';
       config.ssr = { noExternal: [XAENDAR_PACKAGE] };

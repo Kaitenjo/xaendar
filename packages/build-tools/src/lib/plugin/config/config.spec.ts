@@ -31,6 +31,8 @@ describe('createConfigHook()', () => {
 
   it('turns the hydration of core off when the plugin does not render on the server', () => {
     expect(run(createConfigHook({ security: {} }))).toEqual({ define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    // the public origin of the site, when the project declares one
+    expect((run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts', origin: 'https://example.com' } })) as { define: Record<string, string> }).define['__XAENDAR_ORIGIN__']).toBe('"https://example.com"');
   });
 
   it('turns the checks of development of core off in the mode production', () => {

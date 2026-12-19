@@ -14,6 +14,18 @@ type ConfigRule =
   | { readonly kind: 'record', readonly each: ConfigRule };
 
 /**
+ * Tells whether a value is the origin of a site: an `http:` or `https:` URL holding nothing but its scheme, its host
+ * and its port, written as an URL gives it back (no path, no last slash), so that a path is appended to it as it is.
+ *
+ * @param value - The value.
+ * @returns Whether it is an origin.
+ */
+function isOrigin(value: unknown): boolean {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+}
+
+/**
  * Tells whether a value is a string holding a text: empty, a required field would be read as a path leading to the
  * project itself.
  *
@@ -48,6 +60,8 @@ const PRERENDER: ConfigRule = {
 };
 // The URL of the site the sitemap of the prerendered pages is written for
 const SITEMAP: ConfigRule = { kind: 'value', expected: 'the URL of the site, as "https://example.com"', test: isSiteUrl };
+// The public origin of the site, given to the head of its pages
+const ORIGIN: ConfigRule = { kind: 'value', expected: 'the origin of the site, without path, as "https://example.com"', test: isOrigin };
 // The format of the redirects of the prerendered routes, written for the host
 const REDIRECTS: ConfigRule = {
   kind: 'value',
@@ -80,7 +94,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     styles: STRINGS,
     ssr: {
       kind: 'object',
-      fields: { entry: SSR_ENTRY, prerender: PRERENDER, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
+      fields: { entry: SSR_ENTRY, prerender: PRERENDER, origin: ORIGIN, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
     },
     libs: {
       kind: 'record',

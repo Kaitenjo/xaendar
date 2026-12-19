@@ -593,7 +593,7 @@
     "description": "<p>Chiamata dopo ogni navigazione con un <a href=\"/it/reference/api/router/HeadContext\"><code>HeadContext</code></a>, dà un <a href=\"/it/reference/api/router/PageHead\"><code>PageHead</code></a>, o <code>undefined</code> per lasciare l’head com’è: il <code>lang</code> del documento, i suoi link e i suoi meta, scritti in <code>document.head</code> nel browser e nella pagina sul server.</p>",
     "members": {
       "head": "<p>Dà l’head della pagina mostrata.</p>",
-      "options": "<p><code>origin</code>: l’origine dell’applicazione (<code>https://example.com</code>), che il contesto restituisce come <code>origin</code> e in <code>url</code>. Senza, arrivano dal documento nel browser e dalla richiesta sul server, il cui header <code>Host</code> è scritto dal client e il cui schema è <code>http:</code> nella richiesta creata dai server generati, qualunque sia quello del sito: va indicata ovunque le pagine siano messe in cache o indicizzate, e una pagina prerenderizzata non ne ha altre.</p>"
+      "options": "<p><code>origin</code>: l’origine dell’applicazione (<code>https://example.com</code>), che il contesto restituisce come <code>origin</code> e in <code>url</code>. Senza, sono l’<code>ssr.origin</code> di <code>xaendar.json</code>, il posto dove dichiararla una volta per tutto il progetto; senza nessuna delle due arrivano dal documento nel browser e dalla richiesta sul server, il cui header <code>Host</code> è scritto dal client e il cui schema è <code>http:</code> nella richiesta creata dai server generati, qualunque sia quello del sito: va dichiarata ovunque le pagine siano messe in cache o indicizzate, e una pagina prerenderizzata non ne ha altre.</p>"
     },
     "usage": {
       "head": {
@@ -679,7 +679,7 @@
       "matches": "<p>Le route corrispondenti, la più esterna per prima.</p>",
       "title": "<p>Il titolo delle route, <code>undefined</code> se non ce n’è uno e mentre è mostrata una pagina d’errore.</p>",
       "error": "<p>L’errore della pagina d’errore mostrata, come lo dà <code>router.error()</code>; <code>undefined</code> per ogni altra pagina. Per tenere una pagina d’errore fuori dai motori di ricerca (<code>{ name: 'robots', content: 'noindex' }</code>) o per ometterne il link canonico.</p>",
-      "origin": "<p>L’origine dell’applicazione, per gli URL che un head scrive per intero (<code>og:image</code>, un alternate): l’<code>origin</code> dato a <code>withHead()</code>, altrimenti quella del documento nel browser e della richiesta sul server (<code>http://localhost</code> senza richiesta).</p>",
+      "origin": "<p>L’origine dell’applicazione, per gli URL che un head scrive per intero (<code>og:image</code>, un alternate): l’<code>origin</code> dato a <code>withHead()</code>, altrimenti l’<code>ssr.origin</code> di <code>xaendar.json</code>, altrimenti quella del documento nel browser e della richiesta sul server (<code>http://localhost</code> senza richiesta).</p>",
       "url": "<p>L’URL della pagina mostrata, per intero: l’origine, la base dell’applicazione e il percorso, senza query né frammento. Ciò che contengono un link canonico e <code>og:url</code>.</p>"
     }
   },
