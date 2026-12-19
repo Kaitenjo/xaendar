@@ -53,6 +53,23 @@ describe('previewCommand()', () => {
     expect(appTypeOf(0)).toEqual({ appType: 'mpa' });
   });
 
+  it('gives the pages of such a project as a static host does, and adds nothing to any other', async () => {
+    const configure = (call: number): unknown[] => {
+      const plugin = (vi.mocked(preview).mock.calls[call][0]!.plugins as { configurePreviewServer?: (server: unknown) => void }[]).at(-1)!;
+      const use = vi.fn();
+      plugin.configurePreviewServer!({ config: { root: '/project', build: { outDir: 'dist/client' } }, middlewares: { use } });
+      return use.mock.calls.map(([middleware]) => middleware as unknown);
+    };
+
+    readXaendarConfig.mockReturnValue(undefined);
+    await previewCommand().parseAsync([], { from: 'user' });
+    expect(configure(0)).toEqual([]);
+
+    readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    await previewCommand().parseAsync([], { from: 'user' });
+    expect(configure(1)).toEqual([expect.any(Function)]);
+  });
+
   it('listens on the port given, and on no other', async () => {
     await previewCommand().parseAsync(['--port', '8080'], { from: 'user' });
 

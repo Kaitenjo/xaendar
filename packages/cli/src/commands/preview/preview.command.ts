@@ -1,6 +1,8 @@
+import { resolve } from 'node:path';
 import { Command, InvalidArgumentError } from 'commander';
 import { preview } from 'vite';
 import { createPlugins } from '../../utils/plugins';
+import { previewPages } from '../../utils/preview-pages/preview-pages.utils';
 import { enterProject, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
@@ -37,7 +39,18 @@ export function previewCommand(): Command {
       // which leave the pages of the first to the server
       const appType = readXaendarConfig()?.ssr ? 'mpa' : 'spa';
       const server = await preview({
-        plugins: [...createPlugins(), { name: 'xd-preview', enforce: 'post', config: () => ({ appType }) }],
+        plugins: [...createPlugins(), {
+          name: 'xd-preview',
+          enforce: 'post',
+          config: () => ({ appType }),
+          // The pages as a static host gives them, which the preview alone does not: the one of a route without its
+          // slash, the 404.html of the folder for a path without page
+          configurePreviewServer: ({ config, middlewares }) => {
+            if (appType === 'mpa') {
+              middlewares.use(previewPages(resolve(config.root, config.build.outDir)));
+            }
+          }
+        }],
         preview: port === undefined ? {} : { port, strictPort: true }
       });
 
