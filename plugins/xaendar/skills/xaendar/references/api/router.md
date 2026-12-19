@@ -96,7 +96,7 @@ Guards are plain functions in arrays on the routes: no classes, no DI decorators
 ### Preload, Preloads
 
 ```ts
-type Preload<Value = unknown> = (context: GuardContext) => MaybeAsync<Value>
+type Preload<Value = unknown> = (context: GuardContext, parent: () => Promise<Readonly<Record<string, unknown>>>) => MaybeAsync<Value>
 type Preloads = Readonly<Record<string, Preload>>
 ```
 
@@ -108,11 +108,11 @@ const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserAp
 // in the page: this.router.preloaded().user, in the template or a computed
 ```
 
-- Run after every guard, on the final URL of the redirects only (a route refused or redirected preloads nothing), all at once: the keys of a route and the routes nested in it. A nested route never sees its parent's value.
+- Run after every guard, on the final URL of the redirects only (a route refused or redirected preloads nothing), all at once: the keys of a route and the routes nested in it. A nested route reads what the routes above preload with its second argument: `async ({ inject }, parent) => { const { user } = await parent() as { user: User }; … }` (merged by key as `preloaded()`, the values kept included; rejected with what a preload above threw; call it as late as possible, what precedes the `await` runs in parallel).
 - A route entered runs its preloads; a route kept runs them again only when the parameters of its path or of its parents' change (`/users/1` → `/users/2`), with `force: true` and on a reload; never for a change of the fragment alone, nor of the query unless the route names it: `preloadOn: ['page', 'sort']` runs the preloads of that route again when the values of one of those keys change (all of them, in their order), `preloadOn: true` for any change of the query. Then only its preloads run: its element is kept (unlike `force`), no guard is called, the other routes keep their values. Use it for a list paginated, sorted or filtered through the query instead of loading in the page. Values kept are not loaded again.
 - A throw or a rejection shows the `errorComponent` of the route or of the closest route holding it, else the one of `withErrorComponent()` (see Error pages); without any, it refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back), and on the first URL it rejects `provideRoot`, the application not starting. Throw `notFound()` for a resource that does not exist; catch in the preload what the page itself can show (`null`, an empty state).
 - `context.signal` aborts when another navigation supersedes this one: pass it to `fetch`.
-- Not a `prefetch` (loading ahead on hover: the router has none). A page that must show at once and fill itself later loads its data itself instead.
+- Loading ahead on hover is `prefetch()`/`@@prefetch` (below), which may call the preloads before the click. A page that must show at once and fill itself later loads its data itself instead.
 
 ```ts
 export const isAdmin: CanActivate = async ({ inject, url, signal }) => {

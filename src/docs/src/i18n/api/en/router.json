@@ -293,11 +293,15 @@
   },
   "Preload": {
     "summary": "Loads a value a route needs before its page shows: the navigation waits for it.",
-    "description": "<p>A function given in the <code>preload</code> of a route, under the key the page reads in <code>router.preloaded()</code>. Called with the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation (the parameters, the query, the data, <code>inject</code> for the services of the root, the <code>signal</code> aborted when another navigation supersedes this one) once every guard let the navigation go, on the final URL of the redirects only: a route refused or redirected preloads nothing. It answers the value at once, and the navigation stays synchronous, or a promise: the navigation then waits, the previous page and the URL staying as they are. All the preloads of a navigation run at once, those of a route and those of the routes nested in it: a nested route cannot read the value of its parent's preload.</p><p>It loads before the page, as the <code>resolve</code> of other routers; it is not a <code>prefetch</code>, loading ahead on hover, which the router does not do.</p>",
+    "description": "<p>A function given in the <code>preload</code> of a route, under the key the page reads in <code>router.preloaded()</code>. Called with the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation (the parameters, the query, the data, <code>inject</code> for the services of the root, the <code>signal</code> aborted when another navigation supersedes this one) once every guard let the navigation go, on the final URL of the redirects only: a route refused or redirected preloads nothing. It answers the value at once, and the navigation stays synchronous, or a promise: the navigation then waits, the previous page and the URL staying as they are. All the preloads of a navigation run at once, those of a route and those of the routes nested in it: one needing what a route above it preloads asks for it with its second argument, <code>parent()</code>.</p><p>It loads before the page, as the <code>resolve</code> of other routers; loading ahead, when a link is hovered, is <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a>, which may call it earlier.</p>",
     "usage": {
       "loading": {
         "title": "Loading the user of the page",
         "body": "<p>The preload injects the service, passes it the <code>signal</code> so that a superseded navigation aborts the request, and handles the failure itself, showing the page with <code>null</code>.</p>"
+      },
+      "parent": {
+        "title": "Reading what a route above preloads",
+        "body": "<p><code>parent()</code>, the second argument, answers a promise of the values of the routes above, merged by key as <code>router.preloaded()</code> merges them, the ones kept from the page shown included: <code>const { user } = await parent()</code>. It rejects with what one of those preloads threw. Call it as late as possible: what the preload starts before the <code>await</code> runs along with the routes above, what comes after waits for them.</p>"
       },
       "rerun": {
         "title": "When it runs again",

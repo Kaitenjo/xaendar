@@ -727,6 +727,8 @@ function guarded(Base: typeof Router): typeof Router {
       const { from } = run;
       const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
       const pending: Promise<unknown>[] = [];
+      // what each route preloading gives the ones below it: its values, and what they still wait for
+      const above: { readonly values: Readonly<Record<string, unknown>>, readonly waited: Promise<unknown>[] }[] = [];
       // the parameters of a route are the ones of its segments and of its parents'
       let kept = true;
       try {
@@ -745,17 +747,36 @@ function guarded(Base: typeof Router): typeof Router {
           const previous = from.preloads.get(record);
           if (previous && index < first && kept && !queryChanged(record, from.search, search)) {
             preloads.set(record, previous);
+            above.push({ values: previous, waited: [] });
             return;
           }
 
           const values: Record<string, unknown> = {};
+          const waited: Promise<unknown>[] = [];
           const given = context(record);
+          const parents = above.slice();
+          const parent = (): Promise<Readonly<Record<string, unknown>>> => {
+            const merged = Promise.all(parents.flatMap(one => one.waited)).then(
+              () => Object.assign({}, ...parents.map(one => one.values)) as Readonly<Record<string, unknown>>,
+              (error: unknown) => {
+                // what the preload above threw, without the route it is blamed on
+                throw error instanceof Blamed ? error.error : error;
+              }
+            );
+            // a preload asking without waiting leaves no rejection unhandled: the route above reports its own error
+            merged.catch(ignore);
+            return merged;
+          };
+
+          above.push({ values, waited });
           for (const [key, preload] of record.preload) {
-            const value = blame(record, match.params, () => this._call('preload', record, given.url, () => preload(given), key));
+            const value = blame(record, match.params, () => this._call('preload', record, given.url, () => preload(given, parent), key));
             if (isThenable(value)) {
-              pending.push(Promise.resolve(value).then(result => {
+              const loading = Promise.resolve(value).then(result => {
                 values[key] = result;
-              }));
+              });
+              waited.push(loading);
+              pending.push(loading);
             } else {
               values[key] = value;
             }

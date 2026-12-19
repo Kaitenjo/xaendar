@@ -578,9 +578,10 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'Preload',
       kind: 'type',
-      signature: 'type Preload<Value = unknown> = (context: GuardContext) => MaybeAsync<Value>;',
+      signature: 'type Preload<Value = unknown> = (\n  context: GuardContext,\n  parent: () => Promise<Readonly<Record<string, unknown>>>\n) => MaybeAsync<Value>;',
       usage: [
         { key: 'loading', snippets: [PRELOAD] },
+        { key: 'parent' },
         { key: 'rerun' },
         { key: 'errors' }
       ],
