@@ -764,8 +764,8 @@ function guarded(Base: typeof Router): typeof Router {
             const merged = Promise.all(parents.flatMap(one => one.waited)).then(
               () => Object.assign({}, ...parents.map(one => one.values)) as Readonly<Record<string, unknown>>,
               (error: unknown) => {
-                // what the preload above threw, without the route it is blamed on
-                throw error instanceof Blamed ? error.error : error;
+                // what the preload above threw, without the route `blame` names with it, as it does for every preload
+                throw (error as Blamed).error;
               }
             );
             // a preload asking without waiting leaves no rejection unhandled: the route above reports its own error
