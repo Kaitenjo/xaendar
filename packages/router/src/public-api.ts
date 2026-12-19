@@ -12,6 +12,7 @@ export type { PendingNavigation } from './types/pending-navigation.type';
 export type { QueryHandling } from './types/query-handling.type';
 export type { QueryInput, QueryValue } from './types/query-input.type';
 export { back, canGoBack } from './utils/history/history.utils';
+export { matchedRoutes, type MatchedRoute } from './utils/matched-routes/matched-routes.utils';
 export { prefetch, type PrefetchOptions } from './utils/prefetch/prefetch.utils';
 export { queryParam } from './utils/query-param/query-param.utils';
 export type { QueryParam, QueryParamOptions } from './types/query-param.type';

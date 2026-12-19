@@ -429,6 +429,30 @@
       "fallback": "<p>Dove andare senza una pagina a cui tornare, come lo accetta <code>router.navigate</code>: <code>'/'</code> di default.</p>"
     }
   },
+  "matchedRoutes": {
+    "summary": "Elenca le route della pagina mostrata, ognuna con ciò che dà il suo livello: il suo path, i suoi parametri, i valori che ha precaricato e il suo titolo.",
+    "description": "<p><code>router.matches()</code> dà le sole route, e <code>router.title()</code>, <code>router.preloaded()</code> e <code>router.params()</code> ciò che dà la pagina intera. A un breadcrumb, a una fila di tab o a un menu di sezioni serve invece una voce per livello: il path a cui collegare, il titolo di quel livello, il valore che ha caricato. Una funzione, lasciata fuori dal bundle se non viene importata.</p><p>Legge lo stato del router: un getter o un computed che la chiama viene rieseguito a ogni navigazione, e riceve una nuova lista. La lista è vuota prima della prima navigazione e dove nessuna route corrisponde; mentre è mostrata una pagina d’errore contiene le route fino a quella che la mostra.</p>",
+    "members": {
+      "router": "<p>Il router del documento.</p>"
+    },
+    "usage": {
+      "breadcrumb": {
+        "title": "Un breadcrumb",
+        "body": "<p>Un link per ogni route che dichiara un <code>title</code>, verso il path del suo livello; il titolo di un livello è fatto con i suoi valori precaricati, così la voce di un utente mostra il suo nome.</p>"
+      }
+    }
+  },
+  "MatchedRoute": {
+    "summary": "Una route della pagina mostrata, con ciò che dà il suo livello dell’URL.",
+    "description": "<p>Una voce di <a href=\"/it/reference/api/router/matchedRoutes\"><code>matchedRoutes()</code></a>.</p>",
+    "members": {
+      "route": "<p>La route, come scritta nella tabella: il suo <code>meta</code> si legge da lì.</p>",
+      "path": "<p>Il path fino alla route, dalla root dell’applicazione, come lo scrive l’URL (<code>/teams/a%20b</code>): ciò che accetta un link a quel livello, <code>router.href(path)</code> o il <code>to</code> di <code>@@routerLink</code>. Una route senza segmento ha il path del genitore.</p>",
+      "params": "<p>I parametri della route e delle route superiori, decodificati; mai quelli delle route sottostanti.</p>",
+      "preloaded": "<p>I valori precaricati dalla route stessa, per chiave: un record vuoto senza <code>preload</code>.</p>",
+      "title": "<p>Il titolo dichiarato dalla route; una funzione viene chiamata con i parametri del livello, la query e i valori precaricati fino a esso. <code>undefined</code> per una route senza <code>title</code>, e mai passato per il template di <code>withTitle()</code>.</p>"
+    }
+  },
   "prefetch": {
     "summary": "Carica in anticipo ciò che una navigazione verso un URL chiederà: il codice delle sue route lazy e, se richiesto, i valori che precaricano.",
     "description": "<p>Va chiamata quando una navigazione diventa probabile: un link su cui si passa o che entra nella vista (<a href=\"/it/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> di <code>@xaendar/router-directives</code> fa entrambe le cose), un passo di un form completato. Le classi delle route lazy a cui l’URL corrisponde vengono caricate (il loro <code>load</code>), una volta; con <code>preloads</code> e <code>withGuards()</code> vengono chiamate anche le loro funzioni <code>preload</code>, come le chiamerebbe una navigazione <code>push</code> dalla pagina mostrata, e le route mostrate tengono i loro valori.</p><p>Nessuna guard viene chiamata: una route con <code>canMatch</code> è considerata corrispondente, e una route che reindirizza non carica nulla. I valori aspettano trenta secondi una navigazione verso lo stesso path e la stessa query dalla stessa pagina, che li prende, ancora in caricamento o no, a meno che porti <code>data</code>, sia forzata o corrisponda ad altre route; un preload fallito viene richiamato dalla navigazione, che ne mostra l’errore. La promise non viene mai rifiutata: un target fuori dall’applicazione, una route che non si carica o nessuna route non caricano nulla. Nulla viene caricato su un server né prima che il router parta.</p>",

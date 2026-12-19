@@ -472,6 +472,11 @@ export const ANCHOR: unique symbol = Symbol('anchor');
 export const START: unique symbol = Symbol('start');
 
 /**
+ * The key of the getter of the state after the last navigation: read by `matchedRoutes()` only.
+ */
+export const SHOWN: unique symbol = Symbol('shown');
+
+/**
  * The key of the method loading ahead what an URL shows: called by `prefetch()` only.
  */
 export const PREFETCH: unique symbol = Symbol('prefetch');
@@ -631,6 +636,12 @@ export class Router {
    * The routes matched, outermost first, empty when none matches.
    */
   public readonly matches: Getter<readonly Route[]>;
+  /**
+   * The state after the last navigation.
+   *
+   * @internal
+   */
+  public readonly [SHOWN]: Getter<RouterState>;
   /**
    * The records of the routes showing an element, outermost first: the one of depth `n` is shown by the outlet of
    * depth `n`.
@@ -852,6 +863,7 @@ export class Router {
     this.hash = () => hash.get();
     this.data = () => data.get();
     this.matches = () => matches.get();
+    this[SHOWN] = () => state.get();
     this[VIEWS] = () => views.get();
     this[RELOADS] = () => reloads.get();
     const pending = new Signal.Computed(() => state.get() === INITIAL_STATE || this._unrouted);

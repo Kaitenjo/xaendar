@@ -314,6 +314,30 @@ export const hasSession: CanActivate = ({ request, url }) => {
 `
 };
 
+export const BREADCRUMB: SourceFile = {
+  name: 'breadcrumb.component.ts',
+  lang: 'ts',
+  code: `import { inject } from '@xaendar/di';
+import { matchedRoutes, Router, type MatchedRoute } from '@xaendar/router';
+
+/**
+ * Template:
+ * <nav aria-label="Breadcrumb">
+ *   @for (crumb of crumbs; track crumb.path) {
+ *     <a @@routerLink(to="{crumb.path}" exact="{true}")>{crumb.title}</a>
+ *   }
+ * </nav>
+ */
+export class BreadcrumbComponent extends BaseWebComponent {
+  private readonly _router = inject(this, Router);
+
+  /** One entry per route of the page declaring a title: { path: 'users/:id', title: ({ preloaded }) => preloaded.user.name } */
+  protected get crumbs(): readonly MatchedRoute[] {
+    return matchedRoutes(this._router).filter(level => level.title !== undefined);
+  }
+}`
+};
+
 export const PREFETCH: SourceFile = {
   name: 'cart.component.ts',
   lang: 'ts',

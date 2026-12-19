@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -1114,6 +1114,39 @@ export const ROUTER_API: ApiPackage = {
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
         { name: 'fallback', group: 'parameters', signature: 'fallback?: string' }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'matchedRoutes',
+      kind: 'function',
+      signature: 'function matchedRoutes(router: Router): readonly MatchedRoute[]',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' }
+      ],
+      usage: [
+        { key: 'breadcrumb', snippets: [BREADCRUMB] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'MatchedRoute',
+      kind: 'type',
+      signature: [
+        'type MatchedRoute = {',
+        '  readonly route: Route;',
+        '  readonly path: string;',
+        '  readonly params: Readonly<Record<string, string>>;',
+        '  readonly preloaded: Readonly<Record<string, unknown>>;',
+        '  readonly title: string | undefined;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'route', group: 'properties', signature: 'readonly route: Route' },
+        { name: 'path', group: 'properties', signature: 'readonly path: string' },
+        { name: 'params', group: 'properties', signature: 'readonly params: Readonly<Record<string, string>>' },
+        { name: 'preloaded', group: 'properties', signature: 'readonly preloaded: Readonly<Record<string, unknown>>' },
+        { name: 'title', group: 'properties', signature: 'readonly title: string | undefined' }
       ],
       guides: ['patterns/router']
     },

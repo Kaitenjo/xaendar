@@ -429,6 +429,30 @@
       "fallback": "<p>Where to go without a page to go back to, as <code>router.navigate</code> takes it: <code>'/'</code> by default.</p>"
     }
   },
+  "matchedRoutes": {
+    "summary": "Lists the routes of the page shown, each with what its own level gives: its path, its parameters, the values it preloaded and its title.",
+    "description": "<p><code>router.matches()</code> gives the routes alone, and <code>router.title()</code>, <code>router.preloaded()</code> and <code>router.params()</code> what the whole page gives. A breadcrumb, a row of tabs or a menu of sections needs one entry per level instead: the path to link to, the title of that level, the value it loaded. A function, left out of the bundle unless imported.</p><p>It reads the state of the router: a getter or a computed calling it runs again with each navigation, and gets a new list. The list is empty before the first navigation and where no route matches; while an error page is shown it holds the routes down to the one showing it.</p>",
+    "members": {
+      "router": "<p>The router of the document.</p>"
+    },
+    "usage": {
+      "breadcrumb": {
+        "title": "A breadcrumb",
+        "body": "<p>One link per route declaring a <code>title</code>, to the path of its level; the title of a level is made from its own preloaded values, so the entry of a user shows their name.</p>"
+      }
+    }
+  },
+  "MatchedRoute": {
+    "summary": "A route of the page shown, with what its level of the URL gives.",
+    "description": "<p>An entry of <a href=\"/en/reference/api/router/matchedRoutes\"><code>matchedRoutes()</code></a>.</p>",
+    "members": {
+      "route": "<p>The route, as written in the table: its <code>meta</code> is read from it.</p>",
+      "path": "<p>The path down to the route, from the root of the application, as the URL writes it (<code>/teams/a%20b</code>): what a link to that level takes, <code>router.href(path)</code> or the <code>to</code> of <code>@@routerLink</code>. A route without segment has the path of its parent.</p>",
+      "params": "<p>The parameters of the route and of the routes above it, decoded; never the ones of the routes below.</p>",
+      "preloaded": "<p>The values the route itself preloaded, by key: an empty record without <code>preload</code>.</p>",
+      "title": "<p>The title the route declares; a function is called with the parameters of the level, the query, and the values preloaded down to it. <code>undefined</code> for a route without <code>title</code>, and never passed through the template of <code>withTitle()</code>.</p>"
+    }
+  },
   "prefetch": {
     "summary": "Loads ahead what a navigation to an URL will ask for: the code of its lazy routes and, when asked, the values they preload.",
     "description": "<p>Call it when a navigation becomes likely: a link hovered or coming into view (<a href=\"/en/reference/api/router-directives/PrefetchDirective\"><code>@@prefetch</code></a> of <code>@xaendar/router-directives</code> does both), a step of a form completed. The classes of the lazy routes the URL matches are loaded (their <code>load</code>), once; with <code>preloads</code> and <code>withGuards()</code>, their <code>preload</code> functions are called too, as a <code>push</code> navigation from the page shown would call them, the routes shown keeping their values.</p><p>No guard is called: a route with <code>canMatch</code> is taken as matching, and a route redirecting loads nothing. The values wait thirty seconds for a navigation to the same path and query from the same page, which takes them, still loading or not, unless it carries <code>data</code>, is forced or matches other routes; a preload that failed is called again by the navigation, which shows its error. The promise never rejects: a target out of the application, a route failing to load or no route at all load nothing. Nothing is loaded on a server nor before the router starts.</p>",

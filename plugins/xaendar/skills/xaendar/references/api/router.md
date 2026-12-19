@@ -255,6 +255,17 @@ public goBack(): void { back(this.router, '/orders'); }
 
 Functions of the package, bundled only when imported. Never `history.back()` behind a "Back" button: a page opened from another site, a bookmark or a new tab would leave the application.
 
+### matchedRoutes: one entry per level (breadcrumbs, tabs)
+
+```ts
+matchedRoutes(router: Router): readonly MatchedRoute[]   // outermost first; reactive on the navigations, a new list each time
+type MatchedRoute = { route: Route; path: string; params: Readonly<Record<string, string>>; preloaded: Readonly<Record<string, unknown>>; title: string | undefined }
+protected get crumbs() { return matchedRoutes(this.router).filter(level => level.title !== undefined); }
+// template: @for (crumb of crumbs; track crumb.path) { <a @@routerLink(to="{crumb.path}" exact="{true}")>{crumb.title}</a> }
+```
+
+`path`: down to that route as the URL writes it (the `to` of a link to the level; its parent's for a route without segment); `params`: the level's and the ones above; `preloaded`: the values of that route alone; `title`: the route's own (a function gets the level's params, the query and the values preloaded down to it), `undefined` without. `router.matches()`/`title()`/`preloaded()` stay the whole page's. Empty before the first navigation and without a match.
+
 ### prefetch: loading a page before its navigation
 
 ```ts
