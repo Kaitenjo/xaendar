@@ -314,6 +314,41 @@ export const hasSession: CanActivate = ({ request, url }) => {
 `
 };
 
+export const PAGE_RESPONSE: SourceFile = {
+  name: 'session.guard.ts',
+  lang: 'ts',
+  code: `import { notFound, type CanActivate, type Preload } from '@xaendar/router';
+
+/**
+ * Renews the cookie of the session with each page rendered for a signed-in user.
+ * context.response is undefined in the browser: the cookie is then the business of the API called.
+ */
+export const renewSession: CanActivate = ({ request, response }) => {
+  const session = /(?:^|; )session=([^;]+)/.exec(request?.headers.get('cookie') ?? '')?.[1];
+  if (!session) {
+    // The headers are sent with a redirect too
+    response?.headers.append('Set-Cookie', 'returning=1; Path=/');
+    return '/login';
+  }
+
+  response?.headers.append('Set-Cookie', \`session=\${session}; Path=/; HttpOnly; Secure; Max-Age=3600\`);
+  response?.headers.set('Vary', 'Cookie');
+  return true;
+};
+
+/** A product withdrawn answers 410 with the error page of its route, instead of the 404 of notFound(). */
+export const product: Preload<Product> = async ({ params, response, signal }) => {
+  const answer = await fetch(\`/api/products/\${params['id']}\`, { signal });
+  if (answer.status === 410) {
+    if (response) {
+      response.status = 410;
+    }
+    throw notFound();
+  }
+  return answer.json();
+};`
+};
+
 export const AUTH_GUARD: SourceFile = {
   name: 'auth.guard.ts',
   lang: 'ts',

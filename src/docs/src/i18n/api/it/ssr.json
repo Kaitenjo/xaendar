@@ -75,7 +75,7 @@
       "meta": "<p>I meta dell'head, ognuno al posto dei meta del template con lo stesso <code>name</code> o <code>property</code>.</p>",
       "state": "<p>Valori che il codice della pagina aggiunge al transfer state, per chiave.</p>",
       "request": "<p>La richiesta che viene renderizzata, <code>undefined</code> se l'entry non ne passa.</p>",
-      "headers": "<p>Header della risposta, per nome: <code>@xaendar/router</code> imposta quelli dichiarati dalle sue route. Il server li invia con la pagina o il reindirizzamento; i suoi <code>Content-Type</code> e <code>Location</code> vincono.</p>"
+      "headers": "<p>Header della risposta, per nome: <code>@xaendar/router</code> imposta quelli dichiarati dalle sue route e quelli dati dalle sue guard e dai suoi preload (<code>context.response</code>), ogni <code>Set-Cookie</code> a sé in un array. Il server li invia con la pagina o il reindirizzamento; i suoi <code>Content-Type</code> e <code>Location</code> vincono.</p>"
     },
     "usage": {
       "reading": {

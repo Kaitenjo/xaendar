@@ -289,6 +289,50 @@ describe('Router on the server', () => {
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
   });
 
+  it('gives the guards and the preloads the response of the page: its headers over the routes\', each cookie apart, and its status', async () => {
+    const routes: Route[] = [
+      { path: 'account', component: User, headers: { 'Cache-Control': 'max-age=60', Vary: 'Accept' }, canActivate: [({ response }) => {
+        response!.headers.append('Set-Cookie', 'session=1; Path=/');
+        response!.headers.append('Set-Cookie', 'seen=1');
+        response!.headers.set('Cache-Control', 'private');
+        response!.headers.set('X-Entry', 'guard');
+        return true;
+      }], preload: { value: ({ response }) => (response!.status = 203, 1) } },
+      { path: 'login', component: User },
+      { path: 'private', component: User, canActivate: [({ response }) => (response!.headers.append('set-cookie', 'from=/private'), '/login')] },
+      { path: 'paywall', component: User, canActivate: [({ response }) => (response!.status = 402, false)] },
+      { path: 'gone', component: User, errorComponent: Failed, preload: { value: ({ response }) => {
+        response!.status = 410;
+        response!.headers.set('x-robots-tag', 'noindex');
+        throw notFound();
+      } } },
+      { path: 'down', component: User, canActivate: [({ response }) => {
+        response!.headers.set('retry-after', '120');
+        throw new Error('down');
+      }] }
+    ];
+
+    expect((await render('/account', { routes, headers: { 'X-Entry': 'entry' } })).page).toMatchObject({
+      status: 203,
+      headers: { 'cache-control': 'private', vary: 'Accept', 'set-cookie': ['session=1; Path=/', 'seen=1'], 'X-Entry': 'entry' }
+    });
+    // a redirect answers its own status, with the cookies given
+    expect((await render('/private', { routes })).page).toMatchObject({ status: 302, location: '/login', headers: { 'set-cookie': ['from=/private'] } });
+    expect((await render('/paywall', { routes })).page.status).toBe(402);
+    expect((await render('/gone', { routes })).page).toMatchObject({ status: 410, headers: { 'x-robots-tag': 'noindex' } });
+    // the entry's status stays, and a start a guard rejects keeps the headers given
+    expect((await render('/gone', { routes, status: 200 })).page.status).toBe(200);
+    const served: ServerPage = { url: '/down', base: '/', signal: undefined, state: {} };
+    const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
+    documents.push(document);
+    resetRoot();
+    provideRoot(provideRouter(routes, withGuards()) as never);
+    await expect((globalThis as unknown as Record<symbol, (node: object, run: (fn: () => unknown) => unknown) => unknown>)[CONNECTED](document, fn => fn())).rejects.toThrow('down');
+    expect(served.headers).toEqual({ 'retry-after': '120' });
+    // no response in the pages of a table whose guards give none
+    expect((await render('/login', { routes })).page.headers).toBeUndefined();
+  });
+
   it('keeps the status and the location the entry set', async () => {
     expect((await render('/nowhere', { status: 503 })).page.status).toBe(503);
     expect((await render('/old', { status: 301 })).page).toMatchObject({ status: 301, location: '/users/1' });

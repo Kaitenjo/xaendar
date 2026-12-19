@@ -131,7 +131,7 @@ export const SSR_API: ApiPackage = {
   readonly request?: Request;
   status?: number;
   location?: string;
-  headers?: Record<string, string>;
+  headers?: Record<string, string | string[]>;
   title?: string;
   lang?: string;
   dir?: string;
@@ -146,7 +146,7 @@ export const SSR_API: ApiPackage = {
         { name: 'request', group: 'properties', signature: 'readonly request?: Request' },
         { name: 'status', group: 'properties', signature: 'status?: number' },
         { name: 'location', group: 'properties', signature: 'location?: string' },
-        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string>' },
+        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string | string[]>' },
         { name: 'title', group: 'properties', signature: 'title?: string' },
         { name: 'lang', group: 'properties', signature: 'lang?: string' },
         { name: 'dir', group: 'properties', signature: 'dir?: string' },

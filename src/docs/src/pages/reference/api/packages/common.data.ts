@@ -158,7 +158,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly html: string;
   readonly status?: number;
   readonly location?: string;
-  readonly headers?: Readonly<Record<string, string>>;
+  readonly headers?: Readonly<Record<string, string | string[]>>;
   readonly title?: string;
   readonly lang?: string;
   readonly dir?: string;

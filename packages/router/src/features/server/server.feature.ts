@@ -44,6 +44,9 @@ export function served(Base: typeof Router): typeof Router {
     private async _startOnServer(owner: Node, page: ServerPage, target: string): Promise<void> {
       this._document = owner;
       this._server = page;
+      const response = this._response = { status: undefined, headers: new Headers() };
+      // what the entry set stays as it wrote it, read before the routes add theirs
+      const own = new Set(Object.keys(page.headers ?? {}).map(name => name.toLowerCase()));
       const base = new URL(page.base, this._origin).pathname;
       this._base = base.slice(0, base.lastIndexOf('/') + 1);
       const url = new URL(target, this._origin);
@@ -54,12 +57,16 @@ export function served(Base: typeof Router): typeof Router {
 
       const pending = this._begin(url, 'initial');
       try {
-        const blocked = await this._serve(page, url);
-        if (blocked === undefined) {
-          return;
+        let blocked: boolean | undefined;
+        try {
+          blocked = await this._serve(page, url);
+          if (blocked !== undefined) {
+            this._respond(page, blocked);
+          }
+        } finally {
+          // whatever the URL answers, a redirect and what a guard rejects the start with included
+          writeHeaders(page, response.headers, own);
         }
-
-        this._respond(page, blocked);
       } finally {
         this._end(pending);
       }
@@ -68,7 +75,8 @@ export function served(Base: typeof Router): typeof Router {
 
 
     /**
-     * Writes the status of the response of a page rendered on the server, unless its entry did: 404 for an error page of
+     * Writes the status of the response of a page rendered on the server, unless its entry did: the one a guard or a
+     * preload gave its `response`, else 404 for an error page of
      * `notFound()`, 500 for another one, 403 for an URL a guard refused, 404 for an URL no route matches, else the `status`
      * of the innermost route matched declaring one, 200 by default. The `headers` of the routes shown are added to the
      * ones of the page, the innermost winning, whatever the status: none for an error page nor an URL refused.
@@ -101,7 +109,9 @@ export function served(Base: typeof Router): typeof Router {
         return;
       }
 
-      if (failure) {
+      if (this._response!.status !== undefined) {
+        page.status = this._response!.status;
+      } else if (failure) {
         page.status = isNotFound(failure.error) ? 404 : 500;
       } else if (blocked) {
         page.status = 403;
@@ -120,4 +130,33 @@ export function served(Base: typeof Router): typeof Router {
     }
 
   };
+}
+
+/**
+ * Writes the headers the guards and the preloads gave the response into the page, over the ones of its routes: by
+ * name without case, the ones the entry set kept as it wrote them, each `Set-Cookie` a value of its own.
+ *
+ * @param page - The page.
+ * @param given - The headers of `GuardContext.response`.
+ * @param taken - The names of the headers the entry set, lowercased.
+ */
+function writeHeaders(page: ServerPage, given: Headers, taken: ReadonlySet<string>): void {
+  let headers: Record<string, string | string[]> | undefined;
+  // as a response iterates them: lowercased, one entry per cookie
+  for (const [name, value] of given) {
+    if (taken.has(name)) {
+      continue;
+    }
+
+    headers ??= {};
+    if (name === 'set-cookie') {
+      ((headers[name] ??= []) as string[]).push(value);
+    } else {
+      headers[name] = value;
+    }
+  }
+
+  if (headers) {
+    page.headers = { ...page.headers, ...headers };
+  }
 }

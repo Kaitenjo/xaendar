@@ -112,9 +112,10 @@ export type RenderedPage = {
    */
   readonly location?: string;
   /**
-   * Headers of the response, by name: the server answering the page sends them, a prerendered page has none.
+   * Headers of the response, by name: the server answering the page sends them, a prerendered page has none. A
+   * header sent several times is an array, one value each (`Set-Cookie`).
    */
-  readonly headers?: Readonly<Record<string, string>>;
+  readonly headers?: Readonly<Record<string, string | string[]>>;
   /**
    * The title of the page, written in place of the `<title>` of the template.
    */

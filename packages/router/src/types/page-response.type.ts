@@ -1,0 +1,17 @@
+/**
+ * The response of the page a server renders, which a guard or a preload completes (see `GuardContext.response`): the
+ * router writes it into the page once the URL is decided, whatever it shows, a redirect and an error page included.
+ */
+export type PageResponse = {
+  /**
+   * The status of the response, in place of the one the router gives the page (200, the `status` of its route, 403
+   * for an URL refused, 404, 500 for an error page): `410` or `503` before throwing, `401` before answering `false`.
+   * Never the one of a redirect, which its command gives, nor over the one the entry set.
+   */
+  status: number | undefined;
+  /**
+   * The headers of the response, over the ones of the routes shown: `set('cache-control', 'private')`,
+   * `append('set-cookie', …)` once per cookie, `append('vary', 'Cookie')`. The ones the entry set stay.
+   */
+  readonly headers: Headers;
+};

@@ -1,5 +1,6 @@
 import type { Token } from '@xaendar/di';
 import type { NavigateOptions } from './navigate-options.type';
+import type { PageResponse } from './page-response.type';
 import type { Route } from './route.type';
 
 /**
@@ -143,6 +144,33 @@ export type GuardContext = {
    * ```
    */
   readonly request: Request | undefined;
+  /**
+   * The response of the page rendered on the server, for what depends on the request: a cookie to set, a header, a
+   * status. `undefined` in the browser, where a guard writes `document.cookie` or calls the API instead.
+   *
+   * @example
+   * ```ts
+   * const signedIn: CanActivate = async ({ request, response, inject }) => {
+   *   const session = await inject(Sessions).renew(request?.headers.get('cookie'));
+   *   response?.headers.append('set-cookie', `session=${session.id}; Path=/; HttpOnly; Secure; SameSite=Lax`);
+   *   response?.headers.set('cache-control', 'private, no-store');
+   *   return session.user !== null || '/login';
+   * };
+   * const product: Preload<Product> = async ({ params, response, inject }) => {
+   *   const found = await inject(Catalog).find(params.id);
+   *   if (found.discontinued && response) {
+   *     response.status = 410; // the error page of notFound(), answered as gone
+   *   }
+   *
+   *   if (found.discontinued) {
+   *     throw notFound();
+   *   }
+   *
+   *   return found;
+   * };
+   * ```
+   */
+  readonly response: PageResponse | undefined;
 };
 
 /**

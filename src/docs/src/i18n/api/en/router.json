@@ -221,12 +221,31 @@
       "route": "<p>The route the guard is declared on, as written in the table.</p>",
       "inject": "<p>Injects a value the root of the document gives (<code>provideRoot</code>), at any time, after an <code>await</code> too (see <a href=\"/en/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Never the providers of an element: a guard is called by the router, not by an element. Never call <code>inject(token)</code> of <code>@xaendar/di</code> in a guard: it works only while a provider creates a value, and throws there.</p>",
       "signal": "<p>Aborted when a newer navigation supersedes this one before the guard answers: the router then ignores its answer. Give it to a <code>fetch</code> to stop it.</p>",
-      "request": "<p>On the server, the request being rendered, as the entry gives it to <code>renderPage</code> (<code>options.request</code>): its cookies and its headers, to decide for the user asking. <code>undefined</code> in the browser, and on the server when the entry gives none. A value depending on the request is read from here, never from a provider of the root: on a server the root is created once per process.</p>"
+      "request": "<p>On the server, the request being rendered, as the entry gives it to <code>renderPage</code> (<code>options.request</code>): its cookies and its headers, to decide for the user asking. <code>undefined</code> in the browser, and on the server when the entry gives none. A value depending on the request is read from here, never from a provider of the root: on a server the root is created once per process.</p>",
+      "response": "<p>On the server, the response of the page being rendered, a <a href=\"/en/reference/api/router/PageResponse\"><code>PageResponse</code></a>: the headers to send with it (<code>Set-Cookie</code>, <code>Vary</code>) and its status. <code>undefined</code> in the browser, where a page has no response.</p>"
     },
     "usage": {
       "injecting": {
         "title": "Reaching the services",
         "body": "<p><code>inject</code> and <code>signal</code> destructured from the context: the session request stops when another navigation starts, and the service of the root is injected after the <code>await</code>.</p>"
+      },
+      "responding": {
+        "title": "Answering from a guard or a preload",
+        "body": "<p>A guard renewing the cookie of the session with the page it lets render, and a preload giving the error page of its route another status than the one of <code>notFound()</code>. Both test <code>response</code>, <code>undefined</code> in the browser.</p>"
+      }
+    }
+  },
+  "PageResponse": {
+    "summary": "The response of a page rendered on the server, which its guards and its preloads write: headers and status.",
+    "description": "<p>The type of <code>context.response</code> of a <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a>, one per page rendered, shared by every guard and preload of the navigation, the ones of a redirect followed included. What it holds is sent whatever the page answered: the page of a route, its error page, a redirect or a navigation refused. In the browser there is none.</p>",
+    "members": {
+      "status": "<p>The status of the response, <code>undefined</code> until a guard or a preload sets it. It wins over what the router would answer (the <code>status</code> of a route, 404 or 500 of an error page, 403 of a navigation refused, the status of a redirect), never over the one the entry set on the page. Give a redirect a status from 300 to 399 only: the server reads a redirect from it.</p>",
+      "headers": "<p>The headers to send, a Fetch <code>Headers</code>: <code>set</code>, <code>append</code>, <code>delete</code>. They win over the <code>headers</code> of the routes shown, never over the ones the entry wrote on the page. Each <code>Set-Cookie</code> appended is sent as a header of its own: the <code>headers</code> of the <a href=\"/en/reference/api/common/RenderedPage\"><code>RenderedPage</code></a> hold them as an array.</p>"
+    },
+    "usage": {
+      "responding": {
+        "title": "Answering from a guard or a preload",
+        "body": "<p>A guard renewing the cookie of the session with the page it lets render, and a preload giving the error page of its route another status than the one of <code>notFound()</code>. Both test <code>response</code>, <code>undefined</code> in the browser.</p>"
       }
     }
   },

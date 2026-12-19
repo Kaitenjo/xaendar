@@ -431,7 +431,8 @@ function guarded(Base: typeof Router): typeof Router {
         route,
         inject: this._inject,
         signal: run.signal,
-        request: this._server?.request
+        request: this._server?.request,
+        response: this._response
       });
     }
 

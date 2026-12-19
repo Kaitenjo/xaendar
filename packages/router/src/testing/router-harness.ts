@@ -197,6 +197,7 @@ export function guardContext(context: Partial<GuardContext> = {}): GuardContext 
     inject: ((token: never, injectOptions?: never) => inject(document, token, injectOptions)) as GuardInject,
     signal: new AbortController().signal,
     request: undefined,
+    response: undefined,
     ...context,
     url: url.pathname + url.search + url.hash
   };

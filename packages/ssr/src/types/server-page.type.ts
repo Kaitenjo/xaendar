@@ -26,9 +26,10 @@ export type ServerPage = {
   readonly request?: Request;
   /**
    * Headers of the response, by name (`Cache-Control`, `X-Robots-Tag`): `@xaendar/router` adds the ones of the routes
-   * shown, and the server answering the page sends them.
+   * shown and the ones its guards give the response (each `Set-Cookie` a value of an array), and the server answering
+   * the page sends them.
    */
-  headers?: Record<string, string>;
+  headers?: Record<string, string | string[]>;
   /**
    * The status of the response, 200 when left `undefined`.
    */

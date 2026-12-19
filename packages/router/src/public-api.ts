@@ -28,6 +28,7 @@ export { withTitle } from './features/title/title.feature';
 export { withErrorComponent } from './features/error-component/error-component.feature';
 export type { RouteMeta } from './types/route-meta.type';
 export type { HeadContext, HeadLink, HeadMeta, PageHead } from './types/page-head.type';
+export type { PageResponse } from './types/page-response.type';
 export type { TitleContext } from './types/title-context.type';
 export { isNotFound, notFound, NotFoundError } from './utils/not-found/not-found.utils';
 export { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './elements/router-outlet/router-outlet.element';

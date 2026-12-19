@@ -15,6 +15,7 @@ import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
+import type { PageResponse } from '../../types/page-response.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 
@@ -746,6 +747,13 @@ export class Router {
    * @internal
    */
   protected _server: ServerPage | undefined;
+  /**
+   * The response of the page rendered on the server, which the guards and the preloads complete, `undefined` in the
+   * browser.
+   *
+   * @internal
+   */
+  protected _response: PageResponse | undefined;
   /**
    * The state after the last navigation.
    *

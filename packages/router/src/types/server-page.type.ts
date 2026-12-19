@@ -29,7 +29,7 @@ export type ServerPage = {
   /**
    * Headers of the response, by name.
    */
-  headers?: Record<string, string>;
+  headers?: Record<string, string | string[]>;
   /**
    * The URL a redirection goes to.
    */

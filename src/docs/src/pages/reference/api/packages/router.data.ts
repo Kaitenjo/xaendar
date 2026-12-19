@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { PAGE_RESPONSE, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -398,6 +398,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly inject: GuardInject;',
         '  readonly signal: AbortSignal;',
         '  readonly request: Request | undefined;',
+        '  readonly response: PageResponse | undefined;',
         '};'
       ].join('\n'),
       members: [
@@ -455,12 +456,36 @@ export const ROUTER_API: ApiPackage = {
           name: 'request',
           group: 'properties',
           signature: 'readonly request: Request | undefined'
+        },
+        {
+          name: 'response',
+          group: 'properties',
+          signature: 'readonly response: PageResponse | undefined'
         }
       ],
       usage: [
-        { key: 'injecting', snippets: [AUTH_GUARD] }
+        { key: 'injecting', snippets: [AUTH_GUARD] },
+        { key: 'responding', snippets: [PAGE_RESPONSE] }
       ],
       guides: ['patterns/router', 'dependency-injection/overview']
+    },
+    {
+      name: 'PageResponse',
+      kind: 'type',
+      signature: [
+        'type PageResponse = {',
+        '  status: number | undefined;',
+        '  readonly headers: Headers;',
+        '};'
+      ].join('\n'),
+      members: [
+        { name: 'status', group: 'properties', signature: 'status: number | undefined' },
+        { name: 'headers', group: 'properties', signature: 'readonly headers: Headers' }
+      ],
+      usage: [
+        { key: 'responding', snippets: [PAGE_RESPONSE] }
+      ],
+      guides: ['patterns/router']
     },
     {
       name: 'GuardInject',

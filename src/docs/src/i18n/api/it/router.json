@@ -221,12 +221,31 @@
       "route": "<p>La route su cui la guard è dichiarata, come scritta nella tabella.</p>",
       "inject": "<p>Inietta un valore dato dalla radice del documento (<code>provideRoot</code>), in qualsiasi momento, anche dopo un <code>await</code> (vedi <a href=\"/it/reference/api/router/GuardInject\"><code>GuardInject</code></a>). Mai i provider di un elemento: una guard è chiamata dal router, non da un elemento. Non chiamare mai <code>inject(token)</code> di <code>@xaendar/di</code> in una guard: funziona solo mentre un provider crea un valore, e lì lancia un errore.</p>",
       "signal": "<p>Annullato quando una navigazione più recente sostituisce questa prima che la guard risponda: il router ignora allora la sua risposta. Passalo a una <code>fetch</code> per fermarla.</p>",
-      "request": "<p>Sul server, la richiesta che viene renderizzata, come l’entry la passa a <code>renderPage</code> (<code>options.request</code>): i suoi cookie e i suoi header, per decidere per l’utente che chiede. <code>undefined</code> nel browser, e sul server quando l’entry non ne passa. Un valore che dipende dalla richiesta si legge da qui, mai da un provider della root: su un server la root è creata una volta per processo.</p>"
+      "request": "<p>Sul server, la richiesta che viene renderizzata, come l’entry la passa a <code>renderPage</code> (<code>options.request</code>): i suoi cookie e i suoi header, per decidere per l’utente che chiede. <code>undefined</code> nel browser, e sul server quando l’entry non ne passa. Un valore che dipende dalla richiesta si legge da qui, mai da un provider della root: su un server la root è creata una volta per processo.</p>",
+      "response": "<p>Sul server, la risposta della pagina che viene renderizzata, una <a href=\"/it/reference/api/router/PageResponse\"><code>PageResponse</code></a>: gli header da inviare con essa (<code>Set-Cookie</code>, <code>Vary</code>) e il suo status. <code>undefined</code> nel browser, dove una pagina non ha risposta.</p>"
     },
     "usage": {
       "injecting": {
         "title": "Raggiungere i servizi",
         "body": "<p><code>inject</code> e <code>signal</code> destrutturati dal contesto: la richiesta della sessione si ferma quando inizia un’altra navigazione, e il servizio della root è iniettato dopo l’<code>await</code>.</p>"
+      },
+      "responding": {
+        "title": "Rispondere da una guard o da un preload",
+        "body": "<p>Una guard che rinnova il cookie di sessione con la pagina che lascia renderizzare, e un preload che dà alla pagina d’errore della sua route uno status diverso da quello di <code>notFound()</code>. Entrambi verificano <code>response</code>, <code>undefined</code> nel browser.</p>"
+      }
+    }
+  },
+  "PageResponse": {
+    "summary": "La risposta di una pagina renderizzata sul server, che le sue guard e i suoi preload scrivono: header e status.",
+    "description": "<p>Il tipo di <code>context.response</code> di un <a href=\"/it/reference/api/router/GuardContext\"><code>GuardContext</code></a>, una per pagina renderizzata, condivisa da ogni guard e preload della navigazione, compresi quelli di un redirect seguito. Ciò che contiene viene inviato qualunque cosa la pagina abbia risposto: la pagina di una route, la sua pagina d’errore, un redirect o una navigazione rifiutata. Nel browser non ce n’è.</p>",
+    "members": {
+      "status": "<p>Lo status della risposta, <code>undefined</code> finché una guard o un preload non lo imposta. Vince su ciò che il router risponderebbe (lo <code>status</code> di una route, 404 o 500 di una pagina d’errore, 403 di una navigazione rifiutata, lo status di un redirect), mai su quello che l’entry ha impostato sulla pagina. A un redirect va dato solo uno status da 300 a 399: il server riconosce un redirect da quello.</p>",
+      "headers": "<p>Gli header da inviare, un <code>Headers</code> di Fetch: <code>set</code>, <code>append</code>, <code>delete</code>. Vincono sugli <code>headers</code> delle route mostrate, mai su quelli che l’entry ha scritto sulla pagina. Ogni <code>Set-Cookie</code> aggiunto viene inviato come header a sé: gli <code>headers</code> della <a href=\"/it/reference/api/common/RenderedPage\"><code>RenderedPage</code></a> li tengono come array.</p>"
+    },
+    "usage": {
+      "responding": {
+        "title": "Rispondere da una guard o da un preload",
+        "body": "<p>Una guard che rinnova il cookie di sessione con la pagina che lascia renderizzare, e un preload che dà alla pagina d’errore della sua route uno status diverso da quello di <code>notFound()</code>. Entrambi verificano <code>response</code>, <code>undefined</code> nel browser.</p>"
       }
     }
   },
