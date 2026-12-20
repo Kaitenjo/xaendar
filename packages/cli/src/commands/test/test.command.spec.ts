@@ -66,18 +66,18 @@ async function runTestPlugin(): Promise<TestPlugin> {
 }
 
 /**
- * Creates a temporary project, with a folder of its sources, and `@xaendar/signals` in its `node_modules` or not.
+ * Creates a temporary project, with a folder of its sources, and the given packages in its `node_modules`.
  *
- * @param installed - Whether the project installs `@xaendar/signals`.
+ * @param packages - The names of the packages the project installs.
  * @returns The folder of the project and the folder of its sources.
  */
-function createProject(installed: boolean): { projectDir: string; sourcesDir: string } {
+function createProject(...packages: string[]): { projectDir: string; sourcesDir: string } {
   const projectDir = mkdtempSync(join(tmpdir(), 'xaendar-test-command-'));
   const sourcesDir = join(projectDir, 'src');
   mkdirSync(sourcesDir);
-  if (installed) {
-    mkdirSync(join(projectDir, 'node_modules', '@xaendar', 'signals'), { recursive: true });
-    writeFileSync(join(projectDir, 'node_modules', '@xaendar', 'signals', 'package.json'), '{ "name": "@xaendar/signals" }');
+  for (const name of packages) {
+    mkdirSync(join(projectDir, 'node_modules', name), { recursive: true });
+    writeFileSync(join(projectDir, 'node_modules', name, 'package.json'), `{ "name": "${name}" }`);
   }
 
   return { projectDir, sourcesDir };
@@ -177,7 +177,7 @@ describe('testCommand()', () => {
   });
 
   it('has Vite optimize @xaendar/signals before the specs when the project installs it, from any of its folders', async () => {
-    const { projectDir, sourcesDir } = createProject(true);
+    const { projectDir, sourcesDir } = createProject('@xaendar/signals');
     projectDirs.push(projectDir);
     const plugin = await runTestPlugin();
     vi.spyOn(process, 'cwd').mockReturnValue(sourcesDir);
@@ -185,8 +185,47 @@ describe('testCommand()', () => {
     expect(plugin.config({}).optimizeDeps).toEqual({ include: ['@xaendar/signals'] });
   });
 
+  it('has Vite optimize @xaendar/signals only, in a project not rendering on the server, even when it installs @xaendar/ssr', async () => {
+    const { projectDir } = createProject('@xaendar/signals', '@xaendar/ssr');
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
+
+    expect(plugin.config({}).optimizeDeps).toEqual({ include: ['@xaendar/signals'] });
+  });
+
+  it('has Vite optimize @xaendar/ssr and @xaendar/ssr/dom too before the specs of a project rendering on the server, which imports them from the setup and the components', async () => {
+    readXaendarConfig.mockReturnValueOnce({ name: 'app', ssr: { entry: 'src/entry-server' } });
+    const { projectDir, sourcesDir } = createProject('@xaendar/signals', '@xaendar/ssr');
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(sourcesDir);
+
+    expect(plugin.config({}).optimizeDeps).toEqual({ include: ['@xaendar/signals', '@xaendar/ssr', '@xaendar/ssr/dom'] });
+  });
+
+  it('has Vite optimize @xaendar/ssr without @xaendar/signals when only the first is installed, the second led to its sources', async () => {
+    readXaendarConfig.mockReturnValueOnce({ name: 'app', ssr: { entry: 'src/entry-server' } });
+    const { projectDir } = createProject('@xaendar/ssr');
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
+
+    expect(plugin.config({}).optimizeDeps).toEqual({ include: ['@xaendar/ssr', '@xaendar/ssr/dom'] });
+  });
+
+  it('leaves @xaendar/ssr to Vite in a project rendering on the server that does not install it, but leads it to its sources', async () => {
+    readXaendarConfig.mockReturnValueOnce({ name: 'app', ssr: { entry: 'src/entry-server' } });
+    const { projectDir } = createProject();
+    projectDirs.push(projectDir);
+    const plugin = await runTestPlugin();
+    vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
+
+    expect(plugin.config({}).optimizeDeps).toBeUndefined();
+  });
+
   it('leaves the optimization of the dependencies alone when @xaendar/signals is not installed, but led to its sources', async () => {
-    const { projectDir } = createProject(false);
+    const { projectDir } = createProject();
     projectDirs.push(projectDir);
     const plugin = await runTestPlugin();
     vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
@@ -195,7 +234,7 @@ describe('testCommand()', () => {
   });
 
   it('puts the attachments of the specs into .vitest/attachments of the project, out of its sources, unless the configuration sets their folder', async () => {
-    const { projectDir } = createProject(false);
+    const { projectDir } = createProject();
     projectDirs.push(projectDir);
     const plugin = await runTestPlugin();
     vi.spyOn(process, 'cwd').mockReturnValue(projectDir);

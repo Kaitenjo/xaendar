@@ -62,15 +62,37 @@ function isInstalled(name: string, fromDir: string): boolean {
 }
 
 /**
+ * The dependencies Vite optimizes before the first spec: in browser mode Vite optimizes the dependencies of the setup
+ * files before the specs run, crawling them from their modules, and a dependency found late is optimized during the
+ * run, reloading the page and failing it. The virtual setup module cannot be crawled, so `@xaendar/signals` and, in a
+ * project rendering on the server, `@xaendar/ssr/dom` it imports would be found late; so would `@xaendar/ssr`, which
+ * the components compiled with both renders import (see the `transform` hook of `@xaendar/build-tools`) as the modules
+ * of their templates compiled for the server do. Each only when it is installed: the repository and its site lead it
+ * to its sources, which Vite would optimize into a second copy.
+ *
+ * @param ssr - Whether the project renders on the server.
+ * @returns The `optimizeDeps` of the configuration, or `undefined` when there is nothing to optimize.
+ */
+function createOptimizeDeps(ssr: boolean): { include: string[] } | undefined {
+  const cwd = process.cwd();
+  const include = isInstalled('@xaendar/signals', cwd) ? ['@xaendar/signals'] : [];
+  if (ssr && isInstalled('@xaendar/ssr', cwd)) {
+    include.push('@xaendar/ssr', '@xaendar/ssr/dom');
+  }
+
+  return include.length ? { include } : undefined;
+}
+
+/**
  * Creates the plugin running the specs as the browser runs the application:
  * - it provides the virtual module that installs the global `Signal`, which the project does not carry as a file:
  *   its `main.ts` does it, and the specs do not run it; for a project rendering on the server, the module installs the
  *   server DOM too in the spec files of the `node` environment, which render on the server (see `createSetupCode`);
  * - it keeps the modules compiled by the Xaendar plugin out of the file system cache of Vitest, which keys a
  *   module by its own content only: a changed template would leave its component compiled with the old one;
- * - in browser mode, it has Vite optimize `@xaendar/signals` before the first spec, puts the attachments of the
- *   specs out of the sources (see `config`), and keeps the overlay of Vite off the page of the specs (see
- *   `configureServer`).
+ * - in browser mode, it has Vite optimize `@xaendar/signals` (and `@xaendar/ssr` for a project rendering on the
+ *   server) before the first spec (see `createOptimizeDeps`), puts the attachments of the specs out of the sources
+ *   (see `config`), and keeps the overlay of Vite off the page of the specs (see `configureServer`).
  *
  * @param ssr - Whether the project renders on the server.
  * @returns The plugin.
@@ -83,13 +105,7 @@ function createTestPlugin(ssr: boolean): Plugin & { configureVitest(context: Vit
     name: 'xaendar:test',
     config(config: ViteUserConfig): ViteUserConfig {
       return {
-        /*
-          In browser mode Vite optimizes the dependencies of the setup files before the specs run, crawling them from
-          their modules: the virtual setup module cannot be crawled, so `@xaendar/signals` was found late, its
-          optimization reloaded the page and every run failed. Only when it is installed: the repository and its
-          site lead it to its sources, which Vite would optimize into a second copy
-        */
-        optimizeDeps: isInstalled('@xaendar/signals', process.cwd()) ? { include: ['@xaendar/signals'] } : undefined,
+        optimizeDeps: createOptimizeDeps(ssr),
         test: config.test?.attachmentsDir ? undefined : { attachmentsDir: resolve(ATTACHMENTS_DIR) }
       };
     },
