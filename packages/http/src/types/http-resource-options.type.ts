@@ -23,10 +23,10 @@ export type HttpResourceOptions<Value> = {
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   /**
    * Whether the value of a `GET` the server loaded is written into the page for the browser, which then does not load it
-   * again while the component hydrates. By default `true` without `parse`, `false` with one (its value may be what JSON
-   * cannot carry: a `Date`, a `Blob`). Even when `true`, nothing is written for a request carrying credentials of the
-   * user (its `Cookie` header forwarded, an `Authorization` header an interceptor added) unless it is `true` explicitly,
-   * nor for a request that failed, which the browser loads again.
+   * again while the component hydrates. By default `true` without `parse`, `false` with one (its value may be what the
+   * page cannot carry: a `Blob`, an instance of a class). Even when `true`, nothing is written for a request carrying
+   * credentials of the user (its `Cookie` header forwarded, an `Authorization` header an interceptor added) unless it is
+   * `true` explicitly, nor for a request that failed, which the browser loads again.
    */
   readonly transfer?: boolean;
 };
