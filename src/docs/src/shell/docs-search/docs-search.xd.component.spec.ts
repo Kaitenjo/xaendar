@@ -82,7 +82,9 @@ describe('DocsSearchComponent', () => {
     }
 
     expect(await mouse(link, 'click', { button: 0 })).toBe(false);
-    await vi.waitFor(() => expect(docs.docsRouter.path()).toBe(href));
+    // The guards of the route load the module of the page, which the server of Vite transforms: slower than the default
+    // wait when every spec runs
+    await vi.waitFor(() => expect(docs.docsRouter.path()).toBe(href), { timeout: 15000 });
     expect(field.value).toBe('');
     expect(root.querySelector('[role="listbox"]')).toBeNull();
   });
