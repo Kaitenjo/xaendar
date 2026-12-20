@@ -1,7 +1,7 @@
 {
   "renderFixture": {
     "summary": "Renders a component on the server for a spec, and gives its HTML, its page and the warnings of the render.",
-    "description": "<p>Calls <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> with the same arguments, in a spec of the <code>node</code> environment (<code>// @vitest-environment node</code> on its first line): <code>xd test</code> installs the server DOM there in a project with <code>ssr</code>, and the components render with the template compiled for the server. The HTML is the one a browser receives without the inline script of the event contract, which every page holds and no spec checks; <code>contract: true</code> keeps it. The warnings the render writes with <code>console.warn</code> are collected, and still written.</p>",
+    "description": "<p>Calls <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> with the same arguments, in a spec of the <code>node</code> environment (<code>// @vitest-environment node</code> on its first line): <code>xd test</code> installs the server DOM there in a project with <code>ssr</code>, and the components render with the template compiled for the server. The HTML is the one a browser receives without the inline script of the event contract, which every page holds and no spec checks; <code>contract: true</code> keeps it. The warnings written with <code>console.warn</code> while it renders are collected, and still written. Fixtures rendered at the same time, as with <code>Promise.all</code>, each collect the warnings of all, since nothing tells which render wrote them: render them one after another to check the warnings of each.</p>",
     "members": {
       "component": "<p>The class of the component, imported as a value.</p>",
       "inputs": "<p>Its inputs, named as the templates bind them (the alias of an input declaring one), as <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> takes them.</p>",
@@ -107,7 +107,7 @@
   },
   "observeHydration": {
     "summary": "Watches nodes while they hydrate, and gives what changed once stopped.",
-    "description": "<p>Watches each root and every shadow root inside it, the warnings of the hydration and the errors it throws or reports, until the function it returns is called: that function stops watching, puts <code>console.warn</code> back, and returns the <a href=\"/en/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Call it on the HTML of the server before its components are defined, and stop once they are stable.</p>",
+    "description": "<p>Watches each root and every shadow root inside it, the warnings of the hydration and the errors it throws or reports, until the function it returns is called: that function stops watching and returns the <a href=\"/en/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Call it on the HTML of the server before its components are defined, and stop once they are stable. Observations running at the same time each collect every warning and every error written meanwhile, those of the others too; <code>console.warn</code> and <code>queueMicrotask</code> are put back once the last one stops, whatever the order.</p>",
     "members": {
       "roots": "<p>The nodes to watch, with the shadow roots they hold.</p>"
     },

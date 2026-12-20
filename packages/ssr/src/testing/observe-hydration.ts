@@ -1,6 +1,7 @@
 import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS } from '@xaendar/core';
 import type { HydrationMismatch } from '../types/hydration-mismatch.type';
 import type { HydrationReport } from '../types/hydration-report.type';
+import { collectMicrotaskErrors, collectWarnings } from './global-collectors';
 import { isMarker } from './render-fixture';
 
 /**
@@ -56,6 +57,12 @@ const OBSERVED: MutationObserverInit = { childList: true, subtree: true, attribu
  * only the browser writing them back in the element is left out. Each tree is observed with the shadow roots it holds,
  * at any depth, attached when it starts: insert the HTML with `loadServerHtml` first.
  *
+ * Observations overlapping (fixtures hydrated with `Promise.all`) each collect every warning and error written while
+ * they observe, the ones of the others too, nothing telling which hydration wrote it: an error thrown in a microtask
+ * goes to the observations still running when it is thrown, and is thrown, as it would have been, once none is.
+ * `console.warn` and `queueMicrotask` are put back once the last one stops, whatever the order they stop in, unless the
+ * test replaced them meanwhile (a spy), which is left as it is.
+ *
  * @example
  * ```ts
  * const root = loadServerHtml(html);
@@ -79,32 +86,13 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
   }
 
   const warnings = new Array<string>();
-  const warn = console.warn;
-  const capturingWarn = function (this: Console, ...args: unknown[]): void {
+  const stopWarnings = collectWarnings(args => {
     if (typeof args[0] === 'string' && args[0].startsWith(WARNING_PREFIX)) {
       warnings.push(args[0]);
     }
-
-    warn.apply(this, args);
-  };
-  console.warn = capturingWarn;
-
-  const errors = new Array<unknown>();
-  let stopped = false;
-  const queue = globalThis.queueMicrotask;
-  // An error a microtask queued meanwhile throws once the observation stopped is thrown, as it would have been
-  const capturingQueue = (callback: VoidFunction) => queue(() => {
-    try {
-      callback();
-    } catch (error) {
-      if (stopped) {
-        throw error;
-      }
-
-      errors.push(error);
-    }
   });
-  globalThis.queueMicrotask = capturingQueue;
+  const errors = new Array<unknown>();
+  const stopErrors = collectMicrotaskErrors(error => errors.push(error));
   const onError = (event: ErrorEvent) => {
     errors.push(event.error);
     event.preventDefault();
@@ -114,18 +102,10 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
   let report: HydrationReport | undefined;
   return () => {
     if (!report) {
-      stopped = true;
       records.push(...observer.takeRecords());
       observer.disconnect();
-      // Replaced meanwhile (a spy of the test), the function is left as it is
-      if (console.warn === capturingWarn) {
-        console.warn = warn;
-      }
-
-      if (globalThis.queueMicrotask === capturingQueue) {
-        globalThis.queueMicrotask = queue;
-      }
-
+      stopWarnings();
+      stopErrors();
       window.removeEventListener('error', onError);
       readServerStyles(attributes, styled);
       report = { mismatches: [...warnings.map(message => ({ kind: 'warning', message }) as const), ...findMismatches(records, attributes, blocks)], errors };

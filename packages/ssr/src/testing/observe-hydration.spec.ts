@@ -310,6 +310,65 @@ describe('observeHydration', () => {
     expect(report().errors).toBe(errors);
   });
 
+  it('gives the warnings and the errors to every observation running, putting console.warn and queueMicrotask back once the first one stops last', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const queue = globalThis.queueMicrotask;
+    const first = host('<p></p>');
+    const second = host('<p></p>');
+    const reportFirst = observeHydration(first.root);
+    const both = new Error('both');
+    queueMicrotask(() => {
+      throw both;
+    });
+    await Promise.resolve();
+    const reportSecond = observeHydration(second.root);
+    console.warn('Xaendar: the server rendered while both observe');
+    queueMicrotask(() => {
+      throw new Error('first only');
+    });
+
+    const { mismatches, errors } = reportSecond();
+    await Promise.resolve();
+
+    expect(console.warn).not.toBe(warn);
+    expect(globalThis.queueMicrotask).not.toBe(queue);
+    expect(mismatches).toEqual([{ kind: 'warning', message: 'Xaendar: the server rendered while both observe' }]);
+    expect(errors).toEqual([]);
+    console.warn('Xaendar: the server rendered while the first observes');
+    expect(reportFirst()).toEqual({
+      mismatches: [
+        { kind: 'warning', message: 'Xaendar: the server rendered while both observe' },
+        { kind: 'warning', message: 'Xaendar: the server rendered while the first observes' }
+      ],
+      errors: [both, new Error('first only')]
+    });
+    expect(console.warn).toBe(warn);
+    expect(globalThis.queueMicrotask).toBe(queue);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts console.warn and queueMicrotask back once the last one stops, the first one stopping first', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const queue = globalThis.queueMicrotask;
+    const reportFirst = observeHydration(host('<p></p>').root);
+    const reportSecond = observeHydration(host('<p></p>').root);
+    queueMicrotask(() => {
+      throw new Error('second only');
+    });
+
+    expect(reportFirst()).toEqual({ mismatches: [], errors: [] });
+    await Promise.resolve();
+    console.warn('Xaendar: the server rendered while the second observes');
+
+    expect(console.warn).not.toBe(warn);
+    expect(reportSecond()).toEqual({
+      mismatches: [{ kind: 'warning', message: 'Xaendar: the server rendered while the second observes' }],
+      errors: [new Error('second only')]
+    });
+    expect(console.warn).toBe(warn);
+    expect(globalThis.queueMicrotask).toBe(queue);
+  });
+
   it('gives the same report at every call, and leaves console.warn and queueMicrotask replaced meanwhile as they are', () => {
     const { host: element } = host('<p></p>');
     const report = observeHydration(element);

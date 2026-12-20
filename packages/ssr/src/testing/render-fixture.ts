@@ -6,6 +6,7 @@ import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerFixture } from '../types/server-fixture.type';
 import { _eventContractOf } from '../utils/event-contract/event-contract.util';
+import { collectWarnings } from './global-collectors';
 
 /**
  * The names of the blocks the comments of the server mark (`xd-if`, `xd-for`…), the one of the texts (`<!---->`)
@@ -65,6 +66,11 @@ export function stripMarkers(html: string): string {
  * server, and compiles their templates for the server there. Without `xd test`, call `loadServerDom()` of
  * `@xaendar/ssr/dom` in a `vi.hoisted` before importing the components.
  *
+ * The warnings are the ones `console.warn` writes while it renders, still written. Fixtures rendered at the same time
+ * (`Promise.all`) each collect every warning written while they render, the ones of the others too, nothing telling
+ * which render wrote it: render them one after another to check the warnings of each. `console.warn` is put back once
+ * the last one is over, whatever the order they end in, also when the rendering throws.
+ *
  * @example
  * ```ts
  * // @vitest-environment node
@@ -86,17 +92,12 @@ export function stripMarkers(html: string): string {
 export async function renderFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean }): Promise<ServerFixture> {
   const { contract, ...renderOptions } = options ?? {};
   const warnings = new Array<string>();
-  const warn = console.warn;
-  console.warn = (...args: unknown[]) => {
-    warnings.push(args.map(String).join(' '));
-    warn.apply(console, args);
-  };
-
+  const stop = collectWarnings(args => warnings.push(args.map(String).join(' ')));
   let page: RenderedPage;
   try {
     page = await renderPage(component, inputs, renderOptions);
   } finally {
-    console.warn = warn;
+    stop();
   }
 
   const script = contract ? undefined : _eventContractOf(page.html);

@@ -59,7 +59,7 @@ renderFixture<Component extends CustomElement>(component: Constructor<Component>
 // ServerFixture: { readonly html: string, readonly page: RenderedPage, readonly warnings: readonly string[], markup(): string }
 ```
 
-`renderPage` for a spec of the `node` environment (`// @vitest-environment node` on its first line), where `xd test` installs the server DOM: `html` is the page without the inline script of the event contract (`contract: true` keeps it), `page` the `RenderedPage`, `warnings` what the render wrote with `console.warn` (still written), `markup()` the HTML without the comments marking the blocks. Write `html` with `toMatchFileSnapshot` to hydrate it in a happy-dom spec with `hydrateHtml`.
+`renderPage` for a spec of the `node` environment (`// @vitest-environment node` on its first line), where `xd test` installs the server DOM: `html` is the page without the inline script of the event contract (`contract: true` keeps it), `page` the `RenderedPage`, `warnings` what was written with `console.warn` while it rendered (still written; fixtures rendered at the same time, as with `Promise.all`, each get the warnings of all: render them one after another to check each one's), `markup()` the HTML without the comments marking the blocks. Write `html` with `toMatchFileSnapshot` to hydrate it in a happy-dom spec with `hydrateHtml`.
 
 ### stripMarkers (function)
 
@@ -111,4 +111,4 @@ Puts server HTML in the document as a browser parses it: no custom element const
 observeHydration(...roots: Node[]): () => HydrationReport
 ```
 
-Watches the roots and their shadow roots, the hydration warnings and the errors, until the returned function is called, which stops and returns the report. Start it after `loadServerHtml` and before defining the components (`await import('./page.xd.component')`), stop it after `await whenStable()`.
+Watches the roots and their shadow roots, the hydration warnings and the errors, until the returned function is called, which stops and returns the report. Observations overlapping each get every warning and error written while they run; `console.warn` and `queueMicrotask` are put back once the last one stops, in any order. Start it after `loadServerHtml` and before defining the components (`await import('./page.xd.component')`), stop it after `await whenStable()`.

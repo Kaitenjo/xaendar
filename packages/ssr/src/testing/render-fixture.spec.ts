@@ -93,6 +93,47 @@ describe('renderFixture', () => {
     expect(warn).toHaveBeenCalledWith(warnings[0]);
   });
 
+  it('gives fixtures rendered at the same time every warning written meanwhile, putting console.warn back once the last one is over', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let release!: VoidFunction;
+    const released = new Promise<void>(resolve => release = resolve);
+
+    /**
+     * A component warning as it starts, then waiting for its resource.
+     */
+    class Slow extends CustomElement {
+      public readonly data = resource(() => 1, () => released.then(() => 'slow'), { owner: this });
+
+      public onInit(): void {
+        console.warn('Xaendar: slow');
+      }
+    }
+
+    /**
+     * A component warning as it starts.
+     */
+    class Fast extends CustomElement {
+      public onInit(): void {
+        console.warn('Xaendar: fast');
+      }
+    }
+    const SlowComponent = await define(Slow, '<b>{ data() }</b>');
+    const FastComponent = await define(Fast, '<b>fast</b>');
+
+    const slow = renderFixture(SlowComponent);
+    const fast = await renderFixture(FastComponent);
+
+    expect(console.warn).not.toBe(warn);
+    release();
+    const { warnings, markup } = await slow;
+
+    expect(fast.warnings).toEqual(['Xaendar: slow', 'Xaendar: fast']);
+    expect(warnings).toEqual(['Xaendar: slow', 'Xaendar: fast']);
+    expect(markup()).toContain('<b>slow</b>');
+    expect(console.warn).toBe(warn);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('sets the inputs given, and puts console.warn back when the rendering throws', async () => {
     const warn = console.warn;
 

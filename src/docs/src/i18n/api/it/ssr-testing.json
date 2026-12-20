@@ -1,7 +1,7 @@
 {
   "renderFixture": {
     "summary": "Renderizza un componente sul server per una spec, e ne dà l’HTML, la pagina e i warning del render.",
-    "description": "<p>Chiama <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a> con gli stessi argomenti, in una spec dell’ambiente <code>node</code> (<code>// @vitest-environment node</code> sulla prima riga): lì <code>xd test</code> installa il DOM del server in un progetto con <code>ssr</code>, e i componenti renderizzano con il template compilato per il server. L’HTML è quello che riceve un browser senza lo script inline dell’event contract, che ogni pagina contiene e nessuna spec verifica; <code>contract: true</code> lo tiene. I warning che il render scrive con <code>console.warn</code> vengono raccolti, e scritti comunque.</p>",
+    "description": "<p>Chiama <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a> con gli stessi argomenti, in una spec dell’ambiente <code>node</code> (<code>// @vitest-environment node</code> sulla prima riga): lì <code>xd test</code> installa il DOM del server in un progetto con <code>ssr</code>, e i componenti renderizzano con il template compilato per il server. L’HTML è quello che riceve un browser senza lo script inline dell’event contract, che ogni pagina contiene e nessuna spec verifica; <code>contract: true</code> lo tiene. I warning scritti con <code>console.warn</code> mentre renderizza vengono raccolti, e scritti comunque. Le fixture renderizzate nello stesso momento, come con <code>Promise.all</code>, raccolgono ciascuna i warning di tutte, perché nulla dice quale render li ha scritti: renderizzale una dopo l’altra per verificare i warning di ciascuna.</p>",
     "members": {
       "component": "<p>La classe del componente, importata come valore.</p>",
       "inputs": "<p>I suoi input, con il nome con cui li legano i template (l’alias di un input che ne dichiara uno), come li prende <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a>.</p>",
@@ -107,7 +107,7 @@
   },
   "observeHydration": {
     "summary": "Osserva dei nodi mentre si idratano, e dà ciò che è cambiato una volta fermato.",
-    "description": "<p>Osserva ogni radice e ogni shadow root al suo interno, i warning dell’idratazione e gli errori che lancia o segnala, finché non viene chiamata la funzione che restituisce: quella funzione smette di osservare, rimette a posto <code>console.warn</code>, e restituisce l’<a href=\"/it/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Chiamalo sull’HTML del server prima che i suoi componenti siano definiti, e fermalo una volta stabili.</p>",
+    "description": "<p>Osserva ogni radice e ogni shadow root al suo interno, i warning dell’idratazione e gli errori che lancia o segnala, finché non viene chiamata la funzione che restituisce: quella funzione smette di osservare e restituisce l’<a href=\"/it/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Chiamalo sull’HTML del server prima che i suoi componenti siano definiti, e fermalo una volta stabili. Le osservazioni in corso nello stesso momento raccolgono ciascuna ogni warning e ogni errore scritto nel frattempo, anche quelli delle altre; <code>console.warn</code> e <code>queueMicrotask</code> vengono rimessi a posto quando si ferma l’ultima, in qualunque ordine.</p>",
     "members": {
       "roots": "<p>I nodi da osservare, con le shadow root che contengono.</p>"
     },
