@@ -93,6 +93,53 @@ describe('RouteTarget', () => {
   });
 });
 
+describe('RouteTarget of a table holding computed paths', () => {
+  const adminRoutes: readonly Route[] = [{ path: 'users/:id', component: Page }];
+  const nested: string = 'users/:id';
+  const admin = defineRoutes([{ path: '', component: Page }, { path: 'admin', children: adminRoutes }, { path: 'team', children: [{ path: nested, component: Page }] }]);
+  const toAdmin = <const Target extends string>(target: RouteTarget<Target, typeof admin>): string => target;
+  const activeInAdmin = <const Target extends string>(target: ActiveTarget<Target, typeof admin>): string => target;
+
+  it('matches any rest of the path below a computed path, its nested routes included, and lists it as ${string}', () => {
+    expect([admin[1].path, adminRoutes[0].path, nested]).toEqual(['admin', 'users/:id', 'users/:id']);
+    const patterns: Array<RoutePattern<typeof admin>> = ['', 'admin', 'admin/users/42', 'team', 'team/anything/deeper'];
+    expect([
+      toAdmin('/'),
+      toAdmin('/admin'),
+      toAdmin('/admin/users/42'),
+      toAdmin('/admin/anything/deeper'),
+      toAdmin('/team/users/42?tab=1'),
+      activeInAdmin('/admin/users')
+    ]).toHaveLength(6);
+    // @ts-expect-error the pattern of no route
+    const missing: RoutePattern<typeof admin> = 'nope';
+    expect([...patterns, missing]).toHaveLength(6);
+  });
+
+  it('still checks the routes beside a computed path', () => {
+    // @ts-expect-error no route
+    toAdmin('/nope');
+    // @ts-expect-error no route: a computed path below a static segment takes the paths below it only
+    toAdmin('/nope/users/42');
+    // @ts-expect-error nothing begins so
+    activeInAdmin('/adm');
+    expect(admin).toHaveLength(3);
+  });
+});
+
+describe('RouteTarget of a table made of catch-alls only', () => {
+  it('checks nothing, every path matching', () => {
+    const notFound = defineRoutes([{ path: '**', component: Page }]);
+    const localized = defineRoutes([{ path: ':lang/**', component: Page }]);
+    const toNotFound = <const Target extends string>(target: RouteTarget<Target, typeof notFound>): string => target;
+    const toLocalized = <const Target extends string>(target: RouteTarget<Target, typeof localized>): string => target;
+    const activeLocalized = <const Target extends string>(target: ActiveTarget<Target, typeof localized>): string => target;
+    const patterns: Array<RoutePattern<typeof notFound> | RoutePattern<typeof localized>> = ['anything', '', 'a/b'];
+    expect([...notFound, ...localized].map(({ path }) => path)).toEqual(['**', ':lang/**']);
+    expect([toNotFound('/'), toNotFound('/a/b'), toLocalized('/'), toLocalized('/en/x'), activeLocalized('/en'), ...patterns]).toHaveLength(8);
+  });
+});
+
 describe('ActiveTarget', () => {
   it('accepts the beginning of a route', () => {
     expect([isActive('/en/reference'), isActive('/users'), isActive('/en/guide/intro')]).toHaveLength(3);
