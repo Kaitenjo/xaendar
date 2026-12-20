@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, type FocusableElement } from '../../utils/tabbable/tabbable.utils';
+import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals';
 
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds

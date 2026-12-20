@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { collectTabbables, deepActiveElement, isDisabled } = await import('./tabbable.utils');
+const { collectTabbables, deepActiveElement, isDisabled } = await import('./tabbable.util');
 
 /**
  * Creates a container in the body holding the HTML given.

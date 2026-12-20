@@ -1,5 +1,5 @@
+import { isDisabled, isShown } from '@xaendar/internals';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
-import { isDisabled, isShown } from '../../utils/tabbable/tabbable.utils';
 
 /**
  * The items `@@rovingFocus` moves the focus among when its `items` are left out: the roles of the composite widgets of

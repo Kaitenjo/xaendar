@@ -1,4 +1,11 @@
-import { untracked } from '@xaendar/core/signals';
+import type { FocusableElement } from '../../types/focusable-element.type';
+import type { TabbableOptions } from '../../types/tabbable-options.type';
+
+/**
+ * The part of the global `Signal` of `@xaendar/signals` read here (`Signal.subtle.untrack`), typed locally since this
+ * package depends on no other: read when called, so this module can be loaded before the signals are.
+ */
+type SignalGlobal = { Signal: { subtle: { untrack<Value>(fn: () => Value): Value } } };
 
 /**
  * The HTML elements the browser can focus by their nature, or by a `tabindex`.
@@ -31,33 +38,6 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
  * elements refer to. Neither they nor their descendants take the focus, although `checkVisibility` tells them shown.
  */
 const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern', 'marker', 'linearGradient', 'radialGradient', 'filter']);
-
-/**
- * An element the browser can focus: an HTML one, or an SVG or MathML one, which a `tabindex` makes focusable, as its
- * `href` does a link of SVG.
- */
-export type FocusableElement = Element & HTMLOrSVGElement;
-
-/**
- * How {@link collectTabbables} reads a container.
- */
-export type TabbableOptions = {
-  /**
-   * An element listed where the tree holds it, tabbable or not: the one holding the focus (a heading with
-   * `tabindex="-1"` the user clicked), between the elements the Tab key goes to from it.
-   */
-  readonly including?: Element | null;
-  /**
-   * Whether the Tab key goes backward (Shift+Tab): it then reaches the last radio of a group none is checked in, else
-   * the first one.
-   */
-  readonly backward?: boolean;
-  /**
-   * Whether the elements with `autofocus` the browser can focus are listed too, where the tree holds them, although
-   * the Tab key does not reach them: a heading with `tabindex="-1"`, the usual way to send the focus to a title.
-   */
-  readonly autofocus?: boolean;
-};
 
 /**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
@@ -237,7 +217,7 @@ function hasFocusMethods(element: Element): element is FocusableElement {
  */
 export function isDisabled(element: Element): boolean {
   const disabled = (element as { disabled?: unknown }).disabled;
-  return Boolean(typeof disabled === 'function' ? untracked(disabled as () => unknown) : disabled);
+  return Boolean(typeof disabled === 'function' ? (globalThis as unknown as SignalGlobal).Signal.subtle.untrack(disabled as () => unknown) : disabled);
 }
 
 /**
