@@ -93,7 +93,7 @@ async function renderPage(server: ViteDevServer, entry: string, request: Connect
       throw new Error(`${entry} does not export render(url): export the function rendering a page on the server`);
     }
 
-    const page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));
+    const page = toRenderedPage(await render(url, toPageRequest(url, request.headers, (request.socket as { readonly encrypted?: boolean }).encrypted === true)));
     for (const [name, value] of Object.entries(page.headers ?? {})) {
       response.setHeader(name, value);
     }

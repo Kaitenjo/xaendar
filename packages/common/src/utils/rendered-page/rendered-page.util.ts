@@ -178,10 +178,13 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
  * Makes the `Request` of the Fetch API a server gives `renderPage` (its `request` option) from the request of Node it
  * answers: the URL rendered on the host the client names (`localhost` without a valid one) and its headers, a
  * repeated one with each of its values. The guards and the preloads of `@xaendar/router` then read its cookies and
- * its headers. It has no body: a page is rendered for a `GET`.
+ * its headers. It has no body: a page is rendered for a `GET`. Over HTTP/2 the host is read from `:authority`, which
+ * replaces `host`, and the scheme from `:scheme`; over HTTPS with HTTP/1.1 the server tells it (`secure`).
  *
  * @param url - The path of the page with its query, as `toSameOriginPath` gives it.
  * @param headers - The headers of the request, as `IncomingMessage.headers` of Node holds them.
+ * @param secure - Whether the request came over TLS (`request.socket.encrypted` of Node), by default as its `:scheme`
+ *   says.
  * @returns The request.
  *
  * @example
@@ -190,7 +193,7 @@ export function toRenderedPage(value: string | RenderedPage): RenderedPage {
  * const page = await render(url, toPageRequest(url, request.headers));
  * ```
  */
-export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>): Request {
+export function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure: boolean = headers[':scheme'] === 'https'): Request {
   const list = new Headers();
   for (const name of Object.keys(headers)) {
     const value = headers[name];
@@ -203,7 +206,9 @@ export function toPageRequest(url: string, headers: Readonly<Record<string, stri
   }
 
   // The host is the one the client names, read as a host only: never what gives the URL another path
-  const origin = URL.parse(`http://${list.get('host') ?? ''}`)?.origin ?? 'http://localhost';
+  const authority = headers[':authority'];
+  const scheme = secure ? 'https' : 'http';
+  const origin = URL.parse(`${scheme}://${list.get('host') ?? (typeof authority === 'string' ? authority : '')}`)?.origin ?? `${scheme}://localhost`;
   return new Request(new URL(url, origin), { headers: list });
 }
 

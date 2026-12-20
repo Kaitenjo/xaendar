@@ -200,10 +200,10 @@ describe('createConfigureServerHook()', () => {
       /**
        * Sends a request to the middleware, recording its original URL as the server of Vite does unless told otherwise.
        */
-      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true): Promise<Exchange> => {
+      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true, encrypted = false): Promise<Exchange> => {
         const response = { statusCode: 0, setHeader: vi.fn(), end: vi.fn() };
         const next = vi.fn();
-        await middlewares[0]({ method, headers: { accept }, originalUrl: recordsOriginalUrl ? url : undefined, url }, response, next);
+        await middlewares[0]({ method, headers: { accept, host: 'localhost:5173' }, originalUrl: recordsOriginalUrl ? url : undefined, url, socket: { encrypted } }, response, next);
         return { response, next };
       };
 
@@ -245,9 +245,18 @@ describe('createConfigureServerHook()', () => {
       const { response } = await request('GET', 'text/html', '/account?tab=a');
 
       const given = render.mock.calls[0][1]!;
-      expect(given.url).toBe('http://localhost/account?tab=a');
+      expect(given.url).toBe('http://localhost:5173/account?tab=a');
       expect(given.headers.get('accept')).toBe('text/html');
       expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    });
+
+    it('gives the entry a request on https when the dev server serves over TLS', async () => {
+      const render = vi.fn(async (_url: string, _request?: Request) => '');
+      const { request } = configure(render);
+
+      await request('GET', 'text/html', '/account', true, true);
+
+      expect(render.mock.calls[0][1]!.url).toBe('https://localhost:5173/account');
     });
 
     it('answers 200 for a page without status, and a redirect with its location and no body', async () => {

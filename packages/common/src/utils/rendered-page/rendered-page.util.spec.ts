@@ -29,6 +29,18 @@ describe('toPageRequest()', () => {
     expect(toPageRequest('/a', { host: 'evil.example/path?x' }).url).toBe('http://evil.example/a');
     expect(toPageRequest('/a', { host: 'not a host' }).url).toBe('http://localhost/a');
   });
+
+  it('reads the host and the scheme of a request of HTTP/2 from its pseudo-headers', () => {
+    const request = toPageRequest('/a', { ':authority': 'localhost:5173', ':scheme': 'https', ':path': '/a', cookie: 's=1' });
+    expect(request.url).toBe('https://localhost:5173/a');
+    expect([...request.headers.keys()]).toEqual(['cookie']);
+    expect(toPageRequest('/a', { ':authority': 'localhost:5173', host: 'shop.example', ':scheme': 'http' }).url).toBe('http://shop.example/a');
+    expect(toPageRequest('/a', { ':authority': ['a', 'b'], ':scheme': 'https' }).url).toBe('https://localhost/a');
+  });
+
+  it('makes the URL of a request over TLS on https', () => {
+    expect(toPageRequest('/a', { host: 'localhost:5173' }, true).url).toBe('https://localhost:5173/a');
+  });
 });
 
 describe('isRedirectPage()', () => {
