@@ -14,6 +14,7 @@ export type { TypeTextOptions } from '../types/user-input/type-text-options.type
 export type { WhenStableOptions } from '../types/when-stable/when-stable-options.type';
 export { createFixture, destroyFixtures } from '../utils/component-fixture/component-fixture.util';
 export { getDeferBlocks, setDeferBlockBehavior } from '../utils/defer-testing/defer-testing.util';
+export { getDirective, getDirectives } from '../utils/get-directive/get-directive.util';
 export { activeElement, blur, focus } from '../utils/user-input/focus.util';
 export { selectOption, setChecked } from '../utils/user-input/form-controls.util';
 export { press, tab } from '../utils/user-input/keyboard.util';

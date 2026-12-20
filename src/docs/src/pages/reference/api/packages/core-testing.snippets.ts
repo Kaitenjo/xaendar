@@ -110,3 +110,33 @@ it('lists the items of the cart', () => {
   expect(fixture.queryAll('li')).toHaveLength(2);
 });`
 };
+
+/**
+ * The snippet `signup.xd.component.spec.ts`, shown by the API reference of core/testing and by the Testing guide: the
+ * `@@formField` of a field read in a spec, with no query of the component for it.
+ */
+export const DIRECTIVE_SPEC: SourceFile = {
+  name: 'signup.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { clearText, createFixture, destroyFixtures, getDirective, typeText } from '@xaendar/core/testing';
+import { FormFieldDirective } from '@xaendar/forms';
+import { afterEach, expect, it } from 'vitest';
+import { SignupComponent } from './signup.xd.component';
+
+afterEach(() => destroyFixtures());
+
+it('asks for the name once the user empties it', async () => {
+  const fixture = createFixture(SignupComponent);
+  // The template holds <input name="name" required @@formField />
+  const name = fixture.query<HTMLInputElement>('input[name=name]')!;
+  expect(fixture.directive('input[name=name]', FormFieldDirective)!.pristine()).toBe(true);
+
+  typeText(name, 'Ada');
+  clearText(name);
+  await fixture.whenStable();
+
+  const field = getDirective(name, FormFieldDirective)!;
+  expect(field.pristine()).toBe(false);
+  expect(field.errors().map(error => error.name)).toEqual(['valueMissing']);
+});`
+};

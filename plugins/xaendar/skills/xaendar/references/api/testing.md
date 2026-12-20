@@ -1,6 +1,6 @@
 # `@xaendar/core/testing`
 
-Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), driving its `@defer` blocks, and using it as the user does with the keyboard, the focus and the fields (`press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`, `selectOption`, `setChecked`).
+Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), driving its `@defer` blocks, using it as the user does with the keyboard, the focus and the fields (`press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`, `selectOption`, `setChecked`), and reading the directives applied to an element (`getDirective`, `getDirectives`, `fixture.directive`).
 
 Importing it makes the `@defer` blocks rendered from then on findable by the specs, and `whenStable` wait for the resources loading from then on. How to run and write the specs (`xd test`, services, `httpResource` faked with an interceptor, routes) is in the `test` skill.
 
@@ -33,6 +33,7 @@ class ComponentFixture<Component extends CustomElement> {
   readonly element: Component;
   query<Found extends Element = Element>(selector: string): Found | null;  // tag selectors typed as querySelector
   queryAll<Found extends Element = Element>(selector: string): Found[];
+  directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined;  // getDirective on query(selector)
   setInputs(values: FixtureInputs<Component>): void;  // throws for an input not given to createFixture
   whenStable(options?: WhenStableOptions): Promise<void>;
   destroy(): void;                                     // idempotent; also [Symbol.dispose] for `using`
@@ -40,6 +41,22 @@ class ComponentFixture<Component extends CustomElement> {
 ```
 
 `query`/`queryAll` search the shadow root (the children when the component has no template), not nested shadow roots.
+
+### getDirective (function)
+
+```ts
+getDirective<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D | undefined
+```
+
+The first directive of the class (subclasses match) applied to the element, as the queries find it: a host directive of the component the element is, else one a template, `createComponent` or `createFixture` applied; `undefined` when none, or once it is destroyed. Reads a directive's state without a `@Query.ref` in the component: `expect(getDirective(input, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['valueMissing'])`.
+
+### getDirectives (function)
+
+```ts
+getDirectives<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D[]
+```
+
+Every directive of the class applied to the element: host directives in declaration order, then the applied ones in order; empty when none.
 
 ### destroyFixtures (function)
 

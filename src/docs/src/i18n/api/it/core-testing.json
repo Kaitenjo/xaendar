@@ -42,6 +42,7 @@
       "element": "<p>L’elemento del componente: i suoi signal, i suoi metodi e le sue query si leggono da lì.</p>",
       "query": "<p>Il primo elemento che corrisponde al selettore nello shadow root del componente, o tra i suoi figli quando non ha template, <code>null</code> quando nessuno corrisponde. Un tag dà il tipo del suo elemento; ogni altro selettore prende il tipo come argomento di tipo. Gli shadow root annidati non sono cercati.</p>",
       "queryAll": "<p>Gli elementi che corrispondono al selettore nello shadow root del componente, o tra i suoi figli quando non ha template, nell’ordine del documento.</p>",
+      "directive": "<p>La prima direttiva custom della classe applicata al primo elemento che corrisponde al selettore nello shadow root del componente, trovato come lo trova <code>query</code>; <code>undefined</code> quando nessun elemento corrisponde o non gli è applicata nessuna direttiva di quella classe. Lo stesso di <a href=\"/it/reference/api/core/testing/getDirective\"><code>getDirective</code></a> su quell’elemento: per le direttive del componente stesso, chiama <code>getDirective(fixture.element, Directive)</code>.</p>",
       "setInputs": "<p>Cambia input dati a <code>createFixture</code>: il componente li vede una volta girati i suoi effect, quindi aspetta <code>whenStable()</code> prima di leggere il DOM. Lancia un errore per un input non dato a <code>createFixture</code>, che non è legato.</p>",
       "whenStable": "<p>Lo stesso di <a href=\"/it/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.</p>",
       "destroy": "<p>Distrugge il componente: slega i suoi input e i suoi eventi, rimuove il suo elemento, e il <code>&lt;div&gt;</code> che la fixture ha aggiunto quando non è stato dato un target. Richiamarlo non fa nulla.</p>"
@@ -62,6 +63,28 @@
   "FixtureInputs": {
     "summary": "I valori degli input dati a <a href=\"/it/reference/api/core/testing/createFixture\"><code>createFixture</code></a> e a <code>setInputs</code>.",
     "description": "<p>Gli input che il componente dichiara, per il loro alias quando ne hanno uno, ognuno con il tipo che accetta dall’esterno, quello che prende il suo <code>transform</code>; gli input che le sue host directive espongono prendono qualunque valore.</p>"
+  },
+  "getDirective": {
+    "summary": "Trova la prima direttiva custom di una classe applicata a un elemento, così che un test la legga senza una query del componente.",
+    "description": "<p><code>getDirective(element, Directive)</code> restituisce la direttiva che troverebbero le query che cercano la sua classe: una host directive del componente che l’elemento è, altrimenti una che un template, <code>createComponent</code> o <code>createFixture</code> gli ha applicato, anche di una sottoclasse. Una spec legge lo stato di un <code>@@formField</code>, di un <code>@@routerLink</code> o di una direttiva sua dall’elemento, dove altrimenti il componente avrebbe bisogno di una <code>@Query.ref</code> dichiarata solo per il test. Non trova nulla una volta distrutta la direttiva, come quando un <code>@if</code> diventa falso. <a href=\"/it/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> le restituisce tutte; <a href=\"/it/reference/api/core/testing/ComponentFixture\"><code>fixture.directive(selector, Directive)</code></a> trova prima l’elemento nello shadow root.</p>",
+    "members": {
+      "element": "<p>L’elemento a cui la direttiva è applicata: un elemento dello shadow root, o l’elemento di un componente per le sue host directive.</p>",
+      "Directive": "<p>La classe della direttiva, importata come valore. Restituisce <code>undefined</code> quando non è applicata nessuna di quella classe.</p>"
+    },
+    "usage": {
+      "formField": {
+        "title": "Lo stato di un campo di form",
+        "body": "<p>Gli errori e gli stati di <code>@@formField</code> di <code>@xaendar/forms</code> si leggono dal suo campo una volta che l’utente ha scritto, dopo <code>whenStable()</code>.</p>"
+      }
+    }
+  },
+  "getDirectives": {
+    "summary": "Trova tutte le direttive custom di una classe applicate a un elemento.",
+    "description": "<p>Le host directive del componente che l’elemento è, nell’ordine in cui le dichiara, poi quelle che un template, <code>createComponent</code> o <code>createFixture</code> gli ha applicato, nell’ordine in cui sono state applicate; anche una sottoclasse corrisponde. Un array vuoto quando non ne è applicata nessuna.</p>",
+    "members": {
+      "element": "<p>L’elemento a cui le direttive sono applicate.</p>",
+      "Directive": "<p>La classe delle direttive, importata come valore.</p>"
+    }
   },
   "getDeferBlocks": {
     "summary": "Trova i blocchi <code>@defer</code> del template di un componente, per pilotarli in un test.",

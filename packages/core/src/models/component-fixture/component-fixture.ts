@@ -1,9 +1,11 @@
 import { keys } from '@xaendar/common';
-import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import type { Signal } from '../../signals/types/signal.type';
 import type { FixtureInputs } from '../../types/component-fixture/fixture-inputs.type';
 import type { WhenStableOptions } from '../../types/when-stable/when-stable-options.type';
+import { getDirective } from '../../utils/get-directive/get-directive.util';
 import { whenStable } from '../../utils/when-stable/when-stable.util';
+import type { CustomDirective } from '../custom-directive/custom-directive';
 import type { CustomElement } from '../custom-element/custom-element';
 
 /**
@@ -68,6 +70,22 @@ export class ComponentFixture<Component extends CustomElement> {
   public queryAll<Found extends Element = Element>(selector: string): Found[];
   public queryAll(selector: string): Element[] {
     return Array.from((this.element.shadowRoot ?? this.element).querySelectorAll(selector));
+  }
+
+  /**
+   * Finds the first custom directive of a class applied to the first element matching a selector in the shadow root of
+   * the component, as {@link query} finds the element: a host directive of the element when it is a component, else one
+   * its template applies (see the `getDirective` of `@xaendar/core/testing`, which reads the directives of the component
+   * itself: `getDirective(fixture.element, Directive)`).
+   *
+   * @template D - The class of the directive.
+   * @param selector - The selector of the element.
+   * @param Directive - The class of the directive, whose subclasses match too.
+   * @returns The directive, `undefined` when no element matches or none of that class is applied to it.
+   */
+  public directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined {
+    const element = this.query(selector);
+    return element ? getDirective(element, Directive) : undefined;
   }
 
   /**

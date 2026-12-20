@@ -73,10 +73,11 @@ const AWAIT_CODE = ['_runAwait', 'rankOf', 'takeFailure'];
 const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element'];
 
 /**
- * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, and the keyboard, focus and
- * input helpers, with the tab order they read.
+ * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, the keyboard, focus and
+ * input helpers, with the tab order they read, and the lookup of the directives applied to an element, written so that
+ * `_getDirective` of the registry and the `getDirectives` of the queries, which core holds, do not match it.
  */
-const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable'];
+const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'ComponentFixture', 'typeText', 'clearText', 'selectOption', 'setChecked', 'keyInitOf', 'dispatchKeyboardEvent', 'warnWithoutDocumentFocus', 'collectTabbables', 'isFocusable', 'function getDirective(', 'getDirectives(element, Directive)'];
 
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of

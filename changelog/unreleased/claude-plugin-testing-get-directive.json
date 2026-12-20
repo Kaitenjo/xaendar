@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The `test` skill of the plugin reads the directives of an element with `getDirective` of `@xaendar/core/testing` (the errors of a `@@formField`, the instance of a directive applied by `createFixture`) instead of adding a `@Query.ref` to the component for the spec, and its reference of `@xaendar/core/testing` lists `getDirective`, `getDirectives` and `fixture.directive`.",
+  "it": "La skill `test` del plugin legge le direttive di un elemento con `getDirective` di `@xaendar/core/testing` (gli errori di un `@@formField`, l'istanza di una direttiva applicata da `createFixture`) invece di aggiungere una `@Query.ref` al componente per la spec, e il suo riferimento di `@xaendar/core/testing` elenca `getDirective`, `getDirectives` e `fixture.directive`."
+}

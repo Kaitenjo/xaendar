@@ -42,6 +42,7 @@
       "element": "<p>The element of the component: its signals, its methods and its queries are read from it.</p>",
       "query": "<p>The first element matching the selector in the shadow root of the component, or among its children when it has no template, <code>null</code> when none does. A tag gives the type of its element; any other selector takes the type as a type argument. Nested shadow roots are not searched.</p>",
       "queryAll": "<p>The elements matching the selector in the shadow root of the component, or among its children when it has no template, in the order of the document.</p>",
+      "directive": "<p>The first custom directive of the class applied to the first element matching the selector in the shadow root of the component, found as <code>query</code> finds the element; <code>undefined</code> when no element matches or none of that class is applied to it. The same as <a href=\"/en/reference/api/core/testing/getDirective\"><code>getDirective</code></a> on that element: for the directives of the component itself, call <code>getDirective(fixture.element, Directive)</code>.</p>",
       "setInputs": "<p>Changes inputs given to <code>createFixture</code>: the component sees them once its effects run, so wait for <code>whenStable()</code> before reading the DOM. It throws for an input not given to <code>createFixture</code>, which is not bound.</p>",
       "whenStable": "<p>The same as <a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable</code></a>.</p>",
       "destroy": "<p>Destroys the component: unbinds its inputs and its events, removes its element, and the <code>&lt;div&gt;</code> the fixture appended when no target was given. Calling it again does nothing.</p>"
@@ -62,6 +63,28 @@
   "FixtureInputs": {
     "summary": "The values of the inputs given to <a href=\"/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> and to <code>setInputs</code>.",
     "description": "<p>The inputs the component declares, by their alias when they have one, each with the type it accepts from outside, which its <code>transform</code> takes; the inputs its host directives expose take any value.</p>"
+  },
+  "getDirective": {
+    "summary": "Finds the first custom directive of a class applied to an element, so that a test reads it without a query of the component.",
+    "description": "<p><code>getDirective(element, Directive)</code> returns the directive the queries looking for its class would find: a host directive of the component the element is, else one a template, <code>createComponent</code> or <code>createFixture</code> applied to it, a subclass matching too. A spec reads the state of a <code>@@formField</code>, a <code>@@routerLink</code> or a directive of its own from the element, where the component would otherwise need a <code>@Query.ref</code> declared for the test alone. It finds nothing once the directive is destroyed, as by an <code>@if</code> becoming false. <a href=\"/en/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> returns all of them; <a href=\"/en/reference/api/core/testing/ComponentFixture\"><code>fixture.directive(selector, Directive)</code></a> finds the element in the shadow root first.</p>",
+    "members": {
+      "element": "<p>The element the directive is applied to: an element of the shadow root, or the element of a component for its host directives.</p>",
+      "Directive": "<p>The class of the directive, imported as a value. Returns <code>undefined</code> when none of that class is applied.</p>"
+    },
+    "usage": {
+      "formField": {
+        "title": "The state of a form field",
+        "body": "<p>The errors and the states of <code>@@formField</code> of <code>@xaendar/forms</code> are read from its field once the user typed, after <code>whenStable()</code>.</p>"
+      }
+    }
+  },
+  "getDirectives": {
+    "summary": "Finds every custom directive of a class applied to an element.",
+    "description": "<p>The host directives of the component the element is, in the order it declares them, then the ones a template, <code>createComponent</code> or <code>createFixture</code> applied to it, in the order they were applied; a subclass matches too. An empty array when none is applied.</p>",
+    "members": {
+      "element": "<p>The element the directives are applied to.</p>",
+      "Directive": "<p>The class of the directives, imported as a value.</p>"
+    }
   },
   "getDeferBlocks": {
     "summary": "Finds the <code>@defer</code> blocks of the template of a component, to drive them in a test.",

@@ -1,6 +1,6 @@
 import { DEFER_TESTING } from '../../../templates/defer/defer.snippets';
 import type { ApiPackage } from '../api.data';
-import { COUNTER_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
+import { COUNTER_SPEC, DIRECTIVE_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
 
 /**
  * The symbols of `@xaendar/core/testing`.
@@ -64,7 +64,7 @@ export const CORE_TESTING_API: ApiPackage = {
     {
       name: 'ComponentFixture',
       kind: 'class',
-      signature: 'class ComponentFixture<Component extends CustomElement> {\n  readonly element: Component;\n  query<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name] | null;\n  query<Found extends Element = Element>(selector: string): Found | null;\n  queryAll<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name][];\n  queryAll<Found extends Element = Element>(selector: string): Found[];\n  setInputs(values: FixtureInputs<Component>): void;\n  whenStable(options?: WhenStableOptions): Promise<void>;\n  destroy(): void;\n  [Symbol.dispose](): void;\n}',
+      signature: 'class ComponentFixture<Component extends CustomElement> {\n  readonly element: Component;\n  query<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name] | null;\n  query<Found extends Element = Element>(selector: string): Found | null;\n  queryAll<Name extends keyof HTMLElementTagNameMap>(selector: Name): HTMLElementTagNameMap[Name][];\n  queryAll<Found extends Element = Element>(selector: string): Found[];\n  directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined;\n  setInputs(values: FixtureInputs<Component>): void;\n  whenStable(options?: WhenStableOptions): Promise<void>;\n  destroy(): void;\n  [Symbol.dispose](): void;\n}',
       members: [
         {
           name: 'element',
@@ -80,6 +80,11 @@ export const CORE_TESTING_API: ApiPackage = {
           name: 'queryAll',
           group: 'methods',
           signature: 'queryAll<Found extends Element = Element>(selector: string): Found[]'
+        },
+        {
+          name: 'directive',
+          group: 'methods',
+          signature: 'directive<D extends CustomDirective>(selector: string, Directive: Constructor<D>): D | undefined'
         },
         {
           name: 'setInputs',
@@ -140,6 +145,45 @@ export const CORE_TESTING_API: ApiPackage = {
       name: 'FixtureInputs',
       kind: 'type',
       signature: 'type FixtureInputs<Component extends CustomElement> = {\n  [Name in keyof ExposableBindings<BindableProperties<Component>, () => unknown>]?: /* the value the input accepts */;\n};'
+    },
+    {
+      name: 'getDirective',
+      kind: 'function',
+      signature: 'function getDirective<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D | undefined',
+      members: [
+        {
+          name: 'element',
+          group: 'parameters',
+          signature: 'element: Element'
+        },
+        {
+          name: 'Directive',
+          group: 'parameters',
+          signature: 'Directive: Constructor<D>'
+        }
+      ],
+      usage: [
+        { key: 'formField', snippets: [DIRECTIVE_SPEC] }
+      ],
+      guides: ['tools/testing', 'patterns/forms']
+    },
+    {
+      name: 'getDirectives',
+      kind: 'function',
+      signature: 'function getDirectives<D extends CustomDirective>(element: Element, Directive: Constructor<D>): D[]',
+      members: [
+        {
+          name: 'element',
+          group: 'parameters',
+          signature: 'element: Element'
+        },
+        {
+          name: 'Directive',
+          group: 'parameters',
+          signature: 'Directive: Constructor<D>'
+        }
+      ],
+      guides: ['tools/testing']
     },
     {
       name: 'getDeferBlocks',
