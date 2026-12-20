@@ -82,7 +82,8 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
  * @returns `true` when they send the same, a body that is not text being the same object.
  */
 export function sameRequest(a: PreparedRequest, b: PreparedRequest): boolean {
-  return a.signature === b.signature && (typeof a.body === 'string' || Object.is(a.body, b.body));
+  // Both bodies text, which the signature holds: an empty one and one that is not text both give it ''
+  return a.signature === b.signature && (typeof a.body === 'string' && typeof b.body === 'string' || Object.is(a.body, b.body));
 }
 
 /**

@@ -79,4 +79,12 @@ describe('sameRequest', () => {
     expect(sameRequest(prepareRequest({ url: 'a', method: 'POST', body: form }), prepareRequest({ url: 'a', method: 'POST', body: form }))).toBe(true);
     expect(sameRequest(prepareRequest({ url: 'a', method: 'POST', body: form }), prepareRequest({ url: 'a', method: 'POST', body: new FormData() }))).toBe(false);
   });
+
+  it('tells an empty body from one that is not text and from none, both ways', () => {
+    const empty = prepareRequest({ url: 'a', method: 'POST', body: '' });
+    const form = prepareRequest({ url: 'a', method: 'POST', body: new FormData() });
+    const none = prepareRequest({ url: 'a', method: 'POST' });
+    expect([sameRequest(empty, form), sameRequest(form, empty), sameRequest(empty, none), sameRequest(none, empty)]).toEqual([false, false, false, false]);
+    expect([sameRequest(empty, prepareRequest({ url: 'a', method: 'POST', body: '' })), sameRequest(none, prepareRequest({ url: 'a', method: 'POST' }))]).toEqual([true, true]);
+  });
 });
