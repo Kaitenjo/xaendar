@@ -316,6 +316,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd prerender with an index.html without the outlet where the server writes the page: every page would be written without its content. No page is written.
 - **Fix:** Write <!--xd-ssr--> in the <body> of index.html, where the root component goes.
 
+### `✖  <path>/index.html is missing: the server reads it as the template of its pages.`
+
+- **Cause:** xd build or xd prerender in a project with ssr whose build of the browser writes no index.html, which xd build copies to ssr.outDir as the template of the pages of the generated server.ts. Both builds have run; the server has no template.
+- **Fix:** Keep index.html as the HTML entry of the Vite build, at the root of its outDir (dist/client by default).
+
 ### `✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.`
 
 - **Cause:** A route of ssr.prerender whose decoded path leads outside of the folder of the build of the browser. No page is written.

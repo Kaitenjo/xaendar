@@ -6186,6 +6186,10 @@
       "cause": "xd prerender con un index.html senza l’outlet dove il server scrive la pagina: ogni pagina verrebbe scritta senza il suo contenuto. Nessuna pagina viene scritta.",
       "fix": "Scrivi <!--xd-ssr--> nel <body> di index.html, dove va il componente radice."
     },
+    "✖  <path>/index.html is missing: the server reads it as the template of its pages.": {
+      "cause": "xd build o xd prerender in un progetto con ssr la cui build del browser non scrive index.html, che xd build copia in ssr.outDir come template delle pagine del server.ts generato. Entrambe le build sono state eseguite; il server non ha template.",
+      "fix": "Tieni index.html come entry HTML della build di Vite, alla radice del suo outDir (dist/client di default)."
+    },
     "✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.": {
       "cause": "Una route di ssr.prerender il cui percorso decodificato porta fuori dalla cartella della build del browser. Nessuna pagina viene scritta.",
       "fix": "Scrivi il percorso di una pagina dell’applicazione."

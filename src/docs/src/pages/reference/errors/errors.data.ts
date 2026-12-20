@@ -1425,6 +1425,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  <path>/index.html is missing: the server reads it as the template of its pages.',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The route /../x leads outside of the build of the browser: write the path of a page of the application.',
     page: 'tools/ssr/overview'
   },
