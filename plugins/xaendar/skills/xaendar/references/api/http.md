@@ -1,0 +1,153 @@
+# `@xaendar/http`
+
+HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/core` and `@xaendar/di`. `npm install @xaendar/http`.
+
+### httpResource (function)
+
+```ts
+httpResource<V = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<V> & { defaultValue: V }): Resource<V>
+httpResource<V = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<V>): Resource<V | undefined>
+```
+
+```ts
+import { httpResource } from '@xaendar/http';
+
+export class UserCardComponent extends CustomElement {
+  @Property.required() public accessor userId!: InputSignal<string>;
+  public readonly query = signal('');
+
+  public readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
+  public readonly results = httpResource<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
+  public readonly notes = httpResource(() => 'notes.txt', { owner: this, parse: response => response.text() });
+}
+```
+
+```html
+@await (user) {
+  <h2>{ user().name }</h2>
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p>{ error.message }</p>
+}
+```
+
+Angular's `httpResource`: a `resource()` (see [signals.md](signals.md)) whose params are the request. `request` runs tracked; another request (method, URL, query, headers or body) is sent again, the previous one aborted; an equal one is not (a body that is not text, a `FormData`, compared by identity); `undefined` loads nothing (`idle`). The value is the JSON of the response (an empty body gives `undefined`), or what `parse` reads; a status out of 200-299 is an `HttpError` in `error()`, before `parse` runs. Nothing checks the type `V` but `parse`. The request goes through the `HttpClient` of the owner's document, its interceptors included, looked up at the first load. Recognized as a signal member by the template compiler (`@xaendar/http` is a signal module), so `@if (user())` narrows and `@await (user)` lists it.
+
+Options (`HttpResourceOptions<V>`):
+- `owner` (`this` in a field initializer): as for `resource()`. The server waits for it before writing the component. Without one it loads at once with the client of `document`, in the browser only (on the server it stays `idle`).
+- `defaultValue`: the value while it has none.
+- `parse` (`(response: Response) => V | PromiseLike<V>`): reads text, a `Blob`, or checks the JSON with a schema.
+- `transfer` (`boolean`): whether the value of a `GET` the server loaded is written into the page under `http:GET <url as written, query included>`, so the browser does not load it again while the component hydrates. Default `true` without `parse`, `false` with one (its value may be what the page cannot carry: a `Blob`, an instance of a class). Never for another method, nor for a request that failed (the browser loads it again), nor for one carrying credentials of the user (the `Cookie` header forwarded, an `Authorization` an interceptor added) unless `transfer: true` is given explicitly.
+
+### HttpRequest (type)
+
+```ts
+type HttpRequest = { url: string; method?: string; params?: Record<string, HttpQueryValue>; headers?: Record<string, string>; body?: HttpBody; credentials?: RequestCredentials };
+type HttpQueryValue = string | number | boolean | null | undefined | readonly (string | number | boolean)[];
+type HttpBody = BodyInit | Record<string, unknown> | readonly unknown[] | number | boolean;
+```
+
+A request described as data (a string is the URL of a `GET`). `method` defaults to `GET`. `params` are appended to the query, encoded, before the fragment: `null`/`undefined` left out, an array repeated. A plain object, array, number or boolean `body` is sent as JSON with `Content-Type: application/json` unless `headers` give one; a string, `FormData`, `URLSearchParams`, `Blob`… as it is. Relative URLs are resolved against the `<base href>` of the page (on the server, see Server).
+
+### HttpClient (class)
+
+```ts
+class HttpClient {
+  fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response>;
+  json<V = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<V>;
+  text(request: string | HttpRequest, signal?: AbortSignal): Promise<string>;
+}
+```
+
+```ts
+@ProvideIn('root')
+export class CartService {
+  private readonly _http = inject(HttpClient);
+
+  public add(id: string): Promise<CartLine> {
+    return this._http.json<CartLine>({ url: 'api/cart', method: 'POST', body: { id } });
+  }
+}
+```
+
+One per document, created by the root the first time it is injected, without any provider (`inject(HttpClient)` in a service, `inject(this.element, HttpClient)` in a directive, `@Inject(HttpClient)` in a component). `fetch` gives the response whatever its status (rejected only without a response: network, abort); `json` (empty body: `undefined`) and `text` reject with an `HttpError` out of 200-299. Every request goes through the interceptors of `provideHttp`. For writes (POST, PUT, DELETE) call the client from a method; `httpResource` is for reading.
+
+### HttpError (class)
+
+```ts
+class HttpError extends Error { readonly status: number; readonly statusText: string; readonly url: string; readonly response: Response }
+```
+
+```ts
+const error = this.user.error();
+if (error instanceof HttpError && error.status === 404) { … }
+```
+
+What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `HTTP 404 Not Found for <url>`. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
+
+### provideHttp (function)
+
+```ts
+provideHttp(...features: readonly HttpFeature[]): readonly [ValueProvider<…>]
+```
+
+```ts
+await provideRoot([
+  ...provideHttp(withInterceptors([auth, retry]), withServerOrigin('http://localhost:3000'), withForwardedCookies(['https://api.example.com'])),
+  ...provideRouter(routes, withGuards())
+]);
+```
+
+The providers of the `HttpClient`, spread into `provideRoot`. Features merged: interceptors of each in their order, cookie origins added up, the origin of the last one giving one. Without it the client still works (no interceptor, the origin of `ssr.origin`). Angular's `provideHttpClient(...)`.
+
+### withInterceptors (function)
+
+```ts
+withInterceptors(interceptors: readonly HttpInterceptor[]): HttpFeature
+type HttpInterceptor = (request: Request, next: HttpNext, context: HttpContext) => Promise<Response>;
+type HttpNext = (request: Request) => Promise<Response>;
+type HttpContext = { inject: HttpInject };
+```
+
+```ts
+const auth: HttpInterceptor = (request, next, { inject }) => {
+  const token = inject(Session).token();
+  if (!token || !request.url.startsWith('https://api.example.com/')) {
+    return next(request);
+  }
+  const headers = new Headers(request.headers);
+  headers.set('Authorization', `Bearer ${token}`);
+  return next(new Request(request, { headers }));
+};
+```
+
+Angular's `HttpInterceptorFn`. Every request of the client goes through them, the first one called first, then `fetch`: an interceptor changes the request (a new `Request` from the one given, the URL already absolute), the response, or answers itself without calling `next` (a cache). It sees every request, other origins included: one adding credentials checks where the request goes. `context.inject` (`HttpInject`, overloads as `inject` with `optional`/`merge`) reads the root of the document, never an element's providers.
+
+### withServerOrigin (function)
+
+```ts
+withServerOrigin(origin: string): HttpFeature
+```
+
+The origin the server resolves relative URLs against and forwards the page's cookies to, in place of `ssr.origin` (and of the request's in development): the address the server reaches its API by (`http://localhost:3000`, an internal host). Only the origin counts (a path is ignored: the `<base href>` applies). The browser keeps the `<base href>`. Throws a `TypeError` for a relative URL or another scheme than `http:`/`https:`.
+
+### withForwardedCookies (function)
+
+```ts
+withForwardedCookies(origins: readonly string[]): HttpFeature
+```
+
+Other origins the server forwards the `Cookie` header of the page's request to, besides the one it resolves relative URLs against: an API of the same site on another host whose cookies the browser sends. Never a third party: it would receive the user's session. Throws a `TypeError` like `withServerOrigin`.
+
+### HttpFeature (type)
+
+`{ interceptors?, origin?, cookieOrigins? }`: what the `with*` functions give to `provideHttp`.
+
+## Server
+
+In a page `@xaendar/ssr` renders (the document holds the page; nothing of this reaches the browser bundle):
+- A relative URL is resolved against `new URL(<base href>, origin)`, origin = `withServerOrigin()`, else in development the origin of the request then `ssr.origin`, else `ssr.origin`. In production never the origin of the request, which its `Host` header names (anyone writes it). Without an origin a relative URL throws (the resource is in `error`, not transferred, and the browser loads it). Absolute URLs pass as written.
+- The `Cookie` header of the page's request is forwarded only to that origin and to the `withForwardedCookies()` ones; never with `credentials: 'omit'`, never over a `Cookie` the request sets itself; no other header of the page. A `Set-Cookie` of the API response does not reach the page's response.
+- Requests are aborted with the page (its signal) and once it is over.
+- Transfer: see `httpResource`'s `transfer`.

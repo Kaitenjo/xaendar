@@ -171,6 +171,21 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** A branch of the @await changes, while it renders, the params of the resources it waits for (an input set by a child component, a directive's onInit), selecting another branch, whose render changes them again: the block stops after 16 renders.
 - **Fix:** Decide the params of the resources outside of the block, in the class or in what a user does, never in what a branch renders.
 
+### `Error: @xaendar/http: the server resolves the relative URL "api/users" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`
+
+- **Cause:** On the server, out of development, an `httpResource` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used in production: its `Host` header is written by whoever sends it. The resource is in `error` on the server, not transferred, and the browser loads it.
+- **Fix:** Set `"ssr": { "origin": "https://example.com" }` in `xaendar.json`, or give the address the server reaches its API by: `provideRoot([...provideHttp(withServerOrigin('http://localhost:3000'))])`. Or write an absolute URL.
+
+### `TypeError: withServerOrigin(): "/api" is not an http: or https: origin`
+
+- **Cause:** `withServerOrigin()` or `withForwardedCookies()` (`withForwardedCookies(): "…" is not an http: or https: origin`) received a relative URL, a host without scheme, or a scheme other than `http:`/`https:`.
+- **Fix:** Give an absolute origin: `withServerOrigin('http://localhost:3000')`, `withForwardedCookies(['https://api.example.com'])`.
+
+### `HttpError: HTTP 404 Not Found for https://example.com/api/users/7`
+
+- **Cause:** The response of a request of `httpResource`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
+- **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), read the API's payload with `await error.response.json()`, or call `HttpClient.fetch`, which gives the response whatever its status.
+
 ### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
 
 - **Cause:** When a branch of a conditional binding of a tag is applied, one of its directives writes a signal the conditions read (in its onInit), and the branch it selects then writes them back: the branch is selected again after each write, and stops after 16 branches applied.

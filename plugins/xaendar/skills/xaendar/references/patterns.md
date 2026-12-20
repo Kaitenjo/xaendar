@@ -35,7 +35,7 @@ State belonging to a part of the page (a cart per shop, a level per tree node) i
 
 ## Async data
 
-Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` and render it with `@await` (or its status with `@switch` when each state needs its own markup).
+Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` (or `httpResource()` of `@xaendar/http` for a plain HTTP request, below) and render it with `@await` (or its status with `@switch` when each state needs its own markup).
 
 ```ts
 public readonly userId = signal<number | undefined>(undefined);
@@ -73,6 +73,19 @@ The same with `@switch`, when each state needs its own markup:
 - `{ owner: this }` in a field initializer: it starts once the component is connected, inputs set, before `onInit`, and is aborted when the component is destroyed. Without an owner it lives until `user[Symbol.dispose]()`.
 - `reload()` loads the same params again, the value kept (`'reloading'`); `set`/`update` write a local value (`'local'`, an optimistic update) and abort the run; `'error'` keeps the last value and is retried only by `reload()` or other params; `defaultValue` removes `undefined` from the type; `equals` for params built as a new object each time.
 - Server rendering: the server starts the resources of a component with it (before `onInit`, those `onInit` creates too) and writes the component once their first loads settled. Give a resource the template renders a `key` naming its data (`` { owner: this, key: id => `user:${id}` } ``): the server writes the value (an error as its message) into the page and the browser's first run takes it without calling the loader while the component hydrates, so it hydrates on the same branch (a component created in the browser, as by a navigation, loads its own). Without `key` the browser loads again, showing `loading` over the server's HTML (a hydration mismatch). A resource without owner or owned by a directive stays `idle` on the server; the requests still running when the page is written are aborted.
+- A plain HTTP request: `httpResource()` of `@xaendar/http` ([api/http.md](api/http.md)), a `resource()` whose params are the request, its JSON the value, a failed status an `HttpError`, its interceptors given by `provideHttp(withInterceptors([...]))`. On the server it needs `ssr.origin` (or `withServerOrigin()`) for relative URLs, and transfers the value of a `GET` by itself, no `key` to write (not for a request carrying the user's cookies, unless `transfer: true`):
+  ```ts
+  public readonly page = signal(1);
+  public readonly products = httpResource<Product[]>(() => ({ url: 'api/products', params: { page: this.page() } }), { owner: this, defaultValue: [] });
+  ```
+  ```html
+  @import { HttpError } from '@xaendar/http'
+
+  @await (products) {
+    @for (product of products(); track product.id) { <li>{ product.name }</li> }
+  } @loading { <p>Loading…</p> } @error (error) { <p>{ error instanceof HttpError && error.status === 404 ? 'None' : 'Not available' }</p> }
+  ```
+  A write (POST, PUT, DELETE) is a method calling `inject(HttpClient).json(…)` (in a store or an `@Inject`ed service), then `products.reload()` or `products.update(…)`.
 - Without `resource()` (a request started by a click), keep the state in signals and abort the previous request yourself:
   ```ts
   public async save(): Promise<void> {

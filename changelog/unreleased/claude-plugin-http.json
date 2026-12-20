@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows `@xaendar/http`: a reference of `httpResource`, `HttpClient`, `HttpError` and `provideHttp` with its features, the recipe loading data with `httpResource` and `@await`, what the server does with the origin, the cookies and the transfer, the mapping of Angular's `HttpClient`, `httpResource` and interceptors, the errors of the package, and the review of its pitfalls (an interceptor not checking the origin, cookies forwarded to a third party, relative URLs without `ssr.origin`).",
+  "it": "Il plugin conosce `@xaendar/http`: un riferimento di `httpResource`, `HttpClient`, `HttpError` e `provideHttp` con le sue feature, la ricetta che carica i dati con `httpResource` e `@await`, cosa fa il server con l'origine, i cookie e il trasferimento, la corrispondenza di `HttpClient`, `httpResource` e degli interceptor di Angular, gli errori del pacchetto, e la revisione delle sue insidie (un interceptor che non controlla l'origine, cookie inoltrati a terzi, URL relativi senza `ssr.origin`)."
+}
