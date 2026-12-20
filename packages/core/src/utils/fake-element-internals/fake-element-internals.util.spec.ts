@@ -65,16 +65,19 @@ afterEach(() => {
 describe('installFakeElementInternals()', () => {
   it('installs attachInternals and the methods of the forms, putting back what was there once disposed of', () => {
     const { reset, checkValidity } = HTMLFormElement.prototype;
+    const { attachShadow } = Element.prototype;
     expect('attachInternals' in HTMLElement.prototype).toBe(false);
 
     const disposable = install();
     expect('attachInternals' in HTMLElement.prototype).toBe(true);
     expect(HTMLFormElement.prototype.reset).not.toBe(reset);
+    expect(Element.prototype.attachShadow).not.toBe(attachShadow);
 
     disposable[Symbol.dispose]();
     expect('attachInternals' in HTMLElement.prototype).toBe(false);
     expect(HTMLFormElement.prototype.reset).toBe(reset);
     expect(HTMLFormElement.prototype.checkValidity).toBe(checkValidity);
+    expect(Element.prototype.attachShadow).toBe(attachShadow);
     // Disposed of twice, it changes nothing
     disposable[Symbol.dispose]();
     expect(HTMLFormElement.prototype.reset).toBe(reset);
@@ -98,6 +101,36 @@ describe('installFakeElementInternals()', () => {
 
     expect(() => document.createElement('div').attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('non-custom elements') }));
     expect(() => host.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('already attached') }));
+  });
+
+  it('refuses an element whose name no class defines, one not upgraded yet, and a customized built-in element', () => {
+    install();
+    const notUpgraded = document.createElement('x-fake-late');
+    class Late extends HTMLElement { }
+    class Extended extends HTMLButtonElement { }
+    customElements.define('x-fake-extended', Extended, { extends: 'button' });
+
+    for (const element of [document.createElement('x-never-defined'), notUpgraded, document.createElement('button', { is: 'x-fake-extended' })]) {
+      expect(() => element.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('non-custom elements') }));
+    }
+
+    customElements.define('x-fake-late', Late);
+    expect(document.createElement('x-fake-late').attachInternals()).toBeDefined();
+  });
+
+  it('looks the class of an element up in its own registry, where scoped registries exist', () => {
+    install();
+    class Scoped extends HTMLElement { }
+    customElements.define('x-fake-scoped', Scoped);
+    const scoped = document.createElement('x-fake-scoped');
+    const registry = { get: vi.fn(() => undefined) };
+    Object.defineProperty(scoped, 'customElementRegistry', { value: registry });
+
+    expect(() => scoped.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
+    expect(registry.get).toHaveBeenCalledWith('x-fake-scoped');
+
+    registry.get.mockReturnValue(Scoped as never);
+    expect(scoped.attachInternals()).toBeDefined();
   });
 
   it('keeps the value and the state given to the form, the state being the value when none is given', () => {
@@ -293,6 +326,76 @@ describe('installFakeElementInternals()', () => {
     expect(host.resets).toHaveBeenCalledOnce();
   });
 
+  it('reads the cancellation of the reset event even when a listener above the form stops its propagation', () => {
+    install();
+    const form = document.body.appendChild(document.createElement('form'));
+    const { host } = field(form);
+    const stop = (event: Event): void => event.stopPropagation();
+    const stopAndCancel = (event: Event): void => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+
+    document.addEventListener('reset', stop, true);
+    try {
+      form.reset();
+      expect(host.resets).toHaveBeenCalledOnce();
+    } finally {
+      document.removeEventListener('reset', stop, true);
+    }
+
+    document.addEventListener('reset', stopAndCancel, true);
+    try {
+      form.reset();
+      expect(host.resets).toHaveBeenCalledOnce();
+    } finally {
+      document.removeEventListener('reset', stopAndCancel, true);
+    }
+  });
+
+  it('leaves the dispatchEvent of the form as it was, the events its listeners dispatch meanwhile going through it', () => {
+    install();
+    const form = document.body.appendChild(document.createElement('form'));
+    const { host } = field(form);
+    const changed = vi.fn();
+    form.addEventListener('reset', () => form.dispatchEvent(new Event('change', { cancelable: true })));
+    form.addEventListener('change', changed);
+    form.addEventListener('change', event => event.preventDefault());
+
+    // The first reset reads it through the proxy happy-dom gives of the form, which binds it to the form
+    form.reset();
+    form.reset();
+    expect([changed.mock.calls.length, host.resets.mock.calls.length]).toEqual([2, 2]);
+
+    const spy = vi.spyOn(form, 'dispatchEvent');
+    form.reset();
+    expect(form.dispatchEvent).toBe(spy);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ type: 'reset' }));
+    expect([changed.mock.calls.length, host.resets.mock.calls.length]).toEqual([3, 3]);
+
+    // An own dispatchEvent deleted is not put back
+    spy.mockRestore();
+    Reflect.deleteProperty(form, 'dispatchEvent');
+    form.reset();
+    expect([Object.hasOwn(form, 'dispatchEvent'), host.resets.mock.calls.length]).toEqual([false, 4]);
+  });
+
+  it('resets and checks the elements of a form whose methods are called on the proxy happy-dom gives of it', () => {
+    install();
+    const form = document.body.appendChild(document.createElement('form'));
+    const { host, internals } = field(form);
+    const { host: outside } = field();
+    const custom = vi.fn();
+    form.addEventListener('custom', custom);
+    internals.setValidity({ valueMissing: true }, 'Required.');
+
+    HTMLFormElement.prototype.reset.call(form);
+    // The dispatchEvent its proxy bound to the form while the fake read it stays callable
+    form.dispatchEvent(new Event('custom'));
+    expect([host.resets.mock.calls.length, outside.resets.mock.calls.length, custom.mock.calls.length]).toEqual([1, 0, 1]);
+    expect(HTMLFormElement.prototype.checkValidity.call(form)).toBe(false);
+  });
+
   it('checks the validity of the form-associated elements of a form, blocking its submission', () => {
     install();
     const form = document.body.appendChild(document.createElement('form'));
@@ -355,6 +458,69 @@ describe('installFakeElementInternals()', () => {
     await flush();
 
     expect([host.disabledStates, detached.disabledStates]).toEqual([[true], [true]]);
+  });
+
+  it('follows an open shadow root already in the document at the installation, nested in another', async () => {
+    const outer = document.body.appendChild(document.createElement('x-fake-plain')).attachShadow({ mode: 'open' });
+    const existing = outer.appendChild(document.createElement('x-fake-plain')).attachShadow({ mode: 'open' });
+    const fieldset = existing.appendChild(document.createElement('fieldset'));
+    fieldset.setAttribute('disabled', '');
+    install();
+    const field = document.createElement('x-fake-field') as Field;
+    field.attachInternals();
+    await flush();
+
+    // Inserted after the check into a root holding no other host
+    fieldset.append(field);
+    await flush();
+    fieldset.removeAttribute('disabled');
+    await flush();
+
+    expect(field.disabledStates).toEqual([true, false]);
+  });
+
+  it('follows a shadow root attached after the installation, a closed one too', async () => {
+    install();
+    const later = document.body.appendChild(document.createElement('x-fake-plain')).attachShadow({ mode: 'closed' });
+    const fieldset = later.appendChild(document.createElement('fieldset'));
+    fieldset.setAttribute('disabled', '');
+    const field = document.createElement('x-fake-field') as Field;
+    field.attachInternals();
+    await flush();
+
+    // Inserted after the check into a root holding no other host
+    fieldset.append(field);
+    await flush();
+    fieldset.removeAttribute('disabled');
+    await flush();
+    field.setAttribute('disabled', '');
+    await flush();
+
+    expect(field.disabledStates).toEqual([true, false, true]);
+  });
+
+  it('follows an element attached out of any tree, inserted into the document after the check', async () => {
+    install();
+    const fieldset = document.body.appendChild(document.createElement('fieldset'));
+    fieldset.setAttribute('disabled', '');
+    const container = document.createElement('div');
+    const detached = document.createElement('x-fake-field') as Field;
+    const contained = document.createElement('x-fake-field') as Field;
+    detached.attachInternals();
+    contained.attachInternals();
+    await flush();
+    expect([detached.disabledStates, contained.disabledStates]).toEqual([[], []]);
+
+    fieldset.append(detached);
+    container.append(contained);
+    await flush();
+    document.body.append(container);
+    contained.setAttribute('disabled', '');
+    await flush();
+    fieldset.removeAttribute('disabled');
+    await flush();
+
+    expect([detached.disabledStates, contained.disabledStates]).toEqual([[true, false], [true]]);
   });
 
   it('checks the disabled states once however many elements attach, and no longer once disposed of', async () => {

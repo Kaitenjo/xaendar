@@ -17,7 +17,8 @@ type Host = HTMLElement & {
 const VALIDITY_FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput', 'customError'] as const;
 
 /**
- * What the observer of an installation follows in the roots holding its hosts: what disables or enables them.
+ * What the observer of an installation follows in the document, the shadow roots and the other roots holding its hosts:
+ * what disables or enables them.
  */
 const OBSERVED: MutationObserverInit = { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] };
 
@@ -112,16 +113,34 @@ class Installation {
    * The `checkValidity` of the forms, which happy-dom runs without the form-associated elements.
    */
   private readonly _checkValidity = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'checkValidity')!;
+  /**
+   * The `attachShadow` of the elements, wrapped to follow each new shadow root.
+   */
+  private readonly _attachShadow = Object.getOwnPropertyDescriptor(Element.prototype, 'attachShadow')!;
 
   /**
-   * Installs `attachInternals` and the methods of the forms.
+   * Installs `attachInternals` and the methods of the forms, and follows what may disable or enable a host: the
+   * document, the open shadow roots already in it (in the roots of its elements, nested ones included), every shadow
+   * root attached from then on (`attachShadow` is wrapped while the installation is in place), and at each check the
+   * root holding each host. A host out of any tree when it attaches its internals (in its constructor) is thus seen
+   * once inserted into one of them; inserted into a detached container, or into a closed shadow root attached before the
+   * installation, it is seen only once a check finds it there (another host attaching, a change in a followed root).
    */
   constructor() {
     const self = this;
+    const observer = this._observer;
+    observer.observe(document, OBSERVED);
+    observeShadowRoots(document, observer);
     const reset = this._reset.value as HTMLFormElement['reset'];
     const checkValidity = this._checkValidity.value as HTMLFormElement['checkValidity'];
+    const attachShadow = this._attachShadow.value as Element['attachShadow'];
     define(HTMLElement.prototype, 'attachInternals', function attachInternals(this: HTMLElement): ElementInternals {
       return self.attach(this);
+    });
+    define(Element.prototype, 'attachShadow', function (this: Element, init: ShadowRootInit): ShadowRoot {
+      const root = attachShadow.call(this, init);
+      observer.observe(root, OBSERVED);
+      return root;
     });
     define(HTMLFormElement.prototype, 'reset', function (this: HTMLFormElement): void {
       self.resetForm(this, reset);
@@ -136,10 +155,14 @@ class Installation {
    *
    * @param host - The element.
    * @returns Its internals.
-   * @throws A `NotSupportedError` for an element that is not a custom element, or holds its internals already.
+   * @throws A `NotSupportedError` for an element that is not a custom element (a native or customized built-in element,
+   *   one whose name no class of its registry defines, or not upgraded yet), or holds its internals already.
    */
   public attach(host: Host): ElementInternals {
-    if (!host.localName.includes('-')) {
+    // The element's registry where scoped registries exist, else the global one
+    const registry = (host as { customElementRegistry?: CustomElementRegistry | null }).customElementRegistry ?? customElements;
+    const definition = registry.get(host.localName);
+    if (!definition || !(host instanceof definition)) {
       throw new DOMException('Failed to execute \'attachInternals\' on \'HTMLElement\': Unable to attach ElementInternals to non-custom elements.', 'NotSupportedError');
     }
 
@@ -161,19 +184,29 @@ class Installation {
    * @param reset - The `reset` of happy-dom.
    */
   public resetForm(form: HTMLFormElement, reset: () => void): void {
-    // happy-dom dispatches the event in its reset, whose cancellation is read once every listener ran
-    const dispatched: { event?: Event } = {};
-    const listener = (event: Event): void => {
-      dispatched.event = event;
+    // happy-dom resets the fields, then dispatches the event with the dispatchEvent of the form: an own one wrapping it
+    // during the call keeps the event, whose cancellation is read once every listener ran, even when one stopped its
+    // propagation before it reached the form. Called on happy-dom's proxy of the form, reading its dispatchEvent binds
+    // the method to the form as an own property: read before the own descriptor, the method bound is the one put back
+    const dispatchEvent = form.dispatchEvent;
+    const own = Object.getOwnPropertyDescriptor(form, 'dispatchEvent');
+    let dispatched: Event | undefined;
+    const wrapper = (event: Event): boolean => {
+      dispatched ??= event;
+      return dispatchEvent.call(form, event);
     };
-    form.addEventListener('reset', listener, true);
+    define(form, 'dispatchEvent', wrapper);
     try {
       reset.call(form);
     } finally {
-      form.removeEventListener('reset', listener, true);
+      // happy-dom binds a method to the form, as an own property, the first time its proxy reads it: one bound meanwhile
+      // replaced the wrapper, and stays
+      if (Object.getOwnPropertyDescriptor(form, 'dispatchEvent')?.value === wrapper) {
+        own ? Object.defineProperty(form, 'dispatchEvent', own) : Reflect.deleteProperty(form, 'dispatchEvent');
+      }
     }
 
-    if (!dispatched.event!.defaultPrevented) {
+    if (!dispatched!.defaultPrevented) {
       for (const [host, internals] of this.hosts) {
         if (isFormAssociated(host) && owns(internals, form)) {
           host.formResetCallback?.();
@@ -240,6 +273,7 @@ class Installation {
     delete (HTMLElement.prototype as Partial<HTMLElement>).attachInternals;
     Object.defineProperty(HTMLFormElement.prototype, 'reset', this._reset);
     Object.defineProperty(HTMLFormElement.prototype, 'checkValidity', this._checkValidity);
+    Object.defineProperty(Element.prototype, 'attachShadow', this._attachShadow);
   }
 
   /**
@@ -497,15 +531,33 @@ function define(prototype: object, name: string, value: unknown): void {
 }
 
 /**
- * Tells whether a form owns the element of internals. Compared with `isSameNode`: happy-dom gives the code a proxy of
- * its forms, but calls their methods on the form itself.
+ * Observes the open shadow roots under a root, nested ones included.
+ *
+ * @param root - The document or a shadow root.
+ * @param observer - The observer of the installation.
+ */
+function observeShadowRoots(root: Document | ShadowRoot, observer: MutationObserver): void {
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    const shadowRoot = element.shadowRoot;
+    if (shadowRoot) {
+      observer.observe(shadowRoot, OBSERVED);
+      observeShadowRoots(shadowRoot, observer);
+    }
+  }
+}
+
+/**
+ * Tells whether a form owns the element of internals. happy-dom gives the code a proxy of its forms, which the form
+ * holding the element is, but calls their methods on the form itself: compared with `isSameNode` when the method runs
+ * on the form, with `===` when it was called on the proxy (`HTMLFormElement.prototype.reset.call(form)`).
  *
  * @param internals - The internals of the element.
  * @param form - The form.
  * @returns `true` when the form owns the element.
  */
 function owns(internals: FakeInternals, form: HTMLFormElement): boolean {
-  return internals.form?.isSameNode(form) === true;
+  const owner = internals.form;
+  return owner === form || owner?.isSameNode(form) === true;
 }
 
 /**
