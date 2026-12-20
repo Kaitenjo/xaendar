@@ -265,6 +265,29 @@ describe('HttpClient on the server', () => {
     expect((await client[SEND](prepareRequest({ url: 'token', credentials: 'omit' }), undefined)).credentialed).toBe(true);
   });
 
+  it('counts as carrying credentials a request the browser may send ones the server could not', async () => {
+    flags.origin = 'https://shop.example';
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'));
+    // The cookies another origin holds in the browser
+    expect((await client[SEND](prepareRequest({ url: 'https://api.example/cart', credentials: 'include' }), undefined)).credentialed).toBe(true);
+    expect((await client[SEND](prepareRequest('https://api.example/cart'), undefined)).credentialed).toBe(false);
+    // The public origin of the site, which withServerOrigin replaces: the browser sends it the cookie, the server too
+    expect((await client[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
+    expect(fetched[2].headers.get('cookie')).toBe('session=abc');
+    const guest = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    expect((await guest[SEND](prepareRequest({ url: 'https://api.example/cart', credentials: 'include' }), undefined)).credentialed).toBe(true);
+    expect((await guest[SEND](prepareRequest('api/me'), undefined)).credentialed).toBe(false);
+  });
+
+  it('counts as carrying credentials a request of a page with a cookie to an origin it cannot tell from the site', async () => {
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) });
+    expect((await client[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
+    expect((await client[SEND](prepareRequest({ url: 'https://shop.example/api/me', credentials: 'omit' }), undefined)).credentialed).toBe(false);
+    expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false]);
+    const guest = await clientOf({ [PAGE]: pageOf() });
+    expect((await guest[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(false);
+  });
+
   it('aborts the requests with the page, the signal given, and once the root disposes of the client', async () => {
     const page = new AbortController();
     const client = await clientOf({ [PAGE]: pageOf({ signal: page.signal }) }, withServerOrigin('http://internal:8080'));

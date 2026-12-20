@@ -30,7 +30,8 @@ export const SEND = Symbol('send');
 
 /**
  * What {@link HttpClient}'s `[SEND]` gives: the response, and whether the request reaching `fetch` carried credentials
- * of the user (a `Cookie` or an `Authorization` header), on the server only.
+ * of the user (a `Cookie` or an `Authorization` header) or the browser may send it ones the server could not, on the
+ * server only.
  */
 export type Sent = {
   /**
@@ -38,7 +39,8 @@ export type Sent = {
    */
   readonly response: Response;
   /**
-   * Whether the request carried credentials, `false` in the browser.
+   * Whether the request carried credentials, or the browser may send it ones the server could not; `false` in the
+   * browser.
    */
   readonly credentialed: boolean;
 };
@@ -138,11 +140,14 @@ export class HttpClient {
     const options = this._options;
     let url: URL;
     let aborted = signal;
-    // The origin of the site and the cookie of the page, on the server
+    // On the server: the origin the browser loads the page from, the one relative URLs are resolved against (the same
+    // without withServerOrigin), and the cookie of the page
+    let loaded: string | undefined;
     let own: string | undefined;
     let cookie: string | null | undefined;
     if (SERVER && page) {
-      own = options.origin ?? (DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
+      loaded = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN;
+      own = options.origin ?? loaded;
       url = serverUrl(request.url, page, own);
       cookie = page.request?.headers.get('cookie');
       const signals = [this._controller!.signal];
@@ -163,15 +168,22 @@ export class HttpClient {
     const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
     let credentialed = false;
     let next: HttpNext = reaching => {
-      // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it: an
-      // interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it there
-      if (SERVER && cookie && !reaching.headers.has('cookie') && forwardsTo(new URL(reaching.url).origin, reaching.credentials, own, options.cookieOrigins)) {
-        const headers = new Headers(reaching.headers);
-        headers.set('cookie', cookie);
-        reaching = new Request(reaching, { headers });
+      if (SERVER && page) {
+        const origin = new URL(reaching.url).origin;
+        const { credentials } = reaching;
+        // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
+        // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
+        if (cookie && !reaching.headers.has('cookie') && forwardsTo(origin === own || origin === loaded, origin, credentials, options.cookieOrigins)) {
+          const headers = new Headers(reaching.headers);
+          headers.set('cookie', cookie);
+          reaching = new Request(reaching, { headers });
+        }
+
+        // Credentials it carried, or ones the browser may send it that the server could not: the cookies of another
+        // origin (`include`), the ones of the site when the server does not know its origin
+        credentialed = reaching.headers.has('cookie') || reaching.headers.has('authorization') || credentials === 'include' || !!cookie && own === undefined && credentials !== 'omit';
       }
 
-      credentialed = SERVER && (reaching.headers.has('cookie') || reaching.headers.has('authorization'));
       return fetch(reaching);
     };
 
@@ -207,20 +219,20 @@ function responseOf(sent: Sent): Response {
 
 /**
  * Tells whether the server forwards the cookie of the page to a request, as the browser would send its cookies: to the
- * origin of the site unless `credentials` is `omit`, to one of `withForwardedCookies`, another origin for the browser,
- * only with `include`.
+ * site (the origin of `withServerOrigin`, or the one the browser loads the page from) unless `credentials` is `omit`,
+ * to one of `withForwardedCookies`, another origin for the browser, only with `include`.
  *
  * N.B. Deliberate: the cookie forwarded where the browser sends none would render for the user a page the browser
  * then loads again as a guest, the value of a request carrying the cookie never being transferred.
  *
+ * @param site - Whether the request goes to the site.
  * @param origin - The origin of the request reaching `fetch`.
  * @param credentials - Its credentials mode.
- * @param own - The origin of the site, `undefined` when none is known.
  * @param cookieOrigins - The origins of `withForwardedCookies`.
  * @returns `true` when the cookie is forwarded.
  */
-function forwardsTo(origin: string, credentials: RequestCredentials, own: string | undefined, cookieOrigins: readonly string[]): boolean {
-  return origin === own ? credentials !== 'omit' : credentials === 'include' && cookieOrigins.includes(origin);
+function forwardsTo(site: boolean, origin: string, credentials: RequestCredentials, cookieOrigins: readonly string[]): boolean {
+  return site ? credentials !== 'omit' : credentials === 'include' && cookieOrigins.includes(origin);
 }
 
 /**

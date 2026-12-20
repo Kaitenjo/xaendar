@@ -21,9 +21,10 @@ const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
  * `HttpError`, in `error()`.
  *
  * The request goes through the `HttpClient` of the document of the owner, its interceptors included. On the server it
- * is resolved against the origin of the site, carries the cookies of the request of the page to that origin only, and
- * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with
- * a digest of its credentials and headers when it gives some).
+ * is resolved against the origin of the site, carries the cookies of the request of the page as the browser would send
+ * them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see `HttpClient`), and
+ * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with a
+ * digest of its credentials and headers when it gives some).
  *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
