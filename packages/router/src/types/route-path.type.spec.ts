@@ -28,6 +28,8 @@ function isActive<const Target extends string>(target: ActiveTarget<Target, Rout
 
 describe('RoutePattern', () => {
   it('joins the paths of the routes from the root, the routes holding nested routes and the redirects included, leaving out the patterns matching every path', () => {
+    // the table the types read: the routes as written
+    expect(routes.map(({ path }) => path)).toEqual(['', ':lang', '/users/:id/', 'shop/**', 'old', '**']);
     const patterns: Array<RoutePattern<Routes>> = ['', ':lang', ':lang/guide/intro', ':lang/reference/api/:package/:symbol', ':lang/files/**', 'users/:id', 'users/:id/edit', 'shop/**', 'old'];
     // @ts-expect-error a pattern matching every path is left out
     const catchAll: RoutePattern<Routes> = ':lang/**';
@@ -109,7 +111,7 @@ describe('the callbacks of a route typed by its path', () => {
     const title: RouteTitle<typeof USER> = ({ params }) => params.id;
     // @ts-expect-error a parameter the path does not give
     const wrong: Preload<string, typeof USER> = ({ params }) => params.name;
-    const table = defineRoutes([{ path: ':lang', children: [{ path: 'users/:id', component: Page, preload: { user, wrong }, canActivate: [allowed], canMatch: [matched], canDeactivate: [left], title }] }]);
+    const table = defineRoutes([{ path: USER, component: Page, preload: { user, wrong }, canActivate: [allowed], canMatch: [matched], canDeactivate: [left], title }]);
     expect(table).toHaveLength(1);
   });
 });
