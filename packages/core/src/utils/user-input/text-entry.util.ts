@@ -74,9 +74,10 @@ export function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: st
  *
  * @example
  * ```ts
- * clearText(fixture.query('input')!);
+ * const input = fixture.query('input')!;
+ * clearText(input);
  * await whenStable();
- * expect(getDirective(input, FormFieldDirective)!.errors()).toEqual([{ name: 'required' }]);
+ * expect(getDirective(input, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['valueMissing']);
  * ```
  *
  * @param field - The `<input>` or `<textarea>`.

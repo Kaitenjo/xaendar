@@ -2,9 +2,8 @@
   "type": "fix",
   "packages": [
     "internals",
-    "core",
     "directives"
   ],
-  "en": "Under happy-dom, `@@focusTrap`, `activeElement()`, `focus()`, `tab()` and `press()` of `@xaendar/core/testing` and the harnesses of `@xaendar/directives/testing` no longer throw `Cannot read properties of undefined (reading 'getRootNode')` when the focus is on a component that is itself focusable (a button component with a `tabindex`) rendered inside another component.",
-  "it": "Con happy-dom, `@@focusTrap`, `activeElement()`, `focus()`, `tab()` e `press()` di `@xaendar/core/testing` e gli harness di `@xaendar/directives/testing` non lanciano più `Cannot read properties of undefined (reading 'getRootNode')` quando il focus è su un componente a sua volta focusabile (un componente bottone con un `tabindex`) renderizzato dentro un altro componente."
+  "en": "Under happy-dom, `@@focusTrap` no longer throws `Cannot read properties of undefined (reading 'getRootNode')` when the focus is on a component that is itself focusable (a button component with a `tabindex`) rendered inside another component.",
+  "it": "Con happy-dom, `@@focusTrap` non lancia più `Cannot read properties of undefined (reading 'getRootNode')` quando il focus è su un componente a sua volta focusabile (un componente bottone con un `tabindex`) renderizzato dentro un altro componente."
 }
