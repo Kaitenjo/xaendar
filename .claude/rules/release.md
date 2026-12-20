@@ -14,7 +14,8 @@ Driven from `schematics/` (its own TS project, `npm run build:schematics`): `pac
 ```bash
 npm run build:projects      # each package into dist/@xaendar/<name> by "xaendar.target": Vite (browser), tsup (node,
                             # with declarations unless "xaendar.dts" is false), `xd build` for a "xaendar.library"
-                            # (directives, forms, router-directives: with their manifest; built in a workspace of their own, then moved)
+                            # (directives, forms, router-directives: with their manifest and the secondary entries of
+                            # "xaendar.entries"; built in a workspace of their own, then moved)
 npm run typecheck:projects  # each package with its tsconfig.typecheck.json
 npm run check:dependencies  # depcheck across packages: a dependency no file imports itself is removed (the peers
                             # of an imported package do not count, its @types/<name> does; the bin/ folder at the root

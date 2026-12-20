@@ -169,6 +169,26 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library with `ssr` whose folder `server`, under the folder of its entry, holds a component or a directive: the build for the server goes into the folder `server` of the package, emptied first, which would lose the module of the browser.
 - **Fix:** Move the file to another folder.
 
+### `Error: The secondary entry "testing" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`
+
+- **Cause:** A key of the `entries` of a library in `libs` of xaendar.json (or of `buildLibrary`) that does not start with `./`, ends with `/` or holds a `*`: the paths of the `exports` of a package start with `./`, and patterns are not supported.
+- **Fix:** Write the key as `./testing`.
+
+### `Error: The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
+
+- **Cause:** xd build of a library one of whose `entries` takes `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).
+- **Fix:** Give the secondary entry another path (`./testing`).
+
+### `Error: The module <path>/src/testing/index.ts of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`
+
+- **Cause:** xd build of a library whose secondary entry names a file that does not exist (a path without its extension, or relative to the workspace instead of the library) or that its tsconfig.json leaves out.
+- **Fix:** Write the path of the module with its extension, relative to the folder of the library, and include it in tsconfig.json.
+
+### `Error: The module <path>/testing/index.ts of the secondary entry ./testing of @acme/ui is outside of <path>/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`
+
+- **Cause:** xd build of a library whose secondary entry is a module outside the folder of its entry (`src/` by default), or, with `ssr`, in its folder `server` (`is in <path>/src/server, the folder of the package holding the build for the server`), which the build for the server empties.
+- **Fix:** Move the module under the folder of the entry, outside its folder `server`.
+
 ### `Error: The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
 
 - **Cause:** xd build of a library with two components, or two directives, with the same selector.

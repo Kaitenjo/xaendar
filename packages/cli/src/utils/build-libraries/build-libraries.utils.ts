@@ -39,9 +39,9 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
   for (const [libraryName, dependencies] of order.ordered) {
     const { root } = order.libraries.get(libraryName)!;
     assertNoLibraryStyles(libraryName, libs[libraryName]);
-    const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry } = libs[libraryName];
+    const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries } = libs[libraryName];
     const libraryOutDir = resolve(project.dir, outDir ?? `dist/${basename(root)}`);
-    const options = { name: libraryName, root, entry, outDir: libraryOutDir, ssr: ssr === true, customElements, strictEvents, plugins: [createBabelPlugin(), createCachePlugin(project.dir)], xaendarVersion: version };
+    const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, strictEvents, plugins: [createBabelPlugin(), createCachePlugin(project.dir)], xaendarVersion: version };
     await buildLibrary(dependencies.length ? Object.assign(options, { dependencies: toBuildDependencies(dependencies, outDirs) }) : options);
     outDirs.set(libraryName, libraryOutDir);
     console.log(`✔  ${libraryName} → ${libraryOutDir}`);

@@ -1,0 +1,10 @@
+{
+  "libs": {
+    "@acme/ui": {
+      "root": "libraries/ui",
+      "entries": {
+        "./testing": "src/testing/index.ts"
+      }
+    }
+  }
+}

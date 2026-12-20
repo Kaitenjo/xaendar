@@ -50,5 +50,11 @@ export type XaendarPackageJson = PackageJson & {
      * templates of the applications import it. `target` is not read then.
      */
     library?: boolean;
+    /**
+     * The secondary entries of a library, by the path of the `exports` of its package they take, mapped to their module
+     * relative to the package root (`{ "./testing": "src/testing/index.ts" }`), forwarded to the `entries` of its
+     * library in `xaendar.json`. Read only with `library`.
+     */
+    entries?: Record<string, string>;
   };
 };

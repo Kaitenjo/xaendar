@@ -234,8 +234,8 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
 /**
  * Builds a Xaendar library of components and directives with the build of the libraries of the CLI, run from its
  * sources as the documentation site runs it: a workspace of its own, created for the build and deleted afterwards,
- * declares the library, built in it with its manifest, its declarations and its `package.json`, then moved to
- * `dist/@xaendar/<name>`.
+ * declares the library, with the secondary entries of the `xaendar` field of its `package.json`, built in it with its
+ * manifest, its declarations and its `package.json`, then moved to `dist/@xaendar/<name>`.
  *
  * The workspace is inside the repository, so that Babel finds the plugin of the decorators in its `node_modules`.
  *
@@ -252,7 +252,8 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
   // workspace, then moved to dist/@xaendar/<name>
   const builtDir = resolve(workspace, 'package');
   const outDir = resolve(repositoryRoot, 'dist/@xaendar', folder);
-  const config = { libs: { [pkg.name!]: { root: projectPath, outDir: builtDir } } };
+  const library = pkg.xaendar?.entries ? { root: projectPath, outDir: builtDir, entries: pkg.xaendar.entries } : { root: projectPath, outDir: builtDir };
+  const config = { libs: { [pkg.name!]: library } };
   mkdirSync(workspace, { recursive: true });
   writeFileSync(resolve(workspace, 'xaendar.json'), JSON.stringify(config, null, 2), 'utf-8');
   try {

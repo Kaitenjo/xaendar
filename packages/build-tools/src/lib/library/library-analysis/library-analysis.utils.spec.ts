@@ -103,6 +103,85 @@ describe('analyzeLibrary()', () => {
     expect([...analysis.declarations.keys()].sort()).toEqual(['card/card.xd.component#CardComponent', 'tip/tip.directive#TipDirective']);
     expect(analysis.declarations.get('tip/tip.directive#TipDirective')).toMatchObject({ type: 'directive', selector: 'uiTip' });
     expect([...analysis.selectors].sort()).toEqual(['@@uiTip', 'ui-card', 'ui-inner']);
+    expect(analysis.secondaryEntries).toEqual({});
+  });
+
+  it('makes an entry of each secondary entry, named after its path, exporting what it exports and the modules of its components', async () => {
+    const library = writeLibrary({
+      'src/public-api.ts': 'export * from \'./card/card.xd.component\';\n',
+      'src/card/card.xd.component.ts': component('CardComponent', 'ui-card'),
+      'src/forms/forms.ts': 'export { FieldComponent } from \'./field.xd.component\';\n',
+      'src/forms/field.xd.component.ts': component('FieldComponent', 'ui-field'),
+      'src/testing/index.ts': 'export function cardHarness(): void {}\n',
+      'src/testing/setup.ts': 'globalThis.setup = true;\n'
+    });
+    const src = `${library.root}/src`;
+    const withEntries = Object.assign({}, library, { entries: { './forms': `${src}/forms/forms.ts`, './testing': `${src}/testing/index.ts`, './testing/setup': `${src}/testing/setup.ts` } });
+
+    const analysis = await analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'));
+
+    expect(analysis.entries).toEqual({
+      'public-api': `${src}/public-api.ts`,
+      'card/card.xd.component': `${src}/card/card.xd.component.ts`,
+      'forms/field.xd.component': `${src}/forms/field.xd.component.ts`,
+      'forms/forms': `${src}/forms/forms.ts`,
+      'testing/index': `${src}/testing/index.ts`,
+      'testing/setup': `${src}/testing/setup.ts`
+    });
+    expect(analysis.secondaryEntries).toEqual({
+      './forms': { name: 'forms/forms', sideEffects: false },
+      './testing': { name: 'testing/index', sideEffects: false },
+      './testing/setup': { name: 'testing/setup', sideEffects: true }
+    });
+    expect(analysis.exports).toEqual({
+      '.': { CardComponent: 'card/card.xd.component#CardComponent' },
+      './forms': { FieldComponent: 'forms/field.xd.component#FieldComponent' },
+      './testing': {},
+      './testing/setup': {},
+      './card/card.xd.component': { CardComponent: 'card/card.xd.component#CardComponent' },
+      './forms/field.xd.component': { FieldComponent: 'forms/field.xd.component#FieldComponent' }
+    });
+    expect([...analysis.declarations.keys()].sort()).toEqual(['card/card.xd.component#CardComponent', 'forms/field.xd.component#FieldComponent']);
+  });
+
+  it.each([
+    ['./jsx', 'a file the build writes'],
+    ['./vue', 'a file the build writes'],
+    ['./package.json', 'a file the build writes'],
+    ['./xaendar-manifest.json', 'a file the build writes'],
+    ['./card/card.xd.component', 'the module of a component or of a directive']
+  ])('throws on a secondary entry taking the path %s', async (path, owner) => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card'), 'src/testing/index.ts': 'export {};\n' });
+    const withEntries = Object.assign({}, library, { entries: { [path]: `${library.root}/src/testing/index.ts` } });
+
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The secondary entry ${path} of @acme/ui takes the path of the exports its package gives to ${owner}: choose another path.`);
+  });
+
+  it('throws on a secondary entry whose module is missing or is not a file of the program', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n' });
+    const missing = `${library.root}/src/testing/index.ts`;
+    const withEntries = Object.assign({}, library, { entries: { './testing': missing } });
+
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The module ${missing} of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`);
+  });
+
+  it('throws on a secondary entry whose module is outside of the folder of the entry', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'testing/index.ts': 'export {};\n' });
+    const outside = `${library.root}/testing/index.ts`;
+    const withEntries = Object.assign({}, library, { entries: { './testing': outside } });
+
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The module ${outside} of the secondary entry ./testing of @acme/ui is outside of ${library.root}/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`);
+  });
+
+  it('throws on a secondary entry in the folder server of a library rendering on the server, where its build for the server goes', async () => {
+    const files = { 'src/public-api.ts': 'export {};\n', 'src/server/index.ts': 'export {};\n' };
+    const library = writeLibrary(files);
+    const entries = { './server': `${library.root}/src/server/index.ts` };
+    const rendering = Object.assign({}, library, { ssr: true, entries });
+    const browserOnly = Object.assign({}, library, { entries });
+
+    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(`The module ${library.root}/src/server/index.ts of the secondary entry ./server of @acme/ui is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+    expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).secondaryEntries).toEqual({ './server': { name: 'server/index', sideEffects: false } });
   });
 
   it('reads the modules the files of its tsconfig.json import, which may list its entry alone', async () => {

@@ -4,6 +4,7 @@ import { posix } from 'node:path';
 import { canHaveModifiers, createProgram, createSourceFile, getModifiers, isClassDeclaration, isImportDeclaration, type Program, ScriptTarget, type SourceFile, SyntaxKind, SymbolFlags, type TypeChecker } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
+import type { LibrarySecondaryEntry } from '../../types/library-secondary-entry.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { withLibraryDependencies } from '../../utils/workspace-libraries/workspace-libraries.utils';
@@ -18,6 +19,12 @@ const DECLARATION_DECORATOR = /@(?:WebComponent|Directive)\s*\(/;
  * The folder of the package holding the build for the server of a library rendering on the server.
  */
 const SERVER_FOLDER = 'server';
+
+/**
+ * The paths of the `exports` of the package of a library the build gives to files of its own, which a secondary entry
+ * cannot take.
+ */
+const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './xaendar-manifest.json']);
 
 /**
  * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
@@ -57,8 +64,9 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  * Reads what the build of a library needs of its sources: the modules of its program (the files of its `tsconfig.json`
  * and the ones they import) declaring its components and directives, each one
  * an entry of the build named after its path relative to the folder of the entry (`card/card.xd.component`), every
- * selector they define, and what the entry exports, with the modules of the exported components and directives, which
- * the package exports by paths of their own.
+ * selector they define, its secondary entries, named the same way (`testing/index`), and what the entry and the
+ * secondary entries export, with the modules of the exported components and directives, which the package exports by
+ * paths of their own.
  *
  * @param library - The library.
  * @param program - The program of the library (see {@link createLibraryProgram}).
@@ -67,7 +75,7 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  *   out), whose exports would be read as none, if a module declares a component or a directive outside of the folder of
  *   the entry, or, when the library
  *   renders on the server, in its folder `server`, where the build for the server goes, or two of them define the same
- *   selector.
+ *   selector, or if a secondary entry cannot be built (see {@link collectSecondaryEntries}).
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
   if (!program.getSourceFile(library.entry)) {
@@ -116,7 +124,8 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
   }
 
-  const exports = collectExports(program, entry, entries, modules, metadatas);
+  const secondaryEntries = collectSecondaryEntries(library, program, base, entries, modules);
+  const exports = collectExports(program, entry, secondaryEntries, entries, modules, metadatas);
   const declarations = new Map<string, ComponentOrDirectiveMetadata>();
   const paths = Object.values(exports);
   for (let i = 0; i < paths.length; i++) {
@@ -126,7 +135,58 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
   }
 
-  return { base, entry, entries, modules, exports, declarations, selectors, entrySideEffects: hasOwnSideEffects(program.getSourceFile(library.entry)!) };
+  return { base, entry, entries, secondaryEntries, modules, exports, declarations, selectors, entrySideEffects: hasOwnSideEffects(program.getSourceFile(library.entry)!) };
+}
+
+/**
+ * Reads the secondary entries of a library (see `XaendarLibraryOptions['entries']`), adding each module to the entries
+ * of the build, named after its path relative to the folder of the entry, as the modules of the components are.
+ *
+ * @param library - The library.
+ * @param program - The program of the library.
+ * @param base - The folder of the entry.
+ * @param entries - The entries of the build, by name, filled.
+ * @param modules - The modules declaring a component or a directive, mapped to their name.
+ * @returns The secondary entries, by the path of the `exports` of the package they take.
+ * @throws If a secondary entry takes the path of the module of a component or of a directive, or one the package gives
+ *   to a file of its own (`./jsx`, `./vue`, `./package.json`, `./xaendar-manifest.json`), if its module is missing or is
+ *   not a file of the program, or is outside of the folder of the entry, or, when the library renders on the server, in
+ *   its folder `server`, which the build for the server empties.
+ */
+function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, base: string, entries: Record<string, string>, modules: ReadonlyMap<string, string>): Record<string, LibrarySecondaryEntry> {
+  const secondaryEntries: Record<string, LibrarySecondaryEntry> = {};
+  if (!library.entries) {
+    return secondaryEntries;
+  }
+
+  const modulePaths = new Set(Array.from(modules.values(), name => `./${name}`));
+  const paths = Object.keys(library.entries);
+  for (let i = 0; i < paths.length; i++) {
+    const path = paths[i];
+    const fileName = library.entries[path];
+    if (RESERVED_PATHS.has(path) || modulePaths.has(path)) {
+      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${RESERVED_PATHS.has(path) ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
+    }
+
+    const sourceFile = program.getSourceFile(fileName);
+    if (!sourceFile) {
+      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`);
+    }
+
+    if (!fileName.startsWith(`${base}/`)) {
+      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is outside of ${base}, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`);
+    }
+
+    const name = toEntryName(base, fileName);
+    if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
+      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+    }
+
+    entries[name] = fileName;
+    secondaryEntries[path] = { name, sideEffects: hasOwnSideEffects(sourceFile) };
+  }
+
+  return secondaryEntries;
 }
 
 /**
@@ -195,24 +255,32 @@ async function extractDeclarations(program: Program, fileName: string): Promise<
 
 /**
  * Collects what the paths of the `exports` of the package of a library export: the components and directives its entry
- * exports, by `.`, and, by the path of each module declaring one of them (`./card/card.xd.component`), the ones that
- * module exports.
+ * exports, by `.`, the ones each secondary entry exports, by its path (`./testing`), and, by the path of each module
+ * declaring one of them (`./card/card.xd.component`), the ones that module exports.
  *
  * @param program - The program of the library.
  * @param entry - The name of the entry.
+ * @param secondaryEntries - The secondary entries, by path.
  * @param entries - The entries of the build, by name.
  * @param modules - The modules declaring a component or a directive, mapped to their name.
  * @param metadatas - Every component and directive, by the key of its declaration.
  * @returns The exports, by path.
  */
-function collectExports(program: Program, entry: string, entries: Readonly<Record<string, string>>, modules: ReadonlyMap<string, string>, metadatas: ReadonlyMap<string, ComponentOrDirectiveMetadata>): Record<string, Record<string, string>> {
+function collectExports(program: Program, entry: string, secondaryEntries: Readonly<Record<string, LibrarySecondaryEntry>>, entries: Readonly<Record<string, string>>, modules: ReadonlyMap<string, string>, metadatas: ReadonlyMap<string, ComponentOrDirectiveMetadata>): Record<string, Record<string, string>> {
   const checker = program.getTypeChecker();
-  const exported = readExportedDeclarations(program, checker, entries[entry], modules, metadatas);
-  const exports: Record<string, Record<string, string>> = { '.': exported };
-  const keys = Object.values(exported);
-  for (let i = 0; i < keys.length; i++) {
-    const name = keys[i].slice(0, keys[i].indexOf('#'));
-    exports[`./${name}`] ??= readExportedDeclarations(program, checker, entries[name], modules, metadatas);
+  const exports: Record<string, Record<string, string>> = { '.': readExportedDeclarations(program, checker, entries[entry], modules, metadatas) };
+  const secondaryPaths = Object.keys(secondaryEntries);
+  for (let i = 0; i < secondaryPaths.length; i++) {
+    exports[secondaryPaths[i]] = readExportedDeclarations(program, checker, entries[secondaryEntries[secondaryPaths[i]].name], modules, metadatas);
+  }
+
+  const entryPaths = Object.keys(exports);
+  for (let i = 0; i < entryPaths.length; i++) {
+    const keys = Object.values(exports[entryPaths[i]]);
+    for (let j = 0; j < keys.length; j++) {
+      const name = keys[j].slice(0, keys[j].indexOf('#'));
+      exports[`./${name}`] ??= readExportedDeclarations(program, checker, entries[name], modules, metadatas);
+    }
   }
 
   return exports;

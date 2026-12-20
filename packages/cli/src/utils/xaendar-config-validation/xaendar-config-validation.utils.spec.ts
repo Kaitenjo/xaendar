@@ -29,7 +29,7 @@ describe('validateXaendarConfig()', () => {
       security: { urls: 'off', resourceUrls: 'warn', trustedOrigins: ['https://cdn.example.com'], rejectUnsafeBindings: true, future: 1 },
       styles: ['src/theme.css'],
       ssr: { entry: 'src/entry-server', prerender: [], origin: 'https://example.com', sitemap: 'https://example.com', redirects: '_redirects', csp: "default-src 'self'", outDir: 'dist/server', staticComponents: true },
-      libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true } },
+      libs: { '@acme/ui': { root: 'libraries/ui', entry: 'src/index.ts', entries: { './testing': 'src/testing/index.ts' }, outDir: 'dist/ui', ssr: true, customElements: [], strictEvents: true } },
       generate: { components: { style: 'scss' } }
     };
 
@@ -67,6 +67,8 @@ describe('validateXaendarConfig()', () => {
     [{ libs: { '@acme/ui': 'libraries/ui' } }, 'Invalid libs["@acme/ui"]', 'an object'],
     [{ libs: { '@acme/ui': { root: 'libraries/ui', ssr: 'true' } } }, 'Invalid libs["@acme/ui"].ssr', 'true or false'],
     [{ libs: ['@acme/ui'] }, 'Invalid libs', 'an object'],
+    [{ libs: { '@acme/ui': { root: 'libraries/ui', entries: ['src/testing/index.ts'] } } }, 'Invalid libs["@acme/ui"].entries', 'an object'],
+    [{ libs: { '@acme/ui': { root: 'libraries/ui', entries: { './testing': '' } } } }, 'Invalid libs["@acme/ui"].entries["./testing"]', 'a string that is not empty'],
     [{ generate: { components: { style: 1 } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: { style: 'stylus' } } }, 'Invalid generate.components.style', 'one of "css", "scss", "sass", "less"'],
     [{ generate: { components: null } }, 'Invalid generate.components', 'an object']

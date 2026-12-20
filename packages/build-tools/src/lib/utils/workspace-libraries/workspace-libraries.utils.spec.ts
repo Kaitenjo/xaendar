@@ -36,6 +36,20 @@ describe('resolveWorkspaceLibraries()', () => {
     expect(inherited).not.toHaveProperty('strictEvents');
   });
 
+  it('resolves the modules of the secondary entries against the folder of the library, only when it declares them', () => {
+    const [declared, none] = resolveWorkspaceLibraries([
+      { name: '@acme/ui', root: 'libraries/ui', entries: { './testing': 'src/testing/index.ts', './forms/testing': resolvePosixPath('/ws/shared/forms.ts') } },
+      { name: 'charts', root: 'libraries/charts' }
+    ], '/ws')!;
+
+    expect(declared.entries).toEqual({ './testing': `${UI_ROOT}/src/testing/index.ts`, './forms/testing': resolvePosixPath('/ws/shared/forms.ts') });
+    expect(none).not.toHaveProperty('entries');
+  });
+
+  it.each(['testing', '.', './', './testing/', './*', '../testing'])('throws on a secondary entry taking the path "%s", which is not one of the exports of a package', path => {
+    expect(() => resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', entries: { [path]: 'src/testing/index.ts' } }], '/ws')).toThrow(`The secondary entry "${path}" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
+  });
+
   it('names a library reached through a link by the folder it leads to, as Vite names the modules it reads', () => {
     const ws = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-workspace-`));
     try {
@@ -78,6 +92,17 @@ describe('getLibraryAliases()', () => {
       ['/^charts\\/(.*)$/', `${resolvePosixPath('/ws/libraries/charts/lib')}/$1`]
     ]);
     expect((aliases[0].find as RegExp).test('@acme/ui-kit')).toBe(false);
+  });
+
+  it('leads the name of a library followed by the path of a secondary entry to its module, before the files of the folder of its entry', () => {
+    const aliases = getLibraryAliases([{ ...LIBRARIES[0], name: 'ui.kit', entries: { './testing': `${UI_ROOT}/test-utils/public.ts` } }]);
+
+    expect(aliases.map(({ find, replacement }) => [String(find), replacement])).toEqual([
+      ['/^ui\\.kit$/', `${UI_ROOT}/src/public-api.ts`],
+      ['/^ui\\.kit\\/testing$/', `${UI_ROOT}/test-utils/public.ts`],
+      ['/^ui\\.kit\\/(.*)$/', `${UI_ROOT}/src/$1`]
+    ]);
+    expect((aliases[1].find as RegExp).test('ui.kit/testing/more')).toBe(false);
   });
 
   it('escapes the characters of a name a regular expression reads', () => {

@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin knows the secondary entries of a library (`entries` in `libs` of `xaendar.json`, imported as `@acme/ui/testing`) and the errors of the build about them.",
+  "it": "Il plugin conosce le entry secondarie di una libreria (`entries` nei `libs` di `xaendar.json`, importate come `@acme/ui/testing`) e gli errori della build che le riguardano."
+}

@@ -73,6 +73,7 @@ const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>,
   base: `${root}/src`,
   entry: 'public-api',
   entries: {},
+  secondaryEntries: {},
   modules: new Map([[`${root}/src/card.ts`, 'card'], [`${root}/src/tile.tsx`, 'tile']]),
   exports: { '.': { Card: 'card#Card' }, './card': { Card: 'card#Card' } },
   declarations: new Map(declarations),
@@ -242,6 +243,26 @@ describe('createLibraryPackageJson()', () => {
     expect(createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([], false, true), true, '1.2.0', NONE).sideEffects).toEqual(['./public-api.js', './server/public-api.js', './card.js', './server/card.js', './tile.js', './server/tile.js', './chunks/*.js', './server/chunks/*.js']);
     expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: ['./src/setup.ts'] }, analysisOf([], false, true), false, '1.2.0', NONE).sideEffects).toEqual(['./public-api.js', './card.js', './tile.js', './chunks/*.js']);
     expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysisOf([], false, true), false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
+  });
+
+  it('exports each secondary entry by its path, leading to its module and its declarations, listed among the side effects when it runs code of its own', () => {
+    const analysis: LibraryAnalysis = Object.assign(analysisOf([], false, true), {
+      secondaryEntries: { './testing': { name: 'testing/index', sideEffects: false }, './setup': { name: 'setup/setup', sideEffects: true }, './tile': { name: 'tile', sideEffects: true } },
+      exports: { '.': { Card: 'card#Card' }, './testing': {}, './setup': {}, './tile': {}, './card': { Card: 'card#Card' } }
+    });
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysis, true, '1.2.0', NONE);
+
+    expect(packageJson.exports).toEqual({
+      '.': { types: './public-api.d.ts', 'xaendar-server': './server/public-api.js', default: './public-api.js' },
+      './testing': { types: './testing/index.d.ts', 'xaendar-server': './server/testing/index.js', default: './testing/index.js' },
+      './setup': { types: './setup/setup.d.ts', 'xaendar-server': './server/setup/setup.js', default: './setup/setup.js' },
+      './tile': { types: './tile.d.ts', 'xaendar-server': './server/tile.js', default: './tile.js' },
+      './card': { types: './card.d.ts', 'xaendar-server': './server/card.js', default: './card.js' },
+      './package.json': './package.json',
+      './xaendar-manifest.json': './xaendar-manifest.json'
+    });
+    expect(packageJson.sideEffects).toEqual(['./public-api.js', './server/public-api.js', './setup/setup.js', './server/setup/setup.js', './tile.js', './server/tile.js', './card.js', './server/card.js', './chunks/*.js', './server/chunks/*.js']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
   });
 
   it('exports the declarations typing its elements in JSX and in Vue when the library defines elements', () => {

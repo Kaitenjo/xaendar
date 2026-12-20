@@ -21,6 +21,7 @@ const ANALYSIS = {
   base: '/ws/libraries/ui/src',
   entry: 'public-api',
   entries: { 'public-api': '/ws/libraries/ui/src/public-api.ts', 'card/card.xd.component': '/ws/libraries/ui/src/card/card.xd.component.ts' },
+  secondaryEntries: {},
   modules: new Map([['/ws/libraries/ui/src/card/card.xd.component.ts', 'card/card.xd.component']]),
   exports: {},
   declarations: new Map(),

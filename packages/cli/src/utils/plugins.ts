@@ -48,7 +48,7 @@ function readPluginOptions(): XaendarPluginOptions {
 
 /**
  * Reads the libraries of the workspace for the Xaendar plugin: the name of the package of each one, its folder
- * resolved against the workspace, its entry, and its options.
+ * resolved against the workspace, its entry, its secondary entries, and its options.
  *
  * @param libs - The `libs` of `xaendar.json`.
  * @returns The libraries.
@@ -57,7 +57,7 @@ function readLibraries(libs: NonNullable<XaendarConfig['libs']>): XaendarPluginO
   const names = Object.keys(libs);
   return names.map(name => {
     assertNoLibraryStyles(name, libs[name]);
-    const { root, entry, ssr, customElements, strictEvents } = libs[name];
-    return { name, root: resolve(process.cwd(), root), entry, ssr: ssr === true, customElements, strictEvents };
+    const { root, entry, entries, ssr, customElements, strictEvents } = libs[name];
+    return { name, root: resolve(process.cwd(), root), entry, entries, ssr: ssr === true, customElements, strictEvents };
   });
 }

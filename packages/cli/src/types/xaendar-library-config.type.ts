@@ -13,6 +13,12 @@ export type XaendarLibraryConfig = {
    */
   entry?: string;
   /**
+   * The secondary entries of its package, by the path of its `exports` they take, starting with `./`, mapped to their
+   * module, relative to the folder of the library (`"./testing": "src/testing/index.ts"`), under the folder of the
+   * entry. Defaults to none.
+   */
+  entries?: Record<string, string>;
+  /**
    * The folder the build of the library is written to, relative to the workspace. Defaults to `dist/<folder>`.
    */
   outDir?: string;

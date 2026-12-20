@@ -83,7 +83,8 @@ function toRuntimePeer(declared: string | undefined, xaendarVersion: string): st
 
 /**
  * Writes the `package.json` of the package of a library: the fields of the one of the library but the ones of its
- * development and the ones naming its source files, an ES module whose `exports` lead its entry (`.`) and the module of each exported component and directive
+ * development and the ones naming its source files, an ES module whose `exports` lead its entry (`.`), its secondary
+ * entries and the module of each exported component and directive
  * to their JavaScript, with their declarations (`types`) and, when the library renders on the server, their code for the
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
@@ -224,7 +225,9 @@ function toPackageModule(module: string, base: string): string {
 }
 
 /**
- * Writes the `exports` of the package of a library, with `./jsx` and `./vue` when it defines elements.
+ * Writes the `exports` of the package of a library: its entry, its secondary entries, leading to their modules
+ * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./jsx` and
+ * `./vue` when it defines elements.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -235,7 +238,7 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
   const paths = Object.keys(analysis.exports);
   for (let i = 0; i < paths.length; i++) {
     if (paths[i] !== '.') {
-      exports[paths[i]] = toConditions(paths[i].slice(2), ssr);
+      exports[paths[i]] = toConditions(analysis.secondaryEntries[paths[i]]?.name ?? paths[i].slice(2), ssr);
     }
   }
 
@@ -270,9 +273,10 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
 
 /**
  * Lists the files of the package of a library that have side effects: the modules defining a component or a directive
- * when they are evaluated, the chunks they share, and the entry when it runs code of its own (see
- * `LibraryAnalysis.entrySideEffects`), unless the library declares none: left out, the bundler of an application drops
- * that code, which the sources of a library declaring no `sideEffects` keep.
+ * when they are evaluated, the chunks they share, and the entry and each secondary entry when it runs code of its own
+ * (see `LibraryAnalysis.entrySideEffects` and `LibrarySecondaryEntry.sideEffects`), unless the library declares none:
+ * left out, the bundler of an application drops that code, which the sources of a library declaring no `sideEffects`
+ * keep.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -280,15 +284,26 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
  * @returns The files, relative to the root of the package.
  */
 function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: boolean): string[] {
-  const files = new Array<string>();
-  if (declared && analysis.entrySideEffects) {
-    files.push(`./${analysis.entry}.js`);
-    if (ssr) {
-      files.push(`./server/${analysis.entry}.js`);
+  // A secondary entry may be the entry or the module of a component: listed once
+  const names = new Set<string>();
+  if (declared) {
+    if (analysis.entrySideEffects) {
+      names.add(analysis.entry);
+    }
+
+    for (const { name, sideEffects } of Object.values(analysis.secondaryEntries)) {
+      if (sideEffects) {
+        names.add(name);
+      }
     }
   }
 
   for (const name of analysis.modules.values()) {
+    names.add(name);
+  }
+
+  const files = new Array<string>();
+  for (const name of names) {
     files.push(`./${name}.js`);
     if (ssr) {
       files.push(`./server/${name}.js`);

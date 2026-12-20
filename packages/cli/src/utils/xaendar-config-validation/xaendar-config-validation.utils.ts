@@ -100,7 +100,7 @@ const XAENDAR_CONFIG: ConfigRule = {
       kind: 'record',
       each: {
         kind: 'object',
-        fields: { root: REQUIRED_STRING, entry: STRING, outDir: STRING, ssr: BOOLEAN, customElements: STRINGS, strictEvents: BOOLEAN }
+        fields: { root: REQUIRED_STRING, entry: STRING, entries: { kind: 'record', each: REQUIRED_STRING }, outDir: STRING, ssr: BOOLEAN, customElements: STRINGS, strictEvents: BOOLEAN }
       }
     },
     generate: {
