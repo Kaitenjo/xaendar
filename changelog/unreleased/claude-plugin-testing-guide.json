@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The `test` skill of the plugin follows the new Testing guide of the site: it fakes the server of `httpResource` and `HttpClient` with an interceptor given through `provideHttp(withInterceptors([…]))`, disposes of the services of the root before `resetRoot()` when they hold a timer or a connection, dispatches keyboard events that bubble, destroys the fixtures of its `@defer` example, and checks the links of a table with `checkLinks`; the `new-component` skill describes the spec `xd generate component` writes with `createFixture`, and the router patterns start the routes of a spec with `startRouter`.",
+  "it": "La skill `test` del plugin segue la nuova guida Test del sito: simula il server di `httpResource` e `HttpClient` con un interceptor dato attraverso `provideHttp(withInterceptors([…]))`, elimina i servizi della radice prima di `resetRoot()` quando tengono un timer o una connessione, emette eventi di tastiera che risalgono l’albero, distrugge le fixture del suo esempio di `@defer`, e verifica i link di una tabella con `checkLinks`; la skill `new-component` descrive la spec che `xd generate component` scrive con `createFixture`, e i pattern del router avviano le route di una spec con `startRouter`."
+}

@@ -1,0 +1,7 @@
+# Printed above the results: a template that does not compile
+Xaendar: Failed to compile template - src/user-card/user-card.xd.component.html
+[Parser] [Ln 1, Col 2] - Expected closing tag input while file is over
+
+# The component has no render function: every spec mounting it fails
+ FAIL  src/user-card/user-card.xd.component.spec.ts > UserCardComponent > renders its template
+Error: UserCardComponent does not seem to have a Render Function

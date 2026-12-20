@@ -49,7 +49,7 @@ describe('CounterComponent', () => {
 
 - Inputs: `inputs` takes values by the name a template binds them with (the alias), typed; a required input left out throws. Only the inputs given to `createFixture` can be changed by `setInputs`: give every input the spec changes a first value.
 - Outputs and model change events: a spy in `events` (`{ changed }`, `{ valueChange }`); the value is in `event.detail`. Native events too (`{ click }`).
-- Drive the component through its public members (`fixture.element`: signals, methods, queries) and its DOM (`fixture.query`, `fixture.queryAll`, typed by tag or by type argument: `fixture.query<HTMLInputElement>('.name')`), with real events: `button.click()`, `element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))`. Nested shadow roots are not searched: query the child's own `shadowRoot`.
+- Drive the component through its public members (`fixture.element`: signals, methods, queries) and its DOM (`fixture.query`, `fixture.queryAll`, typed by tag or by type argument: `fixture.query<HTMLInputElement>('.name')`), with real events: `button.click()`, `element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))` (without `bubbles` the listeners of the parents, a `@HostListener` included, never see it). Nested shadow roots are not searched: query the child's own `shadowRoot`.
 - Services: give the fakes to the root before mounting, so that the component injects them; `provideRoot` takes its providers once, so `resetRoot()` after each test:
 
 ```ts
@@ -58,7 +58,19 @@ afterEach(() => resetRoot());
 provideRoot([{ token: CartService, class: FakeCartService }]);
 const fixture = createFixture(CartPageComponent);
 ```
-- Import the class as a value (`createFixture(CounterComponent)`): its module defines the element and its template the components it imports. An import used only as a type is dropped, and the element is never defined.
+
+  `resetRoot()` forgets the values of the root without disposing of them: call `disposeProviders(document)` first when they hold a timer or a connection. A service a parent element provides comes from the `target` of `createFixture`, an element of the spec providing it (`provideOn`).
+- `httpResource` and `HttpClient`: fake the server with an interceptor answering without calling `next`, given to the root before mounting; nothing else is mocked and no request leaves the spec. A status out of 200-299 rejects with an `HttpError`, as in the browser:
+
+```ts
+const server = vi.fn<HttpInterceptor>(async request => {
+  const { pathname } = new URL(request.url);   // resolved against the address of the document
+  return pathname === '/api/users/1' ? new Response(JSON.stringify({ id: '1', name: 'Ada' })) : new Response(null, { status: 404 });
+});
+
+beforeEach(() => provideRoot([...provideHttp(withInterceptors([server]))]));
+afterEach(() => { destroyFixtures(); resetRoot(); server.mockClear(); });
+```
 - `afterEach(() => destroyFixtures())` destroys every fixture: `onDestroy` runs and the effects are disposed. `using fixture = createFixture(…)` destroys it at the end of the block instead.
 - A component mounted by tag (`document.body.append(document.createElement('app-counter'))`) keeps the defaults of its inputs, since attributes never reach inputs: use it only for components without inputs, and `await whenStable()` (exported by `@xaendar/core/testing`) after a change.
 - A directive is tested through a host component written for the spec next to it, whose template applies it (`createFixture(HostComponent)`), or applied by the `directives` option of `createFixture` to a component (`directives: [{ directive: TooltipDirective, properties: [{ text: () => 'Hi' }] }]`).
@@ -67,15 +79,18 @@ const fixture = createFixture(CartPageComponent);
 - `afterEach(() => document.body.replaceChildren())` only suspends the components mounted by tag (a removal with the DOM APIs: `onDisconnect` runs, not `onDestroy`): to test `onDestroy`, mount with `createFixture` and call `fixture.destroy()`. Removing then appending the element tests the suspension and the resumption (`onDisconnect`, `onConnect`, state kept).
 - Never import the `_`-prefixed helpers of `@xaendar/core` (`_Context`, `_setExpressionProperty`): they are the API of the compiled templates.
 - happy-dom computes no layout (`offsetWidth`, `getBoundingClientRect` are 0: define them on the element with `Object.defineProperty`) and has no `ElementInternals` (stub `attachInternals` on `HTMLElement.prototype` in a `beforeAll`).
-- Routes: `using app = await startRouter(routes, { url: '/account', features: [withGuards()], providers: [{ token: Session, value: double }] })` (from `@xaendar/router/testing`) starts the router as the application does, with an outlet in `body`: then `await app.navigate('/x')`, `await app.back()`, `app.page()` (the page element), `app.router`. A guard or a preload alone is a plain function: `guard(guardContext({ url: '/account', inject }))`, `preload(guardContext({ params: { id: '1' } }), preloadParent({ user }))` (the second argument is what the routes above preloaded). Add `expect(checkRoutes(routes).map(problem => problem.message)).toEqual([])` to the spec of the table.
+- Routes: `using app = await startRouter(routes, { url: '/account', features: [withGuards()], providers: [{ token: Session, value: double }] })` (from `@xaendar/router/testing`) starts the router as the application does, with an outlet in `body`: then `await app.navigate('/x')`, `await app.back()`, `app.page()` (the page element), `app.router`. A guard or a preload alone is a plain function: `guard(guardContext({ url: '/account', inject }))`, `preload(guardContext({ params: { id: '1' } }), preloadParent({ user }))` (the second argument is what the routes above preloaded). Add `expect(checkRoutes(routes).map(problem => problem.message)).toEqual([])` to the spec of the table, and `checkLinks(routes, targets)` for the targets computed or redirected to.
 - By hand, happy-dom has no Navigation API, which `@xaendar/router` needs: `using navigation = installFakeNavigation('http://localhost/users/1')` (from `@xaendar/router/testing`) before `await provideRoot(provideRouter(routes, withGuards()))` (the features of the application: `withGuards()` as soon as a route declares a guard, a redirect or a preload), then `router.navigate()`, and `await navigation.traverse(0).finished` for the back button; `afterEach(() => { disposeProviders(document); resetRoot(); })`. The fake never changes `location` and a click on a link navigates nowhere; `navigation.scrolls` and `navigation.intercepted` tell how the router scrolled and intercepted.
 - happy-dom calls no lifecycle callback of a customized built-in element (`<button is="copy-button">`, `extends` of `@WebComponent`) and upgrades none it parses from HTML: create it with `document.createElement('button', { is: 'copy-button' })`, insert it, then call its `connectedCallback()` (and `disconnectedCallback()` after removing it) through a cast, as a browser would.
 - `@defer` blocks: their triggers are armed once the template holding them is rendered, so `await fixture.whenStable()` after mounting before firing one (`click()`, `dispatchEvent(new Event('mouseover', { bubbles: true }))`); the content waits for its modules (`vi.waitFor`). To show each part without triggers, import `@xaendar/core/testing`:
 
 ```ts
-import { createFixture, getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, getDeferBlocks, setDeferBlockBehavior } from '@xaendar/core/testing';
 
-afterEach(() => setDeferBlockBehavior('playthrough'));
+afterEach(() => {
+  destroyFixtures();
+  setDeferBlockBehavior('playthrough');
+});
 
 it('shows the comments', async () => {
   setDeferBlockBehavior('manual');           // before mounting: the triggers never fire

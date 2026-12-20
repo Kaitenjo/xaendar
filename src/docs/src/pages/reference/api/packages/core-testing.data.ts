@@ -28,12 +28,13 @@ export const CORE_TESTING_API: ApiPackage = {
         { key: 'inputsAndEvents', snippets: [COUNTER_SPEC] },
         { key: 'providers', snippets: [PROVIDERS_SPEC] }
       ],
-      guides: ['components/dynamic-creation']
+      guides: ['components/dynamic-creation', 'tools/testing']
     },
     {
       name: 'destroyFixtures',
       kind: 'function',
-      signature: 'function destroyFixtures(): void'
+      signature: 'function destroyFixtures(): void',
+      guides: ['tools/testing']
     },
     {
       name: 'whenStable',
@@ -46,7 +47,7 @@ export const CORE_TESTING_API: ApiPackage = {
           signature: 'options?: WhenStableOptions'
         }
       ],
-      guides: ['patterns/async-data']
+      guides: ['patterns/async-data', 'tools/testing']
     },
     {
       name: 'WhenStableOptions',
@@ -95,7 +96,8 @@ export const CORE_TESTING_API: ApiPackage = {
           group: 'methods',
           signature: 'destroy(): void'
         }
-      ]
+      ],
+      guides: ['tools/testing']
     },
     {
       name: 'FixtureOptions',
@@ -153,7 +155,7 @@ export const CORE_TESTING_API: ApiPackage = {
       usage: [
         { key: 'drivingByHand', snippets: [DEFER_TESTING] }
       ],
-      guides: ['templates/defer']
+      guides: ['templates/defer', 'tools/testing']
     },
     {
       name: 'setDeferBlockBehavior',
@@ -166,7 +168,7 @@ export const CORE_TESTING_API: ApiPackage = {
           signature: 'value: DeferBlockBehavior'
         }
       ],
-      guides: ['templates/defer']
+      guides: ['templates/defer', 'tools/testing']
     },
     {
       name: 'DeferBlockFixture',
@@ -184,19 +186,19 @@ export const CORE_TESTING_API: ApiPackage = {
           signature: 'render(state: DeferBlockState, error?: unknown): Promise<void>'
         }
       ],
-      guides: ['templates/defer']
+      guides: ['templates/defer', 'tools/testing']
     },
     {
       name: 'DeferBlockState',
       kind: 'type',
       signature: 'type DeferBlockState = \'placeholder\' | \'loading\' | \'complete\' | \'error\';',
-      guides: ['templates/defer']
+      guides: ['templates/defer', 'tools/testing']
     },
     {
       name: 'DeferBlockBehavior',
       kind: 'type',
       signature: 'type DeferBlockBehavior = \'playthrough\' | \'manual\';',
-      guides: ['templates/defer']
+      guides: ['templates/defer', 'tools/testing']
     }
   ]
 };

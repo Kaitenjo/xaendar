@@ -26,7 +26,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
       usage: [
         { key: 'spec', snippets: [ROUTED_SPEC] }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'FakeNavigation',
@@ -47,7 +47,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
         { name: 'traverseTo', group: 'methods', signature: 'traverseTo(key: string, options?: NavigationOptions): NavigationResult' },
         { name: 'dispatch', group: 'methods', signature: 'dispatch(url: string, init: FakeNavigateInit): NavigationResult' }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'startRouter',
@@ -60,7 +60,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
       usage: [
         { key: 'spec', snippets: [HARNESS_SPEC] }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'RouterHarnessOptions',
@@ -97,7 +97,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
       usage: [
         { key: 'spec', snippets: [GUARD_SPEC] }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'preloadParent',
@@ -106,7 +106,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
       members: [
         { name: 'values', group: 'parameters', signature: 'values: Readonly<Record<string, unknown>> = {}' }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'checkRoutes',
@@ -118,7 +118,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
       usage: [
         { key: 'spec', snippets: [CHECKED_ROUTES_SPEC] }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'RouteProblem',
@@ -140,7 +140,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
         { name: 'routes', group: 'parameters', signature: 'routes: readonly Route[]' },
         { name: 'targets', group: 'parameters', signature: 'targets: readonly string[]' }
       ],
-      guides: ['patterns/router']
+      guides: ['patterns/router', 'tools/testing']
     },
     {
       name: 'DeadLink',

@@ -37,6 +37,6 @@ The first argument is the selector (for example `app-user-card`). The optional s
 
 4. **Use it**, if a parent was indicated: add `@import { <PascalCase>Component } from '<relative path>.xd.component.ts'` at the top of the parent template (a component of a library of the workspace, from the project or from another library, by the name of its package: `from '@acme/ui'`) and place `<selector … />` there, binding every `@Property.required` input. The import also defines the component at runtime: nothing to register in `main.ts` or `bootstrap.ts`. A component created only in code (`createComponent`) is imported by the TypeScript module creating it.
 
-5. **Test it**: the generated spec mounts the tag and checks the placeholder `<selector> works!`. Update it to what the component renders, following the `test` skill of this plugin (`/xaendar:test`).
+5. **Test it**: the generated spec mounts the component with `createFixture` of `@xaendar/core/testing`, destroys it after each test with `destroyFixtures`, and checks the placeholder `<selector> works!`. Update it to what the component renders, following the `test` skill of this plugin (`/xaendar:test`).
 
 6. **Verify** by running the `/xaendar:check` steps on the project. Report any `Xaendar:` error or `tsc` error, and fix it before finishing.

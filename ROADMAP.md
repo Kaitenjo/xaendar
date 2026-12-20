@@ -258,11 +258,15 @@ interceptors provided through DI.
 **Done.** `@xaendar/core/testing` exports `createFixture` (inputs bound to signals and changed by `setInputs`,
 events listened to, `target` for DI providers, `query`/`queryAll` in the shadow root, `destroy` and `using`),
 `destroyFixtures` for an `afterEach`, `whenStable` (immune to fake timers); `xd generate component` writes a spec
-using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it.
+using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it. The
+`tools/testing` guide page of the site (Developer tools, after Build): running `xd test`, a component spec (a real
+example the site's specs run), `whenStable`, services, async data with a fake `provideHttp(withInterceptors([…]))`,
+`@defer`, routing with `startRouter`, the edge cases of happy-dom and a summary linking the API pages; the CLI page,
+the API pages and the guides of the router, `@defer`, async data and DI link to it.
 
 **Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; a recipe
-for Vitest browser mode and Playwright component tests; testing the SSR output and hydration mismatches; a
-`tools/testing` guide page on the site (today the API pages and the CLI page cover it).
+for Vitest browser mode and Playwright; testing the SSR output and hydration mismatches; the sections of the guide
+page on each (directives and forms, SSR, browser), added with them.
 
 ## 4. Internationalization
 

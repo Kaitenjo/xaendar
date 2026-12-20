@@ -44,5 +44,6 @@ The references follow the documentation site:
 | `skills/xaendar/references/template-syntax.md` | the Template syntax cheat sheet and the Templates guides |
 | `skills/xaendar/references/patterns.md`, `ssr.md` | the Patterns section (its Server-side rendering pages in `ssr.md`), the Inner HTML and Component outlet pages of the Directives section, Using DOM APIs, Creating components in code, Selectors and registration |
 | `skills/xaendar/references/angular.md` | the Coming from Angular page |
+| `skills/test/SKILL.md`, and the guide parts of `skills/xaendar/references/api/testing.md` | the Testing guide (`src/docs/src/pages/tools/testing`, its texts `pages.tools.testing` in `src/docs/src/i18n/en.json`), with the API pages of `@xaendar/core/testing` and `@xaendar/router/testing` |
 
 Update them, and the skills using what changed, when the framework or the docs change.

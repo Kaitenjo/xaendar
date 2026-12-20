@@ -219,7 +219,7 @@ export const prerenderParams = { '/:lang': langs, '/:lang/about': langs };
 
 - Head and scroll: `withHead(context => …)` gives each page its `lang`, its links (canonical, alternates) and its metas from a `HeadContext`, written into `document.head` and, on the server, into the page; `navigate(target, { scroll: 'preserve' })` keeps the reader where they are (a switch of language).
 - On the server the outlet renders the page of the URL, with its status, title and head (ssr.md); `xd prerender` with `"prerender": true` writes every route, `prerenderParams` filling the `:name` segments. A guard loading data for the page (texts, a module) does not run again in the browser for the first URL, which reuses what the server decided: load what the first page reads before `provideRoot`. A page reading `window`, `document` or the layout in `onInit` goes in a `@client` block.
-- Specs: `installFakeNavigation(url)` of `@xaendar/router/testing` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes, withGuards()), …])` and `router.navigate(…)`.
+- Specs: `using app = await startRouter(routes, { url, features: [withGuards()], providers })` of `@xaendar/router/testing` starts the routes as the application does (a fake Navigation API, the root, an outlet in `body`), then `await app.navigate(…)`, `app.page()`; a guard or a preload alone takes `guardContext(…)`; `checkRoutes(routes)` finds the routes no URL reaches. By hand, `installFakeNavigation(url)` gives happy-dom the Navigation API, then `provideRoot([...provideRouter(routes, withGuards()), …])` and `router.navigate(…)` (see the `test` skill).
 
 ## Rendering HTML
 

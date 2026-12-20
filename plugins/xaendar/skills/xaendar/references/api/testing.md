@@ -2,7 +2,7 @@
 
 Helpers for specs: mounting a component (`createFixture`), waiting for its updates (`whenStable`), and driving its `@defer` blocks.
 
-Importing it makes the `@defer` blocks rendered from then on findable by the specs.
+Importing it makes the `@defer` blocks rendered from then on findable by the specs, and `whenStable` wait for the resources loading from then on. How to run and write the specs (`xd test`, services, `httpResource` faked with an interceptor, routes) is in the `test` skill.
 
 ### createFixture (function)
 

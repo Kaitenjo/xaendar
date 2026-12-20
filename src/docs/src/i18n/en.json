@@ -166,6 +166,7 @@
       "patterns/lists": "Lists and CRUD",
       "tools/cli": "CLI",
       "tools/build": "Build and Vite plugin",
+      "tools/testing": "Testing",
       "tools/ssr/overview": "Overview",
       "tools/ssr/transfer-state": "Transfer state",
       "tools/ssr/hydration": "Hydration",
@@ -244,7 +245,7 @@
           },
           "callout2": {
             "heading": "happy-dom",
-            "body": "happy-dom, the DOM <code>xd test</code> runs the specs in, neither calls the lifecycle callbacks of customized built-in elements nor upgrades the ones its parser creates from HTML: there, their <code>onInit</code>, their template, their host bindings and their host listeners never run."
+            "body": "happy-dom, the DOM <code>xd test</code> runs the specs in, neither calls the lifecycle callbacks of customized built-in elements nor upgrades the ones its parser creates from HTML: there, their <code>onInit</code>, their template, their host bindings and their host listeners never run. See <a href=\"/en/tools/testing\">Testing</a>."
           }
         },
         "generics": {
@@ -1931,7 +1932,7 @@
         "root": {
           "title": "The server and the tests",
           "p1": "On the server each page has a document of its own, and so its own root: a value the root creates, the user or the cart of a request, is never shared by the pages rendered at the same time. The components the server renders, and the directives it applies, find the providers of the components around them as in the browser.",
-          "p2": "A test gives the root the values it needs, a fake service included, and calls <a href=\"/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over."
+          "p2": "A test gives the root the values it needs, a fake service included, and calls <a href=\"/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> once over. See <a href=\"/en/tools/testing\">Testing</a>."
         },
         "disposing": {
           "title": "Disposing of the values",
@@ -2506,7 +2507,7 @@
         },
         "inTheTests": {
           "title": "In the tests",
-          "p1": "<a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable()</code></a> of <code>@xaendar/core/testing</code>, and the one of a fixture, wait for the resources loading, and for what their values update in turn: a spec reads the data the component loaded, its request faked. To read the state it shows while it loads, pass <code>{ resources: false }</code>, which waits only for the effects, and give the loader a promise the spec settles:"
+          "p1": "<a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable()</code></a> of <code>@xaendar/core/testing</code>, and the one of a fixture, wait for the resources loading, and for what their values update in turn: a spec reads the data the component loaded, its request faked (the <a href=\"/en/tools/testing\">Testing</a> guide fakes the server of <code>httpResource</code> with an interceptor). To read the state it shows while it loads, pass <code>{ resources: false }</code>, which waits only for the effects, and give the loader a promise the spec settles:"
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -2810,7 +2811,7 @@
         "testing": {
           "title": "Testing",
           "p1": "happy-dom and jsdom have no Navigation API: <a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation()</code></a> of <code>@xaendar/router/testing</code> installs a fake one before <code>provideRoot</code>, on the URL the router starts from. Declared with <code>using</code>, it is removed at the end of the test.",
-          "p2": "The spec navigates with <code>router.navigate()</code>, and goes back or forward with <code>traverse</code> as the buttons of the browser do. The fake changes neither <code>location</code> nor the address of the document, and a click on a link navigates nowhere: <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> also keeps the scrolls and the options of the interceptions, to check them."
+          "p2": "The spec navigates with <code>router.navigate()</code>, and goes back or forward with <code>traverse</code> as the buttons of the browser do. The fake changes neither <code>location</code> nor the address of the document, and a click on a link navigates nowhere: <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> also keeps the scrolls and the options of the interceptions, to check them. The <a href=\"/en/tools/testing\">Testing</a> guide starts the routes as the application does, with <code>startRouter</code>."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -2917,11 +2918,11 @@
         "packages": {
           "@xaendar/core": "Components, directives, their decorators and their base classes.",
           "@xaendar/core/signals": "The signals of components and directives: signal, computed, effect and untracked, and the types of inputs and queries.",
-          "@xaendar/core/testing": "The helpers of the specs: the @defer blocks of a component, found and driven by hand with getDeferBlocks and setDeferBlockBehavior.",
+          "@xaendar/core/testing": "The helpers of the specs: createFixture mounting a component, its inputs and its events, whenStable waiting for its updates and its resources, destroyFixtures, and the @defer blocks driven by hand with getDeferBlocks and setDeferBlockBehavior.",
           "@xaendar/signals": "The global Signal of the TC39 proposal, installed by loadSignals, which the signals of @xaendar/core/signals are built on.",
           "@xaendar/di": "Dependency injection for any web component: tokens, providers declared by the elements or by the root, values injected with @Inject or inject() and looked up the tree, through the shadow roots.",
           "@xaendar/router": "The router of any web component, on the Navigation API: routes as data, the URL as signals, the outlet element and the links.",
-          "@xaendar/router/testing": "FakeNavigation, the Navigation API for the tests of an application routed by @xaendar/router in a DOM without it, such as happy-dom.",
+          "@xaendar/router/testing": "The helpers of the specs of an application routed by @xaendar/router: startRouter starting the routes, guardContext and preloadParent calling a guard or a preload alone, checkRoutes and checkLinks checking a table, and FakeNavigation, the Navigation API happy-dom lacks.",
           "@xaendar/router-directives": "@@routerLink, the link to a route of @xaendar/router: its href with the base and the query, the active class and aria-current, the options of a navigation, on any element.",
           "@xaendar/http": "HTTP: httpResource, a resource fetching a request, the HttpClient with its interceptors given through provideHttp, and on the server the origin of the site, the cookies of the page and the responses transferred to the browser.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
@@ -4314,7 +4315,7 @@
         "testing": {
           "title": "In the tests",
           "p1": "<code>@xaendar/core/testing</code> finds the <code>@defer</code> blocks of the template of a component: <a href=\"/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks(element)</code></a> returns them in the order they are rendered, the ones inside an element <code>@@portal</code> moved included, each one with the part it shows, <code>state</code>, and <code>render(state)</code>, which shows another part at once. With <a href=\"/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior('manual')</code></a>, called before rendering, the triggers never fire, and the test shows each part by hand:",
-          "p2": "<code>render('complete')</code> waits for the modules of the content, <code>render('error', error)</code> gives the <code>@error</code> the error. A part the block does not declare rejects the promise. Without <code>'manual'</code>, the blocks play through as in the browser: a test fires their triggers."
+          "p2": "<code>render('complete')</code> waits for the modules of the content, <code>render('error', error)</code> gives the <code>@error</code> the error. A part the block does not declare rejects the promise. Without <code>'manual'</code>, the blocks play through as in the browser: a test fires their triggers. See the <a href=\"/en/tools/testing\">Testing</a> guide."
         },
         "errors": {
           "title": "Errors"
@@ -4596,6 +4597,104 @@
           "td6": "The whole project and templates, with the options of <code>tsconfig.json</code> in the working directory",
           "td7": "Styles",
           "td8": "<code>.css</code>, <code>.scss</code>, <code>.sass</code>, <code>.less</code> (with the <code>sass</code> or <code>less</code> package); a shared <code>CSSStyleSheet</code> per file; minified in builds"
+        }
+      },
+      "testing": {
+        "eyebrow": "Developer tools",
+        "title": "Testing",
+        "lead": "The specs of a project run with <code>xd test</code>: Vitest, with the plugins of the build, in the DOM of happy-dom. <code>@xaendar/core/testing</code> mounts the components and waits for their updates, <code>@xaendar/router/testing</code> starts the routes, and the services are faked through <code>@xaendar/di</code>, as the application gives them.",
+        "running": {
+          "title": "Running the specs",
+          "p1": "<code>xd test</code> (or <code>xd t</code>, which the <code>test</code> script of a project made by <code>xd new</code> runs) starts Vitest with the plugins <code>xd start</code> and <code>xd build</code> use, so that a spec imports a component as the browser does: compiled with its template and its stylesheet. The specs run in the DOM of happy-dom, after <code>loadSignals()</code> installed the global <code>Signal</code>, as <code>main.ts</code> does. In a workspace, the specs of its libraries run too.",
+          "p2": "Every <code>*.spec.ts</code> of the project runs: the command takes no file filter and no option of Vitest. In an interactive terminal Vitest then watches the files and runs again the specs a change concerns; in CI, or without a terminal, it runs them once and exits with their outcome. The modules it compiles are cached in the <code>node_modules</code> of the project, apart from the components, which depend on their template. Plain <code>vitest</code> cannot compile the components: it has neither the plugins nor the setup of <code>xd test</code>.",
+          "p3": "A template that does not compile is printed above the results as a <code>Xaendar:</code> block, with its position, and its component is left without its render function: every spec mounting it fails with <code>&lt;Class&gt; does not seem to have a Render Function</code>. The <a href=\"/en/reference/errors\">Error encyclopedia</a> lists the messages; <code>xd build</code> also type-checks the whole project."
+        },
+        "firstSpec": {
+          "title": "A component spec",
+          "p1": "<code>xd generate component</code> writes a spec next to each component: it mounts the component with <a href=\"/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a>, destroys it after each test with <a href=\"/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a>, and checks that it renders the placeholder of its template.",
+          "p2": "A spec imports the class of the component as a value: its module defines the element, and its template the components it imports. An import used only as a type is dropped by the compiler of TypeScript, and the element is never defined.",
+          "p3": "This counter takes an input, <code>start</code>, and dispatches an event, <code>changed</code>, at each click:",
+          "p4": "Its spec, which the specs of this site run, gives the input a value, listens to the event and clicks the button:",
+          "p5": "<code>inputs</code> takes the values by the name a template binds them with (the alias of an input), typed; a required input left out throws, as in <code>createComponent</code>. They are bound to signals set before the element is mounted, so that its <code>onInit</code> reads them, and <a href=\"/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> changes them with <code>setInputs</code>: only the ones given to <code>createFixture</code>, so give a first value to every input the spec changes. <code>events</code> takes the listeners, a <code>vi.fn()</code>, of its outputs, of the change events of its models and of native events: the value is in <code>event.detail</code>.",
+          "p6": "<code>query</code> and <code>queryAll</code> search the shadow root of the component, or its children when it has no template, typed by tag or by a type argument (<code>fixture.query&lt;HTMLInputElement&gt;('.name')</code>). Nested shadow roots are not searched: query the <code>shadowRoot</code> of the child. The spec drives the component through its DOM, with real events (<code>click()</code>, <code>dispatchEvent</code>), and through its public members, on <code>fixture.element</code>. Without a <code>target</code>, the component is appended to a <code>&lt;div&gt;</code> of its own in <code>document.body</code>, removed with it.",
+          "p7": "<code>destroyFixtures()</code> in an <code>afterEach</code> destroys every fixture the tests left: <code>onDestroy</code> runs and the effects are disposed, so that nothing of a test is left when the next one starts. A fixture declared with <code>using</code> is destroyed at the end of its block instead, and <code>fixture.destroy()</code> destroys it at once, to test <code>onDestroy</code>."
+        },
+        "waiting": {
+          "title": "Waiting for updates",
+          "p1": "The first render of <code>createFixture</code> is synchronous: the DOM can be read at once. A change, a click, <code>setInputs</code> or a signal written, updates the template in microtasks: <code>await fixture.whenStable()</code>, or <a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable</code></a> of <code>@xaendar/core/testing</code>, resolves once the effects, the template updates and the queries ran, then once the resources loading settled.",
+          "p2": "It resolves in a task of its own, with the <code>setTimeout</code> read when <code>@xaendar/core/testing</code> is loaded: the fake timers of Vitest, installed later, do not stop it. It does not wait for modules loading, such as the content of a <code>@defer</code> block: wait for those with <code>vi.waitFor</code>."
+        },
+        "services": {
+          "title": "Services",
+          "p1": "A component injects the services the root of the document gives. The spec gives the root a fake before mounting the component, with <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> of <code>@xaendar/di</code>, so that the component injects it. The root takes its providers once: <a href=\"/en/reference/api/di/resetRoot\"><code>resetRoot</code></a> after each test lets the next one give its own.",
+          "p2": "<code>resetRoot</code> forgets the values the root created without disposing of them: a spec whose services hold something to release, a timer or a connection, calls <a href=\"/en/reference/api/di/disposeProviders\"><code>disposeProviders</code></a><code>(document)</code> first. A service a parent element provides is given by the <code>target</code> of <code>createFixture</code>, an element of the spec the component is appended to, which provides it (<a href=\"/en/reference/api/di/provideOn\"><code>provideOn</code></a>). See <a href=\"/en/dependency-injection/overview\">Dependency injection</a>."
+        },
+        "asyncData": {
+          "title": "Async data",
+          "p1": "<code>whenStable()</code> also waits for the resources loading, those of <code>resource()</code> and of <code>httpResource()</code>, and for what their values update in turn: the spec fakes the request, then reads the data the component loaded. To read the state the component shows while it loads, pass <code>{ resources: false }</code>, which waits only for the effects, and give the loader a promise the spec settles:",
+          "p2": "A loader that never settles keeps <code>whenStable()</code> waiting, in the next tests of the file too, until its component is destroyed: settle what the spec gave the loader, and destroy the fixtures. Under fake timers, a loader waiting for a timer settles only once the spec moves the clock: <code>await fixture.whenStable({ resources: false })</code>, then <code>await vi.advanceTimersByTimeAsync(300)</code>. See <a href=\"/en/patterns/async-data\">Async data</a>.",
+          "p3": "The requests of <code>httpResource</code> and of the <code>HttpClient</code> go through the interceptors <a href=\"/en/reference/api/http/provideHttp\"><code>provideHttp</code></a> gives. An interceptor of the spec answering without calling <code>next</code> takes the place of the server: no request is sent, and nothing else is mocked.",
+          "p4": "The interceptor receives the <code>Request</code> as <code>fetch</code> would, its URL resolved against the address of the document, and returns a <code>Response</code>: a status out of 200-299 rejects with an <code>HttpError</code>, as in the browser. A service loading data is faked as any other, by a <code>provideRoot</code> double returning a promise."
+        },
+        "defer": {
+          "title": "@defer blocks",
+          "p1": "The triggers of a <code>@defer</code> block are armed once the template holding it is rendered: <code>await fixture.whenStable()</code> after mounting, before firing one; its content then waits for its modules, which <code>vi.waitFor</code> waits for. To show each part without the triggers, call <a href=\"/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a><code>('manual')</code> before mounting, then <a href=\"/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a> finds the blocks of the component:",
+          "p2": "<code>render('complete')</code> waits for the modules of the content, <code>render('error', error)</code> gives the <code>@error</code> the error, and a part the block does not declare rejects. Set <code>'playthrough'</code>, the behavior of the browser, again in an <code>afterEach</code>. See <a href=\"/en/templates/defer\">@defer</a>."
+        },
+        "routing": {
+          "title": "Routing",
+          "p1": "<a href=\"/en/reference/api/router/testing/startRouter\"><code>startRouter</code></a> of <code>@xaendar/router/testing</code> starts the router of a spec as the application does: on a fake Navigation API, which happy-dom lacks, with the root given <code>provideRouter</code>, the features and the providers of the spec, and an <code>&lt;xd-router-outlet&gt;</code> in the <code>body</code>. It resolves once the first URL is shown, its guards and preloads over; <code>navigate</code> and <code>back</code> wait for the page. Declared with <code>using</code>, it removes its outlet and stops the root at the end of the test.",
+          "p2": "A guard or a preload is a plain function: the spec calls it alone, with the context <a href=\"/en/reference/api/router/testing/guardContext\"><code>guardContext</code></a> makes, and for a preload the values of the routes above with <a href=\"/en/reference/api/router/testing/preloadParent\"><code>preloadParent</code></a>.",
+          "p3": "<a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a> lists the routes of a table that no URL reaches, and <a href=\"/en/reference/api/router/testing/checkLinks\"><code>checkLinks</code></a> the targets, the ones of redirects included, that no route shows:",
+          "p4": "To drive the router by hand, <a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a> installs the fake Navigation API before <code>provideRoot</code>, and <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps the history, the scrolls and the interceptions to check them. See <a href=\"/en/patterns/router\">Router</a>."
+        },
+        "edgeCases": {
+          "title": "Edge cases",
+          "happyDom": {
+            "heading": "What happy-dom lacks",
+            "body": "happy-dom computes no layout: <code>offsetWidth</code> and <code>getBoundingClientRect()</code> give 0, so a spec defines the values it needs on the element with <code>Object.defineProperty</code>. It has no <code>ElementInternals</code>: a spec stubs <code>attachInternals</code> on <code>HTMLElement.prototype</code> in a <code>beforeAll</code>. It neither calls the lifecycle callbacks of <a href=\"/en/components/anatomy\">customized built-in elements</a> nor upgrades the ones its parser creates: the spec creates them with <code>document.createElement</code> and calls their <code>connectedCallback()</code> itself."
+          },
+          "suspended": {
+            "heading": "Removed is not destroyed",
+            "body": "A component removed with the DOM APIs, <code>document.body.replaceChildren()</code> included, is only suspended: <code>onDisconnect</code> runs, not <code>onDestroy</code>, and its resources keep loading. Destroy it with its fixture. Removing then appending the element tests the suspension and the resumption."
+          },
+          "moduleState": {
+            "heading": "Module state",
+            "body": "A store, or any state held by a module, survives from one test to the next in the same file: reset it in an <code>afterEach</code>."
+          },
+          "internals": {
+            "heading": "The helpers with an underscore",
+            "body": "The exports of <code>@xaendar/core</code> whose name starts with <code>_</code> are the API of the compiled templates: a spec never imports them."
+          },
+          "ssr": {
+            "heading": "Projects rendering on the server",
+            "body": "<code>xd test</code> compiles the templates for the browser, in a project with <code>ssr</code> too: <code>renderToString</code> rejects there, with no template compiled for the server. Check the server rendering with <code>xd start</code> or <code>xd prerender</code> (see <a href=\"/en/tools/ssr/overview\">Server-side rendering</a>)."
+          }
+        },
+        "summary": {
+          "title": "Summary",
+          "th1": "Case",
+          "th2": "Helper",
+          "td1": "Mount a component, bind its inputs, listen to its events",
+          "td2": "<a href=\"/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a>, <a href=\"/en/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a>",
+          "td3": "Read the DOM after a change",
+          "td4": "<a href=\"/en/reference/api/core/testing/whenStable\"><code>whenStable</code></a>",
+          "td5": "Destroy what the tests mounted",
+          "td6": "<a href=\"/en/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a>",
+          "td7": "Give a fake service",
+          "td8": "<a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>, <a href=\"/en/reference/api/di/resetRoot\"><code>resetRoot</code></a>",
+          "td9": "Answer the requests of <code>httpResource</code> and of the <code>HttpClient</code>",
+          "td10": "<a href=\"/en/reference/api/http/provideHttp\"><code>provideHttp</code></a>, <a href=\"/en/reference/api/http/withInterceptors\"><code>withInterceptors</code></a>",
+          "td11": "Show the parts of a <code>@defer</code> block",
+          "td12": "<a href=\"/en/reference/api/core/testing/getDeferBlocks\"><code>getDeferBlocks</code></a>, <a href=\"/en/reference/api/core/testing/setDeferBlockBehavior\"><code>setDeferBlockBehavior</code></a>",
+          "td13": "Start the routes as the application does",
+          "td14": "<a href=\"/en/reference/api/router/testing/startRouter\"><code>startRouter</code></a>",
+          "td15": "Call a guard or a preload alone",
+          "td16": "<a href=\"/en/reference/api/router/testing/guardContext\"><code>guardContext</code></a>, <a href=\"/en/reference/api/router/testing/preloadParent\"><code>preloadParent</code></a>",
+          "td17": "Check a table of routes and its links",
+          "td18": "<a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>, <a href=\"/en/reference/api/router/testing/checkLinks\"><code>checkLinks</code></a>",
+          "td19": "Drive the Navigation API by hand",
+          "td20": "<a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>, <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>"
         }
       },
       "ssr": {
@@ -4990,7 +5089,7 @@
         },
         "xdTest": {
           "title": "xd test",
-          "p1": "<code>xd test</code> (or <code>xd t</code>) runs Vitest with the same plugins, in the DOM environment of happy-dom, and installs the global <code>Signal</code> before the specs, as <code>main.ts</code> does. The spec generated with each component mounts it with <a href=\"/en/reference/api/core/testing/createFixture\"><code>createFixture</code></a> of <code>@xaendar/core/testing</code> and checks that it renders its template. Vitest watches the files, and runs them once in CI."
+          "p1": "<code>xd test</code> (or <code>xd t</code>) runs the specs of the project with Vitest, the plugins of the build and happy-dom: the <a href=\"/en/tools/testing\">Testing</a> guide tells how to run and write them."
         },
         "xdComponent": {
           "title": "xd generate component",
