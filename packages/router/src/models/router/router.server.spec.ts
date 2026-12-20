@@ -392,6 +392,27 @@ describe('Router on the server', () => {
     expect((await render('/guarded', { routes, headers: { 'set-cookie': ['entry=1', 'entry=2'] } })).page.headers).toEqual({ 'vary': 'Cookie', 'set-cookie': ['entry=1', 'entry=2', 'seen=1'] });
   });
 
+  it('never changes the headers the entry gives, which it may share between its requests', async () => {
+    const cookies = ['region=eu'];
+    const shared = { 'set-cookie': cookies, vary: 'Origin' };
+    let request = 0;
+    const routes: Route[] = [
+      { path: 'account', component: User, headers: { 'set-cookie': 'account=1', vary: 'Accept-Language' }, canActivate: [({ response }) => (response!.headers.append('Set-Cookie', `session=${++request}`), response!.headers.append('Vary', 'Cookie'), true)] }
+    ];
+
+    expect((await render('/account', { routes, headers: shared })).page.headers).toEqual({
+      'set-cookie': ['region=eu', 'account=1', 'session=1'],
+      'vary': 'Origin, Accept-Language, Cookie'
+    });
+    // the next request gets none of the cookies of the first one
+    expect((await render('/account', { routes, headers: shared })).page.headers).toEqual({
+      'set-cookie': ['region=eu', 'account=1', 'session=2'],
+      'vary': 'Origin, Accept-Language, Cookie'
+    });
+    expect(shared).toEqual({ 'set-cookie': ['region=eu'], vary: 'Origin' });
+    expect(shared['set-cookie']).toBe(cookies);
+  });
+
   it('keeps the status and the location the entry set', async () => {
     expect((await render('/nowhere', { status: 503 })).page.status).toBe(503);
     expect((await render('/old', { status: 301 })).page).toMatchObject({ status: 301, location: '/users/1' });
