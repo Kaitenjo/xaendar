@@ -34194,8 +34194,8 @@ var import_typescript25 = __toESM(require_typescript(), 1);
 
 // ../packages/compiler/src/utils/extract-component-members/extract-component-members.utils.ts
 var import_typescript24 = __toESM(require_typescript(), 1);
-var SIGNAL_MODULE_SPECIFIERS = /* @__PURE__ */ new Set(["@xaendar/core/signals"]);
-var SIGNAL_EXPORTS = /* @__PURE__ */ new Set(["signal", "computed", "resource", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "ModelSignal", "QuerySignal", "ReadonlySignal", "WritableComputed", "Resource", "ReadonlyResource"]);
+var SIGNAL_MODULE_SPECIFIERS = /* @__PURE__ */ new Set(["@xaendar/core/signals", "@xaendar/http"]);
+var SIGNAL_EXPORTS = /* @__PURE__ */ new Set(["signal", "computed", "resource", "httpResource", "Signal", "Computed", "InputSignal", "Aliased", "SettableInputSignal", "ModelSignal", "QuerySignal", "ReadonlySignal", "WritableComputed", "Resource", "ReadonlyResource"]);
 var FUNCTION_FINDER = {
   local: (statement, localName) => (0, import_typescript24.isFunctionDeclaration)(statement) && statement.name?.text === localName ? statement : void 0,
   exported: (statement, exportedName) => (0, import_typescript24.isFunctionDeclaration)(statement) && isExportedAs(statement, exportedName) ? statement : void 0

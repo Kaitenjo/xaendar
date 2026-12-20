@@ -180,6 +180,21 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
     });
 
+    it('reads the resources of @xaendar/http as signals, not its other exports', () => {
+      const members = setup(`
+        import { httpResource as fetchResource, HttpClient } from '@xaendar/http';
+        import * as http from '@xaendar/http';
+        class Cmp {
+          a = fetchResource(() => 'api/a', { owner: this });
+          b = http.httpResource(() => 'api/b', { owner: this });
+          c = new HttpClient();
+          d = http.provideHttp();
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b']);
+    });
+
     it('ignores side-effect and default imports of the signals module', () => {
       const members = setup(`
         import '@xaendar/core/signals';

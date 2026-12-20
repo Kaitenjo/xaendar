@@ -16,14 +16,14 @@ import { DEFAULT_COMPILER_OPTIONS, clearSourceFileCache, getClassMembers, isExpo
  * Module specifiers exporting the signal functions and types a class member
  * must be initialised with, or typed as, to be recognised as a signal.
  */
-const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/signals']);
+const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/signals', '@xaendar/http']);
 
 /**
  * The exports of the signal modules that make a member a signal: the functions creating a signal and the signal
- * types, resources included (`resource()` is read as a signal of its value). The others (`effect`, `untracked`,
- * `EffectOptions`, the query option types, `ResourceStatus`...) don't.
+ * types, resources included (`resource()` and `httpResource()` of `@xaendar/http` are read as signals of their value).
+ * The others (`effect`, `untracked`, `EffectOptions`, the query option types, `ResourceStatus`, `HttpClient`...) don't.
  */
-const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'resource', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource']);
+const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'resource', 'httpResource', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource']);
 
 /**
  * Finds the function declarations of a file: the module functions a template imports.
