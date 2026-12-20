@@ -4663,8 +4663,8 @@ var init_main = __esm({
         return Is.objectLiteral(candidate) && Is.string(candidate.uri) && (Is.undefined(candidate.languageId) || Is.string(candidate.languageId)) && Is.uinteger(candidate.lineCount) && Is.func(candidate.getText) && Is.func(candidate.positionAt) && Is.func(candidate.offsetAt) ? true : false;
       }
       TextDocument3.is = is;
-      function applyEdits(document, edits) {
-        let text = document.getText();
+      function applyEdits(document2, edits) {
+        let text = document2.getText();
         const sortedEdits = mergeSort2(edits, (a3, b2) => {
           const diff = a3.range.start.line - b2.range.start.line;
           if (diff === 0) {
@@ -4675,8 +4675,8 @@ var init_main = __esm({
         let lastModifiedOffset = text.length;
         for (let i2 = sortedEdits.length - 1; i2 >= 0; i2--) {
           const e2 = sortedEdits[i2];
-          const startOffset = document.offsetAt(e2.range.start);
-          const endOffset = document.offsetAt(e2.range.end);
+          const startOffset = document2.offsetAt(e2.range.start);
+          const endOffset = document2.offsetAt(e2.range.end);
           if (endOffset <= lastModifiedOffset) {
             text = text.substring(0, startOffset) + e2.newText + text.substring(endOffset, text.length);
           } else {
@@ -5623,8 +5623,8 @@ var require_protocol_notebook = __commonJS({
     })(ExecutionSummary || (exports2.ExecutionSummary = ExecutionSummary = {}));
     var NotebookCell;
     (function(NotebookCell2) {
-      function create(kind, document) {
-        return { kind, document };
+      function create(kind, document2) {
+        return { kind, document: document2 };
       }
       NotebookCell2.create = create;
       function is(value) {
@@ -7571,9 +7571,9 @@ var require_textDocuments = __commonJS({
         const disposables = [];
         disposables.push(connection.onDidOpenTextDocument((event) => {
           const td = event.textDocument;
-          const document = this._configuration.create(td.uri, td.languageId, td.version, td.text);
-          this._syncedDocuments.set(td.uri, document);
-          const toFire = Object.freeze({ document });
+          const document2 = this._configuration.create(td.uri, td.languageId, td.version, td.text);
+          this._syncedDocuments.set(td.uri, document2);
+          const toFire = Object.freeze({ document: document2 });
           this._onDidOpen.fire(toFire);
           this._onDidChangeContent.fire(toFire);
         }));
@@ -20106,17 +20106,17 @@ var TextDocument;
     return new FullTextDocument(uri, languageId, version, content);
   }
   TextDocument3.create = create;
-  function update(document, changes, version) {
-    if (document instanceof FullTextDocument) {
-      document.update(changes, version);
-      return document;
+  function update(document2, changes, version) {
+    if (document2 instanceof FullTextDocument) {
+      document2.update(changes, version);
+      return document2;
     } else {
       throw new Error("TextDocument.update: document must be created by TextDocument.create");
     }
   }
   TextDocument3.update = update;
-  function applyEdits(document, edits) {
-    const text = document.getText();
+  function applyEdits(document2, edits) {
+    const text = document2.getText();
     const sortedEdits = mergeSort(edits.map(getWellformedEdit), (a3, b2) => {
       const diff = a3.range.start.line - b2.range.start.line;
       if (diff === 0) {
@@ -20127,7 +20127,7 @@ var TextDocument;
     let lastModifiedOffset = 0;
     const spans = [];
     for (const e2 of sortedEdits) {
-      const startOffset = document.offsetAt(e2.range.start);
+      const startOffset = document2.offsetAt(e2.range.start);
       if (startOffset < lastModifiedOffset) {
         throw new Error("Overlapping edit");
       } else if (startOffset > lastModifiedOffset) {
@@ -20136,7 +20136,7 @@ var TextDocument;
       if (e2.newText.length) {
         spans.push(e2.newText);
       }
-      lastModifiedOffset = document.offsetAt(e2.range.end);
+      lastModifiedOffset = document2.offsetAt(e2.range.end);
     }
     spans.push(text.substr(lastModifiedOffset));
     return spans.join("");
@@ -37261,8 +37261,8 @@ function fromUri(uri) {
 function toUri(fileName) {
   return u.file(fileName).toString();
 }
-function toRange(document, span) {
-  return { start: document.positionAt(span.start), end: document.positionAt(span.end) };
+function toRange(document2, span) {
+  return { start: document2.positionAt(span.start), end: document2.positionAt(span.end) };
 }
 function getDocument(fileName, getOpenDocument) {
   const uri = toUri(fileName);
@@ -37387,8 +37387,8 @@ var XaendarLanguageServer = class {
     connection.onDocumentFormatting((params) => this.onDocumentFormatting(params));
     connection.languages.semanticTokens.on((params) => this.onSemanticTokens(params));
     connection.onShutdown(() => this.onShutdown());
-    this._documents.onDidChangeContent(({ document }) => this.onDidChangeContent(document).catch((error) => this._logError(error)));
-    this._documents.onDidClose(({ document }) => this.onDidClose(document).catch((error) => this._logError(error)));
+    this._documents.onDidChangeContent(({ document: document2 }) => this.onDidChangeContent(document2).catch((error) => this._logError(error)));
+    this._documents.onDidClose(({ document: document2 }) => this.onDidClose(document2).catch((error) => this._logError(error)));
     this._documents.listen(connection);
     connection.listen();
   }
@@ -37463,18 +37463,18 @@ var XaendarLanguageServer = class {
    *
    * @param document - The changed document.
    */
-  async onDidChangeContent(document) {
-    if (!isFile(document)) {
+  async onDidChangeContent(document2) {
+    if (!isFile(document2)) {
       return;
     }
-    if (isTemplate(document)) {
-      const fileName = fromUri(document.uri);
-      setDocumentOverlay(fileName, document.getText());
-      this._scheduleValidation(document.uri);
+    if (isTemplate(document2)) {
+      const fileName = fromUri(document2.uri);
+      setDocumentOverlay(fileName, document2.getText());
+      this._scheduleValidation(document2.uri);
       this._scheduleDependentTemplates(normalizeFileName2(fileName));
     } else {
-      const fileName = fromUri(document.uri);
-      setDocumentOverlay(fileName, document.getText());
+      const fileName = fromUri(document2.uri);
+      setDocumentOverlay(fileName, document2.getText());
       await this._onTypeScriptFileChanged(fileName);
     }
   }
@@ -37484,24 +37484,24 @@ var XaendarLanguageServer = class {
    *
    * @param document - The closed document.
    */
-  async onDidClose(document) {
-    if (!isFile(document)) {
+  async onDidClose(document2) {
+    if (!isFile(document2)) {
       return;
     }
-    if (isTemplate(document)) {
-      const fileName = fromUri(document.uri);
-      this._validations.cancel(document.uri);
-      this._analyses.delete(document.uri);
+    if (isTemplate(document2)) {
+      const fileName = fromUri(document2.uri);
+      this._validations.cancel(document2.uri);
+      this._analyses.delete(document2.uri);
       removeTemplateAnalysis(fileName);
       removeDocumentOverlay(fileName);
       this._scheduleDependentTemplates(normalizeFileName2(fileName));
-      await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+      await this._connection.sendDiagnostics({ uri: document2.uri, diagnostics: [] });
     } else {
-      const fileName = fromUri(document.uri);
-      this._validations.cancel(document.uri);
+      const fileName = fromUri(document2.uri);
+      this._validations.cancel(document2.uri);
       removeDocumentOverlay(fileName);
       await this._onTypeScriptFileChanged(fileName);
-      await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+      await this._connection.sendDiagnostics({ uri: document2.uri, diagnostics: [] });
     }
   }
   /**
@@ -37550,16 +37550,16 @@ var XaendarLanguageServer = class {
    * @returns The locations of the definitions.
    */
   async onDefinition({ textDocument, position }) {
-    const document = this._documents.get(textDocument.uri);
-    if (!document) {
+    const document2 = this._documents.get(textDocument.uri);
+    if (!document2) {
       return [];
     }
-    const offset = document.offsetAt(position);
-    if (!isTemplate(document)) {
-      return this._toLocations(await getComponentDefinition(fromUri(document.uri), document.getText(), offset), document);
+    const offset = document2.offsetAt(position);
+    if (!isTemplate(document2)) {
+      return this._toLocations(await getComponentDefinition(fromUri(document2.uri), document2.getText(), offset), document2);
     }
-    const analysis = (await this._getAnalysis(document))?.analysis;
-    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset), document) : [];
+    const analysis = (await this._getAnalysis(document2))?.analysis;
+    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset), document2) : [];
   }
   /**
    * Shows the signature and the JSDoc of the component, directive, property, event or symbol of an expression under
@@ -37569,13 +37569,13 @@ var XaendarLanguageServer = class {
    * @returns The hover, `null` if there is nothing to show.
    */
   async onHover({ textDocument, position }) {
-    const document = this._documents.get(textDocument.uri);
-    if (!document) {
+    const document2 = this._documents.get(textDocument.uri);
+    if (!document2) {
       return null;
     }
-    const analysis = await this._getCurrentAnalysis(document);
-    const hover = analysis && getTemplateHover(analysis, document.offsetAt(position));
-    return hover ? { contents: { kind: import_node44.MarkupKind.Markdown, value: hover.contents }, range: toRange(document, hover.span) } : null;
+    const analysis = await this._getCurrentAnalysis(document2);
+    const hover = analysis && getTemplateHover(analysis, document2.offsetAt(position));
+    return hover ? { contents: { kind: import_node44.MarkupKind.Markdown, value: hover.contents }, range: toRange(document2, hover.span) } : null;
   }
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
@@ -37586,27 +37586,27 @@ var XaendarLanguageServer = class {
    * @returns The code actions, none for a document that is not a template.
    */
   async onCodeAction({ textDocument, range, context }) {
-    const document = this._documents.get(textDocument.uri);
-    if (!document || !isTemplate(document)) {
+    const document2 = this._documents.get(textDocument.uri);
+    if (!document2 || !isTemplate(document2)) {
       return [];
     }
     const { only } = context;
-    const source = document.getText();
-    const analysis = (await this._getAnalysis(document))?.analysis;
+    const source = document2.getText();
+    const analysis = (await this._getAnalysis(document2))?.analysis;
     const actions = new Array();
     const unused = analysis?.source === source && isWantedKind(import_node44.CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : void 0;
     if (unused) {
-      const [start, end] = [document.offsetAt(range.start), document.offsetAt(range.end)];
+      const [start, end] = [document2.offsetAt(range.start), document2.offsetAt(range.end)];
       for (let i2 = 0; i2 < unused.length; i2++) {
         const change = start <= unused[i2].span.end && end >= unused[i2].span.start ? removeTemplateImport(source, unused[i2]) : void 0;
         if (change) {
-          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node44.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document.uri]: [{ range: toRange(document, change.span), newText: change.newText }] } } });
+          actions.push({ title: `Remove unused import '${unused[i2].name}'`, kind: import_node44.CodeActionKind.QuickFix, isPreferred: true, edit: { changes: { [document2.uri]: [{ range: toRange(document2, change.span), newText: change.newText }] } } });
         }
       }
     }
     const organization = isWantedKind(import_node44.CodeActionKind.SourceOrganizeImports, only) ? organizeTemplateImports(source, analysis) : void 0;
     if (organization) {
-      actions.push({ title: "Organize imports", kind: import_node44.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document.uri]: [{ range: toRange(document, organization.span), newText: organization.newText }] } } });
+      actions.push({ title: "Organize imports", kind: import_node44.CodeActionKind.SourceOrganizeImports, edit: { changes: { [document2.uri]: [{ range: toRange(document2, organization.span), newText: organization.newText }] } } });
     }
     return actions;
   }
@@ -37620,16 +37620,16 @@ var XaendarLanguageServer = class {
    * @returns The edits, none if the document is not a template, is already formatted or cannot be read.
    */
   async onDocumentFormatting({ textDocument, options }) {
-    const document = this._documents.get(textDocument.uri);
-    if (!document || !isTemplate(document)) {
+    const document2 = this._documents.get(textDocument.uri);
+    if (!document2 || !isTemplate(document2)) {
       return [];
     }
-    const formatting = getTemplateFormatting(document.getText(), {
+    const formatting = getTemplateFormatting(document2.getText(), {
       indent: options.insertSpaces ? " ".repeat(options.tabSize) : "	",
       indentWidth: options.tabSize,
-      printWidth: await this._getPrintWidth(document.uri)
+      printWidth: await this._getPrintWidth(document2.uri)
     });
-    return formatting ? [{ range: toRange(document, formatting.span), newText: formatting.newText }] : [];
+    return formatting ? [{ range: toRange(document2, formatting.span), newText: formatting.newText }] : [];
   }
   /**
    * Reads the width of the lines of a formatted template from the settings of the client.
@@ -37652,12 +37652,12 @@ var XaendarLanguageServer = class {
    */
   async onSemanticTokens({ textDocument }) {
     const builder = new import_node44.SemanticTokensBuilder();
-    const document = this._documents.get(textDocument.uri);
-    const analysis = document && await this._getCurrentAnalysis(document);
+    const document2 = this._documents.get(textDocument.uri);
+    const analysis = document2 && await this._getCurrentAnalysis(document2);
     const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
     for (let i2 = 0; i2 < tokens.length; i2++) {
       const { span, type, modifiers } = tokens[i2];
-      const { line: line2, character } = document.positionAt(span.start);
+      const { line: line2, character } = document2.positionAt(span.start);
       const modifierBits = modifiers.reduce((bits, modifier) => bits | 1 << TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.indexOf(modifier), 0);
       builder.push(line2, character, span.end - span.start, TEMPLATE_SEMANTIC_TOKEN_TYPES.indexOf(type), modifierBits);
     }
@@ -37680,22 +37680,22 @@ var XaendarLanguageServer = class {
    * @returns The completion items.
    */
   async onCompletion({ textDocument, position, context }) {
-    const document = this._documents.get(textDocument.uri);
-    if (!document) {
+    const document2 = this._documents.get(textDocument.uri);
+    if (!document2) {
       return [];
     }
-    const offset = document.offsetAt(position);
-    const templatePath = fromUri(document.uri);
+    const offset = document2.offsetAt(position);
+    const templatePath = fromUri(document2.uri);
     const components = this._registry.resolve(templatePath);
-    const completions = isTemplate(document) ? getTemplateImportPathCompletions(templatePath, document.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset) ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset) ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset) ?? getTemplateTriggerCompletions(document.getText(), offset) ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset) ?? getTemplateStyleCompletions(document.getText(), offset) ?? getTemplateKeyEventCompletions(document.getText(), offset) ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset) ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter)) : void 0;
+    const completions = isTemplate(document2) ? getTemplateImportPathCompletions(templatePath, document2.getText(), offset) ?? await getTemplateImportCompletions(templatePath, document2.getText(), offset) ?? await getTemplateContentTemplateCompletions(templatePath, document2.getText(), offset) ?? await getTemplateSelectorCompletions(templatePath, document2.getText(), offset) ?? getTemplateKeywordCompletions(templatePath, document2.getText(), offset) ?? getTemplateTriggerCompletions(document2.getText(), offset) ?? await getTemplateExportPartsCompletions(templatePath, document2.getText(), offset) ?? getTemplateStyleCompletions(document2.getText(), offset) ?? getTemplateKeyEventCompletions(document2.getText(), offset) ?? await getTemplateSourceBindingCompletions(templatePath, document2.getText(), offset) ?? (components && await getTemplateExpressionCompletions(templatePath, document2.getText(), offset, components, context?.triggerCharacter)) : void 0;
     if (completions) {
-      return this._toCompletionItems(completions, document);
+      return this._toCompletionItems(completions, document2);
     }
-    const analysis = (await this._getAnalysis(document))?.analysis;
+    const analysis = (await this._getAnalysis(document2))?.analysis;
     if (!analysis) {
       return [];
     }
-    return this._toCompletionItems(analysis.source === document.getText() && context?.triggerCharacter !== "(" ? getTemplateCompletions(analysis, offset) : [], document);
+    return this._toCompletionItems(analysis.source === document2.getText() && context?.triggerCharacter !== "(" ? getTemplateCompletions(analysis, offset) : [], document2);
   }
   /**
    * Cancels the pending validations and disposes the language services of the projects.
@@ -37712,25 +37712,25 @@ var XaendarLanguageServer = class {
    */
   async validate(uri) {
     this._validations.cancel(uri);
-    const document = this._documents.get(uri);
+    const document2 = this._documents.get(uri);
     const templatePath = fromUri(uri);
     let components = this._registry.resolve(templatePath);
-    if (document && !components && !this._watchesFiles) {
+    if (document2 && !components && !this._watchesFiles) {
       await this._registry.indexFolder((0, import_node_path15.dirname)(templatePath), false);
       components = this._registry.resolve(templatePath);
     }
-    if (!document || !components) {
+    if (!document2 || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return void 0;
     }
-    const { version } = document;
-    const result = await analyzeTemplate(templatePath, document.getText(), components);
+    const { version } = document2;
+    const result = await analyzeTemplate(templatePath, document2.getText(), components);
     this._analyses.set(uri, { version, result });
     await this._connection.sendDiagnostics({
       uri,
       version,
       diagnostics: getTemplateDiagnostics(result).map(({ span, message, category, code, unnecessary }) => {
-        const diagnostic = { range: toRange(document, span), message, severity: toSeverity(category), code, source: "xaendar" };
+        const diagnostic = { range: toRange(document2, span), message, severity: toSeverity(category), code, source: "xaendar" };
         if (unnecessary) {
           diagnostic.tags = [import_node44.DiagnosticTag.Unnecessary];
         }
@@ -37746,17 +37746,17 @@ var XaendarLanguageServer = class {
    */
   async validateComponent(uri) {
     this._validations.cancel(uri);
-    const document = this._documents.get(uri);
-    if (!document) {
+    const document2 = this._documents.get(uri);
+    if (!document2) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return;
     }
-    const { version } = document;
-    const diagnostics = await getComponentDiagnostics(fromUri(uri), document.getText());
+    const { version } = document2;
+    const diagnostics = await getComponentDiagnostics(fromUri(uri), document2.getText());
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document, span), message, severity: warning ? import_node44.DiagnosticSeverity.Warning : import_node44.DiagnosticSeverity.Error, source: "xaendar" }))
+      diagnostics: diagnostics.map(({ span, message, warning }) => ({ range: toRange(document2, span), message, severity: warning ? import_node44.DiagnosticSeverity.Warning : import_node44.DiagnosticSeverity.Error, source: "xaendar" }))
     });
   }
   /**
@@ -37766,12 +37766,12 @@ var XaendarLanguageServer = class {
    * @param document - The template.
    * @returns The analysis, `undefined` if the document is not a template or no component uses it.
    */
-  async _getAnalysis(document) {
-    if (!isTemplate(document)) {
+  async _getAnalysis(document2) {
+    if (!isTemplate(document2)) {
       return void 0;
     }
-    const analysis = this._analyses.get(document.uri);
-    return analysis?.version === document.version ? analysis.result : await this.validate(document.uri);
+    const analysis = this._analyses.get(document2.uri);
+    return analysis?.version === document2.version ? analysis.result : await this.validate(document2.uri);
   }
   /**
    * Returns the analysis of a template only if made from its current text, i.e. if the template compiles: the last
@@ -37780,9 +37780,9 @@ var XaendarLanguageServer = class {
    * @param document - The template.
    * @returns The analysis of the current text, if any.
    */
-  async _getCurrentAnalysis(document) {
-    const analysis = (await this._getAnalysis(document))?.analysis;
-    return analysis?.source === document.getText() ? analysis : void 0;
+  async _getCurrentAnalysis(document2) {
+    const analysis = (await this._getAnalysis(document2))?.analysis;
+    return analysis?.source === document2.getText() ? analysis : void 0;
   }
   /**
    * Logs in the output of the client an error thrown while handling a document, instead of ending the process.
@@ -37817,11 +37817,11 @@ var XaendarLanguageServer = class {
    * @param document - The document the completions were requested from.
    * @returns The completion items.
    */
-  _toCompletionItems(completions, document) {
+  _toCompletionItems(completions, document2) {
     return completions.map(({ name, kind, sortText, detail, replacementSpan, additionalEdits, snippet, retrigger }) => {
       const item = { label: name, kind: toCompletionItemKind(kind), sortText, detail };
       if (replacementSpan) {
-        item.textEdit = { range: toRange(document, replacementSpan), newText: snippet ?? name };
+        item.textEdit = { range: toRange(document2, replacementSpan), newText: snippet ?? name };
       }
       if (snippet) {
         item.insertTextFormat = import_node44.InsertTextFormat.Snippet;
@@ -37830,7 +37830,7 @@ var XaendarLanguageServer = class {
         item.command = { title: "Suggest", command: "editor.action.triggerSuggest" };
       }
       if (additionalEdits?.length) {
-        item.additionalTextEdits = additionalEdits.map(({ span, newText }) => ({ range: toRange(document, span), newText }));
+        item.additionalTextEdits = additionalEdits.map(({ span, newText }) => ({ range: toRange(document2, span), newText }));
       }
       return item;
     });
@@ -37859,10 +37859,10 @@ var XaendarLanguageServer = class {
   _scheduleDependentTemplates(key) {
     const templates = this._documents.all().filter(isTemplate);
     for (let i2 = 0; i2 < templates.length; i2++) {
-      const document = templates[i2];
-      const dependencies = this._analyses.get(document.uri)?.result.analysis?.dependencies;
+      const document2 = templates[i2];
+      const dependencies = this._analyses.get(document2.uri)?.result.analysis?.dependencies;
       let isAffected = !!dependencies?.has(key);
-      const components = this._registry.resolve(fromUri(document.uri));
+      const components = this._registry.resolve(fromUri(document2.uri));
       if (!isAffected && components?.size) {
         for (const componentFile of components.keys()) {
           if (normalizeFileName2(componentFile) === key) {
@@ -37872,7 +37872,7 @@ var XaendarLanguageServer = class {
         }
       }
       if (isAffected) {
-        this._scheduleValidation(document.uri);
+        this._scheduleValidation(document2.uri);
       }
     }
   }
@@ -37935,11 +37935,11 @@ var XaendarLanguageServer = class {
 async function isDirectory(path) {
   return (0, import_promises.stat)(path).then((stats) => stats.isDirectory(), () => false);
 }
-function isFile(document) {
-  return document.uri.startsWith("file:");
+function isFile(document2) {
+  return document2.uri.startsWith("file:");
 }
-function isTemplate(document) {
-  return document.uri.endsWith(TEMPLATE_SUFFIX);
+function isTemplate(document2) {
+  return document2.uri.endsWith(TEMPLATE_SUFFIX);
 }
 function isWantedKind(kind, only) {
   return !only?.length || only.some((wanted) => kind === wanted || kind.startsWith(`${wanted}.`));
