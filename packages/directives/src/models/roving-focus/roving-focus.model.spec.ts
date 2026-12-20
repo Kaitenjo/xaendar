@@ -175,6 +175,29 @@ describe('RovingFocus', () => {
     expect(roving.active?.id).toBe('c');
   });
 
+  it('leaves out the items assigned to a slot not rendered, or to none, which happy-dom tells shown past the slot', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><div style="display: none"><slot name="boxed"></slot></div>';
+    container.innerHTML = '<i role="tab" id="a"></i><i role="tab" id="b" slot="boxed"></i><i role="tab" id="c" slot="none"></i><x-box><i role="tab" id="d"></i></x-box><x-box><i role="tab" id="e"></i></x-box>';
+    const [shown, hidden] = Array.from(container.querySelectorAll('x-box'));
+    shown.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+    hidden.attachShadow({ mode: 'open' }).innerHTML = '<slot hidden></slot>';
+    const roving = new RovingFocus(container, OPTIONS);
+
+    expect(roving.items().map(item => item.id)).toEqual(['a', 'd']);
+    press(roving, container.querySelector<HTMLElement>('#a')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('d');
+    press(roving, container.querySelector<HTMLElement>('#d')!, 'ArrowDown');
+    expect(roving.active?.id).toBe('a');
+  });
+
+  it('has no items in a container that is hidden or inert', () => {
+    const { container, roving } = create(THREE);
+
+    container.setAttribute('inert', '');
+    expect(roving.items()).toEqual([]);
+  });
+
   it('leaves a single Tab stop, taking an aria-disabled item out of the Tab order, also once the active item becomes one', async () => {
     const { container, roving } = create('<button role="tab" id="a">a</button><button role="tab" id="b" aria-disabled="true">b</button><button role="tab" id="c">c</button>');
     const stops = () => [...container.querySelectorAll<HTMLElement>('button')].filter(button => button.tabIndex >= 0).map(button => button.id);

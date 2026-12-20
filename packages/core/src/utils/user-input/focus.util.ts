@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, isFocusable } from '@xaendar/internals';
+import { collectTabbables, deepActiveElement, isFocusable, isHiddenOrInert } from '@xaendar/internals';
 import { INTERNAL_SHADOW_ROOT } from '../../costants';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 
@@ -122,41 +122,6 @@ function holdsFocus(element: Element, active: Element | null): boolean {
   for (let node = active; node; node = (node.getRootNode() as Partial<ShadowRoot>).host ?? null) {
     if (node === element) {
       return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Tells whether the browser renders no box for an element, or makes it inert: it is in a `hidden` or `inert` HTML
- * element, itself included, in the tree the browser renders, through the slot it is assigned to and the hosts of the
- * shadow roots, which happy-dom does not cross; it is a child of a host assigned to no slot of its shadow root; or a
- * host above it is not rendered (`display: none`), which happy-dom's `checkVisibility` does not read past a shadow root.
- *
- * @param element - The element.
- * @returns `true` when the element is hidden or inert.
- */
-function isHiddenOrInert(element: Element): boolean {
-  for (let node: Element | null = element; node;) {
-    if (node instanceof HTMLElement && (node.hasAttribute('hidden') || node.hasAttribute('inert'))) {
-      return true;
-    }
-
-    const parent: Element | null = node.parentElement;
-    if (parent?.shadowRoot) {
-      const child: Element = node;
-      node = Array.from(parent.shadowRoot.querySelectorAll('slot')).find(slot => slot.assignedElements().includes(child)) ?? null;
-      if (!node) {
-        return true;
-      }
-    } else if (parent) {
-      node = parent;
-    } else {
-      node = (node.getRootNode() as Partial<ShadowRoot>).host ?? null;
-      if (node && !node.checkVisibility()) {
-        return true;
-      }
     }
   }
 

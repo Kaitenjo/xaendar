@@ -242,6 +242,17 @@ describe('tab', () => {
     expect(document.activeElement).toBe(byId('after'));
   });
 
+  it('goes over the shadow root of a host not rendered and the elements assigned to a slot not rendered, which happy-dom tells shown', () => {
+    const element = container('<button id="before">b</button><x-hidden style="display: none"></x-hidden><x-boxed><button id="slotted">s</button></x-boxed><button id="after">a</button>');
+    element.querySelector('x-hidden')!.attachShadow({ mode: 'open' }).innerHTML = '<button id="inner">i</button>';
+    element.querySelector('x-boxed')!.attachShadow({ mode: 'open' }).innerHTML = '<div style="display: none"><slot></slot></div>';
+
+    expect([tab(), tab(), tab()].map(focused => focused?.id)).toEqual(['before', 'after', undefined]);
+    focus(byId('before'));
+    press('Tab');
+    expect(activeElement()).toBe(byId('after'));
+  });
+
   it('lets a focus trap hold the focus at its ends, preventing the Tab key there', () => {
     container('<button id="outside">o</button><div id="dialog"><button id="first">f</button><input id="middle"><button id="last">l</button></div>');
     const dialog = byId('dialog');

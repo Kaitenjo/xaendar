@@ -91,7 +91,7 @@ export function rovingFocusHarness(container: Element): RovingFocusHarness {
   const harness: RovingFocusHarness = {
     container: element,
     directive,
-    items: () => found(element, directive).filter(isAvailable),
+    items: () => found(element, directive).filter(item => isAvailable(item, element)),
     active: () => found(element, directive).find(item => item.getAttribute('tabindex') === '0') ?? null,
     tabStops: () => {
       const matching = new Set(found(element, directive));

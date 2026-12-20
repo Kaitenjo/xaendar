@@ -123,6 +123,25 @@ describe('focus', () => {
     expect(focus(element.querySelector('x-e')!.shadowRoot!.querySelector('button')!)).toBe(true);
   });
 
+  it('refuses the children assigned to a slot not rendered, which happy-dom tells shown, and reads a host or a slot with display: contents through its parent', () => {
+    const element = container([
+      '<x-boxed><button id="in-hidden-box">b</button></x-boxed>',
+      '<x-slot><button id="in-hidden-slot">s</button></x-slot>',
+      '<x-contents style="display: contents"></x-contents>',
+      '<div style="display: none"><x-hidden-contents style="display: contents"></x-hidden-contents></div>'
+    ].join(''));
+    const [boxed, slot, contents, hidden] = [...Array.from(element.children).slice(0, 3), element.querySelector('x-hidden-contents')!];
+    boxed.attachShadow({ mode: 'open' }).innerHTML = '<div style="display: none"><slot></slot></div>';
+    slot.attachShadow({ mode: 'open' }).innerHTML = '<slot style="display: none"></slot>';
+    contents.attachShadow({ mode: 'open' }).innerHTML = '<button>c</button>';
+    hidden.attachShadow({ mode: 'open' }).innerHTML = '<button>h</button>';
+
+    expect(focus(byId('in-hidden-box'))).toBe(false);
+    expect(focus(byId('in-hidden-slot'))).toBe(false);
+    expect(focus(hidden.shadowRoot!.querySelector('button')!)).toBe(false);
+    expect(focus(contents.shadowRoot!.querySelector('button')!)).toBe(true);
+  });
+
   it('focuses the elements of a shadow root and the elements assigned to its slots', () => {
     const element = container('<x-host><button id="slotted">s</button></x-host>');
     const root = element.firstElementChild!.attachShadow({ mode: 'open' });

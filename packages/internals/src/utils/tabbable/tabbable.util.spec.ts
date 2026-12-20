@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset } = await import('./tabbable.util');
+const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset, isHiddenOrInert, isRendered } = await import('./tabbable.util');
 
 /**
  * Creates a container in the body holding the HTML given.
@@ -75,6 +75,57 @@ describe('collectTabbables', () => {
     empty.innerHTML = '<slot><button id="default">d</button></slot>';
 
     expect(names(collectTabbables(element))).toEqual(['inner', 'slotted', 'default']);
+  });
+
+  it('leaves out what a host or a slot not rendered shows, which happy-dom tells shown past a shadow root or a slot', () => {
+    const element = container([
+      '<x-hidden style="display: none"></x-hidden>',
+      '<x-boxed><button id="in-hidden-box">b</button></x-boxed>',
+      '<x-slot><button id="in-hidden-slot">s</button></x-slot>',
+      '<x-contents style="display: contents"></x-contents>'
+    ].join(''));
+    const [hidden, boxed, slot, contents] = Array.from(element.children);
+    hidden.attachShadow({ mode: 'open' }).innerHTML = '<button id="in-hidden-host">h</button>';
+    boxed.attachShadow({ mode: 'open' }).innerHTML = '<div style="display: none"><slot></slot></div>';
+    slot.attachShadow({ mode: 'open' }).innerHTML = '<slot style="display: none"></slot>';
+    contents.attachShadow({ mode: 'open' }).innerHTML = '<button id="in-contents-host">c</button>';
+
+    expect(names(collectTabbables(element))).toEqual(['in-contents-host']);
+    expect(collectTabbables(hidden)).toEqual([]);
+  });
+
+  it('goes through a slot forwarded into the slot of another component, leaving out what it shows when hidden, inert or not rendered', () => {
+    const element = container([
+      '<button id="a">a</button>',
+      '<x-outer id="shown"><button id="forwarded">f</button></x-outer>',
+      '<x-outer id="none"><button id="in-display-none">n</button></x-outer>',
+      '<x-outer id="hidden"><button id="in-hidden">h</button></x-outer>',
+      '<x-outer id="inert"><button id="in-inert">i</button></x-outer>',
+      '<x-outer id="empty"></x-outer>',
+      '<button id="z">z</button>'
+    ].join(''));
+    const forwards: Record<string, string> = {
+      shown: '<button id="before">b</button><slot></slot>',
+      none: '<slot style="display: none"></slot>',
+      hidden: '<slot hidden></slot>',
+      inert: '<slot inert></slot>',
+      empty: '<slot><button id="fallback">f</button></slot>'
+    };
+    for (const outer of Array.from(element.querySelectorAll('x-outer'))) {
+      const root = outer.attachShadow({ mode: 'open' });
+      root.innerHTML = `<x-inner>${forwards[outer.id]}</x-inner>`;
+      root.firstElementChild!.attachShadow({ mode: 'open' }).innerHTML = '<button id="inner-first">1</button><slot></slot><button id="inner-last">2</button>';
+    }
+
+    expect(names(collectTabbables(element))).toEqual([
+      'a',
+      'inner-first', 'before', 'forwarded', 'inner-last',
+      'inner-first', 'inner-last',
+      'inner-first', 'inner-last',
+      'inner-first', 'inner-last',
+      'inner-first', 'fallback', 'inner-last',
+      'z'
+    ]);
   });
 
   it('lists the element given where the tree holds it, tabbable or not', () => {
@@ -175,6 +226,88 @@ describe('collectTabbables', () => {
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';
 
     expect(names(collectTabbables(element))).toEqual(['shadow']);
+  });
+});
+
+describe('isRendered', () => {
+  it('tells an element rendered unless it, or an ancestor, has display: none, true where checkVisibility is missing', () => {
+    const element = container('<p id="shown"></p><div style="display: none"><p id="inside"></p></div><p id="unchecked" style="display: none"></p>');
+    Object.defineProperty(element.querySelector('#unchecked'), 'checkVisibility', { value: undefined });
+
+    expect(Array.from(element.querySelectorAll('p'), isRendered)).toEqual([true, false, true]);
+  });
+
+  it('tells an element with display: contents rendered when its parent in the flat tree is: its slot, its parent, else the host', () => {
+    const element = container([
+      '<x-card><span id="assigned" slot="hidden" style="display: contents"></span></x-card>',
+      '<span id="parent" style="display: contents"></span>',
+      '<div style="display: none"><span id="hidden" style="display: contents"></span></div>'
+    ].join(''));
+    const card = element.firstElementChild!.attachShadow({ mode: 'open' });
+    card.innerHTML = '<slot></slot><div style="display: none"><slot name="hidden"></slot></div>';
+    const [slot, hiddenSlot] = Array.from(card.querySelectorAll('slot'));
+    const detached = document.createElement('span');
+    detached.style.display = 'contents';
+
+    const assigned = element.querySelector('#assigned')!;
+    // happy-dom has no `assignedSlot`, which the browser gives
+    expect(isRendered(assigned)).toBe(true);
+    Object.defineProperty(assigned, 'assignedSlot', { value: hiddenSlot });
+
+    expect([isRendered(assigned), isRendered(element.querySelector('#parent')!), isRendered(element.querySelector('#hidden')!)]).toEqual([false, true, false]);
+    expect([isRendered(slot), isRendered(hiddenSlot), isRendered(detached)]).toEqual([true, false, false]);
+  });
+});
+
+describe('isHiddenOrInert', () => {
+  it('tells an element in a hidden or inert HTML element hidden, along the slots and the hosts happy-dom does not cross', () => {
+    const element = container([
+      '<button id="shown">s</button><div hidden><button id="in-hidden">h</button></div><button id="inert" inert>i</button>',
+      '<svg hidden><a id="svg" href="#x"></a></svg>',
+      '<x-card><button id="slotted">s</button><button id="in-hidden-slot" slot="hidden">h</button><button id="unassigned" slot="none">u</button></x-card>'
+    ].join(''));
+    const card = element.querySelector('x-card')!.attachShadow({ mode: 'open' });
+    card.innerHTML = '<div inert><button id="in-shadow">i</button></div><slot></slot><slot name="hidden" hidden></slot>';
+
+    expect(['shown', 'in-hidden', 'inert', 'svg', 'slotted', 'in-hidden-slot', 'unassigned'].map(id => isHiddenOrInert(element.querySelector(`#${id}`)!))).toEqual([false, true, true, false, false, true, true]);
+    expect(isHiddenOrInert(card.querySelector('#in-shadow')!)).toBe(true);
+  });
+
+  it('tells hidden an element whose slot, or a host above it, is not rendered, which happy-dom tells shown', () => {
+    const element = container('<x-boxed><button id="in-box">b</button></x-boxed><x-host style="display: none"></x-host><x-forward><button id="forwarded">f</button></x-forward>');
+    const [boxed, host, forward] = Array.from(element.children);
+    boxed.attachShadow({ mode: 'open' }).innerHTML = '<div style="display: none"><slot></slot></div>';
+    host.attachShadow({ mode: 'open' }).innerHTML = '<button id="in-host">h</button>';
+    const outer = forward.attachShadow({ mode: 'open' });
+    outer.innerHTML = '<x-inner><slot></slot></x-inner>';
+    outer.firstElementChild!.attachShadow({ mode: 'open' }).innerHTML = '<div style="display: none"><slot></slot></div>';
+
+    expect(isHiddenOrInert(element.querySelector('#in-box')!)).toBe(true);
+    expect(isHiddenOrInert(host.shadowRoot!.querySelector('#in-host')!)).toBe(true);
+    expect(isHiddenOrInert(element.querySelector('#forwarded')!)).toBe(true);
+    expect(isHiddenOrInert(document.createElement('button'))).toBe(false);
+  });
+
+  it('reads the ancestors below the container given only, the host of the slot the element is assigned to included', () => {
+    const element = container('<div hidden><x-list><button id="item">i</button><button id="boxed" slot="boxed">b</button></x-list></div>');
+    const list = element.querySelector('x-list')!;
+    list.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><div style="display: none"><slot name="boxed"></slot></div>';
+
+    expect(isHiddenOrInert(element.querySelector('#item')!, list)).toBe(false);
+    expect(isHiddenOrInert(element.querySelector('#item')!)).toBe(true);
+    expect(isHiddenOrInert(element.querySelector('#boxed')!, list)).toBe(true);
+  });
+
+  it('reads the assignedSlot the browser gives', () => {
+    const element = container('<x-card><button id="a">a</button><button id="b">b</button></x-card>');
+    const card = element.firstElementChild!.attachShadow({ mode: 'open' });
+    card.innerHTML = '<slot></slot><div style="display: none"><slot name="hidden"></slot></div>';
+    const [a, b] = Array.from(element.querySelectorAll('button'));
+    // happy-dom assigns both to the default slot: the browser's `assignedSlot` is the one read
+    Object.defineProperty(a, 'assignedSlot', { value: card.querySelector('slot[name="hidden"]') });
+    Object.defineProperty(b, 'assignedSlot', { value: null });
+
+    expect([isHiddenOrInert(a), isHiddenOrInert(b)]).toEqual([true, true]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { isDisabled, isShown } from '@xaendar/internals';
+import { isDisabled, isHiddenOrInert, isShown } from '@xaendar/internals';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 /**
@@ -103,14 +103,14 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown,
-   * read again at each key: an item hidden by a class or a style is skipped from the next one. The items of a group it
-   * holds are left out.
+   * Gives the items the focus moves among: the descendants of the container matching the selector, enabled and shown
+   * (see {@link isAvailable}), read again at each key: an item hidden by a class or a style is skipped from the next
+   * one. The items of a group it holds are left out.
    *
    * @returns The items, in the order of the document.
    */
   public items(): HTMLElement[] {
-    return this._found().filter(isAvailable);
+    return this._found().filter(item => isAvailable(item, this._container));
   }
 
   /**
@@ -135,7 +135,7 @@ export class RovingFocus implements EventListenerObject {
   public handleEvent(event: Event): void {
     const target = event.target as HTMLElement;
     const found = this._found();
-    const items = found.filter(isAvailable);
+    const items = found.filter(item => isAvailable(item, this._container));
     const index = items.indexOf(target);
     if (event.type === 'focusin') {
       if (index !== -1) {
@@ -341,17 +341,21 @@ function syncOuterGroups(container: Element): void {
 
 /**
  * Tells whether an item can take the focus: not disabled, hidden or inert, and shown (not `display: none` nor
- * `visibility: hidden`, the browser focusing neither). Also read by `rovingFocusHarness` of the testing entry, which
- * lists the items as the group does.
+ * `visibility: hidden`, the browser focusing neither), the slots it is assigned to and the hosts above it up to the
+ * container included (`isHiddenOrInert` of `@xaendar/internals`: happy-dom's `checkVisibility` stops at a slot and at
+ * a shadow root, as a light child of a component assigned to a slot in a box not rendered of its shadow root). Also
+ * read by `rovingFocusHarness` of the testing entry, which lists the items as the group does.
  *
  * @param item - The item.
+ * @param container - The container of the items.
  * @returns `true` when the focus can move to it.
  */
-export function isAvailable(item: HTMLElement): boolean {
+export function isAvailable(item: HTMLElement, container: HTMLElement): boolean {
   return !isDisabled(item)
     && item.getAttribute('aria-disabled') !== 'true'
-    && item.closest('[hidden], [inert]') === null
-    && isShown(item);
+    && isShown(item)
+    && !isHiddenOrInert(item, container)
+    && container.closest('[hidden], [inert]') === null;
 }
 
 /**

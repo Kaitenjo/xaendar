@@ -42,11 +42,13 @@ const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern',
 /**
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
- * assigned to them, or to the fallback content of a slot no element is assigned to. A hidden or inert HTML element is
- * left out with all its content, an element not rendered or `visibility: hidden` alone. The elements of SVG and MathML
- * the Tab key reaches count: a link of SVG, an element with a `tabindex`. Of the radios of a group (same `name`, form
- * and tree), only the one the Tab key reaches is listed: the one holding the focus, else the one checked, else the
- * first one (the last one going backward). The order of a positive `tabindex` is not followed.
+ * assigned to them, a slot forwarded into the slot of another component in its place, or to the fallback content of a
+ * slot no element is assigned to. A hidden or inert HTML element is
+ * left out with all its content, an element not rendered or `visibility: hidden` alone, a host or a slot not rendered
+ * (see {@link isRendered}) with what it shows. The elements of SVG and MathML the Tab key reaches count: a link of
+ * SVG, an element with a `tabindex`. Of the radios of a group (same `name`, form and tree), only the one the Tab key
+ * reaches is listed: the one holding the focus, else the one checked, else the first one (the last one going
+ * backward). The order of a positive `tabindex` is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
  * @param options - The element listed tabbable or not, the direction of the Tab key, and whether the elements with
@@ -55,7 +57,7 @@ const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern',
  */
 export function collectTabbables(container: Element, { including, backward, autofocus = false }: TabbableOptions = {}): FocusableElement[] {
   const tabbables = new Array<FocusableElement>();
-  collectTabbablesOf(container.shadowRoot ?? container, tabbables, including, autofocus);
+  collectTabbablesOf(container, tabbables, including, autofocus);
   return keepReachedRadios(tabbables, including, backward);
 }
 
@@ -81,17 +83,27 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): Focusa
 }
 
 /**
- * Adds to a list the elements the Tab key reaches among the children a parent shows: the elements assigned to a slot,
- * else its own children.
+ * Adds to a list the elements the Tab key reaches among the children a parent shows: the children of its shadow root,
+ * the elements assigned to a slot, else its own children. A host or a slot not rendered shows none: happy-dom's
+ * `checkVisibility` of the elements it shows does not read past a shadow root, or past the slot of an assigned element,
+ * where the browser's follows the flat tree; one `checkVisibility` of the host or the slot tells it here alike. The
+ * assigned elements are read without flattening: a slot forwarded into the slot of another component is a child of
+ * its own, `hidden`, `inert` and not rendered read on it before the elements assigned to it, or its fallback content,
+ * in the order the flattening gives.
  *
- * @param parent - The parent: an element, a shadow root or a slot.
+ * @param parent - The parent: an element, a host or a slot.
  * @param tabbables - The list the elements are added to.
  * @param including - An element added where it is, tabbable or not.
  * @param autofocus - Whether an element with `autofocus` the browser can focus is added, tabbable or not.
  */
-function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): void {
-  const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements({ flatten: true }) : undefined;
-  const children = assigned?.length ? assigned : parent.children;
+function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): void {
+  const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : undefined;
+  const shown = parent.shadowRoot?.children ?? (assigned?.length ? assigned : undefined);
+  if (shown && !isRendered(parent)) {
+    return;
+  }
+
+  const children = shown ?? parent.children;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
     // `hidden` and `inert` are attributes of HTML: the browser shows, and focuses, an SVG or MathML element having one
@@ -103,7 +115,7 @@ function collectTabbablesOf(parent: Element | ShadowRoot, tabbables: FocusableEl
       tabbables.push(child);
     }
 
-    collectTabbablesOf(child.shadowRoot ?? child, tabbables, including, autofocus);
+    collectTabbablesOf(child, tabbables, including, autofocus);
   }
 }
 
@@ -166,7 +178,7 @@ function isTabbable(element: FocusableElement): boolean {
  * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
  * focus), unless SVG never renders it (see {@link isNeverRendered}). A `hidden` or `inert` ancestor is not read: the
  * walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads them
- * itself.
+ * with {@link isHiddenOrInert}.
  *
  * @param element - The element.
  * @returns `true` when the element can hold the focus.
@@ -237,6 +249,87 @@ export function isDisabled(element: Element): boolean {
  */
 export function isShown(element: Element): boolean {
   return element.checkVisibility === undefined || element.checkVisibility(VISIBILITY_CHECK);
+}
+
+/**
+ * Tells whether the browser renders an element: no `display: none` (nor `content-visibility: hidden`) on it or on its
+ * ancestors, as `checkVisibility` reads them. An element with `display: contents`, which has no box (a slot, a host
+ * styled so), is rendered when its parent in the flat tree is: the slot it is assigned to, else its parent, else the
+ * host of its shadow root (happy-dom's `checkVisibility` tells it hidden when it has no element child, browsers may
+ * too). happy-dom's `checkVisibility` does not read past a shadow root nor the slot of an assigned element, and it has
+ * no `assignedSlot`: the callers check the hosts and the slots above themselves (the walk of {@link collectTabbables},
+ * {@link isHiddenOrInert}). `true` where `checkVisibility` is missing.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is rendered.
+ */
+export function isRendered(element: Element): boolean {
+  if (element.checkVisibility === undefined || element.checkVisibility()) {
+    return true;
+  }
+
+  const parent = element.assignedSlot ?? element.parentElement ?? (element.getRootNode() as Partial<ShadowRoot>).host ?? null;
+  return parent !== null && getComputedStyle(element).display === 'contents' && isRendered(parent);
+}
+
+/**
+ * Tells whether the browser renders no box for an element, or makes it inert, reading its ancestors in the flat tree
+ * (the slot it is assigned to, the host of its shadow root), which happy-dom's `checkVisibility` does not cross: it is
+ * in a `hidden` or `inert` HTML element, itself included; it is a child of a host assigned to no slot of its shadow
+ * root; or a slot it is assigned to, or a host above it, is not rendered ({@link isRendered}). Read by the strict
+ * `focus()` of `@xaendar/core/testing` up to the document, and by `@@rovingFocus` of `@xaendar/directives` up to the
+ * container of its items, at each key: only the ancestors below the container are read.
+ *
+ * @param element - The element.
+ * @param container - The ancestor in the flat tree the walk stops at, itself not read: none for the whole tree.
+ * @returns `true` when the element is hidden or inert.
+ */
+export function isHiddenOrInert(element: Element, container: Element | null = null): boolean {
+  for (let node: Element | null = element; node !== null && node !== container;) {
+    if (node instanceof HTMLElement && (node.hasAttribute('hidden') || node.hasAttribute('inert'))) {
+      return true;
+    }
+
+    const parent: Element | null = node.parentElement;
+    if (parent?.shadowRoot) {
+      node = assignedSlotOf(node, parent.shadowRoot);
+      if (!node || !isRendered(node)) {
+        return true;
+      }
+    } else if (parent) {
+      node = parent;
+    } else {
+      node = (node.getRootNode() as Partial<ShadowRoot>).host ?? null;
+      if (node && node !== container && !isRendered(node)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Gives the slot of a shadow root a child of its host is assigned to: its `assignedSlot`, which happy-dom lacks,
+ * else the slot of the root whose assigned elements hold it.
+ *
+ * @param child - A child of the host.
+ * @param root - The shadow root of the host.
+ * @returns The slot, `null` when the child is assigned to none.
+ */
+function assignedSlotOf(child: Element, root: ShadowRoot): HTMLSlotElement | null {
+  if ('assignedSlot' in child) {
+    return child.assignedSlot;
+  }
+
+  const slots = root.querySelectorAll('slot');
+  for (let i = 0; i < slots.length; i++) {
+    if (slots[i].assignedElements().includes(child)) {
+      return slots[i];
+    }
+  }
+
+  return null;
 }
 
 /**

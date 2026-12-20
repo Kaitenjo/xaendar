@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "internals"
+  ],
+  "en": "In happy-dom (the tests of an application), `@@focusTrap` no longer counts the elements in the shadow root of a component not rendered (`display: none`) nor the elements assigned to a slot not rendered, also through a slot forwarded into the slot of another component, which the browser does not focus: one of them first or last in the container left the focus nowhere on activation or let Tab leave the container. Likewise, the arrow keys of `@@rovingFocus` no longer move the focus to an item assigned to a slot not rendered of a shadow root inside the container, the container's own included. In browsers, an element made inert by an `inert` slot or element of a shadow root above it is now left out too, as the browser does: nothing else changes.",
+  "it": "In happy-dom (i test di un'applicazione), `@@focusTrap` non conta più gli elementi nello shadow root di un componente non renderizzato (`display: none`) né gli elementi assegnati a uno slot non renderizzato, anche attraverso uno slot inoltrato nello slot di un altro componente, che il browser non mette a fuoco: uno di questi primo o ultimo nel contenitore non lasciava il focus da nessuna parte all'attivazione o faceva uscire Tab dal contenitore. Allo stesso modo, i tasti freccia di `@@rovingFocus` non spostano più il focus su un elemento assegnato a uno slot non renderizzato di uno shadow root dentro il contenitore, compreso quello del contenitore stesso. Nei browser viene ora escluso anche un elemento reso inerte da uno slot o da un elemento `inert` di uno shadow root sopra di esso, come fa il browser: per il resto il comportamento non cambia."
+}
