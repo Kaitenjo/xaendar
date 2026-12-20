@@ -696,8 +696,9 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
   for (let i = 0; i < attributes.length; i++) {
     const { name, value } = attributes[i];
     const property = metadata.properties.get(name);
-    // The type of a property is the one of the value of its accessor only when it is read from it
-    if (property?.type.startsWith('ReturnType<')) {
+    // The type of a property is the one of the value of its accessor only when it is read from it; a static value bound
+    // to an `@Attribute` input is converted by the component, as in `typeCheckComponentAttributes`: it tells no type
+    if (property?.type.startsWith('ReturnType<') && (property.attribute === undefined || typeof value === 'object')) {
       parameters.push(`value${parameters.length}: ${owner}['${property.name}']`);
       if (values.length) {
         values.push(', ');

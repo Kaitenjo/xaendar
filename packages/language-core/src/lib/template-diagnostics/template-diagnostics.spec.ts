@@ -169,6 +169,28 @@ describe('getTemplateDiagnostics of a static value', () => {
       ['scroll="keep"', 'Type \'"keep"\' does not satisfy the expected type \'"auto" | "preserve"\'.']
     ]);
   }, TIMEOUT);
+
+  it('names the value as written in the message, a root. it holds included', async () => {
+    const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="see root.config"></my-panel>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['scroll="see root.config"', 'Type \'"see root.config"\' does not satisfy the expected type \'"auto" | "preserve"\'.']
+    ]);
+  }, TIMEOUT);
+
+  it('infers no type parameter from a static value bound to an @Attribute input, which the component converts', async () => {
+    project.write('src/pager.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      'declare function Attribute(): (...args: any[]) => any;',
+      '@WebComponent({ selector: \'x-pager\', templateUrl: \'./pager.html\' })',
+      'export class Pager<const N extends number = number> {',
+      '  @Attribute() @Property(0) accessor page!: InputSignal<N>;',
+      '}',
+      ''
+    ].join('\n'));
+
+    expect(await diagnose('@import { Pager } from \'./pager\';\n<x-pager page="3"></x-pager>')).toEqual([]);
+  }, TIMEOUT);
 });
 
 describe('getTemplateDiagnostics of a member read', () => {

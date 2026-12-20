@@ -86,6 +86,18 @@ describe('toTemplateMessage', () => {
     expect(toTemplateMessage('\'item.root.x\', \'xroot.y\', \'$root.z\' and \'"root.w"\'')).toBe('\'item.root.x\', \'xroot.y\', \'$root.z\' and \'"root.w"\'');
     expect(toTemplateMessage('root. or root.1')).toBe('root. or root.1');
   });
+
+  it('copies a string literal type as it is, the static value of an input', () => {
+    expect(toTemplateMessage('Type \'"see root.config"\' does not satisfy the expected type \'"a" | "b"\'.'))
+      .toBe('Type \'"see root.config"\' does not satisfy the expected type \'"a" | "b"\'.');
+    // An escaped quote does not end the literal, nor does an escaped backslash start another one
+    expect(toTemplateMessage('\'"a \\" root.b"\' and \'"c\\\\" root.d\'')).toBe('\'"a \\" root.b"\' and \'"c\\\\" d\'');
+    // Between the literals, the members are named as the template does
+    expect(toTemplateMessage('\'root.size\' is not \'"root.x"\' nor \'root.maybe\', possibly \'null\'.'))
+      .toBe('\'size\' is not \'"root.x"\' nor \'maybe\', possibly \'null\'.');
+    // A literal left open goes on to the end of the message
+    expect(toTemplateMessage('\'root.a\' "root.b')).toBe('\'a\' "root.b');
+  });
 });
 
 describe('resolveShimPosition', () => {

@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "A type error naming the static value of an input keeps the value as written, a `root.` it holds included (`Type '\"see root.config\"' does not satisfy…`), and a static value bound to an `@Attribute` input, which the component converts, no longer gives its literal to a `const` type parameter of a generic component: `<x-pager page=\"3\">` with `class Pager<const N extends number>` compiles again.",
+  "it": "Un errore di tipo che nomina il valore statico di un input mantiene il valore come è scritto, anche un `root.` che contiene (`Type '\"see root.config\"' does not satisfy…`), e un valore statico legato a un input `@Attribute`, che il componente converte, non dà più il suo letterale a un type parameter `const` di un componente generico: `<x-pager page=\"3\">` con `class Pager<const N extends number>` compila di nuovo."
+}

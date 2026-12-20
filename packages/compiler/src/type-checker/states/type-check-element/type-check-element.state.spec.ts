@@ -1631,6 +1631,26 @@ describe('typeCheckElement generic components', () => {
     ]);
   });
 
+  it('gives the probe no static value bound to an @Attribute input, which the component converts', () => {
+    const component = genericComponent([['T', false, true], ['U']]);
+    const pager = {
+      ...component,
+      properties: new Map([...component.properties, ['page', new ComponentPropertyMetadata('page', `ReturnType<${owner}<T, U>['page']>`, { attribute: 'page' })]])
+    } as ComponentMetadata;
+    const lines = (template: string) => text(run(template, pager));
+
+    expect(lines('<my-el page="3" items="{names}"></my-el>').slice(0, 5)).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe(() => (root.names));'
+    ]);
+    expect(lines('<my-el page="3"></my-el>').some(entry => entry.includes('__probe'))).toBe(false);
+    // A value bound with an expression is no attribute: the component receives it as it is
+    expect(lines('<my-el page="{size}"></my-el>')).toContain('  const __probed = __probe(() => (root.size));');
+  });
+
   it('maps the instantiation of the class onto the tag name of the element, where a type that does not satisfy a constraint is reported', () => {
     const template = '<my-el items="{names}"></my-el>';
     const mappings = run(template, genericComponent()).flatMap(({ mappings: lineMappings }) => lineMappings ?? []);

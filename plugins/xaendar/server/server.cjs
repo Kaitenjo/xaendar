@@ -31125,7 +31125,7 @@ function inferTypeParameters(metadata, base, attributes, context, suffix = "") {
   for (let i2 = 0; i2 < attributes.length; i2++) {
     const { name, value } = attributes[i2];
     const property = metadata.properties.get(name);
-    if (property?.type.startsWith("ReturnType<")) {
+    if (property?.type.startsWith("ReturnType<") && (property.attribute === void 0 || typeof value === "object")) {
       parameters.push(`value${parameters.length}: ${owner}['${property.name}']`);
       if (values.length) {
         values.push(", ");
@@ -34108,7 +34108,7 @@ function findEventCheck(typeCheck, span, code) {
 }
 
 // ../packages/compiler/src/type-checker/utils/mapping-resolver/mapping-resolver.utils.ts
-var SHIM_ROOT = /(?<![."\\$\u200c-\u200d\p{ID_Continue}])root\.(?=[\p{ID_Start}$_\\])/gu;
+var SHIM_ROOT = /"(?:[^"\\]|\\.)*"?|(?<![.\\$\u200c-\u200d\p{ID_Continue}])root\.(?=[\p{ID_Start}$_\\])/gsu;
 function findTemplateMapping(table, position, length = 0) {
   const mappings = table.get(position.line);
   if (!mappings?.length) {
@@ -34136,7 +34136,7 @@ function isNarrower(mapping, current) {
   return columns < 0 || columns === 0 && mapping.original.end - mapping.original.start < current.original.end - current.original.start;
 }
 function toTemplateMessage(message) {
-  return message.replace(SHIM_ROOT, "");
+  return message.replace(SHIM_ROOT, (match) => match[0] === '"' ? match : "");
 }
 function resolveTemplateSpan(table, position, length = 0) {
   const mappings = table.get(position.line);
