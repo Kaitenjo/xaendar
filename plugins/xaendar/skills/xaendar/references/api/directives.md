@@ -96,6 +96,25 @@ The roving tabindex of a composite widget (Angular CDK's `FocusKeyManager`): the
 
 Keeps the focus inside the element while `active` (`true` default; Angular CDK's `cdkTrapFocus`): Tab and Shift+Tab go round its tabbable elements, those components render in their open shadow roots and slots included, as the links and `tabindex` elements of an SVG (tree order, positive `tabindex` order not followed; one radio per group, the checked one), and a focus moving outside is brought back; from a focused element Tab does not reach (a clicked `tabindex="-1"` heading) the browser moves to its neighbours, wrapping only past the ends. Activated, it focuses a microtask later (once the content rendered) the first focusable `[autofocus]` (a `tabindex="-1"` title too), else the first tabbable, else the element (`tabindex="-1"` added if it has none), unless an element inside it holds the focus by then (a panel made modal while the user fills it, a content focusing a field itself): it stays there; deactivated or destroyed, it gives the focus back to the element holding it before when `restoreFocus` (`true`) and it is still connected; the component holding it removed with the DOM APIs (suspended), it is deactivated, and activated again once inserted again. Nested traps: only the innermost active one holds the focus; one deactivated under it leaves it the focus and its restoration, so that closed together, in any order, they give the focus back to the element holding it before the first. Escape is not handled: bind `(keydown.escape)`. Prefer `<dialog>` with `showModal()` for a modal (traps the focus, page inert); use it for drawers, popups, `@@portal` overlays. Browser only.
 
+### rovingFocusHarness, focusTrapHarness (`@xaendar/directives/testing`)
+
+```ts
+import { activeElement, createFixture, focus, press } from '@xaendar/core/testing';
+import { focusTrapHarness, rovingFocusHarness } from '@xaendar/directives/testing';
+
+const tabs = rovingFocusHarness(fixture.query('[role=tablist]')!);   // after await fixture.whenStable()
+await tabs.press('arrowright');
+expect(tabs.active()).toBe(tabs.items()[1]);
+expect(tabs.tabStops()).toEqual([tabs.items()[1]]);
+
+const trap = await focusTrapHarness(fixture.query('[role=dialog]')!);  // once the trap focused its first element
+const [first, , last] = trap.tabbables();
+expect(await trap.shiftTab()).toBe(last);
+expect(await trap.focusOutside(opener)).toBe(first);
+```
+
+The harnesses of the specs, in the secondary entry `@xaendar/directives/testing`, on the helpers of `@xaendar/core/testing` (`press`, `tab`, `focus`, `whenStable`): plain factories whose methods act as the user does then `await whenStable()`, whose reads come from the DOM. `rovingFocusHarness(container): RovingFocusHarness` (throws when `@@rovingFocus` is not applied to the element): `container`, `directive`, `items()` (the descendants matching `items`, disabled, `aria-disabled`, hidden, inert, not shown and nested-group ones left out), `active()` (the item with `tabindex="0"`, `null` for none), `tabStops()` (the matching elements Tab reaches: one while the group works), `focusItem(indexOrItem): Promise<boolean>` (strict `focus`; a `RangeError` for an index with no item), `press(keys): Promise<KeyboardEvent>` (on the focused item, focusing `active()` first when the focus is outside the group, on the container when it holds no item; keys in the syntax of the key filters). Its reads are synchronous: `await fixture.whenStable()` after mounting, the group writing the `tabindex` once its items render. `focusTrapHarness(container): Promise<FocusTrapHarness>` (rejects when `@@focusTrap` is not applied; resolves after `whenStable()`, the trap focusing in a microtask): `container`, `directive`, `isActive()` (the input `active`), `holdsFocus()` (the focus on the container, inside it or in a shadow root inside it), `tabbables()`, `tab()`, `shiftTab()`, `focusOutside(element)`, each resolving to the element holding the focus afterwards (`null` for none). The items of `@@rovingFocus` are in the light tree of its element. In happy-dom `dir="rtl"` does not change the computed `direction`: set `style.direction = 'rtl'` on the container to test the swapped arrows.
+
 ### InnerHtmlDirective (`@@innerHtml`)
 
 ```html

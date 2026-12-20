@@ -1853,6 +1853,12 @@
           "p2": "Activated, it focuses the first element with <code>autofocus</code> (a title with <code>tabindex=\"-1\"</code> too, which Tab does not reach), else the first one Tab reaches, else the element itself; a focus already inside the element stays where it is. Deactivated or destroyed, it gives the focus back to the element holding it before, unless <code>restoreFocus</code> is <code>false</code>. The elements the components render in their shadow roots count: the field of the example is an <code>&lt;ex-focus-field&gt;</code> component, whose <code>&lt;input&gt;</code> lives in its shadow root, where a selector of the page would not find it.",
           "p3": "A <code>&lt;dialog&gt;</code> opened with <code>showModal()</code> already keeps the focus and makes the rest of the page inert: prefer it for a modal dialog. Use <code>@@focusTrap</code> for what is not one: a drawer, a popup, an overlay moved by <code>@@portal</code>."
         },
+        "testing": {
+          "title": "Testing",
+          "p1": "<code>@xaendar/directives/testing</code> gives a harness of each directive, built on the helpers of <code>@xaendar/core/testing</code> (see the <a href=\"/en/tools/testing\">Testing guide</a>). <code>rovingFocusHarness(container)</code> takes the element <code>@@rovingFocus</code> is applied to, and throws when it is not: <code>items()</code> gives the items, <code>active()</code> the one with <code>tabindex=\"0\"</code>, <code>tabStops()</code> the ones Tab stops at, a single one while the group works; <code>focusItem(item)</code> focuses an item, by its index or itself, and <code>press(keys)</code> presses keys on the item holding the focus, focusing the active one first when the focus is outside the group, as Tab would. The spec of the tabs above:",
+          "p2": "<code>focusTrapHarness(container)</code> resolves once the trap focused its first element, which it does a microtask after it starts: <code>tab()</code>, <code>shiftTab()</code> and <code>focusOutside(element)</code> give the element holding the focus afterwards, <code>tabbables()</code> the elements the trap goes round, those of the shadow roots included, <code>holdsFocus()</code> whether the focus is inside, <code>isActive()</code> the input <code>active</code>.",
+          "p3": "Their methods act as the user does, then wait for <code>whenStable()</code>; what they read comes from the DOM (the <code>tabindex</code> written, the element holding the focus), as a test in a browser reads it with <code>toHaveAttribute('tabindex', '0')</code> or <code>toBeFocused()</code>. The items of <code>@@rovingFocus</code> are in the tree of its element, never in the shadow roots of its components. In happy-dom <code>dir=\"rtl\"</code> does not change the <code>direction</code> the group reads to swap the arrows: write <code>style.direction = 'rtl'</code> on the element in the spec."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -1877,7 +1883,9 @@
           "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
           "td4": "Keeps the focus inside the element while active, and gives it back once deactivated.",
           "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
-          "td6": "A native modal: keeps the focus and makes the rest of the page inert."
+          "td6": "A native modal: keeps the focus and makes the rest of the page inert.",
+          "td7": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> of <code>@xaendar/directives/testing</code>",
+          "td8": "Read and drive the group or the trap in a spec, as the user does."
         }
       }
     },
@@ -4651,7 +4659,9 @@
         },
         "directives": {
           "title": "Directives",
-          "p1": "<a href=\"/en/reference/api/core/testing/getDirective\"><code>getDirective(element, Directive)</code></a> reads a directive applied to an element, a host directive or one a template applied, without a <code>@Query.ref</code> written in the component for the test alone; <a href=\"/en/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> returns every one of the class, and <code>fixture.directive(selector, Directive)</code> finds the element in the shadow root first. A spec checks the errors of a <a href=\"/en/patterns/forms\"><code>@@formField</code></a> once the user typed:"
+          "p1": "<a href=\"/en/reference/api/core/testing/getDirective\"><code>getDirective(element, Directive)</code></a> reads a directive applied to an element, a host directive or one a template applied, without a <code>@Query.ref</code> written in the component for the test alone; <a href=\"/en/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> returns every one of the class, and <code>fixture.directive(selector, Directive)</code> finds the element in the shadow root first. A spec checks the errors of a <a href=\"/en/patterns/forms\"><code>@@formField</code></a> once the user typed:",
+          "p2": "The built-in focus directives have harnesses in <code>@xaendar/directives/testing</code>, which act as the user does then wait for <code>whenStable()</code>, and read the DOM. <code>rovingFocusHarness(container)</code> reads the items of <code>@@rovingFocus</code>, the active one and the stops of Tab, and presses keys on them; <code>focusTrapHarness(container)</code> resolves once <code>@@focusTrap</code> focused its first element, and tells where Tab, Shift+Tab and a focus moved outside leave the focus:",
+          "p3": "Both throw for an element their directive is not applied to. The page <a href=\"/en/directives/focus\">Focus management</a> describes each method, with the spec of its tabs."
         },
         "routing": {
           "title": "Routing",
@@ -4724,6 +4734,10 @@
           "input4": "<a href=\"/en/reference/api/core/testing/focus\"><code>focus</code></a>, <a href=\"/en/reference/api/core/testing/activeElement\"><code>activeElement</code></a>, <a href=\"/en/reference/api/core/testing/blur\"><code>blur</code></a>",
           "input5": "Type into a field, pick an option, check a box",
           "input6": "<a href=\"/en/reference/api/core/testing/typeText\"><code>typeText</code></a>, <a href=\"/en/reference/api/core/testing/clearText\"><code>clearText</code></a>, <a href=\"/en/reference/api/core/testing/selectOption\"><code>selectOption</code></a>, <a href=\"/en/reference/api/core/testing/setChecked\"><code>setChecked</code></a>",
+          "dir1": "Read a directive applied to an element",
+          "dir2": "<a href=\"/en/reference/api/core/testing/getDirective\"><code>getDirective</code></a>, <a href=\"/en/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a>, <code>fixture.directive</code>",
+          "dir3": "Drive <code>@@rovingFocus</code> and <code>@@focusTrap</code>",
+          "dir4": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> of <a href=\"/en/directives/focus\"><code>@xaendar/directives/testing</code></a>",
           "td13": "Start the routes as the application does",
           "td14": "<a href=\"/en/reference/api/router/testing/startRouter\"><code>startRouter</code></a>",
           "td15": "Call a guard or a preload alone",

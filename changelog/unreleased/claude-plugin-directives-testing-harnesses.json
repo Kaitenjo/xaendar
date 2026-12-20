@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin tests `@@rovingFocus` and `@@focusTrap` with the harnesses of `@xaendar/directives/testing` (`rovingFocusHarness`, `focusTrapHarness`).",
+  "it": "Il plugin testa `@@rovingFocus` e `@@focusTrap` con gli harness di `@xaendar/directives/testing` (`rovingFocusHarness`, `focusTrapHarness`)."
+}

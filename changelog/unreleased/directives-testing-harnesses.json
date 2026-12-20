@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["directives"],
+  "en": "`@xaendar/directives/testing` gives the harnesses of the focus directives for the specs: `rovingFocusHarness(container)` reads the items of `@@rovingFocus`, the active one (`tabindex=\"0\"`) and the stops of Tab, focuses an item and presses keys as the user does; `focusTrapHarness(container)` resolves once `@@focusTrap` focused its first element, lists the elements it goes round and tells where Tab, Shift+Tab and a focus moved outside leave the focus. Their methods act then wait for `whenStable()`, their reads come from the DOM, and both throw for an element their directive is not applied to.",
+  "it": "`@xaendar/directives/testing` dà gli harness delle direttive del focus per le spec: `rovingFocusHarness(container)` legge le voci di `@@rovingFocus`, quella attiva (`tabindex=\"0\"`) e le fermate di Tab, mette il focus su una voce e preme tasti come l'utente; `focusTrapHarness(container)` si risolve quando `@@focusTrap` ha messo il focus sul suo primo elemento, elenca gli elementi tra cui gira e dice dove lasciano il focus Tab, Shift+Tab e un focus spostato fuori. I loro metodi agiscono e poi attendono `whenStable()`, le loro letture vengono dal DOM, ed entrambi lanciano un errore per un elemento a cui la loro direttiva non è applicata."
+}

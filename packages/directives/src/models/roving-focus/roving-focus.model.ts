@@ -341,12 +341,13 @@ function syncOuterGroups(container: Element): void {
 
 /**
  * Tells whether an item can take the focus: not disabled, hidden or inert, and shown (not `display: none` nor
- * `visibility: hidden`, the browser focusing neither).
+ * `visibility: hidden`, the browser focusing neither). Also read by `rovingFocusHarness` of the testing entry, which
+ * lists the items as the group does.
  *
  * @param item - The item.
  * @returns `true` when the focus can move to it.
  */
-function isAvailable(item: HTMLElement): boolean {
+export function isAvailable(item: HTMLElement): boolean {
   return !isDisabled(item)
     && item.getAttribute('aria-disabled') !== 'true'
     && item.closest('[hidden], [inert]') === null

@@ -26,6 +26,7 @@
       "@xaendar/core/testing": ["../../packages/core/src/testing/index.ts"],
       "@xaendar/di": ["../../packages/di/src/public-api"],
       "@xaendar/directives": ["../../packages/directives/src/public-api"],
+      "@xaendar/directives/testing": ["../../packages/directives/src/testing/index"],
       "@xaendar/forms": ["../../packages/forms/src/public-api"],
       "@xaendar/http": ["../../packages/http/src/public-api"],
       "@xaendar/router": ["../../packages/router/src/public-api"],
