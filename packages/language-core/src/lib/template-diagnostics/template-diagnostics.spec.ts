@@ -847,6 +847,23 @@ describe('getTemplateDiagnostics generic components', () => {
     ]);
   }, TIMEOUT);
 
+  it('infers a const type parameter as the literal of a static value', async () => {
+    project.write('src/link.ts', [
+      'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      'type Absolute<To extends string> = To extends `/${string}` ? To : `"${To}" is not an absolute path`;',
+      '@WebComponent({ selector: \'my-link\', templateUrl: \'./link.html\' })',
+      'export class Link<const To extends string = string> {',
+      '  @Property(null!) accessor to!: InputSignal<Absolute<To>>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Link } from \'./link\';\n<my-link to="/docs"></my-link>\n<my-link to="docs"></my-link>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['to="docs"', 'Type \'"docs"\' does not satisfy the expected type \'"\\"docs\\" is not an absolute path"\'.']
+    ]);
+  }, TIMEOUT);
+
   it('reports an inferred type that does not satisfy the constraint of the type parameter on the tag name', async () => {
     expect(await diagnose(`${imports}<my-grid rows="{ [1, 2] }"></my-grid>`)).toContainEqual(
       ['my-grid', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]

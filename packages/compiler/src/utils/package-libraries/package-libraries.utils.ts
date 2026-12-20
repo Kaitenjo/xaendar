@@ -445,13 +445,14 @@ function findInvalidParts({ parts }: Record<string, unknown>): string | undefine
 }
 
 /**
- * Tells whether a type parameter of a manifest is one Xaendar writes: a name, and whether it has a default type.
+ * Tells whether a type parameter of a manifest is one Xaendar writes: a name, whether it has a default type, and `isConst`
+ * `true` or left out.
  *
  * @param parameter - The type parameter.
  * @returns `true` when it is.
  */
 function isTypeParameter(parameter: unknown): boolean {
-  return isRecord(parameter) && isMemberName(parameter.name) && typeof parameter.hasDefault === 'boolean';
+  return isRecord(parameter) && isMemberName(parameter.name) && typeof parameter.hasDefault === 'boolean' && (parameter.isConst === undefined || parameter.isConst === true);
 }
 
 /**

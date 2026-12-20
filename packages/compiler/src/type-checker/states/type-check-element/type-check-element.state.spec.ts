@@ -1583,11 +1583,11 @@ describe('typeCheckElement generic components', () => {
    * A component whose property `items` and event `picked` are typed through its class instantiated with its type
    * parameters, as the metadata extraction writes them.
    */
-  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean]> = [['T'], ['U']]) => {
+  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean, isConst?: true]> = [['T'], ['U']]) => {
     const instantiated = `${owner}<${typeParameters.map(([name]) => name).join(', ')}>`;
     return {
       ...metadata({ items: new ComponentPropertyMetadata('items', `ReturnType<${instantiated}['items']>`) }, { picked: `${instantiated}['picked']` }),
-      typeParameters: typeParameters.map(([name, hasDefault = false]) => ({ name, hasDefault })),
+      typeParameters: typeParameters.map(([name, hasDefault = false, isConst]) => isConst ? { name, hasDefault, isConst } : { name, hasDefault }),
       modulePath: '/src/my.xd.component.ts'
     } as unknown as ComponentMetadata;
   };
@@ -1609,6 +1609,25 @@ describe('typeCheckElement generic components', () => {
       '    root.onPick($event);',
       '  }',
       '}'
+    ]);
+  });
+
+  it('infers a static value as a string, or as its literal when a type parameter is const', () => {
+    const probe = (component: ComponentMetadata) => text(run('<my-el items="a\'b"></my-el>', component)).slice(0, 5);
+
+    expect(probe(genericComponent())).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe((): string => \'\');'
+    ]);
+    expect(probe(genericComponent([['T', false, true], ['U']]))).toEqual([
+      '{',
+      '  // @ts-ignore',
+      `  function __probe<const P0, P1>(value0: ${owner}<P0, P1>['items']): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe(() => (\'a\\\'b\'));'
     ]);
   });
 

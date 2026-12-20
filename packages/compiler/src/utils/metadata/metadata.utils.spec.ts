@@ -794,12 +794,12 @@ describe('generics', () => {
   it('extracts the type parameters of a generic component, and references its accessors through the class instantiated with them', async () => {
     const metadata = (await extract(`
       @WebComponent({ selector: 'my-el', templateUrl: './t.xaendar' })
-      class MyEl<Item, Key = string> {
+      class MyEl<Item, const Key extends string = string> {
         @Property([]) accessor items!: InputSignal<Item[]>;
       }
     `))?.get('MyEl');
 
-    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true }]);
+    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true, isConst: true }]);
     expect(metadata?.properties.get('items')?.type).toBe('ReturnType<import(\'component\').MyEl<Item, Key>[\'items\']>');
   });
 

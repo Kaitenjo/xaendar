@@ -756,14 +756,17 @@ export async function extractDirectivesMetadataFromSourceFile(sourceFile: Source
  * Extracts the type parameters of the class of a component or of a directive.
  *
  * @param klass - The class declaration.
- * @returns The name of each type parameter and whether it has a default type, `undefined` when the class is not generic.
+ * @returns The name of each type parameter, whether it has a default type and whether it is `const`, `undefined` when the
+ *   class is not generic.
  */
 function extractTypeParameters(klass: ClassDeclarationWithName): ClassTypeParameter[] | undefined {
   if (!klass.typeParameters?.length) {
     return undefined;
   }
 
-  return klass.typeParameters.map(({ name, default: defaultType }) => ({ name: name.text, hasDefault: !!defaultType }));
+  return klass.typeParameters.map(({ name, default: defaultType, modifiers }) => modifiers?.some(({ kind }) => kind === SyntaxKind.ConstKeyword)
+    ? { name: name.text, hasDefault: !!defaultType, isConst: true }
+    : { name: name.text, hasDefault: !!defaultType });
 }
 
 /**

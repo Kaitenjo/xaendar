@@ -29365,7 +29365,7 @@ function findInvalidParts({ parts }) {
   return void 0;
 }
 function isTypeParameter(parameter) {
-  return isRecord(parameter) && isMemberName(parameter.name) && typeof parameter.hasDefault === "boolean";
+  return isRecord(parameter) && isMemberName(parameter.name) && typeof parameter.hasDefault === "boolean" && (parameter.isConst === void 0 || parameter.isConst === true);
 }
 function isName(name) {
   return typeof name === "string" && name !== "" && findForbiddenNameChar(name) === -1;
@@ -29850,7 +29850,7 @@ function extractTypeParameters(klass) {
   if (!klass.typeParameters?.length) {
     return void 0;
   }
-  return klass.typeParameters.map(({ name, default: defaultType }) => ({ name: name.text, hasDefault: !!defaultType }));
+  return klass.typeParameters.map(({ name, default: defaultType, modifiers }) => modifiers?.some(({ kind }) => kind === import_typescript20.SyntaxKind.ConstKeyword) ? { name: name.text, hasDefault: !!defaultType, isConst: true } : { name: name.text, hasDefault: !!defaultType });
 }
 function extractBindingsMetadata(klass, sourceFile, kind, compilerOptions, onConflict) {
   const accessorOwner = getAccessorOwnerType(klass, sourceFile);
@@ -31116,7 +31116,9 @@ function instantiateTypeParameters(metadata, typeArguments, attributes, ownerSpa
   return { metadata: withOwnerType(metadata, generic, instanceName), declarations: [...probe, line(`type ${instanceName} = `, mapped(instance, ownerSpan), ";")] };
 }
 function inferTypeParameters(metadata, base, attributes, context, suffix = "") {
-  const names = metadata.typeParameters.map((_2, index) => `P${index}`);
+  const typeParameters = metadata.typeParameters;
+  const names = typeParameters.map((_2, index) => `P${index}`);
+  const literals = typeParameters.some(({ isConst }) => isConst);
   const owner = `${base}<${names.join(", ")}>`;
   const parameters = new Array();
   const values = new Array();
@@ -31131,7 +31133,7 @@ function inferTypeParameters(metadata, base, attributes, context, suffix = "") {
       if (typeof value === "object") {
         values.push("() => (", mappedInterpolation(value, context), ")");
       } else {
-        values.push("(): string => ''");
+        values.push(literals ? `() => (${toStringLiteral(value)})` : "(): string => ''");
       }
     }
   }
@@ -31140,7 +31142,7 @@ function inferTypeParameters(metadata, base, attributes, context, suffix = "") {
   }
   return [
     plain("// @ts-ignore"),
-    plain(`function ${PROBE}${suffix}<${names.join(", ")}>(${parameters.join(", ")}): [${names.join(", ")}] { return null!; }`),
+    plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst }, index) => `${isConst ? "const " : ""}${names[index]}`).join(", ")}>(${parameters.join(", ")}): [${names.join(", ")}] { return null!; }`),
     plain("// @ts-ignore"),
     line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ");"),
     plain(`type ${PROBED}${suffix} = typeof ${PROBED_VALUE}${suffix};`)

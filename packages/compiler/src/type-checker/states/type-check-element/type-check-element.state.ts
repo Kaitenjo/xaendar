@@ -685,7 +685,10 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
  * @returns The lines declaring `Probed`, the tuple of the inferred types, `undefined` if no property bound can infer one.
  */
 function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: string, attributes: AttributeNode[], context: TypeCheckContext, suffix = ''): Line[] | undefined {
-  const names = metadata.typeParameters!.map((_, index) => `P${index}`);
+  const typeParameters = metadata.typeParameters!;
+  const names = typeParameters.map((_, index) => `P${index}`);
+  // A `const` type parameter infers the literal of a static value, which the others would widen to `string` anyway
+  const literals = typeParameters.some(({ isConst }) => isConst);
   const owner = `${base}<${names.join(', ')}>`;
   const parameters = new Array<string>();
   const values = new Array<LinePart>();
@@ -703,7 +706,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
       if (typeof value === 'object') {
         values.push('() => (', mappedInterpolation(value, context), ')');
       } else {
-        values.push('(): string => \'\'');
+        values.push(literals ? `() => (${toStringLiteral(value)})` : '(): string => \'\'');
       }
     }
   }
@@ -714,7 +717,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
 
   return [
     plain('// @ts-ignore'),
-    plain(`function ${PROBE}${suffix}<${names.join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
+    plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst }, index) => `${isConst ? 'const ' : ''}${names[index]}`).join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
     plain('// @ts-ignore'),
     line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ');'),
     plain(`type ${PROBED}${suffix} = typeof ${PROBED_VALUE}${suffix};`)

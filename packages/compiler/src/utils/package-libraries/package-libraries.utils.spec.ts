@@ -237,6 +237,7 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['type-parameters', { card: { typeParameters: 'T' } }, `${card} has type parameters that are not a list of names`],
     ['type-parameter', { card: { typeParameters: [1] } }, `${card} has type parameters that are not a list of names`],
     ['type-parameter-name', { card: { typeParameters: [{ name: '1T', hasDefault: false }] } }, `${card} has type parameters that are not a list of names`],
+    ['type-parameter-const', { card: { typeParameters: [{ name: 'T', hasDefault: false, isConst: false }] } }, `${card} has type parameters that are not a list of names`],
     ['type-parameter-default', { card: { typeParameters: [{ name: 'T' }] } }, `${card} has type parameters that are not a list of names`],
     ['server', { card: { ssr: 'client' } }, `${card} renders on the server otherwise than with render: false`],
     ['server-render', { card: { ssr: { render: true } } }, `${card} renders on the server otherwise than with render: false`],
@@ -267,7 +268,7 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     const card = {
       className: 'Città',
       extends: 'button',
-      typeParameters: [{ name: 'T', hasDefault: true }],
+      typeParameters: [{ name: 'T', hasDefault: true }, { name: 'U', hasDefault: true, isConst: true }],
       inputs: [{ name: 'via', property: 'città', type: 'string', required: true, exposed: true, attribute: 'via' }, { name: 'default', type: 'boolean' }],
       contentTemplates: [{ name: 'riga', type: '[]', kind: 'optional' }],
       ssr: { render: false, hydrate: 'idle' },
