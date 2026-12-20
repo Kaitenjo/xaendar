@@ -1,4 +1,4 @@
-import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE } from '@xaendar/core';
+import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS } from '@xaendar/core';
 import type { HydrationMismatch } from '../types/hydration-mismatch.type';
 import type { HydrationReport } from '../types/hydration-report.type';
 import { isMarker } from './render-fixture';
@@ -13,6 +13,23 @@ const WARNING_PREFIX = 'Xaendar: the server rendered';
  * The attributes the server writes for the browser, which removes them as it hydrates.
  */
 const SERVER_ATTRIBUTES: ReadonlySet<string> = new Set([_SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _CLIENT_ATTRIBUTE, _SCOPE_ATTRIBUTE]);
+
+/**
+ * The markers of the blocks replacing by design the `@placeholder` the server rendered with what only the browser
+ * renders: `@client` as it hydrates, `@defer` once a trigger fires.
+ */
+const SWAPPING_BLOCKS: readonly string[] = [_SSR_MARKERS.client, _SSR_MARKERS.defer];
+
+/**
+ * The blocks of the server replacing their `@placeholder` (see {@link SWAPPING_BLOCKS}), found in the trees observed
+ * at the start: the nodes the server rendered in them, and each block by the marker opening it, with the node holding
+ * it and the marker closing it, before which the browser inserts its parts, `null` for the last block of its parent,
+ * which has none and appends them.
+ */
+interface SwappingBlocks {
+  readonly nodes: Set<Node>;
+  readonly blocks: Map<Comment, { readonly parent: Node, readonly end: Node | null }>;
+}
 
 /**
  * What a tree is observed for: every node inserted or removed, attribute and text written, with the values before.
@@ -31,7 +48,10 @@ const OBSERVED: MutationObserverInit = { childList: true, subtree: true, attribu
  *
  * The comments marking the dynamic parts, the `<style>` elements of the server at the start of the shadow roots and the
  * attributes `data-xd-*` the browser removes, and the empty texts it creates (an interpolation the server rendered
- * empty), are left out: they are what any hydration does. The inline style the server moved into a rule of its
+ * empty), are left out: they are what any hydration does. So is the `@placeholder` of a `@client`, or of a `@defer`
+ * whose trigger fires, replaced by the nodes the block inserts before the marker closing it, or at the end of its
+ * parent for the last one: what is written in an adopted `@placeholder` before it goes is still compared, and the
+ * warnings tell the one the browser renders other than the server. The inline style the server moved into a rule of its
  * `<style data-xd-style>` is compared as any attribute, its value on the server being the declarations of the rule:
  * only the browser writing them back in the element is left out. Each tree is observed with the shadow roots it holds,
  * at any depth, attached when it starts: insert the HTML with `loadServerHtml` first.
@@ -53,8 +73,9 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
   const observer = new MutationObserver(taken => records.push(...taken));
   const attributes = new Map<Element, Map<string, string>>();
   const styled = new Map<Element, HTMLStyleElement | null>();
+  const blocks: SwappingBlocks = { nodes: new Set(), blocks: new Map() };
   for (let i = 0; i < roots.length; i++) {
-    observeTree(observer, roots[i], attributes, styled);
+    observeTree(observer, roots[i], attributes, styled, blocks);
   }
 
   const warnings = new Array<string>();
@@ -107,7 +128,7 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
 
       window.removeEventListener('error', onError);
       readServerStyles(attributes, styled);
-      report = { mismatches: [...warnings.map(message => ({ kind: 'warning', message }) as const), ...findMismatches(records, attributes)], errors };
+      report = { mismatches: [...warnings.map(message => ({ kind: 'warning', message }) as const), ...findMismatches(records, attributes, blocks)], errors };
     }
 
     return report;
@@ -125,9 +146,11 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
  * @param attributes - Receives the attributes of each element, by name.
  * @param styled - Receives the elements whose inline style the server moved, with the `<style>` holding their rule,
  *   `null` when it is not found yet.
+ * @param blocks - Receives the blocks replacing their `@placeholder`.
  */
-function observeTree(observer: MutationObserver, root: Node, attributes: Map<Element, Map<string, string>>, styled: Map<Element, HTMLStyleElement | null>): void {
+function observeTree(observer: MutationObserver, root: Node, attributes: Map<Element, Map<string, string>>, styled: Map<Element, HTMLStyleElement | null>, blocks: SwappingBlocks): void {
   observer.observe(root, OBSERVED);
+  findSwappingBlocks(root, blocks);
   const elements = root.nodeType === Node.ELEMENT_NODE ? [root as Element, ...Array.from((root as Element).querySelectorAll('*'))] : Array.from((root as ParentNode).querySelectorAll('*'));
   for (let i = 0; i < elements.length; i++) {
     const element = elements[i];
@@ -138,8 +161,44 @@ function observeTree(observer: MutationObserver, root: Node, attributes: Map<Ele
     }
 
     if (element.shadowRoot) {
-      observeTree(observer, element.shadowRoot, attributes, styled);
+      observeTree(observer, element.shadowRoot, attributes, styled, blocks);
     }
+  }
+}
+
+/**
+ * Finds the blocks of a tree replacing their `@placeholder` (see {@link SWAPPING_BLOCKS}), the shadow roots it holds
+ * left out: each one from the marker opening it to the one closing it, skipping the blocks of the same kind it holds,
+ * as the hydration does (`ClaimNodes` of `@xaendar/core`), or to the end of its parent for the last one.
+ *
+ * @param root - The root of the tree.
+ * @param blocks - Receives the blocks.
+ */
+function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  for (let open = walker.nextNode(); open; open = walker.nextNode()) {
+    const kind = (open as Comment).data;
+    if (!SWAPPING_BLOCKS.includes(kind)) {
+      continue;
+    }
+
+    let end: Node | null = null;
+    let depth = 0;
+    for (let node = open.nextSibling; node; node = node.nextSibling) {
+      const data = node.nodeType === Node.COMMENT_NODE ? (node as Comment).data : null;
+      if (data === `/${kind}` && !depth--) {
+        end = node;
+        break;
+      }
+
+      if (data === kind) {
+        depth++;
+      }
+
+      blocks.nodes.add(node);
+    }
+
+    blocks.blocks.set(open as Comment, { parent: open.parentNode!, end });
   }
 }
 
@@ -213,6 +272,68 @@ function isSameStyle(first: string | null, second: string | null, scratch: HTMLE
 }
 
 /**
+ * Tells whether what is written in a node, or the node itself, is still rendered once the hydration is over: a node
+ * connected, or inside a node the server rendered in a block replacing its `@placeholder`, which the browser adopted
+ * and removed then, through the shadow roots.
+ *
+ * @param node - The node.
+ * @param blockNodes - The nodes the server rendered in the blocks replacing their `@placeholder`.
+ * @returns `true` when the node is connected, or inside a node of such a block.
+ */
+function isRendered(node: Node, blockNodes: ReadonlySet<Node>): boolean {
+  if (node.isConnected) {
+    return true;
+  }
+
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current instanceof ShadowRoot ? current.host : null)) {
+    if (blockNodes.has(current)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Finds the nodes the blocks replacing their `@placeholder` inserted in its place once the hydration is over: the ones
+ * right before the marker closing a block, or at the end of the parent of the last one, inserted after the hydration
+ * removed the marker opening it. The records tell neither where a node was inserted (happy-dom gives no siblings) nor
+ * by what: a node inserted earlier there (a text the server rendered empty) is told apart by the order of the records,
+ * which is the one of the mutations in a tree.
+ *
+ * @param records - The mutations.
+ * @param blocks - The blocks replacing their `@placeholder`.
+ * @returns The nodes the blocks inserted, the ones of their parts and of the blocks these hold.
+ */
+function findBlockParts(records: readonly MutationRecord[], blocks: SwappingBlocks): Set<Node> {
+  // The index of the last record inserting each node, and of the one removing each marker opening a block
+  const inserted = new Map<Node, number>();
+  const opened = new Map<Node, number>();
+  for (let i = 0; i < records.length; i++) {
+    const { type, addedNodes, removedNodes } = records[i];
+    if (type === 'childList') {
+      addedNodes.forEach(node => inserted.set(node, i));
+      removedNodes.forEach(node => opened.set(node, i));
+    }
+  }
+
+  const parts = new Set<Node>();
+  for (const [open, { parent, end }] of blocks.blocks) {
+    const removal = opened.get(open);
+    // Not adopted, or its end removed: the warnings tell it
+    if (removal === undefined || end && end.parentNode !== parent) {
+      continue;
+    }
+
+    for (let node = end ? end.previousSibling : parent.lastChild; node && (inserted.get(node) ?? -1) > removal; node = node.previousSibling) {
+      parts.add(node);
+    }
+  }
+
+  return parts;
+}
+
+/**
  * Tells whether a node is one the browser inserted, or inside one: what is written there is part of its creation.
  *
  * @param node - The node.
@@ -247,14 +368,16 @@ function isServerNode(node: Node, record: MutationRecord): boolean {
 
 /**
  * Lists the differences the mutations of a hydration tell (see {@link observeHydration}): the nodes inserted and
- * removed in the order they were (in each tree observed: happy-dom gives the records tree by tree), then the texts and the attributes whose value differs from the one of the server
- * once the hydration is over, in the order they were first written.
+ * removed in the order they were (in each tree observed: happy-dom gives the records tree by tree), then the texts and
+ * the attributes whose value differs from the one of the server once the hydration is over, in the order they were
+ * first written. The nodes a block replacing its `@placeholder` removes and inserts in its place are left out.
  *
  * @param records - The mutations.
  * @param server - The attributes of the server of each element observed, by name.
+ * @param blocks - The blocks replacing their `@placeholder`.
  * @returns The differences.
  */
-function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<Element, ReadonlyMap<string, string>>): HydrationMismatch[] {
+function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<Element, ReadonlyMap<string, string>>, blocks: SwappingBlocks): HydrationMismatch[] {
   const added = new Set<Node>();
   for (let i = 0; i < records.length; i++) {
     const { type, addedNodes } = records[i];
@@ -262,6 +385,10 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
       addedNodes.forEach(node => added.add(node));
     }
   }
+
+  const swapped = findBlockParts(records, blocks);
+
+  const blockNodes = blocks.nodes;
 
   const nodes = new Array<HydrationMismatch>();
   // The value of the server of each text written, the first old value recorded, and the names of the attributes written
@@ -293,21 +420,21 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
     } else {
       record.addedNodes.forEach(node => {
         // An interpolation the server rendered empty has no node in the HTML; one created and removed since changes nothing
-        if (node.isConnected && (node.nodeType !== Node.TEXT_NODE || (node as Text).data !== '')) {
+        if (!swapped.has(node) && isRendered(node, blockNodes) && (node.nodeType !== Node.TEXT_NODE || (node as Text).data !== '')) {
           nodes.push({ kind: 'created', node, parent: target });
         }
       });
       record.removedNodes.forEach(node => {
-        if (!added.has(node) && !isServerNode(node, record)) {
+        if (!added.has(node) && !blockNodes.has(node) && !isServerNode(node, record)) {
           nodes.push({ kind: 'removed', node, parent: target });
         }
       });
     }
   }
 
-  // A node removed since is told by its removal
+  // A node removed since is told by its removal, but a node of an adopted `@placeholder`
   for (const [node, server] of texts) {
-    if (node.isConnected && node.data !== server) {
+    if (isRendered(node, blockNodes) && node.data !== server) {
       nodes.push({ kind: 'text', node, server, browser: node.data });
     }
   }
@@ -318,7 +445,7 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
     for (const name of written) {
       const value = server.get(element)!.get(name) ?? null;
       const browser = element.getAttribute(name);
-      if (element.isConnected && (name === 'style' ? !isSameStyle(value, browser, scratch) : browser !== value)) {
+      if (isRendered(element, blockNodes) && (name === 'style' ? !isSameStyle(value, browser, scratch) : browser !== value)) {
         nodes.push({ kind: 'attribute', element, name, server: value, browser });
       }
     }

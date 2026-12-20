@@ -23,7 +23,9 @@ import { observeHydration } from './observe-hydration';
  * are not the ones the hydration finds, which come from the root of the document of the test, as in a browser).
  *
  * Only the hydration at load is observed: a component or a `@hydrate` waiting for a trigger is left as the server
- * rendered it, and the events recorded before the hydration are not replayed.
+ * rendered it, and the events recorded before the hydration are not replayed. A `@client`, or a `@defer` whose trigger
+ * fires meanwhile (`idle`), replacing the `@placeholder` of the server with its content is no difference: what the
+ * browser writes in an adopted `@placeholder` before it goes, and the warnings of one it renders otherwise, are.
  *
  * @example
  * ```ts

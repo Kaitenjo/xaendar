@@ -206,6 +206,53 @@ describe('hydrateFixture', () => {
     ].join('\n'));
   });
 
+  it('hydrates without differences the @client and @defer blocks replacing the @placeholder of the server, the last of the shadow root and the ones before a node', async () => {
+    /**
+     * A page rendering parts only in the browser, a @defer waiting for the browser to be idle.
+     */
+    class Deferring extends CustomElement {
+      public readonly ready = true;
+    }
+    const { Class } = await define(Deferring, [
+      '<p>a</p>@client {<b>client</b>@if (ready) {<i>if</i>}} @placeholder {<i>wait</i>}<hr />',
+      '@defer {<u>content</u>@client {<s>nested</s>}} @placeholder {<em>later</em>}<br />',
+      '@client {<kbd>last</kbd>} @placeholder {<small>wait</small>}'
+    ].join(''));
+
+    const fixture = await hydrateFixture(Class);
+
+    expect(fixture.serverHtml).toContain('<!--xd-c--><i>wait</i><!--/xd-c--><hr>');
+    expect(fixture.report).toEqual({ mismatches: [], errors: [] });
+    expect(fixture.element.shadowRoot!.textContent).toBe('aclientifcontentnestedlast');
+  });
+
+  it('rejects with what the server renders other than the browser in and around a @defer, its @placeholder replaced since', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    /**
+     * A page rendering another text and another @placeholder at each render: the server renders first.
+     */
+    class Drifting extends CustomElement {
+      public static renders = 0;
+      public readonly render = ++Drifting.renders;
+    }
+    const { Class, tag } = await define(Drifting, [
+      '@defer {<b>content</b>} @placeholder {<i title="{ render }">{ render }</i>@if (render === 1) {<s>server</s>}}',
+      '<p>{ render }</p>@client {<kbd>client</kbd>}'
+    ].join(''));
+
+    const failure = hydrateFixture(Class);
+
+    await expect(failure).rejects.toThrow([
+      `<${tag}> hydrated other than the server rendered it:`,
+      `- Xaendar: the server rendered in <${tag}> <!--xd-if:0--> where the browser renders <!--xd-if-->, which it renders again`,
+      '- the text "1" of the server written as "2" in <i>',
+      `- the text "1" of the server written as "2" in <p> in the shadow root of <${tag}>`,
+      '- the attribute title of <i>: "1" on the server, "2" in the browser'
+    ].join('\n'));
+    warn.mockRestore();
+  });
+
   it('only reports the differences when asked', async () => {
     /**
      * A component rendering another text at each render.

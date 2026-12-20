@@ -10,7 +10,9 @@
  * - `removed`: a node of the server the browser removed.
  *
  * The comments marking the dynamic parts, the `<style>` of the server and its attributes `data-xd-*`, which the browser
- * removes, and the empty texts it creates, are not differences. The inline style the server moved into a rule of its
+ * removes, and the empty texts it creates, are not differences, nor the `@placeholder` of a `@client`, or of a `@defer`
+ * whose trigger fires, replaced by the nodes of the block: a text or an attribute written in an adopted `@placeholder`
+ * before it goes still is. The inline style the server moved into a rule of its
  * `<style data-xd-style>` is an attribute as any other, its value on the server being the declarations of the rule:
  * the browser writing them back in the element is no difference.
  */

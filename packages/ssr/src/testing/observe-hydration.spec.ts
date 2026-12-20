@@ -178,6 +178,73 @@ describe('observeHydration', () => {
     ]));
   });
 
+  it('leaves out the @placeholder a @client or a @defer replaces with its parts, still comparing what was written in it and in its shadow roots', () => {
+    const { root } = host([
+      '<p>a</p><!--xd-d--><i title="t">wait</i><!--xd-d--><u>inner</u><!--/xd-d--><!--/xd-d--><hr>',
+      '<!--xd-c--><s>wait</s><x-inner><template shadowrootmode="open"><em>e</em></template></x-inner>'
+    ].join(''));
+    const report = observeHydration(root);
+    const [paragraph, italic, hr, struck] = Array.from(root.querySelectorAll('p, i, hr, s')) as HTMLElement[];
+    const inner = root.querySelector('x-inner')!;
+    const close = Array.from(root.childNodes).findLast(node => (node as Comment).data === '/xd-d')!;
+
+    // What the browser writes in an adopted @placeholder, then in the shadow root of a component it holds, before it goes
+    italic.setAttribute('title', 'u');
+    (italic.firstChild as Text).data = 'later';
+    (inner.shadowRoot!.querySelector('em')!.firstChild as Text).data = 'f';
+    for (const node of Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE && node !== close)) {
+      node.remove();
+    }
+
+    italic.remove();
+    root.querySelector('u')!.remove();
+    struck.remove();
+    inner.remove();
+    // The parts of the blocks: a node, a block it holds and the node of that block, then the last block of the shadow root
+    const bold = root.insertBefore(document.createElement('b'), close);
+    bold.append('content');
+    const anchor = root.insertBefore(document.createComment(''), close);
+    root.insertBefore(document.createElement('em'), anchor);
+    root.append(document.createElement('b'));
+    // What differs outside the blocks
+    const extra = root.insertBefore(document.createElement('kbd'), hr);
+    const rule = hr.appendChild(document.createElement('wbr'));
+    (paragraph.firstChild as Text).data = 'b';
+    paragraph.remove();
+
+    expect(report().mismatches).toEqual([
+      { kind: 'created', node: extra, parent: root },
+      { kind: 'created', node: rule, parent: hr },
+      { kind: 'removed', node: paragraph, parent: root },
+      { kind: 'text', node: italic.firstChild, server: 'wait', browser: 'later' },
+      { kind: 'text', node: inner.shadowRoot!.querySelector('em')!.firstChild, server: 'e', browser: 'f' },
+      { kind: 'attribute', element: italic, name: 'title', server: 't', browser: 'u' }
+    ]);
+  });
+
+  it('reports the nodes inserted where a block was not adopted, or lost its end, and the ones inserted before the hydration removed the marker opening it', () => {
+    const { root } = host('<!--xd-c--><i>a</i><!--/xd-c--><!--xd-d--><s>b</s><!--/xd-d--><!----><!--xd-c--><em>c</em>');
+    const report = observeHydration(root);
+    const [notAdopted, , opened, ended, separator, last] = Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE);
+
+    const missed = root.insertBefore(document.createElement('b'), notAdopted.nextSibling!.nextSibling);
+    opened.remove();
+    ended.remove();
+    const unanchored = root.insertBefore(document.createElement('u'), separator);
+    // A text the server rendered empty, then the last block adopted and replaced
+    const text = root.insertBefore(document.createTextNode('x'), last);
+    separator.remove();
+    last.remove();
+    root.querySelector('em')!.remove();
+    root.append(document.createElement('b'));
+
+    expect(report().mismatches).toEqual([
+      { kind: 'created', node: missed, parent: root },
+      { kind: 'created', node: unanchored, parent: root },
+      { kind: 'created', node: text, parent: root }
+    ]);
+  });
+
   it('reports a <style> removed after the start of a shadow root, and one removed from an element', () => {
     const { root } = host('<p><style>p</style></p><style>late</style>');
     const report = observeHydration(root);
