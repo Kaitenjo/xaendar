@@ -28,6 +28,27 @@ describe('holdsFocus', () => {
     outside.focus();
     expect(holdsFocus(container)).toBe(false);
   });
+
+  it('tells the focus on an element projected into a slot of the element', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const container = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    container.appendChild(document.createElement('slot'));
+    const projected = host.appendChild(document.createElement('button'));
+
+    projected.focus();
+    expect(holdsFocus(container)).toBe(true);
+    expect(holdsFocus(host)).toBe(true);
+  });
+
+  it('climbs past a host assigning the focused element to none of its slots', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const host = container.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' });
+    const child = host.appendChild(document.createElement('button'));
+
+    child.focus();
+    expect(holdsFocus(container)).toBe(true);
+  });
 });
 
 describe('focusedElement', () => {

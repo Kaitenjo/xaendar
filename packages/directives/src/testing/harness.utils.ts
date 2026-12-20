@@ -25,19 +25,32 @@ export function requireDirective<D extends CustomDirective>(element: Element, Di
 
 /**
  * Tells whether the focus is inside an element, as the user sees it: on the element itself, on one of its descendants,
- * or inside the shadow root of one of them, through the hosts holding the element focused.
+ * on an element projected into one of its slots, or inside the shadow root of one of them, through the slots and the
+ * hosts holding the element focused.
  *
  * @param element - The element.
  * @returns `true` when the element, or an element inside it, holds the focus.
  */
 export function holdsFocus(element: Element): boolean {
-  for (let node = activeElement(); node; node = node.parentElement ?? (node.getRootNode() as Partial<ShadowRoot>).host ?? null) {
+  for (let node = activeElement(); node; node = slotOf(node) ?? node.parentElement ?? (node.getRootNode() as Partial<ShadowRoot>).host ?? null) {
     if (node === element) {
       return true;
     }
   }
 
   return false;
+}
+
+/**
+ * Gives the slot of its parent's shadow root an element is assigned to, looked up among the slots since happy-dom
+ * has no `assignedSlot`.
+ *
+ * @param element - The element.
+ * @returns The slot, or `null` when the parent has no shadow root or assigns the element to none of its slots.
+ */
+function slotOf(element: Element): HTMLSlotElement | null {
+  const root = element.parentElement?.shadowRoot;
+  return root ? Array.from(root.querySelectorAll('slot')).find(slot => slot.assignedElements().includes(element)) ?? null : null;
 }
 
 /**
