@@ -642,6 +642,39 @@ defineRouterOutlet();
 };
 
 /**
+ * The snippet `main.ts` of a router giving a route its providers, shown by the API reference of router and the router
+ * pattern.
+ */
+export const ROUTE_PROVIDERS: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { type CanActivate, defineRouterOutlet, defineRoutes, provideRouter, withGuards, withRouteProviders } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { AdminStore } from './app/admin/admin.store';
+
+// The guard of the route reads its providers: the same AdminStore its pages inject
+const loaded: CanActivate = async ({ inject }) => {
+  await inject(AdminStore).load();
+  return true;
+};
+
+const routes = defineRoutes([
+  // One AdminStore while the path stays below /admin, disposed of once a page out of it is shown
+  { path: 'admin', providers: [AdminStore], canActivate: [loaded], children: [
+    { path: 'users', load: () => import('./app/admin/users-page.xd.component').then(module => module.UsersPageComponent) },
+    { path: 'settings', load: () => import('./app/admin/settings-page.xd.component').then(module => module.SettingsPageComponent) }
+  ] }
+]);
+
+loadSignals();
+await provideRoot(provideRouter(routes, withGuards(), withRouteProviders()));
+defineRouterOutlet();
+
+// In UsersPageComponent and SettingsPageComponent: @Inject(AdminStore) public accessor store!: AdminStore;`
+};
+
+/**
  * The snippet `app.xd.component.ts` showing the navigation in progress, shown by the API reference of router.
  */
 export const PROGRESS: SourceFile = {

@@ -1,5 +1,5 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import { INITIAL_STATE, type Preloaded, type Router, type Run } from '../../models/router/router.model';
+import { INITIAL_STATE, type Router, type Run } from '../../models/router/router.model';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 
@@ -14,7 +14,7 @@ function caching(Base: typeof Router): typeof Router {
     /**
      * The values of the routes declaring `preloadKeep`, by the `id` of the history entry that showed them.
      */
-    private readonly _history = new Map<string, Preloaded>();
+    private readonly _history = new Map<string, Map<RouteRecord, Readonly<Record<string, unknown>>>>();
 
     /**
      * When each object of values was first kept (`performance.now()`): a value kept from the page shown keeps it.
@@ -77,6 +77,27 @@ function caching(Base: typeof Router): typeof Router {
         this._history.set(entry.id, kept);
       } else {
         this._history.delete(entry.id);
+      }
+    }
+
+    /**
+     * Forgets, in every entry, the values of a route and of the routes nested in it: their preloads read the values of
+     * the route, disposed of (see `withRouteProviders()`).
+     *
+     * @param record - The record of the route.
+     */
+    protected override _forget(record: RouteRecord): void {
+      for (const kept of this._history.values()) {
+        for (const one of kept.keys()) {
+          let above: RouteRecord | undefined = one;
+          while (above && above !== record) {
+            above = above.parent;
+          }
+
+          if (above) {
+            kept.delete(one);
+          }
+        }
       }
     }
 

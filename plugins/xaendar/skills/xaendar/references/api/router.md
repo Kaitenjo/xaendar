@@ -13,6 +13,7 @@ type ViewRoute = {
   readonly component?: CustomElementConstructor;
   readonly load?: () => Promise<CustomElementConstructor>;
   readonly children?: readonly Route[];
+  readonly providers?: readonly Provider[];               // with withRouteProviders(): services of @xaendar/di for its element, its nested routes, its guards and preloads, disposed of once the route is left
   readonly canMatch?: readonly CanMatch[];
   readonly canActivate?: readonly CanActivate[];
   readonly canDeactivate?: readonly CanDeactivate[];
@@ -29,7 +30,7 @@ type ViewRoute = {
 type RedirectRoute = {
   readonly path: string;
   readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
-  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload, preloadOn, preloadKeep, errorComponent, title, meta: never
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, providers, canActivate, canDeactivate, preload, preloadOn, preloadKeep, errorComponent, title, meta: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
@@ -103,7 +104,7 @@ type GuardContext<Path extends string = string, FromPath extends string = string
   readonly from: { readonly url: string; readonly path: string; readonly params: RouteParams<FromPath> };
   readonly navigationType: NavigationType | 'initial';     // 'initial' for the URL the page opens on
   readonly route: Route;                                   // the route the guard is declared on
-  readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers
+  readonly inject: GuardInject;                            // inject(Token, { optional?, merge? }): the root's providers (with withRouteProviders(), the route's and the routes' above first)
   readonly signal: AbortSignal;                            // aborted when a newer navigation supersedes this one
   readonly matches: readonly Route[];                      // the routes the destination matches, outermost first (a canMatch: down to its route): a layout's guard reads the meta of the pages below
   readonly request: Request | undefined;                   // on the server, the request rendered (renderPage's options.request); undefined in the browser
@@ -118,7 +119,7 @@ Guards are plain functions in arrays on the routes: no classes, no DI decorators
 - `canDeactivate(element, context)`: called for the routes the navigation leaves, the innermost first, with the element the outlet shows for the route (`undefined` for a route showing none, or not shown yet). Type it for its page (`CanDeactivate<EditorPage>`): it is accepted in the table.
 - Order: `canMatch` during the match, then `canDeactivate` of the routes left, then `canActivate` of the routes entered. A change of the query or the fragment alone calls no guard; `force: true` and reloads call every guard again (the routes left and entered being all of them).
 - A redirect is guarded again as a navigation of its own, up to 10 redirects: then `navigate` rejects with an `Error` naming the chain. A guard's target string drops the `data` of the navigation; `RedirectCommand.options.data` sets it. The redirect replaces the history entry when `options.replace` asks for it, or the navigation guarded did.
-- `context.inject(Token, { optional?, merge? })` injects the values of the root (`provideRoot`) only, at any time, after an `await` too. Never call `inject(token)` of `@xaendar/di` in a guard (it throws: it works only while a provider creates a value), and never expect the providers of an element (`@Provide`): the router, not an element, calls the guard.
+- `context.inject(Token, { optional?, merge? })` injects the values of the root (`provideRoot`), at any time, after an `await` too; with `withRouteProviders()`, first the `providers` of the route and of the routes above (a `canMatch` guard: the routes above only; see Route providers). Never call `inject(token)` of `@xaendar/di` in a guard (it throws: it works only while a provider creates a value), and never expect the providers of an element (`@Provide`): the router, not an element, calls the guard.
 - On the server `context.request` is the Fetch `Request` being rendered (cookies, headers), when the entry gives it to `renderPage` (`{ url, request, signal }`, as the generated `entry-server.ts` does); `undefined` in the browser. Read what depends on the request from it, never from a root provider: on a server `provideRoot` runs once per process, so a root value is shared by every request.
 - A redirect out of the application is the command `{ url }` (`ExternalRedirect`: an absolute `http:`/`https:` URL, an identity provider, a path the server answers written with its origin), never a string nor a `path`, which stay paths of the application whatever they hold (a `returnTo` taken from the query is no open redirect). The server answers the redirection; the browser navigates the document there and `navigate` resolves `'redirected'`; another URL fails the navigation with a `TypeError`. `status` (of a command, of a `redirectTo` route: `{ path: 'old', redirectTo: '/new', status: 301 }`) is the status of the server's response, 302 by default; several redirects in a row keep one only when they all ask for the same.
 - On the server `context.response` is the response of the page, one `PageResponse` shared by every guard and preload of the navigation: `response?.headers.append('Set-Cookie', …)`, `.set('Vary', 'Cookie')`, `response.status = 410` before `throw notFound()`. Its headers are sent with whatever is answered (page, error page, redirect, navigation refused; not when an error has no error page to show it: the rendering rejects and the server answers its own 500), over the routes' `headers` and under the ones the entry wrote on the page; each `Set-Cookie` is its own header (`RenderedPage.headers` is `Record<string, string | string[]>`: with a Fetch `Response`, `append` each value of an array). Its `status` wins over the router's (route `status`, 404/500, 403), never over the entry's nor over a redirect's, which its `RedirectCommand` or its `redirectTo` route gives (`status`). Always test it: `undefined` in the browser.
@@ -198,11 +199,12 @@ withHead(head: (context: HeadContext) => PageHead | undefined, options?: { origi
 withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature // every navigation, or only the ones asking (onDemand)
 withChunkReload(): RouterFeature                              // a lazy route failing to load (a deployment removed its file) loads the document at the destination; not for the first URL nor offline
 withPreloadCache(): RouterFeature                             // with withGuards(): the values of the routes declaring preloadKeep reused by back/forward to their history entry (see Preloads)
+withRouteProviders(): RouterFeature                           // the providers of the routes: an injector per route declaring providers (see Route providers)
 withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed
 const ROUTES: DIToken<readonly Route[]>
 ```
 
-Each feature is a part of the router bundled only when given (the router alone matches, navigates and scrolls; `withGuards()` is about a third of it), in any order, the last one winning when given twice. `withGuards()` is required as soon as a route declares a guard, a `redirectTo` or a `preload`: without it the router throws a `TypeError` when it starts (browser and server, production too), never ignoring a guard. Give `withAnnouncer()` in every application not announcing its pages itself. `main.ts` and the server entry give the same features. There is no options object: `provideRouter(routes, { … })` no longer exists.
+Each feature is a part of the router bundled only when given (the router alone matches, navigates and scrolls; `withGuards()` is about a third of it), in any order, the last one winning when given twice. `withGuards()` is required as soon as a route declares a guard, a `redirectTo` or a `preload`: without it the router throws a `TypeError` when it starts (browser and server, production too), never ignoring a guard. Likewise `withRouteProviders()` as soon as a route, nested ones included, declares `providers` (`TypeError: @xaendar/router: the routes declare providers, which need withRouteProviders(): …`, production too: a service of a route would otherwise be the root's, shared by every route). Give `withAnnouncer()` in every application not announcing its pages itself. `main.ts` and the server entry give the same features. There is no options object: `provideRouter(routes, { … })` no longer exists.
 
 The providers of the root: the table (`ROUTES`), what the features give, the `Router` class (extended by the features), and an initializer starting it, whose promise `provideRoot` returns (the routes of the current URL loaded). `xd generate page <name> --route <path>` adds a page and its lazy route to the table (printed for you to place when the path holds `:name` or `**`), `xd generate guard <name>` writes a guard and its spec. `xd new <name> --routing` writes this set-up (`src/app.routes.ts`, `bootstrap.ts`, a page in `src/pages`, the outlet in the root template and in the `customElements` of `xaendar.json`; with `--ssr`, the `entry-server.ts` below and `"prerender": true`). Spread into the single `provideRoot` call, awaited before importing the shell:
 
@@ -212,6 +214,25 @@ await provideRoot([...provideRouter(routes, withGuards(), withAnnouncer()), Cart
 defineRouterOutlet();
 await import('./shell/app-shell.xd.component');
 ```
+
+### Route providers
+
+```ts
+const loaded: CanActivate = async ({ inject }) => { await inject(AdminStore).load(); return true; };
+export const routes = defineRoutes([
+  { path: 'admin', providers: [AdminStore], canActivate: [loaded], children: [   // no component: shared by users and settings
+    { path: 'users', component: UsersPage },                                    // @Inject(AdminStore) public accessor store!: AdminStore;
+    { path: 'settings', component: SettingsPage }
+  ] }
+]);
+await provideRoot(provideRouter(routes, withGuards(), withRouteProviders()));
+```
+
+- `withRouteProviders()` gives each route declaring `providers` (written as in `@Provide`: classes, `{ token, value | class | factory | existing }`) an injector out of the DOM (`createInjector` of `@xaendar/di`), created on demand, whose parent is the injector of the closest route above declaring providers, else the document; the outlet showing the route holds it (`provideOn`): its element, its nested routes and what they render inject the values after the providers of their own classes. A route without element shares them between its nested routes.
+- Lifetime: created the first time injected, kept while the route stays matched (other parameters, another query, `refresh()`, `force`), disposed of (`[Symbol.dispose]()` of the values) once the navigation leaving it is shown, after the page left is destroyed. Unlike Angular's route injectors, nothing survives leaving the route: state that must, in the root. The values a refused or superseded navigation, or `prefetch()` running preloads, created live until the next page is shown. A route's values are disposed of before the ones of the routes above it, every one even when one throws (an `AggregateError` for several). With `withPreloadCache()`, the values kept for back/forward by the route and the routes below it are preloaded again once its values are disposed of. After the router is disposed of, `context.inject` of a preload resuming late throws instead of creating values.
+- Guards and preloads: `context.inject` reads the route's providers, then the routes above, then the root; a `canMatch` guard the routes above only (its route is not matched yet). An error page reads the ones of the route declaring it; the one of `withErrorComponent()` none.
+- Server: each request its own values, disposed of with the page; nothing transferred (the browser creates them again). A resource held by a route service is neither awaited nor transferred: data the server page needs is a `preload`. A `{ token, value }` in the table is a module constant shared by every navigation and every request: mutable state in a class or a `factory`.
+- The initializers of a page class (`provideInitializer` in its `@Provide`) run before the outlet adopts the server-rendered element: they never read the route's values. The classes in `providers` are bundled with the table: a lazy page keeps its own services in its `@Provide`.
 
 ### Router (class)
 

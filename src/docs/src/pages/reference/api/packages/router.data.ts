@@ -1,6 +1,6 @@
 import type { ApiPackage } from '../api.data';
 import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
-import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -260,6 +260,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly component?: CustomElementConstructor;',
         '  readonly load?: () => Promise<CustomElementConstructor>;',
         '  readonly children?: readonly Route[];',
+        '  readonly providers?: readonly Provider[];',
         '  readonly canActivate?: readonly CanActivate[];',
         '  readonly canDeactivate?: readonly CanDeactivate[];',
         '  readonly preload?: Preloads;',
@@ -303,6 +304,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'children',
           group: 'properties',
           signature: 'readonly children?: readonly Route[]'
+        },
+        {
+          name: 'providers',
+          group: 'properties',
+          signature: 'readonly providers?: readonly Provider[]'
         },
         {
           name: 'canActivate',
@@ -358,6 +364,7 @@ export const ROUTER_API: ApiPackage = {
       usage: [
         { key: 'table', snippets: [ROUTES_TABLE] },
         { key: 'preload', snippets: [PRELOAD] },
+        { key: 'providers', snippets: [ROUTE_PROVIDERS] },
         { key: 'errors', snippets: [ERROR_PAGES] },
         { key: 'titles', snippets: [TITLES] }
       ],
@@ -377,6 +384,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly children?: never;',
         '  readonly canActivate?: never;',
         '  readonly canDeactivate?: never;',
+        '  readonly providers?: never;',
         '  readonly preload?: never;',
         '  readonly preloadOn?: never;',
         '  readonly preloadKeep?: never;',
@@ -886,6 +894,15 @@ export const ROUTER_API: ApiPackage = {
         { key: 'keep', snippets: [PRELOAD_KEEP] }
       ],
       guides: ['patterns/router']
+    },
+    {
+      name: 'withRouteProviders',
+      kind: 'function',
+      signature: 'function withRouteProviders(): RouterFeature',
+      usage: [
+        { key: 'section', snippets: [ROUTE_PROVIDERS] }
+      ],
+      guides: ['patterns/router', 'dependency-injection/providers']
     },
     {
       name: 'withErrorComponent',

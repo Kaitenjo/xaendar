@@ -1,3 +1,4 @@
+import type { Provider } from '@xaendar/di';
 import type { CanActivate, CanDeactivate, CanMatch, RedirectStatus } from './guard.type';
 import type { Preloads } from './preload.type';
 import type { RouteMeta } from './route-meta.type';
@@ -73,6 +74,20 @@ export type ViewRoute = RouteBase & {
    * The routes nested in this one, matched by the segments following its own and shown by an outlet in its element.
    */
   readonly children?: readonly Route[];
+  /**
+   * The values the route provides, with `withRouteProviders()`, to its element, to the routes nested in it and to what
+   * they render, and to its guards and preloads: created the first time they are injected, they live while a route
+   * matched is this one or one nested in it, whatever the parameters, the query or a navigation with `force`, and are
+   * disposed of once the navigation leaving it is shown. A route without element shares them between the routes
+   * nested in it. A `value` is shared by every navigation and every request on the server: give mutable state with a
+   * class or a `factory`.
+   *
+   * @example
+   * ```ts
+   * { path: 'admin', providers: [AdminStore], children: [{ path: 'users', component: UsersPage }, { path: 'settings', component: SettingsPage }] }
+   * ```
+   */
+  readonly providers?: readonly Provider[];
   /**
    * Called in order before a navigation enters the route: the first answer that is not `true` refuses or redirects
    * the navigation.
@@ -163,6 +178,7 @@ export type RedirectRoute = RouteBase & {
   readonly children?: never;
   readonly canActivate?: never;
   readonly canDeactivate?: never;
+  readonly providers?: never;
   readonly preload?: never;
   readonly preloadOn?: never;
   readonly preloadKeep?: never;

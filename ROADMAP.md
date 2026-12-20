@@ -157,14 +157,16 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      effect on `router.url()`, `navigating()`, `error()`, the events of the Navigation API, a guard on the root
      route); ranking by specificity, case-insensitive matching, a trailing slash policy (the host, or a canonical
      link), several routers per document, the scroll of inner containers.
-9. ☐ What the features added since (prefetch, `matchedRoutes`, `withFocus`, the response of the server) left:
+9. ☑ What the features added since (prefetch, `matchedRoutes`, `withFocus`, the response of the server) left:
    - ☑ Typed routes, types only: the application registers its table (`interface Register`, written by
      `xd new --routing`), `navigate`, `href`, `prefetch`, `back`, `isActive` and the `to` of `@@routerLink` and
      `@@prefetch` refuse a target no route matches (`RouteTarget`), and `RouteParams<Path>` types the `params` of the
      guards, preloads and titles typed with the path of their route. The compiler checks a static value as its literal
      and infers a `const` type parameter from it, nothing of the router in it.
-   - ☐ `providers` of a route: values provided for the page of a route and what it renders. Needs first a way, in
-     `@xaendar/di`, to provide on an element at runtime (today the providers of a class and of the root only).
+   - ☑ `providers` of a route: `withRouteProviders()` gives each route declaring `providers` an injector out of the
+     DOM (`createInjector` of `@xaendar/di`), linked to the outlet showing it (`provideOn`) and read by its guards and
+     preloads (`canMatch` the routes above only); its values live while the route stays matched and are disposed of
+     once the navigation leaving it is shown; nothing transferred, each request its own on the server.
    - ☑ The values preloaded kept for a move in the history (back, forward) instead of preloaded again:
      `withPreloadCache()` keeps the values of the routes declaring `preloadKeep` (milliseconds since loaded, or `true`
      while the entry is in the history) by history entry; the guards still run, a new entry, a reload and `refresh()`

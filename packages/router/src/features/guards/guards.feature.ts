@@ -573,7 +573,8 @@ function guarded(Base: typeof Router): typeof Router {
 
           return routes!;
         },
-        inject: this._inject,
+        // a `canMatch` guard, called before its route matches, reads the values of the routes above it only
+        inject: this._injectFor(matched ? record : record.parent),
         signal: run.signal,
         request: this._server?.request,
         response: this._response

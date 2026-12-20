@@ -187,6 +187,7 @@
       "component": "<p>The class of the element the outlet creates for the route, with <code>new</code>: a custom element already defined, written with Xaendar or not.</p>",
       "load": "<p>Loads the class of the element the first time a navigation matches the route, once, the loading shared by the navigations meanwhile: the navigation ends once it is loaded, so the outlet shows the previous page until then. A rejection rejects the promise of <code>navigate()</code>. It is loaded after the guards: a route refused never downloads its code.</p>",
       "children": "<p>The routes nested in this one, matched by the segments following its own and shown by an outlet in its element: the outlet of the next depth.</p>",
+      "providers": "<p>The values the route provides, with <a href=\"/en/reference/api/router/withRouteProviders\"><code>withRouteProviders()</code></a>, to its element, to the routes nested in it and to what they render, and to its guards and preloads, written as the providers of a class (see <a href=\"/en/reference/api/di/Provider\"><code>Provider</code></a>): created the first time they are injected, they live while the route stays matched, whatever the parameters, the query or a navigation with <code>force</code>, and are disposed of once the navigation leaving it is shown. A route without element shares them between the routes nested in it. A <code>value</code> is shared by every navigation and every request on the server: give mutable state with a class or a <code>factory</code>.</p>",
       "canActivate": "<p>Called in order before a navigation enters the route, that is when it was not shown (or with <code>force</code> and the reloads): the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes entered run the outermost first (see <a href=\"/en/reference/api/router/CanActivate\"><code>CanActivate</code></a>).</p>",
       "canDeactivate": "<p>Called in order before a navigation leaves the route, with the element the outlet shows for it: the first answer that is not <code>true</code> refuses or redirects the navigation. The guards of the routes left run the innermost first, before the <code>canActivate</code> of the routes entered (see <a href=\"/en/reference/api/router/CanDeactivate\"><code>CanDeactivate</code></a>).</p>",
       "preload": "<p>The values loaded before the page shows, by key: each <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a> receives the <a href=\"/en/reference/api/router/GuardContext\"><code>GuardContext</code></a> of the navigation and answers the value, at once or with a promise. They run after every guard, all at once, and the page reads them with <code>router.preloaded()</code>.</p>",
@@ -206,6 +207,10 @@
       "preload": {
         "title": "Loading the data first",
         "body": "<p>A route preloading the user of its page: the navigation waits for it, then the page reads it in <code>router.preloaded()</code>. See <a href=\"/en/reference/api/router/Preload\"><code>Preload</code></a>.</p>"
+      },
+      "providers": {
+        "title": "Services of a section",
+        "body": "<p>One <code>AdminStore</code> for the pages below <code>/admin</code>, read by the guard of the route too: it lives while the user moves between them and is disposed of once a page out of the section is shown. See <a href=\"/en/reference/api/router/withRouteProviders\"><code>withRouteProviders()</code></a>.</p>"
       },
       "errors": {
         "title": "An error page",
@@ -636,6 +641,16 @@
       "keep": {
         "title": "Keeping values for back and forward",
         "body": "<p>The user of a page reused for five minutes, a page of documentation for as long as its entry is in the history.</p>"
+      }
+    }
+  },
+  "withRouteProviders": {
+    "summary": "Gives the routes their providers: services scoped to a route, disposed of once it is left.",
+    "description": "<p>The services of <code>@xaendar/di</code> belong to the classes of the elements and to the root: a section of the application sharing a store (the pages below <code>/admin</code>) would keep it in the root, alive for the whole session. With this feature a route declares <a href=\"/en/reference/api/router/ViewRoute\"><code>providers</code></a>: the router creates for it an injector out of the DOM (see <a href=\"/en/reference/api/di/createInjector\"><code>createInjector</code></a>), whose parent is the injector of the closest route above declaring providers, else the document, and gives it to the outlet showing the route: its element, the routes nested in it and what they render inject its values, after the providers of their own classes. A route without element shares them between the routes nested in it. Its guards and preloads read them with <code>context.inject</code>, a <code>canMatch</code> guard the ones of the routes above only, its route not being matched yet; an error page reads the ones of the route declaring it, the one of <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a> none.</p><p>The values are created the first time they are injected and live while the route stays matched: other parameters, another query, <code>refresh()</code> and a navigation with <code>force</code> keep them. They are disposed of (their <code>[Symbol.dispose]()</code> called) once the navigation leaving the route is shown, after the page left is destroyed, which still reads them meanwhile. The ones a navigation refused or superseded created, or <a href=\"/en/reference/api/router/prefetch\"><code>prefetch()</code></a> for the preloads it runs, live until the next page is shown.</p><p>Nothing is transferred from the server: each page rendered there gets its own values, disposed of with it, and the browser creates them again. A resource a service of the route holds is neither awaited nor transferred by the server: data the page needs there is a <code>preload</code>. A <code>{ token, value }</code> of the table is a constant of the module, shared by every navigation and every request: give mutable state with a class or a <code>factory</code>. The initializers of the class of a page (see <a href=\"/en/reference/api/di/provideInitializer\"><code>provideInitializer</code></a>) run before the outlet adopts the element the server rendered, so they never read the values of its route. The classes named in <code>providers</code> are bundled with the table: a lazy page keeps the services only it uses in its own <code>@Provide</code>. A table declaring <code>providers</code> without this feature throws a <code>TypeError</code> when the router starts, in production too.</p>",
+    "usage": {
+      "section": {
+        "title": "Services of a section",
+        "body": "<p>One <code>AdminStore</code> for the pages below <code>/admin</code>: the guard of the route loads it, its pages inject it, and it is disposed of once a page out of the section is shown.</p>"
       }
     }
   },

@@ -12,9 +12,9 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { provideRoot } = await import('@xaendar/di');
+const { inject, provideRoot } = await import('@xaendar/di');
 // the outlet extends the `HTMLElement` of the server DOM: imported once it is installed, as an entry of the server does
-const { defineRouterOutlet, provideRouter, withGuards, withHead, withTitle } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withGuards, withHead, withRouteProviders, withTitle } = await import('@xaendar/router');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { CustomElement } = core;
 const { _defineServerRender } = ssr;
@@ -49,6 +49,28 @@ class LayoutElement extends CustomElement { }
 class UsersElement extends CustomElement { }
 class UserElement extends CustomElement { }
 class MissingElement extends CustomElement { }
+
+/**
+ * A value of the route `shop`, one per page rendered.
+ */
+class ShopStore {
+  public static readonly created: ShopStore[] = [];
+  public readonly id = ShopStore.created.push(this);
+  public disposed = false;
+
+  public [Symbol.dispose](): void {
+    this.disposed = true;
+  }
+}
+
+class ShopElement extends CustomElement {
+  public store = 0;
+
+  public onInit(): void {
+    this.store = inject(this, ShopStore).id;
+  }
+}
+customElements.define('shop-page', ShopElement);
 customElements.define('app-root', AppElement);
 customElements.define('admin-layout', LayoutElement);
 customElements.define('users-page', UsersElement);
@@ -61,15 +83,17 @@ beforeAll(async () => {
   _defineServerRender(UsersElement, await compile('<p>Users</p>'));
   _defineServerRender(UserElement, await compile('<p>User</p>'));
   _defineServerRender(MissingElement, await compile('<p>Missing</p>'));
+  _defineServerRender(ShopElement, await compile('<p>Store { store }</p>'));
   defineRouterOutlet();
   await provideRoot(provideRouter([
     { path: 'admin', component: LayoutElement, title: 'Admin', children: [
       { path: 'users', component: UsersElement, title: 'Users', preload: { count: () => Promise.resolve(3) } },
       { path: 'users/:id', load: () => Promise.resolve(UserElement), title: ({ params }) => `User ${params.id}` }
     ] },
+    { path: 'shop', component: ShopElement, providers: [ShopStore], preload: { store: ({ inject }) => inject(ShopStore).id } },
     { path: 'old', redirectTo: '/admin/users' },
     { path: '**', component: MissingElement, status: 404 }
-  ], withGuards(), withTitle(title => `${title} · Shop`), withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }))));
+  ], withGuards(), withRouteProviders(), withTitle(title => `${title} · Shop`), withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }))));
 });
 
 describe('renderPage with @xaendar/router', () => {
@@ -97,6 +121,19 @@ describe('renderPage with @xaendar/router', () => {
     const redirected = await render('/old?from=menu');
     expect(redirected).toMatchObject({ status: 302, location: '/admin/users?from=menu' });
     expect(redirected.html).toContain('<nav>Menu</nav><xd-router-outlet></xd-router-outlet>');
+  });
+
+  it('gives the page of a route and its preloads the values of the route, disposed of with the page', async () => {
+    const pages = await Promise.all([render('/shop'), render('/shop')]);
+    // the page and the preload of a request read the same value, each request its own
+    const stores = pages.map(({ html }) => {
+      const [, shown, preloaded] = /<p>Store <!---->(\d)<\/p>.*"preloads":\[\{"store":(\d)\}\]/s.exec(html)!;
+      expect(shown).toBe(preloaded);
+      return shown;
+    });
+
+    expect(stores.sort()).toEqual(['1', '2']);
+    expect(ShopStore.created.map(store => store.disposed)).toEqual([true, true]);
   });
 
   it('writes the routes and the values preloaded into the transfer state of the page', async () => {

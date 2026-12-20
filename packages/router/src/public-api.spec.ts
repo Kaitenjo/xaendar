@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * What each feature of `provideRouter` adds to the bundle: the class extending the router with it.
  */
-const FEATURES = { withGuards: 'GuardedRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter', withFocus: 'FocusingRouter', withPreloadCache: 'CachingRouter' };
+const FEATURES = { withGuards: 'GuardedRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter', withFocus: 'FocusingRouter', withPreloadCache: 'CachingRouter', withRouteProviders: 'ProvidingRouter' };
 
 /**
  * What the router keeps only to render the page of a request on the server.
@@ -65,7 +65,7 @@ describe('the bundle of @xaendar/router', () => {
   it('holds the features an application gives only', async () => {
     const every = Object.values(FEATURES);
     const plain = await bundle(application());
-    expect(found(plain, [...every, '_decide', '_preload', '_settle', 'startViewTransition', 'aria-live'])).toEqual([]);
+    expect(found(plain, [...every, '_decide', '_preload', '_settle', 'startViewTransition', 'aria-live', 'provideOn', 'createInjector'])).toEqual([]);
     expect(plain).toContain('Router = class');
     expect(found(plain, ['BATCHES', 'queueMicrotask(() => {\n      BATCHES'])).toEqual([]);
     expect(await bundle(`import { queryParam } from '@xaendar/router'; console.log(queryParam);`)).toContain('BATCHES');
@@ -75,7 +75,7 @@ describe('the bundle of @xaendar/router', () => {
       expect(found(await bundle(application(`${feature}(${feature === 'withHead' ? '() => undefined' : ''})`)), every)).toEqual([name]);
     }
 
-    expect(found(await bundle(application('withGuards()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withFocus()', 'withPreloadCache()', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
+    expect(found(await bundle(application('withGuards()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withFocus()', 'withPreloadCache()', 'withRouteProviders()', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
   });
 
   it('leaves the rendering of a request out of the bundle of the browser', async () => {

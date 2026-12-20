@@ -1,5 +1,5 @@
 import { inject } from '@xaendar/di';
-import { ANCHOR, ELEMENTS, ErrorView, PENDING, RELOADS, Router, VIEWS } from '../../models/router/router.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 
 /**
@@ -153,7 +153,10 @@ export class RouterOutlet extends HTMLElement {
   public [SERVER_CONTENT](): CustomElementConstructor | undefined {
     const parent = outletAbove(this);
     this.depth = parent ? parent.depth + 1 : 0;
-    return inject(this, Router)[VIEWS]()[this.depth]?.component;
+    const router = inject(this, Router);
+    const view = router[VIEWS]()[this.depth];
+    this._link(router, view);
+    return view?.component;
   }
 
   /**
@@ -168,6 +171,9 @@ export class RouterOutlet extends HTMLElement {
     }
 
     this._watcher!.unwatch(this._view);
+    // no longer held: an injector of a route above stays the one the lookups below a route of its own stop at only
+    // while an outlet in the page holds it
+    this._link(this._router!, undefined);
     const record = this._record;
     if (record && !(record instanceof ErrorView) && this._router![ELEMENTS].get(record) === this.firstElementChild) {
       this._router![ELEMENTS].delete(record);
@@ -194,7 +200,13 @@ export class RouterOutlet extends HTMLElement {
     const record = this._view!.get();
     const reloads = this._router![RELOADS]();
     this._watcher!.watch();
-    if (record === WAITING || record === this._record && reloads === this._reloads) {
+    if (record === WAITING) {
+      return;
+    }
+
+    if (record === this._record && reloads === this._reloads) {
+      // inserted again with its element: the injector of its route may have been disposed of and created again since
+      this._link(this._router!, record);
       return;
     }
 
@@ -218,6 +230,8 @@ export class RouterOutlet extends HTMLElement {
       host[REMOVALS]--;
     }
 
+    // once the element left is destroyed, which still reads the values of its route
+    this._link(this._router!, record);
     if (record?.component) {
       const element = new record.component();
       // an error page has no `canDeactivate` guard to give its element to
@@ -249,8 +263,20 @@ export class RouterOutlet extends HTMLElement {
       elements.set(record, element as HTMLElement);
     }
 
+    this._link(this._router!, record);
     (element as Hydratable)[HYDRATE]?.();
     return true;
+  }
+
+  /**
+   * Gives the outlet the injector of the route it shows, with `withRouteProviders()`: the element and what it renders
+   * read its values.
+   *
+   * @param router - The router.
+   * @param view - The record of the route, or the error page shown in its place; `undefined` for none.
+   */
+  private _link(router: Router, view: RouteRecord | ErrorView | undefined): void {
+    router[PROVIDE]?.(this, view);
   }
 }
 

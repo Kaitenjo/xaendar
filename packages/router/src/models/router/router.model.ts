@@ -488,6 +488,22 @@ export const SHOWN: unique symbol = Symbol('shown');
 export const PREFETCH: unique symbol = Symbol('prefetch');
 
 /**
+ * The key of the method giving an outlet the injector of the route it shows: defined by `withRouteProviders()` only,
+ * called by `<xd-router-outlet>` each time it shows a route, adopts an element or is inserted again.
+ */
+export const PROVIDE: unique symbol = Symbol('provide');
+
+/**
+ * Whether a route of a table, or one nested in it, declares `providers`.
+ *
+ * @param records - The records of the routes.
+ * @returns `true` when one does.
+ */
+function provides(records: readonly RouteRecord[]): boolean {
+  return records.some(record => record.route.providers !== undefined || provides(record.children));
+}
+
+/**
  * The key of the page (see `ServerPage`) on the document of a page `@xaendar/ssr` renders.
  *
  * N.B. A key of the global symbol registry, the one of `@xaendar/ssr`, read without depending on it: never change it.
@@ -657,6 +673,13 @@ export class Router {
    * How many navigations created the elements of the routes again.
    */
   public readonly [RELOADS]: Getter<number>;
+  /**
+   * Gives an outlet the injector of the route it shows: with `withRouteProviders()` only.
+   *
+   * @param outlet - The outlet.
+   * @param view - The record of the route it shows, or the error page shown in its place; `undefined` for none.
+   */
+  public [PROVIDE]?(outlet: Node, view: RouteRecord | ErrorView | undefined): void;
   /**
    * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
    */
@@ -991,12 +1014,18 @@ export class Router {
    *
    * N.B. Always checked, in a build for production too: a guard left out lets everything in.
    *
-   * @throws {TypeError} For such a table without `withGuards()`.
+   * @throws {TypeError} For such a table without `withGuards()`, and for a table with `providers` without
+   *   `withRouteProviders()`.
    * @internal
    */
   protected _checkTable(): void {
     if (this._guarded && !this._guards) {
       throw new TypeError('@xaendar/router: the routes declare guards, redirects or preloads, which need withGuards(): provideRouter(routes, withGuards())');
+    }
+
+    // a class scoped to a route by its providers would be the root's, shared by every route
+    if (!this[PROVIDE] && provides(this._records)) {
+      throw new TypeError('@xaendar/router: the routes declare providers, which need withRouteProviders(): provideRouter(routes, withRouteProviders())');
     }
   }
 
@@ -1488,6 +1517,26 @@ export class Router {
   protected _call<Value>(_kind: GuardTrace['kind'], _record: RouteRecord, _url: string, call: () => MaybeAsync<Value>, _name?: string): MaybeAsync<Value> {
     return call();
   }
+
+  /**
+   * Gives the guards and the preloads of a route what injects the values: the root's, without `withRouteProviders()`.
+   *
+   * @param _record - The record whose providers, and its parents', are read: `undefined` for the root's only.
+   * @returns What injects the values.
+   * @internal
+   */
+  protected _injectFor(_record: RouteRecord | undefined): GuardInject {
+    return this._inject;
+  }
+
+  /**
+   * Forgets the values a route and the routes nested in it preloaded and kept for a move in the history, read from the
+   * values of the route now disposed of: defined by `withPreloadCache()` only, called by `withRouteProviders()`.
+   *
+   * @param record - The record of the route.
+   * @internal
+   */
+  protected _forget?(record: RouteRecord): void;
 
   /**
    * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.

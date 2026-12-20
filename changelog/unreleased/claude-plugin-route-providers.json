@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The Xaendar skill knows the `providers` of the routes of `@xaendar/router` and `withRouteProviders()`, which scope services to a route and dispose of them when it is left (Angular's `Route.providers`), and the reviewer checks for a mutable `value` in a route table, a page initializer reading the services of its route, and `providers` without `withRouteProviders()`.",
+  "it": "La skill di Xaendar conosce i `providers` delle route di `@xaendar/router` e `withRouteProviders()`, che legano dei servizi a una route e li rilasciano quando viene lasciata (il `Route.providers` di Angular), e il reviewer controlla un `value` mutabile in una tabella di route, un initializer di una pagina che legge i servizi della sua route e dei `providers` senza `withRouteProviders()`."
+}

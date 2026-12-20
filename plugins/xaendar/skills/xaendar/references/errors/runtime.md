@@ -186,6 +186,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** The providers given to `createInjector` of `@xaendar/di` hold a `provideInitializer(…)` (the types refuse it too; a cast or plain JavaScript reaches the check). An injector out of the DOM is never connected, so it would never call it; checked in production too (`createInjector(): initializers refused`), since an initializer ignored would leave what it sets up undone.
 - **Fix:** Call the set-up yourself once the injector is created (`inject(injector, Store).restore()`), or move the initializer to the `@Provide` of a class or to `provideRoot`.
 
+### `TypeError: @xaendar/router: the routes declare providers, which need withRouteProviders(): provideRouter(routes, withRouteProviders())`
+
+- **Cause:** A route of the table given to `provideRouter`, or one nested in it, declares `providers` while the features do not hold `withRouteProviders()`. Thrown when the router starts, in the browser and on the server, in production too: the services of the route would otherwise be looked up in the root, one instance shared by every route and never disposed of.
+- **Fix:** Add the feature, with the same features in `main.ts` and the server entry: `provideRouter(routes, withGuards(), withRouteProviders())`; or move the services to the root or to the `@Provide` of the page.
+
 ### `HttpError: HTTP 404 Not Found for https://example.com/api/users/7`
 
 - **Cause:** The response of a request of `httpResource`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
