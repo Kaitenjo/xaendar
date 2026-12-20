@@ -77,7 +77,7 @@
     "summary": "What a hydration did otherwise than the server rendered: the differences and the errors.",
     "description": "<p>Given by <a href=\"/en/reference/api/ssr/testing/observeHydration\"><code>observeHydration</code></a> and kept in <code>fixture.report</code>. The warnings come first, in the order they were written, then the nodes created and removed, in the order of the changes within each shadow root, then the texts and the attributes that differ at the end.</p>",
     "members": {
-      "mismatches": "<p>Each <a href=\"/en/reference/api/ssr/testing/HydrationMismatch\"><code>HydrationMismatch</code></a>. A change the hydration always makes is left out: the comments marking the blocks it removes, the <code>data-xd-*</code> attributes of the server, the inline styles written back in place of <code>data-xd-style</code>, the nodes inside a node it created.</p>",
+      "mismatches": "<p>Each <a href=\"/en/reference/api/ssr/testing/HydrationMismatch\"><code>HydrationMismatch</code></a>. A change the hydration always makes is left out: the comments marking the blocks it removes, the <code>data-xd-*</code> attributes of the server, the inline style written back in place of <code>data-xd-style</code> with the declarations of its rule, the nodes inside a node it created. Another inline style is a difference.</p>",
       "errors": "<p>What the hydration threw or reported, in order: a component's constructor, its <code>onInit</code>, an effect.</p>"
     }
   },
@@ -87,7 +87,7 @@
     "members": {
       "warning": "<p>A warning the hydration wrote, starting with <code>Xaendar: the server rendered</code>: a block rendered with another branch, a node the browser did not adopt.</p>",
       "text": "<p>A text or a comment the browser wrote again: <code>server</code> is what the server wrote, <code>browser</code> what it holds now.</p>",
-      "attribute": "<p>An attribute of an element the browser wrote, added (<code>server</code> <code>null</code>) or removed (<code>browser</code> <code>null</code>).</p>",
+      "attribute": "<p>An attribute of an element the browser wrote, added (<code>server</code> <code>null</code>) or removed (<code>browser</code> <code>null</code>). For <code>style</code>, which the server moves into a rule of its <code>&lt;style data-xd-style&gt;</code>, <code>server</code> holds the declarations of the rule.</p>",
       "created": "<p>A node the browser created in <code>parent</code>, or removed from it (<code>kind: 'removed'</code>), since it did not adopt the one of the server.</p>"
     }
   },

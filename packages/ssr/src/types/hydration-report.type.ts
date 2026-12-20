@@ -8,7 +8,7 @@ export type HydrationReport = {
   /**
    * The differences between the HTML of the server and the DOM of the browser: the warnings first, then the nodes
    * created and removed, in the order they were in each tree (a shadow root is a tree of its own), then the texts and
-   * the attributes written.
+   * the attributes written (an inline style the server moved into a rule compared with the declarations of the rule).
    */
   readonly mismatches: readonly HydrationMismatch[];
   /**

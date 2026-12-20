@@ -30,10 +30,11 @@ const OBSERVED: MutationObserverInit = { childList: true, subtree: true, attribu
  *   no longer reach the console nor the test runner.
  *
  * The comments marking the dynamic parts, the `<style>` elements of the server at the start of the shadow roots and the
- * attributes `data-xd-*` the browser removes, the inline style it moves back from the rules of the server, and the empty
- * texts it creates (an interpolation the server rendered empty), are left out: they are what any hydration does. Each
- * tree is observed with the shadow roots it holds, at any depth, attached when it starts: insert the HTML with
- * `loadServerHtml` first.
+ * attributes `data-xd-*` the browser removes, and the empty texts it creates (an interpolation the server rendered
+ * empty), are left out: they are what any hydration does. The inline style the server moved into a rule of its
+ * `<style data-xd-style>` is compared as any attribute, its value on the server being the declarations of the rule:
+ * only the browser writing them back in the element is left out. Each tree is observed with the shadow roots it holds,
+ * at any depth, attached when it starts: insert the HTML with `loadServerHtml` first.
  *
  * @example
  * ```ts
@@ -51,8 +52,9 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
   const records = new Array<MutationRecord>();
   const observer = new MutationObserver(taken => records.push(...taken));
   const attributes = new Map<Element, Map<string, string>>();
+  const styled = new Map<Element, HTMLStyleElement | null>();
   for (let i = 0; i < roots.length; i++) {
-    observeTree(observer, roots[i], attributes);
+    observeTree(observer, roots[i], attributes, styled);
   }
 
   const warnings = new Array<string>();
@@ -104,6 +106,7 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
       }
 
       window.removeEventListener('error', onError);
+      readServerStyles(attributes, styled);
       report = { mismatches: [...warnings.map(message => ({ kind: 'warning', message }) as const), ...findMismatches(records, attributes)], errors };
     }
 
@@ -114,22 +117,99 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
 /**
  * Observes a tree, and the shadow roots attached to its elements, at any depth, keeping the attributes of its elements:
  * the values of the server, which the records do not always hold (happy-dom gives `null` as the old value of an empty
- * attribute removed).
+ * attribute removed). The elements whose inline style the server moved into a rule (`data-xd-style`) are kept with
+ * the `<style>` holding it, which the hydration removes from a shadow root.
  *
  * @param observer - The observer.
  * @param root - The root of the tree.
  * @param attributes - Receives the attributes of each element, by name.
+ * @param styled - Receives the elements whose inline style the server moved, with the `<style>` holding their rule,
+ *   `null` when it is not found yet.
  */
-function observeTree(observer: MutationObserver, root: Node, attributes: Map<Element, Map<string, string>>): void {
+function observeTree(observer: MutationObserver, root: Node, attributes: Map<Element, Map<string, string>>, styled: Map<Element, HTMLStyleElement | null>): void {
   observer.observe(root, OBSERVED);
   const elements = root.nodeType === Node.ELEMENT_NODE ? [root as Element, ...Array.from((root as Element).querySelectorAll('*'))] : Array.from((root as ParentNode).querySelectorAll('*'));
   for (let i = 0; i < elements.length; i++) {
     const element = elements[i];
     attributes.set(element, new Map(Array.from(element.attributes, ({ name, value }) => [name, value])));
+    // The `<style>` holds the attribute too
+    if (element.hasAttribute(_SERVER_STYLE_ATTRIBUTE) && element.localName !== 'style') {
+      styled.set(element, findServerStyle(element));
+    }
+
     if (element.shadowRoot) {
-      observeTree(observer, element.shadowRoot, attributes);
+      observeTree(observer, element.shadowRoot, attributes, styled);
     }
   }
+}
+
+/**
+ * Finds the `<style>` of the server holding the rule of an element, as the hydration does (`adoptServerStyles` of
+ * `@xaendar/core`): among the first children of its shadow root, or the element right before it, for the root of a page.
+ *
+ * @param element - The element.
+ * @returns The `<style>`, `null` when there is none.
+ */
+function findServerStyle(element: Element): HTMLStyleElement | null {
+  const root = element.getRootNode();
+  const inShadowRoot = root instanceof ShadowRoot;
+  let node = inShadowRoot ? root.firstElementChild : element.previousElementSibling;
+  while (node?.localName === 'style') {
+    if (node.hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
+      return node as HTMLStyleElement;
+    }
+
+    node = inShadowRoot ? node.nextElementSibling : null;
+  }
+
+  return null;
+}
+
+/**
+ * Gives the elements whose inline style the server moved into a rule the value of the server of their `style`: the
+ * declarations of the rule, the ones the hydration writes back into the element. The text of each `<style>` is parsed
+ * into a stylesheet of its own: one removed from the document has no `sheet`.
+ *
+ * @param attributes - The attributes of the server of each element observed, by name, receiving the `style`.
+ * @param styled - The elements whose inline style the server moved, with the `<style>` holding their rule.
+ */
+function readServerStyles(attributes: ReadonlyMap<Element, Map<string, string>>, styled: ReadonlyMap<Element, HTMLStyleElement | null>): void {
+  const sheets = new Map<HTMLStyleElement, CSSStyleSheet>();
+  for (const [element, found] of styled) {
+    // The root of a page, observed before it is inserted after its `<style>`
+    const style = found ?? findServerStyle(element);
+    if (!style) {
+      continue;
+    }
+
+    let sheet = sheets.get(style);
+    if (!sheet) {
+      sheets.set(style, sheet = new CSSStyleSheet());
+      sheet.replaceSync(style.textContent!);
+    }
+
+    const server = attributes.get(element)!;
+    const rule = sheet.cssRules[Number(server.get(_SERVER_STYLE_ATTRIBUTE))] as CSSStyleRule | undefined;
+    if (rule?.style.length) {
+      server.set('style', rule.style.cssText);
+    }
+  }
+}
+
+/**
+ * Tells whether two inline styles hold the same declarations, as the browser serializes them: an empty one and none
+ * are the same.
+ *
+ * @param first - The first style, `null` when there is none.
+ * @param second - The second style, `null` when there is none.
+ * @param scratch - An element whose inline style serializes them.
+ * @returns `true` when they hold the same declarations.
+ */
+function isSameStyle(first: string | null, second: string | null, scratch: HTMLElement): boolean {
+  scratch.style.cssText = first ?? '';
+  const declarations = scratch.style.cssText;
+  scratch.style.cssText = second ?? '';
+  return scratch.style.cssText === declarations;
 }
 
 /**
@@ -176,14 +256,10 @@ function isServerNode(node: Node, record: MutationRecord): boolean {
  */
 function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<Element, ReadonlyMap<string, string>>): HydrationMismatch[] {
   const added = new Set<Node>();
-  const restyled = new Set<Node>();
   for (let i = 0; i < records.length; i++) {
-    const { type, addedNodes, attributeName, target } = records[i];
+    const { type, addedNodes } = records[i];
     if (type === 'childList') {
       addedNodes.forEach(node => added.add(node));
-    } else if (attributeName === _SERVER_STYLE_ATTRIBUTE) {
-      // Its inline style moved back from the rule of the server
-      restyled.add(target);
     }
   }
 
@@ -204,7 +280,7 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
       }
     } else if (type === 'attributes') {
       const name = record.attributeName!;
-      if (SERVER_ATTRIBUTES.has(name) || name === 'style' && restyled.has(target)) {
+      if (SERVER_ATTRIBUTES.has(name)) {
         continue;
       }
 
@@ -236,11 +312,13 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
     }
   }
 
+  // The inline style the hydration writes back from the rule of the server is serialized by the browser
+  const scratch = document.createElement('div');
   for (const [element, written] of attributes) {
     for (const name of written) {
       const value = server.get(element)!.get(name) ?? null;
       const browser = element.getAttribute(name);
-      if (element.isConnected && browser !== value) {
+      if (element.isConnected && (name === 'style' ? !isSameStyle(value, browser, scratch) : browser !== value)) {
         nodes.push({ kind: 'attribute', element, name, server: value, browser });
       }
     }

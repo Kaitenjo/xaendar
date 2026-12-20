@@ -187,6 +187,25 @@ describe('hydrateFixture', () => {
     expect(document.body.innerHTML).toBe('');
   });
 
+  it('rejects with an inline style the browser renders other than the server, which moved it into a rule of its <style>', async () => {
+    /**
+     * A component rendering another color at each render, and the same width: the server renders first.
+     */
+    class Recolored extends CustomElement {
+      public static renders = 0;
+      public readonly color = ++Recolored.renders === 1 ? 'red' : 'blue';
+    }
+    const { Class, tag } = await define(Recolored, '<p style="{ \'color: \' + color }">p</p><i style="width: 1px">i</i>');
+
+    const failure = hydrateFixture(Class);
+
+    await expect(failure).rejects.toThrow([
+      `<${tag}> hydrated other than the server rendered it:`,
+      `- the attribute style of <p> in the shadow root of <${tag}>: "color: red;" on the server, "color: blue;" in the browser`,
+      'Give { mismatches: \'report\' } to read them in the report of the fixture.'
+    ].join('\n'));
+  });
+
   it('only reports the differences when asked', async () => {
     /**
      * A component rendering another text at each render.

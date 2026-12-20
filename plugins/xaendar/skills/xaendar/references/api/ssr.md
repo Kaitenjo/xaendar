@@ -95,7 +95,7 @@ The second half of `hydrateFixture`, for HTML rendered elsewhere (a `node` spec'
 //   | { kind: 'attribute', element, name, server: string | null, browser: string | null } | { kind: 'created' | 'removed', node, parent }
 ```
 
-Warnings first, then the nodes created and removed (in the order of the changes within each shadow root), then the texts and attributes differing at the end. Left out: the marker comments the hydration removes, the `data-xd-*` attributes of the server, the inline styles written back in place of `data-xd-style`, nodes inside a created node.
+Warnings first, then the nodes created and removed (in the order of the changes within each shadow root), then the texts and attributes differing at the end. Left out: the marker comments the hydration removes, the `data-xd-*` attributes of the server, the inline style written back in place of `data-xd-style` with the declarations of its rule, nodes inside a created node. The `server` value of `style` is the declarations of the rule the server moved it into (`null` for none): another inline style in the browser is a difference.
 
 ### loadServerHtml (function)
 

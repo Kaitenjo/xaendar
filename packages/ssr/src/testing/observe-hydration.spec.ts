@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('observeHydration', () => {
   it('leaves out what any hydration does: markers and leading <style>s removed, attributes of the server removed, inline styles moved back, empty texts created', async () => {
-    const { host: element, root } = host('<style>a</style><style>b</style><!--xd-if:0--><p data-xd-style="0" data-xd-scope="s"><!---->x</p><!--/xd-if--><b></b>');
+    const { host: element, root } = host('<style>a</style><style data-xd-style="">:is([data-xd-style="0"],#a#b#c#d#e){color: red;}</style><!--xd-if:0--><p data-xd-style="0" data-xd-scope="s"><!---->x</p><!--/xd-if--><b></b>');
     element.setAttribute('data-xd-inputs', '{}');
     const report = observeHydration(element);
 
@@ -83,6 +83,62 @@ describe('observeHydration', () => {
       { kind: 'attribute', element: paragraph, name: 'hidden', server: '', browser: null },
       { kind: 'attribute', element: paragraph, name: 'lang', server: null, browser: 'it' }
     ]);
+  });
+
+  it('compares the inline style the browser writes with the declarations of the rule of the server, the same ones written back left out', () => {
+    const { root } = host([
+      '<style data-xd-style="">:is([data-xd-style="0"],#a#b#c#d#e){color:red}:is([data-xd-style="1"],#a#b#c#d#e){}</style>',
+      '<p data-xd-style="0"></p><i data-xd-style="0"></i><s data-xd-style="0"></s><b data-xd-style="1"></b><u data-xd-style="2"></u>'
+    ].join(''));
+    const { root: unstyled } = host('<em data-xd-style="0"></em>');
+    const report = observeHydration(root, unstyled);
+    const [paragraph, italic, struck, bold, underlined] = Array.from(root.querySelectorAll('p, i, s, b, u')) as HTMLElement[];
+    const emphasis = unstyled.querySelector('em')!;
+
+    root.querySelector('style')!.remove();
+    for (const element of [paragraph, italic, struck, bold, underlined, emphasis]) {
+      element.removeAttribute('data-xd-style');
+    }
+
+    paragraph.style.cssText = 'color: red;';
+    paragraph.style.color = 'blue';
+    italic.style.cssText = 'color: red;';
+    // Serialized alike
+    italic.setAttribute('style', 'color:red');
+    struck.style.cssText = 'color: red;';
+    struck.removeAttribute('style');
+    // An empty rule, or none, is no style
+    bold.style.width = '1px';
+    underlined.setAttribute('style', '');
+    emphasis.style.height = '2px';
+
+    expect(summary(report().mismatches)).toEqual([
+      'attribute p style color: red; > color: blue;',
+      'attribute s style color: red; > null',
+      'attribute b style null > width: 1px;',
+      'attribute em style null > height: 2px;'
+    ]);
+  });
+
+  it('takes the inline style of the root of a page from the <style> of the server right before it, inserted after the start', () => {
+    const style = document.createElement('style');
+    style.setAttribute('data-xd-style', 'mark');
+    style.textContent = 'style[data-xd-style="mark"]+:is([data-xd-style="0"],#a#b#c#d#e){margin: 0 1px;}';
+    const [written, kept] = ['x-written', 'x-kept'].map(name => {
+      const element = document.createElement(name);
+      element.setAttribute('data-xd-style', '0');
+      return element;
+    });
+    const report = observeHydration(written, kept);
+    // Another <style> holds no rule of the server
+    document.body.append(style, written, document.createElement('style'), kept);
+
+    for (const element of [written, kept]) {
+      element.removeAttribute('data-xd-style');
+      element.style.cssText = 'margin: 0 1px;';
+    }
+
+    expect(summary(report().mismatches)).toEqual(['attribute x-kept style null > margin: 0px 1px;']);
   });
 
   it('reports the nodes created and the nodes of the server removed, leaving out what is written in a node created, and a node created then removed', () => {
