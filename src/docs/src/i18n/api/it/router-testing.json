@@ -133,7 +133,7 @@
   },
   "FakeHistoryEntry": {
     "summary": "Una voce della cronologia di una <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
-    "description": "<p>Il suo <code>url</code> assoluto, il suo <code>state</code> e la sua <code>key</code>, unica nella cronologia. Un test può cambiarli, per simulare una voce rimossa dal browser per esempio.</p>"
+    "description": "<p>Il suo <code>url</code> assoluto, il suo <code>state</code> e la sua <code>key</code>, unica nella cronologia. Un test può cambiarli, per simulare una voce rimossa dal browser per esempio.</p><p>Il suo <code>id</code>, la sua key se assente, è dato da <code>currentEntry</code>, <code>entries()</code> e dalla <code>destination</code> di un <code>traverse</code>: un <code>push</code> e un <code>replace</code> creano una voce con un nuovo id, un <code>traverse</code> e un <code>reload</code> lo tengono, come fa il browser. <a href=\"/it/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a> tiene i suoi valori in base a esso.</p>"
   },
   "FakeNavigateInit": {
     "summary": "La navigazione che esegue <code>dispatch</code> di <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",

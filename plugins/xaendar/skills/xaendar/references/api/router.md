@@ -18,6 +18,7 @@ type ViewRoute = {
   readonly canDeactivate?: readonly CanDeactivate[];
   readonly preload?: Preloads;                             // { key: Preload }, read in router.preloaded()
   readonly preloadOn?: readonly string[] | true;           // the query keys its preloads depend on, true for any
+  readonly preloadKeep?: number | true;                    // with withGuards() and withPreloadCache(): its values reused by back/forward to their entry, for ms since loaded or (true) while the entry is in the history
   readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
   readonly title?: string | RouteTitle;                    // RouteTitle<Path>: (context: TitleContext<Path>) => string; TitleContext: { params, query, preloaded }
   readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
@@ -28,7 +29,7 @@ type ViewRoute = {
 type RedirectRoute = {
   readonly path: string;
   readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
-  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload, preloadOn, errorComponent, title, meta: never
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, canActivate, canDeactivate, preload, preloadOn, preloadKeep, errorComponent, title, meta: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
@@ -144,6 +145,7 @@ const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserAp
 - A route entered runs its preloads; a route kept runs them again only when the parameters of its path or of its parents' change (`/users/1` → `/users/2`), with `force: true` and on a reload; never for a change of the fragment alone, nor of the query unless the route names it: `preloadOn: ['page', 'sort']` runs the preloads of that route again when the values of one of those keys change (all of them, in their order), `preloadOn: true` for any change of the query. Then only its preloads run: its element is kept (unlike `force`), no guard is called, the other routes keep their values. Use it for a list paginated, sorted or filtered through the query instead of loading in the page. Values kept are not loaded again.
 - A throw or a rejection shows the `errorComponent` of the route or of the closest route holding it, else the one of `withErrorComponent()` (see Error pages); without any, it refuses the navigation as a guard's does (`navigate` rejects, a link reports it, a move in the history is taken back), and on the first URL it rejects `provideRoot`, the application not starting. Throw `notFound()` for a resource that does not exist; catch in the preload what the page itself can show (`null`, an empty state).
 - `context.signal` aborts when another navigation supersedes this one: pass it to `fetch`.
+- Back and forward run the preloads again, as any navigation. With `withPreloadCache()` (and `withGuards()`), a route declaring `preloadKeep` keeps its values by history entry and a move back or forward to that entry reuses them while fresh: `preloadKeep: 5 * 60_000` for that many milliseconds since they were loaded (the time kept when shown again), `true` while the entry is in the history. The guards still run; a new entry (link, `navigate`, redirect), a reload, a redirected move and `refresh()` preload again, a route below one preloading again preloads again too; the first page (maybe the server's values) and an entry that showed an error page are never kept; the entries the history no longer holds are dropped. `refresh()` also forgets every entry: call it after a login or a logout, or going back shows the previous user's values. Without the feature `preloadKeep` does nothing.
 - Loading ahead on hover is `prefetch()`/`@@prefetch` (below), which may call the preloads before the click. A page that must show at once and fill itself later loads its data itself instead.
 
 ```ts
@@ -195,6 +197,7 @@ withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature // developme
 withHead(head: (context: HeadContext) => PageHead | undefined, options?: { origin?: string }): RouterFeature // lang, links, metas, JSON-LD of each page (below)
 withViewTransitions(options?: { readonly onDemand?: boolean }): RouterFeature // every navigation, or only the ones asking (onDemand)
 withChunkReload(): RouterFeature                              // a lazy route failing to load (a deployment removed its file) loads the document at the destination; not for the first URL nor offline
+withPreloadCache(): RouterFeature                             // with withGuards(): the values of the routes declaring preloadKeep reused by back/forward to their history entry (see Preloads)
 withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed
 const ROUTES: DIToken<readonly Route[]>
 ```
@@ -381,7 +384,7 @@ On the server, call `defineRouterOutlet()` after `loadServerDom()` (import `@xae
 
 ```ts
 installFakeNavigation(url?: string, state?: unknown): FakeNavigation & Disposable
-class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
+class FakeNavigation { history: FakeHistoryEntry[] /* url, state, key, id? (the key when absent: push and replace give a new one, traverse and reload keep it) */; index: number; intercepted; scrolls: string[]; currentEntry; canGoBack; entries(); back();
   navigate(url, options?); reload(options?); traverse(index, cancelable = false); traverseTo(key); dispatch(init: FakeNavigateInit) }
 startRouter(routes, options?: { url?, state?, features?: RouterFeature[], providers?: unknown[] }): Promise<RouterHarness>
 // RouterHarness (Disposable): router, navigation, outlet, page<E>() /* the element the outlet shows */, navigate(target, options?) /* target checked as router.navigate's */, back(), settled()

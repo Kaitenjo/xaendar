@@ -133,7 +133,7 @@
   },
   "FakeHistoryEntry": {
     "summary": "An entry of the history of a <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
-    "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p>"
+    "description": "<p>Its absolute <code>url</code>, its <code>state</code> and its <code>key</code>, unique in the history. A test may change them, to stand for an entry removed by the browser for instance.</p><p>Its <code>id</code>, its key when absent, is given by <code>currentEntry</code>, <code>entries()</code> and the <code>destination</code> of a <code>traverse</code>: a <code>push</code> and a <code>replace</code> make an entry with a new one, a <code>traverse</code> and a <code>reload</code> keep it, as the browser does. <a href=\"/en/reference/api/router/withPreloadCache\"><code>withPreloadCache()</code></a> keeps its values by it.</p>"
   },
   "FakeNavigateInit": {
     "summary": "The navigation <code>dispatch</code> of <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> runs.",

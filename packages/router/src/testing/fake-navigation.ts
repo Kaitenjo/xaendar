@@ -5,6 +5,11 @@ export type FakeHistoryEntry = {
   url: string;
   state: unknown;
   key: string;
+  /**
+   * The id of the entry, its key when not given: a `push` and a `replace` give a new one, a `traverse` and a `reload`
+   * keep it, as the browser does.
+   */
+  id?: string;
 };
 
 /**
@@ -39,7 +44,7 @@ export type FakeInterceptOptions = {
 
 /**
  * The Navigation API the router needs, for the tests of an application running in a DOM that lacks it (happy-dom,
- * jsdom): entries with their keys, `navigate`, `reload`, `traverseTo`, and `navigate` events intercepted, prevented and
+ * jsdom): entries with their keys and ids, `navigate`, `reload`, `traverseTo`, and `navigate` events intercepted, prevented and
  * aborted as the browser does. As Chromium, it refuses every key to `traverseTo` (`InvalidStateError`) until the task
  * after the one preventing a `traverse`.
  *
@@ -68,6 +73,10 @@ export class FakeNavigation extends EventTarget {
    */
   private _keys = 0;
   /**
+   * The count of the ids given to the entries a `replace` makes.
+   */
+  private _ids = 0;
+  /**
    * Aborts the navigation running, if any.
    */
   private _running: AbortController | undefined;
@@ -93,17 +102,17 @@ export class FakeNavigation extends EventTarget {
    * @returns The entry, as the router reads it.
    */
   public get currentEntry(): NavigationHistoryEntry {
-    const { url, state, key } = this.history[this.index];
-    return { url, key, index: this.index, getState: () => state } as unknown as NavigationHistoryEntry;
+    const { url, state, key, id } = this.history[this.index];
+    return { url, key, id: id ?? key, index: this.index, getState: () => state } as unknown as NavigationHistoryEntry;
   }
 
   /**
    * The entries of the history, as the Navigation API gives them.
    *
-   * @returns The entries, each with its URL, key, index and state.
+   * @returns The entries, each with its URL, key, id, index and state.
    */
   public entries(): NavigationHistoryEntry[] {
-    return this.history.map(({ url, state, key }, index) => ({ url, key, index, getState: () => state }) as unknown as NavigationHistoryEntry);
+    return this.history.map(({ url, state, key, id }, index) => ({ url, key, id: id ?? key, index, getState: () => state }) as unknown as NavigationHistoryEntry);
   }
 
   /**
@@ -194,7 +203,7 @@ export class FakeNavigation extends EventTarget {
     const handlers: (() => Promise<void>)[] = [];
     let over = false;
     const traverse = init.navigationType === 'traverse';
-    const destinationKey = traverse ? this.history[init.index!].key : '';
+    const destination = traverse ? this.history[init.index!] : undefined;
     const event = Object.assign(new Event('navigate', { cancelable: init.cancelable ?? !traverse }), {
       canIntercept: init.canIntercept ?? true,
       downloadRequest: init.downloadRequest ?? null,
@@ -203,7 +212,7 @@ export class FakeNavigation extends EventTarget {
       navigationType: init.navigationType,
       info: init.info,
       signal: controller.signal,
-      destination: { url, key: destinationKey, index: traverse ? init.index! : this.index + Number(init.navigationType === 'push'), getState: () => init.state },
+      destination: { url, key: destination?.key ?? '', id: destination ? destination.id ?? destination.key : '', index: traverse ? init.index! : this.index + Number(init.navigationType === 'push'), getState: () => init.state },
       scroll: () => {
         // as the browser: once its handlers settle, a navigation scrolls no more
         if (over) {
@@ -238,7 +247,9 @@ export class FakeNavigation extends EventTarget {
     } else if (traverse) {
       this.index = init.index!;
     } else {
-      this.history[this.index] = { url, state: init.state, key: this.history[this.index].key };
+      const { key, id } = this.history[this.index];
+      // a replace is a new entry with the same key, a reload the same entry
+      this.history[this.index] = { url, state: init.state, key, id: init.navigationType === 'replace' ? `id-${this._ids++}` : id };
     }
 
     const finished = Promise.all(handlers.map(handler => handler())).then(() => {

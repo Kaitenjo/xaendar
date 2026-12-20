@@ -24,6 +24,7 @@ export { withViewTransitions } from './features/view-transitions/view-transition
 export { withAnnouncer } from './features/announcer/announcer.feature';
 export { withFocus } from './features/focus/focus.feature';
 export { withChunkReload } from './features/chunk-reload/chunk-reload.feature';
+export { withPreloadCache } from './features/preload-cache/preload-cache.feature';
 export { withGuardTrace } from './features/guard-trace/guard-trace.feature';
 export type { GuardTrace } from './types/guard-trace.type';
 export { withServerPaths } from './features/server-paths/server-paths.feature';

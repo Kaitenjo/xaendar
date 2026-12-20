@@ -289,7 +289,9 @@ function guarded(Base: typeof Router): typeof Router {
       const { navigationType, signal } = event;
       const end = (): void => this._end(pending);
       const controller = this._pending = new AbortController();
-      const guarded = attempt(() => this._decide(this._run(navigationType, force, controller.signal), url, data));
+      // a move in the history may reuse the values its entry showed
+      const run = this._run(navigationType, force, controller.signal, navigationType === 'traverse' ? event.destination.id : undefined);
+      const guarded = attempt(() => this._decide(run, url, data));
       if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
         this._pending = undefined;
         this._intercept(event, url, () => this._commit(url, data, force, signal, guarded, types).finally(end), !!ticket?.keepScroll);
@@ -490,9 +492,10 @@ function guarded(Base: typeof Router): typeof Router {
      * @param type - The type of the navigation.
      * @param force - Whether the elements of the routes are created again.
      * @param signal - Aborted when another navigation supersedes it.
+     * @param entry - The `id` of the history entry a move in the history goes to.
      * @returns The guarding.
      */
-    protected _run(type: NavigationType | 'initial', force: boolean, signal: AbortSignal): Run {
+    protected _run(type: NavigationType | 'initial', force: boolean, signal: AbortSignal, entry?: string): Run {
       return {
         type,
         force,
@@ -500,6 +503,7 @@ function guarded(Base: typeof Router): typeof Router {
         from: this._state.get(),
         deactivated: new Set(),
         hops: [],
+        entry,
         replace: type === 'replace' || type === 'reload' || type === 'initial'
       };
     }
@@ -768,6 +772,8 @@ function guarded(Base: typeof Router): typeof Router {
       const above: { readonly values: Readonly<Record<string, unknown>>, readonly waited: Promise<unknown>[] }[] = [];
       // the parameters of a route are the ones of its segments and of its parents'
       let kept = true;
+      // a route preloading again makes the ones below it preload again: their values may derive from its own
+      let fresh = false;
       try {
         match.records.forEach((record, index) => {
           for (const segment of record.segments) {
@@ -787,6 +793,15 @@ function guarded(Base: typeof Router): typeof Router {
             above.push({ values: previous, waited: [] });
             return;
           }
+
+          const reused = fresh ? undefined : this._reused(run, record);
+          if (reused) {
+            preloads.set(record, reused);
+            above.push({ values: reused, waited: [] });
+            return;
+          }
+
+          fresh = true;
 
           const values: Record<string, unknown> = {};
           const waited: Promise<unknown>[] = [];

@@ -614,6 +614,34 @@ export const routes = defineRoutes([
 };
 
 /**
+ * The snippet `main.ts` of a router keeping the values preloaded for back and forward, shown by the API reference of
+ * router and the router pattern.
+ */
+export const PRELOAD_KEEP: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withGuards, withPreloadCache } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { doc, user } from './app/app.preloads';
+
+loadSignals();
+await provideRoot(provideRouter(
+  [
+    // Back or forward to an entry within five minutes of its load: the same user, no request
+    { path: 'users/:id', load: () => import('./app/user-page.xd.component').then(module => module.UserPageComponent), preload: { user }, preloadKeep: 5 * 60_000 },
+    // Reused while the entry stays in the history
+    { path: 'docs/:page', load: () => import('./app/doc-page.xd.component').then(module => module.DocPageComponent), preload: { doc }, preloadKeep: true }
+  ],
+  withGuards(),
+  withPreloadCache()
+));
+defineRouterOutlet();
+
+// After a login or a logout: router.refresh() forgets the values of every entry`
+};
+
+/**
  * The snippet `app.xd.component.ts` showing the navigation in progress, shown by the API reference of router.
  */
 export const PROGRESS: SourceFile = {

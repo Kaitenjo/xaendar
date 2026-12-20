@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The Xaendar skill knows `withPreloadCache()` and the `preloadKeep` of the routes of `@xaendar/router`, which keep the values preloaded for back and forward, and the reviewer checks that an application with sign-in calls `router.refresh()` after a login or a logout.",
+  "it": "La skill di Xaendar conosce `withPreloadCache()` e il `preloadKeep` delle route di `@xaendar/router`, che tengono i valori precaricati per indietro e avanti, e il reviewer controlla che un'applicazione con accesso chiami `router.refresh()` dopo un login o un logout."
+}

@@ -382,6 +382,10 @@ export type Run = {
    */
   readonly hops: string[];
   /**
+   * The `id` of the history entry a move in the history goes to, `undefined` for any other navigation.
+   */
+  readonly entry: string | undefined;
+  /**
    * Whether the navigation, once redirected, replaces the current history entry.
    */
   replace: boolean;
@@ -1483,6 +1487,18 @@ export class Router {
    */
   protected _call<Value>(_kind: GuardTrace['kind'], _record: RouteRecord, _url: string, call: () => MaybeAsync<Value>, _name?: string): MaybeAsync<Value> {
     return call();
+  }
+
+  /**
+   * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.
+   *
+   * @param _run - The guarding.
+   * @param _record - The record of the route.
+   * @returns The values, `undefined` to preload them.
+   * @internal
+   */
+  protected _reused(_run: Run, _record: RouteRecord): Readonly<Record<string, unknown>> | undefined {
+    return undefined;
   }
 
   /**

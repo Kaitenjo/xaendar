@@ -102,6 +102,17 @@ export type ViewRoute = RouteBase & {
    */
   readonly preloadOn?: readonly string[] | true;
   /**
+   * How long the values the route preloaded are reused by a move back or forward in the history to the entry that
+   * showed them, with `withPreloadCache()`: the milliseconds since they were loaded, or `true` while the entry is in the
+   * history. Without it, or past it, a move in the history preloads them again.
+   *
+   * @example
+   * ```ts
+   * { path: 'users/:id', component: UserPage, preload: { user }, preloadKeep: 5 * 60_000 }
+   * ```
+   */
+  readonly preloadKeep?: number | true;
+  /**
    * The element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or
    * loadings throws: the navigation then goes on to its URL, and the element reads the error with `router.error()`.
    * The innermost route declaring one, from the one failing, wins; else the `errorComponent` of `provideRouter`.
@@ -154,6 +165,7 @@ export type RedirectRoute = RouteBase & {
   readonly canDeactivate?: never;
   readonly preload?: never;
   readonly preloadOn?: never;
+  readonly preloadKeep?: never;
   readonly errorComponent?: never;
   readonly title?: never;
   /**

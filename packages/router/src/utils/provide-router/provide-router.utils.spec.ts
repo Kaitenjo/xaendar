@@ -4,8 +4,10 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withAnnouncer } from '../../features/announcer/announcer.feature';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
+import { withFocus } from '../../features/focus/focus.feature';
 import { withGuards } from '../../features/guards/guards.feature';
 import { withHead } from '../../features/head/head.feature';
+import { withPreloadCache } from '../../features/preload-cache/preload-cache.feature';
 import { withTitle } from '../../features/title/title.feature';
 import { withViewTransitions } from '../../features/view-transitions/view-transitions.feature';
 import { Router } from '../../models/router/router.model';
@@ -61,6 +63,16 @@ describe('provideRouter', () => {
     expect(classOf(provideRouter(routes, withGuards()))).not.toBe(guarded);
     // a feature giving a value only extends nothing
     expect(classOf(provideRouter(routes, withTitle(title => title), withErrorComponent(ErrorPage)))).toBe(plain);
+  });
+
+  it('applies the features in the numeric order of their order, 9 before 10', () => {
+    const extended = provideRouter([], withPreloadCache(), withFocus(), withGuards())[2].class as { name: string };
+    const chain: string[] = [];
+    for (let base = extended; base !== Router; base = Object.getPrototypeOf(base)) {
+      chain.push(base.name);
+    }
+
+    expect(chain).toEqual(['CachingRouter', 'FocusingRouter', 'GuardedRouter', 'ServedRouter']);
   });
 
   it('gives the router itself without features in the bundle of a browser, which leaves the rendering of a request out', async () => {

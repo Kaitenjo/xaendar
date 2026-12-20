@@ -1,6 +1,6 @@
 import type { ApiPackage } from '../api.data';
 import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
-import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -264,6 +264,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canDeactivate?: readonly CanDeactivate[];',
         '  readonly preload?: Preloads;',
         '  readonly preloadOn?: readonly string[] | true;',
+        '  readonly preloadKeep?: number | true;',
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | RouteTitle;',
         '  readonly status?: number;',
@@ -324,6 +325,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly preloadOn?: readonly string[] | true'
         },
         {
+          name: 'preloadKeep',
+          group: 'properties',
+          signature: 'readonly preloadKeep?: number | true'
+        },
+        {
           name: 'errorComponent',
           group: 'properties',
           signature: 'readonly errorComponent?: CustomElementConstructor'
@@ -373,6 +379,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly canDeactivate?: never;',
         '  readonly preload?: never;',
         '  readonly preloadOn?: never;',
+        '  readonly preloadKeep?: never;',
         '  readonly errorComponent?: never;',
         '  readonly status?: RedirectStatus;',
         '  readonly title?: never;',
@@ -869,6 +876,15 @@ export const ROUTER_API: ApiPackage = {
       name: 'withChunkReload',
       kind: 'function',
       signature: 'function withChunkReload(): RouterFeature',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withPreloadCache',
+      kind: 'function',
+      signature: 'function withPreloadCache(): RouterFeature',
+      usage: [
+        { key: 'keep', snippets: [PRELOAD_KEEP] }
+      ],
       guides: ['patterns/router']
     },
     {

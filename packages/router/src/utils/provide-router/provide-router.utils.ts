@@ -37,7 +37,7 @@ export function provideRouter(routes: readonly Route[], ...features: readonly Ro
     }
   }
 
-  const orders = [...extensions.keys()].sort();
+  const orders = [...extensions.keys()].sort((first, second) => first - second);
   const key = orders.join();
   let extended = EXTENDED.get(key);
   if (!extended) {

@@ -156,7 +156,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'FakeHistoryEntry',
       kind: 'type',
-      signature: 'type FakeHistoryEntry = {\n  url: string;\n  state: unknown;\n  key: string;\n};'
+      signature: 'type FakeHistoryEntry = {\n  url: string;\n  state: unknown;\n  key: string;\n  id?: string;\n};'
     },
     {
       name: 'FakeNavigateInit',

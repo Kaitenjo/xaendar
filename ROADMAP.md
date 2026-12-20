@@ -165,8 +165,10 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      and infers a `const` type parameter from it, nothing of the router in it.
    - ☐ `providers` of a route: values provided for the page of a route and what it renders. Needs first a way, in
      `@xaendar/di`, to provide on an element at runtime (today the providers of a class and of the root only).
-   - ☐ The values preloaded kept for a move in the history (back, forward) instead of preloaded again: an option of
-     the route telling how long they stay fresh, since the values shown would otherwise be stale ones.
+   - ☑ The values preloaded kept for a move in the history (back, forward) instead of preloaded again:
+     `withPreloadCache()` keeps the values of the routes declaring `preloadKeep` (milliseconds since loaded, or `true`
+     while the entry is in the history) by history entry; the guards still run, a new entry, a reload and `refresh()`
+     preload again, `refresh()` forgetting every entry.
    - ☑ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: `xd build` keeps
      the template apart (`dist/server/index.html`), `xd prerender` lists the pages it wrote with their status and
      headers (`dist/server/prerendered.json`, `Set-Cookie` left out), and the server answers those at their exact path.
