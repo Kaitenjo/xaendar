@@ -5,7 +5,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { LOAD_ON_INPUT, RELOAD_AND_SET } from './async-data.snippets.ts'
+@import { LOAD_ON_INPUT, RELOAD_AND_SET, SERVER_RESOURCE } from './async-data.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.asyncData.eyebrow') }
@@ -51,6 +51,13 @@
 </h2>
 <p @@htmlTranslation(key="pages.patterns.asyncData.reloadAndLocal.p1") />
 <docs-code snippet="{RELOAD_AND_SET}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.asyncData.onTheServer.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.asyncData.onTheServer.p1") />
+<docs-code snippet="{SERVER_RESOURCE}" />
+<p @@htmlTranslation(key="pages.patterns.asyncData.onTheServer.p2") />
 
 <section class="edge-cases">
   <h2>
@@ -107,6 +114,12 @@
           { t(i18n.translations(), 'pages.patterns.asyncData.summary.td9') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td10") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.asyncData.summary.td11') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td12") />
       </tr>
     </tbody>
   </table>

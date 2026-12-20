@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { signal } = await import('@xaendar/core/signals');
+const { resource, signal } = await import('@xaendar/core/signals');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
@@ -2882,5 +2882,73 @@ describe('customized built-in elements', () => {
     expect(host.shadowRoot!.querySelector('button')).toBe(button);
     expect((button as unknown as { label: string }).label).toBe('Copy the code');
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('starts a resource holding a key from the value the server waited for, without calling its loader, adopting what it rendered', async () => {
+    const loads = new Array<string>();
+    /**
+     * A profile loading its user, on the server and in the browser.
+     */
+    class Profile extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push(onServer ? 'server' : 'client');
+        return Promise.resolve('Ada');
+      }, { owner: this, key: id => `user:${id}` });
+      public readonly other = resource(() => 1, () => {
+        loads.push(onServer ? 'server other' : 'client other');
+        return Promise.resolve('Bob');
+      }, { owner: this });
+    }
+    const profile = await register('profile', Profile, () => '@if (user()) {<b>{ user() }</b>} @else {<i>loading</i>}', ['user']);
+    const host = load(await renderToString(profile.Server));
+    onServer = false;
+    const bold = host.shadowRoot!.querySelector('b');
+    expect(bold?.textContent).toBe('Ada');
+
+    profile.define();
+    await flush();
+    // The value of the server: the same nodes, no warning; the resource without key loads again
+    expect(host.shadowRoot!.querySelector('b')).toBe(bold);
+    expect([(host as Profile).user(), (host as Profile).user.status(), loads]).toEqual(['Ada', 'resolved', ['server', 'server other', 'client other']]);
+    expect(console.warn).not.toHaveBeenCalled();
+
+    // A profile created in the browser, as another page of the application would, loads its own: only a component
+    // hydrating the HTML of the server takes its value
+    const created = document.createElement(host.localName) as Profile;
+    document.body.append(created);
+    await flush();
+    expect([created.user(), loads.slice(3)]).toEqual(['Ada', ['client', 'client other']]);
+  });
+
+  it('loads the resources of a component rendering only in the browser, which the server never ran', async () => {
+    const loads = new Array<string>();
+    /**
+     * A card rendered on the server, transferring its user.
+     */
+    class UserCard extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push(onServer ? 'server' : 'client card');
+        return Promise.resolve('Ada');
+      }, { owner: this, key: 'user:1' });
+    }
+    /**
+     * A panel rendering only in the browser (`data-xd-client` with a template), giving the same key.
+     */
+    class ClientPanel extends CustomElement {
+      public readonly user = resource(() => 1, () => {
+        loads.push('client panel');
+        return Promise.resolve('Bob');
+      }, { owner: this, key: 'user:1' });
+    }
+    const card = await register('user-card', UserCard, () => '<b>{ user() }</b>', ['user']);
+    const panel = await register('client-panel', ClientPanel, () => '<i>{ user() }</i>', ['user']);
+    load(`${await renderToString(card.Server)}<${tag('client', 'client-panel')} data-xd-client></${tag('client', 'client-panel')}>`);
+    onServer = false;
+    card.define();
+    panel.define();
+    await flush();
+    const cardElement = document.body.firstElementChild as UserCard;
+    const panelElement = document.querySelector(tag('client', 'client-panel')) as ClientPanel;
+    expect([cardElement.user(), panelElement.user(), loads]).toEqual(['Ada', 'Bob', ['server', 'client panel']]);
   });
 });

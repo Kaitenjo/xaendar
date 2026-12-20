@@ -57,3 +57,31 @@ public async add(title: string): Promise<void> {
   }
 }`
 };
+
+/**
+ * The snippet `server-resource.ts`, shown by the page patterns/async-data.
+ */
+export const SERVER_RESOURCE: SourceFile = {
+  name: 'server-resource.ts',
+  lang: 'ts',
+  code: `/**
+ * The page of a product, rendered on the server with its data.
+ */
+@WebComponent({ selector: 'product-page', templateUrl: './product-page.xd.component.html' })
+export class ProductPageComponent extends CustomElement {
+  /**
+   * The id of the product to show.
+   */
+  @Property('')
+  public accessor productId!: InputSignal<string>;
+  /**
+   * The product: the server waits for it before writing the page, and transfers it under its key, so the browser
+   * starts from it without calling the loader again.
+   */
+  public readonly product = resource(
+    () => this.productId(),
+    ({ params, abortSignal }) => fetchProduct(params, abortSignal),
+    { owner: this, key: id => \`product:\${id}\` }
+  );
+}`
+};

@@ -2485,6 +2485,11 @@
           "title": "Ricaricare e aggiornamenti ottimistici",
           "p1": "<code>set()</code> e <code>update()</code> scrivono subito il valore, con stato <code>'local'</code>, annullando l'esecuzione in corso; <code>reload()</code> richiama il loader con gli stessi params. Con <code>defaultValue</code> il valore non è mai <code>undefined</code>."
         },
+        "onTheServer": {
+          "title": "Sul server",
+          "p1": "Il server renderizza un componente quando le sue risorse hanno risposto: le avvia quando il componente è connesso, prima di <code>onInit</code>, e scrive il componente, shadow root compresa, quando i loro primi caricamenti sono conclusi, mentre i componenti accanto vengono renderizzati. Una <code>key</code> dà un nome ai dati che i params caricano: il server scrive sotto di essa il valore della risorsa nella pagina, e il browser parte da quello quando il componente si idrata, senza chiamare il loader:",
+          "p2": "Senza <code>key</code> il browser carica di nuovo, e il template mostra il suo stato di caricamento sopra l'HTML del server. Un errore viaggia come il suo messaggio, riletto come un <code>Error</code>. Solo un componente che idrata l'HTML del server parte dai suoi valori: uno creato nel browser, come da una navigazione, carica i suoi. Due risorse della pagina che danno una key con valori diversi, o un valore che il transfer state non sa trasportare, lasciano fuori la key con un warning, e ogni risorsa che la dà carica di nuovo. Una risorsa senza <code>owner</code>, o di una direttiva, non carica sul server: dai al componente i suoi dati. Scritta la pagina, le richieste ancora in corso vengono annullate."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout2": {
@@ -2509,7 +2514,9 @@
           "td7": "Pulizia",
           "td8": "<code>owner: this</code>: annullata quando il componente viene distrutto",
           "td9": "Aggiornamento ottimistico",
-          "td10": "<code>set()</code> o <code>update()</code>, poi <code>reload()</code>"
+          "td10": "<code>set()</code> o <code>update()</code>, poi <code>reload()</code>",
+          "td11": "Rendering lato server",
+          "td12": "<code>key</code>: il server attende il valore e il browser parte da quello"
         }
       },
       "forms": {
@@ -4147,7 +4154,7 @@
           },
           "callout2": {
             "heading": "Componenti che il template non crea",
-            "body": "<p>Un componente inserito dal codice, come con <code>appendChild</code> in un <code>onInit</code>, non viene catturato: lo esegue il browser, che ne segnala l’errore come per qualunque codice fuori dal <code>@try</code>. In una pagina renderizzata sul server, il browser costruisce i componenti dell’HTML appena le loro classi vengono definite, prima che giri il template: un constructor che lancia solo nel browser lì non viene catturato, mentre <code>onInit</code> e il render sì.</p>"
+            "body": "<p>Un componente inserito dal codice, come con <code>appendChild</code> in un <code>onInit</code>, non viene catturato: lo esegue il browser, che ne segnala l’errore come per qualunque codice fuori dal <code>@try</code>. In una pagina renderizzata sul server, il browser costruisce i componenti dell’HTML appena le loro classi vengono definite, prima che giri il template: un constructor che lancia solo nel browser lì non viene catturato, mentre <code>onInit</code> e il render sì. Sul server, un componente del contenuto che attende le sue <code>resource()</code> renderizza il template quando sono concluse, sempre dentro il <code>@try</code>, che cattura ciò che lancia; non uno renderizzato comunque più tardi, dopo una direttiva strutturale asincrona o un provider atteso, come nel browser.</p>"
           },
           "callout3": {
             "heading": "Non in un tag",
@@ -4608,9 +4615,10 @@
           },
           "state": {
             "title": "I dati recuperati dal server",
-            "p1": "Il server non attende una richiesta che un componente avvia durante il render, quindi l’entry recupera prima i dati e li passa in <code>state</code>, il terzo argomento, un valore per chiave:",
+            "p1": "Un componente che tiene i suoi dati in una <a href=\"/it/patterns/async-data\"><code>resource()</code></a> con una <code>key</code> non ha bisogno d’altro: il server la attende e ne trasferisce il valore. I dati che l’entry recupera da sé prima del render si passano in <code>state</code>, il terzo argomento, un valore per chiave:",
             "p2": "Vengono scritti dopo la radice, in uno <code>&lt;script type=\"application/json\" data-xd-state&gt;</code>:",
-            "p3": "<a href=\"/it/reference/api/core/getTransferState\"><code>getTransferState(key)</code></a> legge un valore con lo stesso codice dai due lati: sul server quello della richiesta in corso, nel browser quello scritto nella pagina. Quando non c’è, come per una pagina raggiunta con una navigazione nel browser, il componente carica i dati da sé:"
+            "p3": "<a href=\"/it/reference/api/core/getTransferState\"><code>getTransferState(key)</code></a> legge un valore con lo stesso codice dai due lati: sul server quello della richiesta in corso, nel browser quello scritto nella pagina. Quando non c’è, come per una pagina raggiunta con una navigazione nel browser, il componente carica i dati da sé:",
+            "p4": "I valori delle risorse vanno in un secondo script, sotto la chiave <code>xaendar.resource</code>, che <code>state</code> non può usare. Un valore che il transfer state non sa trasportare (vedi sotto) viene lasciato fuori con un warning: il browser carica di nuovo ogni risorsa che dà la sua key."
           },
           "values": {
             "title": "Cosa si può trasportare",
@@ -6027,6 +6035,18 @@
     "inputs.category contains itself, which cannot be written into the HTML": {
       "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, con un oggetto che contiene se stesso, come un albero i cui nodi puntano al genitore.",
       "fix": "Passa i dati senza il ciclo, ad esempio gli id dei genitori, e collega di nuovo gli oggetti nel componente."
+    },
+    "The key xaendar.resource of the transfer state holds the values of the resources: give the value another key": {
+      "cause": "L’opzione state di renderToString() o renderPage(), o lo state che un componente o un initializer ha impostato sulla pagina, usa la chiave sotto cui il server scrive i valori delle risorse con una key, che il browser legge.",
+      "fix": "Dai al valore un’altra chiave."
+    },
+    "Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: the resource user:1 is an instance of User, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set": {
+      "cause": "Una risorsa con una key si è conclusa su un valore che il transfer state non sa trasportare (un’istanza di una classe, una funzione, un oggetto che contiene se stesso), oppure ha lanciato la sua funzione key o il testo del suo errore. La pagina viene scritta comunque, senza la key: ogni risorsa che la dà carica di nuovo nel browser, mostrando il suo stato di caricamento sopra l’HTML del server.",
+      "fix": "Risolvi la risorsa con dati semplici e costruisci l’istanza nel componente, e controlla la funzione key per i params che la pagina carica."
+    },
+    "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
+      "cause": "Due risorse della pagina danno la stessa key per dati diversi: una key costante per params che variano, o una key condivisa da due loader. Il browser non confronta i params, quindi la key viene lasciata fuori: ogni risorsa che la dà carica di nuovo, mostrando il suo stato di caricamento sopra l’HTML del server.",
+      "fix": "Costruisci la key dai params (id => `user:${id}`), e dai a ogni tipo di dato un prefisso suo."
     },
     "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
       "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, con un oggetto semplice che ha una chiave simbolo, come il valore di trustHtml(): il JSON tralascia la chiave, e il browser leggerebbe un oggetto vuoto.",

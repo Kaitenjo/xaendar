@@ -2485,6 +2485,11 @@
           "title": "Reloading and optimistic updates",
           "p1": "<code>set()</code> and <code>update()</code> write the value at once, its status <code>'local'</code>, aborting the run in progress; <code>reload()</code> calls the loader again for the same params. With <code>defaultValue</code> the value is never <code>undefined</code>."
         },
+        "onTheServer": {
+          "title": "On the server",
+          "p1": "The server renders a component once its resources answered: it starts them when the component is connected, before <code>onInit</code>, and writes the component, its shadow root included, once their first loads settled, the components beside it rendering meanwhile. A <code>key</code> names the data the params load: the server writes the value of the resource under it into the page, and the browser starts from it when the component hydrates, without calling the loader:",
+          "p2": "Without <code>key</code> the browser loads again, the template showing its loading state over the HTML of the server. An error goes as its message, read back as an <code>Error</code>. Only a component hydrating the HTML of the server starts from its values: one created in the browser, as by a navigation, loads its own. Two resources of the page giving a key with other values, or a value the transfer state cannot carry, leave the key out with a warning, and every resource giving it loads again. A resource without <code>owner</code>, or owned by a directive, does not load on the server: give the component its data. Once the page is written, the requests still running are aborted."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout2": {
@@ -2509,7 +2514,9 @@
           "td7": "Cleanup",
           "td8": "<code>owner: this</code>: aborted when the component is destroyed",
           "td9": "Optimistic update",
-          "td10": "<code>set()</code> or <code>update()</code>, then <code>reload()</code>"
+          "td10": "<code>set()</code> or <code>update()</code>, then <code>reload()</code>",
+          "td11": "Server rendering",
+          "td12": "<code>key</code>: the server waits for the value and the browser starts from it"
         }
       },
       "forms": {
@@ -4147,7 +4154,7 @@
           },
           "callout2": {
             "heading": "Components the template does not create",
-            "body": "<p>A component inserted by code, as with <code>appendChild</code> in an <code>onInit</code>, is not caught: the browser runs it and reports its error, as it does for any code outside the <code>@try</code>. In a page rendered on the server, the browser constructs the components of the HTML as soon as their classes are defined, before the template runs: a constructor throwing only in the browser is not caught there, while <code>onInit</code> and the render are.</p>"
+            "body": "<p>A component inserted by code, as with <code>appendChild</code> in an <code>onInit</code>, is not caught: the browser runs it and reports its error, as it does for any code outside the <code>@try</code>. In a page rendered on the server, the browser constructs the components of the HTML as soon as their classes are defined, before the template runs: a constructor throwing only in the browser is not caught there, while <code>onInit</code> and the render are. On the server, a component of the content waiting for its <code>resource()</code>s renders its template once they settle, still inside the <code>@try</code>, which catches what it throws; not one rendered later anyway, after an asynchronous structural directive or a provider waited for, as in the browser.</p>"
           },
           "callout3": {
             "heading": "Not in a tag",
@@ -4608,9 +4615,10 @@
           },
           "state": {
             "title": "The data fetched by the server",
-            "p1": "The server does not wait for a request a component starts while it renders, so the entry fetches the data first and passes them in <code>state</code>, the third argument, a value for each key:",
+            "p1": "A component holding its data in a <a href=\"/en/patterns/async-data\"><code>resource()</code></a> with a <code>key</code> needs nothing more: the server waits for it and transfers its value. Data the entry fetches itself before the render are passed in <code>state</code>, the third argument, a value for each key:",
             "p2": "They are written after the root, in a <code>&lt;script type=\"application/json\" data-xd-state&gt;</code>:",
-            "p3": "<a href=\"/en/reference/api/core/getTransferState\"><code>getTransferState(key)</code></a> reads a value with the same code on both sides: on the server the one of the request being rendered, in the browser the one written into the page. When there is none, as for a page reached by a navigation in the browser, the component loads the data itself:"
+            "p3": "<a href=\"/en/reference/api/core/getTransferState\"><code>getTransferState(key)</code></a> reads a value with the same code on both sides: on the server the one of the request being rendered, in the browser the one written into the page. When there is none, as for a page reached by a navigation in the browser, the component loads the data itself:",
+            "p4": "The values of the resources go in a second script, under the key <code>xaendar.resource</code>, which <code>state</code> cannot use. A value the transfer state cannot carry (see below) is left out with a warning: the browser loads again every resource giving its key."
           },
           "values": {
             "title": "What can be carried",
@@ -6027,6 +6035,18 @@
     "inputs.category contains itself, which cannot be written into the HTML": {
       "cause": "renderToString() received an input, or a value of the transfer state, holding an object that contains itself, such as a tree whose nodes point to their parent.",
       "fix": "Pass the data without the cycle, such as the ids of the parents, and link the objects again in the component."
+    },
+    "The key xaendar.resource of the transfer state holds the values of the resources: give the value another key": {
+      "cause": "The state option of renderToString() or renderPage(), or the state a component or an initializer set on the page, uses the key under which the server writes the values of the resources holding a key, which the browser reads.",
+      "fix": "Give the value another key."
+    },
+    "Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: the resource user:1 is an instance of User, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set": {
+      "cause": "A resource holding a key settled on a value the transfer state cannot carry (an instance of a class, a function, an object containing itself), or its key function, or the text of its error, threw. The page is written all the same, without the key: every resource giving it loads again in the browser, showing its loading state over the HTML of the server.",
+      "fix": "Resolve the resource with plain data and build the instance in the component, and check the key function for the params the page loads."
+    },
+    "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
+      "cause": "Two resources of the page give the same key for other data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out: every resource giving it loads again, showing its loading state over the HTML of the server.",
+      "fix": "Build the key from the params (id => `user:${id}`), and give each kind of data a prefix of its own."
     },
     "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
       "cause": "renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.",

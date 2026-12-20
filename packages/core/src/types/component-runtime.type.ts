@@ -2,6 +2,7 @@ import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { EffectOptions } from '../signals/types/effect-options.type';
 import type { _createComponent } from '../utils/create-component/create-component.util';
 import type { registerLeave } from '../utils/leave/leave.util';
+import type { _ServerResource } from './server-resource.type';
 import type { _readPageTransferState } from '../utils/transfer-state/transfer-state.util';
 import type { Unlistener } from './unlistener.type';
 
@@ -27,6 +28,14 @@ export type _ComponentRuntime = {
    * application not creating any component leaves it out of its bundle.
    */
   readonly createComponent?: typeof _createComponent;
+  /**
+   * Takes a resource created with an owner, in place of the effect the owner would run it with: only the server rendering
+   * gives one, where effects never run, starting the resource before the `onInit` of its owner and waiting for it before
+   * writing its shadow root. The one of the browser has none, so that a browser bundle links none of it. Returns what
+   * disposes of the resource for good, its `[Symbol.dispose]()`: a resource disposed before its owner starts is never
+   * started.
+   */
+  readonly resource?: (resource: _ServerResource, owner: object) => NoArgsVoidFunction;
   /**
    * Reads a value of the transfer state.
    */

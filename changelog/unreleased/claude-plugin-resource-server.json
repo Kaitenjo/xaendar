@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The plugin knows that the server waits for the resources of a component, suggests a `key` for the ones a server-rendered template shows, and the reviewer flags a resource without key, or with a key not naming its params, in a component rendered on the server.",
+  "it": "Il plugin sa che il server attende le risorse di un componente, suggerisce una `key` per quelle che un template renderizzato sul server mostra, e il reviewer segnala una risorsa senza key, o con una key che non dà nome ai suoi params, in un componente renderizzato sul server."
+}

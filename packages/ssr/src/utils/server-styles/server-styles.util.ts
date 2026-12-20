@@ -118,7 +118,7 @@ export function writeShadowStyles(content: ServerOutput, styles: ServerStyles, n
  * @param output - The output.
  * @returns A promise resolving once every part is rendered, rejected as soon as one is.
  */
-async function settle(output: ServerOutput): Promise<void> {
+export async function settle(output: ServerOutput): Promise<void> {
   const parts = new Array<Promise<void>>();
   for (let i = 0; i < output.length; i++) {
     const part = output[i];

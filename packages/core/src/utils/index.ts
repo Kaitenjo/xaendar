@@ -1,5 +1,6 @@
 export type * from '../types/bound-template.type';
 export type * from '../types/component-runtime.type';
+export type * from '../types/server-resource.type';
 export type * from '../types/context.type';
 export type * from '../types/declaration-kind.type';
 export type * from '../types/render-definition.type';

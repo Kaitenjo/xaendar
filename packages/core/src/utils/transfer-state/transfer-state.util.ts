@@ -42,6 +42,30 @@ export function getTransferState<Value>(key: string): Value | undefined {
  * @returns The value, `undefined` when there is none.
  */
 export function _readPageTransferState(key: string): unknown {
+  return pageStateHolding(key)?.[key];
+}
+
+/**
+ * Reads an entry of a value of the transfer state the server wrote into the page (see {@link _readPageTransferState}),
+ * an object every root writes under the same key (the values of its resources): the first script whose object holds
+ * the entry gives it. The entry stays: every component hydrating with it reads it.
+ *
+ * @param key - The key of the object.
+ * @param entry - The key of the entry in the object.
+ * @returns The entry, `undefined` when no script holds it.
+ */
+export function _readPageTransferEntry(key: string, entry: string): unknown {
+  return (pageStateHolding(key, entry)?.[key] as Readonly<Record<string, unknown>> | undefined)?.[entry];
+}
+
+/**
+ * Finds the first transfer state of the page holding a key, and, when given, an entry in the object it holds there.
+ *
+ * @param key - The key of the value.
+ * @param entry - The key of an entry in the value.
+ * @returns The state, `undefined` when none holds them, or outside a browser.
+ */
+function pageStateHolding(key: string, entry?: string): Readonly<Record<string, unknown>> | undefined {
   // No server transferred anything to an application it does not render (see `HYDRATION`)
   if (!HYDRATION || typeof document === 'undefined') {
     return undefined;
@@ -56,8 +80,8 @@ export function _readPageTransferState(key: string): unknown {
       pageStates.set(script, state);
     }
 
-    if (Object.hasOwn(state, key)) {
-      return state[key];
+    if (Object.hasOwn(state, key) && (entry === undefined || Object.hasOwn(state[key] as object, entry))) {
+      return state;
     }
   }
 

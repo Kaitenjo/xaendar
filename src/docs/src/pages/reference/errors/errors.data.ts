@@ -1240,6 +1240,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'The key xaendar.resource of the transfer state holds the values of the resources: give the value another key',
+    page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: the resource user:1 is an instance of User, which cannot be written into the HTML: pass a plain object, an array, a Date, a Map or a Set',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
+    message: 'Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)',
     page: 'components/scoped-elements'
   },

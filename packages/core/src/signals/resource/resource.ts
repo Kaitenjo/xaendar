@@ -1,4 +1,10 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
+import { _RESOURCE_STATE_KEY } from '../../costants';
+import type { _ResourceEntry, _ServerResource } from '../../types/server-resource.type';
+import { getActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
+import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
+import { isHydrating } from '../../utils/hydrating-components/hydrating-components.util';
+import { _readPageTransferEntry, _readPageTransferState } from '../../utils/transfer-state/transfer-state.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
 import type { Resource, ResourceLoader, ResourceOptions, ResourceOwner, ResourceStatus } from '../types/resource.type';
@@ -81,11 +87,13 @@ function defineResourceClass() {
      */
     public controller: AbortController | undefined;
     /**
-     * Whether the effect of the resource runs: from its first run (once the owner is connected) until it is disposed.
+     * Whether the effect of the resource runs: from its first run (once the owner is connected) until it is disposed;
+     * `undefined` until its first run, the only one taking the value the server rendered it with (see {@link adopt}).
      */
-    public live = false;
+    public live: boolean | undefined;
     /**
-     * Disposes the effect of the resource ahead of its owner, set by {@link resource} once the effect is created.
+     * Disposes the effect of the resource ahead of its owner, set by {@link resource} once the effect is created (on the
+     * server, what the runtime gave: see `_ComponentRuntime.resource`).
      */
     public dispose!: NoArgsVoidFunction;
 
@@ -250,6 +258,13 @@ const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
  * params changed; created again after the framework destroyed and inserted again its owner, it does not load again for
  * the params it resolved. Without one it loads at once and lives until `[Symbol.dispose]()`, as an `effect()` does.
  *
+ * On the server (a runtime giving `resource`, as `@xaendar/ssr`'s does) the resource of an owner is handed to the runtime
+ * instead of an effect: the server starts it with its component, before `onInit`, waits for its first run before writing
+ * the component, transfers its value under its `key` and disposes it at the end of the page; one without owner stays
+ * `idle` there, the effects of the server running nothing. In the browser the first run of a resource holding a key,
+ * under {@link HYDRATION}, takes the value the server wrote for its key while its owner hydrates the HTML of the server
+ * (see {@link adopt}).
+ *
  * The loader receives the params and an `AbortSignal` aborted when the run is no longer needed. During a `reload()`
  * the resource keeps its value, which the loader may read from it (untracked); for new params it holds the default one.
  * A run interrupted without a result (the owner destroyed, the resource disposed) gives the resource back the status
@@ -274,7 +289,7 @@ const RESOURCE_PROTOTYPE = /* @__PURE__ */ Object.create(Function.prototype, {
  * @param params - Gives the params to load, `undefined` for none. The signals it reads are the dependencies of the
  *   resource.
  * @param loader - Loads the value for params, untracked.
- * @param options - The owner, the default value and the equality of the params.
+ * @param options - The owner, the default value, the equality of the params and the key of the transferred value.
  * @returns The resource.
  */
 export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
@@ -302,7 +317,15 @@ export function resource<Value, Params>(params: () => Params | undefined, loader
 export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined> {
   ResourceClass ??= defineResourceClass();
   const node = new ResourceClass(params, loader as ResourceLoader<unknown, unknown>, options as ResourceOptions<unknown, unknown> | undefined);
-  node.dispose = (options?.owner ?? STANDALONE).effect(node.onCleanup, node);
+  const owner = options?.owner;
+  // On the server, where effects never run, the page starts the resources of a component and waits for them
+  const serve = owner && getActiveRuntime()?.resource;
+  if (serve) {
+    node.dispose = serve(node, owner);
+  } else {
+    node.dispose = (owner ?? STANDALONE).effect(node.onCleanup, node);
+  }
+
   return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? read(node) : node, RESOURCE_PROTOTYPE);
 }
 
@@ -353,7 +376,8 @@ function step(node: ResourceNode): void {
  *
  * @param node - The node of the resource.
  */
-function track(node: ResourceNode): void {
+function track(node: ResourceNode): PromiseLike<void> | undefined {
+  const first = node.live === undefined;
   node.live = true;
   let params: unknown;
   try {
@@ -365,10 +389,10 @@ function track(node: ResourceNode): void {
     node.loaded = undefined;
     Signal.subtle.untrack(() => fail(node, error));
     release(aborted);
-    return;
+    return undefined;
   }
 
-  Signal.subtle.untrack(() => start(node, params));
+  return Signal.subtle.untrack(() => start(node, params, first));
 }
 
 /**
@@ -376,10 +400,15 @@ function track(node: ResourceNode): void {
  * `reload()` or other params, never by a signal `params` reads giving the same params, a resumption or a restart of the
  * owner): `undefined` makes the resource `idle`.
  *
+ * A resource with a `key` takes at its first run the value the server rendered it with, if its owner is hydrating and the
+ * page holds one (see {@link adopt}).
+ *
  * @param node - The node of the resource.
  * @param params - The params.
+ * @param first - Whether it is the first run of the resource.
+ * @returns What settles once the run started settles, if any (see {@link load}).
  */
-function start(node: ResourceNode, params: unknown): void {
+function start(node: ResourceNode, params: unknown, first: boolean): PromiseLike<void> | undefined {
   if (params === undefined) {
     // A value set while there are no params (`loaded` undefined) stays: no params changed
     if (node.status !== 'idle' && (node.status !== 'local' || node.loaded !== undefined)) {
@@ -392,17 +421,104 @@ function start(node: ResourceNode, params: unknown): void {
       release(aborted);
     }
 
-    return;
+    return undefined;
   }
 
   const { loaded } = node;
   // The same params: a run of an owner created again or resumed, or other signals read by `params` giving the same
   // params. A run interrupted for new params, or params that threw, left `loaded` undefined: they load again
   if (loaded !== undefined && (node.options?.equals ?? Object.is)(loaded, params)) {
-    return;
+    return undefined;
   }
 
-  load(node, params, 'loading');
+  // Read directly: under the flag, so that an application not rendered on the server leaves the transfer state out. Only
+  // the first run, which nothing runs before: later params are not the ones the server rendered with
+  if (HYDRATION && first && node.options?.key !== undefined && adopt(node, params)) {
+    return undefined;
+  }
+
+  return load(node, params, 'loading');
+}
+
+/**
+ * Starts a resource from the value the server rendered it with, if its owner is a component hydrating what the server
+ * rendered and the page holds a value under its key. The entry stays: every component hydrating with that key reads it,
+ * however late its trigger fires, while a resource of a component created in the browser (another page of the
+ * application, a component the HTML of the server did not hold) or after its hydration loads its own.
+ *
+ * @param node - The node of the resource, holding a `key`.
+ * @param params - The params.
+ * @returns Whether the page held a value for it.
+ */
+function adopt(node: ResourceNode, params: unknown): boolean {
+  // The key is computed only for a page holding values: neither on the server nor in a page it did not render
+  if (!isHydrating(node.options!.owner) || _readPageTransferState(_RESOURCE_STATE_KEY) === undefined) {
+    return false;
+  }
+
+  const entry = _readPageTransferEntry(_RESOURCE_STATE_KEY, keyOf(node.options!.key!, params)) as _ResourceEntry | undefined;
+  if (!entry) {
+    return false;
+  }
+
+  node.loaded = params;
+  node.value = entry[0];
+  if (entry.length > 1) {
+    node.status = 'error';
+    node.error = new Error(entry[1]);
+  } else {
+    node.status = 'resolved';
+  }
+
+  node.set(undefined);
+  return true;
+}
+
+/**
+ * Starts a resource on the server, as its first run in a browser does: reads its params once and calls its loader,
+ * untracked. Called by `@xaendar/ssr` on the resources its runtime takes (see `_ComponentRuntime.resource`); a module
+ * function, never a method of the node, so that a browser bundle leaves it out.
+ *
+ * @param resource - The resource, as the runtime received it.
+ * @returns A promise settling once the run settles, never rejecting; `undefined` when nothing is to wait for (the
+ *   params `undefined` or throwing, a value given at once, a loader throwing).
+ */
+export function _serveResource(resource: _ServerResource): PromiseLike<void> | undefined {
+  return Signal.subtle.untrack(() => track(resource as unknown as ResourceNode));
+}
+
+/**
+ * Gives what a resource writes into the transfer state of the page, a value set counting as resolved, as the browser
+ * shows it alike. Called by `@xaendar/ssr` once the page is rendered (see {@link _serveResource}), which turns the error
+ * into its text once it holds the key, so that a text throwing leaves the key out.
+ *
+ * @param resource - The resource, as the runtime received it.
+ * @returns The key and the value, then the error for a resource in `error`; `undefined` for a resource without `key`, or
+ *   not settled.
+ * @throws What the `key` function throws.
+ */
+export function _transferResource(resource: _ServerResource): readonly [key: string, value: unknown] | readonly [key: string, value: unknown, error: unknown] | undefined {
+  const node = resource as unknown as ResourceNode;
+  // Served only with an owner, given among the options
+  const key = node.options!.key;
+  const { status, loaded } = node;
+  if (key === undefined || loaded === undefined || status !== 'resolved' && status !== 'local' && status !== 'error') {
+    return undefined;
+  }
+
+  const transferred = keyOf(key, loaded);
+  return status === 'error' ? [transferred, node.value, node.error] : [transferred, node.value];
+}
+
+/**
+ * Gives the key of a resource in the transfer state for its params.
+ *
+ * @param key - The `key` option of the resource.
+ * @param params - The params.
+ * @returns The key.
+ */
+function keyOf(key: string | ((params: never) => string), params: unknown): string {
+  return typeof key === 'function' ? key(params as never) : key;
 }
 
 /**
@@ -411,8 +527,10 @@ function start(node: ResourceNode, params: unknown): void {
  * @param node - The node of the resource.
  * @param params - The params to load.
  * @param status - `loading` for new params, `reloading` for the ones loaded.
+ * @returns A promise settling once the run settles, never rejecting, for a loader giving a promise: the server waits for
+ *   it (see {@link _serveResource}).
  */
-function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloading'): void {
+function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloading'): PromiseLike<void> | undefined {
   const aborted = detach(node);
   if (status === 'loading') {
     node.value = node.options?.defaultValue;
@@ -428,7 +546,7 @@ function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloadin
   release(aborted);
   // An abort listener of the run superseded wrote the resource meanwhile (`set()`, `reload()`, disposed): it wins
   if (node.controller !== controller) {
-    return;
+    return undefined;
   }
 
   let result: unknown;
@@ -436,17 +554,17 @@ function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloadin
     result = node.loader({ params, abortSignal: controller.signal });
   } catch (error) {
     settle(node, controller, 'error', error);
-    return;
+    return undefined;
   }
 
   if (typeof (result as PromiseLike<unknown> | null)?.then !== 'function') {
     // A value at once: one change only, its readers never told of a loading
     settle(node, controller, 'resolved', result);
-    return;
+    return undefined;
   }
 
   node.set(undefined);
-  (result as PromiseLike<unknown>).then(value => settle(node, controller, 'resolved', value), error => settle(node, controller, 'error', error));
+  return (result as PromiseLike<unknown>).then(value => settle(node, controller, 'resolved', value), error => settle(node, controller, 'error', error));
 }
 
 /**

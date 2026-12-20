@@ -103,7 +103,8 @@
       "loader": "<p>Loads the value, called with a <a href=\"/en/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a>: give its <code>abortSignal</code> to <code>fetch</code> and to whatever it waits for. It runs untracked, before and after its <code>await</code>s: the signals it reads never make it run again.</p>",
       "owner": "<p>The component or the directive the resource belongs to, <code>this</code> in a field initializer. The resource runs through its <code>effect</code>: it loads once the owner is connected, its inputs set, before <code>onInit</code> (an element never connected loads nothing); it is aborted and disposed when the owner is destroyed; removed with the DOM APIs, it keeps loading and loads again at its return only if the params changed. Inserted again after being destroyed, the owner starts it again, which loads nothing for the params resolved already.</p>",
       "defaultValue": "<p>The value while the resource has none: <code>idle</code>, <code>loading</code>, <code>error</code> before any value. With it, the type of the value leaves out <code>undefined</code>.</p>",
-      "equals": "<p>Tells whether new params are the ones loaded already, so that the loader is not called for them: for params made of a new object at each run. Defaults to <code>Object.is</code>.</p>"
+      "equals": "<p>Tells whether new params are the ones loaded already, so that the loader is not called for them: for params made of a new object at each run. Defaults to <code>Object.is</code>.</p>",
+      "key": "<p>Names the data the params load, given as a text or computed from the params (<code>id =&gt; `user:${id}`</code>). On the server, the resource of a component holding a key writes its value into the page once loaded (or its error, as its message), and in the browser its first run under that key takes it while the component hydrates, without calling the loader, so the component hydrates on the data the server rendered; a component created in the browser loads its own. The browser compares no params: give each data a key of its own (a key two resources of the page give with other values is not transferred, with a warning). Without key the browser loads again. The value must be one the transfer state can carry.</p>"
     },
     "usage": {
       "template": {
@@ -112,7 +113,11 @@
       },
       "lifecycle": {
         "title": "Values and statuses",
-        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps it (<code>reloading</code>). An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress. On the server, today, the resource of a component loads nothing: the server rendering does not run the effects.</p>"
+        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps it (<code>reloading</code>). An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress.</p>"
+      },
+      "server": {
+        "title": "On the server",
+        "body": "<p>The server starts the resources of a component when it connects it, before <code>onInit</code>, and writes the component once their first loads settled; the ones <code>onInit</code> creates are waited for too. With a <code>key</code> the browser starts from the value. A resource without owner, or owned by a directive, loads nothing on the server; the requests still running when the page is written are aborted. See <a href=\"/en/patterns/async-data\">Async data</a>.</p>"
       },
       "standalone": {
         "title": "Without an owner",
@@ -218,7 +223,8 @@
     "members": {
       "owner": "<p>The component or the directive the resource belongs to.</p>",
       "defaultValue": "<p>The value while the resource has none.</p>",
-      "equals": "<p>Tells whether new params are the ones loaded already.</p>"
+      "equals": "<p>Tells whether new params are the ones loaded already.</p>",
+      "key": "<p>Names the data the params load, so that the server transfers the value to the browser.</p>"
     }
   },
   "ResourceOwner": {

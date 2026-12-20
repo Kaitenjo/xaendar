@@ -387,7 +387,7 @@ export class SettingsService {
   public readonly settings = resource(() => 'settings', ({ abortSignal }) => loadSettings(abortSignal));
 
   /**
-   * Aborts the request in progress once the service is disposed (on the server, once the page is written).
+   * Aborts the request in progress once the service is disposed. On the server a resource without owner loads nothing.
    */
   public [Symbol.dispose](): void {
     this.settings[Symbol.dispose]();

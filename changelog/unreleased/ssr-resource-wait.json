@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "The server rendering waits for the `resource()`s of a component (`owner: this`) before writing it: they start with the component, before `onInit`, and the component is written once their first loads settled, so its HTML shows the data. The new `key` option of `resource()` (a string or a function of the params) transfers the value, or the message of the error, into the page, and the browser starts the resource from it when the component hydrates, without calling the loader again. The requests still running when the page is written are aborted. A `@try` around a component of its content waiting for its resources still catches what its template throws, as in its first render in the browser.",
+  "it": "Il rendering sul server attende le `resource()` di un componente (`owner: this`) prima di scriverlo: partono con il componente, prima di `onInit`, e il componente viene scritto quando i loro primi caricamenti sono conclusi, così il suo HTML mostra i dati. La nuova opzione `key` di `resource()` (una stringa o una funzione dei params) trasferisce nella pagina il valore, o il messaggio dell'errore, e il browser fa partire la risorsa da quello quando il componente si idrata, senza chiamare di nuovo il loader. Le richieste ancora in corso quando la pagina è scritta vengono annullate. Un `@try` intorno a un componente del suo contenuto che attende le sue risorse cattura ancora ciò che lancia il suo template, come nel suo primo render nel browser."
+}

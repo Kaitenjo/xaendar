@@ -517,7 +517,7 @@
       },
       "giving": {
         "title": "Nell’entry del server",
-        "body": "<p>L’entry recupera i dati prima del render, che non aspetta una richiesta avviata da un componente, e li dà a <code>renderToString()</code>.</p>"
+        "body": "<p>L’entry recupera prima del render i dati che i componenti non caricano da sé (una <code>resource()</code> con una <code>key</code> viene attesa e trasferita dal render), e li dà a <code>renderToString()</code>. La chiave <code>xaendar.resource</code> è riservata.</p>"
       }
     }
   },

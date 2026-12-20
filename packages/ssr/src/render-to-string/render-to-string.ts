@@ -1,5 +1,5 @@
 import { entries, isNonEmpty, keys, type RenderedPage } from '@xaendar/common';
-import { _assertRequiredInputs, _stringifyState, _toPropertyName, _TRANSFER_STATE_ATTRIBUTE, _updateInput, type CustomElement } from '@xaendar/core';
+import { _assertRequiredInputs, _RESOURCE_STATE_KEY, _stringifyState, _toPropertyName, _TRANSFER_STATE_ATTRIBUTE, _transferResource, _updateInput, type _ResourceEntry, type _ServerResource, type CustomElement } from '@xaendar/core';
 import type { Constructor, Dictionary } from '@xaendar/types';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
@@ -18,6 +18,12 @@ import { _getExtendedTagName, _isClientComponent, _writeComponentElement } from 
  * The escape of `<` in a string of JSON: a backslash, `u` and the code of the character, `003c`.
  */
 const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
+
+/**
+ * What a key of the transfer state of the resources left out stands for among the JSON of their values (see
+ * `writeResourceState`): never the JSON of a value.
+ */
+const LEFT_OUT = '';
 
 /**
  * Renders a page on the server, the HTML of its root component with the status, the redirection, the title, the language
@@ -65,6 +71,11 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * found, an error page, the `status` of the route), with the title of the route, its head and its transfer state, which
  * joins the one of `options`.
  *
+ * The `resource()`s of a component start before its `onInit`, and the component is written once their first loads
+ * settled; the values of the ones holding a `key` are written after the transfer state of `options`, in a second
+ * `<script type="application/json" data-xd-state>`, and the requests still running are aborted once the page is
+ * written, or failed.
+ *
  * With `@xaendar/di`, the page has a document of its own, whose root starts before the root component is rendered: its
  * initializers are called, the asynchronous ones awaited; each component then starts its injector before its `onInit`,
  * as a browser connecting it does. Once the page is written, or failed, what the providers of its components and of its
@@ -86,7 +97,8 @@ const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
  * @throws When the component is not defined, or has no template compiled for the server, when `inputs` leaves out a
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
- *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when an initializer of the root of the page
+ *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when that transfer state uses the
+ *   key `xaendar.resource`, when an initializer of the root of the page
  *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
  *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind, and the parts
  *   waiting for it render nothing once it settles, as the ones of a page that failed.
@@ -106,6 +118,12 @@ export async function renderPage<Component extends CustomElement>(component: Con
   } finally {
     // The parts still waiting (the page failed, or its signal aborted) render nothing from now on: nothing would dispose of what they create
     runtime.ended = true;
+    // What the resources still load would never be written
+    const { resources } = runtime;
+    for (let i = 0; i < resources.length; i++) {
+      resources[i].dispose();
+    }
+
     // The server destroys no component: what the providers of the page created is disposed of once it is written, or failed
     disposeInjectors(runtime.started, runtime.parent);
   }
@@ -204,8 +222,110 @@ async function writePage<Component extends CustomElement>(component: Constructor
 
   const html = await flatten(out);
 
-  // Written once the page is rendered, when the events of the components of its asynchronous parts are known too
-  return `${writeStyleElement(runtime.styles, nonce, true)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}`;
+  // Written once the page is rendered, when the events of the components of its asynchronous parts are known too, and
+  // the values of the resources its components waited for
+  return `${writeStyleElement(runtime.styles, nonce, true)}${html}${_writeEventContract(runtime.events, nonce)}${stateScript}${writeResourceState(runtime.transferable, state, page.state)}`;
+}
+
+/**
+ * Writes the values of the resources of a page holding a `key` into a transfer state of their own, under
+ * `_RESOURCE_STATE_KEY`, once the page is rendered: the components waited for them, so these are the values the HTML
+ * shows, and each component hydrating with a resource giving a key starts it from its value without calling its loader.
+ * A key is transferred only when every resource giving it gives the same value: one given with other values, or with a
+ * value the HTML cannot carry (an instance of a class, a function, an error whose text throws), is left out with a
+ * warning, never failing the page, and every resource giving it loads again in the browser. A resource whose key
+ * function throws is left out likewise. The key is reserved on every page, whether a resource gives a value or not: the
+ * browser reads it.
+ *
+ * @param resources - The resources of the page its components were written with (see `ServerRuntime.transferable`).
+ * @param state - The transfer state of the options of the page.
+ * @param added - The transfer state the code of the page set.
+ * @returns The `<script type="application/json">` of the values, empty when none is transferred.
+ * @throws When the transfer state of the options or of the code of the page already holds `_RESOURCE_STATE_KEY`.
+ */
+function writeResourceState(resources: readonly _ServerResource[], state: RenderOptions['state'], added: Readonly<Record<string, unknown>>): string {
+  if (state && Object.hasOwn(state, _RESOURCE_STATE_KEY) || Object.hasOwn(added, _RESOURCE_STATE_KEY)) {
+    throw new Error(`The key ${_RESOURCE_STATE_KEY} of the transfer state holds the values of the resources: give the value another key`);
+  }
+
+  let transferred: Dictionary<string, _ResourceEntry> | undefined;
+  // The JSON of the value of each key met, `LEFT_OUT` for a key left out
+  let written: Map<string, string> | undefined;
+  let count = 0;
+  for (let i = 0; i < resources.length; i++) {
+    let key: string | undefined;
+    let value: _ResourceEntry;
+    let json: string;
+    try {
+      const served = _transferResource(resources[i]);
+      if (!served) {
+        continue;
+      }
+
+      // The key first: an error whose text throws leaves it out
+      key = served[0];
+      value = served.length > 2 ? [served[1], textOf(served[2])] : [served[1]];
+      // The value read alone, so that a message names the resource rather than its entry, then the text of its error
+      json = _stringifyState(value[0], `the resource ${key}`) + (value.length > 1 ? JSON.stringify(value[1]) : '');
+    } catch (error) {
+      console.warn(`Xaendar: the value of ${key === undefined ? 'a resource' : `the resource ${key}`} is not transferred, the browser loads it again: ${textOf(error)}`);
+      // The other resources giving the key load again too: their components may hold the value not transferred
+      if (key !== undefined) {
+        count -= leaveOut(transferred, written ??= new Map(), key);
+      }
+
+      continue;
+    }
+
+    written ??= new Map();
+    const previous = written.get(key);
+    if (previous === undefined) {
+      written.set(key, json);
+      // Without prototype: a key from the URL (`__proto__`) is an entry like any other
+      (transferred ??= Object.create(null) as Dictionary<string, _ResourceEntry>)[key] = value;
+      count++;
+    } else if (previous !== json && previous !== LEFT_OUT) {
+      console.warn(`Xaendar: two resources of the page give the key ${key} with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own`);
+      count -= leaveOut(transferred, written, key);
+    }
+  }
+
+  if (!count) {
+    return '';
+  }
+
+  // `<` written as an escape of JSON, so that the state cannot end the script early
+  return `<script type="application/json" ${_TRANSFER_STATE_ATTRIBUTE}>${_stringifyState({ [_RESOURCE_STATE_KEY]: transferred }, 'state').replace(/</g, LESS_THAN_ESCAPE)}</script>`;
+}
+
+/**
+ * Gives the text of an error: its message, or the error converted to a string when it is no `Error`.
+ *
+ * @param error - The error.
+ * @returns The text.
+ * @throws What the conversion of an error that is no `Error` throws (an object without prototype).
+ */
+function textOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Leaves a key out of the transfer state of the resources (see {@link writeResourceState}).
+ *
+ * @param transferred - The entries transferred so far, if any.
+ * @param written - The JSON of the value of each key met.
+ * @param key - The key.
+ * @returns `1` when the key held an entry, removed, `0` otherwise.
+ */
+function leaveOut(transferred: Dictionary<string, _ResourceEntry> | undefined, written: Map<string, string>, key: string): number {
+  const previous = written.get(key);
+  written.set(key, LEFT_OUT);
+  if (previous === undefined || previous === LEFT_OUT) {
+    return 0;
+  }
+
+  delete transferred![key];
+  return 1;
 }
 
 /**

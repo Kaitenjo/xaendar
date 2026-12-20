@@ -166,11 +166,17 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           name: 'equals',
           group: 'options',
           signature: 'readonly equals?: (a: Params, b: Params) => boolean'
+        },
+        {
+          name: 'key',
+          group: 'options',
+          signature: 'readonly key?: string | ((params: Params) => string)'
         }
       ],
       usage: [
         { key: 'template', snippets: [RESOURCE_TEMPLATE] },
         { key: 'lifecycle' },
+        { key: 'server' },
         { key: 'standalone', snippets: [RESOURCE_STANDALONE] }
       ],
       guides: ['patterns/async-data', 'signals/effects']
@@ -403,6 +409,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
   readonly owner?: ResourceOwner;
   readonly defaultValue?: NoInfer<Value>;
   readonly equals?: (a: Params, b: Params) => boolean;
+  readonly key?: string | ((params: Params) => string);
 }`,
       members: [
         {
@@ -419,9 +426,14 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           name: 'equals',
           group: 'properties',
           signature: 'readonly equals?: (a: Params, b: Params) => boolean'
+        },
+        {
+          name: 'key',
+          group: 'properties',
+          signature: 'readonly key?: string | ((params: Params) => string)'
         }
       ],
-      guides: ['patterns/async-data']
+      guides: ['patterns/async-data', 'tools/ssr/transfer-state']
     },
     {
       name: 'ResourceOwner',

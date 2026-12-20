@@ -18,6 +18,7 @@ import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.u
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { checkExposedFields, createHostDirectives } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
+import { endHydration, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
@@ -667,9 +668,19 @@ export class CustomElement extends HTMLElement {
 
     // Tested first: the bundler drops the hydration of an application not rendered on the server
     if (hydrating) {
+      /*
+        Its resources start from the values the server rendered it with until it is hydrated (see `resource`), unless it
+        renders only in the browser (`data-xd-client` with a template: `ssr: { render: false }`), which the server never
+        constructed: a customized built-in element without template holds the attribute too, but the server ran it
+      */
+      if (!this.hasAttribute(_CLIENT_ATTRIBUTE) || !_hasTemplate(this.constructor)) {
+        startHydration(this);
+      }
+
       try {
         this._connectNow(state);
       } finally {
+        endHydration(this);
         /*
           Hydrated, or its code threw: the events recorded while it waited for its trigger are replayed either way, the
           recording stopped, or it would stop every event crossing the element for good, the ones on the children its

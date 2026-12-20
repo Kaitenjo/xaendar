@@ -103,7 +103,8 @@
       "loader": "<p>Carica il valore, chiamato con un <a href=\"/it/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a>: passa il suo <code>abortSignal</code> a <code>fetch</code> e a tutto ciò che attende. Gira senza tracciamento, prima e dopo i suoi <code>await</code>: i segnali che legge non lo fanno mai girare di nuovo.</p>",
       "owner": "<p>Il componente o la direttiva a cui appartiene la risorsa, <code>this</code> nell'inizializzatore di un campo. La risorsa gira attraverso il suo <code>effect</code>: carica quando l'owner viene connesso, con gli input impostati, prima di <code>onInit</code> (un elemento mai connesso non carica niente); viene annullata ed eliminata quando l'owner viene distrutto; tolta con le API del DOM, continua a caricare e carica di nuovo al ritorno solo se i params sono cambiati. Reinserito dopo essere stato distrutto, l'owner la fa ripartire, e non carica niente per i params già risolti.</p>",
       "defaultValue": "<p>Il valore finché la risorsa non ne ha uno: <code>idle</code>, <code>loading</code>, <code>error</code> prima di qualunque valore. Con esso, il tipo del valore esclude <code>undefined</code>.</p>",
-      "equals": "<p>Dice se dei nuovi params sono quelli già caricati, così il loader non viene chiamato per loro: per params fatti di un nuovo oggetto a ogni esecuzione. Predefinito: <code>Object.is</code>.</p>"
+      "equals": "<p>Dice se dei nuovi params sono quelli già caricati, così il loader non viene chiamato per loro: per params fatti di un nuovo oggetto a ogni esecuzione. Predefinito: <code>Object.is</code>.</p>",
+      "key": "<p>Dà un nome ai dati che i params caricano, come testo o calcolato dai params (<code>id =&gt; `user:${id}`</code>). Sul server, la risorsa di un componente con una key scrive il suo valore nella pagina una volta caricato (o il suo errore, come messaggio), e nel browser la sua prima esecuzione sotto quella key lo prende mentre il componente si idrata, senza chiamare il loader, così il componente si idrata sui dati che il server ha renderizzato; un componente creato nel browser carica i suoi. Il browser non confronta i params: dai a ogni dato una key sua (una key che due risorse della pagina danno con valori diversi non viene trasferita, con un warning). Senza key il browser carica di nuovo. Il valore deve essere uno che il transfer state sa trasportare.</p>"
     },
     "usage": {
       "template": {
@@ -112,7 +113,11 @@
       },
       "lifecycle": {
         "title": "Valori e stati",
-        "body": "<p>Dei nuovi params riportano il valore a quello predefinito mentre caricano (<code>loading</code>); <code>reload()</code> lo tiene (<code>reloading</code>). Un errore tiene l'ultimo valore. <code>set()</code> e <code>update()</code> scrivono subito un valore (<code>local</code>) e annullano l'esecuzione in corso. Sul server, oggi, la risorsa di un componente non carica niente: il rendering sul server non esegue gli effetti.</p>"
+        "body": "<p>Dei nuovi params riportano il valore a quello predefinito mentre caricano (<code>loading</code>); <code>reload()</code> lo tiene (<code>reloading</code>). Un errore tiene l'ultimo valore. <code>set()</code> e <code>update()</code> scrivono subito un valore (<code>local</code>) e annullano l'esecuzione in corso.</p>"
+      },
+      "server": {
+        "title": "Sul server",
+        "body": "<p>Il server avvia le risorse di un componente quando lo connette, prima di <code>onInit</code>, e scrive il componente quando i loro primi caricamenti sono conclusi; anche quelle create da <code>onInit</code> vengono attese. Con una <code>key</code> il browser parte dal valore. Una risorsa senza owner, o di una direttiva, sul server non carica niente; le richieste ancora in corso quando la pagina è scritta vengono annullate. Vedi <a href=\"/it/patterns/async-data\">Dati asincroni</a>.</p>"
       },
       "standalone": {
         "title": "Senza owner",
@@ -218,7 +223,8 @@
     "members": {
       "owner": "<p>Il componente o la direttiva a cui appartiene la risorsa.</p>",
       "defaultValue": "<p>Il valore finché la risorsa non ne ha uno.</p>",
-      "equals": "<p>Dice se dei nuovi params sono quelli già caricati.</p>"
+      "equals": "<p>Dice se dei nuovi params sono quelli già caricati.</p>",
+      "key": "<p>Dà un nome ai dati che i params caricano, così il server trasferisce il valore al browser.</p>"
     }
   },
   "ResourceOwner": {

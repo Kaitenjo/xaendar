@@ -266,6 +266,21 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.
 - **Fix:** Pass the HTML as a string, and build the trusted value with trustHtml() in the component, which runs on the server and in the browser.
 
+### `Error: The key xaendar.resource of the transfer state holds the values of the resources: give the value another key`
+
+- **Cause:** The state option of renderToString()/renderPage(), or the state a component or an initializer set on the page, uses the key under which the server writes the values of the resources holding a key, which the browser reads.
+- **Fix:** Give the value another key.
+
+### `Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: …` (warning)
+
+- **Cause:** A resource with a key settled on a value the transfer state cannot carry (an instance of a class, a function, a cycle), or its key function, or the text of its error, threw. The page is written all the same, without the value: every resource giving the key loads again in the browser.
+- **Fix:** Resolve the resource with plain data, and build the instance in the component; check the key function for the params the page loads.
+
+### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
+
+- **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.
+- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own.
+
 ## Signals
 
 ### `Circular dependency detected while computing a Computed signal`

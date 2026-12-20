@@ -203,15 +203,20 @@ interceptors provided through DI.
   resumption only for other params; created again after a framework removal, it does not load for the same params
   once `resolved`. Without `owner` it lives until `[Symbol.dispose]()`, as `effect()`.
 - On the server: an optional member of `_ComponentRuntime` only the server runtime gives (as `createComponent`), so
-  the browser bundles none of it. A resource with an owner starts after the inputs are bound and before `onInit`,
-  its loader called once with `page.signal` too, and the server awaits every resource a component created before
-  writing its shadow root (as a component waiting for its injectors): the HTML is the first render of the browser,
-  whatever reads the resources. What still loads when the page ends is aborted.
-- Transfer: only for a resource with a `key` (a string or a function of the params), under
-  `page.state['xaendar.resource']` (key → params, then the value or the message of the error), written once the
-  async parts are settled. In the browser the first run reads it once, synchronously, under `HYDRATION`, for the
-  same params only, and starts `resolved` (or `error`) without calling the loader. A value that is not plain JSON
-  warns and is not transferred, never failing the page; the same key with other params throws in development.
+  the browser bundles none of it. A resource with an owner starts after the inputs are bound and before `onInit`
+  (the ones `onInit` creates too), and the server awaits their first runs before writing the component's shadow root
+  (as a component waiting for its injectors): the HTML is the first render of the browser, whatever reads the
+  resources. What still loads when the page ends (written, failed, or its signal aborted) is aborted. A resource
+  without owner stays `idle` on the server (the effects run nothing there), and one owned by a directive or a plain
+  object never starts.
+- Transfer: only for a resource with a `key` (a string or a function of the params), in a second
+  `data-xd-state` script under `xaendar.resource` (key → `[value]`, or `[value, message]` for an error), written
+  once the async parts are settled; `state` may not use that key. The key names the params, which are not written:
+  in the browser the first run of a resource whose component hydrates the server's HTML reads the entry of its key,
+  synchronously, under `HYDRATION`, and starts `resolved` (or `error`) without calling the loader; a component created
+  in the browser loads its own. A value the transfer state cannot carry, or a key two resources give with other
+  values, warns and leaves the key out, never failing the page: every resource giving it loads again. The resources
+  of a `@try` content replaced by its `@catch` transfer nothing.
 - `@await (a, b) { … } @loading { … } @error (e) { … }`: the resources listed explicitly (the compiler has no types;
   an implicit Suspense would render twice), compiled as a variant of `@if` (as `@switch`): `@error` when one is in
   `error`, `@loading` when one is `loading`, else the content (`reloading`, `local` and `idle` count as ready: a
@@ -228,7 +233,7 @@ interceptors provided through DI.
 1. ☑ Design note (above).
 2. ☑ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
    page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
-3. ☐ The server wait per component and the transfer state of resources (core, ssr).
+3. ☑ The server wait per component and the transfer state of resources (core, ssr).
 4. ☐ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☐ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
 6. ☐ `@xaendar/http`.

@@ -291,6 +291,12 @@ export const _SERVER_INPUTS_ATTRIBUTE = 'data-xd-inputs';
  * (see `_stringifyState`), which `getTransferState` reads in the browser.
  */
 export const _TRANSFER_STATE_ATTRIBUTE = 'data-xd-state';
+
+/**
+ * The key of the transfer state under which the server writes the resources holding a `key` (see `resource`), each
+ * by its key: the browser starts them from the value the server rendered with, without calling their loader.
+ */
+export const _RESOURCE_STATE_KEY = 'xaendar.resource';
 /**
  * The attribute of the element of a component rendered on the server, holding the trigger its `@WebComponent` declares
  * (`idle`, `visible` or `interaction`): the browser hydrates the element once the trigger fires, and `never`, which

@@ -517,7 +517,7 @@
       },
       "giving": {
         "title": "In the entry of the server",
-        "body": "<p>The entry fetches the data before the render, which does not wait for a request a component starts, and gives them to <code>renderToString()</code>.</p>"
+        "body": "<p>The entry fetches the data the components do not load themselves (a <code>resource()</code> with a <code>key</code> is waited for and transferred by the render) before the render, and gives them to <code>renderToString()</code>. The key <code>xaendar.resource</code> is reserved.</p>"
       }
     }
   },

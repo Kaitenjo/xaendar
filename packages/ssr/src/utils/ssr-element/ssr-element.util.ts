@@ -18,7 +18,8 @@ import { writeNonceAttribute } from '../escape/escape.util';
 import { startInjector } from '../injector-start/injector-start.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
 import { renderLater } from '../abandon-output/abandon-output.util';
-import { _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
+import { _endResourceWaits, _renderInTree, _runOnServer, _startResources } from '../server-runtime/server-runtime.util';
+import { _renderInTry } from '../ssr-try/ssr-try.util';
 import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
 
 /**
@@ -457,8 +458,13 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
 }
 
 /**
- * Renders a component constructed and bound as a browser connecting it does (see {@link _renderComponent}): `onInit`
- * runs, then its start tag and its declarative shadow root are written.
+ * Renders a component constructed and bound as a browser connecting it does (see {@link _renderComponent}): its
+ * resources start, as a browser starts its effects, `onInit` runs, then its start tag and its declarative shadow root are
+ * written, once the runs of its resources settle (see {@link writeComponent}): the HTML is the one the browser renders
+ * first, whatever reads them. Waiting, it is written later, out of the synchronous segment running with the runtime of
+ * the page, as a component waiting for its injectors, its light DOM written meanwhile; what its template throws then is
+ * caught by the `@try` whose content renders it, as in its first render in a browser (see `_renderInTry`); none when it
+ * is reached in a part rendered later anyway, the `@try` written already.
  *
  * @param out - The output.
  * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
@@ -470,8 +476,39 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
  * @param inScope - Whether the component is created in a scope.
  */
 function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
+  _startResources(element);
   element.onInit?.();
+  const waits = _endResourceWaits(element);
+  if (!waits) {
+    writeComponent(out, tagName, Component, definition, element, serializedInputs, inScope);
+    return;
+  }
 
+  const runtime = _getComponentRuntime();
+  const { styles, parent, tryBlock } = runtime as Partial<ServerRuntime>;
+  // A browser renders it in the @try around: the @try is written once it is
+  if (tryBlock) {
+    tryBlock.waits = true;
+  }
+
+  // The runs never reject: a resource failing ends in `error`, which the component renders. A page over writes nothing
+  out.push(Promise.all(waits).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : _renderInTry(runtime as Partial<ServerRuntime>, tryBlock, () => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => writeComponent(output, tagName, Component, definition, element, serializedInputs, inScope)))))));
+}
+
+/**
+ * Writes a component connected (see {@link connectComponent}): its start tag and its declarative shadow root, the host
+ * attributes and the trigger of its hydration.
+ *
+ * @param out - The output.
+ * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
+ * @param Component - The class of the component.
+ * @param definition - What the server renders the component with, `undefined` for a customized built-in element
+ *   without a template.
+ * @param element - The element of the component, bound.
+ * @param serializedInputs - The inputs written into its `data-xd-inputs` attribute, if any.
+ * @param inScope - Whether the component is created in a scope.
+ */
+function writeComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
   // The start tag is written in its place once the template is rendered, with the attributes of the host
   const startTag = out.push('') - 1;
   definition ? renderShadowRoot(out, element, definition, inScope) : element.setAttribute(_CLIENT_ATTRIBUTE, '');

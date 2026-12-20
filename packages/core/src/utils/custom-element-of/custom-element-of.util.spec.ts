@@ -6,6 +6,7 @@ import { CustomElement } from '../../models/custom-element/custom-element';
 import { EMPTY_LAYOUT, _scope } from '../context/context.util';
 import { asFrameworkRemoval } from '../node-removal/node-removal.util';
 import { _defineRender } from '../render-registry/render-registry.util';
+import { isHydrating } from '../hydrating-components/hydrating-components.util';
 import { customElementOf } from './custom-element-of.util';
 
 loadSignals();
@@ -113,6 +114,25 @@ describe('customElementOf', () => {
     disconnect(element);
 
     expect(onDestroy).toHaveBeenCalledOnce();
+  });
+
+  it('hydrates as a component the server ran an element without a template the server wrote, its resources taking its values', () => {
+    const seen = new Array<boolean>();
+    class Hydrated extends customElementOf(HTMLButtonElement) {
+      public onInit(): void {
+        seen.push(isHydrating(this));
+      }
+    }
+    const selector = defineBuiltIn(Hydrated, 'button');
+    const element = document.createElement('button', { is: selector }) as Hydrated;
+    // As the parser creates it, holding the attribute the server writes in place of a shadow root
+    element.setAttribute('data-xd-client', '');
+    element[INITIALIZE]();
+
+    connect(element);
+
+    expect([seen, isHydrating(element), element.hasAttribute('data-xd-client')]).toEqual([[true], false, false]);
+    disconnect(element);
   });
 
   it('disposes on the disconnection the effects an element without a template creates', () => {

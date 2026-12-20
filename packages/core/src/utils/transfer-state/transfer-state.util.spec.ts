@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _getComponentRuntime, _setComponentRuntime } from '../component-runtime/component-runtime.util';
 import { _stringifyState } from '../state-serialization/state-serialization.util';
-import { _readPageTransferState, getTransferState } from './transfer-state.util';
+import { _readPageTransferEntry, _readPageTransferState, getTransferState } from './transfer-state.util';
 
 /**
  * Writes a transfer state into the page, as the server writes it.
@@ -79,5 +79,25 @@ describe('_readPageTransferState()', () => {
     vi.stubGlobal('document', undefined);
 
     expect(_readPageTransferState('product')).toBeUndefined();
+  });
+});
+
+describe('_readPageTransferEntry()', () => {
+  it('reads an entry from the first transfer state whose value holds it, every root writing the same key, leaving it there', () => {
+    writeState({ 'xaendar.resource': { header: ['menu'] } });
+    writeState({ 'xaendar.resource': { 'product:42': ['chair'] } });
+
+    expect(_readPageTransferEntry('xaendar.resource', 'product:42')).toEqual(['chair']);
+    expect(_readPageTransferEntry('xaendar.resource', 'product:42')).toEqual(['chair']);
+    expect(_readPageTransferEntry('xaendar.resource', 'header')).toEqual(['menu']);
+    expect(_readPageTransferEntry('xaendar.resource', 'footer')).toBeUndefined();
+    expect(_readPageTransferEntry('other', 'header')).toBeUndefined();
+  });
+
+  it('reads nothing outside a browser', () => {
+    writeState({ 'xaendar.resource': { header: ['menu'] } });
+    vi.stubGlobal('document', undefined);
+
+    expect(_readPageTransferEntry('xaendar.resource', 'header')).toBeUndefined();
   });
 });

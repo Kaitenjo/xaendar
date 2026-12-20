@@ -115,6 +115,12 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
   });
 
+  it('leaves the transfer state of the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
+    const code = ['_parseState', 'xaendar.resource', 'keyOf', '_serveResource', '_transferResource'];
+    expect(found(await bundle(['resource'], true, undefined, 'signals/index.ts'), code)).toEqual(['_parseState', 'xaendar.resource', 'keyOf']);
+    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), code)).toEqual([]);
+  });
+
   it('leaves the hydration out of an application not rendered on the server', async () => {
     const exports = ['CustomElement', 'WebComponent'];
     expect(found(await bundle(exports, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);

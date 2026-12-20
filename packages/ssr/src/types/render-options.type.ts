@@ -23,7 +23,8 @@ export type RenderOptions = {
    * The transfer state of the page: values the server gives the browser, by key, such as the data the entry fetched to
    * render the page, so that the browser starts from them without fetching them again. The components read them with
    * `getTransferState(key)` on both sides. They are written into the page as JSON, which carries `undefined`, `NaN`,
-   * `±Infinity`, a `bigint`, a `Date`, a `Map` and a `Set` too.
+   * `±Infinity`, a `bigint`, a `Date`, a `Map` and a `Set` too. The key `xaendar.resource` is reserved: the values of the
+   * resources holding a `key` go under it, in a second script.
    */
   readonly state?: Readonly<Record<string, unknown>>;
   /**

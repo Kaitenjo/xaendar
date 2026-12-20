@@ -11,8 +11,11 @@ import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
 import { signal } from '../signal/signal';
 import type { EffectOptions } from '../types/effect-options.type';
-import type { ReadonlyResource, Resource, ResourceLoaderContext } from '../types/resource.type';
-import { resource } from './resource';
+import type { _ServerResource } from '../../types/server-resource.type';
+import { getActiveRuntime, setActiveRuntime } from '../../utils/active-runtime/active-runtime.util';
+import { endHydration, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
+import type { ReadonlyResource, Resource, ResourceLoaderContext, ResourceOwner } from '../types/resource.type';
+import { _serveResource, _transferResource, resource } from './resource';
 
 loadSignals();
 
@@ -623,5 +626,174 @@ describe('resource', () => {
     }
 
     expect(user.hasValue()).toBe(true);
+  });
+});
+
+describe('resource rendered on the server', () => {
+  /**
+   * Writes the transfer state of the resources a server would write into the page.
+   */
+  function transfer(values: Record<string, unknown[]>): void {
+    const script = document.createElement('script');
+    script.type = 'application/json';
+    script.setAttribute('data-xd-state', '');
+    script.textContent = JSON.stringify({ 'xaendar.resource': values });
+    document.body.append(script);
+  }
+
+  /**
+   * An owner whose effects run at once, as a component started.
+   */
+  function startedOwner(): ResourceOwner {
+    return { effect: (fn, options) => effect(fn, options) };
+  }
+
+  /**
+   * Creates resources while their owner hydrates, as a component adopting the HTML of the server.
+   */
+  function hydrating<Created>(owner: ResourceOwner, create: () => Created): Created {
+    startHydration(owner);
+    try {
+      return create();
+    } finally {
+      endHydration(owner);
+    }
+  }
+
+  it('starts from the value the server rendered it with while its owner hydrates, without calling its loader', async () => {
+    transfer({ 'user:1': ['Ada'], failed: ['nobody', 'down'] });
+    const loader = vi.fn(({ params }: ResourceLoaderContext<number>) => `user ${params}`);
+    const owner = startedOwner();
+    const [first, failed, again, unknown] = hydrating(owner, () => [
+      standalone(resource(() => 1, loader, { owner, key: id => `user:${id}` })),
+      standalone(resource(() => 1, loader, { owner, key: 'failed' })),
+      // The entry stays: every component hydrating with the key reads it
+      standalone(resource(() => 1, loader, { owner, key: 'user:1' })),
+      // A key the server did not give
+      standalone(resource(() => 2, loader, { owner, key: id => `user:${id}` }))
+    ]);
+    expect([first(), first.status(), failed(), failed.status(), (failed.error() as Error).message, again(), unknown(), loader.mock.calls.length]).toEqual(['Ada', 'resolved', 'nobody', 'error', 'down', 'Ada', 'user 2', 1]);
+    // Retried as any error, by reload()
+    failed.reload();
+    expect([failed(), failed.status()]).toEqual(['user 1', 'resolved']);
+  });
+
+  it('loads its own once its owner is hydrated, in a component created in the browser and without owner', () => {
+    transfer({ 'user:1': ['Ada'] });
+    const loader = vi.fn(() => 'loaded');
+    const hydrated = startedOwner();
+    hydrating(hydrated, () => undefined);
+    const later = standalone(resource(() => 1, loader, { owner: hydrated, key: 'user:1' }));
+    const created = standalone(resource(() => 1, loader, { owner: startedOwner(), key: 'user:1' }));
+    const ownerless = standalone(resource(() => 1, loader, { key: 'user:1' }));
+    expect([later(), created(), ownerless(), loader.mock.calls.length]).toEqual(['loaded', 'loaded', 'loaded', 3]);
+  });
+
+  it('takes a value only at its first run', async () => {
+    transfer({ 'user:2': ['Bob'] });
+    const id = signal(1);
+    const pending = deferred<string>();
+    const loader = vi.fn(({ params }: ResourceLoaderContext<number>) => params === 1 ? pending.promise : `user ${params}`);
+    const owner = startedOwner();
+    const user = hydrating(owner, () => {
+      const user = standalone(resource(() => id(), loader, { owner, key: id => `user:${id}` }));
+      expect(user.status()).toBe('loading');
+      // Other params while its owner still hydrates: not the ones the server rendered it with
+      id.set(2);
+      return user;
+    });
+    await flush();
+    // Loaded, never adopted: the run of user 1 settling later is dropped
+    pending.resolve('Alice');
+    await flush();
+    expect([user(), user.status(), loader.mock.calls.length]).toEqual(['user 2', 'resolved', 2]);
+  });
+
+  it('finds its value in the transfer state of any root of the page', () => {
+    transfer({ header: ['menu'] });
+    transfer({ 'product:42': ['chair'], text: ['error', 'refused'] });
+    const loader = vi.fn(() => 'loaded');
+    const owner = startedOwner();
+    const [header, product] = hydrating(owner, () => [
+      standalone(resource(() => 1, loader, { owner, key: 'header' })),
+      standalone(resource(() => 42, loader, { owner, key: id => `product:${id}` }))
+    ]);
+    expect([header(), product(), loader.mock.calls.length]).toEqual(['menu', 'chair', 0]);
+  });
+
+  it('gives the error itself, even one that is no Error, which the server turns into its text', async () => {
+    const owner = laterOwner();
+    const browser = getActiveRuntime();
+    let served: _ServerResource | undefined;
+    setActiveRuntime({ effect: () => () => undefined, getTransferState: () => undefined, onLeave: () => undefined, resource: (taken: _ServerResource) => {
+      served = taken;
+      return () => taken.onCleanup();
+    } } as never);
+    try {
+      resource(() => 1, (): Promise<string> => Promise.reject('refused'), { owner, key: 'text' });
+    } finally {
+      setActiveRuntime(browser);
+    }
+
+    await _serveResource(served!);
+    expect(_transferResource(served!)).toEqual(['text', undefined, 'refused']);
+  });
+
+  it('loads without a transfer state in the page', () => {
+    const owner = startedOwner();
+    const user = hydrating(owner, () => standalone(resource(() => 1, () => 'Ada', { owner, key: 'user' })));
+    expect(user()).toBe('Ada');
+  });
+
+  it('is given to the runtime of the server with its owner, which starts it, waits for it and reads its entry', async () => {
+    const taken = new Array<[_ServerResource, object]>();
+    const browser = getActiveRuntime();
+    setActiveRuntime({ effect: () => () => undefined, getTransferState: () => undefined, onLeave: () => undefined, resource: (served: _ServerResource, owner: object) => {
+      taken.push([served, owner]);
+      return () => served.onCleanup();
+    } } as never);
+    const owner = laterOwner();
+    const load = deferred<string>();
+    let aborted: AbortSignal | undefined;
+    let user: Resource<string | undefined>;
+    let set: Resource<string | undefined>;
+    let keyless: Resource<string | undefined>;
+    let standaloneUser: Resource<string | undefined>;
+    let hanging: Resource<string | undefined>;
+    try {
+      user = resource(() => 1, () => load.promise, { owner, key: id => `user:${id}` });
+      set = resource(() => 1, () => 'loaded', { owner, key: 'set' });
+      keyless = resource(() => 1, () => 'keyless', { owner });
+      standaloneUser = resource(() => 1, () => 'standalone');
+      hanging = resource(() => 1, ({ abortSignal }) => {
+        aborted = abortSignal;
+        return new Promise<string>(() => undefined);
+      }, { owner });
+    } finally {
+      setActiveRuntime(browser);
+    }
+
+    // Without owner it runs as an effect, which the server never runs: it stays idle
+    expect([taken.length, owner.kept.length, standaloneUser(), standaloneUser.status()]).toEqual([4, 0, undefined, 'idle']);
+    standaloneUser[Symbol.dispose]();
+    const [[served, servedOwner], [setServed], [keylessServed], [hangingServed]] = taken;
+    expect(servedOwner).toBe(owner);
+    expect(_transferResource(served)).toBeUndefined();
+    const run = _serveResource(served)!;
+    expect([user.status(), _transferResource(served)]).toEqual(['loading', undefined]);
+    load.resolve('Ada');
+    await run;
+    expect(_transferResource(served)).toEqual(['user:1', 'Ada']);
+    expect(_serveResource(setServed)).toBeUndefined();
+    set.set('local');
+    expect(_transferResource(setServed)).toEqual(['set', 'local']);
+    _serveResource(keylessServed);
+    expect([keyless(), _transferResource(keylessServed)]).toEqual(['keyless', undefined]);
+
+    // The page over: what still loads is aborted, what settled stays; the disposer is the one the runtime gave
+    _serveResource(hangingServed);
+    served.dispose();
+    hanging[Symbol.dispose]();
+    expect([aborted!.aborted, hanging.status(), user.status()]).toEqual([true, 'idle', 'resolved']);
   });
 });
