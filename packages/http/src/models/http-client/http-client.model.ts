@@ -15,6 +15,15 @@ import { readJson, readText } from '../../utils/response/response.utils';
 const PAGE = Symbol.for('xaendar.page');
 
 /**
+ * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
+ * sets before it renders a page: only there is the origin of the request read.
+ *
+ * N.B. Deliberate: not {@link DEV} alone, which a build tells by its mode (`vite build --mode staging` is not
+ * `production`) and which a server answering the public would then trust.
+ */
+const DEV_SERVER = Symbol.for('xaendar.devServer');
+
+/**
  * Sends a prepared request (see {@link HttpClient}), for `httpResource`.
  */
 export const SEND = Symbol('send');
@@ -41,8 +50,8 @@ export type Sent = {
  * page.
  *
  * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
- * site, `withServerOrigin` or else `ssr.origin` (in development the origin of the request), never the `Host` the
- * request names in production, which anyone writes (a request without such an origin throws); the `Cookie` header of
+ * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
+ * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie` header of
  * the request of the page is forwarded to that origin and to the ones of `withForwardedCookies` only, never another
  * header; the requests are aborted with the page, and once the page is over (the root of its document disposed).
  *
@@ -130,7 +139,7 @@ export class HttpClient {
     let aborted = signal;
     if (SERVER && page) {
       const options = this._options;
-      const own = options.origin ?? (DEV ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
+      const own = options.origin ?? (DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
       url = serverUrl(request.url, page, own);
       const cookie = page.request?.headers.get('cookie');
       if (cookie && request.credentials !== 'omit' && (url.origin === own || options.cookieOrigins.includes(url.origin)) && !headers.some(isCookie)) {

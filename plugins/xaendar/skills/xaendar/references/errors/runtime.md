@@ -173,7 +173,7 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 
 ### `Error: @xaendar/http: the server resolves the relative URL "api/users" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`
 
-- **Cause:** On the server, out of development, an `httpResource` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used in production: its `Host` header is written by whoever sends it. The resource is in `error` on the server, not transferred, and the browser loads it.
+- **Cause:** On the server, out of the development server, an `httpResource` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used in production: its `Host` header is written by whoever sends it. The resource is in `error` on the server, not transferred, and the browser loads it.
 - **Fix:** Set `"ssr": { "origin": "https://example.com" }` in `xaendar.json`, or give the address the server reaches its API by: `provideRoot([...provideHttp(withServerOrigin('http://localhost:3000'))])`. Or write an absolute URL.
 
 ### `TypeError: withServerOrigin(): "/api" is not an http: or https: origin`

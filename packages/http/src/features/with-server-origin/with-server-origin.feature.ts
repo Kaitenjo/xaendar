@@ -3,7 +3,7 @@ import { originOf } from '../../utils/origin/origin.utils';
 
 /**
  * Gives the origin the server resolves relative URLs against and forwards the cookies of the request of its page to,
- * in place of `ssr.origin` (and, in development, of the origin of the request): the address the server reaches its API
+ * in place of `ssr.origin` (and, on the development server, of the origin of the request): the address the server reaches its API
  * by (`http://localhost:3000`, an internal host), whichever the public one. The browser keeps the `<base href>` of the
  * page.
  *

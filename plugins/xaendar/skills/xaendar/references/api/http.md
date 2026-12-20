@@ -130,7 +130,7 @@ Angular's `HttpInterceptorFn`. Every request of the client goes through them, th
 withServerOrigin(origin: string): HttpFeature
 ```
 
-The origin the server resolves relative URLs against and forwards the page's cookies to, in place of `ssr.origin` (and of the request's in development): the address the server reaches its API by (`http://localhost:3000`, an internal host). Only the origin counts (a path is ignored: the `<base href>` applies). The browser keeps the `<base href>`. Throws a `TypeError` for a relative URL or another scheme than `http:`/`https:`.
+The origin the server resolves relative URLs against and forwards the page's cookies to, in place of `ssr.origin` (and of the request's on the development server): the address the server reaches its API by (`http://localhost:3000`, an internal host). Only the origin counts (a path is ignored: the `<base href>` applies). The browser keeps the `<base href>`. Throws a `TypeError` for a relative URL or another scheme than `http:`/`https:`.
 
 ### withForwardedCookies (function)
 
@@ -147,7 +147,7 @@ Other origins the server forwards the `Cookie` header of the page's request to, 
 ## Server
 
 In a page `@xaendar/ssr` renders (the document holds the page; nothing of this reaches the browser bundle):
-- A relative URL is resolved against `new URL(<base href>, origin)`, origin = `withServerOrigin()`, else in development the origin of the request then `ssr.origin`, else `ssr.origin`. In production never the origin of the request, which its `Host` header names (anyone writes it). Without an origin a relative URL throws (the resource is in `error`, not transferred, and the browser loads it). Absolute URLs pass as written.
+- A relative URL is resolved against `new URL(<base href>, origin)`, origin = `withServerOrigin()`, else on the development server of `@xaendar/build-tools` the origin of the request then `ssr.origin`, else `ssr.origin`. Anywhere else never the origin of the request, which its `Host` header names (anyone writes it), a build for another mode than `production` included. Without an origin a relative URL throws (the resource is in `error`, not transferred, and the browser loads it). Absolute URLs pass as written.
 - The `Cookie` header of the page's request is forwarded only to that origin and to the `withForwardedCookies()` ones; never with `credentials: 'omit'`, never over a `Cookie` the request sets itself; no other header of the page. A `Set-Cookie` of the API response does not reach the page's response.
 - Requests are aborted with the page (its signal) and once it is over.
 - Transfer: see `httpResource`'s `transfer`.

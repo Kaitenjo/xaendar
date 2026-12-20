@@ -26,6 +26,7 @@ vi.mock('../../utils/build-flags/build-flags.utils', () => ({
 }));
 
 const PAGE = Symbol.for('xaendar.page');
+const DEV_SERVER = Symbol.for('xaendar.devServer');
 const DISPOSED = Symbol.for('xaendar.disposed');
 
 /**
@@ -74,6 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetched.length = 0;
   Object.assign(flags, { server: true, dev: false, origin: undefined });
+  delete (globalThis as Record<symbol, unknown>)[DEV_SERVER];
 });
 
 describe('HttpClient in the browser', () => {
@@ -174,9 +176,21 @@ describe('HttpClient on the server', () => {
     expect(fetched).toHaveLength(1);
   });
 
-  it('resolves against the origin of the request in development, else ssr.origin', async () => {
+  it('resolves against ssr.origin in a build for development the development server does not render', async () => {
     flags.dev = true;
     flags.origin = 'https://shop.example';
+    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://internal-admin:8080/', cookie: 'session=abc' }) });
+    await client.fetch('api');
+    expect(fetched[0].url).toBe('https://shop.example/api');
+    expect(fetched[0].headers.get('cookie')).toBe('session=abc');
+    await client.fetch('http://internal-admin:8080/api');
+    expect(fetched[1].headers.has('cookie')).toBe(false);
+  });
+
+  it('resolves against the origin of the request on the development server, else ssr.origin', async () => {
+    flags.dev = true;
+    flags.origin = 'https://shop.example';
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
     const client = await clientOf({ [PAGE]: pageOf({ url: 'http://localhost:4200/' }) });
     await client.fetch('api');
     expect(fetched[0].url).toBe('http://localhost:4200/api');

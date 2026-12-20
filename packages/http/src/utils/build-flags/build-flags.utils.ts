@@ -27,8 +27,9 @@ declare const __XAENDAR_ORIGIN__: string | undefined;
 export const SERVER = typeof __XAENDAR_SERVER__ !== 'boolean' || __XAENDAR_SERVER__;
 
 /**
- * Whether the application is served by the development server: only there may the server resolve relative URLs against
- * the origin of the request, which its `Host` header names. `false` where nothing defines {@link __XAENDAR_DEV__}.
+ * Whether the application is built for development (any mode but `production`): the server resolves relative URLs
+ * against the origin of the request, which its `Host` header names, only when the development server also renders the
+ * page. `false` where nothing defines {@link __XAENDAR_DEV__}.
  */
 export const DEV = typeof __XAENDAR_DEV__ === 'boolean' && __XAENDAR_DEV__;
 

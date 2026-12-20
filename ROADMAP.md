@@ -239,10 +239,11 @@ interceptors provided through DI.
 4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
 6. ☑ `@xaendar/http`: `httpResource`, `HttpClient` (a root class, no provider needed), `provideHttp` with
-   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`. N.B. Changed while implementing it: in production the
-   server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the origin of the request,
-   which its `Host` header names (anyone writes it: the server would call that host with the cookies of the user); the
-   development server uses the request's. The transfer leaves out a request carrying a `Cookie` or an `Authorization`
+   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`. N.B. Changed while implementing it: outside the
+   development server the server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the
+   origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
+   cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,
+   uses the request's. The transfer leaves out a request carrying a `Cookie` or an `Authorization`
    header (an interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
    only with `transfer: true` (its value may be what JSON cannot carry).
 
