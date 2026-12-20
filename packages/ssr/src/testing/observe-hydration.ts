@@ -25,8 +25,11 @@ const SWAPPING_BLOCKS: readonly string[] = [_SSR_MARKERS.client, _SSR_MARKERS.de
  * The blocks of the server replacing their `@placeholder` (see {@link SWAPPING_BLOCKS}), found in the trees observed
  * at the start: the nodes the server rendered in them, and each block by the marker opening it, with the node holding
  * it, the marker closing it, before which the browser inserts its parts, `null` for the last block of its parent,
- * which has none and appends them, and the nodes of its `@placeholder`: the ones the server rendered between its
- * markers, the markers left out, which the block removes when it swaps it.
+ * which has none and appends them, and the nodes of its `@placeholder`, which the block removes when it swaps it: the
+ * ones the server rendered between its markers, the markers left out, but for the marker closing each block it holds
+ * replacing its own `@placeholder`, whose nodes are left to that block, unless that block is the last of the parent:
+ * without a closing marker, its nodes stay in the outer `@placeholder`. A nested `@client` removes its `@placeholder`
+ * as it hydrates, while the `@placeholder` holding it stays until its own block swaps it, removing that marker.
  */
 interface SwappingBlocks {
   readonly nodes: Set<Node>;
@@ -166,8 +169,12 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
     }
 
     let end: Node | null = null;
+    // The blocks of the same kind it holds, which its closing marker ends, and the swapping ones, of either kind
     let depth = 0;
+    let nested = 0;
     const placeholder = new Array<Node>();
+    // The nodes of the swapping blocks it holds, its own if the last of them, which has no closing marker, never closes
+    let unclosed = new Array<Node>();
     for (let node = open.nextSibling; node; node = node.nextSibling) {
       const data = node.nodeType === Node.COMMENT_NODE ? (node as Comment).data : null;
       if (data === `/${kind}` && !depth--) {
@@ -180,9 +187,22 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
       }
 
       blocks.nodes.add(node);
-      if (data === null || !isMarker(data)) {
-        placeholder.push(node);
+      if (data !== null && SWAPPING_BLOCKS.includes(data)) {
+        nested++;
+      } else if (data !== null && data[0] === '/' && SWAPPING_BLOCKS.includes(data.slice(1))) {
+        // Stays until the scope of this block is cleared, whatever the nested block swapped
+        if (!--nested) {
+          placeholder.push(node);
+          unclosed = [];
+        }
+      } else if (data === null || !isMarker(data)) {
+        (nested ? unclosed : placeholder).push(node);
       }
+    }
+
+    if (nested) {
+      // The last block it holds has no closing marker: its nodes tell that the placeholder is still there
+      placeholder.push(...unclosed);
     }
 
     blocks.blocks.set(open as Comment, { parent: open.parentNode!, end, placeholder });

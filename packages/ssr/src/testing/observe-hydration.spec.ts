@@ -264,6 +264,33 @@ describe('observeHydration', () => {
     ]);
   });
 
+  it('keeps a @placeholder there while the marker closing a block it holds is, the nodes of that block swapped or not', () => {
+    const { root } = host([
+      '<!--xd-d--><!--xd-c--><!--xd-d--><u>deep</u><!--/xd-d--><i>wait</i><!--/xd-c--><!--/xd-d--><hr>',
+      '<!--xd-d--><!--xd-c--><em>wait</em><!--/xd-c--><!--/xd-d--><br>'
+    ].join(''));
+    const report = observeHydration(root);
+    const [open, client, deep, deepClose, clientClose, close, swapping, ...swapped] = Array.from(root.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE);
+
+    // A @defer whose trigger does not fire, the @client it holds swapping its @placeholder, which holds a @defer
+    open.remove();
+    client.remove();
+    deep.remove();
+    root.querySelector('u')!.remove();
+    deepClose.remove();
+    root.querySelector('i')!.remove();
+    root.insertBefore(document.createElement('s'), clientClose);
+    const text = root.insertBefore(document.createTextNode('x'), close);
+    // A @defer swapping its @placeholder, the @client it holds included
+    swapping.remove();
+    swapped[0].remove();
+    root.querySelector('em')!.remove();
+    swapped[1].remove();
+    root.insertBefore(document.createElement('b'), swapped[2]);
+
+    expect(report().mismatches).toEqual([{ kind: 'created', node: text, parent: root }]);
+  });
+
   it('reports a <style> removed after the start of a shadow root, and one removed from an element', () => {
     const { root } = host('<p><style>p</style></p><style>late</style>');
     const report = observeHydration(root);

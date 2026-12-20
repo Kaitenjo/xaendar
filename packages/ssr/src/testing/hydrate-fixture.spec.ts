@@ -274,6 +274,66 @@ describe('hydrateFixture', () => {
     expect(root.textContent).toBe('waitfilledwaitfilled');
   });
 
+  it('reports the node the browser creates in the @placeholder of a @defer whose trigger does not fire, a @client it holds swapped since, and leaves out the one of a @defer swapping', async () => {
+    /**
+     * A page whose @placeholders hold a @client and an interpolation the server renders empty and the browser fills.
+     */
+    class Nesting extends CustomElement {
+      public static renders = 0;
+      public readonly text = Nesting.renders++ % 2 ? 'filled' : '';
+    }
+    const { Class } = await define(Nesting, '@defer (interaction) {<b>content</b>} @placeholder {@client {<s>c</s>} @placeholder {<i>p</i>}{ text }}<hr />');
+
+    const fixture = await hydrateFixture(Class, undefined, { mismatches: 'report' });
+    const root = fixture.element.shadowRoot!;
+    const text = Array.from(root.childNodes).find(node => (node as Node).nodeType === Node.TEXT_NODE);
+
+    expect(fixture.serverHtml).toContain('<!--xd-d--><!--xd-c--><i>p</i><!--/xd-c--><!----><!--/xd-d--><hr>');
+    expect(fixture.report).toEqual({ mismatches: [{ kind: 'created', node: text, parent: root }], errors: [] });
+    expect(root.textContent).toBe('cfilled');
+
+    /**
+     * The same page, the @defer swapping once the browser is idle.
+     */
+    class Swapping extends Nesting {}
+    const { Class: Idle } = await define(Swapping, '@defer {<b>content</b>} @placeholder {@client {<s>c</s>} @placeholder {<i>p</i>}{ text }}<hr />');
+
+    const swapped = await hydrateFixture(Idle);
+
+    expect(swapped.report).toEqual({ mismatches: [], errors: [] });
+    expect(swapped.element.shadowRoot!.textContent).toBe('content');
+  });
+
+  it('reports the node the browser creates in the @placeholder of a last @defer whose trigger does not fire, before a last @client it holds', async () => {
+    /**
+     * A page whose last @defer holds, last in its @placeholder, a @client with no closing marker.
+     */
+    class LastNesting extends CustomElement {
+      public static renders = 0;
+      public readonly text = LastNesting.renders++ % 2 ? 'filled' : '';
+    }
+    const { Class } = await define(LastNesting, '@defer (interaction) {<b>content</b>} @placeholder {{ text }@client {<s>c</s>} @placeholder {<i>p</i>}}');
+
+    const fixture = await hydrateFixture(Class, undefined, { mismatches: 'report' });
+    const root = fixture.element.shadowRoot!;
+    const text = Array.from(root.childNodes).find(node => (node as Node).nodeType === Node.TEXT_NODE);
+
+    expect(fixture.serverHtml).toContain('<!--xd-d--><!----><!--xd-c--><i>p</i>');
+    expect(fixture.report).toEqual({ mismatches: [{ kind: 'created', node: text, parent: root }], errors: [] });
+    expect(root.textContent).toBe('filledc');
+
+    /**
+     * The same page, the @defer swapping once the browser is idle.
+     */
+    class LastSwapping extends LastNesting {}
+    const { Class: Idle } = await define(LastSwapping, '@defer {<b>content</b>} @placeholder {{ text }@client {<s>c</s>} @placeholder {<i>p</i>}}');
+
+    const swapped = await hydrateFixture(Idle);
+
+    expect(swapped.report).toEqual({ mismatches: [], errors: [] });
+    expect(swapped.element.shadowRoot!.textContent).toBe('content');
+  });
+
   it('only reports the differences when asked', async () => {
     /**
      * A component rendering another text at each render.
