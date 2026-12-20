@@ -129,7 +129,20 @@ it('shows the comments', async () => {
 ```
 
   `render('error', error)` shows the `@error` with that error; a part the block does not declare rejects.
-- `xd test` compiles the templates for the browser, also in a project with `ssr`: `renderToString` rejects there (`has no template compiled for the server`). Check the server rendering with `xd start` or `xd prerender`.
+- Server rendering (only in a project with `ssr`, where `xd test` compiles every component for the browser and for the server; elsewhere `renderToString` rejects, `has no template compiled for the server`): a spec of the `node` environment, `// @vitest-environment node` on its first line, runs with the server DOM; `renderFixture(Component, inputs, options)` of `@xaendar/ssr/testing` gives `html` (no event contract), `markup()` (no block comments), `page` (status, title, head) and `warnings`.
+
+```ts
+// @vitest-environment node
+import { renderFixture } from '@xaendar/ssr/testing';
+
+it('renders the card on the server', async () => {
+  const { markup, warnings } = await renderFixture(UserCardComponent, { name: 'Ada' });
+  expect(markup()).toContain('<h2>Ada</h2>');
+  expect(warnings).toEqual([]);
+});
+```
+
+- Hydration (happy-dom spec of an `ssr` project): `await hydrateFixture(Component, inputs, { state })` renders on the server, hydrates in the document and rejects on any difference, in one error listing them (hydration warning, node created or removed, text or attribute written again, error); `{ mismatches: 'report' }` resolves with them in `fixture.report` for a difference on purpose (the clock). The fixture is a `ComponentFixture` (`query`, `whenStable`, `destroyFixtures`), but `setInputs` throws: assign `fixture.element.x`. `hydrateHtml(html)` hydrates HTML a `node` spec saved with `toMatchFileSnapshot` (imported `?raw`): import the component class as a value or it rejects (not defined). Delayed hydration (`@hydrate`, `ssr: { hydrate }`), event replay and router pages: `xd start` or Playwright.
 
 ## Browser mode
 

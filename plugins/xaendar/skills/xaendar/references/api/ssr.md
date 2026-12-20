@@ -47,3 +47,68 @@ loadServerDom(): void
 ```
 
 Installs the `HTMLElement` and the `customElements` of the server DOM on `globalThis`, keeping the ones already there. It must run before `@xaendar/core` and the components are evaluated: the entry of the server calls `loadSignals()` and `loadServerDom()`, then loads `@xaendar/ssr` and the components with `import()`. The server DOM has no `document` and no `window`. A class defined again with the tag and the name of the previous one replaces it (module re-evaluated by the dev server).
+
+## `@xaendar/ssr/testing`
+
+The helpers of the specs of a project with `ssr`, where `xd test` compiles every component for the browser and for the server. Never imported by application code.
+
+### renderFixture (function)
+
+```ts
+renderFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean }): Promise<ServerFixture>
+// ServerFixture: { readonly html: string, readonly page: RenderedPage, readonly warnings: readonly string[], markup(): string }
+```
+
+`renderPage` for a spec of the `node` environment (`// @vitest-environment node` on its first line), where `xd test` installs the server DOM: `html` is the page without the inline script of the event contract (`contract: true` keeps it), `page` the `RenderedPage`, `warnings` what the render wrote with `console.warn` (still written), `markup()` the HTML without the comments marking the blocks. Write `html` with `toMatchFileSnapshot` to hydrate it in a happy-dom spec with `hydrateHtml`.
+
+### stripMarkers (function)
+
+```ts
+stripMarkers(html: string): string
+```
+
+Removes the comments of the blocks (`<!---->`, `<!--xd-if:0-->`, `<!--/xd-for-->`, …) from server HTML; other comments stay.
+
+### hydrateFixture (function)
+
+```ts
+hydrateFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: 'throw' | 'report' }): Promise<HydrationFixture<Component>>
+// HydrationFixture<Component> = ComponentFixture<Component> & { readonly serverHtml: string, readonly report: HydrationReport }
+```
+
+In a happy-dom spec: renders the component on the server (in the test's DOM, so `typeof window` is defined), loads the HTML without constructing anything, hydrates it in a `<div>` of the `body`, waits for `whenStable`. With `mismatches: 'throw'` (default) any difference rejects with one error listing them all, the component destroyed: a hydration warning (`Xaendar: the server rendered…`), a node created or removed, a text or an attribute written again (no warning in the browser for those), an error thrown or reported (`cause` the first). `'report'` resolves, the differences in `fixture.report`. The fixture is a `ComponentFixture` (`query`, `whenStable`, `destroy`; `destroyFixtures` destroys it), but `setInputs` throws: assign `fixture.element.x = …` instead. Out of reach: a hydration delayed by a trigger (`@hydrate`, `ssr: { hydrate }`), the replay of the recorded events, the pages of `<xd-router-outlet>`: check those with `xd start` or Playwright.
+
+### hydrateHtml (function)
+
+```ts
+hydrateHtml<Component extends CustomElement = CustomElement>(html: string, options?: { readonly mismatches?: 'throw' | 'report', readonly target?: Element }): Promise<HydrationFixture<Component>>
+```
+
+The second half of `hydrateFixture`, for HTML rendered elsewhere (a `node` spec's `renderFixture` saved with `toMatchFileSnapshot`, imported with `?raw`). The root is the first element that is no `<style>`/`<script>`; it rejects when its tag is not defined: import the class of the component as a value (an `import type`, or a class only used as a type, is erased and nothing would hydrate). `target` is the connected element the HTML goes into (default a `<div>` of the `body`, removed with the fixture).
+
+### HydrationReport (type)
+
+```ts
+{ readonly mismatches: readonly HydrationMismatch[], readonly errors: readonly unknown[] }
+// HydrationMismatch:
+//   | { kind: 'warning', message } | { kind: 'text', node: CharacterData, server, browser }
+//   | { kind: 'attribute', element, name, server: string | null, browser: string | null } | { kind: 'created' | 'removed', node, parent }
+```
+
+Warnings first, then the nodes created and removed (in the order of the changes within each shadow root), then the texts and attributes differing at the end. Left out: the marker comments the hydration removes, the `data-xd-*` attributes of the server, the inline styles written back in place of `data-xd-style`, nodes inside a created node.
+
+### loadServerHtml (function)
+
+```ts
+loadServerHtml(html: string, target: ParentNode = document.body): Element
+```
+
+Puts server HTML in the document as a browser parses it: no custom element constructed, no script run, declarative shadow roots attached (happy-dom attaches none), the event contract removed, the transfer-state scripts first. Returns the root, which hydrates once its class is defined.
+
+### observeHydration (function)
+
+```ts
+observeHydration(...roots: Node[]): () => HydrationReport
+```
+
+Watches the roots and their shadow roots, the hydration warnings and the errors, until the returned function is called, which stops and returns the report. Start it after `loadServerHtml` and before defining the components (`await import('./page.xd.component')`), stop it after `await whenStable()`.

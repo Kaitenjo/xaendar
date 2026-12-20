@@ -13,6 +13,7 @@ import { ROUTER_TESTING_API } from './packages/router-testing.data';
 import { ROUTER_API } from './packages/router.data';
 import { SIGNALS_API } from './packages/signals.data';
 import { SSR_DOM_API } from './packages/ssr-dom.data';
+import { SSR_TESTING_API } from './packages/ssr-testing.data';
 import { SSR_API } from './packages/ssr.data';
 import { TYPES_API } from './packages/types.data';
 
@@ -98,7 +99,8 @@ export type ApiSymbol = {
  * The documented packages, and the secondary entry points documented as packages of their own.
  */
 export type ApiPackageName = '@xaendar/core' | '@xaendar/core/signals' | '@xaendar/core/testing' | '@xaendar/signals' | '@xaendar/di'
-  | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom' | '@xaendar/common' | '@xaendar/types';
+  | '@xaendar/router' | '@xaendar/router/testing' | '@xaendar/router-directives' | '@xaendar/http' | '@xaendar/build-tools' | '@xaendar/ssr' | '@xaendar/ssr/dom'
+  | '@xaendar/ssr/testing' | '@xaendar/common' | '@xaendar/types';
 
 /**
  * A documented package.
@@ -158,7 +160,7 @@ export type ApiPackageTexts = Readonly<Record<string, ApiSymbolTexts>>;
 /**
  * Every documented package, in the order of the API reference.
  */
-export const API: readonly ApiPackage[] = [CORE_API, CORE_SIGNALS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_DIRECTIVES_API, HTTP_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, COMMON_API, TYPES_API];
+export const API: readonly ApiPackage[] = [CORE_API, CORE_SIGNALS_API, CORE_TESTING_API, SIGNALS_API, DI_API, ROUTER_API, ROUTER_TESTING_API, ROUTER_DIRECTIVES_API, HTTP_API, BUILD_TOOLS_API, SSR_API, SSR_DOM_API, SSR_TESTING_API, COMMON_API, TYPES_API];
 
 /**
  * Names the files of a package: its texts (`src/i18n/api/<lang>/<file>.json`) and its snippets

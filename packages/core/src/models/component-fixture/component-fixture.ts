@@ -19,12 +19,13 @@ export class ComponentFixture<Component extends CustomElement> {
    * Creates the fixture of a component already mounted.
    *
    * @param element - The element of the component.
-   * @param _inputs - The signals the inputs of the component are bound to, by the name they were given with.
+   * @param _inputs - The signals the inputs of the component are bound to, by the name they were given with; `null` for a
+   *   component no template binds, which read its inputs elsewhere (a component hydrated from the HTML of the server).
    * @param _destroy - Destroys the component and what the fixture created to mount it.
    */
   constructor(
     public readonly element: Component,
-    private readonly _inputs: ReadonlyMap<string, Signal<unknown>>,
+    private readonly _inputs: ReadonlyMap<string, Signal<unknown>> | null,
     private readonly _destroy: NoArgsVoidFunction
   ) { }
 
@@ -93,9 +94,14 @@ export class ComponentFixture<Component extends CustomElement> {
    * effects run, so call {@link whenStable} before reading the DOM.
    *
    * @param values - The new values, by the name the inputs were given to `createFixture` with.
-   * @throws When an input was not given to `createFixture`: it is not bound, so it could not change.
+   * @throws When an input was not given to `createFixture`: it is not bound, so it could not change. For a fixture
+   *   `createFixture` did not create (one of `hydrateFixture` of `@xaendar/ssr/testing`), whose inputs no signal binds.
    */
   public setInputs(values: FixtureInputs<Component>): void {
+    if (!this._inputs) {
+      throw new Error(`${this.element.localName} was not mounted by createFixture, so no signal binds its inputs: set them by assigning its properties, as code outside Xaendar does`);
+    }
+
     const names = keys(values);
     for (let i = 0; i < names.length; i++) {
       const name = names[i] as string;

@@ -2591,6 +2591,12 @@
           "p4End": "<code>formStateRestoreCallback</code> receives the value given to the form: a converted one cannot be turned back by the directive, so a component converting its value declares its own <code>formStateRestoreCallback</code>, as the rating does; a callback the component declares replaces the forwarding, and calls the one of the directive when it needs it. The <code>ElementInternals</code> stays in reach as <code>form.internals</code>, for <code>form</code>, <code>labels</code>, <code>states</code>, the role and the ARIA properties: the component does not call <code>attachInternals()</code>, which throws a second time.",
           "p5": "A customized built-in element extending a native field, as <code>&lt;input is=\"…\"&gt;</code>, is a field already: it takes part in the form by itself, and <code>@@formField</code> applies to it as to any native field. The browser gives it no <code>ElementInternals</code>, so <code>@WebComponent</code> rejects <code>FormAssociatedDirective</code>, or a static <code>formAssociated</code>, with <code>extends</code>. On the server there are no <code>ElementInternals</code>, nor effects or events: the directives do nothing there, and <code>form.internals</code> is <code>null</code>."
         },
+        "testing": {
+          "title": "Testing",
+          "p1": "<code>@xaendar/forms/testing</code> gives the harnesses of the fields <code>@@formField</code> is applied to, built on the helpers of <code>@xaendar/core/testing</code> (see the <a href=\"/en/tools/testing\">Testing guide</a>). <code>formHarness(form)</code> takes a native form: <code>field(name)</code> gives the harness of its field of that <code>name</code>, else of the first one a selector matches; <code>submit()</code> submits it as the user does and gives the <code>submit</code> event, or <code>null</code> when an invalid field blocked it; <code>reset()</code> resets it; <code>valid()</code> tells whether the browser would submit it. The spec of the rating form above:",
+          "p2": "<code>formFieldHarness(element)</code>, which <code>field()</code> calls, takes a native field or a component declaring <code>FormAssociatedDirective</code>, and throws when <code>@@formField</code> is not applied to it. It reads <code>value()</code>, the value the validators receive, <code>errors()</code>, <code>errorNames()</code>, <code>valid()</code>, <code>touched()</code>, <code>dirty()</code>, <code>validationMessage()</code> and the custom states of a component, <code>states()</code>; it acts as the user does with <code>type(text)</code>, <code>clear()</code>, <code>select(...values)</code>, <code>check(checked?)</code>, <code>focus()</code> and <code>blur()</code>, on the native field or on the first fitting element of the shadow root of a component (the first star of the rating takes the focus), then waits for <code>whenStable()</code>.",
+          "p3": "Compare the names of the errors, never their messages: the browser writes them in its language, and happy-dom writes <code>Constraints not satisfied</code>. In happy-dom a component field needs <a href=\"/en/reference/api/core/testing/installFakeElementInternals\"><code>installFakeElementInternals()</code></a>, installed before it is mounted: without <code>ElementInternals</code> it gives the form no value nor validity; <code>:state()</code> never matches there, which <code>states()</code> replaces. The reset makes the fields untouched and pristine in a task, which <code>reset()</code> waits for, unless fake timers hold the <code>setTimeout</code> of the environment."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
@@ -2616,12 +2622,6 @@
           "td8": "A directive setting the property in an effect",
           "td9": "Test a field and its form",
           "td10": "<code>formFieldHarness</code>, <code>formHarness</code> of <code>@xaendar/forms/testing</code>"
-        },
-        "testing": {
-          "title": "Testing",
-          "p1": "<code>@xaendar/forms/testing</code> gives the harnesses of the fields <code>@@formField</code> is applied to, built on the helpers of <code>@xaendar/core/testing</code> (see the <a href=\"/en/tools/testing\">Testing guide</a>). <code>formHarness(form)</code> takes a native form: <code>field(name)</code> gives the harness of its field of that <code>name</code>, else of the first one a selector matches; <code>submit()</code> submits it as the user does and gives the <code>submit</code> event, or <code>null</code> when an invalid field blocked it; <code>reset()</code> resets it; <code>valid()</code> tells whether the browser would submit it. The spec of the rating form above:",
-          "p2": "<code>formFieldHarness(element)</code>, which <code>field()</code> calls, takes a native field or a component declaring <code>FormAssociatedDirective</code>, and throws when <code>@@formField</code> is not applied to it. It reads <code>value()</code>, the value the validators receive, <code>errors()</code>, <code>errorNames()</code>, <code>valid()</code>, <code>touched()</code>, <code>dirty()</code>, <code>validationMessage()</code> and the custom states of a component, <code>states()</code>; it acts as the user does with <code>type(text)</code>, <code>clear()</code>, <code>select(...values)</code>, <code>check(checked?)</code>, <code>focus()</code> and <code>blur()</code>, on the native field or on the first fitting element of the shadow root of a component (the first star of the rating takes the focus), then waits for <code>whenStable()</code>.",
-          "p3": "Compare the names of the errors, never their messages: the browser writes them in its language, and happy-dom writes <code>Constraints not satisfied</code>. In happy-dom a component field needs <a href=\"/en/reference/api/core/testing/installFakeElementInternals\"><code>installFakeElementInternals()</code></a>, installed before it is mounted: without <code>ElementInternals</code> it gives the form no value nor validity; <code>:state()</code> never matches there, which <code>states()</code> replaces. The reset makes the fields untouched and pristine in a task, which <code>reset()</code> waits for, unless fake timers hold the <code>setTimeout</code> of the environment."
         }
       },
       "lists": {
@@ -2944,6 +2944,7 @@
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
+          "@xaendar/ssr/testing": "The helpers of the specs of the server rendering: renderFixture rendering a component on the server, hydrateFixture and hydrateHtml hydrating its HTML in the document of the spec and failing on any difference, loadServerHtml and observeHydration for a hydration watched by hand.",
           "@xaendar/common": "General utilities: case conversion, object and array helpers, indentation, a stack, a small set, the path of a URL on its own origin.",
           "@xaendar/types": "Utility types shared by the packages: constructors, decorators, functions."
         }
@@ -4680,6 +4681,12 @@
           "p3": "<a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a> lists the routes of a table that no URL reaches, and <a href=\"/en/reference/api/router/testing/checkLinks\"><code>checkLinks</code></a> the targets, the ones of redirects included, that no route shows:",
           "p4": "To drive the router by hand, <a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a> installs the fake Navigation API before <code>provideRoot</code>, and <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps the history, the scrolls and the interceptions to check them. See <a href=\"/en/patterns/router\">Router</a>."
         },
+        "ssr": {
+          "title": "Server-side rendering",
+          "p1": "In a project with <code>ssr</code>, <code>xd test</code> compiles every component for the browser and for the server, so that a spec renders it on both sides. A spec of the <code>node</code> environment, <code>// @vitest-environment node</code> on its first line, runs with the server DOM, as <code>entry-server.ts</code> does: <a href=\"/en/reference/api/ssr/testing/renderFixture\"><code>renderFixture</code></a> of <code>@xaendar/ssr/testing</code> renders a component with <code>renderPage</code>, and gives its HTML without the event contract, its <code>markup()</code> without the comments marking the blocks, its page (the status, the title, the head) and the warnings of the render:",
+          "p2": "<a href=\"/en/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a>, in a spec of happy-dom, renders the component on the server, puts its HTML in the document without constructing anything, then lets the browser hydrate it. Any difference fails the test, in one error listing them: a warning of the hydration, a node the browser created or removed, a text or an attribute it wrote again, an error. The fixture works as the one of <code>createFixture</code>, and <code>destroyFixtures</code> destroys it:",
+          "p3": "<code>{ mismatches: 'report' }</code> resolves instead, the differences in <code>fixture.report</code>, for a component writing what only the browser knows on purpose. The server render of <code>hydrateFixture</code> runs in happy-dom: a template reading <code>typeof window</code> renders there as in the browser. To render on Node, a spec of the <code>node</code> environment writes the HTML of <code>renderFixture</code> to a file with <code>toMatchFileSnapshot</code>, and the spec of happy-dom hydrates it with <a href=\"/en/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a>, the class of the component imported as a value. A hydration delayed by a trigger, the replay of the events and the pages of the router are checked in a browser (see <a href=\"/en/tools/ssr/hydration\">Hydration</a>)."
+        },
         "browser": {
           "title": "Browser and Playwright",
           "p1": "happy-dom computes no layout and lacks some APIs of the browser (see the edge cases). Vitest browser mode runs the same specs in Chromium, driven by Playwright: <code>xd test</code> gives it its plugins and its setup, as in happy-dom. Install the provider and the browser:",
@@ -4719,7 +4726,7 @@
           },
           "ssr": {
             "heading": "Projects rendering on the server",
-            "body": "<code>xd test</code> compiles the templates for the browser, in a project with <code>ssr</code> too: <code>renderToString</code> rejects there, with no template compiled for the server. Check the server rendering with <code>xd start</code> or <code>xd prerender</code> (see <a href=\"/en/tools/ssr/overview\">Server-side rendering</a>)."
+            "body": "Only a project with <code>ssr</code> compiles the templates for the server: elsewhere <code>renderToString</code> and <code>renderFixture</code> reject, with no template compiled for the server. A spec of happy-dom calling <code>renderPage</code> renders in the DOM of the test, not in the server DOM: <code>window</code> is defined there. <code>hydrateFixture</code> checks the first hydration of a component; a <code>@hydrate</code> block or <code>ssr: { hydrate }</code> waiting for a trigger, the events recorded before the hydration and the pages of <code>&lt;xd-router-outlet&gt;</code> are checked with <code>xd start</code> or Playwright (see <a href=\"/en/tools/ssr/overview\">Server-side rendering</a>)."
           }
         },
         "summary": {
@@ -4748,6 +4755,8 @@
           "dir2": "<a href=\"/en/reference/api/core/testing/getDirective\"><code>getDirective</code></a>, <a href=\"/en/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a>, <code>fixture.directive</code>",
           "dir3": "Drive <code>@@rovingFocus</code> and <code>@@focusTrap</code>",
           "dir4": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> of <a href=\"/en/directives/focus\"><code>@xaendar/directives/testing</code></a>",
+          "dir5": "Fill, submit and reset a form",
+          "dir6": "<code>formHarness</code>, <code>formFieldHarness</code> of <a href=\"/en/patterns/forms\"><code>@xaendar/forms/testing</code></a>",
           "td13": "Start the routes as the application does",
           "td14": "<a href=\"/en/reference/api/router/testing/startRouter\"><code>startRouter</code></a>",
           "td15": "Call a guard or a preload alone",
@@ -4756,12 +4765,14 @@
           "td18": "<a href=\"/en/reference/api/router/testing/checkRoutes\"><code>checkRoutes</code></a>, <a href=\"/en/reference/api/router/testing/checkLinks\"><code>checkLinks</code></a>",
           "td19": "Drive the Navigation API by hand",
           "td20": "<a href=\"/en/reference/api/router/testing/installFakeNavigation\"><code>installFakeNavigation</code></a>, <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>",
+          "ssr1": "Render a component on the server",
+          "ssr2": "<a href=\"/en/reference/api/ssr/testing/renderFixture\"><code>renderFixture</code></a>, in a spec of the <code>node</code> environment",
+          "ssr3": "Check that the browser hydrates what the server rendered",
+          "ssr4": "<a href=\"/en/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a>, <a href=\"/en/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a>",
           "td21": "Run the specs in a real browser, with layout and trusted input",
           "td22": "The <code>test.browser</code> block of <code>vite.config.ts</code>; <code>userEvent</code>, <code>page</code> of <code>vitest/browser</code>",
           "td23": "Test the application end to end",
-          "td24": "Playwright, whose <code>webServer</code> starts <code>xd start</code>, <code>xd preview</code> or <code>server.ts</code>",
-          "dir5": "Fill, submit and reset a form",
-          "dir6": "<code>formHarness</code>, <code>formFieldHarness</code> of <a href=\"/en/patterns/forms\"><code>@xaendar/forms/testing</code></a>"
+          "td24": "Playwright, whose <code>webServer</code> starts <code>xd start</code>, <code>xd preview</code> or <code>server.ts</code>"
         }
       },
       "ssr": {
@@ -4900,7 +4911,8 @@
           "mismatch": {
             "title": "When the browser renders something else",
             "p1": "The browser renders from its own state. A block it renders otherwise than the server, another branch of an <code>@if</code> or of a <code>@switch</code>, other keys in a <code>@for</code>, is emptied and rendered again, with a warning in the console; the rest of the page stays adopted. A node the server did not render, or rendered in another place (comments a proxy stripped), is created, and so is what follows it in its parent, up to the end of the next block the server rendered: an element of the same tag further on could belong to another part of the template. A text that differs is just written again. A structural directive with an asynchronous outcome keeps the element of the server until its promise settles.",
-            "p2": "<strong>To avoid it</strong>, give the browser the same data, through the <a href=\"/en/tools/ssr/transfer-state\">transfer state</a>, and read what depends on the browser, such as the clock, the storage or a random value, in an effect created in <code>afterRender</code>, which runs after the hydration:"
+            "p2": "<strong>To avoid it</strong>, give the browser the same data, through the <a href=\"/en/tools/ssr/transfer-state\">transfer state</a>, and read what depends on the browser, such as the clock, the storage or a random value, in an effect created in <code>afterRender</code>, which runs after the hydration:",
+            "p3": "A spec catches them before a user does: <a href=\"/en/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a> of <code>@xaendar/ssr/testing</code> renders a component on the server, hydrates its HTML and fails on any difference, the texts and the attributes written again without a warning included (see <a href=\"/en/tools/testing\">Testing</a>)."
           },
           "fields": {
             "title": "Fields edited before the scripts",

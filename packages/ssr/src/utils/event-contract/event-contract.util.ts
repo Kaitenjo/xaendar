@@ -98,3 +98,22 @@ export function _writeEventContract(names: ReadonlySet<string>, nonce?: string):
   const args = JSON.stringify([Array.from(events), _SUBMIT_ATTRIBUTE, EVENTS_LIMIT]).slice(1, -1).replaceAll('<', '\\u003c');
   return `<script${writeNonceAttribute(nonce)}>(${eventContract.toString()})(document.currentScript.previousElementSibling,${key},${args})</script>`;
 }
+
+/**
+ * Finds the event contract in the HTML of a page, the script {@link _writeEventContract} wrote, by its exact text: the
+ * start tag, its nonce if any, then the call of {@link eventContract}, whose arguments end at the first `</script>`,
+ * since `<` is escaped in them. What the tests of `@xaendar/ssr/testing` remove from the HTML they read.
+ *
+ * @param html - The HTML of the page.
+ * @returns The script, as written, `undefined` when the HTML holds none.
+ */
+export function _eventContractOf(html: string): string | undefined {
+  const call = html.indexOf(`>(${eventContract.toString()})(document.currentScript.previousElementSibling,`);
+  if (call < 0) {
+    return undefined;
+  }
+
+  const start = html.lastIndexOf('<script', call);
+  const end = html.indexOf('</script>', call) + '</script>'.length;
+  return html.slice(start, end);
+}

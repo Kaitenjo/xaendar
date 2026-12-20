@@ -10,7 +10,7 @@ const { input } = await import('../../signals/input/input');
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { _scope, EMPTY_LAYOUT } = await import('../context/context.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
-const { createFixture, destroyFixtures } = await import('./component-fixture.util');
+const { _registerFixture, createFixture, destroyFixtures } = await import('./component-fixture.util');
 const { whenStable } = await import('../when-stable/when-stable.util');
 
 /**
@@ -132,5 +132,29 @@ describe('createFixture()', () => {
     first.element.click();
     expect(first.element.label()).toBe('first');
     expect(click).not.toHaveBeenCalled();
+  });
+});
+
+describe('_registerFixture()', () => {
+  it('gives a component mounted by other code a fixture, which destroyFixtures destroys once', () => {
+    const element = document.body.appendChild(document.createElement('x-fixture-badge') as InstanceType<typeof Badge>);
+    const destroy = vi.fn(() => element.remove());
+    const fixture = _registerFixture(element, destroy);
+
+    expect(fixture.element).toBe(element);
+
+    destroyFixtures();
+    fixture.destroy();
+    destroyFixtures();
+
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(element.isConnected).toBe(false);
+  });
+
+  it('refuses to change the inputs, which no signal binds', () => {
+    const element = document.body.appendChild(document.createElement('x-fixture-badge') as InstanceType<typeof Badge>);
+    const fixture = _registerFixture(element, () => element.remove());
+
+    expect(() => fixture.setInputs({ label: 'new' })).toThrow('x-fixture-badge was not mounted by createFixture, so no signal binds its inputs: set them by assigning its properties, as code outside Xaendar does');
   });
 });

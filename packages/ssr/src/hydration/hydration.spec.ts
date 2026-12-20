@@ -20,6 +20,7 @@ type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
 const { renderToString, _defineServerRender } = ssr;
+const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing');
 
 type Component = InstanceType<typeof CustomElement>;
 
@@ -166,65 +167,9 @@ async function register(name: string, Base: Constructor<Component>, template: (t
 }
 
 /**
- * Puts the HTML of the server in the document, as the parser does: the declarative shadow roots, which happy-dom does not
- * build, are attached to their hosts.
+ * Puts the HTML of the server in the document, as a page loading it does, renamed for the classes of the browser.
  */
-function load(html: string): Element {
-  document.body.innerHTML = html.replaceAll('server-', 'client-');
-  attachDeclarativeShadowRoots(document.body);
-  return document.body.firstElementChild!;
-}
-
-/**
- * Attaches the declarative shadow roots of a tree, and the ones of their content.
- */
-function attachDeclarativeShadowRoots(root: ParentNode): void {
-  const templates = root.querySelectorAll('template[shadowrootmode]');
-  for (let i = 0; i < templates.length; i++) {
-    const template = templates[i] as HTMLTemplateElement;
-    const shadowRoot = template.parentElement!.attachShadow({ mode: 'open' });
-    shadowRoot.append(template.content);
-    template.remove();
-    attachDeclarativeShadowRoots(shadowRoot);
-  }
-}
-
-/**
- * Records the mutations of trees from now on.
- */
-function observe(...roots: Node[]): () => MutationRecord[] {
-  const observer = new MutationObserver(() => undefined);
-  for (let i = 0; i < roots.length; i++) {
-    observer.observe(roots[i], { childList: true, subtree: true, attributes: true, characterData: true });
-  }
-
-  return () => observer.takeRecords();
-}
-
-/**
- * Lists what mutations removed and added: the text of the comments removed, the `<style>` the server writes, and the empty
- * texts added, the only nodes the server cannot render. Fails when a mutation does anything else.
- */
-function describeMutations(records: MutationRecord[]): { removed: string[], added: number } {
-  const removed = new Array<string>();
-  let added = 0;
-  for (let i = 0; i < records.length; i++) {
-    const { type, addedNodes, removedNodes } = records[i];
-    expect(type).toBe('childList');
-    for (let j = 0; j < addedNodes.length; j++) {
-      expect(addedNodes[j].nodeType).toBe(Node.TEXT_NODE);
-      expect(addedNodes[j].textContent).toBe('');
-      added++;
-    }
-
-    for (let j = 0; j < removedNodes.length; j++) {
-      const node = removedNodes[j];
-      node.nodeType === Node.COMMENT_NODE ? removed.push((node as Comment).data) : removed.push(`<${(node as Element).localName}>`);
-    }
-  }
-
-  return { removed, added };
-}
+const load = (html: string) => loadServerHtml(html.replaceAll('server-', 'client-'));
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
@@ -310,7 +255,7 @@ describe('hydration', () => {
     const texts = Array.from(heading.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
     const badges = Array.from(root.querySelectorAll(tag('client', 'badge')));
     const label = badges[0].shadowRoot!.querySelector('span')!.lastChild;
-    const records = observe(root, badges[0].shadowRoot!, badges[1].shadowRoot!);
+    const report = observeHydration(root);
 
     badge.define();
     team.define();
@@ -319,10 +264,8 @@ describe('hydration', () => {
     expect(Array.from(heading.childNodes)).toEqual(texts);
     expect(Array.from(root.querySelectorAll(tag('client', 'badge')))).toEqual(badges);
     expect(badges[0].shadowRoot!.querySelector('span')!.lastChild).toBe(label);
-    // The empty interpolation of the button has no text node in the HTML: it is the only node created
-    const { removed, added } = describeMutations(records());
-    expect(added).toBe(1);
-    expect(removed.sort()).toEqual(['', '', '', '', '', '', '', '', '', '', '<style>', '<style>', 'xd-for', 'xd-if:0', 'xd-item:n1', 'xd-item:n2', 'xd-s:1', 'xd-switch:1']);
+    // Only the markers and the <style>s of the server are removed, and the empty text of the interpolation of the button created
+    expect(report()).toEqual({ mismatches: [], errors: [] });
     expect(console.warn).not.toHaveBeenCalled();
     expect(Badge.seen).toEqual(['Ada', 'Bob']);
     expect(root.innerHTML).toBe([
@@ -599,14 +542,14 @@ describe('hydration', () => {
     const host = load(await renderToString(board.Server));
     const root = host.shadowRoot!;
     const items = Array.from(root.querySelectorAll('li'));
-    const records = observe(root);
+    const report = observeHydration(root);
 
     onServer = false;
     board.define();
 
     // Only the markers of the server are removed: no text and no attribute is written
     expect(Array.from(root.querySelectorAll('li'))).toEqual(items);
-    expect(describeMutations(records()).added).toBe(0);
+    expect(report().mismatches).toEqual([]);
     expect(items.map(item => [item.getAttribute('title'), item.textContent])).toEqual([['a!', 'a!a'], ['b!', 'b!doneb']]);
     expect(console.warn).not.toHaveBeenCalled();
 
@@ -723,14 +666,14 @@ describe('hydration', () => {
     const html = await renderToString(tags.Server);
     const host = load(html);
     const root = host.shadowRoot!;
-    const records = observe(root);
+    const report = observeHydration(root);
 
     expect(html).toContain('<p class="false">a</p><b class="true">b</b><i part="false">c</i><u class="p q" part="p q">d</u><s>e</s>');
 
     onServer = false;
     tags.define();
 
-    expect(records()).toEqual([]);
+    expect(report().mismatches).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
 
     (host as unknown as Tags).active.set(true);
@@ -750,14 +693,14 @@ describe('hydration', () => {
     const html = await renderToString(hint.Server);
     const host = load(html);
     const root = host.shadowRoot!;
-    const records = observe(root);
+    const report = observeHydration(root);
 
     expect(html).toContain('<p>p</p><b>b</b>');
 
     onServer = false;
     hint.define();
 
-    expect(describeMutations(records()).added).toBe(0);
+    expect(report().mismatches).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
 
     (host as unknown as Hint).hint.set('more');
@@ -2907,12 +2850,12 @@ describe('attribute precedence', () => {
     const host = load(html);
     const element = host.shadowRoot!.firstElementChild!;
     const span = host.shadowRoot!.querySelector('span')!;
-    const records = observe(element, span);
+    const report = observeHydration(element, span);
     titled.define();
     page.define();
     await flush();
 
-    expect(records().filter(record => record.type === 'attributes')).toEqual([]);
+    expect(report().mismatches).toEqual([]);
     expect(console.warn).not.toHaveBeenCalled();
     expect((element as Titled).title()).toBe('input');
 
@@ -3013,12 +2956,11 @@ describe('customized built-in elements', () => {
     }
     const card = await register('user-card', UserCard, () => '<b>{ user() }</b>', ['user']);
     const panel = await register('client-panel', ClientPanel, () => '<i>{ user() }</i>', ['user']);
-    load(`${await renderToString(card.Server)}<${tag('client', 'client-panel')} data-xd-client></${tag('client', 'client-panel')}>`);
+    const cardElement = load(`${await renderToString(card.Server)}<${tag('client', 'client-panel')} data-xd-client></${tag('client', 'client-panel')}>`) as UserCard;
     onServer = false;
     card.define();
     panel.define();
     await flush();
-    const cardElement = document.body.firstElementChild as UserCard;
     const panelElement = document.querySelector(tag('client', 'client-panel')) as ClientPanel;
     expect([cardElement.user(), panelElement.user(), loads]).toEqual(['Ada', 'Bob', ['server', 'client panel']]);
   });

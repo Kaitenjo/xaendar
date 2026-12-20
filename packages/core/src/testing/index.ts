@@ -13,7 +13,7 @@ export type { PressOptions } from '../types/user-input/press-options.type';
 export type { TabOptions } from '../types/user-input/tab-options.type';
 export type { TypeTextOptions } from '../types/user-input/type-text-options.type';
 export type { WhenStableOptions } from '../types/when-stable/when-stable-options.type';
-export { createFixture, destroyFixtures } from '../utils/component-fixture/component-fixture.util';
+export { _registerFixture, createFixture, destroyFixtures } from '../utils/component-fixture/component-fixture.util';
 export { getDeferBlocks, setDeferBlockBehavior } from '../utils/defer-testing/defer-testing.util';
 export { installFakeElementInternals } from '../utils/fake-element-internals/fake-element-internals.util';
 export { getDirective, getDirectives } from '../utils/get-directive/get-directive.util';

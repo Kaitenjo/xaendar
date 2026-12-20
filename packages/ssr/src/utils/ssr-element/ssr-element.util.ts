@@ -415,14 +415,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
 export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
   const submits = collectEvents(Component, definition);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
-  /*
-    An element of the server DOM gets its place in the tree, none outside of a page; the one of a DOM a test emulates
-    keeps its own, read-only
-  */
-  const constructed: unknown = element;
-  if (constructed instanceof ServerElement) {
-    constructed.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
-  }
+  placeInTree(element, (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null);
 
   if (is !== undefined) {
     element.setAttribute('is', is);
@@ -455,6 +448,27 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   // A page over (failed, aborted) writes nothing: the component is not connected after its providers were disposed of
   out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
   return element;
+}
+
+/**
+ * Gives a component constructed on the server its place in the tree (see `ServerRuntime.parent`), none outside of a
+ * page. An element of a DOM a test emulates (happy-dom, rendering the page a spec then hydrates) keeps its own
+ * `parentNode` and `isConnected`, read-only: own properties shadow them, `isConnected` read as the server DOM reads it,
+ * so that its injector finds the providers of the page, never the root of the document of the test, nor refuses it as
+ * not connected. The element is never inserted: nothing of the emulated DOM reads them.
+ *
+ * @param element - The element of the component.
+ * @param parent - The node it is written into, `null` outside of a page.
+ */
+function placeInTree(element: CustomElement, parent: ServerParentNode | null): void {
+  const constructed: unknown = element;
+  if (constructed instanceof ServerElement) {
+    constructed.parentNode = parent;
+    return;
+  }
+
+  Object.defineProperty(element, 'parentNode', { value: parent, configurable: true });
+  Object.defineProperty(element, 'isConnected', { get: Object.getOwnPropertyDescriptor(ServerElement.prototype, 'isConnected')!.get, configurable: true });
 }
 
 /**

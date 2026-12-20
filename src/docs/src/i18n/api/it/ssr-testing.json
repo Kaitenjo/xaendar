@@ -1,0 +1,121 @@
+{
+  "renderFixture": {
+    "summary": "Renderizza un componente sul server per una spec, e ne dà l’HTML, la pagina e i warning del render.",
+    "description": "<p>Chiama <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a> con gli stessi argomenti, in una spec dell’ambiente <code>node</code> (<code>// @vitest-environment node</code> sulla prima riga): lì <code>xd test</code> installa il DOM del server in un progetto con <code>ssr</code>, e i componenti renderizzano con il template compilato per il server. L’HTML è quello che riceve un browser senza lo script inline dell’event contract, che ogni pagina contiene e nessuna spec verifica; <code>contract: true</code> lo tiene. I warning che il render scrive con <code>console.warn</code> vengono raccolti, e scritti comunque.</p>",
+    "members": {
+      "component": "<p>La classe del componente, importata come valore.</p>",
+      "inputs": "<p>I suoi input, con il nome con cui li legano i template (l’alias di un input che ne dichiara uno), come li prende <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a>.</p>",
+      "options": "<p>Le <a href=\"/it/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> di <code>renderPage</code>, compresi l’URL e il transfer state, più <code>contract</code>, che tiene l’event contract nell’HTML.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "La spec di un render del server",
+        "body": "<p><code>markup()</code> lascia fuori i commenti di cui il browser ha bisogno per adottare i blocchi, così la spec verifica ciò che legge l’utente.</p>"
+      }
+    }
+  },
+  "ServerFixture": {
+    "summary": "Ciò che dà <code>renderFixture</code>: l’HTML del server, la sua pagina e i warning del render.",
+    "description": "<p>L’HTML è quello che il browser adotta, marker compresi: scrivilo in un file con <code>toMatchFileSnapshot</code> e una spec del browser lo idrata con <a href=\"/it/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a>.</p>",
+    "members": {
+      "html": "<p>L’HTML della pagina, con le sue shadow root dichiarative, i suoi stili, il suo transfer state e i commenti che ne marcano i blocchi, senza l’event contract a meno di <code>contract: true</code>.</p>",
+      "page": "<p>La <code>RenderedPage</code> di <code>renderPage</code>: l’HTML come scritto, lo status, il redirect, il titolo, la lingua, i link e i meta dell’head.</p>",
+      "warnings": "<p>I messaggi scritti con <code>console.warn</code> durante il render, in ordine: un URL rimosso, una risorsa lasciata fuori dal transfer state.</p>",
+      "markup": "<p>L’HTML senza i commenti che marcano i blocchi (<a href=\"/it/reference/api/ssr/testing/stripMarkers\"><code>stripMarkers</code></a>), per verificare ciò che legge l’utente.</p>"
+    }
+  },
+  "stripMarkers": {
+    "summary": "Toglie dall’HTML i commenti che il server scrive per marcare i suoi blocchi.",
+    "description": "<p>I commenti di <code>@if</code>, <code>@switch</code>, <code>@for</code>, <code>@defer</code>, <code>@try</code>, <code>@await</code>, quelli vuoti prima di un testo dinamico, e le loro chiusure: ciò che il browser legge per adottare i blocchi, e che una spec che verifica il contenuto non vuole scrivere. Gli altri commenti restano.</p>",
+    "members": {
+      "html": "<p>L’HTML del server.</p>"
+    }
+  },
+  "hydrateFixture": {
+    "summary": "Renderizza un componente sul server, poi ne idrata l’HTML nel documento della spec, e fallisce quando il browser renderizza qualcos’altro.",
+    "description": "<p>In una spec del browser (happy-dom): il render del server è scritto con lo stesso template compilato per il server, come <code>xd test</code> li compila entrambi in un progetto con <code>ssr</code>, poi l’HTML viene caricato senza costruire nulla (<a href=\"/it/reference/api/ssr/testing/loadServerHtml\"><code>loadServerHtml</code></a>), inserito in un <code>&lt;div&gt;</code> del <code>body</code> e idratato, mentre <a href=\"/it/reference/api/ssr/testing/observeHydration\"><code>observeHydration</code></a> lo osserva. Si risolve una volta stabile il componente con una <a href=\"/it/reference/api/ssr/testing/HydrationFixture\"><code>HydrationFixture</code></a>, che <a href=\"/it/reference/api/core/testing/destroyFixtures\"><code>destroyFixtures</code></a> distrugge come le fixture di <code>createFixture</code>. Ogni differenza fa fallire il test: un warning dell’idratazione, un nodo creato o rimosso, un testo o un attributo scritto diversamente, un errore lanciato, in un solo errore che li elenca tutti. I suoi input vengono dati una volta, al server: <code>setInputs</code> lancia, quindi cambiali come fa il codice fuori da Xaendar, assegnando le proprietà di <code>fixture.element</code>.</p><p>Un’idratazione ritardata da un trigger (<code>@hydrate</code>, <code>ssr: { hydrate }</code>), il replay degli eventi e le pagine del router sono fuori dalla sua portata: verificali in un browser, con <code>xd start</code>.</p>",
+    "members": {
+      "component": "<p>La classe del componente, importata come valore.</p>",
+      "inputs": "<p>I suoi input, con il nome con cui li legano i template (l’alias di un input che ne dichiara uno), come li prende <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage</code></a>: il browser li legge dall’HTML.</p>",
+      "options": "<p>Le <a href=\"/it/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> del render del server, compreso il transfer state, più <code>mismatches</code>: <code>'throw'</code> (il default) distrugge il componente e rifiuta con un errore che elenca ogni differenza, <code>'report'</code> si risolve e le lascia in <code>fixture.report</code>.</p>"
+    },
+    "usage": {
+      "spec": {
+        "title": "La spec di un’idratazione",
+        "body": "<p>La fixture di un’idratazione è una <code>ComponentFixture</code>: <code>query</code>, <code>whenStable</code> e <code>destroy</code> funzionano come con <code>createFixture</code>.</p>"
+      },
+      "report": {
+        "title": "Una differenza voluta",
+        "body": "<p>Un componente che scrive ciò che solo il browser conosce, l’ora, lo storage, renderizza diversamente di proposito: con <code>mismatches: 'report'</code> la spec verifica le differenze che si aspetta invece di fallire.</p>"
+      }
+    }
+  },
+  "hydrateHtml": {
+    "summary": "Idrata nel documento della spec un HTML già renderizzato dal server, e fallisce quando il browser renderizza qualcos’altro.",
+    "description": "<p>La seconda metà di <a href=\"/it/reference/api/ssr/testing/hydrateFixture\"><code>hydrateFixture</code></a>, per un HTML scritto altrove: da una spec dell’ambiente <code>node</code> con <code>renderFixture</code> e <code>toMatchFileSnapshot</code>, così che il render del server giri su Node e l’idratazione su happy-dom, come girano davvero, compreso un template che legge <code>typeof window</code>. L’event contract viene tolto, gli script del transfer state inseriti prima della radice, il primo elemento che non è né uno stile né uno script. La classe della radice deve essere definita: una spec che la importa solo come tipo non verificherebbe nulla, quindi rifiuta.</p>",
+    "members": {
+      "html": "<p>L’HTML di <code>renderPage</code>, <code>renderToString</code> o <code>renderFixture</code>.</p>",
+      "mismatches": "<p><code>'throw'</code> (il default) distrugge il componente e rifiuta elencando ogni differenza; <code>'report'</code> si risolve e le lascia in <code>fixture.report</code>.</p>",
+      "target": "<p>L’elemento in cui inserire l’HTML, connesso; di default un <code>&lt;div&gt;</code> aggiunto al <code>body</code>, rimosso con la fixture.</p>"
+    },
+    "usage": {
+      "node": {
+        "title": "L’HTML renderizzato in Node",
+        "body": "<p>La classe del componente è importata come valore, così è definita: un tipo da solo viene cancellato dal JavaScript.</p>"
+      }
+    }
+  },
+  "HydrationFixture": {
+    "summary": "La fixture di un componente idratato: una <code>ComponentFixture</code>, con l’HTML del server e ciò che l’idratazione ha cambiato.",
+    "description": "<p>Una <a href=\"/it/reference/api/core/testing/ComponentFixture\"><code>ComponentFixture</code></a> il cui <code>destroy</code> rimuove il componente come fa il framework, così viene distrutto, poi gli script del transfer state e il <code>&lt;div&gt;</code> della fixture. <code>setInputs</code> lancia: nessun template lega gli input di un componente idratato dal browser.</p>",
+    "members": {
+      "serverHtml": "<p>L’HTML idratato, senza l’event contract.</p>",
+      "report": "<p>Le differenze e gli errori dell’idratazione: vuoti a meno di <code>mismatches: 'report'</code>.</p>"
+    }
+  },
+  "HydrationReport": {
+    "summary": "Ciò che un’idratazione ha fatto diversamente da come il server ha renderizzato: le differenze e gli errori.",
+    "description": "<p>Dato da <a href=\"/it/reference/api/ssr/testing/observeHydration\"><code>observeHydration</code></a> e tenuto in <code>fixture.report</code>. Vengono prima i warning, nell’ordine in cui sono stati scritti, poi i nodi creati e rimossi, nell’ordine delle modifiche dentro ogni shadow root, poi i testi e gli attributi diversi alla fine.</p>",
+    "members": {
+      "mismatches": "<p>Ogni <a href=\"/it/reference/api/ssr/testing/HydrationMismatch\"><code>HydrationMismatch</code></a>. Una modifica che l’idratazione fa sempre viene lasciata fuori: i commenti che marcano i blocchi che rimuove, gli attributi <code>data-xd-*</code> del server, gli stili inline riscritti al posto di <code>data-xd-style</code>, i nodi dentro un nodo che ha creato.</p>",
+      "errors": "<p>Ciò che l’idratazione ha lanciato o segnalato, in ordine: il costruttore di un componente, il suo <code>onInit</code>, un effect.</p>"
+    }
+  },
+  "HydrationMismatch": {
+    "summary": "Una differenza tra l’HTML del server e ciò che il browser ha renderizzato.",
+    "description": "<p>Il suo <code>kind</code> dice quale: un warning dell’idratazione, un testo, un attributo, un nodo creato o rimosso. I nodi sono quelli del documento, per verificarli nella spec.</p>",
+    "members": {
+      "warning": "<p>Un warning scritto dall’idratazione, che inizia con <code>Xaendar: the server rendered</code>: un blocco renderizzato con un altro ramo, un nodo che il browser non ha adottato.</p>",
+      "text": "<p>Un testo o un commento che il browser ha riscritto: <code>server</code> è ciò che ha scritto il server, <code>browser</code> ciò che contiene ora.</p>",
+      "attribute": "<p>Un attributo di un elemento scritto dal browser, aggiunto (<code>server</code> <code>null</code>) o rimosso (<code>browser</code> <code>null</code>).</p>",
+      "created": "<p>Un nodo che il browser ha creato in <code>parent</code>, o rimosso da lì (<code>kind: 'removed'</code>), perché non ha adottato quello del server.</p>"
+    }
+  },
+  "loadServerHtml": {
+    "summary": "Mette l’HTML del server nel documento di una spec come lo analizza un browser, senza eseguire nulla.",
+    "description": "<p>Analizza l’HTML senza costruire nessun custom element né eseguire nessuno script, ne attacca le shadow root dichiarative (happy-dom non ne attacca), toglie l’event contract, e ne inserisce i nodi, prima gli script del transfer state. Restituisce la radice, il primo elemento che non è né uno stile né uno script: il suo componente la idrata una volta definito. Per una spec che osserva un’idratazione a mano; <a href=\"/it/reference/api/ssr/testing/hydrateHtml\"><code>hydrateHtml</code></a> fa tutto questo.</p>",
+    "members": {
+      "html": "<p>L’HTML del server.</p>",
+      "target": "<p>Il nodo in cui inserire l’HTML.</p>"
+    },
+    "usage": {
+      "byHand": {
+        "title": "Un’idratazione osservata a mano",
+        "body": "<p>Il componente viene definito dopo che l’HTML è stato caricato e osservato: la sua idratazione inizia allora.</p>"
+      }
+    }
+  },
+  "observeHydration": {
+    "summary": "Osserva dei nodi mentre si idratano, e dà ciò che è cambiato una volta fermato.",
+    "description": "<p>Osserva ogni radice e ogni shadow root al suo interno, i warning dell’idratazione e gli errori che lancia o segnala, finché non viene chiamata la funzione che restituisce: quella funzione smette di osservare, rimette a posto <code>console.warn</code>, e restituisce l’<a href=\"/it/reference/api/ssr/testing/HydrationReport\"><code>HydrationReport</code></a>. Chiamalo sull’HTML del server prima che i suoi componenti siano definiti, e fermalo una volta stabili.</p>",
+    "members": {
+      "roots": "<p>I nodi da osservare, con le shadow root che contengono.</p>"
+    },
+    "usage": {
+      "byHand": {
+        "title": "Un’idratazione osservata a mano",
+        "body": "<p>Un report vuoto significa che il browser ha adottato ogni nodo del server e non ha riscritto nulla.</p>"
+      }
+    }
+  }
+}
