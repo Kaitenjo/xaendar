@@ -297,8 +297,41 @@ extraction to XLIFF/JSON from the compiler, build-time locale bundles (one build
 runtime mode with a locale signal, formatting pipes for numbers, dates, currencies and lists over `Intl`, `dir`/`lang`
 handled with SSR, type-checking of the parameters of each message by the language service.
 
-**Steps.** Design note (build-time first, as Angular and Lit), compiler extraction, `xd extract-i18n`, the runtime of
-the locale signal, docs.
+**Design (decided with the owner).**
+
+- Both modes, sharing the marking and the catalogs: build-time first (one bundle per locale, the messages inlined, no
+  runtime; another locale is another URL, `/it/`), then a runtime mode (one bundle, a `locale` signal changing the
+  language in place, only the translated bindings rerunning; catalogs precompiled into modules loaded lazily).
+- Templates mark a message with an `i18n` attribute: `<h1 i18n>Hello, {user.name}!</h1>`, its value
+  `meaning|description@@id` (all optional), `i18n.title` for an attribute. The source text is the message; its id a
+  hash of text and meaning unless `@@id` names it. Interpolations become named placeholders, nested elements pairs of
+  placeholders a translator can move but not change.
+- Plurals and selects are blocks, as `@switch`: `@plural (n) { @case (0) {…} @one {…} @other {…} }`,
+  `@select (value) { @case ('a') {…} @other {…} }`, type-checked; catalogs hold them as ICU MessageFormat.
+- Code marks a message with the tagged template ``msg`Hello, ${name}!` `` (`msg({ id, meaning, description })`
+  optional), replaced by build-tools.
+- Catalogs: flat JSON, id to ICU message, as the working format; XLIFF 2.0 exported and imported for translation
+  tools. `xd extract-i18n` writes the source catalog and checks every translation (same placeholders, valid ICU);
+  `i18n.missing` in `xaendar.json` makes a missing translation an error or a warning.
+- A new package, `@xaendar/i18n`: the `locale` signal, `msg`, formatters over `Intl` (`formatNumber`,
+  `formatCurrency`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) imported in templates, as
+  they have no pipes, with their `Intl` instances cached per locale and options. Nothing of it costs when unused.
+- `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
+  `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
+
+**Steps.**
+
+1. `@xaendar/i18n` with the formatters and the `locale` signal (useful before any translation).
+2. compiler: `i18n`, `i18n.<attribute>`, `@plural`, `@select` parsed, ids, placeholders, type-check; both generators
+   writing the source message.
+3. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
+4. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations.
+5. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+   prerender and `server.ts` per locale, `xd new --i18n`.
+6. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+   server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
+7. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+   the plugin.
 
 ## 5. Interop: Custom Elements Manifest and framework wrappers
 
