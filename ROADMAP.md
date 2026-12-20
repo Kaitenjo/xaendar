@@ -35,7 +35,7 @@ destroys).
 | --- | --- | --- | --- | --- |
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
-| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ◐ |
+| 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
 | 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
 | 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
 | 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
@@ -269,11 +269,24 @@ guide's "Browser and Playwright" section and the plugin's `test` skill: the root
 `vite.config.ts`, `userEvent`/`page` of `vitest/browser`, Playwright end to end against `xd start`, `xd preview` or
 `server.ts` (`webServer`, `reuseExistingServer`, `BROWSER=none`), no component-testing adapter.
 
-**Still missing.** Harness-like helpers for the directives (`@@focusTrap`, `@@rovingFocus`) and the forms; testing
-the SSR output and hydration mismatches; the sections of the guide page on each (directives and forms, SSR), added
-with them.
+Then the user's side of a component: `press`, `tab`, `focus`, `blur`, `activeElement`, `typeText`, `clearText`,
+`selectOption`, `setChecked` (events with the browser's default actions emulated: the focus moved by Tab through
+the shadow roots, a click on Enter or Space, the implicit submission, `maxLength`), `getDirective`/`getDirectives`
+and `fixture.directive`, `installFakeElementInternals` for the form-associated elements happy-dom lacks; the
+harnesses of `@xaendar/directives/testing` (`rovingFocusHarness`, `focusTrapHarness`) and `@xaendar/forms/testing`
+(`formFieldHarness`, `formHarness`), published as secondary entries, which `buildLibrary` now gives every library
+(`entries` of a lib in `xaendar.json`); `@xaendar/ssr/testing` (`renderFixture`, `stripMarkers`, `hydrateFixture`,
+`hydrateHtml`, `loadServerHtml`, `observeHydration`): the server output and a hydration failing on any difference
+the browser finds, the specs of a project rendering on the server compiling each template for both (`&server`
+module ids under Vitest, no measurable slowdown on the site's specs). The guide's sections on each, the API pages,
+the plugin; the specs of the site written with the helpers. Two happy-dom bugs worked around in the runtime: a
+rendered element connected twice, and `activeElement` throwing for a host focused inside another shadow root
+(`deepActiveElement`, the router's focus).
 
-**Deferred.** `xd test` forwarding file filters and Vitest options, then `--browser`.
+**Deferred.** `xd test` forwarding file filters and Vitest options, then `--browser`; `test.projects` mixing
+happy-dom, node and browser environments in one `vite.config.ts`; forcing a delayed hydration (`ssr.hydrate`,
+`@hydrate`) in a spec; a `hydratePage` for a whole page with its router; an HTTP testing helper over
+`provideHttp(withInterceptors([…]))`, only if the recipe of the guide proves short of it.
 
 ## 4. Internationalization
 

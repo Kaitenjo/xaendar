@@ -1,6 +1,6 @@
 # Controlli manuali
 
-Cosa i test automatici non coprono del lavoro su `audit-fixes` (item 2 della ROADMAP, `@xaendar/http`), da provare a
+Cosa i test automatici non coprono del lavoro su `audit-fixes` (item 1, 2 e 3 della ROADMAP: router, `@xaendar/http`, strumenti di test), da provare a
 mano prima del merge. Spunta ogni voce provata; togli il file quando non serve più.
 
 ## 1. Idratazione con il trasferimento di `httpResource`
@@ -100,3 +100,34 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       browser (nuovo), e il server non tiene istanze tra due richieste.
 - [ ] Il `server.ts` generato da `xd build` dopo `xd prerender`: una pagina prerenderizzata servita dal file (header
       dello stato e `Content-Type` giusti), una non prerenderizzata renderizzata al volo.
+
+## 10. Strumenti di test: item 3 della roadmap
+
+- [ ] Browser mode in un progetto creato con `xd new` e i pacchetti del branch (`npm pack`): il blocco `test.browser`
+      della guida in `vite.config.ts`, poi `xd test` passa al primo avvio, a freddo e a caldo, senza il ricaricamento
+      «optimized dependencies changed»; gli screenshot finiscono in `.vitest/attachments` (non in `src/.vitest`);
+      la coverage v8 funziona; prova anche le istanze Firefox e WebKit. Watch mode e HMR non sono mai stati provati.
+- [ ] Una spec con `userEvent.tab()` di `vitest/browser` e una con `tab()` di `@xaendar/core/testing` danno la stessa
+      sequenza di focus su un dialog con `@@focusTrap`.
+- [ ] Playwright end to end: `webServer: 'npx xd start'` con `BROWSER=none`, i locator entrano negli shadow root; con
+      `ssr`, contro `xd preview` o `server.ts`, una pagina idrata senza l'avviso `Xaendar: the server rendered` nella
+      console (`page.on('console')`).
+- [ ] Entry secondarie delle librerie: dopo `npm run build:projects`, `dist/@xaendar/directives/package.json` e
+      `forms/package.json` hanno `./testing` con `types`/`default`, assente da `sideEffects`; in un progetto nuovo
+      `import { rovingFocusHarness } from '@xaendar/directives/testing'` passa il type-check con
+      `skipLibCheck: false`; il modulo di test condivide la classe `RovingFocusDirective` dell'entry principale
+      (`getDirective` la trova, `instanceof` regge).
+- [ ] Bundle di un'applicazione: dopo `xd build` nessun simbolo di test (`installFakeElementInternals`, `press`,
+      `rovingFocusHarness`) nel bundle del browser di un'app che non importa le entry di test.
+- [ ] Spec SSR in un progetto creato con `xd new --ssr`: una spec `// @vitest-environment node` con `renderFixture`
+      passa sotto `xd test`; una spec happy-dom con `hydrateFixture` passa, e fallisce se il template differisce
+      apposta (un `@if` su `typeof window`); `destroyFixtures` lascia `document.body` vuoto e nessuno script
+      `data-xd-state`. Un componente che inietta un servizio: il servizio del server non arriva all'idratazione.
+- [ ] Internals finti contro veri: la stessa spec di un form, in happy-dom con `installFakeElementInternals` e in
+      Chromium in browser mode con gli internals veri, dà gli stessi `errorNames()`, `states()` e lo stesso reset.
+- [ ] Sito: con `npm start` la pagina Testing compare negli strumenti dopo Build, in inglese e in italiano; la ricerca
+      di «vitest» e «harness» la trova; i blocchi di codice e il pager precedente/successivo sono giusti; il
+      prerender include `/en/tools/testing` e `/it/tools/testing`.
+- [ ] Dopo un aggiornamento di happy-dom: i due bug aggirati (`connectedCallback` chiamato due volte su un elemento
+      renderizzato, `activeElement` che lancia per un host focalizzato dentro un altro shadow root) sono ancora lì? Se
+      sono corretti, le guardie si possono togliere; le spec di `@xaendar/ssr/testing` restano verdi.
