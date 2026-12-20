@@ -22,7 +22,8 @@ const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
  *
  * The request goes through the `HttpClient` of the document of the owner, its interceptors included. On the server it
  * is resolved against the origin of the site, carries the cookies of the request of the page to that origin only, and
- * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL.
+ * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with
+ * its credentials and headers when it gives some).
  *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
@@ -87,12 +88,23 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 /**
  * Names the value of a request in the transfer state of the page.
  *
+ * N.B. Deliberate: the credentials and the headers in the key when the request gives some, as they change the
+ * response. Keyed by its URL alone, a request the server wrote nothing for (one carrying the cookie of the user, one
+ * that failed) would take in the browser the value of another one for the same URL (`credentials: 'omit'`, other
+ * headers), a guest's for the user's.
+ *
  * @param request - The request loaded.
- * @returns `http:` with its method and URL for a `GET`, `undefined` for any other method and for a request the server
- *   writes into no page.
+ * @returns `http:` with its method and URL for a `GET`, then its credentials and headers when it gives some;
+ *   `undefined` for any other method and for a request the server writes into no page.
  */
 function keyOf(request: PreparedRequest): string | undefined {
-  return request.method === 'GET' && !UNTRANSFERABLE.has(request) ? `http:${request.method} ${request.url}` : undefined;
+  if (request.method !== 'GET' || UNTRANSFERABLE.has(request)) {
+    return undefined;
+  }
+
+  const { credentials, headers } = request;
+  const key = `http:GET ${request.url}`;
+  return credentials === undefined && headers.length === 0 ? key : `${key} ${JSON.stringify([credentials ?? null, headers])}`;
 }
 
 /**

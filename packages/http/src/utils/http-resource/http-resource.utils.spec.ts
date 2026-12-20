@@ -220,7 +220,22 @@ describe('httpResource', () => {
     ];
     await settle();
     expect(resources.map(resource => resource.status())).toEqual(['resolved', 'resolved', 'resolved', 'error', 'resolved']);
-    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me', 'http:GET api/public', undefined, 'http:GET https://evil.example/a']);
+    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me', 'http:GET api/public ["omit",[]]', undefined, 'http:GET https://evil.example/a']);
+  });
+
+  it('keys a request by its credentials and headers too, so that one the server left out never takes the value of another', async () => {
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }) };
+    const owner = ownerOf(documentOf(page));
+    httpResource(() => 'api/me', { owner });
+    httpResource(() => ({ url: 'api/me', credentials: 'omit' }), { owner });
+    httpResource(() => ({ url: 'api/me', credentials: 'omit', headers: { 'Accept-Language': 'it' } }), { owner });
+    await settle();
+    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me ["omit",[]]', 'http:GET api/me ["omit",[["accept-language","it"]]]']);
+    flags.server = false;
+    httpResource(() => 'api/me', { owner: ownerOf(documentOf()) });
+    httpResource(() => ({ url: 'api/me', headers: { 'X-Tenant': 'a' } }), { owner: ownerOf(documentOf()) });
+    await settle();
+    expect([keyOf(3), keyOf(4)]).toEqual(['http:GET api/me', 'http:GET api/me [null,[["x-tenant","a"]]]']);
   });
 
   it('records nothing in the bundle of the browser', async () => {
