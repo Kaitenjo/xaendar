@@ -2478,6 +2478,13 @@
           "example1": "The last answer, or the last request",
           "p1": "User 1 is slow and user 2 is fast. The naive loader writes every answer in the order it arrives, so it ends up showing user 1, which was asked for first. The resource aborts the request new params replace (give its <code>abortSignal</code> to <code>fetch</code>), and drops the answer of a run superseded even when the API cannot be aborted: it shows user 2."
         },
+        "httpResource": {
+          "title": "Fetching over HTTP",
+          "example1": "A user fetched with httpResource",
+          "p1": "<a href=\"/en/reference/api/http/httpResource\"><code>httpResource()</code></a> of <code>@xaendar/http</code> (<code>npm install @xaendar/http</code>) is a <code>resource()</code> whose params are a request: a URL, or <code>{ url, method, params, headers, body }</code>, sent again when the signals it reads give another one, the previous request aborted. The value is the JSON of the response; a status out of 200-299 is an <a href=\"/en/reference/api/http/HttpError\"><code>HttpError</code></a>, in <code>error()</code>, holding its <code>status</code> and the response. <code>undefined</code> sends nothing: the example fetches a JSON file of the site once a user is picked, user 4 having none.",
+          "p2": "The requests go through the <a href=\"/en/reference/api/http/HttpClient\"><code>HttpClient</code></a> of the document, which needs no provider and is also injected by services (<code>inject(HttpClient).json(…)</code>). <code>provideHttp(withInterceptors([...]))</code> adds functions every request goes through, which inject from the root: a token, a retry, a log.",
+          "p3": "On the server, a relative URL is resolved against <code>ssr.origin</code> of <code>xaendar.json</code>, or the origin <code>withServerOrigin()</code> gives (the address the server reaches its API by): never the origin the request names out of development, which anyone writes. The cookies of the page are forwarded to that origin only (and to the ones of <code>withForwardedCookies()</code>), the requests are aborted with the page, and the value of a <code>GET</code> is written into the page, the browser starting from it: no <code>key</code> to give. A response to a request carrying the cookies of the user is not written, unless <code>transfer: true</code>."
+        },
         "loadingWhenAnInput": {
           "title": "Loading when an input changes",
           "p1": "A component loading data for one of its inputs reads the input in <code>params</code>. A field initializer is the place: the resource of a component starts when the component is connected, once its inputs are set, before <code>onInit</code>, so it reads the input the parent gave."
@@ -2523,7 +2530,9 @@
           "td11": "Server rendering",
           "td12": "<code>key</code>: the server waits for the value and the browser starts from it",
           "td13": "In a spec",
-          "td14": "<code>await fixture.whenStable()</code> waits for the loads; <code>{ resources: false }</code> to read the loading state"
+          "td14": "<code>await fixture.whenStable()</code> waits for the loads; <code>{ resources: false }</code> to read the loading state",
+          "td15": "Data of an API",
+          "td16": "<code>httpResource()</code> of <code>@xaendar/http</code>: the request as params, its JSON as the value, transferred by the server"
         }
       },
       "forms": {
@@ -2892,6 +2901,7 @@
           "@xaendar/router": "The router of any web component, on the Navigation API: routes as data, the URL as signals, the outlet element and the links.",
           "@xaendar/router/testing": "FakeNavigation, the Navigation API for the tests of an application routed by @xaendar/router in a DOM without it, such as happy-dom.",
           "@xaendar/router-directives": "@@routerLink, the link to a route of @xaendar/router: its href with the base and the query, the active class and aria-current, the options of a navigation, on any element.",
+          "@xaendar/http": "HTTP: httpResource, a resource fetching a request, the HttpClient with its interceptors given through provideHttp, and on the server the origin of the site, the cookies of the page and the responses transferred to the browser.",
           "@xaendar/build-tools": "The Vite plugin compiling templates and stylesheets, for the browser and for the server, and its options.",
           "@xaendar/ssr": "Server-side rendering: renderPage, which renders a component to HTML with declarative shadow roots and gives the status, the redirect and the title of the response, renderToString, its HTML alone, and the type of their inputs.",
           "@xaendar/ssr/dom": "The server DOM, installed by loadServerDom: the HTMLElement and the customElements the modules of the components need in Node.",
@@ -2948,7 +2958,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "A forms module, an HTTP client. The <a href=\"/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection and the router are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a> and <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>."
+            "body": "A forms module. The <a href=\"/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection, the router and the HTTP client are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> and <a href=\"/en/reference/api/http/httpResource\"><code>@xaendar/http</code></a>."
           }
         }
       },
@@ -4677,7 +4687,7 @@
           },
           "state": {
             "title": "The data fetched by the server",
-            "p1": "A component holding its data in a <a href=\"/en/patterns/async-data\"><code>resource()</code></a> with a <code>key</code> needs nothing more: the server waits for it and transfers its value. Data the entry fetches itself before the render are passed in <code>state</code>, the third argument, a value for each key:",
+            "p1": "A component holding its data in a <a href=\"/en/patterns/async-data\"><code>resource()</code></a> with a <code>key</code>, or in an <a href=\"/en/reference/api/http/httpResource\"><code>httpResource()</code></a> fetching a <code>GET</code>, needs nothing more: the server waits for it and transfers its value. Data the entry fetches itself before the render are passed in <code>state</code>, the third argument, a value for each key:",
             "p2": "They are written after the root, in a <code>&lt;script type=\"application/json\" data-xd-state&gt;</code>:",
             "p3": "<a href=\"/en/reference/api/core/getTransferState\"><code>getTransferState(key)</code></a> reads a value with the same code on both sides: on the server the one of the request being rendered, in the browser the one written into the page. When there is none, as for a page reached by a navigation in the browser, the component loads the data itself:",
             "p4": "The values of the resources go in a second script, under the key <code>xaendar.resource</code>, which <code>state</code> cannot use. A value the transfer state cannot carry (see below) is left out with a warning: the browser loads again every resource giving its key."

@@ -1,0 +1,196 @@
+import type { ApiPackage } from '../api.data';
+import { AUTH, BOOTSTRAP, CART_SERVICE, RETRY, SEARCH, USER_CARD } from './http.snippets';
+
+/**
+ * The symbols of `@xaendar/http`.
+ */
+export const HTTP_API: ApiPackage = {
+  name: '@xaendar/http',
+  symbols: [
+    {
+      name: 'httpResource',
+      kind: 'function',
+      signature: `function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined>;`,
+      members: [
+        { name: 'request', group: 'parameters', signature: 'request: () => string | HttpRequest | undefined', snippets: [SEARCH] },
+        { name: 'owner', group: 'options', signature: 'readonly owner?: ResourceOwner' },
+        { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
+        { name: 'parse', group: 'options', signature: 'readonly parse?: (response: Response) => Value | PromiseLike<Value>' },
+        { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' }
+      ],
+      usage: [
+        { key: 'component', snippets: [USER_CARD, 'api/http/user-card.xd.component.html'] },
+        { key: 'server' }
+      ],
+      guides: ['patterns/async-data', 'templates/await']
+    },
+    {
+      name: 'HttpClient',
+      kind: 'class',
+      signature: `class HttpClient {
+  fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response>;
+  json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value>;
+  text(request: string | HttpRequest, signal?: AbortSignal): Promise<string>;
+}`,
+      members: [
+        { name: 'fetch', group: 'methods', signature: 'fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response>' },
+        { name: 'json', group: 'methods', signature: 'json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value>' },
+        { name: 'text', group: 'methods', signature: 'text(request: string | HttpRequest, signal?: AbortSignal): Promise<string>' }
+      ],
+      usage: [
+        { key: 'service', snippets: [CART_SERVICE] },
+        { key: 'server' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpError',
+      kind: 'class',
+      signature: `class HttpError extends Error {
+  readonly status: number;
+  readonly statusText: string;
+  readonly url: string;
+  readonly response: Response;
+  constructor(response: Response);
+}`,
+      members: [
+        { name: 'status', group: 'properties', signature: 'readonly status: number' },
+        { name: 'statusText', group: 'properties', signature: 'readonly statusText: string' },
+        { name: 'url', group: 'properties', signature: 'readonly url: string' },
+        { name: 'response', group: 'properties', signature: 'readonly response: Response' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'provideHttp',
+      kind: 'function',
+      signature: 'function provideHttp(...features: readonly HttpFeature[]): readonly Provider[]',
+      members: [
+        { name: 'features', group: 'parameters', signature: '...features: readonly HttpFeature[]' }
+      ],
+      usage: [
+        { key: 'startup', snippets: [BOOTSTRAP] }
+      ],
+      guides: ['patterns/async-data', 'dependency-injection/initializers']
+    },
+    {
+      name: 'withInterceptors',
+      kind: 'function',
+      signature: 'function withInterceptors(interceptors: readonly HttpInterceptor[]): HttpFeature',
+      members: [
+        { name: 'interceptors', group: 'parameters', signature: 'interceptors: readonly HttpInterceptor[]' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'withServerOrigin',
+      kind: 'function',
+      signature: 'function withServerOrigin(origin: string): HttpFeature',
+      members: [
+        { name: 'origin', group: 'parameters', signature: 'origin: string' }
+      ],
+      guides: ['patterns/async-data', 'tools/ssr/transfer-state']
+    },
+    {
+      name: 'withForwardedCookies',
+      kind: 'function',
+      signature: 'function withForwardedCookies(origins: readonly string[]): HttpFeature',
+      members: [
+        { name: 'origins', group: 'parameters', signature: 'origins: readonly string[]' }
+      ],
+      guides: ['patterns/async-data', 'tools/ssr/transfer-state']
+    },
+    {
+      name: 'HttpRequest',
+      kind: 'type',
+      signature: `type HttpRequest = {
+  readonly url: string;
+  readonly method?: string;
+  readonly params?: Readonly<Record<string, HttpQueryValue>>;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: HttpBody;
+  readonly credentials?: RequestCredentials;
+};`,
+      members: [
+        { name: 'url', group: 'properties', signature: 'readonly url: string' },
+        { name: 'method', group: 'properties', signature: 'readonly method?: string' },
+        { name: 'params', group: 'properties', signature: 'readonly params?: Readonly<Record<string, HttpQueryValue>>' },
+        { name: 'headers', group: 'properties', signature: 'readonly headers?: Readonly<Record<string, string>>' },
+        { name: 'body', group: 'properties', signature: 'readonly body?: HttpBody' },
+        { name: 'credentials', group: 'properties', signature: 'readonly credentials?: RequestCredentials' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpBody',
+      kind: 'type',
+      signature: 'type HttpBody = BodyInit | Readonly<Record<string, unknown>> | readonly unknown[] | number | boolean;',
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpQueryValue',
+      kind: 'type',
+      signature: 'type HttpQueryValue = string | number | boolean | null | undefined | readonly (string | number | boolean)[];',
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpResourceOptions',
+      kind: 'type',
+      signature: `type HttpResourceOptions<Value> = {
+  readonly owner?: ResourceOwner;
+  readonly defaultValue?: NoInfer<Value>;
+  readonly parse?: (response: Response) => Value | PromiseLike<Value>;
+  readonly transfer?: boolean;
+};`,
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpInterceptor',
+      kind: 'type',
+      signature: 'type HttpInterceptor = (request: Request, next: HttpNext, context: HttpContext) => Promise<Response>;',
+      usage: [
+        { key: 'token', snippets: [AUTH] },
+        { key: 'response', snippets: [RETRY] }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpNext',
+      kind: 'type',
+      signature: 'type HttpNext = (request: Request) => Promise<Response>;',
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpContext',
+      kind: 'type',
+      signature: `type HttpContext = {
+  readonly inject: HttpInject;
+};`,
+      members: [
+        { name: 'inject', group: 'properties', signature: 'readonly inject: HttpInject' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpInject',
+      kind: 'type',
+      signature: `type HttpInject = {
+  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;
+  <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;
+  <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;
+};`,
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'HttpFeature',
+      kind: 'type',
+      signature: `type HttpFeature = {
+  readonly interceptors?: readonly HttpInterceptor[];
+  readonly origin?: string;
+  readonly cookieOrigins?: readonly string[];
+};`,
+      guides: ['patterns/async-data']
+    }
+  ]
+};

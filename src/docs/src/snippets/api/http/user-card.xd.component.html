@@ -1,0 +1,8 @@
+@await (user) {
+  <h2>{ user().name }</h2>
+  <p>{ user().email }</p>
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p role="alert">{ describe(error) }</p>
+}

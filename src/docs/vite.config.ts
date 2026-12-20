@@ -72,6 +72,7 @@ export default defineConfig({
       { find: /^@xaendar\/di$/, replacement: path.resolve(monorepoRoot, 'packages/di/src/public-api.ts') },
       { find: /^@xaendar\/directives$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/public-api.ts') },
       { find: /^@xaendar\/forms$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/public-api.ts') },
+      { find: /^@xaendar\/http$/, replacement: path.resolve(monorepoRoot, 'packages/http/src/public-api.ts') },
       { find: /^@xaendar\/router$/, replacement: path.resolve(monorepoRoot, 'packages/router/src/public-api.ts') },
       { find: /^@xaendar\/router\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/router/src/testing/index.ts') },
       { find: /^@xaendar\/router-directives$/, replacement: path.resolve(monorepoRoot, 'packages/router-directives/src/public-api.ts') },

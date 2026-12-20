@@ -231,7 +231,7 @@ export const NAV: readonly NavSection[] = [
       ]),
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way'),
-        page('patterns/async-data', 'fetch loading error abort race resource Resource ResourceStatus loader params abortSignal reload reloading resolved local optimistic defaultValue owner key server ssr'),
+        page('patterns/async-data', 'fetch loading error abort race resource Resource ResourceStatus loader params abortSignal reload reloading resolved local optimistic defaultValue owner key server ssr http @xaendar/http httpResource HttpClient HttpError interceptor interceptors withInterceptors provideHttp withServerOrigin withForwardedCookies cookies api'),
         page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive routerLink @@routerLink routerLinkActive @xaendar/router-directives RouterLinkDirective activeClass params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition'),
         page('patterns/theming', 'theme dark light css variables'),
         page('patterns/lists', 'table crud add remove')
@@ -246,7 +246,7 @@ export const NAV: readonly NavSection[] = [
       link(page('tools/build', 'vite plugin xaendarPlugin babel hmr')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
-        page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource'),
+        page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),
         page('tools/ssr/hydration', 'hydration adopt mismatch warning event contract replay content security policy nonce'),
         page('tools/ssr/progressive-hydration', 'hydrate trigger idle visible interaction never when lazy deferred islands'),
         page('tools/ssr/client-only', 'client placeholder render false browser only window'),

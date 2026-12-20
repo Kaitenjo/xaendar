@@ -1,11 +1,12 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { HttpUserComponent } from '../../../examples/patterns/async-data/http-user/http-user.xd.component.ts'
 @import { RaceComponent } from '../../../examples/patterns/async-data/race/race.xd.component.ts'
 @import { UserLoaderComponent } from '../../../examples/patterns/async-data/user-loader/user-loader.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE } from './async-data.snippets.ts'
+@import { HTTP_INTERCEPTORS, LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE } from './async-data.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.asyncData.eyebrow') }
@@ -39,6 +40,18 @@
   <ex-race />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.asyncData.requestsThatOvertakeEach.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.asyncData.httpResource.title') }
+</h2>
+<docs-example name="patterns/async-data/http-user"
+  heading="{i18n.translations().pages.patterns.asyncData.httpResource.example1}">
+  <ex-http-user />
+</docs-example>
+<p @@htmlTranslation(key="pages.patterns.asyncData.httpResource.p1") />
+<p @@htmlTranslation(key="pages.patterns.asyncData.httpResource.p2") />
+<docs-code snippet="{HTTP_INTERCEPTORS}" />
+<p @@htmlTranslation(key="pages.patterns.asyncData.httpResource.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.asyncData.loadingWhenAnInput.title') }
@@ -132,6 +145,12 @@
           { t(i18n.translations(), 'pages.patterns.asyncData.summary.td13') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td14") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.asyncData.summary.td15') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td16") />
       </tr>
     </tbody>
   </table>

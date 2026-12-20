@@ -123,3 +123,31 @@ it('shows the loading state while the request runs', async () => {
   expect(fixture.element.user.status()).toBe('resolved');
 });`
 };
+
+/**
+ * The snippet `bootstrap.ts`, shown by the page patterns/async-data: the interceptors of the HttpClient.
+ */
+export const HTTP_INTERCEPTORS: SourceFile = {
+  name: 'bootstrap.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { provideHttp, withInterceptors, type HttpInterceptor } from '@xaendar/http';
+import { Session } from './app/session.service';
+
+/**
+ * Adds the token of the session to the requests of the API, never to another origin.
+ */
+const auth: HttpInterceptor = (request, next, { inject }) => {
+  const token = inject(Session).token();
+  if (!token || !request.url.startsWith('https://api.example.com/')) {
+    return next(request);
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set('Authorization', \`Bearer \${token}\`);
+  return next(new Request(request, { headers }));
+};
+
+await provideRoot([...provideHttp(withInterceptors([auth]))]);
+await import('./app/app.component');`
+};

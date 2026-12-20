@@ -170,7 +170,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         {
           name: 'key',
           group: 'options',
-          signature: 'readonly key?: string | ((params: Params) => string)'
+          signature: 'readonly key?: string | ((params: Params) => string | undefined)'
         }
       ],
       usage: [
@@ -409,7 +409,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
   readonly owner?: ResourceOwner;
   readonly defaultValue?: NoInfer<Value>;
   readonly equals?: (a: Params, b: Params) => boolean;
-  readonly key?: string | ((params: Params) => string);
+  readonly key?: string | ((params: Params) => string | undefined);
 }`,
       members: [
         {
@@ -430,7 +430,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         {
           name: 'key',
           group: 'properties',
-          signature: 'readonly key?: string | ((params: Params) => string)'
+          signature: 'readonly key?: string | ((params: Params) => string | undefined)'
         }
       ],
       guides: ['patterns/async-data', 'tools/ssr/transfer-state']

@@ -1,0 +1,22 @@
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+
+<div class="controls">
+  @for (id of ids) {
+    <ex-button (click)="selected.set(id)">User { id }</ex-button>
+  }
+</div>
+<div class="state">
+  @await (user) {
+    <p class="{user.isLoading() ? 'loading' : ''}">
+      <strong>{ user().name }</strong>
+      — { user().email }
+    </p>
+  } @loading {
+    <p class="loading">Loading…</p>
+  } @error (error) {
+    <p class="error">{ describe(error) }</p>
+  }
+  @if (user.status() === 'idle') {
+    <p>Pick a user. User 4 has no file.</p>
+  }
+</div>
