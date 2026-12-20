@@ -95,6 +95,31 @@
       }
     }
   },
+  "resource": {
+    "summary": "Turns an asynchronous loader into a signal: called again whenever its params change, the run it replaces aborted.",
+    "description": "<p><code>resource(params, loader, options?)</code> returns a <a href=\"/en/reference/api/core/signals/Resource\"><code>Resource</code></a>: a callable getter giving the value, with its status, its error and the methods writing it. <code>params</code> runs in an effect: the signals it reads are the dependencies of the resource, and each new value of the params calls <code>loader</code> with them and an <code>AbortSignal</code>. <code>undefined</code> params load nothing: the status is <code>idle</code> and the value the default one.</p><p>The loader runs untracked and gives the value or a promise of it: a value given at once resolves the resource at once, without a <code>loading</code> status. A new run aborts the previous one, and what a run aborted, superseded or disposed gives is dropped, even from an API that cannot be aborted. A loader throwing or rejecting sets the status <code>error</code>, the last value kept.</p><p>A resource is one signal, whatever its readers read: a binding showing the value runs again when the status changes too, and writes the DOM only when what it shows differs. The template compiler recognizes it as a signal, so <code>@if (user())</code> narrows <code>user()</code> in the branch.</p>",
+    "members": {
+      "params": "<p>Gives the params to load, <code>undefined</code> for none. Every signal it reads is a dependency of the resource; a value equal to the params loaded already (<code>Object.is</code>, or <code>equals</code>) calls nothing. A throw sets the status <code>error</code>, and the resource loads again once what it read changes.</p>",
+      "loader": "<p>Loads the value, called with a <a href=\"/en/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a>: give its <code>abortSignal</code> to <code>fetch</code> and to whatever it waits for. It runs untracked, before and after its <code>await</code>s: the signals it reads never make it run again.</p>",
+      "owner": "<p>The component or the directive the resource belongs to, <code>this</code> in a field initializer. The resource runs through its <code>effect</code>: it loads once the owner is connected, its inputs set, before <code>onInit</code> (an element never connected loads nothing); it is aborted and disposed when the owner is destroyed; removed with the DOM APIs, it keeps loading and loads again at its return only if the params changed. Inserted again after being destroyed, the owner starts it again, which loads nothing for the params resolved already.</p>",
+      "defaultValue": "<p>The value while the resource has none: <code>idle</code>, <code>loading</code>, <code>error</code> before any value. With it, the type of the value leaves out <code>undefined</code>.</p>",
+      "equals": "<p>Tells whether new params are the ones loaded already, so that the loader is not called for them: for params made of a new object at each run. Defaults to <code>Object.is</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In a template",
+        "body": "<p>Read the value by calling the resource, the status with <code>status()</code>, <code>isLoading()</code> or <code>hasValue()</code>, the error with <code>error()</code>. Reading the value under <code>@if (user())</code> narrows it.</p>"
+      },
+      "lifecycle": {
+        "title": "Values and statuses",
+        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps it (<code>reloading</code>). An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress. On the server, today, the resource of a component loads nothing: the server rendering does not run the effects.</p>"
+      },
+      "standalone": {
+        "title": "Without an owner",
+        "body": "<p>Without <code>owner</code> the resource loads at once and lives until <code>[Symbol.dispose]()</code>, as an <code>effect()</code> does: in a service, dispose it with the service.</p>"
+      }
+    }
+  },
   "Signal": {
     "summary": "The type of the writable signals created by <code>signal()</code>: a function returning the value, with <code>get</code>, <code>set</code> and <code>update</code>.",
     "description": "<p>A <code>Signal&lt;Value&gt;</code> is what <a href=\"/en/reference/api/core/signals/signal\"><code>signal()</code></a> returns. Calling it, as in <code>count()</code>, returns the current value and, inside a computed signal, an effect or a template binding, registers the signal as a dependency. Its methods read and change the value.</p><p>At run time it is a function carrying <code>get</code>, <code>set</code> and <code>update</code>, which work on an internal <a href=\"/en/reference/api/signals/Signal.State\"><code>Signal.State</code></a>. They are bound to it, so they also work when passed around on their own, as in <code>promise.then(count.set)</code>. The function itself is not an instance of <code>Signal.State</code>, and the type does not let it be one: the watchers and the introspection of <a href=\"/en/reference/api/signals/Signal.subtle\"><code>Signal.subtle</code></a> do not accept it.</p><p>Use the type to annotate a member holding a signal created somewhere else: the template compiler recognizes the members typed with the signal types of <code>@xaendar/core/signals</code> (<code>Signal</code>, <code>ReadonlySignal</code>, <code>Computed</code>, <code>InputSignal</code>, <code>SettableInputSignal</code>, <code>QuerySignal</code>), and makes the attribute bindings reading them reactive.</p>",
@@ -139,6 +164,68 @@
       "set": "<p>Sets the value and tells the readers of it, as its <code>equals</code> decides. <code>fn</code> runs first, from the value set, to know the signals it reads: the value set is read until one of them changes.</p>",
       "update": "<p>Sets the value to the one <code>updater</code> derives from the current value, read without tracking it.</p>",
       "asReadonly": "<p>Returns the signal itself, typed as a <code>Computed</code>, to expose it to code that must not set it: the protection is the one of the type-check.</p>"
+    }
+  },
+  "Resource": {
+    "summary": "What <code>resource()</code> returns: an asynchronous value read as a signal, with the methods writing it.",
+    "description": "<p>A <a href=\"/en/reference/api/core/signals/ReadonlyResource\"><code>ReadonlyResource</code></a> plus the methods writing it. It is a function: calling it reads the value, tracked. Its methods live on a prototype shared by every resource.</p>",
+    "members": {
+      "reload": "<p>Calls the loader again for the params loaded, the value kept meanwhile (<code>reloading</code>) and the run in progress aborted. Returns <code>false</code>, calling nothing, for a resource <code>idle</code>, not started (its owner not connected yet), disposed, or whose params threw. It is how an error is retried: the same params never load again by themselves.</p>",
+      "set": "<p>Writes the value, as an optimistic update does: the status becomes <code>local</code>, the run in progress is aborted, and the same params do not load again until <code>reload()</code>.</p>",
+      "update": "<p>Writes the value derived from the current one, read untracked, as <code>set()</code> does.</p>",
+      "asReadonly": "<p>Returns the resource itself typed as a <code>ReadonlyResource</code>: no copy, the protection is the type-check's.</p>",
+      "dispose": "<p>Disposes the resource ahead of its owner: the run in progress is aborted, the status going back to the one before it (<code>idle</code> for new params), and nothing loads again.</p>"
+    }
+  },
+  "ReadonlyResource": {
+    "summary": "A resource seen without the methods writing it, as <code>asReadonly()</code> gives it.",
+    "description": "<p>Every read is tracked: a binding or an effect reading the value, the status or the error runs again at each change of the resource.</p>",
+    "members": {
+      "get": "<p>Returns the value, like calling the resource.</p>",
+      "status": "<p>Returns where the resource stands: a <a href=\"/en/reference/api/core/signals/ResourceStatus\"><code>ResourceStatus</code></a>.</p>",
+      "error": "<p>Returns what the loader or the params threw or rejected with while the status is <code>error</code>, else <code>undefined</code>.</p>",
+      "isLoading": "<p>Tells whether the loader runs: <code>loading</code> or <code>reloading</code>.</p>",
+      "hasValue": "<p>Tells whether the value is not <code>undefined</code>, narrowing its type.</p>"
+    }
+  },
+  "ResourceStatus": {
+    "summary": "Where a resource stands.",
+    "description": "<p>The statuses are the ones of Angular's <code>resource</code>.</p>",
+    "members": {
+      "idle": "<p>The params are <code>undefined</code>, or the owner did not start the resource yet: nothing loads, the value is the default one.</p>",
+      "loading": "<p>The loader runs for new params, the value the default one meanwhile.</p>",
+      "reloading": "<p>The loader runs again for the same params (<code>reload()</code>), the previous value kept.</p>",
+      "resolved": "<p>The loader gave the value.</p>",
+      "error": "<p>The loader or the params threw or rejected: the last value is kept, the error read with <code>error()</code>.</p>",
+      "local": "<p>The value was written by <code>set()</code> or <code>update()</code>.</p>"
+    }
+  },
+  "ResourceLoader": {
+    "summary": "The function loading the value of a resource.",
+    "description": "<p>Called with a <a href=\"/en/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a> whenever the params change and at each <code>reload()</code>, untracked. It gives the value or a promise of it.</p>"
+  },
+  "ResourceLoaderContext": {
+    "summary": "What the loader of a resource receives at each run.",
+    "description": "<p>A new object for each run. It holds no value of the resource, so that the type of the value comes from what the loader gives: during a <code>reload()</code> the resource keeps its value, which the loader may read from it, untracked as everything it reads; for new params it holds the default one.</p>",
+    "members": {
+      "params": "<p>The params the run loads, never <code>undefined</code>.</p>",
+      "abortSignal": "<p>Aborted when the run is no longer needed: new params, <code>reload()</code>, <code>set()</code>, the resource disposed or its owner destroyed. Named so to be told from a signal.</p>"
+    }
+  },
+  "ResourceOptions": {
+    "summary": "The options of <code>resource()</code>.",
+    "description": "<p>Described on the page of <a href=\"/en/reference/api/core/signals/resource\"><code>resource()</code></a>.</p>",
+    "members": {
+      "owner": "<p>The component or the directive the resource belongs to.</p>",
+      "defaultValue": "<p>The value while the resource has none.</p>",
+      "equals": "<p>Tells whether new params are the ones loaded already.</p>"
+    }
+  },
+  "ResourceOwner": {
+    "summary": "What a resource can belong to: a component or a directive.",
+    "description": "<p>Any object with the <code>effect</code> of <a href=\"/en/reference/api/core/CustomElement\"><code>CustomElement</code></a> and <a href=\"/en/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>: the resource creates its effect through it, which ties it to the lifecycle of the element.</p>",
+    "members": {
+      "effect": "<p>Creates an effect bound to the lifecycle of the owner, returning what disposes it ahead.</p>"
     }
   },
   "InputSignal": {

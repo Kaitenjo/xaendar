@@ -63,14 +63,15 @@
 | static `data` of a route (breadcrumbs, roles) | `meta: { … }`, typed by completing `RouteMeta`, read from `router.matches()` |
 | `withInMemoryScrolling({ scrollPositionRestoration, anchorScrolling })` | built in: restored on back/forward/reload, fragments found in shadow roots too, top otherwise |
 | `withViewTransitions()` | `provideRouter(routes, withViewTransitions())`, types `xd-back`/`xd-forward` instead of `onViewTransitionCreated` |
-| `HttpClient` | `fetch` in async methods writing signals (patterns.md, Async data) |
+| `HttpClient` | `fetch` (patterns.md, Async data) |
+| `resource`, `rxResource`, `httpResource` | `resource(params, loader, { owner: this })` of `@xaendar/core/signals`: `params` (Angular's `params`, formerly `request`) tracked, `undefined` for idle; the loader receives `{ params, abortSignal }` (no `previous`: during a `reload()` the resource keeps its value, readable from it); `status()` gives a string (`'idle'`, `'loading'`, `'reloading'`, `'resolved'`, `'error'`, `'local'`); `value()` is the call itself (`user()`), `hasValue()`, `error()`, `isLoading()`, `reload()`, `set`/`update`, `asReadonly()`; no injection context: pass `owner: this`, or dispose a standalone one with `[Symbol.dispose]()`; a loader returning an Observable is not supported (return a promise) |
 | `styleUrls`, `:host`, `::ng-deep` | `styleUrl`, `:host`, `::part()` and custom properties: nothing pierces the shadow root |
 
 ## Steps
 
 1. Create the files with `xd generate component <selector> -p <folder>`, then move the class members: inputs, outputs and queries become decorated accessors, state stays in signals, `computed` callbacks move to `_computeX()` methods (SKILL.md, Code conventions).
 2. Rewrite the template: single braces, every attribute value in double quotes, self-closed empty elements, one method call per listener (key events such as `(keydown.enter)` stay as they are), no pipes, `@import` for every component, directive and module symbol it reads. Add `()` to every input, model, query, `computed` and `signal` it reads: Angular's `@Input()` is a plain value (`disabled`), a `@Property` is a signal (`disabled()`). Only `@let`, `@for` variables and `<template>` parameters stay without parentheses.
-3. Replace application-wide services with store modules (or `@ProvideIn('root')` classes of `@xaendar/di`), component-level `providers` with `@Provide`, and `HttpClient` calls with `fetch`.
+3. Replace application-wide services with store modules (or `@ProvideIn('root')` classes of `@xaendar/di`), component-level `providers` with `@Provide`, `HttpClient` calls with `fetch`, and `resource`/`httpResource` with `resource()`.
 4. Replace `ng-content` with slots, and component styles that relied on view encapsulation emulation with `:host`, `::slotted()`, `::part()` and custom properties.
 5. Read every identifier of the template again and look up how the class declares it: a `@Property`, `@Model`, `@Query`, `computed` or `signal` needs `()` (the compiler checks it only in bindings to typed inputs, not in `@if` or text). Then run `/xaendar:check` and fix every `Xaendar:` error.
 

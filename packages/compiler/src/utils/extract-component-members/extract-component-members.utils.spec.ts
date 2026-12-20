@@ -170,10 +170,14 @@ describe('extractComponentMembers', () => {
           m!: s.ReadonlySignal<number>;
           n!: s.WritableComputed<number>;
           o!: s.ModelSignal<string | null>;
+          p = s.resource(() => 1, () => 1, { owner: this });
+          q!: s.Resource<number>;
+          r!: s.ReadonlyResource<number>;
+          t!: s.ResourceStatus;
         }
       `);
 
-      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o']);
+      expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
     });
 
     it('ignores side-effect and default imports of the signals module', () => {

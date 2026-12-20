@@ -23,9 +23,10 @@ const SERVER_DECORATORS: ReadonlySet<string> = new Set(['Property', 'HostAttribu
 const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect']);
 
 /**
- * The functions of `@xaendar/core` creating what lives in the browser.
+ * The functions of `@xaendar/core` creating what lives in the browser: a resource loads there whenever its params
+ * change.
  */
-const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent']);
+const BROWSER_FUNCTIONS: ReadonlySet<string> = new Set(['effect', 'createComponent', 'resource']);
 
 /**
  * The functions of `@xaendar/core` a field can be initialized with, which read a value and start nothing.

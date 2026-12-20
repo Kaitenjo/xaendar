@@ -11,7 +11,7 @@ import { findComponentLogic, findModuleLogic } from './component-logic.utils';
 const IMPORTS = [
   'import { createComponent, CustomElement, getTransferState, HostAttribute, Property, WebComponent } from \'@xaendar/core\';',
   'import * as xd from \'@xaendar/core\';',
-  'import { computed, effect, signal } from \'@xaendar/core/signals\';'
+  'import { computed, effect, resource, signal } from \'@xaendar/core/signals\';'
 ].join('\n');
 
 let root: string;
@@ -128,6 +128,7 @@ describe('findComponentLogic', () => {
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
     ['createComponent', 'public start(): void { createComponent(); }', 'calls createComponent'],
     ['effect', 'public start(): void { effect(() => undefined); }', 'calls effect'],
+    ['a resource', 'public user = resource(() => 1, () => 1, { owner: this });', 'calls resource'],
     ['a global only the browser has', 'public get width(): number { return innerWidth; }', 'reads the global innerWidth'],
     ['a global guarded by typeof', 'public get on(): boolean { return typeof document !== \'undefined\'; }', 'reads the global document'],
     ['a signal of a module in a method', 'public get total(): number { return count(); }', 'reads a signal of a module']

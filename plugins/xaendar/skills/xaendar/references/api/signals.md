@@ -35,6 +35,25 @@ untracked<T>(fn: () => T): T
 
 Runs a function without tracking the signals it reads.
 
+### resource (function)
+
+```ts
+resource<V, P>(params: () => P | undefined, loader: ({ params, abortSignal }) => V | PromiseLike<V>, { owner?, defaultValue?, equals? }?): Resource<V | undefined>
+// with defaultValue: Resource<V>
+```
+
+An asynchronous value read as a signal (Angular's `resource`). `params` runs tracked: each new value calls `loader` untracked with it and an `AbortSignal`, aborting the previous run; what an aborted or superseded run gives is dropped. `undefined` params load nothing (`idle`). A loader returning a value at once resolves at once, no `loading`. `owner: this` (a component or directive, in a field initializer) runs it through `this.effect`: loads once connected, inputs set, before `onInit`; aborted and disposed when destroyed; suspended, it keeps loading. Without `owner` it loads at once and lives until `[Symbol.dispose]()`. `equals` compares params (default `Object.is`): equal params never load again by themselves, an error included (retried by `reload()` or other params). The loader context holds no value (so the type of `V` comes from the loader): during a `reload()` the resource keeps its value, which the loader may read from it; for new params it holds the default one. A run interrupted without a result (owner destroyed, `[Symbol.dispose]()`) gives back the status before it (`idle` for new params). The getter shares a prototype, one `Signal.State` per resource: a binding reading the value reruns when the status changes too (the DOM is written only when the text differs).
+
+### Resource, ReadonlyResource (type)
+
+```ts
+interface ReadonlyResource<V> { (): V; get(): V; status(): ResourceStatus; error(): unknown; isLoading(): boolean; hasValue(): this is ReadonlyResource<Exclude<V, undefined>> }
+interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value: V): void; update(fn: (value: V) => V): void; asReadonly(): ReadonlyResource<V>; [Symbol.dispose](): void }
+ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
+```
+
+`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `ResourceOwner` (`{ effect(fn, options?) }`).
+
 ### Signal (type)
 
 ```ts

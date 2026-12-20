@@ -5,7 +5,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { LOAD_ON_INPUT } from './async-data.snippets.ts'
+@import { LOAD_ON_INPUT, RELOAD_AND_SET } from './async-data.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.asyncData.eyebrow') }
@@ -13,9 +13,7 @@
 <h1>
   { t(i18n.translations(), 'pages.patterns.asyncData.title') }
 </h1>
-<p class="lead">
-  { t(i18n.translations(), 'pages.patterns.asyncData.lead') }
-</p>
+<p @@htmlTranslation(key="pages.patterns.asyncData.lead") class="lead" />
 <ul>
   <li @@htmlTranslation(key="pages.patterns.asyncData.leadLi1") />
   <li @@htmlTranslation(key="pages.patterns.asyncData.leadLi2") />
@@ -40,9 +38,7 @@
   heading="{i18n.translations().pages.patterns.asyncData.requestsThatOvertakeEach.example1}">
   <ex-race />
 </docs-example>
-<p>
-  { t(i18n.translations(), 'pages.patterns.asyncData.requestsThatOvertakeEach.p1') }
-</p>
+<p @@htmlTranslation(key="pages.patterns.asyncData.requestsThatOvertakeEach.p1") />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.asyncData.loadingWhenAnInput.title') }
@@ -50,12 +46,20 @@
 <p @@htmlTranslation(key="pages.patterns.asyncData.loadingWhenAnInput.p1") />
 <docs-code snippet="{LOAD_ON_INPUT}" />
 
+<h2>
+  { t(i18n.translations(), 'pages.patterns.asyncData.reloadAndLocal.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.asyncData.reloadAndLocal.p1") />
+<docs-code snippet="{RELOAD_AND_SET}" />
+
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.patterns.asyncData.edgeCases.title') }
   </h2>
   <docs-callout @@htmlTranslation(key="pages.patterns.asyncData.edgeCases.callout2.body") kind="edge"
     heading="{i18n.translations().pages.patterns.asyncData.edgeCases.callout2.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.patterns.asyncData.edgeCases.callout3.body") kind="edge"
+    heading="{i18n.translations().pages.patterns.asyncData.edgeCases.callout3.heading}" />
 </section>
 
 <h2>
@@ -97,6 +101,12 @@
           { t(i18n.translations(), 'pages.patterns.asyncData.summary.td7') }
         </td>
         <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td8") />
+      </tr>
+      <tr>
+        <td>
+          { t(i18n.translations(), 'pages.patterns.asyncData.summary.td9') }
+        </td>
+        <td @@htmlTranslation(key="pages.patterns.asyncData.summary.td10") />
       </tr>
     </tbody>
   </table>

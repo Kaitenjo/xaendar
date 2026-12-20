@@ -6,7 +6,7 @@ import { INFINITE_LOOP } from '../../../signals/effects/effects.snippets';
 import { SIGNAL_API } from '../../../signals/overview/overview.snippets';
 import { MEMBERS, STORE } from '../../../signals/shared-state/shared-state.snippets';
 import type { ApiPackage } from '../api.data';
-import { COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
+import { COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, INPUT_LOCAL_COPY, MODEL_WRITE, QUERY_CONTENT_DESCENDANTS, QUERY_ELEMENT, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, RESOURCE_COMPONENT, RESOURCE_STANDALONE, RESOURCE_TEMPLATE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './core-signals.snippets';
 import { QUERY_READ } from './core.snippets';
 
 /**
@@ -136,6 +136,46 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
       guides: ['signals/untracked']
     },
     {
+      name: 'resource',
+      kind: 'function',
+      signature: `function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined>;`,
+      members: [
+        {
+          name: 'params',
+          group: 'parameters',
+          signature: 'params: () => Params | undefined'
+        },
+        {
+          name: 'loader',
+          group: 'parameters',
+          signature: 'loader: ResourceLoader<Params, Value>'
+        },
+        {
+          name: 'owner',
+          group: 'options',
+          signature: 'readonly owner?: ResourceOwner',
+          snippets: [RESOURCE_COMPONENT]
+        },
+        {
+          name: 'defaultValue',
+          group: 'options',
+          signature: 'readonly defaultValue?: NoInfer<Value>'
+        },
+        {
+          name: 'equals',
+          group: 'options',
+          signature: 'readonly equals?: (a: Params, b: Params) => boolean'
+        }
+      ],
+      usage: [
+        { key: 'template', snippets: [RESOURCE_TEMPLATE] },
+        { key: 'lifecycle' },
+        { key: 'standalone', snippets: [RESOURCE_STANDALONE] }
+      ],
+      guides: ['patterns/async-data', 'signals/effects']
+    },
+    {
       name: 'Signal',
       kind: 'type',
       signature: `type Signal<Value = unknown> = Pick<Signal.State<Value>, 'get' | 'set'> & {
@@ -234,6 +274,169 @@ function computed<Value = unknown>(value: (this: Signal.Computed<Value>, previou
         }
       ],
       guides: ['signals/computed']
+    },
+    {
+      name: 'Resource',
+      kind: 'type',
+      signature: `interface Resource<Value> extends ReadonlyResource<Value> {
+  hasValue(): this is Resource<Exclude<Value, undefined>>;
+  reload(): boolean;
+  set(value: Value): void;
+  update(updater: (value: Value) => Value): void;
+  asReadonly(): ReadonlyResource<Value>;
+  [Symbol.dispose](): void;
+}`,
+      members: [
+        {
+          name: 'reload',
+          group: 'methods',
+          signature: 'reload(): boolean'
+        },
+        {
+          name: 'set',
+          group: 'methods',
+          signature: 'set(value: Value): void'
+        },
+        {
+          name: 'update',
+          group: 'methods',
+          signature: 'update(updater: (value: Value) => Value): void'
+        },
+        {
+          name: 'asReadonly',
+          group: 'methods',
+          signature: 'asReadonly(): ReadonlyResource<Value>'
+        },
+        {
+          name: 'dispose',
+          group: 'methods',
+          signature: '[Symbol.dispose](): void'
+        }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ReadonlyResource',
+      kind: 'type',
+      signature: `interface ReadonlyResource<Value> {
+  (): Value;
+  get(): Value;
+  status(): ResourceStatus;
+  error(): unknown;
+  isLoading(): boolean;
+  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>;
+}`,
+      members: [
+        {
+          name: 'get',
+          group: 'methods',
+          signature: 'get(): Value'
+        },
+        {
+          name: 'status',
+          group: 'methods',
+          signature: 'status(): ResourceStatus'
+        },
+        {
+          name: 'error',
+          group: 'methods',
+          signature: 'error(): unknown'
+        },
+        {
+          name: 'isLoading',
+          group: 'methods',
+          signature: 'isLoading(): boolean'
+        },
+        {
+          name: 'hasValue',
+          group: 'methods',
+          signature: 'hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>'
+        }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ResourceStatus',
+      kind: 'type',
+      signature: "type ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'",
+      members: [
+        { name: 'idle', group: 'variants', signature: "'idle'" },
+        { name: 'loading', group: 'variants', signature: "'loading'" },
+        { name: 'reloading', group: 'variants', signature: "'reloading'" },
+        { name: 'resolved', group: 'variants', signature: "'resolved'" },
+        { name: 'error', group: 'variants', signature: "'error'" },
+        { name: 'local', group: 'variants', signature: "'local'" }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ResourceLoader',
+      kind: 'type',
+      signature: 'type ResourceLoader<Params, Value> = (context: ResourceLoaderContext<Params>) => Value | PromiseLike<Value>',
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ResourceLoaderContext',
+      kind: 'type',
+      signature: `type ResourceLoaderContext<Params> = {
+  readonly params: Params;
+  readonly abortSignal: AbortSignal;
+}`,
+      members: [
+        {
+          name: 'params',
+          group: 'properties',
+          signature: 'readonly params: Params'
+        },
+        {
+          name: 'abortSignal',
+          group: 'properties',
+          signature: 'readonly abortSignal: AbortSignal'
+        }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ResourceOptions',
+      kind: 'type',
+      signature: `type ResourceOptions<Params, Value> = {
+  readonly owner?: ResourceOwner;
+  readonly defaultValue?: NoInfer<Value>;
+  readonly equals?: (a: Params, b: Params) => boolean;
+}`,
+      members: [
+        {
+          name: 'owner',
+          group: 'properties',
+          signature: 'readonly owner?: ResourceOwner'
+        },
+        {
+          name: 'defaultValue',
+          group: 'properties',
+          signature: 'readonly defaultValue?: NoInfer<Value>'
+        },
+        {
+          name: 'equals',
+          group: 'properties',
+          signature: 'readonly equals?: (a: Params, b: Params) => boolean'
+        }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
+      name: 'ResourceOwner',
+      kind: 'type',
+      signature: `type ResourceOwner = {
+  effect(fn: () => void, options?: EffectOptions): () => void;
+}`,
+      members: [
+        {
+          name: 'effect',
+          group: 'methods',
+          signature: 'effect(fn: () => void, options?: EffectOptions): () => void'
+        }
+      ],
+      guides: ['patterns/async-data']
     },
     {
       name: 'InputSignal',

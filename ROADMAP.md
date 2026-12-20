@@ -194,7 +194,8 @@ interceptors provided through DI.
   `SIGNAL_EXPORTS`, so `@if (user())` narrows. Statuses as Angular's: `idle` (params `undefined`, no load),
   `loading`, `reloading` (the previous value kept), `resolved`, `error` (`user()` keeps the last value or the
   default, the error in `error()`), `local` (`set`/`update`, aborting the load in progress). The loader gets
-  `{ params, abortSignal, previous }`; a result of a run superseded, aborted or disposed is dropped, a synchronous
+  `{ params, abortSignal }` (no `previous`: a value in the loader's parameter fixed its type at `unknown` before
+  its return was read; during a `reload()` the loader may read the resource, which keeps its value); a result of a run superseded, aborted or disposed is dropped, a synchronous
   throw is an `error`.
 - With `owner` (a component or a directive, typed structurally, neither class imported) the resource runs through
   `owner.effect()`: it starts at the connection, inputs set, before `onInit` (a field initializer works, a clone
@@ -225,7 +226,7 @@ interceptors provided through DI.
 
 **Steps.** One commit each, on `audit-fixes`.
 1. ☑ Design note (above).
-2. ☐ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
+2. ☑ `resource` in core: the signal, the owner, the narrowing of the compiler, the bundle cases, the `async-data`
    page and its examples (`'ready'` becoming `'resolved'`), the API pages, the plugin.
 3. ☐ The server wait per component and the transfer state of resources (core, ssr).
 4. ☐ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).

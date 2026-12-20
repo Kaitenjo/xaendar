@@ -17,45 +17,43 @@ export class UserCardComponent extends CustomElement {
   @Property(0)
   public accessor userId!: InputSignal<number>;
   /**
-   * The loaded user, null until the first response.
+   * The user, loaded again whenever userId changes: the resource starts once the card is connected, its input set,
+   * and aborts the request in progress when the card is destroyed.
    */
-  public readonly user = signal<User | null>(null);
-  /**
-   * Aborts the request in flight.
-   */
-  private _controller: AbortController | null = null;
+  public readonly user = resource(
+    () => this.userId(),
+    ({ params, abortSignal }) => fetchUser(params, abortSignal),
+    { owner: this }
+  );
+}`
+};
 
-  /**
-   * Loads the user again whenever userId changes.
-   */
-  public onInit(): void {
-    this.effect(() => {
-      const id = this.userId();
-      untracked(() => this._load(id));
-    });
-  }
+/**
+ * The snippet `reload-and-set.ts`, shown by the page patterns/async-data.
+ */
+export const RELOAD_AND_SET: SourceFile = {
+  name: 'reload-and-set.ts',
+  lang: 'ts',
+  code: `/**
+ * The tasks of the list, an empty list while they load.
+ */
+public readonly tasks = resource(
+  () => this.listId(),
+  ({ params, abortSignal }) => fetchTasks(params, abortSignal),
+  { owner: this, defaultValue: [] }
+);
 
-  /**
-   * Loads a user, aborting the previous request.
-   *
-   * @param id - The id of the user.
-   */
-  private async _load(id: number): Promise<void> {
-    this._controller?.abort();
-    const controller = new AbortController();
-    this._controller = controller;
-    try {
-      this.user.set(await fetchUser(id, controller.signal));
-    } catch {
-      // Aborted, or failed: see the full example above for the error state
-    }
-  }
-
-  /**
-   * Aborts the request in flight, whose response nobody would read.
-   */
-  public onDestroy(): void {
-    this._controller?.abort();
+/**
+ * Adds a task at once, then saves it: the list shown is the local one until the server answers, then the one it sends.
+ *
+ * @param title - The title of the task.
+ */
+public async add(title: string): Promise<void> {
+  this.tasks.update(tasks => [...tasks, { title, done: false }]);
+  try {
+    await saveTask(this.listId(), title);
+  } finally {
+    this.tasks.reload();
   }
 }`
 };

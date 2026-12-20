@@ -2461,31 +2461,39 @@
       "asyncData": {
         "eyebrow": "Patterns",
         "title": "Async data",
-        "lead": "Signals hold values, not promises. Loading data means writing signals when the answer arrives:",
-        "leadLi1": "one for the state of the request;",
-        "leadLi2": "one for the data;",
-        "leadLi3": "one for the error.",
-        "leadEnd": "The template then renders whatever state it finds.",
+        "lead": "Signals hold values, not promises. <code>resource()</code> of <code>@xaendar/core/signals</code> turns a loader into a signal: it calls the loader again whenever the signals its params read change, aborts the request it replaces, and tells where it stands:",
+        "leadLi1": "<code>user()</code>: the value, <code>undefined</code> (or the <code>defaultValue</code>) while there is none;",
+        "leadLi2": "<code>user.status()</code>: <code>'idle'</code>, <code>'loading'</code>, <code>'reloading'</code>, <code>'resolved'</code>, <code>'error'</code> or <code>'local'</code>;",
+        "leadLi3": "<code>user.error()</code>: what the loader threw or rejected with.",
+        "leadEnd": "The template renders whatever state it finds, and the component writes no signal by hand.",
         "loadingErrorData": {
           "title": "Loading, error, data",
           "example1": "Loading a user",
-          "p1": "<code>load</code> is an ordinary async method. It sets <code>status</code> to <code>loading</code>, awaits the fake server, and writes either the user or the error. An <code>@switch</code> over <code>status</code> picks what to show. Writes after an <code>await</code> are fine: only <em>reads</em> after an <code>await</code> escape tracking, and here nothing reads signals.",
-          "p2": "The request is tied to an <code>AbortController</code>: a new request aborts the one in progress, and so does <code>onDestroy</code>, so that no answer arrives for a component that is gone."
+          "p1": "<code>params</code> reads <code>selected</code>: <code>undefined</code> loads nothing (<code>'idle'</code>), any other id calls the loader with it and an <code>AbortSignal</code>. An <code>@switch</code> over <code>user.status()</code> picks what to show. The loader runs untracked: only <code>params</code> decides when it runs again. <code>reload()</code> loads the same user again, the value kept meanwhile (<code>'reloading'</code>).",
+          "p2": "<code>owner: this</code> ties the resource to the component: it loads once the component is connected, its inputs set, and the request in progress is aborted when the component is destroyed, so that no answer arrives for a component that is gone. Removed with the DOM APIs, the component is only suspended: the request goes on, and the params changed meanwhile load at its return."
         },
         "requestsThatOvertakeEach": {
           "title": "Requests that overtake each other",
           "example1": "The last answer, or the last request",
-          "p1": "User 1 is slow and user 2 is fast. The naive loader writes every answer in the order it arrives, so it ends up showing user 1, which was asked for first. The other loader aborts the stale request, and shows user 2. When an API cannot be aborted, the same result comes from a counter: each request remembers its number, and an answer is written only if no newer request was sent."
+          "p1": "User 1 is slow and user 2 is fast. The naive loader writes every answer in the order it arrives, so it ends up showing user 1, which was asked for first. The resource aborts the request new params replace (give its <code>abortSignal</code> to <code>fetch</code>), and drops the answer of a run superseded even when the API cannot be aborted: it shows user 2."
         },
         "loadingWhenAnInput": {
           "title": "Loading when an input changes",
-          "p1": "A component loading data for one of its inputs can start the request from an effect, which runs again whenever the input changes. The request itself runs in <code>untracked</code>, so that whatever it reads does not become a dependency of the effect."
+          "p1": "A component loading data for one of its inputs reads the input in <code>params</code>. A field initializer is the place: the resource of a component starts when the component is connected, once its inputs are set, before <code>onInit</code>, so it reads the input the parent gave."
+        },
+        "reloadAndLocal": {
+          "title": "Reloading and optimistic updates",
+          "p1": "<code>set()</code> and <code>update()</code> write the value at once, its status <code>'local'</code>, aborting the run in progress; <code>reload()</code> calls the loader again for the same params. With <code>defaultValue</code> the value is never <code>undefined</code>."
         },
         "edgeCases": {
           "title": "Edge cases",
           "callout2": {
-            "heading": "Reading signals after an await",
-            "body": "Code after an <code>await</code> runs outside of the effect that started it, so the signals it reads are not tracked. Read what the request depends on before the first <code>await</code>. The same rule applies to asynchronous <a href=\"/en/directives/structural\">structural directives</a>."
+            "heading": "What decides a new run",
+            "body": "Only the signals <code>params</code> reads make the loader run again: the loader runs untracked, before and after its <code>await</code>s. Read in <code>params</code> everything the request depends on, and give a new object only when the request changes, or an <code>equals</code> telling the params loaded already. The same rule of the signals read after an <code>await</code> applies to asynchronous <a href=\"/en/directives/structural\">structural directives</a>."
+          },
+          "callout3": {
+            "heading": "Without an owner",
+            "body": "A resource created without <code>owner</code> (in a service, a module) loads at once and lives until <code>[Symbol.dispose]()</code> is called, as an <code>effect()</code> does: in a component, a resource forgetting its owner keeps loading after the component is gone."
           }
         },
         "summary": {
@@ -2493,13 +2501,15 @@
           "th1": "Need",
           "th2": "Tool",
           "td1": "State of the request",
-          "td2": "A signal such as <code>'idle' | 'loading' | 'error' | 'ready'</code>, rendered by <code>@switch</code>",
+          "td2": "<code>user.status()</code>, rendered by <code>@switch</code>; <code>user.isLoading()</code> for a spinner",
           "td3": "Stale answers",
-          "td4": "<code>AbortController</code>, or a request counter",
+          "td4": "Dropped by the resource; its <code>abortSignal</code> given to <code>fetch</code> cancels the request",
           "td5": "Reload on change",
-          "td6": "<code>this.effect</code> reading the inputs, the request in <code>untracked</code>",
+          "td6": "<code>params</code> reading the signals and the inputs; <code>reload()</code> for the same params",
           "td7": "Cleanup",
-          "td8": "Abort in <code>onDestroy</code>"
+          "td8": "<code>owner: this</code>: aborted when the component is destroyed",
+          "td9": "Optimistic update",
+          "td10": "<code>set()</code> or <code>update()</code>, then <code>reload()</code>"
         }
       },
       "forms": {

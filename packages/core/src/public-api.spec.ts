@@ -57,6 +57,11 @@ const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAtt
 const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
 
 /**
+ * What the runtime keeps only for the resources, which `resource` of `@xaendar/core/signals` creates.
+ */
+const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
+
+/**
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
@@ -65,10 +70,11 @@ const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would 
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, and the one of the development when given, without comments, which may name what the
- * code left out.
+ * code left out. The exports are the ones of the main entry point, or of the one given (`signals/index.ts` for
+ * `@xaendar/core/signals`).
  */
-async function bundle(exports: string[], hydration = false, dev?: boolean): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
+  const entry = resolve(import.meta.dirname, file);
   const output = await build({
     configFile: false,
     logLevel: 'silent',
@@ -101,6 +107,12 @@ describe('the bundle of @xaendar/core', () => {
   it('leaves out every module of an application using none of it', async () => {
     expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
     expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);
+  });
+
+  it('leaves the resources out of an application not creating any', async () => {
+    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property', 'createComponent']), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
   });
 
   it('leaves the hydration out of an application not rendered on the server', async () => {

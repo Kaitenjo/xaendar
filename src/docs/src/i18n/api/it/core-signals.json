@@ -95,6 +95,31 @@
       }
     }
   },
+  "resource": {
+    "summary": "Trasforma un loader asincrono in un segnale: richiamato quando cambiano i suoi params, annullando l'esecuzione che sostituisce.",
+    "description": "<p><code>resource(params, loader, options?)</code> restituisce una <a href=\"/it/reference/api/core/signals/Resource\"><code>Resource</code></a>: un getter chiamabile che dà il valore, con il suo stato, il suo errore e i metodi che lo scrivono. <code>params</code> gira in un effetto: i segnali che legge sono le dipendenze della risorsa, e ogni nuovo valore dei params chiama <code>loader</code> con quei params e un <code>AbortSignal</code>. Dei params <code>undefined</code> non caricano niente: lo stato è <code>idle</code> e il valore quello predefinito.</p><p>Il loader gira senza tracciamento e dà il valore o una promise del valore: un valore dato subito risolve subito la risorsa, senza uno stato <code>loading</code>. Una nuova esecuzione annulla la precedente, e ciò che dà un'esecuzione annullata, superata o eliminata viene scartato, anche da un'API che non si può annullare. Un loader che lancia o rifiuta porta lo stato a <code>error</code>, tenendo l'ultimo valore.</p><p>Una risorsa è un solo segnale, qualunque cosa leggano i suoi lettori: un binding che mostra il valore gira di nuovo anche quando cambia lo stato, e scrive il DOM solo quando ciò che mostra è diverso. Il compilatore dei template la riconosce come segnale, quindi <code>@if (user())</code> restringe il tipo di <code>user()</code> nel ramo.</p>",
+    "members": {
+      "params": "<p>Dà i params da caricare, <code>undefined</code> per nessuno. Ogni segnale che legge è una dipendenza della risorsa; un valore uguale ai params già caricati (<code>Object.is</code>, o <code>equals</code>) non chiama niente. Un throw porta lo stato a <code>error</code>, e la risorsa carica di nuovo quando cambia ciò che ha letto.</p>",
+      "loader": "<p>Carica il valore, chiamato con un <a href=\"/it/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a>: passa il suo <code>abortSignal</code> a <code>fetch</code> e a tutto ciò che attende. Gira senza tracciamento, prima e dopo i suoi <code>await</code>: i segnali che legge non lo fanno mai girare di nuovo.</p>",
+      "owner": "<p>Il componente o la direttiva a cui appartiene la risorsa, <code>this</code> nell'inizializzatore di un campo. La risorsa gira attraverso il suo <code>effect</code>: carica quando l'owner viene connesso, con gli input impostati, prima di <code>onInit</code> (un elemento mai connesso non carica niente); viene annullata ed eliminata quando l'owner viene distrutto; tolta con le API del DOM, continua a caricare e carica di nuovo al ritorno solo se i params sono cambiati. Reinserito dopo essere stato distrutto, l'owner la fa ripartire, e non carica niente per i params già risolti.</p>",
+      "defaultValue": "<p>Il valore finché la risorsa non ne ha uno: <code>idle</code>, <code>loading</code>, <code>error</code> prima di qualunque valore. Con esso, il tipo del valore esclude <code>undefined</code>.</p>",
+      "equals": "<p>Dice se dei nuovi params sono quelli già caricati, così il loader non viene chiamato per loro: per params fatti di un nuovo oggetto a ogni esecuzione. Predefinito: <code>Object.is</code>.</p>"
+    },
+    "usage": {
+      "template": {
+        "title": "In un template",
+        "body": "<p>Leggi il valore chiamando la risorsa, lo stato con <code>status()</code>, <code>isLoading()</code> o <code>hasValue()</code>, l'errore con <code>error()</code>. Leggere il valore sotto <code>@if (user())</code> ne restringe il tipo.</p>"
+      },
+      "lifecycle": {
+        "title": "Valori e stati",
+        "body": "<p>Dei nuovi params riportano il valore a quello predefinito mentre caricano (<code>loading</code>); <code>reload()</code> lo tiene (<code>reloading</code>). Un errore tiene l'ultimo valore. <code>set()</code> e <code>update()</code> scrivono subito un valore (<code>local</code>) e annullano l'esecuzione in corso. Sul server, oggi, la risorsa di un componente non carica niente: il rendering sul server non esegue gli effetti.</p>"
+      },
+      "standalone": {
+        "title": "Senza owner",
+        "body": "<p>Senza <code>owner</code> la risorsa carica subito e vive fino a <code>[Symbol.dispose]()</code>, come un <code>effect()</code>: in un servizio, eliminala insieme al servizio.</p>"
+      }
+    }
+  },
   "Signal": {
     "summary": "Il tipo dei signal scrivibili creati da <code>signal()</code>: una funzione che restituisce il valore, con <code>get</code>, <code>set</code> e <code>update</code>.",
     "description": "<p>Un <code>Signal&lt;Value&gt;</code> è ciò che restituisce <a href=\"/it/reference/api/core/signals/signal\"><code>signal()</code></a>. Chiamarlo, come in <code>count()</code>, restituisce il valore attuale e, dentro un signal derivato, un effetto o un binding del template, registra il signal come dipendenza. I suoi metodi leggono e cambiano il valore.</p><p>A runtime è una funzione con <code>get</code>, <code>set</code> e <code>update</code>, che lavorano su un <a href=\"/it/reference/api/signals/Signal.State\"><code>Signal.State</code></a> interno. Sono legati a esso, quindi funzionano anche passati da soli, come in <code>promise.then(count.set)</code>. La funzione stessa non è un’istanza di <code>Signal.State</code>, e il tipo non la fa passare per tale: i watcher e l’introspezione di <a href=\"/it/reference/api/signals/Signal.subtle\"><code>Signal.subtle</code></a> non la accettano.</p><p>Usa il tipo per annotare un membro che contiene un signal creato altrove: il compilatore dei template riconosce i membri tipizzati con i tipi signal di <code>@xaendar/core/signals</code> (<code>Signal</code>, <code>ReadonlySignal</code>, <code>Computed</code>, <code>InputSignal</code>, <code>SettableInputSignal</code>, <code>QuerySignal</code>), e rende reattivi i binding degli attributi che li leggono.</p>",
@@ -139,6 +164,68 @@
       "set": "<p>Imposta il valore e lo comunica a chi lo legge, come decide il suo <code>equals</code>. Prima esegue <code>fn</code>, dal valore impostato, per conoscere i signal che legge: il valore impostato viene letto finché uno di loro non cambia.</p>",
       "update": "<p>Imposta il valore a quello che <code>updater</code> deriva dal valore corrente, letto senza tracciarlo.</p>",
       "asReadonly": "<p>Restituisce il signal stesso, tipizzato come <code>Computed</code>, per esporlo a codice che non deve impostarlo: la protezione è quella del type-check.</p>"
+    }
+  },
+  "Resource": {
+    "summary": "Ciò che restituisce <code>resource()</code>: un valore asincrono letto come segnale, con i metodi che lo scrivono.",
+    "description": "<p>Una <a href=\"/it/reference/api/core/signals/ReadonlyResource\"><code>ReadonlyResource</code></a> con in più i metodi che la scrivono. È una funzione: chiamarla legge il valore, tracciato. I suoi metodi stanno su un prototipo condiviso da tutte le risorse.</p>",
+    "members": {
+      "reload": "<p>Richiama il loader con i params caricati, tenendo il valore nel frattempo (<code>reloading</code>) e annullando l'esecuzione in corso. Restituisce <code>false</code>, senza chiamare niente, per una risorsa <code>idle</code>, non avviata (owner non ancora connesso), eliminata, o i cui params hanno lanciato un errore. È il modo di riprovare dopo un errore: gli stessi params non caricano più da soli.</p>",
+      "set": "<p>Scrive il valore, come fa un aggiornamento ottimistico: lo stato diventa <code>local</code>, l'esecuzione in corso viene annullata, e gli stessi params non caricano di nuovo fino a <code>reload()</code>.</p>",
+      "update": "<p>Scrive il valore derivato da quello attuale, letto senza tracciamento, come fa <code>set()</code>.</p>",
+      "asReadonly": "<p>Restituisce la risorsa stessa tipizzata come <code>ReadonlyResource</code>: nessuna copia, la protezione è quella del type-check.</p>",
+      "dispose": "<p>Elimina la risorsa prima del suo owner: l'esecuzione in corso viene annullata, lo stato torna a quello di prima (<code>idle</code> per params nuovi), e niente viene più caricato.</p>"
+    }
+  },
+  "ReadonlyResource": {
+    "summary": "Una risorsa vista senza i metodi che la scrivono, come la dà <code>asReadonly()</code>.",
+    "description": "<p>Ogni lettura è tracciata: un binding o un effetto che legge il valore, lo stato o l'errore gira di nuovo a ogni cambiamento della risorsa.</p>",
+    "members": {
+      "get": "<p>Restituisce il valore, come chiamare la risorsa.</p>",
+      "status": "<p>Restituisce a che punto è la risorsa: uno <a href=\"/it/reference/api/core/signals/ResourceStatus\"><code>ResourceStatus</code></a>.</p>",
+      "error": "<p>Restituisce ciò che il loader o i params hanno lanciato o con cui hanno rifiutato mentre lo stato è <code>error</code>, altrimenti <code>undefined</code>.</p>",
+      "isLoading": "<p>Dice se il loader sta girando: <code>loading</code> o <code>reloading</code>.</p>",
+      "hasValue": "<p>Dice se il valore non è <code>undefined</code>, restringendone il tipo.</p>"
+    }
+  },
+  "ResourceStatus": {
+    "summary": "A che punto è una risorsa.",
+    "description": "<p>Gli stati sono quelli di <code>resource</code> di Angular.</p>",
+    "members": {
+      "idle": "<p>I params sono <code>undefined</code>, o l'owner non ha ancora avviato la risorsa: niente carica, il valore è quello predefinito.</p>",
+      "loading": "<p>Il loader gira per nuovi params, con il valore predefinito nel frattempo.</p>",
+      "reloading": "<p>Il loader gira di nuovo per gli stessi params (<code>reload()</code>), tenendo il valore precedente.</p>",
+      "resolved": "<p>Il loader ha dato il valore.</p>",
+      "error": "<p>Il loader o i params hanno lanciato o rifiutato: l'ultimo valore viene tenuto, l'errore si legge con <code>error()</code>.</p>",
+      "local": "<p>Il valore è stato scritto da <code>set()</code> o <code>update()</code>.</p>"
+    }
+  },
+  "ResourceLoader": {
+    "summary": "La funzione che carica il valore di una risorsa.",
+    "description": "<p>Chiamata con un <a href=\"/it/reference/api/core/signals/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a> a ogni cambio dei params e a ogni <code>reload()</code>, senza tracciamento. Dà il valore o una promise del valore.</p>"
+  },
+  "ResourceLoaderContext": {
+    "summary": "Ciò che il loader di una risorsa riceve a ogni esecuzione.",
+    "description": "<p>Un nuovo oggetto per ogni esecuzione. Non contiene il valore della risorsa, così che il tipo del valore venga da ciò che il loader restituisce: durante un <code>reload()</code> la risorsa tiene il suo valore, che il loader può leggere da essa, senza tracciamento come tutto ciò che legge; per params nuovi contiene quello di default.</p>",
+    "members": {
+      "params": "<p>I params che l'esecuzione carica, mai <code>undefined</code>.</p>",
+      "abortSignal": "<p>Annullato quando l'esecuzione non serve più: nuovi params, <code>reload()</code>, <code>set()</code>, la risorsa eliminata o il suo owner distrutto. Si chiama così per non confonderlo con un segnale.</p>"
+    }
+  },
+  "ResourceOptions": {
+    "summary": "Le opzioni di <code>resource()</code>.",
+    "description": "<p>Descritte nella pagina di <a href=\"/it/reference/api/core/signals/resource\"><code>resource()</code></a>.</p>",
+    "members": {
+      "owner": "<p>Il componente o la direttiva a cui appartiene la risorsa.</p>",
+      "defaultValue": "<p>Il valore finché la risorsa non ne ha uno.</p>",
+      "equals": "<p>Dice se dei nuovi params sono quelli già caricati.</p>"
+    }
+  },
+  "ResourceOwner": {
+    "summary": "Ciò a cui può appartenere una risorsa: un componente o una direttiva.",
+    "description": "<p>Qualunque oggetto con l'<code>effect</code> di <a href=\"/it/reference/api/core/CustomElement\"><code>CustomElement</code></a> e <a href=\"/it/reference/api/core/CustomDirective\"><code>CustomDirective</code></a>: la risorsa crea il suo effetto attraverso di esso, che la lega al ciclo di vita dell'elemento.</p>",
+    "members": {
+      "effect": "<p>Crea un effetto legato al ciclo di vita dell'owner, restituendo ciò che lo elimina prima.</p>"
     }
   },
   "InputSignal": {

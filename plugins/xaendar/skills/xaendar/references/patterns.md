@@ -35,42 +35,45 @@ State belonging to a part of the page (a cart per shop, a level per tree node) i
 
 ## Async data
 
-Signals hold values, not promises: keep the state of the request in signals and render it with `@switch`.
+Signals hold values, not promises: load with `resource()` of `@xaendar/core/signals` and render its status with `@switch`.
 
 ```ts
-public readonly status = signal<'idle' | 'loading' | 'error' | 'ready'>('idle');
-public readonly user = signal<User | null>(null);
-private _controller: AbortController | null = null;
+public readonly userId = signal<number | undefined>(undefined);
+public readonly user = resource(
+  () => this.userId(),
+  ({ params, abortSignal }) => fetchUser(params, abortSignal),
+  { owner: this }
+);
+public readonly failure = computed(() => (this.user.error() as Error | undefined)?.message);
+```
 
-public async load(id: number): Promise<void> {
-  this._controller?.abort();
-  const controller = new AbortController();
-  this._controller = controller;
-  this.status.set('loading');
-  try {
-    this.user.set(await fetchUser(id, controller.signal));
-    this.status.set('ready');
-  } catch (error) {
-    // An aborted request was replaced by a newer one, which owns the state
-    if (!controller.signal.aborted) {
-      this.status.set('error');
-    }
-  }
-}
-
-public onDestroy(): void {
-  this._controller?.abort();
+```html
+@switch (user.status()) {
+  @case ('idle') { <p>Pick a user</p> }
+  @case ('loading') { <p>Loading…</p> }
+  @case ('error') { <p>{ failure() }</p> <button (click)="user.reload()">Retry</button> }
+  @default { <p class="{user.isLoading() ? 'stale' : ''}">{ user()?.name }</p> }
 }
 ```
 
-- A newer request aborts the previous one (or a request counter discards stale answers), and `onDestroy` aborts the pending one.
-- To reload when an input changes, read the input in an effect and start the request untracked, so that what it reads is not a dependency:
+- `params` is the only tracked part: an input, a route parameter or a signal read there loads again when it changes, the previous request aborted (pass `abortSignal` to `fetch`), a stale answer dropped. `undefined` params load nothing (`'idle'`). The loader runs untracked: the signals it reads never reload it.
+- `{ owner: this }` in a field initializer: it starts once the component is connected, inputs set, before `onInit`, and is aborted when the component is destroyed. Without an owner it lives until `user[Symbol.dispose]()`.
+- `reload()` loads the same params again, the value kept (`'reloading'`); `set`/`update` write a local value (`'local'`, an optimistic update) and abort the run; `'error'` keeps the last value and is retried only by `reload()` or other params; `defaultValue` removes `undefined` from the type; `equals` for params built as a new object each time.
+- On the server effects never run: a resource stays `idle` there, while in the browser one whose params are defined at connection is already `loading` at the first render, so a hydrating component meets another branch (a warning, the block created again). Until the server waits for resources, render what reads such a resource in `@client { … } @placeholder { … }`; one whose params start `undefined` (a choice of the user) is `idle` on both sides.
+- Without `resource()` (a request started by a click), keep the state in signals and abort the previous request yourself:
   ```ts
-  public onInit(): void {
-    this.effect(() => {
-      const id = this.userId();
-      untracked(() => this.load(id));
-    });
+  public async save(): Promise<void> {
+    this._controller?.abort();
+    const controller = this._controller = new AbortController();
+    this.status.set('loading');
+    try {
+      this.saved.set(await saveUser(this.form(), controller.signal));
+      this.status.set('resolved');
+    } catch {
+      if (!controller.signal.aborted) {
+        this.status.set('error');
+      }
+    }
   }
   ```
 - The same for whatever an effect does besides reading: creating or destroying a component, writing `innerHTML`, dispatching an event. Custom elements run their constructor and callbacks at once, and listeners run inside `dispatch`: every signal they read would rerun the effect. Read the signals first, then do the work in `untracked`.

@@ -20,9 +20,10 @@ const SIGNAL_MODULE_SPECIFIERS: ReadonlySet<string> = new Set(['@xaendar/core/si
 
 /**
  * The exports of the signal modules that make a member a signal: the functions creating a signal and the signal
- * types. The others (`effect`, `untracked`, `EffectOptions`, the query option types...) don't.
+ * types, resources included (`resource()` is read as a signal of its value). The others (`effect`, `untracked`,
+ * `EffectOptions`, the query option types, `ResourceStatus`...) don't.
  */
-const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed']);
+const SIGNAL_EXPORTS: ReadonlySet<string> = new Set(['signal', 'computed', 'resource', 'Signal', 'Computed', 'InputSignal', 'Aliased', 'SettableInputSignal', 'ModelSignal', 'QuerySignal', 'ReadonlySignal', 'WritableComputed', 'Resource', 'ReadonlyResource']);
 
 /**
  * Finds the function declarations of a file: the module functions a template imports.

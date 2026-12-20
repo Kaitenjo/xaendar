@@ -1,0 +1,171 @@
+import type { NoArgsVoidFunction } from '@xaendar/types';
+import type { EffectOptions } from './effect-options.type';
+
+/**
+ * Where a {@link Resource} stands:
+ * - `idle`: its params are `undefined`, so nothing is loaded and its value is the default one;
+ * - `loading`: the loader runs for new params, its value the default one meanwhile;
+ * - `reloading`: the loader runs again for the same params (`reload()`), its value the previous one meanwhile;
+ * - `resolved`: the loader gave its value;
+ * - `error`: the loader threw or rejected, its value the last one it gave (or the default one), the error in `error()`;
+ * - `local`: the value was set by `set()` or `update()`.
+ */
+export type ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local';
+
+/**
+ * What the loader of a {@link Resource} receives at each run. It holds no value of the resource, whose type comes from
+ * what the loader gives: during a `reload()` the resource keeps its value, which the loader may read from it
+ * (untracked); for new params it holds the default one.
+ *
+ * @template Params - The type of the params.
+ */
+export type ResourceLoaderContext<Params> = {
+  /**
+   * The params the run loads, never `undefined`.
+   */
+  readonly params: Params;
+  /**
+   * Aborted when the run is no longer needed: new params, `reload()`, `set()`, or the resource disposed (its owner
+   * destroyed). Give it to `fetch` and to whatever the loader waits for.
+   */
+  readonly abortSignal: AbortSignal;
+};
+
+/**
+ * Loads the value of a {@link Resource}: called again whenever its params change, untracked, so that the signals it
+ * reads are not dependencies of the resource. It gives the value, or a promise of it.
+ *
+ * @template Params - The type of the params.
+ * @template Value - The type of the value.
+ */
+export type ResourceLoader<Params, Value> = (context: ResourceLoaderContext<Params>) => Value | PromiseLike<Value>;
+
+/**
+ * What owns a {@link Resource}: a component or a custom directive, whose `effect` runs the resource, so that it starts
+ * once it is connected and is disposed when it is destroyed.
+ */
+export type ResourceOwner = {
+  /**
+   * Creates an effect bound to the lifecycle of the owner.
+   *
+   * @param fn - The function to run.
+   * @param options - The hooks of the effect.
+   * @returns What disposes the effect ahead of the owner.
+   */
+  effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction;
+};
+
+/**
+ * The options of {@link resource}.
+ *
+ * @template Params - The type of the params.
+ * @template Value - The type of the value.
+ */
+export type ResourceOptions<Params, Value> = {
+  /**
+   * The component or the directive the resource belongs to (`this` in a field initializer): it loads once the owner is
+   * connected, its inputs set, before `onInit`, and is aborted and disposed when the owner is destroyed. Without one the
+   * resource loads at once and lives until it is disposed (`[Symbol.dispose]()`), as an `effect()` does.
+   */
+  readonly owner?: ResourceOwner;
+  /**
+   * The value of the resource while it has none: `idle`, `loading`, or `error` before any value. Defaults to `undefined`.
+   * The type of the value comes from the loader, never from it: `[]` is not a `never[]`.
+   */
+  readonly defaultValue?: NoInfer<Value>;
+  /**
+   * Tells whether new params are the ones loaded already, so that the loader is not called again for them. Defaults to
+   * `Object.is`.
+   */
+  readonly equals?: (a: Params, b: Params) => boolean;
+};
+
+/**
+ * A {@link Resource} that can only be read, as `asReadonly()` gives it.
+ *
+ * @template Value - The type of the value, `undefined` included without a default value.
+ */
+export interface ReadonlyResource<Value> {
+  /**
+   * Reads the value of the resource: the one its loader gave, the one set, or the default one.
+   *
+   * @returns The value.
+   */
+  (): Value;
+  /**
+   * Reads the value of the resource, as calling it does.
+   *
+   * @returns The value.
+   */
+  get(): Value;
+  /**
+   * Reads where the resource stands.
+   *
+   * @returns The status.
+   */
+  status(): ResourceStatus;
+  /**
+   * Reads what the loader threw or rejected with, while the status is `error`.
+   *
+   * @returns The error, `undefined` in any other status.
+   */
+  error(): unknown;
+  /**
+   * Tells whether the loader runs: the status is `loading` or `reloading`.
+   *
+   * @returns `true` while it runs.
+   */
+  isLoading(): boolean;
+  /**
+   * Tells whether the resource holds a value other than `undefined`.
+   *
+   * @returns `true` when it does, narrowing the value.
+   */
+  hasValue(): this is ReadonlyResource<Exclude<Value, undefined>>;
+}
+
+/**
+ * An asynchronous value read as a signal: a loader called again whenever its params change, the previous run aborted
+ * (see {@link resource}).
+ *
+ * @template Value - The type of the value, `undefined` included without a default value.
+ */
+export interface Resource<Value> extends ReadonlyResource<Value> {
+  /**
+   * Narrows the value, as for {@link ReadonlyResource.hasValue}.
+   *
+   * @returns `true` when the resource holds a value other than `undefined`.
+   */
+  hasValue(): this is Resource<Exclude<Value, undefined>>;
+  /**
+   * Calls the loader again for the params loaded, the value kept meanwhile (`reloading`), the run in progress aborted.
+   *
+   * @returns `true` when the loader runs; `false` for a resource `idle`, not started (its owner not connected yet),
+   *   disposed, or whose params threw. It is how an error is retried: the same params never load again by themselves.
+   */
+  reload(): boolean;
+  /**
+   * Sets the value, as an optimistic update does: the status becomes `local` and the run in progress is aborted.
+   *
+   * @param value - The value.
+   */
+  set(value: Value): void;
+  /**
+   * Sets the value derived from the current one, read untracked, as {@link set} does.
+   *
+   * @param updater - Receives the current value and gives the next one.
+   */
+  update(updater: (value: Value) => Value): void;
+  /**
+   * Gives the resource typed without its methods writing it. It returns the resource itself, not a copy: the protection
+   * is the one of the type-check.
+   *
+   * @returns The same resource, as a {@link ReadonlyResource}.
+   */
+  asReadonly(): ReadonlyResource<Value>;
+  /**
+   * Disposes the resource ahead of its owner: the run in progress is aborted, the status going back to the one before
+   * it, and nothing is loaded again.
+   */
+  [Symbol.dispose](): void;
+}

@@ -2461,31 +2461,39 @@
       "asyncData": {
         "eyebrow": "Pattern",
         "title": "Dati asincroni",
-        "lead": "I signal contengono valori, non promise. Caricare dati significa scrivere signal quando arriva la risposta:",
-        "leadLi1": "uno per lo stato della richiesta;",
-        "leadLi2": "uno per i dati;",
-        "leadLi3": "uno per l’errore.",
-        "leadEnd": "Il template renderizza poi lo stato che trova.",
+        "lead": "I segnali contengono valori, non promise. <code>resource()</code> di <code>@xaendar/core/signals</code> trasforma un loader in un segnale: richiama il loader quando cambiano i segnali letti dai suoi params, annulla la richiesta che sostituisce e dice a che punto è:",
+        "leadLi1": "<code>user()</code>: il valore, <code>undefined</code> (o il <code>defaultValue</code>) finché non ce n'è uno;",
+        "leadLi2": "<code>user.status()</code>: <code>'idle'</code>, <code>'loading'</code>, <code>'reloading'</code>, <code>'resolved'</code>, <code>'error'</code> o <code>'local'</code>;",
+        "leadLi3": "<code>user.error()</code>: ciò che il loader ha lanciato o con cui ha rifiutato.",
+        "leadEnd": "Il template mostra lo stato che trova, e il componente non scrive a mano nessun segnale.",
         "loadingErrorData": {
           "title": "Caricamento, errore, dati",
           "example1": "Caricare un utente",
-          "p1": "<code>load</code> è un normale metodo async. Imposta <code>status</code> a <code>loading</code>, attende il server finto, e scrive l’utente oppure l’errore. Uno <code>@switch</code> su <code>status</code> sceglie cosa mostrare. Le scritture dopo un <code>await</code> vanno bene: solo le <em>letture</em> dopo un <code>await</code> sfuggono al tracciamento, e qui nessuno legge signal.",
-          "p2": "La richiesta è legata a un <code>AbortController</code>: una nuova richiesta annulla quella in corso, e lo stesso fa <code>onDestroy</code>, così nessuna risposta arriva a un componente che non c’è più."
+          "p1": "<code>params</code> legge <code>selected</code>: <code>undefined</code> non carica niente (<code>'idle'</code>), ogni altro id chiama il loader con quell'id e un <code>AbortSignal</code>. Un <code>@switch</code> su <code>user.status()</code> sceglie cosa mostrare. Il loader gira senza tracciamento: solo <code>params</code> decide quando gira di nuovo. <code>reload()</code> ricarica lo stesso utente, tenendo il valore nel frattempo (<code>'reloading'</code>).",
+          "p2": "<code>owner: this</code> lega la risorsa al componente: carica quando il componente è connesso, con gli input impostati, e la richiesta in corso viene annullata quando il componente viene distrutto, così nessuna risposta arriva a un componente che non c'è più. Tolto con le API del DOM, il componente è solo sospeso: la richiesta prosegue, e i params cambiati nel frattempo vengono caricati al suo ritorno."
         },
         "requestsThatOvertakeEach": {
           "title": "Richieste che si sorpassano",
-          "example1": "L’ultima risposta, o l’ultima richiesta",
-          "p1": "L’utente 1 è lento e l’utente 2 è veloce. Il loader ingenuo scrive ogni risposta nell’ordine in cui arriva, quindi finisce per mostrare l’utente 1, chiesto per primo. L’altro loader annulla la richiesta superata, e mostra l’utente 2. Quando un’API non si può annullare, lo stesso risultato si ottiene con un contatore: ogni richiesta ricorda il suo numero, e una risposta viene scritta solo se non è partita una richiesta più recente."
+          "example1": "L'ultima risposta, o l'ultima richiesta",
+          "p1": "L'utente 1 è lento e l'utente 2 è veloce. Il loader ingenuo scrive ogni risposta nell'ordine in cui arriva, e finisce per mostrare l'utente 1, chiesto per primo. La risorsa annulla la richiesta sostituita da nuovi params (passa il suo <code>abortSignal</code> a <code>fetch</code>) e scarta la risposta di un'esecuzione superata anche quando l'API non si può annullare: mostra l'utente 2."
         },
         "loadingWhenAnInput": {
           "title": "Caricare quando cambia un input",
-          "p1": "Un componente che carica dati per uno dei suoi input può avviare la richiesta da un effect, che riparte ogni volta che l’input cambia. La richiesta vera e propria gira in <code>untracked</code>, così ciò che legge non diventa una dipendenza dell’effect."
+          "p1": "Un componente che carica dati per uno dei suoi input legge l'input in <code>params</code>. Il posto giusto è l'inizializzatore di un campo: la risorsa di un componente parte quando il componente viene connesso, con gli input già impostati, prima di <code>onInit</code>, quindi legge l'input passato dal genitore."
+        },
+        "reloadAndLocal": {
+          "title": "Ricaricare e aggiornamenti ottimistici",
+          "p1": "<code>set()</code> e <code>update()</code> scrivono subito il valore, con stato <code>'local'</code>, annullando l'esecuzione in corso; <code>reload()</code> richiama il loader con gli stessi params. Con <code>defaultValue</code> il valore non è mai <code>undefined</code>."
         },
         "edgeCases": {
           "title": "Casi limite",
           "callout2": {
-            "heading": "Leggere signal dopo un await",
-            "body": "Il codice dopo un <code>await</code> gira fuori dall’effect che lo ha avviato, quindi i signal che legge non vengono tracciati. Leggi ciò da cui dipende la richiesta prima del primo <code>await</code>. La stessa regola vale per le <a href=\"/it/directives/structural\">direttive strutturali</a> asincrone."
+            "heading": "Cosa decide una nuova esecuzione",
+            "body": "Solo i segnali letti da <code>params</code> fanno girare di nuovo il loader: il loader gira senza tracciamento, prima e dopo i suoi <code>await</code>. Leggi in <code>params</code> tutto ciò da cui dipende la richiesta, e restituisci un nuovo oggetto solo quando la richiesta cambia, oppure un <code>equals</code> che riconosca i params già caricati. La stessa regola dei segnali letti dopo un <code>await</code> vale per le <a href=\"/it/directives/structural\">direttive strutturali</a> asincrone."
+          },
+          "callout3": {
+            "heading": "Senza owner",
+            "body": "Una risorsa creata senza <code>owner</code> (in un servizio, in un modulo) carica subito e vive finché non si chiama <code>[Symbol.dispose]()</code>, come un <code>effect()</code>: in un componente, una risorsa che dimentica il suo owner continua a caricare dopo che il componente non c'è più."
           }
         },
         "summary": {
@@ -2493,13 +2501,15 @@
           "th1": "Esigenza",
           "th2": "Strumento",
           "td1": "Stato della richiesta",
-          "td2": "Un signal come <code>'idle' | 'loading' | 'error' | 'ready'</code>, renderizzato da <code>@switch</code>",
+          "td2": "<code>user.status()</code>, mostrato con <code>@switch</code>; <code>user.isLoading()</code> per uno spinner",
           "td3": "Risposte superate",
-          "td4": "<code>AbortController</code>, o un contatore delle richieste",
-          "td5": "Ricaricare al cambio",
-          "td6": "<code>this.effect</code> che legge gli input, la richiesta in <code>untracked</code>",
+          "td4": "Scartate dalla risorsa; il suo <code>abortSignal</code> passato a <code>fetch</code> annulla la richiesta",
+          "td5": "Ricaricare a ogni cambio",
+          "td6": "<code>params</code> che legge i segnali e gli input; <code>reload()</code> per gli stessi params",
           "td7": "Pulizia",
-          "td8": "Annullare in <code>onDestroy</code>"
+          "td8": "<code>owner: this</code>: annullata quando il componente viene distrutto",
+          "td9": "Aggiornamento ottimistico",
+          "td10": "<code>set()</code> o <code>update()</code>, poi <code>reload()</code>"
         }
       },
       "forms": {
