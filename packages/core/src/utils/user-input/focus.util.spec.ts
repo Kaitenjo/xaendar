@@ -67,6 +67,17 @@ describe('activeElement', () => {
     expect(activeElement()).toBe(root.querySelector('input'));
     expect(activeElement(root)).toBe(root.querySelector('input'));
   });
+
+  it('gives a component holding the focus itself inside the shadow root of another one', () => {
+    const outer = container('<x-host></x-host>').firstElementChild!.attachShadow({ mode: 'open' });
+    outer.innerHTML = '<x-button tabindex="0"></x-button>';
+    const button = outer.firstElementChild!;
+    button.attachShadow({ mode: 'open' }).innerHTML = '<span>label</span>';
+
+    expect(focus(button)).toBe(true);
+    expect(activeElement()).toBe(button);
+    expect(activeElement(button.shadowRoot!)).toBeNull();
+  });
 });
 
 describe('focus', () => {

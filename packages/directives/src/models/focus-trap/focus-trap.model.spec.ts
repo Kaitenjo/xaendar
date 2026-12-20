@@ -257,6 +257,22 @@ describe('FocusTrap', () => {
     expect(inner.activeElement?.id).toBe('inner');
   });
 
+  it('goes round a component holding the focus itself, in the shadow root of the component holding the trap', async () => {
+    const host = document.body.appendChild(document.createElement('x-panel'));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<div><input id="field"><x-button tabindex="0"></x-button></div>';
+    const button = root.querySelector<HTMLElement>('x-button')!;
+    button.attachShadow({ mode: 'open' }).innerHTML = '<span>label</span>';
+    const trap = new FocusTrap(root.querySelector('div')!);
+    await activate(trap);
+    expect(root.activeElement?.id).toBe('field');
+
+    // The button holds the focus itself: Tab goes round to the first element
+    const event = tab(trap, button);
+    expect(event.defaultPrevented).toBe(true);
+    expect(root.activeElement?.id).toBe('field');
+  });
+
   it('brings back a focus moving outside, leaving the one moving inside', async () => {
     const { opener, container, trap } = create(BUTTONS);
     await activate(trap);

@@ -66,9 +66,15 @@ export function collectTabbables(container: Element, { including, backward, auto
  * @returns The innermost element holding the focus, or `null` when none does.
  */
 export function deepActiveElement(root: DocumentOrShadowRoot = document): FocusableElement | null {
-  let active = root.activeElement as FocusableElement | null;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement as FocusableElement | null;
+  let active: FocusableElement | null = null;
+  try {
+    active = root.activeElement as FocusableElement | null;
+    while (active?.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement as FocusableElement | null;
+    }
+  } catch {
+    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
+    // element holding the focus is in another shadow root: the root given does not hold it, or `active` holds it itself
   }
 
   return active;

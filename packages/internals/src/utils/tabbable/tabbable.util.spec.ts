@@ -213,4 +213,19 @@ describe('deepActiveElement', () => {
     expect(deepActiveElement()?.id).toBe('inner');
     expect(deepActiveElement(root)?.id).toBe('inner');
   });
+
+  it('gives a shadow host holding the focus itself inside the shadow root of another component', () => {
+    const element = container('<x-dialog></x-dialog>');
+    const outer = element.firstElementChild!.attachShadow({ mode: 'open' });
+    outer.innerHTML = '<x-button tabindex="0"></x-button>';
+    const button = outer.firstElementChild as HTMLElement;
+    const inner = button.attachShadow({ mode: 'open' });
+    inner.innerHTML = '<span>label</span>';
+
+    button.focus();
+    expect(deepActiveElement()).toBe(button);
+    expect(deepActiveElement(outer)).toBe(button);
+    // A shadow root not holding the focus has no active element
+    expect(deepActiveElement(inner)).toBeNull();
+  });
 });
