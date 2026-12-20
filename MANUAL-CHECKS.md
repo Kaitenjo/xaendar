@@ -81,3 +81,22 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
 
 - [ ] Upload con un corpo `ReadableStream` (`body: file.stream()`) in Chrome: parte (serve HTTP/2 lato server). Firefox e
       Safari non supportano i corpi in streaming: lì la richiesta fallisce comunque, da documentare se serve.
+
+## 9. Router: passo 9 della roadmap
+
+- [ ] Route tipizzate nell'editor (VS Code, un progetto creato con `xd new --routing`): `router.navigate('/nope')`
+      sottolineato con «No route matches "/nope"», `@@routerLink(to="/nope")` segnalato nel template,
+      `@@routerLink(to="{ `/users/${id}` }")` accettato; il completamento propone i path della tabella.
+- [ ] Una tabella grande (100+ route annidate): nessun rallentamento percepibile dell'editor, nessun errore
+      «Type instantiation is excessively deep».
+- [ ] `withPreloadCache()` in Chromium e Firefox reali: indietro/avanti riusa i valori (nessuna richiesta di rete),
+      un ricaricamento della pagina e un `navigate(…, { replace: true })` li caricano di nuovo
+      (`NavigationHistoryEntry.id` nuovo con replace, uguale con reload: verificalo nella console con
+      `navigation.currentEntry.id`).
+- [ ] `withRouteProviders()` in un'app vera: un servizio di una route `admin` senza componente condiviso tra `users` e
+      `settings`, eliminato (`[Symbol.dispose]`) uscendo da `admin`, anche con `withViewTransitions()`; l'`onDestroy`
+      della pagina lasciata lo legge ancora.
+- [ ] Una pagina renderizzata sul server con un servizio di route: dopo l'idratazione la pagina legge il servizio del
+      browser (nuovo), e il server non tiene istanze tra due richieste.
+- [ ] Il `server.ts` generato da `xd build` dopo `xd prerender`: una pagina prerenderizzata servita dal file (header
+      dello stato e `Content-Type` giusti), una non prerenderizzata renderizzata al volo.
