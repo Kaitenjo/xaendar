@@ -78,7 +78,7 @@
   },
   "withForwardedCookies": {
     "summary": "Dà altre origini a cui il server inoltra i cookie della pagina.",
-    "description": "<p>Per un'API dello stesso sito su un altro host (<code>https://api.example.com</code>), a cui il browser manda i suoi cookie: il server inoltra l'header <code>Cookie</code> della richiesta della pagina anche a queste origini, oltre a quella rispetto a cui risolve gli URL relativi. Mai un'origine di qualcun altro: riceverebbe la sessione dell'utente.</p>",
+    "description": "<p>Per un'API dello stesso sito su un altro host (<code>https://api.example.com</code>), a cui il browser manda i suoi cookie: il server inoltra l'header <code>Cookie</code> della richiesta della pagina anche a queste origini, oltre a quella rispetto a cui risolve gli URL relativi. L'origine è quella della richiesta che esce dall'ultimo interceptor, che non vede mai il cookie: uno che manda una richiesta altrove la manda senza. Mai un'origine di qualcun altro: riceverebbe la sessione dell'utente.</p>",
     "members": {
       "origins": "<p>Origini <code>http:</code> o <code>https:</code>; qualsiasi altra cosa lancia un <code>TypeError</code>.</p>"
     }

@@ -134,18 +134,16 @@ export class HttpClient {
    */
   public async [SEND](request: PreparedRequest, signal: AbortSignal | undefined): Promise<Sent> {
     const page = SERVER ? (this._document as unknown as { readonly [PAGE]?: ServerPage })[PAGE] : undefined;
+    const options = this._options;
     let url: URL;
-    let { headers } = request;
     let aborted = signal;
+    // The origin of the site and the cookie of the page, on the server
+    let own: string | undefined;
+    let cookie: string | null | undefined;
     if (SERVER && page) {
-      const options = this._options;
-      const own = options.origin ?? (DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
+      own = options.origin ?? (DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN);
       url = serverUrl(request.url, page, own);
-      const cookie = page.request?.headers.get('cookie');
-      if (cookie && request.credentials !== 'omit' && (url.origin === own || options.cookieOrigins.includes(url.origin)) && !headers.some(isCookie)) {
-        headers = headers.concat([['cookie', cookie]]);
-      }
-
+      cookie = page.request?.headers.get('cookie');
       const signals = [this._controller!.signal];
       if (signal) {
         signals.push(signal);
@@ -160,9 +158,17 @@ export class HttpClient {
       url = new URL(request.url, (this._document as Document).baseURI);
     }
 
-    const sent = new Request(url, { method: request.method, headers: headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted });
+    const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted });
     let credentialed = false;
     let next: HttpNext = reaching => {
+      // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it: an
+      // interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it there
+      if (SERVER && cookie && reaching.credentials !== 'omit' && !reaching.headers.has('cookie') && forwardsTo(new URL(reaching.url).origin, own, options.cookieOrigins)) {
+        const headers = new Headers(reaching.headers);
+        headers.set('cookie', cookie);
+        reaching = new Request(reaching, { headers });
+      }
+
       credentialed = SERVER && (reaching.headers.has('cookie') || reaching.headers.has('authorization'));
       return fetch(reaching);
     };
@@ -198,13 +204,15 @@ function responseOf(sent: Sent): Response {
 }
 
 /**
- * Tells whether a header is the `Cookie` one.
+ * Tells whether the server forwards the cookie of the page to an origin.
  *
- * @param header - The header, its name in lower case.
- * @returns `true` for `cookie`.
+ * @param origin - The origin of the request reaching `fetch`.
+ * @param own - The origin of the site, `undefined` when none is known.
+ * @param cookieOrigins - The origins of `withForwardedCookies`.
+ * @returns `true` for the origin of the site and the ones given.
  */
-function isCookie(header: readonly [string, string]): boolean {
-  return header[0] === 'cookie';
+function forwardsTo(origin: string, own: string | undefined, cookieOrigins: readonly string[]): boolean {
+  return origin === own || cookieOrigins.includes(origin);
 }
 
 /**

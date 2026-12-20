@@ -210,6 +210,24 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => request.headers.get('cookie'))).toEqual(['session=abc', 'session=abc', 'session=abc', null, null, 'session=other']);
   });
 
+  it('decides the cookie on the request reaching fetch, after the interceptors, which never see it', async () => {
+    const seen: (string | null)[] = [];
+    const moved: HttpInterceptor = (request, next) => {
+      seen.push(request.headers.get('cookie'));
+      const url = request.url.replace('http://internal:8080/', 'https://partner.example/');
+      return next(url === request.url ? request : new Request(url, request));
+    };
+    const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']), withInterceptors([moved]));
+    await client.fetch('api/me');
+    await client.fetch('https://partner.example/a');
+    expect(fetched.map(request => [request.url, request.headers.get('cookie')])).toEqual([['https://partner.example/api/me', null], ['https://partner.example/a', null]]);
+    const inward: HttpInterceptor = (request, next) => next(new Request(request.url.replace('https://cdn.example/', 'https://api.shop.example/'), request));
+    const proxied = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withForwardedCookies(['https://api.shop.example']), withInterceptors([inward]));
+    await proxied.fetch('https://cdn.example/orders');
+    expect(fetched[2].headers.get('cookie')).toBe('session=abc');
+    expect(seen).toEqual([null, null]);
+  });
+
   it('forwards nothing for a request without cookies, nor for a page without request', async () => {
     const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
     await client.fetch('api');

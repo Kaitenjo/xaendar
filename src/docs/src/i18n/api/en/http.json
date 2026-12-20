@@ -78,7 +78,7 @@
   },
   "withForwardedCookies": {
     "summary": "Gives other origins the server forwards the cookies of the page to.",
-    "description": "<p>For an API of the same site on another host (<code>https://api.example.com</code>), whose cookies the browser sends: the server forwards the <code>Cookie</code> header of the request of the page to these origins too, besides the one it resolves relative URLs against. Never an origin of someone else: it would receive the session of the user.</p>",
+    "description": "<p>For an API of the same site on another host (<code>https://api.example.com</code>), whose cookies the browser sends: the server forwards the <code>Cookie</code> header of the request of the page to these origins too, besides the one it resolves relative URLs against. The origin is the one of the request leaving the last interceptor, which never sees the cookie: one sending a request elsewhere sends it without. Never an origin of someone else: it would receive the session of the user.</p>",
     "members": {
       "origins": "<p><code>http:</code> or <code>https:</code> origins; anything else throws a <code>TypeError</code>.</p>"
     }

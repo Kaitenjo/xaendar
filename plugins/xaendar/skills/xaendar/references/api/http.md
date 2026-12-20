@@ -148,6 +148,6 @@ Other origins the server forwards the `Cookie` header of the page's request to, 
 
 In a page `@xaendar/ssr` renders (the document holds the page; nothing of this reaches the browser bundle):
 - A relative URL is resolved against `new URL(<base href>, origin)`, origin = `withServerOrigin()`, else on the development server of `@xaendar/build-tools` the origin of the request then `ssr.origin`, else `ssr.origin`. Anywhere else never the origin of the request, which its `Host` header names (anyone writes it), a build for another mode than `production` included. Without an origin a relative URL throws (the resource is in `error`, not transferred, and the browser loads it). Absolute URLs pass as written.
-- The `Cookie` header of the page's request is forwarded only to that origin and to the `withForwardedCookies()` ones; never with `credentials: 'omit'`, never over a `Cookie` the request sets itself; no other header of the page. A `Set-Cookie` of the API response does not reach the page's response.
+- The `Cookie` header of the page's request is forwarded only to that origin and to the `withForwardedCookies()` ones, decided on the request leaving the last interceptor (interceptors never see it; one sending the request elsewhere sends it without); never with `credentials: 'omit'`, never over a `Cookie` the request sets itself; no other header of the page. A `Set-Cookie` of the API response does not reach the page's response.
 - Requests are aborted with the page (its signal) and once it is over.
 - Transfer: see `httpResource`'s `transfer`.
