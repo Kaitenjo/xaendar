@@ -85,7 +85,7 @@ The same with `@switch`, when each state needs its own markup:
     @for (product of products(); track product.id) { <li>{ product.name }</li> }
   } @loading { <p>Loading…</p> } @error (error) { <p>{ error instanceof HttpError && error.status === 404 ? 'None' : 'Not available' }</p> }
   ```
-  A write (POST, PUT, DELETE) is a method calling `inject(HttpClient).json(…)` (in a store or an `@Inject`ed service), then `products.reload()` or `products.update(…)`.
+  A write (POST, PUT, DELETE) is a method of a `@ProvideIn('root')` service holding the client from a field initializer (`private readonly _http = inject(HttpClient)`, then `this._http.json(…)`: `inject(token)` throws anywhere but while a provider creates a value, so never in a method or a store function), reached by the component with `@Inject`, then `products.reload()` or `products.update(…)`.
 - Without `resource()` (a request started by a click), keep the state in signals and abort the previous request yourself:
   ```ts
   public async save(): Promise<void> {
