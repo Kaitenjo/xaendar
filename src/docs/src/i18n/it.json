@@ -5184,7 +5184,7 @@
           },
           "callout3": {
             "heading": "xaendar.json non valido",
-            "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>. Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
+            "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>, o un’entry secondaria delle sue <code>entries</code> il cui modulo non è quello a cui i <code>paths</code> di <code>tsconfig.json</code> portano il suo import (<code>./testing</code> è <code>src/testing.ts</code> o <code>src/testing/index.ts</code> con l’entry in <code>src/</code>). Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
           }
         },
         "commandSummary": {
@@ -5975,6 +5975,10 @@
     "✖  Invalid generate.components.style in <path>: expected one of \"css\", \"scss\", \"sass\", \"less\".": {
       "cause": "Un comando ha trovato, nel xaendar.json del progetto, un generate.components.style che non è uno dei formati che il plugin compila.",
       "fix": "Impostalo a css, scss, sass o less, oppure rimuovilo per avere CSS."
+    },
+    "✖  Invalid libs[\"@acme/ui\"].entries[\"./testing\"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.": {
+      "cause": "Un’entry secondaria di una libreria in libs di xaendar.json il cui modulo non è <percorso>.ts o <percorso>/index.ts nella cartella dell’entry (\"./testing\": \"src/harnesses/index.ts\"), né, per un percorso che termina con .js, il modulo .ts che TypeScript trova al suo posto (src/testing.ts per ./testing.js): i paths di tsconfig.json portano @acme/ui/* a quella cartella (alla build per le librerie che ne dipendono), quindi il type check, l’editor e gli @import dei template non lo troverebbero, anche se il dev server lo troverebbe.",
+      "fix": "Sposta il modulo in uno dei percorsi indicati dal messaggio (src/testing/index.ts), oppure dai all’entry il percorso del suo modulo (./harnesses)."
     },
     "[Lexer] An element ref takes no value: write #name, which names the element it is declared on": {
       "cause": "Un valore dato a un element ref, come in #field=\"name\".",

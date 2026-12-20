@@ -1,4 +1,6 @@
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
+import { DEFAULT_LIBRARY_ENTRY } from '../library/library.utils';
 import { isRedirectFormat, isSiteUrl, REDIRECT_FILES } from '../prerender-manifests/prerender-manifests.utils';
 import { isStyle, STYLES } from '../style/style';
 
@@ -80,6 +82,20 @@ const URL_SANITIZATION: ConfigRule = {
 };
 
 /**
+ * A path of the `exports` of a package a secondary entry may take: `./` followed by a path not ending with `/`, without
+ * the `*` of the patterns. The Xaendar plugin refuses the others, with a message of its own.
+ */
+const SECONDARY_ENTRY_PATH = /^\.\/[^*]*[^*/]$/;
+
+/**
+ * The extensions of JavaScript an import may end with, mapped to the one of the module TypeScript finds in its place:
+ * `@acme/ui/testing.js` leads to `src/testing.ts`, as the build writes `testing.js` beside `testing.d.ts` from it. Never
+ * `.mjs` for `.mts` nor `.cjs` for `.cts`: the build names the entry after the module without its extension and writes
+ * `b.js` beside `b.d.mts`, while the conditions of `./b.mjs` give `b.d.ts`, so a package built so would have no types.
+ */
+const TYPESCRIPT_EXTENSIONS: Readonly<Record<string, string>> = { '.js': '.ts', '.jsx': '.ts' };
+
+/**
  * The fields of `xaendar.json` the commands and the Xaendar plugin read (see `XaendarConfig`).
  */
 const XAENDAR_CONFIG: ConfigRule = {
@@ -114,7 +130,8 @@ const XAENDAR_CONFIG: ConfigRule = {
  * Checks the content of a `xaendar.json` before any command reads it: each field the commands read holds a value of its
  * type (`"prerender": ["/"]`, never `"/"`) or one of its values (the style of the components), and `ssr` and each library
  * of `libs` declare the fields they require (`entry`, written without the extension of its module, and `root`), never
- * empty. The fields no command reads are left as they are.
+ * empty. The fields no command reads are left as they are. The module of each secondary entry of a library is the one
+ * the paths of `tsconfig.json` lead its import to (see {@link checkSecondaryEntries}).
  *
  * Exits the process with code `1` at the first field that does not, naming it and the file.
  *
@@ -124,7 +141,46 @@ const XAENDAR_CONFIG: ConfigRule = {
  */
 export function validateXaendarConfig(config: unknown, path: string): XaendarConfig {
   checkField(config, XAENDAR_CONFIG, '', path);
+  checkSecondaryEntries(config as XaendarConfig, path);
   return config as XaendarConfig;
+}
+
+/**
+ * Checks that the module of each secondary entry of the libraries is the one TypeScript finds for its import in the
+ * projects of the workspace: the paths of `tsconfig.json` lead `@acme/ui/*` to the folder of the entry (`src/*`) and the
+ * ones of the libraries depending on it to its build, where the module keeps its path relative to that folder, so that
+ * `@acme/ui/testing` is found only at `src/testing.ts` or `src/testing/index.ts`, and `@acme/ui/testing.js` also at
+ * `src/testing.ts`, the module TypeScript finds in place of a JavaScript extension (see {@link TYPESCRIPT_EXTENSIONS});
+ * the alias of the dev server would find any other module, but neither the type check nor the editor would. A path that
+ * is not one of the `exports` is left to the Xaendar plugin, which refuses it.
+ *
+ * Exits the process with code `1` at the first module that is not, naming the modules it may be.
+ *
+ * @param config - The content of the file, its fields of their types.
+ * @param path - The path of the file.
+ */
+function checkSecondaryEntries({ libs = {} }: XaendarConfig, path: string): void {
+  const names = Object.keys(libs);
+  for (let i = 0; i < names.length; i++) {
+    const { root, entry = DEFAULT_LIBRARY_ENTRY, entries = {} } = libs[names[i]];
+    const libraryRoot = resolve(dirname(path), root);
+    const folder = dirname(resolve(libraryRoot, entry));
+    const exportPaths = Object.keys(entries).filter(exportPath => SECONDARY_ENTRY_PATH.test(exportPath));
+    for (let j = 0; j < exportPaths.length; j++) {
+      const base = resolve(folder, exportPaths[j]);
+      const modules = [`${base}.ts`, join(base, 'index.ts')];
+      const extension = extname(base);
+      if (Object.hasOwn(TYPESCRIPT_EXTENSIONS, extension)) {
+        modules.unshift(`${base.slice(0, -extension.length)}${TYPESCRIPT_EXTENSIONS[extension]}`);
+      }
+
+      if (!modules.includes(resolve(libraryRoot, entries[exportPaths[j]]))) {
+        const files = modules.map(module => relative(libraryRoot, module).replaceAll('\\', '/'));
+        const field = `libs[${JSON.stringify(names[i])}].entries[${JSON.stringify(exportPaths[j])}]`;
+        exitOnField('Invalid', field, `${files.slice(0, -1).join(', ')} or ${files.at(-1)}, where the paths of tsconfig.json lead ${names[i]}${exportPaths[j].slice(1)} in the projects of the workspace`, path);
+      }
+    }
+  }
 }
 
 /**

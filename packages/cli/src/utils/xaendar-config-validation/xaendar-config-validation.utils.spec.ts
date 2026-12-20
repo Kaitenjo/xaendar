@@ -85,6 +85,39 @@ describe('validateXaendarConfig()', () => {
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected ${expected}.`);
   });
 
+  it.each([
+    [undefined, { './testing': 'src/testing/index.ts', './forms': './src/forms.ts', './a/b': 'src/a/b/index.ts' }],
+    [undefined, { './testing': '/projects/shop/libraries/ui/src/testing/index.ts' }],
+    ['lib/index.ts', { './testing': 'lib/testing.ts' }],
+    [undefined, { './testing.js': 'src/testing.ts', './forms.jsx': 'src/forms.ts' }],
+    [undefined, { './testing.js': 'src/testing.js.ts', './forms.js': 'src/forms.js/index.ts', './data.json': 'src/data.json/index.ts' }],
+    [undefined, { testing: 'src/harnesses/index.ts', './*': 'src/harnesses/index.ts', './testing/': 'src/harnesses/index.ts' }]
+  ])('accepts, with the entry %j, the secondary entries %j, whose modules TypeScript finds by their paths, a JavaScript extension replaced by the one of TypeScript, leaving to the plugin a path that is not one of the exports', (entry, entries) => {
+    const config = { libs: { '@acme/ui': Object.assign({ root: 'libraries/ui', entries }, entry && { entry }) } };
+
+    expect(validateXaendarConfig(config, PATH)).toBe(config);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, './testing', 'src/harnesses/index.ts', 'src/testing.ts or src/testing/index.ts', '@acme/ui/testing'],
+    [undefined, './testing', 'src/testing/index.tsx', 'src/testing.ts or src/testing/index.ts', '@acme/ui/testing'],
+    [undefined, './testing', 'testing/index.ts', 'src/testing.ts or src/testing/index.ts', '@acme/ui/testing'],
+    [undefined, './testing/forms', 'src/testing/index.ts', 'src/testing/forms.ts or src/testing/forms/index.ts', '@acme/ui/testing/forms'],
+    ['lib/index.ts', './testing', 'src/testing/index.ts', 'lib/testing.ts or lib/testing/index.ts', '@acme/ui/testing'],
+    [undefined, './testing.js', 'src/testing/index.ts', 'src/testing.ts, src/testing.js.ts or src/testing.js/index.ts', '@acme/ui/testing.js'],
+    [undefined, './testing.mjs', 'src/testing.ts', 'src/testing.mjs.ts or src/testing.mjs/index.ts', '@acme/ui/testing.mjs'],
+    [undefined, './testing.cjs', 'src/testing.ts', 'src/testing.cjs.ts or src/testing.cjs/index.ts', '@acme/ui/testing.cjs'],
+    [undefined, './testing.json', 'src/testing.ts', 'src/testing.json.ts or src/testing.json/index.ts', '@acme/ui/testing.json']
+  ])('exits, with the entry %j, on the secondary entry %j whose module %j TypeScript does not find by its path, naming the modules it finds', (entry, exportPath, module, modules, specifier) => {
+    const config = { libs: { '@acme/ui': Object.assign({ root: 'libraries/ui', entries: { [exportPath]: module } }, entry && { entry }) } };
+
+    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      `✖  Invalid libs["@acme/ui"].entries["${exportPath}"] in ${PATH}: expected ${modules}, where the paths of tsconfig.json lead ${specifier} in the projects of the workspace.`
+    );
+  });
+
   it.each([[null], [[]], ['shop']])('exits on %j, which is not an object', config => {
     expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid ${PATH}: expected an object.`);

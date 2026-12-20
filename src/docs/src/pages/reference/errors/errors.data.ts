@@ -1390,6 +1390,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The project does not render on the server: declare "ssr": { "entry": "src/entry-server" } in its xaendar.json.',
     page: 'tools/ssr/deployment'
   },

@@ -5184,7 +5184,7 @@
           },
           "callout3": {
             "heading": "Invalid xaendar.json",
-            "p1": "The commands check <code>xaendar.json</code> before reading it, so that they stop before building anything: a file that is not JSON (comments are not), a field holding a value of another type, such as a <code>prerender</code> holding a route instead of a list, or an <code>ssr</code> without <code>entry</code>, or a library of <code>libs</code> without <code>root</code>. The message names the field and the file. The fields no command reads are left as they are."
+            "p1": "The commands check <code>xaendar.json</code> before reading it, so that they stop before building anything: a file that is not JSON (comments are not), a field holding a value of another type, such as a <code>prerender</code> holding a route instead of a list, or an <code>ssr</code> without <code>entry</code>, or a library of <code>libs</code> without <code>root</code>, or a secondary entry of its <code>entries</code> whose module the <code>paths</code> of <code>tsconfig.json</code> do not lead its import to (<code>./testing</code> is <code>src/testing.ts</code> or <code>src/testing/index.ts</code> with the entry in <code>src/</code>). The message names the field and the file. The fields no command reads are left as they are."
           }
         },
         "commandSummary": {
@@ -5975,6 +5975,10 @@
     "✖  Invalid generate.components.style in <path>: expected one of \"css\", \"scss\", \"sass\", \"less\".": {
       "cause": "A command found, in the xaendar.json of the project, a generate.components.style that is not one of the formats the plugin compiles.",
       "fix": "Set it to css, scss, sass or less, or remove it to get CSS."
+    },
+    "✖  Invalid libs[\"@acme/ui\"].entries[\"./testing\"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.": {
+      "cause": "A secondary entry of a library in libs of xaendar.json whose module is not <path>.ts or <path>/index.ts in the folder of the entry (\"./testing\": \"src/harnesses/index.ts\"), nor, for a path ending in .js, the .ts module TypeScript finds in its place (src/testing.ts for ./testing.js): the paths of tsconfig.json lead @acme/ui/* to that folder (to the build for the libraries depending on it), so the type check, the editor and the @import of the templates would not find it, though the dev server would.",
+      "fix": "Move the module to one of the paths the message gives (src/testing/index.ts), or give the entry the path of its module (./harnesses)."
     },
     "[Lexer] An element ref takes no value: write #name, which names the element it is declared on": {
       "cause": "A value given to an element ref, as in #field=\"name\".",

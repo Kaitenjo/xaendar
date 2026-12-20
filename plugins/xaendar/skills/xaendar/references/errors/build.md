@@ -291,6 +291,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
 - **Fix:** Give the field a value of its type: "prerender": ["/about"], or true for the route table of the entry.
 
+### `✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.`
+
+- **Cause:** A secondary entry of a library in libs of xaendar.json whose module is not <path>.ts or <path>/index.ts in the folder of the entry ("./testing": "src/harnesses/index.ts"), nor, for a path ending in .js, the .ts module TypeScript finds in its place (src/testing.ts for ./testing.js): the paths of tsconfig.json lead @acme/ui/* to that folder (to the build for the libraries depending on it), so the type check, the editor and the @import of the templates would not find it, though the dev server would.
+- **Fix:** Move the module to one of the paths the message gives (src/testing/index.ts), or give the entry the path of its module (./harnesses).
+
 ### `✖  Missing ssr.entry in <path>: expected the path of a module, without its extension.`
 
 - **Cause:** An object of xaendar.json lacks a field it requires: the entry of ssr, or the root of a library of libs.
