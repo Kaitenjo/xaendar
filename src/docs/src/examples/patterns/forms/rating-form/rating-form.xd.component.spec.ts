@@ -1,19 +1,19 @@
 import type { FakeElementInternals } from '@xaendar/core/testing';
-import { blur, createFixture, destroyFixtures, focus, getDirective, installFakeElementInternals, setChecked, typeText } from '@xaendar/core/testing';
-import { FormAssociatedDirective, FormFieldDirective } from '@xaendar/forms';
+import { createFixture, destroyFixtures, getDirective, installFakeElementInternals, setChecked } from '@xaendar/core/testing';
+import { FormAssociatedDirective } from '@xaendar/forms';
+import { formHarness } from '@xaendar/forms/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RatingFormComponent } from './rating-form.xd.component';
-import { RatingInputComponent } from './rating-input.xd.component';
 
 /**
- * Mounts the example, with the rating, its stars and the internals the fake gives it.
+ * Mounts the example, with the harnesses of its form, of the rating and of the comment, and the stars of the rating.
  */
 function mount() {
   const fixture = createFixture(RatingFormComponent);
-  const rating = fixture.query<RatingInputComponent>('ex-rating-input')!;
-  const stars = Array.from(rating.shadowRoot!.querySelectorAll('button'));
-  const internals = getDirective(rating, FormAssociatedDirective)!.internals as FakeElementInternals;
-  return { fixture, rating, stars, internals, field: getDirective(rating, FormFieldDirective)! };
+  const form = formHarness(fixture.query<HTMLFormElement>('form')!);
+  const rating = form.field('rating');
+  const stars = Array.from(rating.element.shadowRoot!.querySelectorAll('button'));
+  return { fixture, form, rating, comment: form.field('comment'), stars };
 }
 
 /**
@@ -25,6 +25,7 @@ function shownErrors(fixture: ReturnType<typeof mount>['fixture']): string[] {
 
 describe('RatingFormComponent', () => {
   let internals: Disposable;
+  // Installed before the rating attaches its internals, disposed of after each test
   beforeEach(() => {
     internals = installFakeElementInternals();
   });
@@ -35,64 +36,62 @@ describe('RatingFormComponent', () => {
   });
 
   it('shows the error of the rating once the user leaves it without choosing one', async () => {
-    const { fixture, stars, field } = mount();
+    const { fixture, rating } = mount();
     expect(shownErrors(fixture)).toEqual([]);
 
-    focus(stars[0]);
-    blur();
-    await fixture.whenStable();
+    // The rating takes no focus itself: the harness focuses its first star
+    expect(await rating.focus()).toBe(true);
+    await rating.blur();
 
-    expect(field.untouched()).toBe(false);
-    expect(field.errors().map(error => error.name)).toEqual(['rangeUnderflow']);
+    expect(rating.touched()).toBe(true);
+    expect(rating.errorNames()).toEqual(['rangeUnderflow']);
     expect(shownErrors(fixture)).toEqual(['Choose a rating.']);
   });
 
   it('gives the form the rating chosen, which then lets the form submit', async () => {
-    const { fixture, stars, internals: fake, field } = mount();
-    fixture.query<HTMLButtonElement>('button[type=submit]')!.click();
-    await fixture.whenStable();
+    const { fixture, form, rating, stars } = mount();
+    // The browser blocks the submission while the rating is invalid
+    expect(await form.submit()).toBeNull();
     expect(fixture.query('.sent')).toBeNull();
 
     stars[2].click();
     await fixture.whenStable();
-    expect([fake.formValue, fake.validity.valid, field.pristine()]).toEqual(['3', true, false]);
+    expect([rating.value(), rating.valid(), rating.dirty(), [...rating.states()]]).toEqual([3, true, true, ['dirty']]);
 
-    fixture.query<HTMLButtonElement>('button[type=submit]')!.click();
-    await fixture.whenStable();
+    expect(await form.submit()).not.toBeNull();
     expect(fixture.query('.sent')).not.toBeNull();
   });
 
   it('shows the error of the comment once it is too long', async () => {
-    const { fixture } = mount();
-    const comment = fixture.query('textarea')!;
+    const { fixture, comment } = mount();
 
-    typeText(comment, 'Twenty-one characters');
-    blur();
-    await fixture.whenStable();
+    await comment.type('Twenty-one characters');
+    await comment.blur();
 
-    expect(getDirective(comment, FormFieldDirective)!.errors().map(error => error.name)).toEqual(['tooLong']);
+    expect(comment.errorNames()).toEqual(['tooLong']);
     expect(shownErrors(fixture)).toEqual(['At most 20 characters.']);
   });
 
   it('empties the rating when the form is reset', async () => {
-    const { fixture, stars, internals: fake, field } = mount();
+    const { fixture, form, rating, stars } = mount();
+    const fake = getDirective(rating.element, FormAssociatedDirective)!.internals as FakeElementInternals;
     stars[3].click();
     await fixture.whenStable();
+    expect(fake.formValue).toBe('4');
 
-    fixture.query<HTMLButtonElement>('button[type=reset]')!.click();
-    await fixture.whenStable();
+    await form.reset();
 
-    expect([fake.formValue, field.pristine()]).toEqual([null, true]);
+    expect([rating.value(), rating.dirty(), fake.formValue]).toEqual([0, false, null]);
     expect(stars.filter(star => star.classList.contains('on'))).toEqual([]);
   });
 
   it('disables the rating with the fieldset, which then has no error', async () => {
-    const { fixture, stars, field } = mount();
+    const { fixture, rating, stars } = mount();
 
     setChecked(fixture.query<HTMLInputElement>('input[type=checkbox]')!);
     await fixture.whenStable();
 
     expect(stars.every(star => star.disabled)).toBe(true);
-    expect([field.valid(), field.errors()]).toEqual([true, []]);
+    expect([rating.valid(), rating.errors()]).toEqual([true, []]);
   });
 });

@@ -230,7 +230,7 @@ export const NAV: readonly NavSection[] = [
         page('dependency-injection/initializers', 'provideInitializer initializer APP_INITIALIZER async waitForConnection ProvideOptions render delay ready')
       ]),
       group('patterns', [
-        page('patterns/forms', 'form input checkbox select validation two-way'),
+        page('patterns/forms', 'form input checkbox select validation two-way formHarness formFieldHarness'),
         page('patterns/async-data', 'fetch loading error abort race resource Resource ResourceStatus loader params abortSignal reload reloading resolved local optimistic defaultValue owner key server ssr http @xaendar/http httpResource HttpClient HttpError interceptor interceptors withInterceptors provideHttp withServerOrigin withForwardedCookies cookies api'),
         page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive routerLink @@routerLink routerLinkActive @xaendar/router-directives RouterLinkDirective activeClass params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition'),
         page('patterns/theming', 'theme dark light css variables'),
@@ -244,7 +244,7 @@ export const NAV: readonly NavSection[] = [
     items: [
       link(page('tools/cli', 'xd new start build generate')),
       link(page('tools/build', 'vite plugin xaendarPlugin babel hmr')),
-      link(page('tools/testing', 'test tests spec specs vitest happy-dom xd test createFixture fixture ComponentFixture whenStable destroyFixtures mock fake double provideRoot resetRoot interceptor httpResource defer getDeferBlocks setDeferBlockBehavior startRouter guardContext preloadParent checkRoutes checkLinks installFakeNavigation FakeNavigation browser chromium playwright userEvent e2e end-to-end keyboard press tab focus blur activeElement typeText clearText selectOption setChecked keydown input')),
+      link(page('tools/testing', 'test tests spec specs vitest happy-dom xd test createFixture fixture ComponentFixture whenStable destroyFixtures mock fake double provideRoot resetRoot interceptor httpResource defer getDeferBlocks setDeferBlockBehavior startRouter guardContext preloadParent checkRoutes checkLinks installFakeNavigation FakeNavigation browser chromium playwright userEvent e2e end-to-end keyboard press tab focus blur activeElement typeText clearText selectOption setChecked keydown input formHarness formFieldHarness')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
         page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),

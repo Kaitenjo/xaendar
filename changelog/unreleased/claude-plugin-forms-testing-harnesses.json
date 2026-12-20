@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["claude-plugin"],
+  "en": "The plugin tests the fields of a form with the harnesses of `@xaendar/forms/testing` (`formFieldHarness`, `formHarness`), comparing the names of the errors rather than their messages.",
+  "it": "Il plugin testa i campi di un form con gli harness di `@xaendar/forms/testing` (`formFieldHarness`, `formHarness`), confrontando i nomi degli errori anziché i loro messaggi."
+}

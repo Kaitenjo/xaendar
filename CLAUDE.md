@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/router/testing`, `@xaendar/ssr/dom`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/router/testing`, `@xaendar/ssr/dom`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 

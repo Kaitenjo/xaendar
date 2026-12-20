@@ -41,3 +41,23 @@ required(message?), requiredTrue(message?), minLength(length, message?), maxLeng
 ```
 
 Angular's validators, exported one by one (no namespace): each returns a `FormValidator`, `(value) => FormValidityErrors | undefined`, errors by name with their message. Names: the `ValidityState` flags (`valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`, `typeMismatch`) or your own (`{ noSundays: '…' }`, `customError` for the browser). Limits and patterns are a value or a getter followed reactively; empty values (`null`, `undefined`, an empty text, array, `FileList`, `Set` or `Map`, read by their kind: any other object is a value, a zero-byte `File` too; `minLength`/`maxLength` read the length of a text, an array or a `FileList` only) pass all but `required`; text patterns are anchored and compiled with the v flag, as the pattern attribute (an invalid one lets any value pass); `required` treats `0` and `false` as present (a rating from 0 uses `min(1)`); default messages in English, the last argument replaces them.
+
+### formFieldHarness, formHarness (`@xaendar/forms/testing`)
+
+```ts
+import { createFixture, installFakeElementInternals } from '@xaendar/core/testing';
+import { formHarness } from '@xaendar/forms/testing';
+
+beforeEach(() => { internals = installFakeElementInternals(); });   // a component field in happy-dom, before mounting
+
+const form = formHarness(fixture.query<HTMLFormElement>('form')!);
+expect(await form.submit()).toBeNull();                 // an invalid field blocked it
+const name = form.field('name');                        // by name, else by selector
+await name.type('Ada');
+await name.blur();
+expect([name.value(), name.errorNames(), name.touched(), name.dirty()]).toEqual(['Ada', [], true, true]);
+expect(await form.submit()).not.toBeNull();
+await form.reset();                                     // untouched and pristine again
+```
+
+The harnesses of the specs, in the secondary entry `@xaendar/forms/testing`, on the helpers of `@xaendar/core/testing` (`typeText`, `clearText`, `selectOption`, `setChecked`, `focus`, `blur`, `getDirective`, `whenStable`): plain factories whose methods act as the user does then `await whenStable()`. `formFieldHarness(element): FormFieldHarness` (throws when `@@formField` is not applied; a native field or a component declaring `FormAssociatedDirective`): `element`, `directive`, `value()` (what the validators receive: `readNativeValue` of a native field, `checked`, a number or `null`, the values of a multiple select, the text; the component's source, `undefined` before `setValue`), `errors()`, `errorNames()` (compare names, never the localized messages), `valid()`, `touched()` (`!untouched()`), `dirty()` (`!pristine()`), `validationMessage()` (the field's, or the internals' of a component, `''` without), `states()` (a component's custom states, none for a native field), `type(text, { replace? })`, `clear()`, `select(...values)`, `check(checked = true)` (on the native field, else the first `input`/`textarea`, `select` or checkbox/radio of the component's shadow root; throws when there is none), `focus(): Promise<boolean>` (the field, else the first element of its shadow root that takes it), `blur()` (touches it). `formHarness(form): FormHarness`: `form`, `field(nameOrSelector)` (the first descendant with that `name`, else the first matching the selector; throws for none), `submit(): Promise<SubmitEvent | null>` (`requestSubmit()`, `null` when the validity blocked it; the application's listener must `preventDefault()`, happy-dom loads the `action` otherwise), `reset()` (the form's `reset()`, then `whenStable()`, which runs the task resetting the states unless fake timers hold `setTimeout`), `valid()` (`checkValidity()`, which dispatches `invalid` and touches nothing). A component field needs `installFakeElementInternals()` in happy-dom: without internals it gives no value nor validity, blocks nothing and the reset leaves it as it is.

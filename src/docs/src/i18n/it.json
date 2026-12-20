@@ -2613,7 +2613,15 @@
           "td5": "Inviare",
           "td6": "<code>(submit)</code> con <code>preventDefault()</code>",
           "td7": "Scrivere un campo",
-          "td8": "Una direttiva che imposta la proprietà in un effect"
+          "td8": "Una direttiva che imposta la proprietà in un effect",
+          "td9": "Testare un campo e il suo form",
+          "td10": "<code>formFieldHarness</code>, <code>formHarness</code> di <code>@xaendar/forms/testing</code>"
+        },
+        "testing": {
+          "title": "Test",
+          "p1": "<code>@xaendar/forms/testing</code> dà gli harness dei campi a cui è applicata <code>@@formField</code>, costruiti sugli helper di <code>@xaendar/core/testing</code> (vedi la <a href=\"/it/tools/testing\">guida ai test</a>). <code>formHarness(form)</code> prende un form nativo: <code>field(name)</code> dà l’harness del suo campo con quel <code>name</code>, altrimenti del primo che un selettore trova; <code>submit()</code> lo invia come l’utente e dà l’evento <code>submit</code>, o <code>null</code> quando un campo non valido lo ha bloccato; <code>reset()</code> lo reimposta; <code>valid()</code> dice se il browser lo invierebbe. La spec del form di valutazione qui sopra:",
+          "p2": "<code>formFieldHarness(element)</code>, che <code>field()</code> chiama, prende un campo nativo o un componente che dichiara <code>FormAssociatedDirective</code>, e lancia un errore quando <code>@@formField</code> non gli è applicata. Legge <code>value()</code>, il valore che ricevono i validatori, <code>errors()</code>, <code>errorNames()</code>, <code>valid()</code>, <code>touched()</code>, <code>dirty()</code>, <code>validationMessage()</code> e gli stati personalizzati di un componente, <code>states()</code>; agisce come l’utente con <code>type(text)</code>, <code>clear()</code>, <code>select(...values)</code>, <code>check(checked?)</code>, <code>focus()</code> e <code>blur()</code>, sul campo nativo o sul primo elemento adatto dello shadow root di un componente (la prima stella della valutazione prende il focus), poi attende <code>whenStable()</code>.",
+          "p3": "Confronta i nomi degli errori, mai i loro messaggi: il browser li scrive nella sua lingua, e happy-dom scrive <code>Constraints not satisfied</code>. In happy-dom un campo componente ha bisogno di <a href=\"/it/reference/api/core/testing/installFakeElementInternals\"><code>installFakeElementInternals()</code></a>, installato prima di montarlo: senza <code>ElementInternals</code> non dà al form né valore né validità; lì <code>:state()</code> non trova mai nulla, e <code>states()</code> lo sostituisce. Il reset rende i campi untouched e pristine in un task, che <code>reset()</code> attende, a meno che dei timer finti tengano il <code>setTimeout</code> dell’ambiente."
         }
       },
       "lists": {
@@ -4658,10 +4666,12 @@
           "p5": "Una spec che li usa passa senza modifiche nella browser mode di Vitest (vedi Browser e Playwright): anche lì gli eventi sono sintetici, quindi nessuna azione viene eseguita due volte. Per l’input trusted del browser, usa lo <code>userEvent</code> di <code>vitest/browser</code>."
         },
         "directives": {
-          "title": "Direttive",
+          "title": "Direttive e form",
           "p1": "<a href=\"/it/reference/api/core/testing/getDirective\"><code>getDirective(element, Directive)</code></a> legge una direttiva applicata a un elemento, una host directive o una che un template ha applicato, senza una <code>@Query.ref</code> scritta nel componente solo per il test; <a href=\"/it/reference/api/core/testing/getDirectives\"><code>getDirectives</code></a> restituisce tutte quelle della classe, e <code>fixture.directive(selector, Directive)</code> trova prima l’elemento nello shadow root. Una spec verifica gli errori di un <a href=\"/it/patterns/forms\"><code>@@formField</code></a> una volta che l’utente ha scritto:",
           "p2": "Le direttive del focus incluse hanno degli harness in <code>@xaendar/directives/testing</code>, che agiscono come l’utente e poi attendono <code>whenStable()</code>, e leggono il DOM. <code>rovingFocusHarness(container)</code> legge le voci di <code>@@rovingFocus</code>, quella attiva e le fermate di Tab, e preme tasti su di esse; <code>focusTrapHarness(container)</code> si risolve quando <code>@@focusTrap</code> ha messo il focus sul suo primo elemento, e dice dove lasciano il focus Tab, Shift+Tab e un focus spostato fuori:",
-          "p3": "Entrambi lanciano un errore per un elemento a cui la loro direttiva non è applicata. La pagina <a href=\"/it/directives/focus\">Gestione del focus</a> descrive ogni metodo, con la spec delle sue tab; la spec qui sopra è quella del suo pannello."
+          "p3": "Entrambi lanciano un errore per un elemento a cui la loro direttiva non è applicata. La pagina <a href=\"/it/directives/focus\">Gestione del focus</a> descrive ogni metodo, con la spec delle sue tab; la spec qui sopra è quella del suo pannello.",
+          "p4": "I campi a cui è applicata <code>@@formField</code> hanno i loro harness in <code>@xaendar/forms/testing</code>: <code>formHarness(form)</code> dà l’harness di ogni campo dal suo <code>name</code>, invia il form come l’utente (<code>null</code> quando un campo non valido lo ha bloccato) e lo reimposta; <code>formFieldHarness(element)</code> scrive in un campo nativo o componente, ne sceglie il valore e lo lascia, e legge il suo valore, i nomi dei suoi errori e i suoi stati:",
+          "p5": "Confronta i nomi degli errori, mai i loro messaggi, che il browser traduce. La pagina <a href=\"/it/patterns/forms\">Form</a> descrive ogni metodo."
         },
         "routing": {
           "title": "Routing",
@@ -4749,7 +4759,9 @@
           "td21": "Eseguire le spec in un browser vero, con layout e input trusted",
           "td22": "Il blocco <code>test.browser</code> del <code>vite.config.ts</code>; <code>userEvent</code>, <code>page</code> di <code>vitest/browser</code>",
           "td23": "Testare l’applicazione end to end",
-          "td24": "Playwright, il cui <code>webServer</code> avvia <code>xd start</code>, <code>xd preview</code> o <code>server.ts</code>"
+          "td24": "Playwright, il cui <code>webServer</code> avvia <code>xd start</code>, <code>xd preview</code> o <code>server.ts</code>",
+          "dir5": "Compilare, inviare e reimpostare un form",
+          "dir6": "<code>formHarness</code>, <code>formFieldHarness</code> di <a href=\"/it/patterns/forms\"><code>@xaendar/forms/testing</code></a>"
         }
       },
       "ssr": {

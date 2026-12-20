@@ -6,6 +6,7 @@
 @import { DIRECTIVE_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from '../../reference/api/packages/core-testing.snippets.ts'
 @import { CHECKED_ROUTES_SPEC, GUARD_SPEC, HARNESS_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { FOCUS_TRAP_SPEC } from '../../directives/focus/focus.snippets.ts'
+@import { FORM_HARNESS_SPEC } from '../../patterns/forms/forms.snippets.ts'
 @import { DEFER_TESTING } from '../../templates/defer/defer.snippets.ts'
 @import { BROWSER_SPEC, BROWSER_VITE_CONFIG, E2E_SPEC, GENERATED_SPEC, HTTP_FAKE_SPEC, PLAYWRIGHT_CONFIG } from './testing.snippets.ts'
 
@@ -89,6 +90,9 @@
 <p @@htmlTranslation(key="pages.tools.testing.directives.p2") />
 <docs-code snippet="{FOCUS_TRAP_SPEC}" />
 <p @@htmlTranslation(key="pages.tools.testing.directives.p3") />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p4") />
+<docs-code snippet="{FORM_HARNESS_SPEC}" />
+<p @@htmlTranslation(key="pages.tools.testing.directives.p5") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.testing.routing.title') }
@@ -198,6 +202,10 @@
       <tr>
         <td @@htmlTranslation(key="pages.tools.testing.summary.dir3") />
         <td @@htmlTranslation(key="pages.tools.testing.summary.dir4") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir5") />
+        <td @@htmlTranslation(key="pages.tools.testing.summary.dir6") />
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.tools.testing.summary.td13") />

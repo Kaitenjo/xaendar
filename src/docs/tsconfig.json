@@ -28,6 +28,7 @@
       "@xaendar/directives": ["../../packages/directives/src/public-api"],
       "@xaendar/directives/testing": ["../../packages/directives/src/testing/index"],
       "@xaendar/forms": ["../../packages/forms/src/public-api"],
+      "@xaendar/forms/testing": ["../../packages/forms/src/testing/index"],
       "@xaendar/http": ["../../packages/http/src/public-api"],
       "@xaendar/router": ["../../packages/router/src/public-api"],
       "@xaendar/router/testing": ["../../packages/router/src/testing/index"],
