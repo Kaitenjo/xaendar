@@ -788,7 +788,7 @@
         },
         "staticValuesAndExpressions": {
           "title": "Static values and expressions",
-          "p1": "A binding on a component tag sets the input, not an attribute. Its value is either the text written in the template, always a string, or the result of an expression in braces, of any type. The template compiler checks both against the type of the input.",
+          "p1": "A binding on a component tag sets the input, not an attribute. Its value is either the text written in the template, always a string, or the result of an expression in braces, of any type. The template compiler checks both against the type of the input, a static value as its literal: <code>size=\"small\"</code> fits an input typed <code>'small' | 'large'</code>.",
           "example1": "A static value and an expression",
           "p2": "The input of <code>ex-value-type</code> is <code>InputSignal&lt;unknown&gt;</code>, so both bindings compile, and the child receives a string in the first case and a number in the second. On an input typed <code>number</code> the static value does not compile, unless the input declares <code>attribute</code> (see <em>Inputs from attributes</em>, below):"
         },
@@ -1842,7 +1842,7 @@
           "p2Li1": "<code>vertical</code> (the default);",
           "p2Li2": "<code>horizontal</code>, swapped in a right-to-left text;",
           "p2Li3": "<code>both</code>.",
-          "p2End": "Its values are a union of literals, so they are written as expressions, <code>orientation=\"{ 'horizontal' }\"</code>: a static attribute is a <code>string</code>. <code>wrap</code>, <code>true</code> by default, goes from the last item to the first one.",
+          "p2End": "Its values are a union of literals, written as a static value, <code>orientation=\"horizontal\"</code>, which the compiler checks as its literal. <code>wrap</code>, <code>true</code> by default, goes from the last item to the first one.",
           "p3": "The active item is at first the selected, checked or current one (<code>aria-selected</code>, <code>aria-checked</code>, <code>aria-current</code>), else the first one, and an item focused by the mouse or by code becomes active. The items are read when they are needed: the ones a <code>@for</code> or an <code>@if</code> adds or removes follow, and disabled, hidden and inert items are skipped (the keys move from the place of an item disabled while it holds the focus), as are the items of a group with its own <code>@@rovingFocus</code> inside it (a menu in a toolbar), which that group manages. An element that is no longer an item, with another <code>items</code> or once the directive is no longer applied, gets back the <code>tabindex</code> it had. Here focusing a tab also selects it, as the pattern of the tabs suggests: the directive moves the focus, the component decides what it means."
         },
         "trap": {
@@ -3487,7 +3487,7 @@
         },
         "bindingTheInputsOf": {
           "title": "Binding the inputs of components",
-          "p1": "On the tag of a component the same syntax sets an input, with values of any type, checked against the type of the input. A static value is always a string. See <a href=\"/en/components/inputs\">Inputs</a>."
+          "p1": "On the tag of a component the same syntax sets an input, with values of any type, checked against the type of the input. A static value is always a string, checked as its literal, so it fits an input typed by a union of literals. See <a href=\"/en/components/inputs\">Inputs</a>."
         },
         "writingTheAttribute": {
           "title": "Writing the attribute of a component: attr.",
@@ -5557,7 +5557,7 @@
       "fix": "Declare the model with @Model, or the missing @Property or @Event."
     },
     "Type 'string' does not satisfy the expected type 'number'.": {
-      "cause": "A static value, always a string, bound to an input of another type.",
+      "cause": "A static value, always a string, bound to an input of another type (a union of literals takes the static values it lists).",
       "fix": "Bind an expression: count=\"{ 3 }\"."
     },
     "Property 'secret' is private and only accessible within class 'XCard'.": {

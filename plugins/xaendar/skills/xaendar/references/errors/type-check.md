@@ -121,7 +121,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
-- **Cause:** A static value, always a string, bound to an input of another type.
+- **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).
 - **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Attribute() @Property(0)`), whose static value the component converts.
 
 ### `Property 'secret' is private and only accessible within class 'XCard'.`

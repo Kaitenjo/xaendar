@@ -526,10 +526,7 @@ describe('typeCheckElement', () => {
         '{',
         '  (root.heading) satisfies string;',
         '}',
-        '{',
-        '  let x!: string;',
-        '  x satisfies string;',
-        '}'
+        '\'x\' satisfies string;'
       ]);
     });
 
@@ -632,10 +629,7 @@ describe('typeCheckElement', () => {
         '    root.f($event);',
         '  }',
         '  if (root.inner) {',
-        '    {',
-        '      let x!: string;',
-        '      x satisfies string;',
-        '    }',
+        '    \'x\' satisfies string;',
         '  }',
         '}',
         'else {',
@@ -707,10 +701,7 @@ describe('typeCheckElement', () => {
           '  }',
           '}',
           'else {',
-          '  {',
-          '    let x!: string;',
-          '    x satisfies string;',
-          '  }',
+          '  \'c\' satisfies string;',
           '}'
         ]);
       });
@@ -757,10 +748,7 @@ describe('typeCheckElement', () => {
         const start = template.indexOf('@switch');
 
         expect(text(run(template, component))).toEqual([
-          '{',
-          '  let x!: string;',
-          '  x satisfies string;',
-          '}',
+          '\'a\' satisfies string;',
           `const __switch${start} = root.mode();`,
           `switch (__switch${start}) {`,
           '  default:',
@@ -989,10 +977,7 @@ describe('typeCheckElement directives', () => {
 
     expect(text(lines)).toEqual([
       'root.heading;',
-      '{',
-      '  let x!: string;',
-      '  x satisfies \'block\' | \'none\';',
-      '}',
+      '\'block\' satisfies \'block\' | \'none\';',
       '{',
       '  (root.isVisible()) satisfies boolean;',
       '}',
@@ -1040,7 +1025,7 @@ describe('typeCheckElement directives', () => {
     const directive = directiveMetadata({ hint: new ComponentPropertyMetadata('text', 'string', { alias: 'hint' }) });
 
     expect(() => run('<div @@myDirective(text="x")></div>', directive)).toThrow('"text" is the property of an input of MyDirective declaring the alias "hint": bind it as hint="…".');
-    expect(text(run('<div @@myDirective(hint="x")></div>', directive))).toContain('  x satisfies string;');
+    expect(text(run('<div @@myDirective(hint="x")></div>', directive))).toContain('\'x\' satisfies string;');
   });
 
   it('throws for the name of the property of an input of a component declaring an alias, binding the other inputs and the attributes', () => {
@@ -1053,7 +1038,7 @@ describe('typeCheckElement directives', () => {
     expect(() => run('<my-el internalValue="x"></my-el>', component)).toThrow('"internalValue" is the property of an input of MyEl declaring the alias "value": bind it as value="…", or write the attribute of the element with attr.internalValue="…".');
     expect(() => run('<my-el @if (cond) { internalValue="x" } @else { value="y" }></my-el>', component)).toThrow('"internalValue" is the property of an input of MyEl declaring the alias "value"');
     // The name of the property of an input is the alias of another one, and the property of an exposed input an attribute
-    expect(text(run('<my-el value="x" text="y" title="z"></my-el>', component))).toContain('  x satisfies string;');
+    expect(text(run('<my-el value="x" text="y" title="z"></my-el>', component))).toContain('\'x\' satisfies string;');
   });
 
   it('throws when a property of a directive is bound without a value', () => {
@@ -1109,10 +1094,7 @@ describe('typeCheckElement directives', () => {
       '  }',
       '}',
       'else {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'block\' | \'none\';',
-      '  }',
+      '  \'none\' satisfies \'block\' | \'none\';',
       '}'
     ]);
   });
@@ -1230,10 +1212,7 @@ describe('typeCheckElement directives', () => {
       '  }',
       '}',
       'else {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'block\' | \'none\';',
-      '  }',
+      '  \'none\' satisfies \'block\' | \'none\';',
       '}'
     ]);
   });
@@ -1272,10 +1251,7 @@ describe('typeCheckElement structural directives', () => {
       '{',
       '  (root.mode) satisfies string;',
       '}',
-      '{',
-      '  let x!: string;',
-      '  x satisfies \'admin\' | \'user\';',
-      '}',
+      '\'admin\' satisfies \'admin\' | \'user\';',
       '{',
       '  (root.count()) satisfies number;',
       '}',
@@ -1334,10 +1310,7 @@ describe('typeCheckElement structural directives', () => {
 
     expect(text(lines)).toEqual([
       'if (root.cond()) {',
-      '  {',
-      '    let x!: string;',
-      '    x satisfies \'admin\' | \'user\';',
-      '  }',
+      '  \'admin\' satisfies \'admin\' | \'user\';',
       '}',
       'else {',
       '  if (root.inner) {',

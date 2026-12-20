@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A static value bound to an input is type-checked as its literal: `orientation=\"horizontal\"` on `@@rovingFocus`, or any input typed by a union of literals, no longer needs an expression in braces.",
+  "it": "Un valore statico legato a un input è controllato come il suo letterale: `orientation=\"horizontal\"` su `@@rovingFocus`, o qualunque input il cui tipo è un'unione di letterali, non chiede più un'espressione tra graffe."
+}

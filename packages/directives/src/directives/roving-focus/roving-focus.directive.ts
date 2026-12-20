@@ -16,7 +16,7 @@ import type { RovingFocusOrientation } from '../../types/roving-focus-orientatio
  *
  * @example
  * ```html
- * <div role="tablist" @@rovingFocus(orientation="{ 'horizontal' }")>
+ * <div role="tablist" @@rovingFocus(orientation="horizontal")>
  *   @for (tab of tabs(); track tab.id) {
  *     <button role="tab" aria-selected="{ tab.id === selected() }" (click)="selected.set(tab.id)">{ tab.label }</button>
  *   }

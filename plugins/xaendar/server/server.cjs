@@ -31239,13 +31239,11 @@ function typeCheckComponentAttributes(attributes, metadata, context, element) {
       if (bare) {
         throw new Error(`Property "${name}" needs a value: write ${name}="\u2026" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`, { cause: span });
       }
-      lines.push(
-        plain("{"),
-        ...indentLines(
-          typeof value === "object" ? [line("(", mappedInterpolation(value, context), ") ", mapped(`satisfies ${property.type}`, span), ";")] : [plain("let x!: string;"), line(mapped(`x satisfies ${property.type};`, span))]
-        ),
-        plain("}")
-      );
+      if (typeof value === "object") {
+        lines.push(plain("{"), ...indentLines([line("(", mappedInterpolation(value, context), ") ", mapped(`satisfies ${property.type}`, span), ";")]), plain("}"));
+      } else {
+        lines.push(line(mapped(`${toStringLiteral(value)} satisfies ${property.type};`, span)));
+      }
     }
   }
   return lines;

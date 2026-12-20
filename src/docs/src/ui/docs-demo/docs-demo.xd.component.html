@@ -20,7 +20,7 @@
   </div>
   @if (open()) {
     <div class="source">
-      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}" @@rovingFocus(orientation="{ 'horizontal' }")>
+      <div class="tabs" role="tablist" aria-label="{i18n.translations().example.files}" @@rovingFocus(orientation="horizontal")>
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
             id="{`tab-${$index}`}" aria-selected="{file.name === current().name}" aria-controls="source-panel"

@@ -151,6 +151,26 @@ describe('getTemplateDiagnostics of an input with a transform', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of a static value', () => {
+  it('checks a static value as its literal, so that it fits an input typed by a union of literals', async () => {
+    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
+    project.write('src/panel.ts', [
+      'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
+      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
+      'export class Panel extends CustomElement {',
+      '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
+      '}',
+      ''
+    ].join('\n'));
+    const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="preserve"></my-panel>\n<my-panel scroll="keep"></my-panel>');
+
+    expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
+      ['scroll="keep"', 'Type \'"keep"\' does not satisfy the expected type \'"auto" | "preserve"\'.']
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of a member read', () => {
   it('reports what TypeScript reports on the read of a member on the member, or on the part of the expression it covers, naming it as the template does', async () => {
     project.write('src/record.ts', [

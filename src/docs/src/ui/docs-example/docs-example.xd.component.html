@@ -21,7 +21,7 @@
   @if (open()) {
     <div class="source">
       <div class="tabs" class.tabs--compact="{compact()}" style.width.px="{compact() ? null : listWidth()}" role="tablist"
-        aria-label="{i18n.translations().example.files}" aria-orientation="vertical" @@rovingFocus(orientation="{ 'vertical' }")>
+        aria-label="{i18n.translations().example.files}" aria-orientation="vertical" @@rovingFocus(orientation="vertical")>
         @for (file of files(); track file.name) {
           <button class="tab" class.tab--active="{file.name === current().name}" type="button" role="tab"
             id="{`tab-${$index}`}" aria-selected="{file.name === current().name}" aria-controls="source-panel"

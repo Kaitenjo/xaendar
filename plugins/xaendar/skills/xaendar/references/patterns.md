@@ -273,7 +273,7 @@ The inserted markup is not a template: no bindings, listeners or directives, and
 
 ## Keyboard focus
 
-- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="{ 'horizontal' }"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
+- Tabs, menus, listboxes, toolbars, radio groups: give the items their ARIA role and put `@@rovingFocus` of `@xaendar/directives` on the container (`orientation="horizontal"` for a row): one Tab stop, arrows, `Home`/`End`, the selected item reached first. Select on `(focus)` for tabs that follow the focus, on `(click)`/`Enter` otherwise.
 - A panel above the page that is not a `<dialog>` (a drawer, a popup, an overlay moved by `@@portal`): `@@focusTrap(active="{ open() }")`, plus `(keydown.escape)` to close it. The focus goes back to the opener when it closes. A modal is a `<dialog>` with `showModal()`.
 
 ## Conflicting selectors

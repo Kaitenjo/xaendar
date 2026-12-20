@@ -1,7 +1,7 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
-import { resolveExpression, ROOT_NODE } from '../../../generator/utils/generator/generator.utils';
+import { resolveExpression, ROOT_NODE, toStringLiteral } from '../../../generator/utils/generator/generator.utils';
 import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { AttributeNode } from '../../../parser/types/nodes/attribute-node.type';
@@ -917,15 +917,13 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
         throw new Error(`Property "${name}" needs a value: write ${name}="…" or ${name}="{ expression }". An attribute without a value is only valid on a native element, or on an input declaring @Attribute.`, { cause: span });
       }
 
-      lines.push(
-        plain('{'),
-        ...indentLines(typeof value === 'object'
-          // `satisfies` and the type are mapped onto the binding, as TypeScript reports a value that doesn't satisfy the type on `satisfies`
-          ? [line('(', mappedInterpolation(value, context), ') ', mapped(`satisfies ${property.type}`, span), ';')]
-          : [plain('let x!: string;'), line(mapped(`x satisfies ${property.type};`, span))]
-        ),
-        plain('}')
-      );
+      if (typeof value === 'object') {
+        // `satisfies` and the type are mapped onto the binding, as TypeScript reports a value that doesn't satisfy the type on `satisfies`
+        lines.push(plain('{'), ...indentLines([line('(', mappedInterpolation(value, context), ') ', mapped(`satisfies ${property.type}`, span), ';')]), plain('}'));
+      } else {
+        // A static value is checked as its literal, so that it fits an input typed by a union of literals
+        lines.push(line(mapped(`${toStringLiteral(value)} satisfies ${property.type};`, span)));
+      }
     }
   }
 
